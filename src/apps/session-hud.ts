@@ -75,7 +75,8 @@ export function statusParts(world: World, state: StatusState): { readonly act: s
   const message = state.touch ? cargo + failed : state.firstPerson
     ? (world.can('camera') ? failed || (state.photos ? ' · Photo disponible · P · Projeter' : '') : '')
     : cargo + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
-  const held = world.heldObjects.map(entity => entity.label + (entity.mechanism?.type === 'mirror' ? ` (${Math.round(world.angle(entity.id) * 180 / Math.PI)}°)` : ''));
+  const dragged = world.dragged?.entity;
+  const held = [...world.heldObjects, ...(dragged ? [dragged] : [])].map(entity => entity.label + (entity.mechanism?.type === 'mirror' ? ` (${Math.round(world.angle(entity.id) * 180 / Math.PI)}°)` : ''));
   const grip = held.length ? ` · Pince : ${held.join(' et ')}` : '';
   // The percent is on the battery button at the upper right (HJ-2); the line keeps what asks for an act.
   const battery = world.room.battery && world.body.empty ? ' · Batterie épuisée : recommencez la salle' : world.room.battery ? charging(world) : '';

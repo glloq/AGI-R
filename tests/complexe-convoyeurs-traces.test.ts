@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
 import { HALL_LINE, LINE_CRATE, LINE_SWITCH } from './fixtures/maps/complexe-valides/95-convoyeurs-traces';
 import { directValides, settle } from './complexe-kit';
+import { use } from './hands-kit';
 
 describe('Complexe : ligne de convoyeurs tracée par points (lots CONVOYEURS-1 et 2)', () => {
   it('la ligne du hall est posée, un convoyeur par tronçon', () => {
@@ -19,7 +20,7 @@ describe('Complexe : ligne de convoyeurs tracée par points (lots CONVOYEURS-1 e
     const pieces = room.entities.filter(entity => entity.id.startsWith(`${HALL_LINE.id}-`)).map(entity => entity.id);
     settle(world, 1);
     expect(pieces.map(id => Math.abs(world.beltSpeed(id)))).toEqual(pieces.map(() => 0.6));
-    expect(world.interact(LINE_SWITCH)).toBe(true);
+    expect(use(world, LINE_SWITCH)).toBe(true);
     settle(world, 1);
     expect(pieces.map(id => Math.abs(world.beltSpeed(id)))).toEqual(pieces.map(() => 0));
   });

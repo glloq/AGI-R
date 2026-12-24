@@ -745,9 +745,11 @@ export function reactionForAction(action: { type: string; op?: string }, result:
     case 'interact':
       // Pushing a block is effort, not a success to celebrate.
       return mechanism === 'push-block' ? undefined : result ? 'yes' : 'no';
+    case 'throw':
+      return result === 'thrown' ? undefined : 'no';
     case 'grip':
       // An object picked up: a look at it and a nod (R4); put down: a nod.
-      return result === 'picked' ? 'grabbed' : result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' || result === 'stowed' ? 'no' : undefined;
+      return result === 'picked' ? 'grabbed' : result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' || result === 'heavy' || result === 'stowed' ? 'no' : undefined;
     default:
       return undefined;
   }

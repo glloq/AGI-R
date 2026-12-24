@@ -21,6 +21,7 @@ import { gameLevel } from '../src/content/game-export';
 import { soundBarriers, spatialSoundGain } from '../src/audio/occlusion';
 import { resolvedActionSound } from '../src/audio/action-sounds';
 import { ziaReach, ziaSupports } from '../src/runtime/zia-reach';
+import { use } from './hands-kit';
 
 beforeAll(loadStudioDecor);
 
@@ -112,13 +113,13 @@ describe('Complexe (EX-1)', () => {
     settle(world);
     expect(world.active('plan-door-porte-couloir')).toBe(false);
     at(world, -0.6, -2.3);
-    expect(world.interact('interrupteur-couloir')).toBe(true);
+    expect(use(world, 'interrupteur-couloir')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-couloir')).toBe(true);
     // Le disjoncteur sur le sol surélevé ouvre la chaufferie.
     world.player[1] = 0.3;
     at(world, 5.2, -4.6, -Math.PI / 2);
-    expect(world.interact('disjoncteur')).toBe(true);
+    expect(use(world, 'disjoncteur')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-chaufferie')).toBe(true);
     world.player[1] = 0;
@@ -127,12 +128,12 @@ describe('Complexe (EX-1)', () => {
     for (let push = 0; push < 120 && crateAt()[0] < 10.35; push++) {
       const crate = crateAt();
       at(world, crate[0] - 0.55, crate[2], -Math.PI / 2);
-      expect(world.interact('caisse'), `poussée est ${push + 1}`).toBe(true);
+      expect(use(world, 'caisse'), `poussée est ${push + 1}`).toBe(true);
     }
     for (let push = 0; push < 120 && !world.active('plaque-sas'); push++) {
       const crate = crateAt();
       at(world, crate[0], crate[2] - 0.55, Math.PI);
-      expect(world.interact('caisse'), `poussée sud ${push + 1}`).toBe(true);
+      expect(use(world, 'caisse'), `poussée sud ${push + 1}`).toBe(true);
     }
     settle(world, 1);
     expect(world.active('plaque-sas')).toBe(true);
@@ -273,7 +274,7 @@ describe('Complexe, carte crash test (étages, conduits, ZIA, tracés)', () => {
     for (let i = 0; i < 5; i++) world.step(0, 0, 1 / 30);
     // P-3b: the third tile is hidden under the floor until the switch is on.
     expect(tile('zia-piege-apparait')[1] - up).toBeLessThan(-2);
-    expect(world.interact('zia-interrupteur-piege')).toBe(true);
+    expect(use(world, 'zia-interrupteur-piege')).toBe(true);
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-signal')[1] - up).toBeLessThan(-2);
     expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);
@@ -543,7 +544,8 @@ describe('Complexe, carte crash test : l’atelier Sons (SO-7, docs/76)', () => 
     world.player[1] = up;
     settle(world, 0.2);
     expect(ziaReach(supports, world.player, world.room.floorPlan)?.id).toBe('zia-haut-parleur');
-    expect(world.interact('zia-haut-parleur')).toBe(true);
+    world.body.mode = 'humanoid';
+    expect(use(world, 'zia-haut-parleur')).toBe(true);
     settle(world, 0.2);
     expect(world.announcements().find(item => item.entity.id === 'zia-haut-parleur')?.message).toMatch(/Ici ZIA/);
   });

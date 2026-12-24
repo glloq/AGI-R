@@ -11,6 +11,7 @@ import { insideCapsule } from '../src/content/capsule';
 import { robotStart, startCapsule } from '../src/apps/robot-settings';
 import { applyFloorPlan } from '../src/content/floor-plan';
 import { at, settle, direct, drive } from './complexe-kit';
+import { use } from './hands-kit';
 
 // Complexe, the crash test map (docs/90 CF-3): one test file per part of the map, as the map itself.
 describe('Complexe, carte légère (CX-1)', () => {
@@ -77,7 +78,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     settle(world);
     for (const door of ['porte-rouge', 'porte-sombre']) expect(world.active(`plan-door-${door}`)).toBe(false);
     at(world, 8.4, 2.65, -Math.PI / 2);
-    expect(world.interact('bouton-rouge')).toBe(true);
+    expect(use(world, 'bouton-rouge')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-rouge')).toBe(true);
     // The crate pushed east then south onto the plate.
@@ -85,18 +86,18 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (let push = 0; push < 120 && crateAt()[0] < 12.15; push++) {
       const crate = crateAt();
       at(world, crate[0] - 0.55, crate[2], -Math.PI / 2);
-      expect(world.interact('caisse'), `poussée est ${push + 1}`).toBe(true);
+      expect(use(world, 'caisse'), `poussée est ${push + 1}`).toBe(true);
     }
     for (let push = 0; push < 120 && !world.active('plaque-rouge'); push++) {
       const crate = crateAt();
       at(world, crate[0], crate[2] - 0.55, Math.PI);
-      expect(world.interact('caisse'), `poussée sud ${push + 1}`).toBe(true);
+      expect(use(world, 'caisse'), `poussée sud ${push + 1}`).toBe(true);
     }
     settle(world, 1);
     expect(world.active('plaque-rouge')).toBe(true);
     // The dark room: its button, then the code shows only under the robot's lamp.
     at(world, 8.4, 4.35, -Math.PI / 2);
-    expect(world.interact('bouton-sombre')).toBe(true);
+    expect(use(world, 'bouton-sombre')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-sombre')).toBe(true);
     at(world, 11.4, 5.65);

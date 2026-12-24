@@ -45,7 +45,7 @@ test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démar
   await goTo(page, 8.3, 2.65);
   await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');
-  await page.clock.runFor(500);
+  await page.clock.runFor(1200);
   await expect(page.locator('.announcement-message')).toContainText('La salle rouge s’ouvre');
   await page.clock.runFor(1000);
   // The door is up: R-01 drives into the red room.

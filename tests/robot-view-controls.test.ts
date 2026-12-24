@@ -38,7 +38,7 @@ describe('touches PC dans les coins de la vue robot (docs/69, clavier HJ-3)', ()
     // RIG-12: G only once the arms are out; R and T turn the thing held.
     const hands = (state: { arms: boolean; holding: boolean }) => caps(keyHints({ modes: [], neck: false, turn: false, lean: false, photo: false, can: id => id === 'gripper', ...state }).right);
     expect(hands({ arms: true, holding: false })).toEqual(['R Ranger', 'G Saisir']);
-    expect(hands({ arms: true, holding: true })).toEqual(['R ↺ objet', 'T ↻ objet', 'G Poser']);
+    expect(hands({ arms: true, holding: true })).toEqual(['R ↺ objet', 'T ↻ objet', 'G Poser, maintenu : lancer']);
     expect(all.notes).toEqual(['P : projeter', 'F maintenu : boost 8 m', 'X maintenu : viser, lâché : tirer (ou clic)', 'Maj maintenue : boost moteur', '+ − ou molette : zoom (curseur à droite)']);
     // Z above S, 1 above A and Z, A left of Z: the keyboard's own places.
     const at = (key: string) => all.left.find(hint => hint.key === key)!;

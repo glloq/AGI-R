@@ -6,6 +6,7 @@ import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const room = doorGalleryRoom();
 const entity = (id: string) => room.entities.find(item => item.id === id)!;
@@ -23,7 +24,7 @@ const reach = (world: World, id: string) => {
 };
 const press = (world: World, id: string) => {
   reach(world, id);
-  return world.interact(id);
+  return use(world, id);
 };
 /** Drives R-01 straight across a row at `x`, from the hall towards the strip behind; true if it gets there. */
 const through = (world: World, x: number, row: -2 | 2) => {
@@ -63,10 +64,10 @@ it('rangée nord : boutons, détecteurs, interrupteurs, carte et digicode', () =
   expect(world.active('door-barn-1-door')).toBe(false);
   // Cell: the access card in the reader.
   reach(world, 'door-cell-1-reader');
-  expect(world.interact('door-cell-1-reader')).toBe(false);
+  expect(use(world, 'door-cell-1-reader')).toBe(false);
   world.player.splice(0, 3, 3.5, 0, -0.35);
   world.heading = 0;
-  expect(world.interact('door-cell-1-card')).toBe(true);
+  expect(use(world, 'door-cell-1-card')).toBe(true);
   expect(press(world, 'door-cell-1-reader')).toBe(true);
   expect(through(world, 3.4, -2)).toBe(true);
   // Vault: the code noted by the digicode.

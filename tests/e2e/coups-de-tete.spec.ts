@@ -5,7 +5,7 @@ import { fixtureRoom, openTestRoom, untilPlayable } from './helpers';
 
 test('coup de tête : E sur un interrupteur, la tête part vers lui et revient', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 90_000);
-  await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
+  await openTestRoom(page, { ...fixtureRoom('salles/lampe'), spawn: [-0.7, 0, 2.95] }, { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-skin', 'beta', { timeout: 20_000 });

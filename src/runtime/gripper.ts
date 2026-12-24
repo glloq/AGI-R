@@ -1,5 +1,10 @@
 import type { Entity } from '../content/room';
-import { BOTH_HANDS_WIDTH, gripHeight, gripReach, handSide, type HeldBy } from './robot';
+import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
+import { boxesMeet } from './boxes2d';
+import { fly, OVERHEAD, throwReach, throwVelocity, type Air, type Flight } from './flight';
+import { PUSH_SPEED } from './push-limits';
+import type { PushBlocks } from './push-blocks';
+import { bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
 
 type Position = Entity['position'];
 const turnStep = Math.PI / 12;
@@ -18,18 +23,42 @@ export interface GripperState {
   angles: Record<string, number>;
   by?: HeldBy | undefined;
   first?: HoldState | undefined;
+  /** The block dragged along (MAINS-5): where it is held is worked out from where it stands. */
+  drag?: { held: string; by: HeldBy } | undefined;
+  /** The things thrown, still in the air (MAINS-8), the first thrown first. */
+  flights?: { held: string; at: Position; velocity: Position; bounced: boolean; ticks: number }[] | undefined;
 }
+/** One a hand. */
+const MAX_FLIGHTS = 2;
+
+/**
+ * A block R-01 drags (MAINS-5), rigid with it: where its centre is from R-01's, in R-01's own frame
+ * (to the right, ahead, up), and its turn from the heading.
+ */
+export interface Haul { readonly entity: Entity; readonly by: HeldBy; readonly side: number; readonly ahead: number; readonly up: number; readonly yaw: number }
+/** A block up to this mass (kg) is dragged with one hand. */
+const DRAG_ONE = 10;
+/** How far from the palm the side of a block is held (m). */
+const DRAG_REACH = 0.05;
 
 /** A thing in hand: with which hand, and where R-01 was heading when it took it. */
 interface Hold { readonly entity: Entity; readonly by: HeldBy; readonly heading: number }
 
+/** How far from the palm a thing is taken (m), and how far under the feet it is put down. */
+const TAKE_REACH = 0.23;
+const DROP_BELOW = 0.5;
+/** A heavy thing is held this far off the floor, and goes on nothing higher than this (m, MAINS-4). */
+const HEAVY_LIFT = 0.04;
+const HEAVY_TOP = 0.12;
+
 /**
- * The hand a thing is taken with (MAINS-1): both for a wide one, else the hand of its side.
+ * The hand a thing is taken with (MAINS-1): both for a wide one (or as its author says), else the hand of its side.
  * `lateral`: how far to the right of the robot's axis the thing lies (m, negative to the left);
  * straight ahead, within a millimetre, goes to the right hand.
  */
-export function handsFor(entity: Pick<Entity, 'size'>, lateral: number): HeldBy {
-  return Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH ? 'both' : lateral < -0.001 ? 'L' : 'R';
+export function handsFor(entity: Pick<Entity, 'size' | 'hold' | 'physics'>, lateral: number, mode: RobotModeId = 'tall'): HeldBy {
+  const both = liftOf(entity, mode) !== 'one' || (entity.hold?.how ? entity.hold.how === 'both' : Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH);
+  return both ? 'both' : lateral < -0.001 ? 'L' : 'R';
 }
 
 /**
@@ -42,6 +71,12 @@ export class Gripper {
   private holds: readonly Hold[] = [];
   /** The things of `holds`, the same array as long as they do not change. */
   things: readonly Entity[] = [];
+  /** The mode R-01 is in: what it lifts and how high it reaches. Given by the world. */
+  mode: () => RobotModeId = () => 'tall';
+  /** The block held on the floor (MAINS-5): not one of `things`, it stays a solid of the room. */
+  drag: Haul | undefined;
+  /** The things in the air (MAINS-8). */
+  flights: readonly Flight[] = [];
   /** R-01's size in the level (robot.ts). */
   scale = 1;
   private pickupHeading = 0;
@@ -71,6 +106,8 @@ export class Gripper {
       placements: Object.fromEntries(this.placements),
       angles: Object.fromEntries(this.angles),
       ...(last ? { by: last.by } : {}),
+      ...(this.drag ? { drag: { held: this.drag.entity.id, by: this.drag.by } } : {}),
+      ...(this.flights.length ? { flights: this.flights.map(({ entity, at, velocity, bounced, ticks }) => ({ held: entity.id, at: [...at] as Position, velocity: [...velocity] as Position, bounced, ticks })) } : {}),
       ...(first ? { first: { held: first.entity.id, pickupHeading: first.heading, by: first.by } } : {}),
     };
   }
@@ -83,14 +120,18 @@ export class Gripper {
     if ((state.by !== undefined || state.first) && !held) return false;
     if (![...Object.keys(state.placements), ...Object.keys(state.angles)].every(id => find(id))) return false;
     // A save from before MAINS-1 does not say which hand: the one a thing straight ahead goes to.
-    const holds: Hold[] = held ? [{ entity: held, by: state.by ?? handsFor(held, 0), heading: state.pickupHeading }] : [];
+    const holds: Hold[] = held ? [{ entity: held, by: state.by ?? handsFor(held, 0, this.mode()), heading: state.pickupHeading }] : [];
     if (state.first) {
       const first = find(state.first.held);
       // One thing a hand, never the same one twice.
       if (!first || first === held || state.first.by === 'both' || holds[0]!.by === 'both' || state.first.by === holds[0]!.by) return false;
       holds.unshift({ entity: first, by: state.first.by, heading: state.first.pickupHeading });
     }
+    const flights = (state.flights ?? []).map(({ held: id, ...rest }) => ({ entity: find(id), ...rest }));
+    if (!flights.every((flight): flight is Flight => flight.entity !== undefined && !holds.some(hold => hold.entity === flight.entity))) return false;
     this.keep(holds);
+    this.flights = flights;
+    this.drag = undefined;
     this.pickupHeading = state.pickupHeading;
     this.placements.clear();
     for (const [id, position] of Object.entries(state.placements)) this.placements.set(id, [...position]);
@@ -99,9 +140,9 @@ export class Gripper {
     return true;
   }
 
-  /** The point R-01 holds a thing at, `side` metres to its right. */
-  front(player: Position, heading: number, height: number, side = 0): Position {
-    const sin = Math.sin(heading), cos = Math.cos(heading), ahead = gripReach * this.scale;
+  /** The point R-01 holds a thing at, `side` metres to its right (`entity`: a bulky one is held farther). */
+  front(player: Position, heading: number, height: number, side = 0, entity?: Entity): Position {
+    const sin = Math.sin(heading), cos = Math.cos(heading), ahead = (entity ? holdAhead(entity.size) : gripReach) * this.scale;
     return [player[0] - ahead * sin + side * cos, player[1] + height, player[2] - ahead * cos - side * sin];
   }
 
@@ -111,8 +152,87 @@ export class Gripper {
   }
 
   position(entity: Entity, player: Position, heading: number) {
-    if (!this.things.includes(entity)) return this.placements.get(entity.id);
-    return this.front(player, heading, gripHeight * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0);
+    if (!this.things.includes(entity)) return this.flights.find(flight => flight.entity === entity)?.at ?? this.placements.get(entity.id);
+    return this.front(player, heading, this.height(entity) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
+  }
+
+  /** How high its middle is held (m): a heavy one drags its foot. */
+  private height(entity: Entity) {
+    return this.heavy === entity ? entity.size[1] / 2 + HEAVY_LIFT : holdHeight(entity.size);
+  }
+
+  /** The thing held that is heavy for R-01 as it stands (MAINS-4): slow, no jump, close to the floor. */
+  get heavy(): Entity | undefined {
+    const { load } = this;
+    return load && liftOf(load, this.mode()) === 'heavy' ? load : undefined;
+  }
+
+  /** What the thing in both hands leaves of the top speed: all of it up to what they lift, then less with its mass. */
+  get pace() {
+    const thing = this.heavy;
+    if (!thing) return 1;
+    const { both, heavy, pace } = LIFT[this.mode()];
+    const mass = thing.physics?.mass ?? heavy;
+    return 1 - (1 - pace) * Math.max(0, Math.min(1, (mass - both) / (heavy - both)));
+  }
+
+  /** What holding costs the battery, against a light thing: more once past what the tall tank lifts with both hands. */
+  get cost() {
+    return Math.max(1, this.things.reduce((sum, thing) => sum + (thing.physics?.mass ?? 0), 0) / LIFT.tall.both);
+  }
+
+  /** Whether `mode` can hold what is held, in the hands that hold it. */
+  holdable(mode: RobotModeId) {
+    return !(this.drag && mode === 'compact') && this.holds.every(({ entity, by }) => { const lift = liftOf(entity, mode); return lift && (by === 'both' || lift === 'one'); });
+  }
+
+  /**
+   * How far from the palm a thing at `at` is when the hands reach it in the mode R-01 is in, else nothing. Lower
+   * than the palm: as near as before. Higher (a table, a shelf; MAINS-3): as near seen from above,
+   * up to the height the arms of the mode reach. A bulky thing is met at its side, not its middle.
+   */
+  reaches(entity: Entity, at: Position, player: Position, heading: number): number | undefined {
+    const palm = this.front(player, heading, gripHeight * this.scale);
+    const flat = Math.hypot(at[0] - palm[0], at[2] - palm[2]);
+    const distance = Math.hypot(flat, at[1] - palm[1]);
+    const reach = TAKE_REACH * this.scale + (bulky(entity.size) ? Math.max(entity.size[0], entity.size[2]) / 2 - BOTH_HANDS_WIDTH / 2 : 0);
+    const high = at[1] > palm[1] && at[1] - player[1] <= HAND_TOP[this.mode()] * this.scale;
+    if (distance > reach && !(high && flat <= reach)) return undefined;
+    return (at[0] - player[0]) * (palm[0] - player[0]) + (at[2] - player[2]) * (palm[2] - player[2]) > 0 ? distance : undefined;
+  }
+
+  /** The highest support `entity` is put down on, above the feet (m): its middle within the hands' reach. */
+  highest(entity: Entity) {
+    return this.heavy === entity ? HEAVY_TOP * this.scale : HAND_TOP[this.mode()] * this.scale - entity.size[1] / 2;
+  }
+
+  /** Whether a support at `ground` is within reach of the hands that put a thing down from `feet`. */
+  lands(ground: number, feet: number) {
+    return feet - ground <= DROP_BELOW * this.scale;
+  }
+
+  /** What is held with both hands stands ahead of R-01 (MAINS-3): it does not go through walls. */
+  get load(): Entity | undefined {
+    return this.holds[0]?.by === 'both' ? this.holds[0].entity : undefined;
+  }
+
+  /**
+   * Whether the load would be inside one of `walls` with R-01 at `x`, `z`, `heading`. The
+   * arms lift it over what they could put it on; only what stands higher stops it.
+   */
+  loadMeets(walls: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number, x: number, z: number, feet: number, heading: number) {
+    const load = this.load;
+    if (!load) return false;
+    const [cx, , cz] = this.front([x, 0, z], heading, 0, 0, load);
+    const over = feet + Math.max(this.highest(load), robotDimensions.height * this.scale / 2);
+    const yaw = this.angle(load.id, heading);
+    for (const wall of walls) {
+      if (!wall.solid) continue;
+      const at = where(wall);
+      if (at[1] + wall.size[1] / 2 <= over || at[1] - wall.size[1] / 2 >= over + load.size[1]) continue;
+      if (boxesMeet(cx, cz, load.size[0] / 2, load.size[2] / 2, yaw, at[0], at[2], wall.size[0] / 2, wall.size[2] / 2, turn(wall))) return true;
+    }
+    return false;
   }
 
   /** Where to put `entity` down, in the order to try them (metres to the right of the axis): where it is held, then beside. */
@@ -123,11 +243,87 @@ export class Gripper {
 
   /** The hand that would take `entity`, `lateral` metres to the right of the axis (see `handsFor`); nothing: none is free for it. */
   free(entity: Entity, lateral = 0): HeldBy | undefined {
-    const by = handsFor(entity, lateral);
-    const taken = this.holds[0]?.by;
-    if (!taken) return by;
-    if (by === 'both' || taken === 'both' || this.holds.length > 1) return undefined;
-    return taken === 'L' ? 'R' : 'L';
+    return this.spare(handsFor(entity, lateral, this.mode()));
+  }
+
+  /** The hands that take something wanting `by`: those, or the one left; nothing when they are busy. */
+  private spare(by: HeldBy): HeldBy | undefined {
+    const busy = [...this.holds.map(hold => hold.by), ...(this.drag ? [this.drag.by] : [])];
+    if (!busy.length) return by;
+    if (by === 'both' || busy.length > 1 || busy[0] === 'both') return undefined;
+    return busy[0] === 'L' ? 'R' : 'L';
+  }
+
+  /** How far the palm is from a block at `at` turned by `yaw` that a hand could drag from here (MAINS-5), else nothing. */
+  grabs(entity: Entity, at: Position, yaw: number, player: Position, heading: number): number | undefined {
+    if (this.mode() === 'compact' || !this.spare(this.dragHands(entity, 0))) return undefined;
+    const palm = this.front(player, heading, gripHeight * this.scale);
+    if (at[1] - entity.size[1] / 2 > palm[1] || at[1] + entity.size[1] / 2 < player[1] + 0.05) return undefined;
+    const dx = palm[0] - at[0], dz = palm[2] - at[2], c = Math.cos(yaw), s = Math.sin(yaw);
+    const out = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - entity.size[0] / 2), Math.max(0, Math.abs(dx * s + dz * c) - entity.size[2] / 2));
+    return out <= DRAG_REACH * this.scale ? out : undefined;
+  }
+
+  private dragHands(entity: Entity, lateral: number): HeldBy {
+    return (entity.physics?.mass ?? Infinity) > DRAG_ONE ? 'both' : lateral < -0.001 ? 'L' : 'R';
+  }
+
+  /** Holds a block where it stands; `by`: those hands (a save). */
+  grab(entity: Entity, at: Position, yaw: number, player: Position, heading: number, by?: HeldBy) {
+    const dx = at[0] - player[0], dz = at[2] - player[2], sin = Math.sin(heading), cos = Math.cos(heading);
+    const side = dx * cos - dz * sin;
+    const hands = this.spare(by ?? this.dragHands(entity, side));
+    if (!hands) return false;
+    this.drag = { entity, by: hands, side, ahead: -dx * sin - dz * cos, up: at[1] - player[1], yaw: yaw - heading };
+    return true;
+  }
+
+  /** Where the dragged block stands with R-01 at `player`, `heading`. */
+  private hauled({ side, ahead }: Haul, player: Position, heading: number): readonly [number, number] {
+    const sin = Math.sin(heading), cos = Math.cos(heading);
+    return [player[0] + side * cos - ahead * sin, player[2] - side * sin - ahead * cos];
+  }
+
+  /**
+   * Whether the block still stands where R-01 holds it. A block that falls off a ledge, that a belt,
+   * a lift or a teleport parts from R-01, is let go by this alone.
+   */
+  follows(at: Position, yaw: number, player: Position, heading: number) {
+    const haul = this.drag;
+    if (!haul) return true;
+    const [x, z] = this.hauled(haul, player, heading);
+    const twist = yaw - heading - haul.yaw;
+    return Math.hypot(at[0] - x, at[2] - z) < 0.04 && Math.abs(at[1] - player[1] - haul.up) < 0.08 && Math.abs(Math.atan2(Math.sin(twist), Math.cos(twist))) < 0.05;
+  }
+
+  /** The most R-01 turns in a tick while it drags a block that goes at `share` of the push speed (radians). */
+  haulTurn(share: number, seconds: number) {
+    const haul = this.drag!;
+    return PUSH_SPEED * share * seconds / Math.max(0.1, Math.hypot(haul.side, haul.ahead));
+  }
+
+  /** Swings the dragged block round R-01 from its heading to `to`; false, nothing moved: something is in the way. */
+  swing(blocks: PushBlocks, locate: (entity: Entity) => Position, player: Position, from: number, to: number) {
+    const haul = this.drag!;
+    const at = locate(haul.entity);
+    const [x, z] = this.hauled(haul, player, to);
+    const moves = [x - at[0], z - at[2]] as const;
+    blocks.begin();
+    const done = ([0, 2] as const).every((axis, i) => Math.abs(moves[i]!) < 1e-6 || Math.abs(blocks.slide(haul.entity, axis, moves[i]!, locate) - moves[i]!) < 1e-9) &&
+      blocks.turn(haul.entity, Math.atan2(Math.sin(to - from), Math.cos(to - from)), locate);
+    blocks.end();
+    if (!done) blocks.revert();
+    return done;
+  }
+
+  /** Moves the block and R-01 by (dx, dz) together, axis by axis, as far as both go (`stand`: R-01 fits there). Returns how far. */
+  haul(blocks: PushBlocks, locate: (entity: Entity) => Position, player: Position, dx: number, dz: number, stand: (x: number, z: number) => boolean): readonly [number, number] {
+    const { entity } = this.drag!;
+    blocks.begin();
+    const mx = dx && stand(player[0] + dx, player[2]) ? blocks.slide(entity, 0, dx, locate, true) : 0;
+    const mz = dz && stand(player[0] + mx, player[2] + dz) ? blocks.slide(entity, 2, dz, locate, true) : 0;
+    blocks.end();
+    return [mx, mz];
   }
 
   /** Takes `entity`, lying `lateral` metres to the right of the robot's axis, with a hand that is free. */
@@ -138,6 +334,50 @@ export class Gripper {
     return true;
   }
 
+  /** Whether `entity` is in the air. */
+  flying(entity: Entity) {
+    return this.flights.some(flight => flight.entity === entity);
+  }
+
+  /** Where `entity` leaves the hand when it is thrown; nothing: not in this form, not so heavy, or two are in the air already. */
+  throwFrom(entity: Entity, player: Position, heading: number): Position | undefined {
+    const mode = this.mode(), by = this.by(entity);
+    if (!by || mode === 'compact' || this.flights.length >= MAX_FLIGHTS || liftOf(entity, mode) === 'heavy') return undefined;
+    const from = this.position(entity, player, heading)!;
+    return mode === 'humanoid' ? [from[0], Math.max(from[1], player[1] + OVERHEAD * this.scale), from[2]] : from;
+  }
+
+  /** Throws a thing held from `from`, where the head looks (`yaw`, `pitch`); returns what takes it back. */
+  toss(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number) {
+    const { holds, flights } = this, angle = this.angles.get(entity.id);
+    const mode = this.mode(), both = this.by(entity) === 'both', lift = LIFT[mode];
+    const reach = throwReach(mode, both, power, (entity.physics?.mass ?? 0) / (both ? lift.both : lift.one)) * this.scale;
+    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    this.pickupHeading = holds.find(hold => hold.entity === entity)!.heading;
+    this.flights = [...flights, { entity, at: from, velocity: throwVelocity(reach, from[1] - entity.size[1] / 2 - player[1], heading, yaw, pitch), bounced: false, ticks: 0 }];
+    this.keep(holds.filter(hold => hold.entity !== entity));
+    return () => {
+      this.flights = flights;
+      if (angle === undefined) this.angles.delete(entity.id);
+      else this.angles.set(entity.id, angle);
+      this.keep(holds);
+    };
+  }
+
+  /** A tick of what is in the air; `hole`: it fell in a pit. Returns what came to rest, and whether it is back where it was before R-01 took it. */
+  flyAll(seconds: number, air: Air, hole: (entity: Entity, at: Position) => boolean): { readonly entity: Entity; readonly back: boolean }[] {
+    const ended: { entity: Entity; back: boolean }[] = [];
+    this.flights = this.flights.flatMap(before => {
+      const { flight, end } = fly(before, seconds, air);
+      if (!end) return [flight];
+      const back = end === 'lost' || hole(flight.entity, flight.at);
+      if (!back) this.placements.set(flight.entity.id, flight.at);
+      ended.push({ entity: flight.entity, back });
+      return [];
+    });
+    return ended;
+  }
+
   /** Lets go of the thing just taken, where it lay (a take the room refused). */
   release() {
     this.keep(this.holds.slice(0, -1));
@@ -145,14 +385,14 @@ export class Gripper {
 
   angle(id: string, heading: number) {
     let turned = this.angles.get(id) ?? 0;
-    // A held part turns with the chassis.
-    for (const hold of this.holds) if (hold.entity.id === id && turnable(hold.entity)) turned += heading - hold.heading;
+    // A held part turns with the chassis, a bulky thing too (both arms are around it).
+    for (const hold of this.holds) if (hold.entity.id === id && (turnable(hold.entity) || bulky(hold.entity.size))) turned += heading - hold.heading;
     return turned;
   }
 
   /** Moves an object that was put down (carried by a belt). */
   shift(entity: Entity, position: Position) {
-    if (!this.things.includes(entity)) this.placements.set(entity.id, position);
+    if (!this.things.includes(entity) && !this.flying(entity)) this.placements.set(entity.id, position);
   }
 
   /** What R and T turn: the last thing taken that turns. */
@@ -172,7 +412,7 @@ export class Gripper {
   place(entity: Entity, position: Position, heading: number) {
     const holds = this.holds;
     const previousAngle = this.angles.get(entity.id);
-    if (turnable(entity)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
     const previous = this.placements.get(entity.id);
     this.placements.set(entity.id, position);
     this.pickupHeading = holds.find(hold => hold.entity === entity)?.heading ?? this.pickupHeading;

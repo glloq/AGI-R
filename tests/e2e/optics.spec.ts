@@ -15,7 +15,9 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
 });
 
 test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/shutter'));
+  // Its lane passes within an arm's length of the controls.
+  const shutter = fixtureRoom('salles/shutter');
+  await openTestRoom(page, { ...shutter, spawn: [(shutter.spawn as number[])[0], 0, 1.18] });
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Alimentation du projecteur');

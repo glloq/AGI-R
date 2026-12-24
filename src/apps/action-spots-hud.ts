@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import { manyTurns } from '../content/hand-traits';
 import { actionSpots, type ActionSpot, type SpotAct } from '../runtime/action-spots';
 import type { World } from '../runtime/world';
 import { iconSvg, PLAY_PATHS } from './icons-play';
@@ -14,13 +15,15 @@ const HAND = '<path d="M9 12V5.5a1.5 1.5 0 0 1 3 0V11l5 1.2c1.5.4 2.2 1.5 2 3L18
 const GLYPHS: Readonly<Record<string, string>> = {
   grip: '<path d="M12 3v4"/><path d="M7 7h10"/><path d="M8 7l-3 5.5L8.5 18"/><path d="M16 7l3 5.5-3.5 5.5"/>',
   drop: '<path d="M12 4v11M8 11l4 4 4-4M4 20h16"/>',
+  throw: '<path d="M4 19C6 9 12 5 19 8"/><path d="M14.5 5l5 3-3 5"/>',
   'turn-left': '<path d="M5 12a7 7 0 1 0 2.5-5.3"/><path d="M4 4l3.5 3-3.5 2.5"/>',
   'turn-right': '<path d="M19 12a7 7 0 1 1-2.5-5.3"/><path d="M20 4l-3.5 3 3.5 2.5"/>',
   Lire: '<path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   Verrouillé: PLAY_PATHS.lock,
   use: HAND,
+  back: '<path d="M5 12a7 7 0 1 0 2.5-5.3"/><path d="M4 4l3.5 3-3.5 2.5"/>',
 };
-const KEYS: Readonly<Record<SpotAct, string>> = { use: 'E', grip: 'G', drop: 'G', 'turn-left': 'R', 'turn-right': 'T' };
+const KEYS: Readonly<Record<SpotAct, string>> = { use: 'E', back: 'T', grip: 'G', drop: 'G', throw: 'G', 'turn-left': 'R', 'turn-right': 'T' };
 /** The buttons keep clear of ZIA's notification above and of the status line below (CSS pixels, at the thing). */
 const MARGIN = { side: 96, top: 146, bottom: 64 } as const;
 /** On a phone the thumbs hold the lower corners: lying down, the buttons stay between them. */
@@ -36,6 +39,10 @@ export interface ActionSpotsActions {
   /** Takes that thing, or puts it down when it is held. */
   grip(entity: Entity): void;
   turn(direction: -1 | 1): void;
+  /** Keeps turning a crank of several turns while its button is held; nothing: let go. */
+  wind(entity: Entity | undefined, back?: boolean): void;
+  /** « Lancer » pressed on a thing held: the throw charges; nothing: let go, it leaves. */
+  toss(entity: Entity | undefined): void;
   fold(): void;
 }
 
@@ -69,13 +76,24 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
     placed = spots.map(({ entity, act, verb }) => {
       const turning = act === 'turn-left' || act === 'turn-right';
       // G does one thing at a time: it takes what is in reach, else puts down the last thing taken.
-      const key = (act === 'use' && entity !== target) || (act === 'drop' && (taking || entity !== world.heldObject)) ? '' : KEYS[act];
+      const key = (act === 'use' && entity !== target) || ((act === 'drop' || act === 'throw') && (taking || entity !== (world.dragged?.entity ?? world.heldObject))) ? '' : KEYS[act];
       const element = button(turning ? '' : verb, `${verb} · ${entity.label}`, GLYPHS[verb] ?? GLYPHS[act]!, key, () => {
+        if (act === 'throw' || (manyTurns(entity) && (act === 'use' || act === 'back'))) return;
         if (act === 'use') actions.use(entity);
         else if (turning) actions.turn(act === 'turn-left' ? -1 : 1);
         else actions.grip(entity);
       });
       element.dataset.spot = `${act}:${entity.id}`;
+      if (manyTurns(entity) && (act === 'use' || act === 'back')) {
+        // Held, it keeps turning (MAINS-7).
+        element.addEventListener('pointerdown', () => actions.wind(entity, act === 'back'));
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(type, () => actions.wind(undefined));
+      }
+      if (act === 'throw') {
+        element.title = `Lancer · ${entity.label} (maintenir, puis relâcher)`;
+        element.addEventListener('pointerdown', () => actions.toss(entity));
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(type, () => actions.toss(undefined));
+      }
       if (turning) element.classList.add('action-spot-turn');
       if (verb === 'Verrouillé') element.dataset.locked = '';
       if (act === 'use' && entity === target) element.dataset.interact = '';

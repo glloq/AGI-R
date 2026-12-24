@@ -470,6 +470,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       Object.keys(roomTemplates).map(id => `template:${id}`), (value, url) => templatePicker.setPicture(value.slice(9), url), new AbortController().signal));
   };
   openNew.addEventListener('click', renderTemplates, { signal: drag.signal });
+  /** A level that begins now (MAINS-7): a hand that holds something works no control. */
+  const newHands = (room: Room): Room => ({ ...room, settings: { ...room.settings, hands: { busy: true } } });
   newRoom.onsubmit = async event => {
     event.preventDefault();
     const values = new FormData(newRoom);
@@ -480,7 +482,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       newRoomDialog.close();
       guide.textContent = 'Nouvelle salle : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id, guide: `${room.title} : salle créée dans le Studio.` });
-      await edit(room);
+      await edit(newHands(room));
     } catch (error) {
       host.querySelector('[data-edit-status]')!.textContent = describeError(error);
     }
@@ -494,7 +496,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     create: async room => {
       guide.textContent = 'Plan d’étage : cliquez ou glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` });
-      await edit(room);
+      await edit(newHands(room));
     },
     // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
     openAmbience: () => { if (editor.editing) void openLevel('ambience', 'ambient'); },

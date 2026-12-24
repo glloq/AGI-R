@@ -1056,7 +1056,7 @@ test('bouton temporisé : son témoin clignote une fois par seconde tant que le 
     await page.goto('./?page=studio&scene=noir');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.locator(hooks.open.charger).click();
-    await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...room, spawn: [0.5, 0, 1.25] })) });
+    await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...room, spawn: [0.5, 0, 1.15] })) });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Veilleuse');
     await page.locator(hooks.tester).click();
     await expect(page.locator('[data-sandbox-editor]')).toBeHidden();

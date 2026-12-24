@@ -1,3 +1,4 @@
+import { HOLD_MAX } from './robot-modes';
 import { kitAssets } from './kit-catalog';
 import { ports, type Entity, type Mechanism } from './room';
 import { knownModel } from './model-pieces';
@@ -66,9 +67,9 @@ export function entityKind(entity: Entity): string {
   return entity.surface ? 'Bloc à matériau' : 'Bloc';
 }
 
-/** A light prop the gripper may carry: not solid, 24 cm at most, no mechanism, not part of the plan. */
+/** A light prop the gripper may carry: not solid, 45 cm at most (both hands), no mechanism, not part of the plan. */
 export function grabEligible(entity: Entity): boolean {
-  return !entity.mechanism && !entity.structure && !entity.solid && Math.max(...entity.size) <= 0.24;
+  return !entity.mechanism && !entity.structure && !entity.solid && Math.max(...entity.size) <= HOLD_MAX.both;
 }
 
 /** What the inspector shows for one selected entity: only the settings that apply to it. */
