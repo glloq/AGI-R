@@ -1,0 +1,3 @@
+# Spirales orchestrées
+
+Cadence hélicoïdale et Valse des manomètres, validées à l'écoute par l'auteur. Les accords et rythmes portent une illusion de Shepard discrète, avec un thème indépendant. Importer les MIDI et appliquer les réglages du catalogue ou préférer les scores natifs. Aucun nouvel instrument ni échantillon audio. Tests : import MIDI, schéma, compte des notes, périodicité et rendu sec simulé (Normal 16 voix/Éco 8). Aucune note tenue coupée en Normal ; en Éco 8 coupures sur Cadence hélicoïdale, zéro sur la Valse. Validation perceptive par l'auteur ; pas de benchmark FPS. Ces sources sont hors du bundle, non intégrées automatiquement dans le Lab.

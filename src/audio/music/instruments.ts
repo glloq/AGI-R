@@ -3,7 +3,7 @@ import { zzfxSamples } from '../zzfx';
 
 /**
  * The instruments, made from ZzFX when a score is loaded. ZzFX draws one wave at a time; a note is
- * two or three of them added once, then only read back at the right speed while playing.
+ * a few of them added once, then only read back at the right speed while playing.
  */
 export interface Layer {
   /** ZzFX's shape: 0 sine, 1 triangle, 2 saw, 4 noise, 5 square. */
@@ -13,6 +13,8 @@ export interface Layer {
   readonly gain: number;
   /** Time constant of the fade (s); absent, the wave is steady. */
   readonly fade?: number;
+  /** Extra gain at the beginning only, reaching zero before the sustain loop. */
+  readonly onsetGain?: number;
   readonly curve?: number;
   /** Low-pass, as a multiple of the note's pitch; for a drum, ZzFX's filter in Hz (< 0 low-pass). */
   readonly cut?: number;
@@ -24,6 +26,8 @@ export interface Instrument {
   readonly layers: readonly Layer[];
   /** Steady instruments repeat the end of their sample while the key is held. */
   readonly loop?: boolean;
+  /** The part played once before the sustain loop, in seconds (at the sample's root note). */
+  readonly leadIn?: number;
   /** Rise and fall of a note (s, time constants). */
   readonly attack: number;
   readonly release: number;
@@ -39,8 +43,22 @@ export const INSTRUMENTS: Readonly<Record<Exclude<MusicInstrument, 'batterie'>, 
     { shape: 2, ratio: 0.9965, gain: 0.34, cut: 5 }, { shape: 2, ratio: 1.0035, gain: 0.34, cut: 5 }, { shape: 0, ratio: 1, gain: 0.35 } ] },
   cordes: { seconds: 1.2, loop: true, attack: 0.09, release: 0.18, gain: 0.27, layers: [
     { shape: 2, ratio: 0.994, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1.006, gain: 0.35, cut: 11 } ] },
+  violoncelle: { seconds: 0.55, loop: true, leadIn: 0.16, attack: 0.047, release: 0.12, gain: 0.48, layers: [
+    { shape: 1, ratio: 1, gain: 0.42 }, { shape: 0, ratio: 2, gain: 0.29 },
+    { shape: 2, ratio: 1, gain: 0.22, onsetGain: 0.31, cut: 15 },
+    { shape: 0, ratio: 3, gain: 0.15, onsetGain: 0.10 } ] },
   orgue: { seconds: 0.8, loop: true, attack: 0.012, release: 0.04, gain: 0.3, layers: [
     { shape: 0, ratio: 1, gain: 0.5 }, { shape: 0, ratio: 2, gain: 0.3 }, { shape: 0, ratio: 3.001, gain: 0.2 }, { shape: 0, ratio: 4, gain: 0.1 } ] },
+  // Odd harmonics give the reed its hollow tone; a quiet even harmonic keeps it from sounding square.
+  'clarinette-basse': { seconds: 0.48, loop: true, attack: 0.043, release: 0.085, gain: 0.49, layers: [
+    { shape: 0, ratio: 1, gain: 0.66 }, { shape: 0, ratio: 3, gain: 0.32 },
+    { shape: 0, ratio: 5, gain: 0.14 }, { shape: 0, ratio: 7, gain: 0.07 },
+    { shape: 0, ratio: 2, gain: 0.06 } ] },
+  // The slightly inharmonic strike decays much faster than the damped strings.
+  'piano-prepare': { seconds: 1.15, attack: 0.003, release: 0.075, gain: 0.52, layers: [
+    { shape: 0, ratio: 1, gain: 0.57, fade: 0.30 }, { shape: 0, ratio: 2.003, gain: 0.22, fade: 0.15 },
+    { shape: 0, ratio: 3.014, gain: 0.11, fade: 0.092 }, { shape: 0, ratio: 4.77, gain: 0.18, fade: 0.033 },
+    { shape: 0, ratio: 8.29, gain: 0.09, fade: 0.013 } ] },
   piano: { seconds: 2, attack: 0.002, release: 0.09, gain: 0.5, layers: [
     { shape: 0, ratio: 1, gain: 0.7, fade: 0.75 }, { shape: 0, ratio: 2.001, gain: 0.2, fade: 0.4 }, { shape: 1, ratio: 1.002, gain: 0.2, fade: 0.5 }, { shape: 0, ratio: 14, gain: 0.12, fade: 0.07 } ] },
   cloche: { seconds: 1.8, attack: 0.001, release: 0.5, gain: 0.42, layers: [
@@ -138,7 +156,7 @@ function wave(params: number[], length: number, rate: number, finer: boolean): F
 /** The length of a sample and where its loop starts, in frames: known without making it. */
 export function sampleShape(instrument: Instrument, hz: number, grain: Grain) {
   const rate = hz ? grain.rate : grain.drumRate;
-  const settle = Math.round(SETTLE * rate);
+  const settle = Math.round((instrument.leadIn ?? SETTLE) * rate);
   const seconds = instrument.seconds * grain.length;
   // A loop holds whole cycles of every layer: it goes round without a click, and without a blend.
   const loop = instrument.loop ? Math.round(Math.max(1, Math.round(seconds * hz)) * rate / hz) : 0;
@@ -168,6 +186,10 @@ export function* makeSample(instrument: Instrument, hz: number, grain: Grain): G
     let level = layer.gain;
     const keep = layer.fade ? Math.exp(-1 / (layer.fade * grain.length * rate)) : 1;
     for (let i = 0; i < length; i++, level *= keep) data[i]! += samples[i]! * level;
+    if (loop && layer.onsetGain) {
+      // Only the pre-loop attack changes colour; never repeat it while holding a note.
+      for (let i = 0; i < settle; i++) data[i]! += samples[i]! * layer.onsetGain * (1 - i / settle) ** 2;
+    }
     yield;
   }
   if (loop) {

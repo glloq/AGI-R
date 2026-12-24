@@ -1,0 +1,125 @@
+{
+  "method": "Native import, schema, note count, monotonic octave and periodic pitch class verification; dry mono PCM approximation using original ZzFX grain, envelopes, quantized velocity and voice limits; excluding Web Audio stereo/preview boost.",
+  "tracks": [
+    {
+      "id": "cadence-helicoidale",
+      "bpm": 142,
+      "beats": 128,
+      "notes": 1270,
+      "midBytes": 10329,
+      "scoreBytes": 5459,
+      "normal": {
+        "voices": 16,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.5859,
+        "rms": 0.1232,
+        "tracks": [
+          {
+            "peak": 0.1103,
+            "rms": 0.0308
+          },
+          {
+            "peak": 0.2258,
+            "rms": 0.074
+          },
+          {
+            "peak": 0.3354,
+            "rms": 0.0582
+          },
+          {
+            "peak": 0.4625,
+            "rms": 0.0728
+          }
+        ],
+        "duration": 54.085
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 8,
+        "spiralStolen": 8,
+        "peak": 0.5996,
+        "rms": 0.1124,
+        "tracks": [
+          {
+            "peak": 0.1085,
+            "rms": 0.0307
+          },
+          {
+            "peak": 0.2097,
+            "rms": 0.0705
+          },
+          {
+            "peak": 0.2938,
+            "rms": 0.054
+          },
+          {
+            "peak": 0.4604,
+            "rms": 0.0608
+          }
+        ],
+        "duration": 54.085
+      }
+    },
+    {
+      "id": "valse-manometres",
+      "bpm": 154,
+      "beats": 144,
+      "notes": 1162,
+      "midBytes": 9471,
+      "scoreBytes": 5100,
+      "normal": {
+        "voices": 16,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6644,
+        "rms": 0.1233,
+        "tracks": [
+          {
+            "peak": 0.1429,
+            "rms": 0.0497
+          },
+          {
+            "peak": 0.2353,
+            "rms": 0.0741
+          },
+          {
+            "peak": 0.294,
+            "rms": 0.0686
+          },
+          {
+            "peak": 0.2656,
+            "rms": 0.0441
+          }
+        ],
+        "duration": 56.104
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6249,
+        "rms": 0.116,
+        "tracks": [
+          {
+            "peak": 0.1405,
+            "rms": 0.0487
+          },
+          {
+            "peak": 0.2301,
+            "rms": 0.0707
+          },
+          {
+            "peak": 0.2822,
+            "rms": 0.0648
+          },
+          {
+            "peak": 0.2457,
+            "rms": 0.0369
+          }
+        ],
+        "duration": 56.104
+      }
+    }
+  ]
+}

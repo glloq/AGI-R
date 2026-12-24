@@ -1,0 +1,365 @@
+{
+  "method": "Native import, schema, note count, monotonic octave and periodic pitch class verification; dry mono PCM approximation using original ZzFX grain, envelopes, quantized velocity and voice limits; excluding Web Audio stereo/preview boost.",
+  "tracks": [
+    {
+      "id": "rotor-magnetique",
+      "bpm": 146,
+      "beats": 128,
+      "notes": 1235,
+      "midBytes": 10045,
+      "scoreBytes": 5308,
+      "normal": {
+        "voices": 16,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6199,
+        "rms": 0.123,
+        "tracks": [
+          {
+            "peak": 0.1228,
+            "rms": 0.0327
+          },
+          {
+            "peak": 0.2167,
+            "rms": 0.0732
+          },
+          {
+            "peak": 0.2242,
+            "rms": 0.0423
+          },
+          {
+            "peak": 0.53,
+            "rms": 0.0792
+          }
+        ],
+        "duration": 52.603
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 8,
+        "spiralStolen": 8,
+        "peak": 0.6091,
+        "rms": 0.112,
+        "tracks": [
+          {
+            "peak": 0.1234,
+            "rms": 0.0324
+          },
+          {
+            "peak": 0.2103,
+            "rms": 0.0704
+          },
+          {
+            "peak": 0.2146,
+            "rms": 0.0417
+          },
+          {
+            "peak": 0.5193,
+            "rms": 0.0661
+          }
+        ],
+        "duration": 52.603
+      }
+    },
+    {
+      "id": "syncope-machine",
+      "bpm": 132,
+      "beats": 128,
+      "notes": 1171,
+      "midBytes": 9533,
+      "scoreBytes": 5043,
+      "normal": {
+        "voices": 15,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6539,
+        "rms": 0.1331,
+        "tracks": [
+          {
+            "peak": 0.2011,
+            "rms": 0.0381
+          },
+          {
+            "peak": 0.3071,
+            "rms": 0.0889
+          },
+          {
+            "peak": 0.3149,
+            "rms": 0.0635
+          },
+          {
+            "peak": 0.3621,
+            "rms": 0.0613
+          }
+        ],
+        "duration": 58.182
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 27,
+        "spiralStolen": 21,
+        "peak": 0.6299,
+        "rms": 0.1212,
+        "tracks": [
+          {
+            "peak": 0.2016,
+            "rms": 0.0379
+          },
+          {
+            "peak": 0.2884,
+            "rms": 0.0818
+          },
+          {
+            "peak": 0.2903,
+            "rms": 0.0589
+          },
+          {
+            "peak": 0.3359,
+            "rms": 0.0513
+          }
+        ],
+        "duration": 58.182
+      }
+    },
+    {
+      "id": "marche-relais",
+      "bpm": 130,
+      "beats": 128,
+      "notes": 1152,
+      "midBytes": 9381,
+      "scoreBytes": 4977,
+      "normal": {
+        "voices": 14,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.5707,
+        "rms": 0.1159,
+        "tracks": [
+          {
+            "peak": 0.1411,
+            "rms": 0.0479
+          },
+          {
+            "peak": 0.2182,
+            "rms": 0.0745
+          },
+          {
+            "peak": 0.1937,
+            "rms": 0.0399
+          },
+          {
+            "peak": 0.3177,
+            "rms": 0.062
+          }
+        ],
+        "duration": 59.077
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.5384,
+        "rms": 0.1086,
+        "tracks": [
+          {
+            "peak": 0.14,
+            "rms": 0.0475
+          },
+          {
+            "peak": 0.2077,
+            "rms": 0.0712
+          },
+          {
+            "peak": 0.1925,
+            "rms": 0.0397
+          },
+          {
+            "peak": 0.3564,
+            "rms": 0.0519
+          }
+        ],
+        "duration": 59.077
+      }
+    },
+    {
+      "id": "galop-pistons",
+      "bpm": 156,
+      "beats": 144,
+      "notes": 1436,
+      "midBytes": 11653,
+      "scoreBytes": 6182,
+      "normal": {
+        "voices": 16,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6472,
+        "rms": 0.1398,
+        "tracks": [
+          {
+            "peak": 0.1559,
+            "rms": 0.0408
+          },
+          {
+            "peak": 0.2402,
+            "rms": 0.0905
+          },
+          {
+            "peak": 0.2921,
+            "rms": 0.0752
+          },
+          {
+            "peak": 0.3087,
+            "rms": 0.0619
+          }
+        ],
+        "duration": 55.385
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 41,
+        "spiralStolen": 40,
+        "peak": 0.6147,
+        "rms": 0.129,
+        "tracks": [
+          {
+            "peak": 0.1536,
+            "rms": 0.0398
+          },
+          {
+            "peak": 0.2354,
+            "rms": 0.0848
+          },
+          {
+            "peak": 0.2826,
+            "rms": 0.0707
+          },
+          {
+            "peak": 0.2832,
+            "rms": 0.0518
+          }
+        ],
+        "duration": 55.385
+      }
+    },
+    {
+      "id": "polka-pneumatique",
+      "bpm": 144,
+      "beats": 128,
+      "notes": 1328,
+      "midBytes": 10789,
+      "scoreBytes": 5671,
+      "normal": {
+        "voices": 15,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.631,
+        "rms": 0.1334,
+        "tracks": [
+          {
+            "peak": 0.1204,
+            "rms": 0.0369
+          },
+          {
+            "peak": 0.2402,
+            "rms": 0.0755
+          },
+          {
+            "peak": 0.3394,
+            "rms": 0.0778
+          },
+          {
+            "peak": 0.2838,
+            "rms": 0.0685
+          }
+        ],
+        "duration": 53.333
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 16,
+        "spiralStolen": 16,
+        "peak": 0.5885,
+        "rms": 0.1231,
+        "tracks": [
+          {
+            "peak": 0.1183,
+            "rms": 0.0366
+          },
+          {
+            "peak": 0.2343,
+            "rms": 0.0714
+          },
+          {
+            "peak": 0.3083,
+            "rms": 0.074
+          },
+          {
+            "peak": 0.2579,
+            "rms": 0.0575
+          }
+        ],
+        "duration": 53.333
+      }
+    },
+    {
+      "id": "tango-automates",
+      "bpm": 116,
+      "beats": 128,
+      "notes": 1144,
+      "midBytes": 9317,
+      "scoreBytes": 4970,
+      "normal": {
+        "voices": 16,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.6112,
+        "rms": 0.1267,
+        "tracks": [
+          {
+            "peak": 0.1505,
+            "rms": 0.0509
+          },
+          {
+            "peak": 0.2426,
+            "rms": 0.0802
+          },
+          {
+            "peak": 0.334,
+            "rms": 0.0674
+          },
+          {
+            "peak": 0.2709,
+            "rms": 0.0442
+          }
+        ],
+        "duration": 66.207
+      },
+      "eco": {
+        "voices": 8,
+        "stolen": 0,
+        "spiralStolen": 0,
+        "peak": 0.5643,
+        "rms": 0.1174,
+        "tracks": [
+          {
+            "peak": 0.1491,
+            "rms": 0.0508
+          },
+          {
+            "peak": 0.235,
+            "rms": 0.0753
+          },
+          {
+            "peak": 0.3252,
+            "rms": 0.0618
+          },
+          {
+            "peak": 0.2517,
+            "rms": 0.037
+          }
+        ],
+        "duration": 66.207
+      }
+    }
+  ]
+}
