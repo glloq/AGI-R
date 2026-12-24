@@ -28,6 +28,8 @@ export interface SelectionView {
   readonly vertices: ReadonlySet<number>;
   /** Chosen edges (`edgeKey`) of the active mesh (edge mode). */
   readonly edges?: ReadonlySet<number>;
+  /** Seams of the active mesh (« UV (option) »), drawn in red. */
+  readonly seams?: ReadonlySet<number>;
   /** Show the vertices of the active mesh (vertex mode). */
   readonly showVertices: boolean;
   /** Show the topology edges of the active mesh (modelling). */
@@ -113,6 +115,7 @@ interface NodeEntry {
 }
 
 const SELECT = new Color('#ffb648');
+const SEAM = new Color('#ff3b30');
 const VERTEX = new Color('#d8e6ee');
 /** How much of the surfaces stays in « Filaire » (enough to read the shape) and in « Rayons X ». */
 const WIRE_OPACITY = 0.08;
@@ -149,6 +152,34 @@ function edgeGeometry(mesh: EditableMesh) {
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  return geometry;
+}
+
+/** Thin square rods along segments: a line is one pixel wide whatever is asked, a seam must stand out. */
+function rodGeometry(segments: readonly number[]) {
+  const box = new Box3().setFromArray(segments);
+  const half = Math.max(box.getSize(new Vector3()).length(), 1e-3) * 0.003;
+  const positions: number[] = [];
+  const index: number[] = [];
+  const [from, to, along, side, up] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < segments.length; i += 6) {
+    from.fromArray(segments, i);
+    to.fromArray(segments, i + 3);
+    along.subVectors(to, from).normalize();
+    side.set(Math.abs(along.y) < 0.9 ? 0 : 1, Math.abs(along.y) < 0.9 ? 1 : 0, 0).cross(along).normalize().multiplyScalar(half);
+    up.crossVectors(along, side);
+    const base = positions.length / 3;
+    for (const end of [from, to]) for (const [s, u] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) {
+      positions.push(end.x + side.x * s + up.x * u, end.y + side.y * s + up.y * u, end.z + side.z * s + up.z * u);
+    }
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = [base + k, base + (k + 1) % 4];
+      index.push(a, b, b + 4, a, b + 4, a + 4);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setIndex(index);
   return geometry;
 }
 
@@ -429,6 +460,15 @@ export class AssetViewportScene {
     };
     // « Filaire » already draws them, in a colour that reads on the dark ground.
     if (selection.showEdges && this.display !== 'wire') place(new LineSegments(edgeGeometry(mesh), new LineBasicMaterial({ color: 0x0b1218, transparent: true, opacity: 0.8 })));
+    if (selection.seams?.size) {
+      const positions: number[] = [];
+      for (const key of selection.seams) for (const v of edgeEnds(key)) positions.push(mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!);
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+      // Faint through the element, plain in front: the cuts behind can still be counted.
+      place(new LineSegments(geometry, new LineBasicMaterial({ color: SEAM, transparent: true, opacity: 0.35, depthTest: false })));
+      place(new Mesh(rodGeometry(positions), new MeshBasicMaterial({ color: SEAM, side: DoubleSide })));
+    }
     if (selection.edges?.size) {
       // Chosen edges: drawn over everything, with their ends, so that a thin line stays visible.
       const positions: number[] = [];

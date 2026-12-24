@@ -119,7 +119,7 @@ test('RIG-18 : en jeu, genoux attachés et chenilles sur les marches à la mont�
   let clock = 1000;
   performance.now = () => clock;
   try {
-    robot.restless(true);
+    robot.restless(false);
     robot.mode('humanoid');
     robot.snap();
     const flightPose = { riser: 0, tread: 0, steps: 0 };

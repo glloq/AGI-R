@@ -88,7 +88,9 @@ export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, onl
       if (index === undefined) { index = materialKeys.length; materialKeys.push(material); keyOf.set(material, index); }
       // Under a picture the vertices stay white: glTF multiplies the image by COLOR_0.
       if (material.picture && maps?.(material)) return { ...face, material: index, color: 0xffffff, corners: undefined };
-      return { ...face, material: index, color: face.color ?? material.color };
+      // Published without a picture, a face has no use for its UVs: the source keeps them, the game's file does not.
+      const bare = zoneOf && !material.picture && face.uvs ? { uvs: undefined } : {};
+      return { ...face, ...bare, material: index, color: face.color ?? material.color };
     }),
   }));
   const positions: number[] = [];
