@@ -3435,7 +3435,7 @@ export class World {
 
   private readonly flightUnder = { riser: 0, tread: 0, steps: 0, along: 0, height: 0, facing: 0 };
   /**
-   * PROTOTYPE « escalier », not for merging (read only, for the drawing): the flight of human steps
+   * RIG-18 (read only, for the drawing): the flight of human steps
    * the humanoid stands on or is about to set a foot on. `along`: its centre from the first riser,
    * along the flight (m); `height`: its feet above the foot of the flight (m); `facing`: 1 facing up
    * the flight, −1 facing down. The same object at each call.

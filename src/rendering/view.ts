@@ -262,7 +262,7 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
   private rig: RobotRig = this.lowPoly;
-  /** PROTOTYPE « escalier »: the flight under the robot, in the units of its model. */
+  /** RIG-18: the flight under the robot, in the units of its model. */
   private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
   /**
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
@@ -1388,7 +1388,7 @@ export class View {
     this.heading.setFromAxisAngle(this.up, world.heading);
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
-    // PROTOTYPE « escalier », not for merging: on a flight of human steps the humanoid walks. Asked
+    // RIG-18: on a flight of human steps the humanoid walks. Asked
     // before the pose (the hull goes where the gait puts it). Facing up the flight within 20° it
     // walks, beyond 35° it rides its tracks as before, in between a share of each. In the units of
     // the model (a robot drawn half as big climbs steps twice as high).
@@ -1555,7 +1555,7 @@ export class View {
     }
     this.robotGhosts.visible = this.editable && this.ghostMoods.length > 0;
     express(look.mood ?? NEUTRAL_MOOD);
-    // PROTOTYPE « escalier »: each leg to its own foot, once everything else has posed the robot.
+    // RIG-18: each leg to its own foot, once everything else has posed the robot.
     this.rig.walkLegs?.();
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).

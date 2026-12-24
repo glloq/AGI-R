@@ -12,7 +12,7 @@ import { SuspensionRig } from '../src/rendering/suspension-rig';
 import { NEUTRAL_MOOD } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 
-// PROTOTYPE « escalier » (preview branch, not for merging): the humanoid walks up human steps.
+// RIG-18: the humanoid walks up human steps.
 const RISER = 0.17, TREAD = 0.284, STEPS = 8, FOOT = -1.2;
 const FLIGHT = { riser: RISER, tread: TREAD, steps: STEPS };
 
@@ -31,7 +31,7 @@ function stairRoom(mode: 'humanoid' | 'tall', human = true): unknown {
   };
 }
 
-test('prototype escalier : le pas commence et finit dans la pose de sol plat, et ne pose jamais un pied sous sa marche', () => {
+test('RIG-18 : le pas commence et finit dans la pose de sol plat, et ne pose jamais un pied sous sa marche', () => {
   const pose = newStairPose();
   const stand = TREAD - 0.205 - 0.01;
   // Before the last step's depth ahead of the flight: no gait. Once at the top: the usual stance.
@@ -68,7 +68,7 @@ test('prototype escalier : le pas commence et finit dans la pose de sol plat, et
   expect(stairWalk(FLIGHT, 0.3, RISER, pose, 0)).toBeUndefined();
 });
 
-test('prototype escalier : le monde dit la volée humaine sous l’humanoïde, et rien dans les autres cas', () => {
+test('RIG-18 : le monde dit la volée humaine sous l’humanoïde, et rien dans les autres cas', () => {
   const world = new World(stairRoom('humanoid'));
   expect(world.stairsUnder()).toBeUndefined();
   for (let i = 0; i < 60 && world.player[2] > FOOT - 0.5; i++) world.drive(1, 0, 1 / 30, false);
@@ -90,7 +90,7 @@ test('prototype escalier : le monde dit la volée humaine sous l’humanoïde, e
   expect(low.stairsUnder()).toBeUndefined();
 });
 
-test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches à la montée comme à la descente, puis la pose habituelle', async () => {
+test('RIG-18 : en jeu, genoux attachés et chenilles sur les marches à la montée comme à la descente, puis la pose habituelle', async () => {
   const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
   const robot = new BetaRobot(gltf.scene);
@@ -170,7 +170,7 @@ test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches
   }
 }, 120000);
 
-test('prototype escalier : un escalier humain du plan, sur tout un étage, se monte en marchant sans que les genoux se détachent', async () => {
+test.each([['animations réduites', true], ['foulée vivante (RIG-17)', false]])('RIG-18 : un escalier humain du plan, sur tout un étage, se monte en marchant sans que les genoux se détachent, %s', async (_, calm) => {
   // The plan of tests/floor-plan-storeys.test.ts: two storeys, human stairs rising +x from the west of a room 10 m wide.
   const ground = floorPlanSchema.parse(singleRoomPlan(6, 5));
   const room = ground.rooms[0]!;
@@ -194,7 +194,7 @@ test('prototype escalier : un escalier humain du plan, sur tout un étage, se mo
   let clock = 1000;
   performance.now = () => clock;
   try {
-    robot.restless(false);
+    robot.restless(calm);
     robot.mode('humanoid');
     robot.snap();
     const flightPose = { riser: 0, tread: 0, steps: 0 };

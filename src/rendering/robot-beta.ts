@@ -14,8 +14,8 @@ import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
 import { GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
-import { newStairPose, stairWalk, type StairFlight, type StairPose } from './robot-stair-walk';
 import { BodyLife, type BodyOffsets } from './robot-body-life';
+import { newStairPose, stairWalk, type StairFlight, type StairPose } from './robot-stair-walk';
 import { ArmLife } from './robot-arm-life';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
@@ -970,7 +970,7 @@ export class BetaRobot implements RobotRig {
 
   setPose(asked: SuspensionPose) {
     this.suspension = asked;
-    // PROTOTYPE « escalier »: walking up a flight, the feet stand on the steps one by one: what the
+    // RIG-18: walking up a flight, the feet stand on the steps one by one: what the
     // suspension gives (both tracks along the flight, the hull nose up) fades with the gait's weight.
     const walk = this.stairNow;
     const pose = walk ? this.flatter(asked, 1 - this.stairWeight) : asked;
@@ -1005,17 +1005,17 @@ export class BetaRobot implements RobotRig {
       c.z = f.z + y * sin + z * cos;
     }
     this.chassis.rotation.set(pose.chassis.pitch * (1 - up) + this.pose.tilt + this.sway.pitch.value + sink, this.sway.twist.value, pose.chassis.roll * (1 - up) + this.sway.roll.value);
-    // The hull where the gait puts it, from here on: the arms and what they hold follow it.
-    if (walk) {
-      this.chassis.position.y += walk.hull.lift;
-      this.chassis.position.z -= walk.hull.ahead;
-    }
     const live = this.bodyNow;
     if (live) {
       this.chassis.position.y += live.lift;
       this.chassis.rotation.x += live.pitch;
       this.chassis.rotation.y += live.twist;
       this.chassis.rotation.z += live.roll;
+    }
+    // The hull where the gait puts it, from here on: the arms and what they hold follow it.
+    if (walk) {
+      this.chassis.position.y += walk.hull.lift;
+      this.chassis.position.z -= walk.hull.ahead;
     }
     this.fitLegs();
   }
@@ -1104,7 +1104,7 @@ export class BetaRobot implements RobotRig {
     for (const skin of this.skins) skin.moved(part);
   }
 
-  // ---- PROTOTYPE « escalier », not for merging: the humanoid walks up human steps. ----------------
+  // ---- RIG-18: the humanoid walks up human steps (robot-stair-walk.ts). ----
   private readonly stairPose = newStairPose();
   private stairNow: StairPose | undefined;
   private stairWeight = 0;
@@ -1290,7 +1290,6 @@ export class BetaRobot implements RobotRig {
     this.placed = '';
     this.placeGrousers();
   }
-  // ---- end of the prototype -------------------------------------------------------------------------
 
   /** The shins' slide (m) and lean (rad): the upper parts' vertices move along the leaning shins. */
   private shinsAt(slide: number, lean: number) {
@@ -1965,9 +1964,9 @@ export class BetaRobot implements RobotRig {
     motion.speed += (speed - motion.speed) * k;
     motion.turn += (turn / seconds - motion.turn) * k;
     motion.accel += ((motion.speed - before) / seconds - motion.accel) * k;
-    // A hand that takes or puts down, a head that taps a control: the body holds still under them.
-    // PROTOTYPE « escalier »: on a flight of human steps too, where the gait carries it.
-    const steady = !!this.gesture || !!this.pending || this.striking() > 0 || this.stairWeight > 0;
+    // A hand that takes or puts down, a head that taps a control, the steps of a flight (their own
+    // gait): the stride leaves them the body.
+    const steady = !!this.stairNow || !!this.gesture || !!this.pending || this.striking() > 0;
     this.bodyNow = this.bodyLife.update(now / 1000, seconds, this.current === 'humanoid' ? this.pose.stand : 0, motion, forward, turn, steady, this.life.rest);
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
     // Speeding up (forward is −Z): the hull lags, nose up; braking, it dips; on its legs it leans

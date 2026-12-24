@@ -1,6 +1,6 @@
 /**
- * PROTOTYPE, not for merging (study « monter les escaliers humains en marchant », 2026-12-24,
- * preview branch asked by greg): where the humanoid puts its feet on a flight of human steps. One foot, then the other, onto each step: the lead foot
+ * RIG-18 (greg 2026-12-24, « monter les escaliers humains en marchant »): where the humanoid puts
+ * its feet on a flight of human steps. One foot, then the other, onto each step: the lead foot
  * rides the nosing line up a step (its track pitched to the flight), the body goes up on that leg
  * while the other foot follows. Pure numbers, no Three.js, no clock: the pose only depends on where
  * the robot is along the flight, so it plays backwards going down and stands still when the robot does.
