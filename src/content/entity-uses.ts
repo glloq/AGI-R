@@ -125,6 +125,9 @@ export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
     const text = ids.has(entity.id) ? undefined : holds(entity, ids);
     if (text) uses.push({ text, open: { at: 'object', entity: entity.id }, blocks: true });
   }
+  for (const entity of room.entities) if (!ids.has(entity.id) && entity.particles?.some(jet => jet.on !== undefined && ids.has(jet.on))) {
+    uses.push({ text: `Les particules de ${quoted(entity.label)} sortent tant qu’il est actif : elles s’arrêteraient.`, open: { at: 'object', entity: entity.id } });
+  }
   for (const link of room.links) {
     if (ids.has(link.from) === ids.has(link.to)) continue;
     uses.push({ text: ids.has(link.from) ? `Un fil commande ${name(link.to)}.` : `Un fil vient de ${name(link.from)}.`, open: { at: 'rule', to: link.to, input: link.input ?? 'in' } });
@@ -144,12 +147,18 @@ export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
   return uses;
 }
 
+/** Particles that followed an object that leaves wait for an animation: nothing comes out by itself. */
+function withoutSource(entity: Entity, ids: ReadonlySet<string>): Entity {
+  if (!entity.particles?.some(jet => jet.on !== undefined && ids.has(jet.on))) return entity;
+  return { ...entity, particles: entity.particles.map(({ on, ...jet }) => (on !== undefined && ids.has(on) ? { ...jet, when: 'clip' as const } : { ...jet, ...(on === undefined ? {} : { on }) })) };
+}
+
 /** The room without the objects and without what the rest of the level said of them; a production line goes on without them. */
 export function withoutEntities(whole: Room, asked: ReadonlySet<string>): Room {
   const { room, ids } = lineWithout(whole, asked);
   const next: Room = {
     ...room,
-    entities: room.entities.filter(entity => !ids.has(entity.id)),
+    entities: room.entities.filter(entity => !ids.has(entity.id)).map(entity => withoutSource(entity, ids)),
     links: room.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
   };
   if (room.reactions) next.reactions = room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]);

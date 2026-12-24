@@ -45,6 +45,7 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
+import { mountObjectParticles } from './object-particles';
 import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { mountWayTool, wayTracing } from './way-tool';
@@ -176,6 +177,8 @@ export interface EditorHost {
   openLogic?(target: LogicOpen): void;
   /** Opens the atelier Sons on the selection (LIENS-26). */
   openSounds?(): void;
+  /** Asks for a point of an object in the view (docs/175). */
+  pickPoint?(done: (point: readonly [number, number, number], entity: Entity) => void): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
   /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
@@ -1071,6 +1074,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit: (next, text) => { commit(next); message.textContent = `${text} (Ctrl+Z pour revenir).`; },
     ...(host.openSounds ? { open: host.openSounds } : {}),
   });
+  /** « Particules » of the selection (docs/175): what comes out of it, whatever it is. */
+  const showParticles = mountObjectParticles(q('[data-object-particles]'), {
+    room: () => draft,
+    commit: (next, id) => commit(next, id),
+    ...(host.pickPoint ? { pick: done => host.pickPoint!(done) } : {}),
+    play: (id, jets) => host.session().edit.particles(id, jets),
+  });
   let ambianceShownFor: string | undefined;
   function showAmbiance(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-ambiance]');
@@ -1398,6 +1408,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
+    showParticles(current);
     showSounds(current);
     showAmbiance(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
