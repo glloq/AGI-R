@@ -104,7 +104,7 @@ test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint 
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   // A green strip on the north wall, at the robot's eye level, in front of it.
   const room = {
-    ...fixture, spawn: [-0.5, 0, 1.25], lighting: undefined,
+    ...fixture, spawn: [-0.5, 0, 1.15], lighting: undefined,
     routes: [{ id: 'bandeau-signal', profile: 'glow', kind: 'strip', color: 'green', radius: 0.03, signal: 'interrupteur', points: [[-1.4, 0.5, -3, 5], [0.6, 0.5, -3, 5]] }],
   };
   const canvas = page.locator('canvas[data-robot-model]');

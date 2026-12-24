@@ -152,15 +152,15 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   await expect(trace).toContainText('terminal · actif');
   // Two floppies: E picks each one up at once (a single action never opens a panel).
   await canvas.focus();
-  await goTo(page, 1.0, 0.55);
+  await goTo(page, 1.15, 0.5);
   await face(page, 0, true);
   await expect(status).toContainText('E · Disquette « Accès »');
   await page.keyboard.press('e');
-  await page.clock.runFor(100);
+  await page.clock.runFor(800);
   await expect(page.locator('dialog.focus-panel')).toHaveCount(0);
   await expect(status).toContainText('E · Disquette « Note »');
   await page.keyboard.press('e');
-  await page.clock.runFor(100);
+  await page.clock.runFor(800);
   await expect(status).toContainText('2 modules transportés');
   // The console: power, then the second floppy chosen by name.
   await goTo(page, 1.4, -0.3);

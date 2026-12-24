@@ -1,6 +1,6 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
+import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, nearer, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
 import { hooks } from './ui';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
@@ -28,7 +28,7 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
 });
 
 test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/socket'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/socket'), 0.15));
   await expect(page.locator('[data-status]')).toContainText('Module transportable');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -40,13 +40,16 @@ test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) =>
 });
 
 test('arme le compteur et traverse la porte commandée par la plaque', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/plate'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/plate'), 0.1));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Compteur');
   await page.locator('canvas[data-robot-model]').focus();
-  for (let press = 0; press < 3; press++) await page.keyboard.press('e');
-  await expect(trace).toContainText('enable · actif');
+  // Each press waits for the hand to come back (half a second, MAINS-6).
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect(trace).toContainText('enable · actif', { timeout: 900 });
+  }).toPass({ timeout: 20_000 });
   await page.keyboard.down('w');
   await expect(trace).toContainText('gate · actif');
   // Driven in real time: R-01 leaves the plate after a few simulated seconds, which a slow software
@@ -56,7 +59,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
 });
 
 test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/sequence'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/sequence'), 0.2));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Commande B');
@@ -70,7 +73,7 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
 });
 
 test('maintient la porte ouverte après l’impulsion puis efface la mémoire', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/memory'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/memory'), 0.2));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Impulsion de réinitialisation');
@@ -203,7 +206,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   await view.focus();
   // One press of E: one step of 5 cm (ADR 0086), the block stays within reach.
   await page.keyboard.press('e');
-  await page.clock.runFor(100);
+  await page.clock.runFor(800);
   await expect(view).toHaveAttribute('data-target', 'weight-1-cargo');
   // Driving into it pushes it onto the plate (34 cm: about 0.75 s of pushing).
   await page.keyboard.down('w');
@@ -456,7 +459,7 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   await face(page, Math.atan2(0.1, 0.55), true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(page.locator('[data-trace]')).toContainText('top-switch · actif');
   expect(await height()).toBeCloseTo(0.9, 2);
 });
@@ -482,7 +485,7 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   await face(page, 0, true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(trace).toContainText('ceiling-light · actif');
   await goTo(page, ...at(-1.3, -1.3));
   await face(page, Math.PI / 4, true);
@@ -512,10 +515,9 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
   const at = await stationFrame(page, [0, 1.6]);
   const trace = page.locator('[data-trace]');
   await goTo(page, ...at(-1.9, 1.75));
-  await face(page, 0, true);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await faceTowards(page, ...at(-1.9, 1.2), 'Interrupteur du plafonnier');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(trace).toContainText('lamp-mark · actif');
   await goTo(page, ...at(0, -0.5));
   await face(page, 0, true);
@@ -633,7 +635,7 @@ test('démo Bureaux : caméra proche, montée par la planche jusqu’à l’inte
   expect(await height()).toBeCloseTo(0.75, 2);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la salle de réunion');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(page.locator('[data-trace]')).toContainText('interrupteur · actif');
 });
 
@@ -659,7 +661,7 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   await face(page, 0, true);
   await expect(status).toContainText('E · Disquette « Accès porte »');
   await page.keyboard.press('e');
-  await page.clock.runFor(300);
+  await page.clock.runFor(1000);
   await goTo(page, ...at(-0.6, -1.25));
   await face(page, 0, true);
   await expect(status).toContainText('E · Console AGI-R');
@@ -703,7 +705,7 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   await face(page, 0, true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(page.locator('[data-trace]')).toContainText('under-light · actif');
 });
 
@@ -766,10 +768,9 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
   const trace = page.locator('[data-trace]');
   // Ceiling light on (the arrow on the floor appears), robot lamp on (the eye on the north wall).
   await goTo(page, ...at(-1.9, 1.75));
-  await face(page, 0, true);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await faceTowards(page, ...at(-1.9, 1.2), 'Interrupteur du plafonnier');
   await page.keyboard.press('e');
-  await page.clock.runFor(600);
+  await page.clock.runFor(1300);
   await expect(trace).toContainText('lamp-mark · actif');
   await page.keyboard.press('f');
   await page.clock.runFor(300);

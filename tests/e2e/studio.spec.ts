@@ -201,7 +201,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page).toHaveURL(/page=studio-test$/);
   await page.locator('canvas[data-robot-model]').focus();
-  await expect(page.locator('[data-status]')).toContainText('Interrupteur');
+  await approachPrompt(page, 0, 'Interrupteur');
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('door-1 · actif');
 });
