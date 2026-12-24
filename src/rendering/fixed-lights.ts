@@ -53,16 +53,24 @@ export interface FixedLight {
   readonly room: number;
 }
 
-const vectors = () => Array.from({ length: FIXED_LIGHTS }, () => new T.Vector3());
+/**
+ * The arrays of the lamps, flat (x, y, z of each lamp in turn): Three.js sends a `Float32Array` as
+ * it is. An array of `Vector3` was copied into one, lamp by lamp, for every program of every
+ * image, about forty times an image in Complexe (lot OPTIM-IMAGE, docs/status).
+ */
+const flat = (width: number) => new Float32Array(FIXED_LIGHTS * width);
+const shapes = flat(4);
+// Until a lamp is written there: a point lamp (cone −2) that sheds nothing.
+for (let index = 0; index < FIXED_LIGHTS; index++) shapes.set([0, -2, -2, 0], index * 4);
 /** Uniforms shared by every patched material (one active view at a time). */
 const shared = {
   /** Lamps written in the arrays: the shaders stop there. */
   agiFixedCount: { value: 0 },
-  agiFixedPosition: { value: vectors() },
-  agiFixedColor: { value: vectors() },
+  agiFixedPosition: { value: flat(3) },
+  agiFixedColor: { value: flat(3) },
   /** Range, cosine of the cone (−2: a point lamp), cosine of the full-light cone (a point lamp: its share upwards), room. */
-  agiFixedShape: { value: Array.from({ length: FIXED_LIGHTS }, () => new T.Vector4(0, -2, -2, 0)) },
-  agiFixedAxis: { value: vectors() },
+  agiFixedShape: { value: shapes },
+  agiFixedAxis: { value: flat(3) },
   agiFixedRoomOn: roomMaskUniforms.agiRoomOn,
   agiFixedRoomMap: roomMaskUniforms.agiRoomMap,
   agiFixedRoomBox: roomMaskUniforms.agiRoomBox,
@@ -74,14 +82,30 @@ const shared = {
  * the shaders only loop over the lit ones.
  */
 export function writeFixedLights(lights: readonly FixedLight[]) {
+  const positions = shared.agiFixedPosition.value;
+  const colors = shared.agiFixedColor.value;
+  const axes = shared.agiFixedAxis.value;
   let count = 0;
   for (const light of lights) {
     if (count === FIXED_LIGHTS) break;
     if (light.color.r + light.color.g + light.color.b <= 0) continue;
-    shared.agiFixedPosition.value[count]!.copy(light.position);
-    shared.agiFixedColor.value[count]!.set(light.color.r, light.color.g, light.color.b);
-    shared.agiFixedShape.value[count]!.set(light.range, light.spot?.coneCos ?? -2, light.spot?.penumbraCos ?? light.up ?? 1, light.room);
-    if (light.spot) shared.agiFixedAxis.value[count]!.copy(light.spot.axis);
+    const at = count * 3;
+    positions[at] = light.position.x;
+    positions[at + 1] = light.position.y;
+    positions[at + 2] = light.position.z;
+    colors[at] = light.color.r;
+    colors[at + 1] = light.color.g;
+    colors[at + 2] = light.color.b;
+    const shape = count * 4;
+    shapes[shape] = light.range;
+    shapes[shape + 1] = light.spot?.coneCos ?? -2;
+    shapes[shape + 2] = light.spot?.penumbraCos ?? light.up ?? 1;
+    shapes[shape + 3] = light.room;
+    if (light.spot) {
+      axes[at] = light.spot.axis.x;
+      axes[at + 1] = light.spot.axis.y;
+      axes[at + 2] = light.spot.axis.z;
+    }
     count++;
   }
   shared.agiFixedCount.value = count;

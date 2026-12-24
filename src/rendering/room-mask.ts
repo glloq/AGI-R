@@ -795,6 +795,24 @@ const DARK_REFLECTIONS = `
 `;
 
 /**
+ * What each material was last patched for (`patchKey`). Every render asks again for every material
+ * of the scene: a material already patched for the same plan is left at once, without a look at
+ * its defines (lot OPTIM-IMAGE). Not in `userData`: a clone copies that, not its shader patch.
+ */
+const patchedFor = new WeakMap<T.Material, number>();
+/** The arguments of `patchMaterial` as one number (each count under 1024: the shaders hold far fewer). */
+const patchKey = (rooms: boolean, dark: number, exact: boolean, spilled: number, ducts: number, ductSpilled: number) =>
+  (((dark * 1024 + spilled) * 1024 + ducts) * 1024 + ductSpilled) * 4 + (rooms ? 1 : 0) + (exact ? 2 : 0);
+
+/** Sets or removes one define of a material; the material recompiles when it changes. */
+function define(material: T.Material, defines: Record<string, unknown>, name: string, value: string | number | undefined) {
+  if (defines[name] === value) return;
+  if (value === undefined) delete defines[name];
+  else defines[name] = value;
+  material.needsUpdate = true;
+}
+
+/**
  * Adds the halo and the room test to a lit material (once; it recompiles once). `rooms`: the
  * material is drawn in a room with a plan; elsewhere the room test is left out of its program
  * (one varying, one texture fetch and a few tests less per fragment).
@@ -802,17 +820,19 @@ const DARK_REFLECTIONS = `
  * `exact`: they are tested per fragment (a view whose decor is not cut into cells).
  */
 export function patchMaterial(material: T.Material, rooms = true, dark = 0, exact = false, spilled = 0, ducts = 0, ductSpilled = 0) {
+  const key = patchKey(rooms, dark, exact, spilled, ducts, ductSpilled);
+  if (patchedFor.get(material) === key) return false;
   if (!isLit(material)) return false;
+  patchedFor.set(material, key);
   const defines: Record<string, unknown> = (material.defines ??= {});
   const darkened = rooms && dark > 0;
   const ducted = rooms && ducts > 0;
-  for (const [name, value] of [[ROOMS, rooms ? '' : undefined], [DARK, darkened ? dark : undefined], [EXACT, darkened && exact ? '' : undefined], [SPILLS, darkened && spilled > 0 ? spilled : undefined],
-    [DUCTS, ducted ? ducts : undefined], [DUCT_SPILLS, ducted && ductSpilled > 0 ? ductSpilled : undefined]] as const) {
-    if (defines[name] === value) continue;
-    if (value === undefined) delete defines[name];
-    else defines[name] = value;
-    material.needsUpdate = true;
-  }
+  define(material, defines, ROOMS, rooms ? '' : undefined);
+  define(material, defines, DARK, darkened ? dark : undefined);
+  define(material, defines, EXACT, darkened && exact ? '' : undefined);
+  define(material, defines, SPILLS, darkened && spilled > 0 ? spilled : undefined);
+  define(material, defines, DUCTS, ducted ? ducts : undefined);
+  define(material, defines, DUCT_SPILLS, ducted && ductSpilled > 0 ? ductSpilled : undefined);
   lightsChunk ??= maskedLights();
   const chunk = lightsChunk;
   return patchShader(material, 'agiRoomMask', LIGHTS, shader => {
