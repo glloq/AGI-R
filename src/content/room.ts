@@ -27,7 +27,7 @@ import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank'
 import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { handGesture } from './hand-traits';
-import { HOLD_MAX, robotModesSchema } from './robot-modes';
+import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -2334,12 +2334,13 @@ export const roomDocumentSchema = z.strictObject({
     const holdable = !mechanism || mechanism.type === 'optical-filter' ||
       (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
     const hold = room.entities[index]!.hold;
-    if (hold && (hold.hands ? hold.how !== undefined || hold.throw !== undefined || !handGesture(room.entities[index]!) || mechanism?.type === 'item' : hold.how === 'drag' ? mechanism?.type !== 'push-block' || hold.throw !== undefined : !grippable)) {
+    if (hold && (hold.hands ? hold.how !== undefined || hold.throw !== undefined || !handGesture(room.entities[index]!) || mechanism?.type === 'item' : hold.how === 'drag' ? mechanism?.type !== 'push-block' || grippable || hold.throw !== undefined : !grippable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre ; « à traîner », à un objet qu’il pousse ; « à deux mains », à une commande.' });
     }
-    if (grippable && (solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
+    // A block R-01 pushes may be lifted too (MAINS-9).
+    if (grippable && (mechanism?.type === 'push-block' ? !carriable(size) : solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
+        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres ; et ce qu’il pousse, de 45 cm de large et 90 cm de haut au plus.' });
     }
     if (mount !== undefined) {
       const carrier = entities.get(mount);

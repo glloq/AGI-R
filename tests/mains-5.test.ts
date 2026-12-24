@@ -191,10 +191,13 @@ test('Complexe : un cône du hall se tire d’une main', () => {
   expect(where(world, id)[2]! - before[2]!).toBeGreaterThan(0.2);
 });
 
-test('Lab : rendre poussable un accessoire maniable coche aussi « Se traîne » ; revenu fixe, il ne se traîne plus', () => {
+test('Lab : rendre poussable un accessoire maniable le fait porter, ou traîner s’il est trop grand ; revenu fixe, plus rien', () => {
   const prop = (model: string) => ({ id: 'a', label: 'A', color: '#888888', solid: true, model, position: [0, 0.4, 0], size: [0.4, 0.8, 0.4] }) as unknown as Entity;
   const cone = toPhysics(prop('traffic-cone'), 'dynamic');
-  expect(cone.hold).toEqual({ how: 'drag' });
-  expect(toPhysics(cone, 'static').hold).toBeUndefined();
+  expect([cone.grippable, cone.hold]).toEqual([true, undefined]);
+  expect(toPhysics(cone, 'static').grippable).toBeUndefined();
+  const wide = toPhysics({ ...prop('suitcases'), size: [0.8, 0.6, 0.4] } as Entity, 'dynamic');
+  expect([wide.grippable, wide.hold]).toEqual([undefined, { how: 'drag' }]);
+  expect(toPhysics(wide, 'static').hold).toBeUndefined();
   expect(toPhysics(prop('office-safe'), 'dynamic').hold).toBeUndefined();
 });

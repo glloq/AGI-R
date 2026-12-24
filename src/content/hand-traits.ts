@@ -51,6 +51,15 @@ export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | unde
 export const canThrow = ({ hold, mechanism }: { readonly hold?: { readonly throw?: boolean | undefined } | undefined; readonly mechanism?: Mechanism | undefined }) =>
   hold?.throw ?? !mechanism;
 
+/**
+ * The kit models with a flat top as wide as they are: a thing may be piled on them (MAINS-9). Of
+ * the others (a cone, a chair, a fan), nothing says where a thing would stand.
+ */
+const FLAT = new Set(['cardboard-box', 'stacked-boxes', 'cargo-crate', 'robot-crate', 'archive-boxes', 'bread-crates', 'harvest-crates', 'footlocker', 'office-safe', 'tray-stack', 'medical-waste-bin']);
+/** Whether things may be piled on something R-01 moves. */
+export const flatTop = (entity: { readonly mechanism?: Mechanism | undefined; readonly model?: string | undefined; readonly importedModel?: unknown; readonly form?: unknown }) =>
+  (!entity.mechanism || entity.mechanism.type === 'push-block') && !entity.importedModel && !entity.form && (entity.model === undefined || FLAT.has(entity.model));
+
 /** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
 export const USE_TICKS = 15;
 export const STAND_TICKS = 36;

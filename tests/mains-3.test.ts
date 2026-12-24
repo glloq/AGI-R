@@ -77,7 +77,7 @@ test.each([
   expect(where(world, 'cube')[1]).toBeCloseTo(0.04, 6);
 });
 
-test('un tapis reçoit l’objet ; un support qui bouge ou trop étroit, non ; au bord d’un vide non plus', () => {
+test('un tapis et un bloc à pousser reçoivent l’objet ; une plateforme qui monte ou un support trop étroit, non ; au bord d’un vide non plus', () => {
   const put = (support: Partial<Thing>) => {
     const world = start([CUBE, table(0.3, support)]);
     expect(grip(world)).toBe('picked');
@@ -85,7 +85,9 @@ test('un tapis reçoit l’objet ; un support qui bouge ou trop étroit, non ; a
     return { done: grip(world), at: where(world, 'cube') };
   };
   expect(put({ mechanism: { type: 'conveyor', axis: 'x', speed: 0.3, on: true } }).at[1]).toBeCloseTo(0.34, 6);
-  expect(put({ mechanism: { type: 'push-block', weight: 10 } }).done).toBe('blocked');
+  // MAINS-9: on what R-01 pushes, as on a pile.
+  expect(put({ mechanism: { type: 'push-block', weight: 10 } }).at[1]).toBeCloseTo(0.34, 6);
+  expect(put({ mechanism: { type: 'elevator', travel: 1, speed: 0.3 } }).done).toBe('blocked');
   // Not on top of a post: on the floor beside it.
   const beside = put({ size: [0.03, 0.3, 0.03], position: [0, 0.15, -1.4] });
   expect(beside.at[1]).toBeCloseTo(0.04, 6);

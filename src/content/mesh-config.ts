@@ -1,4 +1,4 @@
-import { HOLD_MAX } from './robot-modes';
+import { carriable, HOLD_MAX } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
@@ -177,7 +177,7 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
     /** R-01 takes light props (validation decides which). */
-    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= HOLD_MAX.both,
+    grip: (entity.mechanism?.type === 'push-block' && carriable(entity.size)) || kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= HOLD_MAX.both,
     shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
     visibility: kind !== 'trigger' && !entity.backstage,
   };
@@ -294,14 +294,15 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
     const preset = entity.physics ? undefined : pushPreset(entity.model);
     const mass = preset?.mass;
     const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
-    // A light one is dragged too (MAINS-5): a cone, a chair, a bin.
-    const handy = mass !== undefined && mass <= DRAG_PRESET ? { hold: { how: 'drag' as const } } : {};
+    // A light one is carried too (MAINS-9: a cone, a chair), or dragged when it is too large for the hands (MAINS-5).
+    const handy = mass === undefined || mass > DRAG_PRESET ? {} : carriable(entity.size) ? { grippable: true as const } : { hold: { how: 'drag' as const } };
     return fitted(withMesh(preset ? { ...pushed, physics: preset, ...handy } : pushed, { geometric: undefined, lod: undefined }));
   }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };
   delete next.mechanism;
   delete (next as { hold?: unknown }).hold;
+  delete (next as { grippable?: unknown }).grippable;
   return fitted(next);
 }
 

@@ -84,7 +84,7 @@ export const worldSnapshotSchema = z.strictObject({
     /** The block dragged along (lot MAINS-5); absent: none. */
     drag: z.optional(z.strictObject({ held: id, by: z.enum(['L', 'R', 'both']) })),
     /** The things thrown, still in the air (lot MAINS-8); absent: none. */
-    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(2))),
+    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(64))),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */

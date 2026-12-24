@@ -218,14 +218,15 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
           if (!meshSettings(entity, room).grip) return undefined;
           const { grippable: _grippable, hold: _hold, ...next } = entity;
           void _grippable; void _hold;
-          if (value === 'none') return withPhysics(next as Entity, { mass: undefined });
+          // What R-01 pushes keeps its mass: it has more to do than be lifted.
+          if (value === 'none') return entity.mechanism ? next as Entity : withPhysics(next as Entity, { mass: undefined });
           const hold = { ...(value !== 'auto' ? { how: value } : {}), ...(entity.grippable && entity.hold?.throw !== undefined ? { throw: entity.hold.throw } : {}) };
           return { ...next, grippable: true, ...(Object.keys(hold).length ? { hold } : {}) } as Entity;
         }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
-      line.title = 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
+      line.title = active.mechanism ? 'R-01 le pousse au sol, et le prend dans ses mains pour le poser, le lancer ou l’empiler : 45 cm de large et 90 cm de haut au plus.' : 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
       line.querySelector('select')!.dataset.meshSetting = 'grip';
       handling.push(line);
-      if (active.grippable) {
+      if (active.grippable && !active.mechanism) {
         // MAINS-4: its mass, and what each mode of R-01 makes of it.
         const [least, most] = [PHYSICS_RANGES.mass[0], Math.max(...Object.values(LIFT).map(({ heavy }) => heavy))];
         const mass = el('input', { type: 'number', min: String(least), max: String(PHYSICS_RANGES.mass[1]), step: 'any', placeholder: 'léger' });
@@ -270,8 +271,9 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       entities, entity => entity.hold?.how === 'drag',
       on => apply(entity => {
         if (entity.mechanism?.type !== 'push-block' || entity.mesh?.lock) return undefined;
-        const { hold: _hold, ...next } = entity;
-        void _hold;
+        // Carried or dragged: G does one of them.
+        const { hold: _hold, grippable: _grippable, ...next } = entity;
+        void _hold; void _grippable;
         return (on ? { ...next, hold: { how: 'drag' } } : next) as Entity;
       }, 'Se traîne'), 'drag'));
     const use = active.mechanism ? MECHANISM_USE[active.mechanism.type] : undefined;

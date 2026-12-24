@@ -28,6 +28,8 @@ const CENTRE = 0.1;
  */
 const GLIDE = 0.25;
 const NO_CARGO: Entity[] = [];
+/** Height of a block R-01 holds, for the tests of the room (m): under everything. */
+const LIFTED = -1000;
 /** Friction between the front of R-01 and a block of the reference material (ADR 0151, μ ≈ 0.5). */
 export const CONTACT_FRICTION = 0.5;
 /** Steps of the search for the contact of a turned block (each halves the gap left: 1.5 cm → 0.1 mm). */
@@ -602,6 +604,37 @@ export class PushBlocks {
     this.motion.delete(block.id);
     this.wake(block);
     for (const item of cargo) this.wake(item);
+    return true;
+  }
+
+  /**
+   * Takes `block` off the floor (MAINS-9: R-01 lifts it): out of the solids and of the plates, far
+   * under the room. What stood on it falls. Returns what puts it back as it was.
+   */
+  lift(block: Entity, locate: Locate) {
+    const at = this.positions.get(block.id), motion = this.motion.get(block.id), yaw = this.angle(block);
+    const [x, , z] = locate(block);
+    for (const item of this.cargo(block, locate)) this.wake(item);
+    this.setYaw(block, 0);
+    this.positions.set(block.id, [x, LIFTED, z]);
+    this.motion.delete(block.id);
+    return () => {
+      if (at) this.positions.set(block.id, at);
+      else this.positions.delete(block.id);
+      this.setYaw(block, yaw);
+      if (motion) this.motion.set(block.id, motion);
+    };
+  }
+
+  /** Puts a lifted block back on the floor at `at`, turned by `yaw`; false, still lifted: a solid or R-01 (`free`) is there. */
+  land(block: Entity, at: Position, yaw: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
+    this.setYaw(block, yaw);
+    if (!free(at, this.box(block)) || this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
+      this.setYaw(block, 0);
+      return false;
+    }
+    this.positions.set(block.id, [...at]);
+    this.wake(block);
     return true;
   }
 
