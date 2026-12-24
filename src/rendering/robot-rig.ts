@@ -12,9 +12,10 @@ import type { HeldBy } from '../runtime/robot';
  */
 /**
  * What the arms do with a thing the robot carries (RIG-11). `by`: the hand, or hands, the game
- * holds it with (lot MAINS-1): the model shows that choice, it no longer makes it.
+ * holds it with (lot MAINS-1): the model shows that choice, it no longer makes it. `id` tells the
+ * things of the two hands apart (MAINS-2).
  */
-export interface GripEvent { kind: 'take' | 'put'; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy }
+export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy }
 
 export interface RobotRig {
   readonly group: Group;
@@ -32,7 +33,7 @@ export interface RobotRig {
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
   /** RIG-18: the human flight the humanoid walks on (undefined: none), asked before `setPose`. */
-  climb?(flight: { riser: number; tread: number; steps: number } | undefined, along?: number, height?: number, weight?: number): boolean;
+  climb?(flight: { riser: number; tread: number; steps: number } | undefined, along?: number, height?: number, weight?: number, down?: boolean): boolean;
   /** RIG-18: the legs of that gait, asked last in the image. */
   walkLegs?(): void;
   /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
@@ -43,7 +44,7 @@ export interface RobotRig {
   /** RIG-11: the arms take a thing where it lay, or put it down where it goes (world, its size). */
   grip?(event: GripEvent): void;
   /** Where the carried thing is drawn now (world); nothing: where the game puts it. */
-  heldPoint?(): Vector3Tuple | undefined;
+  heldPoint?(id?: string): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
   /** The part that turns with the head (−Z ahead) and the middle of its right side: the laser's hatch goes there (docs/165). */

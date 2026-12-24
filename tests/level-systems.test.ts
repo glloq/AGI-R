@@ -25,7 +25,7 @@ const PARTS: Record<string, { part: Part; uses: FamilyId[] }> = {
     { ...body('source', { type: 'part-source', shape: 'cone', colors: ['#ff0000'], count: 3, every: 0.5, size: 0.3 }, [-1.4, 2, 2.5], [0.7, 1, 0.7]), solid: false },
   ] } },
   watch: { uses: ['machines'], part: { entities: [body('watch', { type: 'security-camera' }, [-2, 2, -2], [0.2, 0.2, 0.2])] } },
-  ai: { uses: ['animation', 'ai'], part: { reactions: [reaction('hello', [{ do: 'zia', say: 'hello' }, { do: 'zia', text: 'Ça va ?', mood: 'happy' }])] } },
+  ai: { uses: ['animation', 'reactions', 'ai'], part: { reactions: [reaction('hello', [{ do: 'zia', say: 'hello' }, { do: 'zia', text: 'Ça va ?', mood: 'happy' }])] } },
   crate: { uses: ['blocks'], part: { entities: [body('crate', { type: 'push-block', weight: 10 }, [-1, 0.25, 1], [0.5, 0.5, 0.5])] } },
   photo: { uses: ['photo'], part: { settings: { capabilities: { camera: 'start', projector: 'start' } } } },
   laser: { uses: ['laser'], part: { settings: { capabilities: { laser: 'start' } } } },
@@ -101,7 +101,7 @@ describe('un niveau avec seulement ses systèmes se joue comme avec tous', () =>
       terminals: [spoken],
       reactions: [reaction('monte', [{ do: 'set', entity: 'lift', input: 'in', value: true }])],
     };
-    expect(await samePlay(mixed, 1.5)).toEqual(['terminals', 'animation', 'machines', 'ai']);
+    expect(await samePlay(mixed, 1.5)).toEqual(['terminals', 'animation', 'reactions', 'machines', 'ai']);
   });
 
   it('les vrais niveaux : N1, Complexe et la campagne', async () => {

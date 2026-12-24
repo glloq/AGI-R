@@ -26,8 +26,8 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
   expect(actual, path).toBe(expected);
 }
 
-/** What stays out because nobody can ever reach it (docs/157): the sealed store of Complexe, nothing in any other scene. */
-const SEALED: Readonly<Record<string, readonly string[]>> = { complexe: ['reserve-cuve', 'reserve-fut', 'reserve-armoire'] };
+/** What stays out because nobody can ever reach it (docs/157): the sealed store of the validated parts of Complexe, nothing in any other scene. */
+const SEALED: Readonly<Record<string, readonly string[]>> = { 'complexe-valides': ['reserve-cuve', 'reserve-fut', 'reserve-armoire'] };
 const SEALED_REACTIONS = ['reserve-ouvre'];
 
 describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', () => {

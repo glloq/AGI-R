@@ -901,10 +901,10 @@ export function startSession(
           else activate(entity);
         })(),
         // « Saisir » brings the arms out first (greg's mock-up): the thing waits for them.
-        grip: ready(() => {
+        grip: entity => ready(() => {
           if (!world.heldObject && !world.arms) queue.push({ type: 'arms' });
-          queue.push({ type: 'grip' });
-        }),
+          queue.push({ type: 'grip', entity: entity.id });
+        })(),
         turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
         fold: ready(() => queue.push({ type: 'fold' })),
       });
@@ -1577,7 +1577,7 @@ export function startSession(
         const record = photo.undo(action.slot, disk ? world.photoDiskKey(disk) : undefined);
         if (record) options.onPhotoDisk?.(record);
       }
-      const acted = 'entity' in action ? entityById.get(action.entity) : undefined;
+      const acted = 'entity' in action && action.entity !== undefined ? entityById.get(action.entity) : undefined;
       const soundEvent = actionSoundEvent(action, result, acted);
       // Leave custom or explicitly muted jumps alone. The older built-in cue is the decoding fallback.
       const mechanicalJump = action.type === 'jump' && result === true && !world.room.settings?.actionSounds?.jump

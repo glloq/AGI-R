@@ -17,6 +17,8 @@ export const gripReach = 0.4;
 export const gripHeight = 0.11;
 /** A thing wider than this (m) is taken with both hands. */
 export const BOTH_HANDS_WIDTH = 0.12;
+/** With a thing in each hand, how far each is held from the axis (m), on its hand's side. */
+export const handSide = 0.15;
 /** The hand, or hands, that hold a thing: a state of the game, shown by the arms. */
 export type HeldBy = 'L' | 'R' | 'both';
 

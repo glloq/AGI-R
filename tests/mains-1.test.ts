@@ -44,7 +44,7 @@ test('sans sa famille, une salle à objet refuse de démarrer ; une salle sans o
   expect(empty.toggleGrip()).toBe('empty');
   expect(empty.heldObject).toBeUndefined();
   expect(empty.heldBy).toBeUndefined();
-  expect(empty.turnsHeld).toBe(false);
+  expect(empty.turning).toBeUndefined();
   expect(empty.rotateGrip(1)).toBe(false);
   for (let tick = 0; tick < 30; tick++) empty.step(0, -1, 1 / 30);
   const saved = empty.snapshot();
@@ -122,14 +122,14 @@ test('une prise refusée par la salle ne laisse aucune main prise ; une pose ann
   const hands = new Gripper();
   const thing = { ...small('objet', 0.12), label: 'objet', color: '#d8a45f', solid: false, grippable: true as const };
   hands.take(thing, 0, 0.12);
-  expect(hands.by).toBe('R');
+  expect(hands.by()).toBe('R');
   hands.release();
   expect(hands.held).toBeUndefined();
-  expect(hands.by).toBeUndefined();
+  expect(hands.by()).toBeUndefined();
   hands.take(thing, 0, -0.12);
-  const undo = hands.place([0, 0.04, -0.4], 0);
-  expect(hands.by).toBeUndefined();
+  const undo = hands.place(thing, [0, 0.04, -0.4], 0);
+  expect(hands.by()).toBeUndefined();
   undo();
   expect(hands.held).toBe(thing);
-  expect(hands.by).toBe('L');
+  expect(hands.by()).toBe('L');
 });
