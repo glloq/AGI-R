@@ -2,7 +2,7 @@ import { lineWithout } from './line-removal';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
-import { reactionEntities, type Condition, type Reaction, type Step, type Trigger } from './reactions';
+import { reactionEntities, type Condition, type Reaction, type Step, type Trigger, commandedObjects, stepValues, termNames, type Term } from './reactions';
 import type { Entity, Room } from './room';
 
 /**
@@ -33,22 +33,54 @@ function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
 
 const namedByTrigger = (trigger: Trigger, ids: ReadonlySet<string>) => ('entity' in trigger && ids.has(trigger.entity)) || ('terminal' in trigger && ids.has(trigger.terminal));
 const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step && typeof step.entity === 'string' && ids.has(step.entity))
+  || stepValues(step).some(value => typeof value === 'object' && 'entity' in value && ids.has(value.entity))
   || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of));
 
 /** The condition without its terms on the objects; undefined when it had no other. */
 function trimmedCondition(condition: Condition, ids: ReadonlySet<string>): Condition | undefined {
-  const terms = condition.terms.filter(term => !('entity' in term && ids.has(term.entity)));
-  if (terms.length === condition.terms.length) return condition;
+  const terms = condition.terms.flatMap((term): Term[] => {
+    if (!('group' in term)) return termNames(term).some(({ entity }) => entity !== undefined && ids.has(entity)) ? [] : [term];
+    const group = trimmedCondition(term.group, ids);
+    return group ? [group === term.group ? term : { ...term, group: group as typeof term.group }] : [];
+  });
+  if (terms.length === condition.terms.length && terms.every((term, index) => term === condition.terms[index])) return condition;
   if (!terms.length) return undefined;
   return { ...condition, terms, ...(condition.count === undefined ? {} : { count: Math.min(condition.count, terms.length) }) };
 }
 
+/** An action given to several objects goes on with those left. */
+function keptTargets(step: Step, ids: ReadonlySet<string>): Step {
+  if (step.do !== 'set' && step.do !== 'toggle' && step.do !== 'pulse' && step.do !== 'set-number') return step;
+  const kept = commandedObjects(step).filter(id => !ids.has(id));
+  if (!step.also || !kept.length || kept.length === 1 + step.also.length) return step;
+  const next = { ...step, entity: kept[0]!, also: kept.slice(1) };
+  if (!next.also.length) delete (next as { also?: string[] }).also;
+  return next;
+}
+
 function trimmedSteps(steps: readonly Step[], ids: ReadonlySet<string>): Step[] {
-  return steps.flatMap((step): Step[] => {
+  return steps.flatMap((given): Step[] => {
+    const step = keptTargets(given, ids);
     if (namedByStep(step, ids)) return [];
     if (step.do === 'repeat') {
       const inner = trimmedSteps(step.steps, ids);
-      return inner.length ? [{ ...step, steps: inner }] : [];
+      const until = step.until && trimmedCondition(step.until, ids);
+      return inner.length && !(step.until && !until) ? [{ ...step, steps: inner, ...(until ? { until } : {}) }] : [];
+    }
+    if (step.do === 'choose') {
+      const cases = step.cases.flatMap(item => {
+        const condition = item.if && trimmedCondition(item.if, ids);
+        const inner = trimmedSteps(item.steps, ids);
+        return inner.length && !(item.if && !condition) ? [{ ...item, steps: inner, ...(condition ? { if: condition } : {}) }] : [];
+      });
+      const other = step.else && trimmedSteps(step.else, ids);
+      const next = { ...step, cases, ...(other?.length ? { else: other } : {}) };
+      if (!other?.length) delete next.else;
+      return cases.length ? [next] : [];
+    }
+    if (step.do === 'wait-until') {
+      const until = trimmedCondition(step.until, ids);
+      return until ? [{ ...step, until }] : [];
     }
     if (step.do === 'if') {
       const condition = trimmedCondition(step.if, ids);
@@ -70,10 +102,14 @@ function trimmedSteps(steps: readonly Step[], ids: ReadonlySet<string>): Step[] 
  * nothing, or when its whole condition was about them (it would otherwise run every time).
  */
 function trimmedReaction(reaction: Reaction, ids: ReadonlySet<string>): Reaction | undefined {
-  const when = reaction.when.filter(trigger => !namedByTrigger(trigger, ids));
+  const when = reaction.when.flatMap((trigger): Trigger[] => {
+    if (trigger.on !== 'becomes-true') return namedByTrigger(trigger, ids) ? [] : [trigger];
+    const condition = trimmedCondition(trigger.if, ids);
+    return condition ? [condition === trigger.if ? trigger : { ...trigger, if: condition }] : [];
+  });
   const steps = trimmedSteps(reaction.do, ids);
   const condition = reaction.if && trimmedCondition(reaction.if, ids);
-  if (!when.length || !steps.length || (reaction.if && !condition)) return undefined;
+  if ((!when.length && reaction.when.length) || !steps.length || (reaction.if && !condition)) return undefined;
   return { ...reaction, when, do: steps, ...(condition ? { if: condition } : {}) };
 }
 

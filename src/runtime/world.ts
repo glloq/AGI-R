@@ -29,7 +29,7 @@ import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
-import { commandedInputs, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
+import { commandedInputs, type RobotState, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
@@ -1064,6 +1064,7 @@ export class World {
       ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
+      robot: (state: RobotState) => (state === 'lamp' ? this.body.lamp : state === 'arms' ? this.armsOut : state === 'holding' ? this.gripper.held !== undefined : this.body.mode === state),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;

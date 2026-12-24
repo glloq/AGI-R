@@ -1,7 +1,7 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { CAST_LINES } from '../../content/cast-lines';
 import type { Room } from '../../content/room';
-import type { Step } from '../../content/reactions';
+import { type Step, innerLists } from '../../content/reactions';
 import { ziaOwnLines } from '../../content/zia-lines';
 import { ZIA_INTENT_MOODS, ZIA_INTENTS, ZIA_MOODS, ZIA_REPLY_LIMITS, ziaIntents, ziaMoods, ziaReplyChoices, type ZiaIntent, type ZiaMood, type ZiaReply } from '../../content/zia';
 import { area, button, choice, field, h, input, lines } from './dom';
@@ -33,8 +33,7 @@ export function replyUses(room: Room, id: string): string[] {
   const walk = (steps: readonly Step[], where: string) => {
     for (const step of steps) {
       if (step.do === 'zia' && step.say === id) uses.push(where);
-      else if (step.do === 'repeat') walk(step.steps, where);
-      else if (step.do === 'if') { walk(step.then, where); walk(step.else ?? [], where); }
+      for (const [, inner] of innerLists(step)) walk(inner, where);
     }
   };
   for (const reaction of room.reactions ?? []) walk(reaction.do, `Orchestrer : ${reaction.label ?? reaction.id}`);

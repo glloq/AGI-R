@@ -34,7 +34,7 @@ function swapped<T>(value: T, swap: ReadonlyMap<string, string>): T {
   if (Array.isArray(value)) return value.map(item => swapped(item, swap)) as T;
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, inner]) =>
-    [key, key === 'entity' && typeof inner === 'string' ? (swap.get(inner) ?? inner) : swapped(inner, swap)])) as T;
+    [key, key === 'entity' && typeof inner === 'string' ? (swap.get(inner) ?? inner) : key === 'also' ? (inner as string[]).map(id => swap.get(id) ?? id) : swapped(inner, swap)])) as T;
 }
 
 /**

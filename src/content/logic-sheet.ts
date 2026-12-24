@@ -1,5 +1,5 @@
 import type { LogicLine } from './level-logic';
-import type { Condition, Reaction, Step } from './reactions';
+import { type Condition, type Reaction, type Step, innerLists, walkSteps } from './reactions';
 import type { LineStepKind, ProductionLine } from './production-line';
 import { conditionText, stepText, triggerText, type ReactionRoom } from './reaction-words';
 
@@ -48,7 +48,7 @@ export interface SheetNode {
 export interface SheetMember { readonly label: string; readonly chain?: string | undefined; readonly entity?: string | undefined }
 export type SheetCalc = 'and' | 'or' | 'at-least' | 'count' | 'timer';
 export interface SheetDoor { readonly dir: 'in' | 'out'; readonly message: string; readonly chain: string; readonly label: string }
-export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' | 'parts' | 'pallets' | 'signal' }
+export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' | 'call' | 'parts' | 'pallets' | 'signal' }
 export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number;
   /** A sheet read in rows, left to right then down (a production line): the title over each part, by its first row. */
   readonly heads?: readonly { readonly row: number; readonly title: string }[] | undefined;
@@ -75,8 +75,8 @@ function stepsCalc(steps: readonly Step[]): SheetCalc | undefined {
   let found: SheetCalc | undefined;
   for (const step of steps) {
     if (step.do === 'wait' || step.do === 'wait-clip') return 'timer';
-    if (step.do === 'add-memory') found = 'count';
-    const inner = step.do === 'repeat' ? stepsCalc(step.steps) : step.do === 'if' ? stepsCalc([...step.then, ...(step.else ?? [])]) : undefined;
+    if (step.do === 'add-memory' || step.do === 'calc') found = 'count';
+    const inner = stepsCalc(innerLists(step).flatMap(([, list]) => list));
     if (inner === 'timer') return inner;
     found ??= inner;
   }
@@ -85,11 +85,7 @@ function stepsCalc(steps: readonly Step[]): SheetCalc | undefined {
 
 /** Messages a list of actions sends, at any depth (« si », « répéter »). */
 function sentMessages(steps: readonly Step[], into = new Set<string>()) {
-  for (const step of steps) {
-    if (step.do === 'send') into.add(step.message);
-    else if (step.do === 'repeat') sentMessages(step.steps, into);
-    else if (step.do === 'if') { sentMessages(step.then, into); if (step.else) sentMessages(step.else, into); }
-  }
+  for (const { step } of walkSteps(steps)) if (step.do === 'send') into.add(step.message);
   return into;
 }
 
@@ -136,6 +132,7 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
   const drawn = new Set<string>();
   const hears = new Map<string, string[]>();
   const sends = new Map<string, Set<string>>();
+  const calls: [from: string, reaction: string][] = [];
   for (const line of lines) {
     if (line.system === 'reaction') {
       const reaction: Reaction | undefined = reactions.get(line.key);
@@ -150,6 +147,8 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
         const title = calc === 'count' ? `${or} · compteur` : calc === 'timer' ? `${or} · minuterie` : or;
         return { id, kind: 'when' as const, title, lines: [triggerText(room, trigger)], rows: 2, ...(calc ? { calc } : {}) };
       });
+      // Lot ORCH-M: without a trigger, a block that others call.
+      if (!when.length) when.push({ id: `${chain}/when/call`, kind: 'when' as const, title: 'Bloc', lines: ['quand une autre réaction l’appelle'], rows: 2 });
       const guard = [...(reaction.if ? [conditionText(room, reaction.if)] : []), ...(reaction.once ? ['une seule fois par partie'] : [])];
       const logic = conditionCalc(reaction.if);
       const middle = guard.length ? [{ id: `${chain}/if`, kind: 'if' as const, title: logic?.title ?? 'Seulement si', lines: guard, rows: Math.min(4, guard.length * 2), ...(logic ? { calc: logic.calc } : {}) }] : [];
@@ -162,6 +161,7 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
       for (const item of when) edges.push({ from: item.id, to: middle[0]?.id ?? act.id, kind: 'then' });
       if (middle[0]) edges.push({ from: middle[0].id, to: act.id, kind: 'then' });
       sends.set(act.id, sentMessages(reaction.do));
+      for (const { step } of walkSteps(reaction.do)) if (step.do === 'call') calls.push([act.id, step.reaction]);
     } else if (line.system === 'rule') {
       const chain = 'rule:' + line.key;
       const together = line.off ? [] : alike.get(line.detail)!;
@@ -178,6 +178,10 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
     }
   }
   for (const [from, messages] of sends) for (const message of messages) for (const to of hears.get(message) ?? []) edges.push({ from, to, kind: 'message' });
+  for (const [from, reaction] of calls) {
+    const to = nodes.find(node => node.kind === 'when' && node.chain === 'reaction:' + reaction);
+    if (to && !edges.some(edge => edge.from === from && edge.to === to.id)) edges.push({ from, to: to.id, kind: 'call' });
+  }
   // ORCH-G4: the other ends outside the sheet, as doors on the node instead of a wire across the level.
   const inside = new Set(lines.map(line => line.system + ':' + line.key));
   const outSenders = new Map<string, SheetDoor[]>();

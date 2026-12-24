@@ -18,7 +18,7 @@ export interface Conversion {
 }
 
 const TALK = new Set(['zia', 'wait', 'if']);
-const talks = (steps: readonly Step[]): boolean => steps.every(step => TALK.has(step.do) && (step.do !== 'if' || (talks(step.then) && talks(step.else ?? []))));
+const talks = (steps: readonly Step[]): boolean => steps.every(step => TALK.has(step.do) && !(step.do === 'wait' && step.from !== undefined) && (step.do !== 'if' || (talks(step.then) && talks(step.else ?? []))));
 
 /** Whether an exchange can become a dialogue (only words, waits and branches). */
 export function convertible(reaction: Pick<Reaction, 'do'>) {

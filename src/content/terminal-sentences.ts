@@ -5,7 +5,7 @@ import { historyEndingWords, historyTermWords } from './player-history';
 import { PLAY_STATS } from './play-stats';
 import { plainNumber } from './mechanism-summary';
 import { termText } from './reaction-words';
-import { comparisonWords, type Term } from './reactions';
+import { comparisonWords, type LeafTerm } from './reactions';
 import type { Room } from './room';
 import { counterWords, effectKinds, strategyWords } from './terminal-parts';
 import {
@@ -120,7 +120,7 @@ export function termSentence(room: Room, program: Named, term: TerminalTerm): st
     // A memory picked as a signal reads as the memory it is.
     const memory = 'entity' in term && room.memories?.some(item => item.id === term.entity) && !room.entities.some(item => item.id === term.entity);
     const read = memory ? ('is' in term ? { memory: term.entity, is: term.is } : { memory: term.entity, compare: term.compare, value: term.value }) : term;
-    return termText(room, read as Term);
+    return termText(room, read as LeafTerm);
   }
   if ('var' in term) {
     const name = `la variable ${named(program.variables, term.var)}`;

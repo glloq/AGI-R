@@ -12,7 +12,7 @@ import type { Room } from './room';
 export type LogicSource = Pick<Room, 'links' | 'reactions' | 'memories' | 'entities'>;
 
 /** The keys of a reaction that name an object of the room. */
-const OBJECT_KEYS = new Set(['entity', 'terminal', 'of', 'board']);
+const OBJECT_KEYS = new Set(['entity', 'terminal', 'of', 'board', 'also']);
 
 /** Every string of a reaction with its key; `action` is a command of R-01, whose fields name objects freely. */
 function eachName(value: unknown, visit: (key: string, text: string) => void, key = '') {

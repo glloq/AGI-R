@@ -1,5 +1,5 @@
 import type { Room } from './room';
-import type { Reaction, Step, Trigger } from './reactions';
+import { type Reaction, type Step, type Trigger, innerLists, withInner, type StepListKey } from './reactions';
 import type { ZiaMood } from './zia';
 import type { AiCastId } from './ai-cast';
 import { uniqueId } from './terminal-nodes';
@@ -13,7 +13,7 @@ import { uniqueId } from './terminal-nodes';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
 /** Where a step lies in a reaction: indices, and `then` / `else` / `steps` for nested lists. */
-export type StepPath = readonly (number | 'then' | 'else' | 'steps')[];
+export type StepPath = readonly (number | StepListKey)[];
 
 export const ZIA_GROUP = 'ZIA';
 
@@ -23,10 +23,7 @@ export function walkSteps(steps: readonly Step[], base: StepPath = []): { step: 
   steps.forEach((step, index) => {
     const path = [...base, index];
     out.push({ step, path });
-    if (step.do === 'if') {
-      out.push(...walkSteps(step.then, [...path, 'then']));
-      if (step.else) out.push(...walkSteps(step.else, [...path, 'else']));
-    } else if (step.do === 'repeat') out.push(...walkSteps(step.steps, [...path, 'steps']));
+    for (const [key, inner] of innerLists(step)) out.push(...walkSteps(inner, [...path, key]));
   });
   return out;
 }
@@ -89,7 +86,7 @@ export function stepAt(steps: readonly Step[], path: StepPath): Step | undefined
     const part = path[at]!;
     if (typeof part === 'number') { step = list[part]; if (!step) return undefined; continue; }
     if (!step) return undefined;
-    const next = part === 'steps' && step.do === 'repeat' ? step.steps : step.do === 'if' ? (part === 'then' ? step.then : part === 'else' ? step.else : undefined) : undefined;
+    const next = innerLists(step).find(([key]) => key === part)?.[1];
     if (!next) return undefined;
     list = next;
   }
@@ -105,10 +102,9 @@ function editList(steps: readonly Step[], path: StepPath, change: (list: Step[],
   const [field, ...inner] = rest;
   if (!step || typeof field !== 'string') throw new Error('Chemin d’étape invalide.');
   const copy = [...steps];
-  if (field === 'steps' && step.do === 'repeat') copy[head] = { ...step, steps: editList(step.steps, inner, change) };
-  else if (step.do === 'if' && field === 'then') copy[head] = { ...step, then: editList(step.then, inner, change) };
-  else if (step.do === 'if' && field === 'else') copy[head] = { ...step, else: editList(step.else ?? [], inner, change) };
-  else throw new Error('Chemin d’étape invalide.');
+  const nested = innerLists(step).find(([key]) => key === field)?.[1] ?? (step.do === 'if' && field === 'else' ? [] : undefined);
+  if (!nested) throw new Error('Chemin d’étape invalide.');
+  copy[head] = withInner(step, field, editList(nested, inner, change));
   return copy;
 }
 

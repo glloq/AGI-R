@@ -149,10 +149,10 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
     const memory = memories.get(id);
     return !memory || memory.kind !== 'flag' || memory.initial || memory.keep === true || isSaid(id);
   };
-  const termMay = (term: Term) => 'is' in term && term.is === true
+  const termMay = (term: Term): boolean => 'group' in term ? !term.is || conditionMay(term.group) : 'is' in term && term.is === true
     ? 'entity' in term ? acts(term.entity) : 'memory' in term ? raised(term.memory) : true
     : true;
-  const conditionMay = (condition: Condition | undefined) => {
+  const conditionMay = (condition: Pick<Condition, 'mode' | 'count' | 'terms'> | undefined): boolean => {
     if (!condition) return true;
     const may = condition.terms.filter(termMay).length;
     return condition.mode === 'any' ? may > 0 : may >= (condition.mode === 'at-least' ? condition.count ?? 1 : condition.terms.length);

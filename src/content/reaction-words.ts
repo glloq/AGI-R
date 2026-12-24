@@ -9,7 +9,7 @@ import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -214,6 +214,25 @@ export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Te
   return [];
 }
 
+/** The states of R-01 a condition reads (lot ORCH-M). */
+export const robotStateWords: Readonly<Record<RobotState, readonly [is: string, not: string]>> = {
+  compact: ['est replié (tank compact)', 'n’est pas replié'], tall: ['est en tank debout', 'n’est pas en tank debout'], humanoid: ['est en humanoïde', 'n’est pas en humanoïde'],
+  lamp: ['a sa lampe allumée', 'a sa lampe éteinte'], arms: ['a les bras sortis', 'a les bras rangés'], holding: ['tient un objet', 'ne tient rien'],
+};
+export const calcSigns: Readonly<Record<CalcOp, string>> = { add: '+', subtract: '−', multiply: '×', divide: '÷', modulo: 'reste de la division par', min: 'au plus', max: 'au moins' };
+/** A value as the author reads it: « 3 », « Levier », « un nombre au hasard de 1 à 6 ». */
+export function valueText(room: ReactionRoom, value: Value): string {
+  if (typeof value === 'number') return plainNumber(value);
+  if ('random' in value) return `un nombre au hasard de ${plainNumber(value.random[0])} à ${plainNumber(value.random[1])}`;
+  return 'stat' in value ? `« ${PLAY_STATS[value.stat].label} » (partie)` : 'entity' in value ? entityName(room, value.entity) : memoryName(room, value.memory);
+}
+/** Every object an action commands: « Lampe A », « Lampe B » et « Lampe C ». */
+const targetNames = (room: ReactionRoom, step: Step) => {
+  const names = commandedObjects(step).map(id => entityName(room, id));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '';
+};
+const reactionName = (room: ReactionRoom, id: string) => { const item = room.reactions?.find(reaction => reaction.id === id); return item ? quoted(item.label) : '(supprimée)'; };
+
 // ---- Sentences ----------------------------------------------------------------------------------
 
 export function triggerText(room: ReactionRoom, trigger: Trigger): string {
@@ -239,6 +258,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
+    case 'becomes-true': return `il devient vrai que ${conditionText(room, trigger.if)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
   }
 }
@@ -250,6 +270,9 @@ export function terminalName(room: ReactionRoom, id: string) {
 }
 
 export function termText(room: ReactionRoom, term: Term): string {
+  if ('group' in term) return `${term.is ? '' : 'il est faux que '}(${conditionText(room, term.group)})`;
+  if ('a' in term) return `${valueText(room, term.a)} ${comparisonWords[term.compare]} ${valueText(room, term.b)}`;
+  if ('robot' in term) return `R-01 ${robotStateWords[term.robot][term.is ? 0 : 1]}`;
   if ('stat' in term) return `${PLAY_STATS[term.stat].label} de la partie ${compared(term.compare, term.value)}`;
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
@@ -268,7 +291,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   return `${name} ${compared(term.compare, term.value)}`;
 }
 
-export function conditionText(room: ReactionRoom, condition: Condition): string {
+export function conditionText(room: ReactionRoom, condition: Pick<Condition, 'mode' | 'count' | 'terms'>): string {
   const terms = condition.terms.map(term => termText(room, term));
   if (terms.length === 1) return terms[0]!;
   const joined = `${terms.slice(0, -1).join(', ')} ${condition.mode === 'all' ? 'et' : 'ou'} ${terms.at(-1)}`;
@@ -284,12 +307,13 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'set': {
       const target = entityOf(room, step.entity);
       if (!target) return '(objet supprimé)';
-      return step.value ? actionText(room, target, step.input) : releaseText(target, step.input);
+      const text = step.value ? actionText(room, target, step.input) : releaseText(target, step.input);
+      return step.also ? `${text}${step.also.map((id, index) => `${index === step.also!.length - 1 ? ' et' : ','} ${entityName(room, id)}`).join('')}` : text;
     }
-    case 'toggle': return `Basculer ${entityName(room, step.entity)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`}`;
-    case 'pulse': return `Donner une impulsion à ${entityName(room, step.entity)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`}`;
-    case 'set-number': return `Régler ${entityName(room, step.entity)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`} à ${plainNumber(step.value)}`;
-    case 'wait': return `Attendre ${seconds(step.seconds)}`;
+    case 'toggle': return `Basculer ${targetNames(room, step)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`}`;
+    case 'pulse': return `Donner une impulsion à ${targetNames(room, step)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`}`;
+    case 'set-number': return `Régler ${targetNames(room, step)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`} à ${step.from === undefined ? plainNumber(step.value) : valueText(room, step.from)}`;
+    case 'wait': return step.from === undefined ? `Attendre ${seconds(step.seconds)}` : `Attendre ${valueText(room, step.from)} (secondes)`;
     case 'wait-until': return `Attendre que ${conditionText(room, step.until)}`;
     case 'wait-clip': return `Attendre la fin de ${clipName(room, step.clip)}`;
     case 'play': return `Jouer ${clipName(room, step.clip)}`;
@@ -301,6 +325,9 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
+    case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;
+    case 'call': return `Lancer la réaction ${reactionName(room, step.reaction)}${step.wait ? ' et attendre sa fin' : ''}`;
+    case 'choose': return step.by === 'first' ? `Choisir selon ${step.cases.length} cas` : `Choisir ${step.by === 'random' ? 'au hasard' : 'à tour de rôle'} parmi ${step.cases.length} suites`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
     case 'send': return `Envoyer le message ${quoted(step.message)}`;
     case 'capability': return `${capabilityOpLabels[step.op]} la capacité ${quoted(capabilityLabels[step.capability])}`;
@@ -309,7 +336,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
       return step.reaction === undefined ? 'Arrêter cette réaction' : `Arrêter la réaction ${target ? quoted(target.label) : '(supprimée)'}`;
     }
     case 'terminal': return `${terminalOpWords[step.op]} ${terminalName(room, step.terminal)}${step.target ? ` : ${quoted(step.target)}` : ''}${step.text ? ` (${quoted(step.text)})` : ''}`;
-    case 'repeat': return step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
+    case 'repeat': return step.until ? `Répéter jusqu’à ce que ${conditionText(room, step.until)}${step.times === 'forever' ? '' : ` (${step.times} fois au plus)`}` : step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
     case 'if': return `Si ${conditionText(room, step.if)}`;
     case 'animate': return `Animer ${entityName(room, step.entity)} : ${motionSummary(step.tracks)}`;
     case 'motion': {
@@ -431,6 +458,7 @@ export function stepsText(room: ReactionRoom, steps: readonly Step[]): string {
   }).join(', ');
   function stepLine(step: Step) {
     const text = stepText(room, step);
+    if (step.do === 'choose') return `${text} ${step.cases.map((item, index) => `${item.if && step.by === 'first' ? `si ${conditionText(room, item.if)}` : index + 1} { ${stepsText(room, item.steps)} }`).join(' ')}${step.else ? ` sinon { ${stepsText(room, step.else)} }` : ''}`;
     if (step.do === 'repeat') return `${text} { ${stepsText(room, step.steps)} }`;
     if (step.do === 'if') return `${text} { ${stepsText(room, step.then)} }${step.else ? ` sinon { ${stepsText(room, step.else)} }` : ''}`;
     return text;
@@ -442,14 +470,14 @@ export function reactionSentence(room: ReactionRoom, reaction: Reaction): string
   const when = reaction.when.map(trigger => triggerText(room, trigger)).join(', ou quand ');
   const only = reaction.if ? `, seulement si ${conditionText(room, reaction.if)}` : '';
   const once = reaction.once ? ' (une seule fois par partie)' : '';
-  return `Quand ${when}${only}${once} : ${stepsText(room, reaction.do)}.`;
+  return `${when ? `Quand ${when}` : 'Quand une autre réaction l’appelle'}${only}${once} : ${stepsText(room, reaction.do)}.`;
 }
 
 /** A short line for the list: its trigger and how many actions. */
 export function reactionSummary(room: ReactionRoom, reaction: Reaction): string {
   const count = [...walkSteps(reaction.do)].length;
   const first = reaction.when[0] ? triggerText(room, reaction.when[0]) : '';
-  return `Quand ${first}${reaction.when.length > 1 ? ` (+${reaction.when.length - 1})` : ''} → ${count === 1 ? stepText(room, reaction.do[0]!) : `${count} actions`}`;
+  return `${first ? `Quand ${first}` : 'Bloc appelé par d’autres'}${reaction.when.length > 1 ? ` (+${reaction.when.length - 1})` : ''} → ${count === 1 ? stepText(room, reaction.do[0]!) : `${count} actions`}`;
 }
 
 export const memoryKindNames: Readonly<Record<Memory['kind'], string>> = { flag: 'drapeau (oui / non)', counter: 'compteur', steps: 'étapes nommées' };
@@ -470,16 +498,17 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
   const sent = new Set<string>();
   const heard = new Set<string>();
   const read = new Set<string>();
+  const called = new Set(reactions.flatMap(reaction => [...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'call' ? [step.reaction] : []))));
   for (const reaction of reactions) {
     for (const trigger of reaction.when) {
       if (trigger.on === 'message') heard.add(trigger.message);
-      if ('memory' in trigger) read.add(trigger.memory);
     }
-    const terms = [reaction.if, ...[...walkSteps(reaction.do)].map(({ step }) => (step.do === 'if' ? step.if : step.do === 'wait-until' ? step.until : undefined))];
-    for (const condition of terms) for (const term of condition?.terms ?? []) if ('memory' in term) read.add(term.memory);
+    // What it reads: its triggers, conditions and values, not what its actions write.
+    for (const id of reactionMemories(reaction, true)) read.add(id);
+    if (!reaction.when.length && !called.has(reaction.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} n’a pas de déclencheur et aucune réaction ne l’appelle : elle ne joue jamais.` });
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'send') sent.add(step.message);
-      if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip')) {
+      if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
         warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « Répéter sans fin » sans attente s’arrêtera aussitôt. Ajoutez « Attendre » dans la boucle.` });
       }
     }
@@ -537,7 +566,7 @@ export function stepFamily(step: Step): StepFamily {
     case 'shot': case 'camera-back': return 'camera';
     case 'robot': case 'capability': return 'robot';
     case 'wait': case 'wait-until': return 'time';
-    case 'set-memory': case 'add-memory': case 'toggle-memory': return 'memory';
+    case 'set-memory': case 'add-memory': case 'toggle-memory': case 'calc': return 'memory';
     case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';
     case 'sound': return 'sound';
     case 'say': return 'say';
@@ -553,13 +582,12 @@ export type ObjectRole = 'trigger' | 'condition' | 'action' | 'moved' | 'shown';
 export function objectRoles(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, entity: string): Set<ObjectRole> {
   const roles = new Set<ObjectRole>();
   if (reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity)) roles.add('trigger');
-  const conditions = [reaction.if, ...[...walkSteps(reaction.do)].map(({ step }) => (step.do === 'if' ? step.if : step.do === 'wait-until' ? step.until : undefined))];
-  if (conditions.some(condition => condition?.terms.some(term => 'entity' in term && term.entity === entity))) roles.add('condition');
+  if (readNames(reaction).some(item => item.entity === entity)) roles.add('condition');
   for (const { step } of walkSteps(reaction.do)) {
     if (step.do === 'animate' || step.do === 'behave' || step.do === 'stop-motion' || step.do === 'motion') { if (step.entity === entity) roles.add('moved'); }
     else if (step.do === 'shot') { if (step.of === entity) roles.add('shown'); }
     else if (step.do === 'robot') { if (step.action.do === 'interact' && step.action.entity === entity) roles.add('action'); }
-    else if ('entity' in step && step.entity === entity) roles.add('action');
+    else if (('entity' in step && step.entity === entity) || commandedObjects(step).includes(entity)) roles.add('action');
   }
   return roles;
 }
@@ -570,7 +598,7 @@ export function reactionsOf(room: ReactionRoom, entity: string): { readonly reac
 /** The reactions that command an input of an object: its only masters (an input has one). */
 export function reactionsCommanding(room: ReactionRoom, entity: string, input: string): Reaction[] {
   return (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) =>
-    (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') && step.entity === entity && step.input === input));
+    commandedObjects(step).includes(entity) && 'input' in step && step.input === input));
 }
 export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé', moved: 'bouge', shown: 'est montré' };
 

@@ -1,5 +1,5 @@
 import { motionDuration } from './reaction-clips';
-import type { Motion, Step } from './reactions';
+import { type Motion, type Step, innerLists, withInner, type StepListKey } from './reactions';
 
 /**
  * The « Chronologie » of a reaction (docs/46 § 6.3): the same list of actions, laid out in time
@@ -14,7 +14,7 @@ export type TimelineLane = 'object' | 'camera' | 'robot' | 'sound' | 'text' | 'l
 
 export interface TimelineItem {
   /** Where the action is: indexes and list names (`steps`, `then`, `else`) from the top list. */
-  readonly path: readonly (number | 'steps' | 'then' | 'else')[];
+  readonly path: readonly (number | StepListKey)[];
   readonly step: Step;
   /** Seconds from the start of the reaction. */
   readonly start: number;
@@ -54,7 +54,8 @@ export function laneOf(step: Step): { lane: TimelineLane; entity?: string } {
 /** How long an action holds the list (s): 0 when it goes on at once, undefined when unknown. */
 export function stepDuration(step: Step, motions: readonly Motion[] = []): number | undefined {
   switch (step.do) {
-    case 'wait': return step.seconds;
+    case 'wait': return step.from === undefined ? step.seconds : undefined;
+    case 'call': return step.wait ? undefined : 0;
     case 'animate': return motionDuration(step.tracks);
     case 'motion': { const motion = motions.find(item => item.id === step.motion); return motion ? motionDuration(motion.tracks) : 0; }
     case 'behave': return typeof step.for === 'number' ? step.for : 0;
@@ -94,10 +95,14 @@ export function reactionTimeline(steps: readonly Step[], motions: readonly Motio
     return time;
   };
   const one = (step: Step, start: number, path: Path, band: string | undefined): number => {
+    if (step.do === 'choose') {
+      const ends = innerLists(step).map(([key, inner], index) => list(inner, start, [...path, key], key === 'else' ? 'sinon' : `cas ${index + 1}`));
+      return Math.max(start, ...ends);
+    }
     if (step.do === 'repeat') {
       const label = step.times === 'forever' ? 'répéter sans fin' : `répéter ×${step.times}`;
       const pass = list(step.steps, start, [...path, 'steps'], label) - start;
-      if (step.times === 'forever') { elastic = true; return start + pass; }
+      if (step.times === 'forever' || step.until) { elastic = true; return start + pass; }
       return start + pass * step.times;
     }
     if (step.do === 'if') {
@@ -158,20 +163,19 @@ export function stepAtPath(steps: readonly Step[], path: StepPath): Step | undef
     const part = path[at]!;
     if (typeof part === 'number') { step = list?.[part]; list = undefined; continue; }
     if (!step) return undefined;
-    list = step.do === 'repeat' && part === 'steps' ? step.steps : step.do === 'if' && (part === 'then' || part === 'else') ? step[part] : undefined;
+    list = innerLists(step).find(([key]) => key === part)?.[1];
     step = undefined;
   }
   return step;
 }
 /** The top list with the action at `path` replaced (immutably); unchanged if there is none. */
 export function replaceAtPath(steps: readonly Step[], path: StepPath, next: Step): Step[] {
-  const [index, key, ...rest] = path as [number, ('steps' | 'then' | 'else')?, ...StepPath];
+  const [index, key, ...rest] = path as [number, StepListKey?, ...StepPath];
   return steps.map((step, at) => {
     if (at !== index) return step;
     if (key === undefined) return next;
-    if (step.do === 'repeat' && key === 'steps') return { ...step, steps: replaceAtPath(step.steps, rest, next) };
-    if (step.do === 'if' && (key === 'then' || key === 'else') && step[key]) return { ...step, [key]: replaceAtPath(step[key]!, rest, next) };
-    return step;
+    const inner = innerLists(step).find(([name]) => name === key)?.[1];
+    return inner ? withInner(step, key, replaceAtPath(inner, rest, next)) : step;
   });
 }
 

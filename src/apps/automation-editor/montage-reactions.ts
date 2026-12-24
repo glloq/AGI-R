@@ -1,4 +1,4 @@
-import { reactionConditions, reactionEntities, walkSteps } from '../../content/reactions';
+import { reactionConditions, reactionEntities, walkSteps, stepValues } from '../../content/reactions';
 import { retargetReaction } from '../../content/reaction-retarget';
 import type { Room } from '../../content/room';
 import type { Duplicated } from '../../content/wiring-copy';
@@ -15,6 +15,7 @@ export function localReactions({ room, ids }: Duplicated<Room>) {
     if (source.lock || references.some(id => !ids.has(id))
       || source.when.some(trigger => !('entity' in trigger))
       || [...reactionConditions(source)].some(condition => condition.terms.some(term => !('entity' in term)))
+      || !source.when.length || [...walkSteps(source.do)].some(({ step }) => stepValues(step).some(value => typeof value === 'object' && !('entity' in value)))
       || [...walkSteps(source.do)].some(({ step }) => !['set', 'set-number', 'wait', 'repeat', 'if'].includes(step.do))) {
       skipped.push(source.label);
       continue;

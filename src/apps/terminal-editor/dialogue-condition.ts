@@ -58,7 +58,7 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
       } else if ('ziaAffection' in term) {
         row.append(choice(compares, term.ziaAffection, value => put({ ...term, ziaAffection: value as typeof term.ziaAffection }), 'Comparaison', `${key}-${index}-compare`),
           input(term.value, value => { const n = Math.round(Number(value)); if (n >= 0 && n <= 100) put({ ...term, value: n }); }, 'number', 'Valeur', `${key}-${index}-value`));
-      } else if ('compare' in term) {
+      } else if ('compare' in term && 'value' in term) {
         row.append(choice(compares, term.compare, value => put({ ...term, compare: value as typeof term.compare }), 'Comparaison', `${key}-${index}-compare`),
           input(term.value, value => { const n = Number(value); if (Number.isFinite(n)) put({ ...term, value: Math.max(0, n) } as Term); }, 'number', 'Valeur', `${key}-${index}-value`));
       } else if ('is' in term && typeof term.is === 'boolean') {

@@ -1,7 +1,7 @@
 import { colorDistance } from '../geometry/operations';
 import type { AnimationTrack } from './animation/schema';
 import { colorName, SAME_SHADE, signalOf } from './mesh-palette';
-import { walkSteps, type Motion, type MotionTrack, type Step } from './reactions';
+import { walkSteps, type Motion, type MotionTrack, type Step, innerLists, withInner } from './reactions';
 import type { Room } from './room';
 
 /**
@@ -101,13 +101,11 @@ function steps(list: readonly Step[], reaction: Omit<ColorSite, 'entities'>, f: 
     } else if (step.do === 'behave' && step.property === SURFACE) {
       const recolored = params(step.params, site, f);
       if (recolored !== step.params) out = { ...step, params: recolored };
-    } else if (step.do === 'repeat') {
-      const inner = steps(step.steps, reaction, f);
-      if (inner !== step.steps) out = { ...step, steps: inner as typeof step.steps };
-    } else if (step.do === 'if') {
-      const then = steps(step.then, reaction, f);
-      const otherwise = step.else ? steps(step.else, reaction, f) : undefined;
-      if (then !== step.then || otherwise !== step.else) out = { ...step, then: then as typeof step.then, ...(otherwise ? { else: otherwise as NonNullable<typeof step.else> } : {}) };
+    } else {
+      for (const [key, list] of innerLists(step)) {
+        const inner = steps(list, reaction, f);
+        if (inner !== list) out = withInner(out, key, inner);
+      }
     }
     if (out !== step) changed = true;
     return out;

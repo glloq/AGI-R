@@ -81,7 +81,7 @@ interface Refs {
   readonly clipsRead: Set<string>;
 }
 const emptyRefs = (): Refs => ({ objects: new Map(), memoriesWritten: new Set(), memoriesRead: new Set(), sent: new Set(), heard: new Set(), dialogues: new Set(), clipsStarted: new Set(), clipsRead: new Set() });
-const memoryWrites = new Set(['set-memory', 'add-memory', 'toggle-memory']);
+const memoryWrites = new Set(['set-memory', 'add-memory', 'toggle-memory', 'calc']);
 const clipStarts = new Set(['play', 'resume', 'rewind']);
 
 function role(refs: Refs, entity: unknown, as: LogicRole) {
@@ -104,6 +104,7 @@ function collect(value: unknown, refs: Refs): void {
   const node = typeof o.type === 'string' ? o.type : undefined;
   if (action !== undefined) {
     role(refs, o.entity, 'commands');
+    if (Array.isArray(o.also)) for (const entity of o.also) role(refs, entity, 'commands');
     if (typeof o.memory === 'string') (memoryWrites.has(action) ? refs.memoriesWritten : refs.memoriesRead).add(o.memory);
     if (action === 'send' && typeof o.message === 'string') refs.sent.add(o.message);
     if (action === 'dialogue' && typeof o.dialogue === 'string') refs.dialogues.add(o.dialogue);
