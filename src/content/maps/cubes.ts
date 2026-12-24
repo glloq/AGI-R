@@ -1,3 +1,4 @@
+import { withCabinet, withInside, withSlot } from '../cabinet-inside';
 import { withSupply } from '../fitting-supply';
 import { usualFittings } from '../fitting-usual';
 import { plug, type Fitting } from '../fittings';
@@ -115,10 +116,18 @@ export function cubesRoom(): Room {
   const stopped = withLineStop(cut, 'balance');
   if (typeof stopped === 'string') throw new Error(`balance : ${stopped}`);
   // The washing breaks down now and then: R-01 starts it again.
-  const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id, 30);
+  const washer = stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id;
+  const fault = withFault(stopped.room, washer, 30);
   if (typeof fault === 'string') throw new Error(`lavage : ${fault}`);
+  // Its green button is in its cabinet, beside the breaker that cuts it: R-01 opens the door first.
+  let opened: Room = fault.room;
+  for (const step of [(now: Room) => withCabinet(now, washer, true, 'front'), (now: Room) => withInside(now, washer), (now: Room) => withSlot(now, washer, 'reset')]) {
+    const next = step(opened);
+    if (typeof next === 'string') throw new Error(`armoire du lavage : ${next}`);
+    opened = next;
+  }
   // Nobody goes near the torches while they burn.
-  const guard = withGuard(fault.room, 'soudure');
+  const guard = withGuard(opened, 'soudure');
   if (typeof guard === 'string') throw new Error(`soudure : ${guard}`);
   return guard.room;
 }

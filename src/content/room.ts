@@ -1836,7 +1836,7 @@ export const roomDocumentSchema = z.strictObject({
      * Options of a production machine (lot USINE-3, docs/172), drawn in its own mesh: a closed
      * electrical cabinet, and points to plug cables and pipes in. Absent: none.
      */
-    fittings: z.optional(list(z.strictObject({ kind: z.enum(FITTINGS), side: z.optional(z.enum(FITTING_SIDES)) }), 1, FITTINGS.length)),
+    fittings: z.optional(list(z.strictObject({ kind: z.enum(FITTINGS), side: z.optional(z.enum(FITTING_SIDES)), inside: z.optional(z.literal(true)) }), 1, FITTINGS.length)),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),

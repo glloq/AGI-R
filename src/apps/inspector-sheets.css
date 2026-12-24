@@ -21,7 +21,7 @@
 .platform-movement h4 { margin: 0; font-size: 13px; }
 /* Options et branchements d'une machine (docs/172). */
 .fitting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; font-size: 12px; }
-.fitting-row > .hint, .fitting-plug { grid-column: 1 / -1; margin: 0 0 4px 22px; }
+.fitting-row > .hint, .fitting-plug, .fitting-inside { grid-column: 1 / -1; margin: 0 0 4px 22px; }
 .fitting-plug { display: flex; align-items: center; gap: 6px; }
 .fitting-plug > :first-child { flex: 1 1 auto; min-width: 0; }
 .fitting-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

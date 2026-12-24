@@ -167,7 +167,11 @@ function quarterTurn(entity: Entity): Entity {
   const mechanism = entity.mechanism;
   if (!mechanism) return turned;
   switch (mechanism.type) {
-    case 'door':
+    case 'door': {
+      // Its hinges and the side it opens to turn with it; those of a flap (±y) stay.
+      turned.mechanism = { ...mechanism, travel: rotateVector(mechanism.travel), ...(mechanism.swing ? { swing: { hinge: turnFacing[mechanism.swing.hinge], toward: turnFacing[mechanism.swing.toward] } } : {}) };
+      break;
+    }
     case 'slider':
       turned.mechanism = { ...mechanism, travel: rotateVector(mechanism.travel) };
       break;

@@ -6,7 +6,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 - Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, `desk`, `guard`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
-- L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
+- L'armoire est fermée ; « S'ouvre » lui donne une porte et un intérieur (lot 38, plus bas). Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
 
 ## Branchements
@@ -212,6 +212,24 @@ Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune 
 Vingt-deux objets du catalogue ont maintenant leurs points, sur le dessus : perceuse à colonne, imprimante 3D, armoire de commande robot, poste de diagnostic, compresseur, pompe, ventilateur, baies, chaudière (gaz, eau, électricité, conduit), refroidisseur, tour, autoclave, incubateur, photocopieur, fourneau, hotte, lave-vaisselle, lave-linge… (table `WORKSHOP` de `content/fittings.ts`, une ligne par objet).
 
 La fiche de l'objet montre « Branchements » : « Tout brancher », ou une borne en un clic. Rien ne se dessine tant que rien n'est branché, et aucun point n'est ajouté sur le modèle. « Toutes les machines » et le compte du niveau les laissent de côté, car un niveau peut en avoir beaucoup. Un test vérifie que chaque point touche le modèle ; cinq sources avaient le leur un peu au-dessus de leur modèle (compresseur, pompe, transformateur, bouteille de gaz, cuve) et sont corrigées.
+
+## Intérieur de l'armoire (lot 38)
+
+Demande de greg (2026-12-24) : « Go armoire ». Dans la fiche d'une machine, sous « Armoire électrique », la case **S'ouvre** pose une porte, sa poignée et le disjoncteur général. Quatre appareils, chacun en un clic :
+
+| Appareil | Ce que fait R-01 | Lien |
+| --- | --- | --- |
+| Disjoncteur général | coupe la machine, la remet en marche | « marche » de la machine |
+| Fusible à remettre | rapporte le fusible posé au sol, que l'auteur déplace | « marche » de la machine |
+| Relance de la panne | ouvre la porte pour atteindre le bouton vert de « Panne à réparer » | celui de la panne, inchangé |
+| Disjoncteur libre | bascule un interrupteur que l'auteur relie à ce qu'il veut | aucun au départ |
+
+- Ce sont des objets ordinaires, enfants de la machine, lus et changés dans « Orchestrer » (`content/cabinet-inside.ts`). Avec une autre commande sur la machine, les deux sont demandées.
+- Porte fermée, rien de ce qui est derrière n'est dessiné en jeu ni à portée de R-01 (`content/cabinet-doors.ts`, `shutIn` dans `view.ts`). Le fond de l'armoire est dans le mesh de la machine.
+- Changer l'armoire de côté emporte son contenu ; la décocher l'enlève, et le bouton de la panne revient sur la machine.
+- Refusé sur une machine trop petite (armoire de moins de 36 × 44 cm) ou tournée d'un angle libre.
+- Atelier des cubes : le lavage. Trois modèles : `cabinet-door`, `cabinet-latch`, `din-breaker`.
+- Corrigé au passage : tourner une porte battante d'un quart de tour tourne aussi ses charnières et le côté où elle s'ouvre (`quarterTurn`).
 
 ## Lignes continues (lot 37)
 

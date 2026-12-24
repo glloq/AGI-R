@@ -10,7 +10,7 @@ import { visualQuarterTurns } from './room-edit';
 type V3 = [number, number, number];
 export type FittingSide = (typeof FITTING_SIDES)[number];
 export type { PortKind };
-export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined }
+export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined; /** A cabinet that opens (cabinet-inside.ts). */ readonly inside?: true | undefined }
 export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : kind === 'desk' || kind === 'guard' ? 'front' : 'back');
 
 /** Whether this machine takes options: it works on the pieces of a line and has the kit's look. */
@@ -90,6 +90,10 @@ export const own = (entity: Box): V3 => (visualQuarterTurns(entity) % 2 ? [entit
 
 /** The foot of a desk: how wide it is, how high its screen, and how far it stands out (m). */
 export const DESK: V3 = [0.26, 1.34, 0.32];
+/** How deep the plate of a cabinet that opens is, with its frame on the machine (m). */
+export const PLATE = 0.035;
+/** The strip on the right of its door, that holds the latch (m). */
+export const STRIP = 0.075;
 /** What the options add to the collisions of a machine: its cabinet and its desk, as wide as they are drawn. */
 export function fittingBodies(entity: Entity): Entity[] {
   const stands = fittable(entity) ? (entity.fittings ?? []).filter(item => item.kind === 'cabinet' || item.kind === 'desk') : [];
@@ -98,7 +102,9 @@ export function fittingBodies(entity: Entity): Entity[] {
   const foot = footed(entity);
   const swapped = visualQuarterTurns(entity) % 2 === 1;
   return [entity, ...stands.map(item => {
-    const size = item.kind === 'desk' ? DESK : cabinetSize(local, foot);
+    const [w, h, d] = item.kind === 'desk' ? DESK : cabinetSize(local, foot);
+    // One that opens stops R-01 at its door, then at its plate.
+    const size: V3 = [w, h, item.inside ? PLATE : d];
     const { at, normal } = fittingPlace(item, local, foot);
     const box = placed(entity, [at[0], at[1] + (item.kind === 'desk' ? size[1] / 2 : 0), at[2] + normal[2] * size[2] / 2], normal);
     return { id: `${entity.id}#${item.kind}`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : [...size] } as Entity;

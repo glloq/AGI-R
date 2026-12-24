@@ -9,6 +9,7 @@ import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
+import { behindDoors } from '../content/cabinet-doors';
 import { unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -843,6 +844,17 @@ export class View {
 
   /** How open each door leaf is drawn (0 to 1), by entity: the light through it follows (GR-5c). */
   private readonly leaves = new Map<string, number>();
+  /** What is behind the door of a cabinet (docs/172), of the room it was looked for in. */
+  private behind: { readonly entities: readonly Entity[]; readonly doors: ReadonlyMap<string, string> } | undefined;
+
+  /** Whether this object is behind a cabinet door that is shut, and drawn so: nobody sees it. */
+  private shutIn(world: World, id: string) {
+    const { entities } = world.room;
+    if (this.behind?.entities !== entities) this.behind = { entities, doors: behindDoors(entities) };
+    const door = this.behind.doors.get(id);
+    return door !== undefined && !world.active(door) && !this.leaves.get(door);
+  }
+
   private readonly ledAt = { at: new T.Vector3(), aim: new T.Vector3() };
   /** The head as last drawn (neck height, aim with the mood): the lamp follows it. */
   private readonly drawnHead: { lift: number; aim: [number, number, number] } = { lift: 0, aim: [0, 0, 0] };
@@ -1120,7 +1132,7 @@ export class View {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
