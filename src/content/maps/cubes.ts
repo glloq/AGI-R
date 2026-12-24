@@ -47,15 +47,12 @@ export function cubesRoom(): Room {
       belt('tapis-haut', 'Tapis du haut', 1.32, 5.6, 1.9);
       for (const x of [2.6, 4.9]) add({ id: `pied-${x === 2.6 ? 1 : 2}`, label: 'Pied du tapis du haut', position: [x, 0.89, WELDING], size: [0.1, 1.78, 0.44], color: '#2c343a', solid: true } as Entity);
       put('kit:part-chute', 'arrivee-tubes', 'Arrivée des cylindres', [-5.5, WELDING], { position: [-5.5, 2.1, WELDING], mechanism: { type: 'part-source', shape: 'cylinder', colors: ['#5be36b', '#c58cff'], count: 8, every: 2.5, size: 0.24 } });
-      station('part-gate', 'butee', 'Butée de retenue', -4.3, 1);
+      // One piece at a time under the torches: the stopper opens when the welding calls.
+      put('kit:part-gate', 'butee', 'Vérin stoppeur · Poste de soudure', [-4.3, WELDING], { mechanism: { type: 'part-station', seconds: 0.6, feeds: 'soudure' } });
       station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'beacon' }], { mark: 'weld' });
       station('part-scale', 'balance', 'Balance de contrôle', -1, 1.5);
       station('part-lift', 'elevateur', 'Élévateur de pièces', 0.8, 3, [{ kind: 'cabinet', side: 'front' }], { passage: 'lift' });
       add({ id: 'enlevement-haut', label: 'Enlèvement des pièces soudées', position: [5.3, 2.2, WELDING], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } } as Entity);
-      // One piece at a time under the torches: the gate opens when nobody is on the way there, nor there.
-      add({ id: 'zone-soudure', label: 'Pièce avant la soudure', position: [-3.3, 0.65, WELDING], size: [1, 0.3, 0.6], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', part: 'any' } } as Entity);
-      put('or', 'soudure-occupee', 'Soudure occupée', [-4, SOUTH - 0.4], { backstage: true });
-      put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
       // What feeds the post of the south wall, that serves the machines before it.
@@ -68,10 +65,7 @@ export function cubesRoom(): Room {
       add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, emballer, cercler, charger, filmer.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
-    links: [
-      { from: 'zone-soudure', to: 'soudure-occupee', input: 'a' }, { from: 'soudure', to: 'soudure-occupee', input: 'b' },
-      { from: 'soudure-occupee', to: 'soudure-libre' }, { from: 'soudure-libre', to: 'butee' },
-    ],
+    links: [],
   });
   let room = insertPrefab(insertPrefab(laid, 'pack-line', [0, 0, SORTING]), 'transfer-line', [0, 0, HANDING]);
   const packer = room.entities.find(entity => entity.model === 'carton-packer')!.id;

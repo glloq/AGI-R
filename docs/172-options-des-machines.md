@@ -92,14 +92,14 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 | Mise en carton (`carton-packer`) | une cloche descend sur la pièce, elle ressort en carton |
 | Pousseur de tri (`part-pusher`) | pousse les pièces choisies hors du tapis, vers son dos |
 | Élévateur (`part-lift`) | prend la pièce en bas, la monte et la pose devant, sur un tapis plus haut |
-| Butée de retenue (`part-gate`) | à l'arrêt, retient la pièce ; en marche, la laisse passer |
+| Vérin stoppeur (`part-gate`, « Butée de retenue » avant le lot 40) | retient la pièce ; en laisse passer une à l'appel de la machine qu'il sert ([docs/177](177-equipements-industriels.md)) |
 | Poste de soudure (`part-welder`) | arrête la pièce, deux torches suivent ses bords |
 | Balance de contrôle (`part-scale`) | arrête la pièce, l'aiguille de son cadran monte |
 
 - **Pousser** est un quatrième passage de `part-station` (`passage: 'push'`), avec les pièces concernées (`part`, `partColor` : une forme, une couleur, ou toutes). Un second tapis derrière lui les reçoit ; s'il est plein, le pousseur attend. Son entrée le met en marche : un capteur peut donc le commander.
 - **Monter** en est un cinquième (`passage: 'lift'`) : la pièce part vers l'avant de la machine (+x sans rotation), à 73 % de sa hauteur (1,90 m pour 2,60 m). Si le tapis du haut est plein, elle attend dans l'élévateur.
 - Devant un pousseur ou un élévateur occupé, la pièce suivante attend sur son tapis.
-- **La butée n'est pas un mécanisme de plus** : une machine qui arrête les pièces les retient tant que son entrée est inactive. Un capteur plus loin, une minuterie ou un bouton la commande.
+- **Le vérin stoppeur n'est pas un mécanisme de plus** : une machine qui arrête les pièces les retient tant que son entrée est inactive. Un capteur plus loin, une minuterie ou un bouton la commande.
 - Lavage, polissage et portique de contrôle : ceux qu'on pose maintenant laissent la pièce avancer pendant leur travail. Ceux des niveaux existants ne changent pas.
 - Orchestrer suit les deux sorties d'un pousseur et prévient s'il n'y a pas de tapis derrière lui.
 - « Ligne de tri et d'emballage » (`content/line-prefabs.ts`) : arrivée, perceuse, laser, pousseur des cubes rouges, étiqueteuse, mise en carton, capteur et voyant « carton prêt », avec un bouton de marche. À poser puis à couper ou allonger.

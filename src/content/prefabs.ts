@@ -341,6 +341,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);
       if (copy.parent) copy.parent = scoped(copy.parent);
       if (copy.mount) copy.mount = scoped(copy.mount);
+      if (copy.mechanism?.type === 'part-station' && copy.mechanism.feeds) copy.mechanism.feeds = scoped(copy.mechanism.feeds);
       if (copy.mechanism?.type === 'conveyor' && copy.mechanism.lead) copy.mechanism.lead = scoped(copy.mechanism.lead);
       if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
       for (const jet of copy.particles ?? []) if (jet.on) jet.on = scoped(jet.on);

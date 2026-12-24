@@ -228,6 +228,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       // Lot USINE-1 (docs/161): the machines of the « Usine » map.
       { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
       { value: 'prefab:transfer-line', label: 'Deux tapis et un bras', group: LINE },
+      { value: 'prefab:recycle-line', label: 'Broyer et presser', group: LINE },
       { value: 'prefab:saw-line', label: 'Scier et souder', group: LINE },
       { value: 'prefab:mold-line', label: 'Mouler et contrôler', group: LINE },
       { value: 'prefab:dice-line', label: 'Fabrique de dés', group: LINE },
@@ -257,7 +258,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:carton-strapper', label: 'Cercleuse', group: LINE },
       { value: 'kit:pallet-wrapper', label: 'Filmeuse', group: LINE },
       { value: 'kit:part-pusher', label: 'Pousseur de tri', group: LINE },
-      { value: 'kit:part-gate', label: 'Butée de retenue', group: LINE },
+      { value: 'kit:part-gate', label: 'Vérin stoppeur', group: LINE },
       { value: 'kit:part-welder', label: 'Poste de soudure', group: LINE },
       { value: 'kit:part-scale', label: 'Balance de contrôle', group: LINE },
       { value: 'kit:part-lift', label: 'Élévateur de pièces', group: LINE },

@@ -830,28 +830,47 @@ const pusher: Model = {
   },
 };
 
-/** A plate across the belt, down while it is stopped: it holds back the piece that is before it. */
+/** How far the stopper goes up, and its plate over the belt when it bars the way (m). */
+const STOPPER = { up: 0.28, low: 0.52, wide: 0.52 } as const;
+/**
+ * The stopper of a line (greg 2026-12-24): clamped to the sides of its belt, two cylinders push a
+ * striped plate up out of the way of one piece, then shut behind it. Red: it waits for the machine
+ * to call; green: a piece goes.
+ */
 const gate: Model = {
   size: [0.5, 1.1, 1],
   build(color) {
     const c = shades(color);
     const m = new Mesher();
+    m.box([0, 0.05, 0], [0.34, 0.1, 0.96], darkSteel);
     for (const side of [-1, 1] as const) {
-      m.box([0, 0.05, side * 0.42], [0.5, 0.1, 0.16], darkSteel);
-      m.box([0.17, 0.57, side * 0.42], [0.14, 0.94, 0.12], c.base);
-      m.face([0.1 - skin, 0.6, side * 0.42], [0, 0.3, 0.05], 0, -1, hazard);
+      m.box([0, 0.36, side * 0.42], [0.4, 0.52, 0.12], c.base);
+      m.box([0, 0.65, side * 0.42], [0.46, 0.06, 0.16], darkSteel);
+      m.face([0, 0.2, side * (0.48 + skin)], [0.3, 0.07, 0], 2, side, hazard);
+      // The barrel, its two rings.
+      m.prism([0.15, 0, side * 0.42], 1, 0.3, 0.74, 0.045, 8, steel);
+      m.prism([0.15, 0, side * 0.42], 1, 0.3, 0.35, 0.056, 8, black);
+      m.prism([0.15, 0, side * 0.42], 1, 0.7, 0.75, 0.056, 8, black);
+      // The eyes that see the piece come.
+      m.box([-0.17, 0.72, side * 0.4], [0.07, 0.1, 0.07], hazard);
+      m.face([-0.17, 0.72, side * (0.365 - skin)], [0.04, 0.04, 0], 2, side < 0 ? 1 : -1, alarm);
     }
-    m.box([0.17, 1.03, 0], [0.18, 0.14, 0.96], c.base);
-    m.prism([0.17, 0, 0], 1, 0.8, 0.97, 0.06, 8, darkSteel);
+    // The two lamps, out: one of them shines.
+    m.prism([0, 0, 0.42], 1, 0.68, 0.9, 0.035, 8, black);
     const plate = new Mesher();
-    plate.box([0, 0.1, 0], [0.03, 0.2, 0.6], white);
-    for (let k = 0; k < 4; k++) for (const side of [-1, 1] as const) plate.face([side * (0.015 + skin), 0.1, (k - 1.5) * 0.15], [0, 0.2, 0.075], 0, side, alarm);
-    plate.prism([0, 0, 0], 1, 0.2, 0.4, 0.03, 6, steel);
-    return [m, plate];
+    for (const side of [-1, 1] as const) plate.prism([0.15, 0, side * 0.42], 1, -0.05, 0.27, 0.022, 6, white);
+    plate.box([0.15, 0.27, 0], [0.08, 0.06, 0.94], c.dark);
+    plate.box([0.15, 0.13, 0], [0.03, 0.24, STOPPER.wide], white);
+    for (let k = 0; k < 4; k++) for (const side of [-1, 1] as const) plate.face([0.15 + side * (0.015 + skin), 0.12, (k - 1.5) * 0.13], [0, 0.2, 0.065], 0, side, alarm);
+    const lamp = (tone: RGB) => { const lens = new Mesher(); lens.prism([0, 0, 0], 1, -0.035, 0.035, 0.045, 8, tone); return lens; };
+    return [m, plate, lamp(alarm), lamp(green)];
   },
   pose({ going }, out) {
+    const open = going > 0.5;
     place(out[0]!, 0, 0, 0);
-    place(out[1]!, 0.17, 0.52 + 0.25 * smooth(going), 0);
+    place(out[1]!, 0, STOPPER.low + STOPPER.up * smooth(going), 0);
+    place(out[2]!, 0, 0.86, 0.42, Y, 0, open ? HIDDEN : 1);
+    place(out[3]!, 0, 0.76, 0.42, Y, 0, open ? 1 : HIDDEN);
   },
 };
 

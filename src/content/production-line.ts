@@ -2,6 +2,7 @@ import { PART_WORDS, sortedWords } from './builtin-logic';
 import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
 import { beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, MARK_WORDS, mouthOf, PUSH_PAST, PUSH_WAYS, rejects, spreads } from './parts';
+import { servable } from './line-stopper';
 import type { Entity, Mechanism, Room } from './room';
 import { isLogic, quoted, ruleSentences } from './wiring-reading';
 
@@ -106,6 +107,14 @@ function track(vehicle: Entity) {
     for (let i = 0; i <= parts; i++) out.push([0, 1, 2].map(axis => vehicle.position[axis]! + a[axis]! + (b[axis]! - a[axis]!) * i / parts));
   }
   return out.length ? out : [[...vehicle.position]];
+}
+
+/** The machine that has the pieces after this one, which is on a belt of the room or about to be. */
+export function nextStation(room: Pick<Room, 'entities'>, from: Entity): string | undefined {
+  const walk = walker(room.entities.some(entity => entity.id === from.id) ? room.entities : [...room.entities, from]);
+  const belt = walk.beltOf(from);
+  const to = belt && walk.next(belt, from.position[0], from.position[2], from);
+  return to && servable(to) ? to.id : undefined;
 }
 
 export function productionLines(room: LineRoom): ProductionLine[] {
@@ -326,6 +335,7 @@ export function productionLines(room: LineRoom): ProductionLine[] {
       }
       case 'part-merge': return made('merge', 'Priorité de croisement', group.length > 1 ? `${group.length} croisements` : first.label, [`Une pièce à la fois : ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[m.mode]}`]);
       case 'part-station': if (m.passage === 'wrap') return made('station', 'Filmeuse', first.label, ['Filme le chargement du véhicule arrêté dessous', 'Le dit quand c’est fini']);
+        if (m.feeds) return made('station', 'Vérin stoppeur', first.label, [`Retient les pièces, en laisse passer une quand ${quoted(name(m.feeds))} est prête`]);
         if (m.passage === 'push') return made('station', 'Pousseur', first.label, [`Pousse ${sortedWords(m)} hors du tapis, vers son dos`, 'Laisse passer les autres']);
         if (m.passage === 'lift') return made('station', 'Élévateur', first.label, [`Monte chaque pièce en ${n(m.seconds)} s`, 'La pose devant lui, sur le tapis du haut']);
         return made('station', 'Machine', first.label, [...(gathers(m) > 1 ? [`Réunit ${gathers(m)} pièces en une`] : []), ...(spreads(m) > 1 ? [`D’une pièce, en fait ${spreads(m)}`] : []), ...(rejects(m) ? [`Marque une pièce sur ${rejects(m)} d’une croix de rebut`] : []), `${{ stop: gathers(m) > 1 ? 'La travaille' : 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
