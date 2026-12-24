@@ -553,14 +553,14 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   /**
    * Panneau (lot MR-6, docs/59 § 10): what the zone shows (a text or an image), its sharpness in
    * the game (pixels per metre) and the size it will be drawn at. A zone without one can take one:
-   * its faces need UVs (a panel of the library has them).
+   * its faces without UVs are laid flat by the model (docs/181).
    */
   function pictureBlock(material: AssetMaterial, index: number) {
     const picture = material.picture;
     if (!picture) {
       return h('div', { className: 'mesh-row' }, h('span', { className: 'mesh-note', textContent: 'Panneau :' }),
-        button('Texte', () => model.setPicture(index, { kind: 'text', text: 'Texte', ink: 0x1d2a33, density: DEFAULT_DENSITY }), 'Écrire un texte sur les faces de cette zone (suivant leurs UV)', { meshZoneText: String(index) }),
-        button('Image…', () => void choosePicture(index), 'Mettre une image sur les faces de cette zone (suivant leurs UV)', { meshZoneImage: String(index) }));
+        button('Texte', () => model.setPicture(index, { kind: 'text', text: 'Texte', ink: 0x1d2a33, density: DEFAULT_DENSITY }), 'Écrire un texte sur les faces de cette zone (sans UV, elles sont dépliées : le texte est sur chaque morceau)', { meshZoneText: String(index) }),
+        button('Image…', () => void choosePicture(index), 'Mettre une image sur les faces de cette zone (sans UV, elles sont dépliées : l’image est sur chaque morceau)', { meshZoneImage: String(index) }));
     }
     const density = h('select');
     density.setAttribute('aria-label', 'Netteté en jeu');

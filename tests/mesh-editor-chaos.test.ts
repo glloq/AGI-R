@@ -3,7 +3,7 @@ import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { meshAssetSchema, type MeshAsset } from '../src/content/mesh-asset';
 import { diagnose } from '../src/geometry/diagnostics';
 import { allEdges } from '../src/geometry/edges';
-import { bounds, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
+import { bounds, type EditableMesh, type Vec3, edgeKey } from '../src/geometry/mesh';
 import { primitives, type PrimitiveId } from '../src/geometry/primitives';
 import { modelManifestSchema } from '../src/content/model-manifest';
 import { levelPalette } from '../src/content/mesh-palette';
@@ -311,6 +311,16 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     } },
     { name: 'snap', run: () => model.snapToPalette() },
     { name: 'project', run: () => model.project(pick(['box', 'planar-x', 'planar-y', 'planar-z', 'cylinder'] as const)!) },
+    { name: 'unwrap', run: () => model.unwrap() },
+    { name: 'seams', run: () => {
+      const mesh = active();
+      const face = mesh && pick(mesh.faces);
+      if (!face || !model.selection.active) return;
+      const i = Math.floor(next() * face.verts.length);
+      model.selectElements(model.selection.active, [], [], false, [edgeKey(face.verts[i]!, face.verts[(i + 1) % face.verts.length]!)]);
+      model.cutSeams(next() < 0.6);
+    } },
+    { name: 'arrangeUv', run: () => model.arrangeUv(pick(['turn', 'mirror', 'fill', 'pack'] as const)!) },
     { name: 'clearUv', run: () => model.clearUv() },
     { name: 'transform', run: () => model.moveSelection([amount(-0.3, 0.3), 0, amount(-0.3, 0.3)]) },
     { name: 'rotateSelection', run: () => model.rotateSelection(axis(), amount(-45, 45)) },
