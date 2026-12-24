@@ -145,13 +145,53 @@ describe('boost du robot (lot ROBOT)', () => {
     return world;
   };
 
+  it('en virage serré la toupie part dans le sens du virage, jetée vers l’extérieur, et le trajet suit la courbe (greg 2026-12-24)', () => {
+    for (const steering of [-1, 1]) {
+      const world = new World(room([tile('huile', 'oily', [0, 0])], [0, 0.02, 5]));
+      drive(world, 2, 1, 0, true);
+      let turned = 0, last = world.heading, outwards = 0;
+      for (let tick = 0; tick < 75; tick++) {
+        const [x] = world.player;
+        world.drive(1, steering, TICK, true);
+        const turn = Math.atan2(Math.sin(world.heading - last), Math.cos(world.heading - last));
+        last = world.heading;
+        // The bend's side all along: right (steering 1) lowers the heading, left raises it.
+        expect(turn * -steering).toBeGreaterThanOrEqual(0);
+        if (!world.motion.lost) continue;
+        turned += turn * -steering;
+        outwards = Math.max(outwards, world.motion.lateral * -steering);
+        expect((world.player[0] - x) * steering).toBeGreaterThan(-1e-3);
+      }
+      expect(world.controlLosses).toBe(1);
+      // About half a turn while out of control, thrown outwards of the bend.
+      expect(turned).toBeGreaterThan(2.4);
+      expect(turned).toBeLessThan(5);
+      expect(outwards).toBeGreaterThan(1);
+    }
+  });
+
+  it('par les yeux de R-01 la toupie tourne moins vite', () => {
+    const fastest = (eyes: boolean) => {
+      const world = new World(room([tile('huile', 'oily', [0, 0])], [0, 0.02, 5]));
+      let most = 0;
+      for (let tick = 0; tick < 110; tick++) {
+        world.drive(1, tick < 60 ? 0 : 1, TICK, true, eyes);
+        most = Math.max(most, Math.abs(world.motion.turn));
+      }
+      expect(world.controlLosses).toBe(1);
+      return most;
+    };
+    expect(fastest(true)).toBeLessThan(3.3);
+    expect(fastest(false)).toBeGreaterThan(4.5);
+  });
+
   it('en toupie les touches répondent encore (greg 2026-12-20) : contre-braquer arrête la vrille plus tôt', () => {
     const hands = spinning();
     const steer = World.restore(room([tile('glace', 'ice', [0, 0])], [0, 0.02, 5]), hands.snapshot())!;
     const spin = Math.abs(hands.snapshot().drive.angularSpeed);
     drive(hands, 0.3, 1, 0, true);
     const into = hands.snapshot().drive.angularSpeed;
-    drive(steer, 0.3, 1, -Math.sign(into), true);
+    drive(steer, 0.3, 1, Math.sign(into), true);
     // Hands off the spin still shows; counter-steering takes it down faster.
     expect(Math.abs(into)).toBeGreaterThan(spin * 0.5);
     expect(Math.abs(steer.snapshot().drive.angularSpeed)).toBeLessThan(Math.abs(into));

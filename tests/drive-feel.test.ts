@@ -53,6 +53,10 @@ describe('réactions visuelles de la coque (ADR 0132)', () => {
     expect(Math.abs(lean(1.5, { turn: 2 }))).toBeGreaterThan(Math.abs(lean(0.6, { turn: 2 })));
     // A skid to the right leans the hull the other way than a bend that would carry it there.
     expect(lean(1, { lateral: 0.5, sliding: true })).not.toBe(0);
+    // A bend to the left and the skid to the right it causes throw the hull the same way: outwards.
+    expect(lean(1, { turn: 1.5 })).toBeLessThan(0);
+    expect(lean(1, { lateral: 0.5, sliding: true })).toBeLessThan(0);
+    expect(lean(1, { turn: 1.5, lateral: 1, sliding: true, lost: true })).toBeLessThan(lean(1, { turn: 1.5, lateral: 1, sliding: true }));
   });
 
   it('penche vers le vide quand il vacille au bord', () => {

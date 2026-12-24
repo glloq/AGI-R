@@ -12,7 +12,7 @@ import type { RobotMotion } from './world';
  * for the joints the moods already move — no new mesh, no recorded clip, nothing in the save.
  * At rest it computes nothing and returns undefined.
  */
-const LIMITS = { pitch: 0.09, roll: 0.07, teeter: 0.2 } as const;
+const LIMITS = { pitch: 0.09, roll: 0.07, whirl: 0.14, teeter: 0.2 } as const;
 /** Lean per m/s² along the heading, and per m/s² across it (a bend, a skid). */
 const PITCH_PER_ACCEL = 0.014;
 const ROLL_PER_ACCEL = 0.022;
@@ -70,8 +70,9 @@ export class DriveFeel {
     const accel = seconds > 0 ? clamp((motion.forward - this.forward) / seconds, 8) : 0;
     this.forward = motion.forward;
     let pitch = clamp(accel * PITCH_PER_ACCEL, LIMITS.pitch);
-    // Across it: the bend it takes, and the skid that carries it sideways.
-    let roll = clamp(-(motion.forward * motion.turn - motion.lateral * 4) * ROLL_PER_ACCEL, LIMITS.roll);
+    // Across it: thrown out of the bend it takes, and towards the side it skids to (the tracks hold
+    // back, the hull goes on); further while it whirls out of control.
+    let roll = clamp(-(motion.forward * motion.turn + motion.lateral * 4) * ROLL_PER_ACCEL, motion.lost ? LIMITS.whirl : LIMITS.roll);
     if (motion.teeter > 0) {
       // Towards the void: the nose dips when it is ahead, the side sinks when it is abeam.
       const fx = -Math.sin(facts.heading);
