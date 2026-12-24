@@ -26,11 +26,12 @@ import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
 import { LICENSE_LABELS } from './audio-import/sources';
 import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
+import { musicBrowser, type Tune } from './music-browser';
 import { musicPanel } from './music-panel';
 import { RONDE_DE_NUIT } from '../../content/ronde-de-nuit';
 import { audioProfileOf } from '../../content/audio-profiles';
 import { designProfileOf } from '../../content/resources/budgets';
-import type { Music } from '../../content/music';
+import { musicSeconds, type Music } from '../../content/music';
 import { SOUND_LOOPS } from '../../content/sound-loops';
 import { SOUND_LOOP_LABELS } from './tune-presets';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
@@ -166,7 +167,9 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   let placingNoise = false;
   let placingMusic = false;
   /** The music being tried (MUSIQUE-1): the speaker it is of, and since when. */
-  let musicTried: { readonly id: string; readonly since: number } | undefined;
+  let musicTried: { readonly id: string; readonly since: number; /** Heard from the list of ready tunes, not chosen: its id. */ readonly tune?: string } | undefined;
+  /** The last tune asked in the list: a slower answer to an earlier click does nothing. */
+  let tuneAsked = 0;
   /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
   let robot = false;
   /** With `robot`: the node open is « Sons programmés » (animations, reactions, gestures), not the robot's. */
@@ -226,7 +229,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   const status = el('output', { role: 'status' });
   const volumeValue = el('span', { className: 'sound-volume-value', textContent: '100 %', ariaHidden: 'true' });
   level.oninput = () => { volumeValue.textContent = `${level.value} %`; };
-  const stop = button('Arrêter', () => { player.stop(); if (musicTried) { musicTried = undefined; draw(); } status.textContent = ''; stop.disabled = true; });
+  const stop = button('Arrêter', () => { tuneAsked++; player.stop(); if (musicTried) { musicTried = undefined; draw(); } status.textContent = ''; stop.disabled = true; });
   stop.disabled = true;
   const search = el('input', { type: 'search', placeholder: 'Rechercher une source', ariaLabel: 'Rechercher une source' });
   const clearFilters = button('Effacer les filtres', () => {
@@ -840,6 +843,67 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     rightPane.querySelector('.sound-source-scroll')?.scrollTo({ top: 0 });
   }
 
+  /** The speaker chosen, as the level has it now. */
+  const speakerNow = () => {
+    const room = editor.document;
+    const entity = room?.entities.find(item => item.id === editor.selection?.id);
+    return room && entity?.mechanism?.type === 'speaker' ? { room, entity, mechanism: entity.mechanism } : undefined;
+  };
+  /** Plays a music as the listening point hears this speaker; tried again, it goes on from where it is. */
+  function tryMusic(room: Room, entity: Entity, music: Music) {
+    if (!musicTried) return;
+    const elapsed = (performance.now() - musicTried.since) / 1000;
+    player.music({ id: entity.id, music, gain: gainFromListener(entity) * level.valueAsNumber / 100, muffled: muffledAtListener(entity),
+      light: !!audioProfileOf(designProfileOf(room.settings)).lightMusic, at: elapsed });
+  }
+  function startMusic(room: Room, entity: Entity, music: Music, tune?: string) {
+    if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
+    const since = performance.now();
+    musicTried = { id: entity.id, since, tune };
+    tryMusic(room, entity, music);
+    stop.disabled = false;
+    status.textContent = `Préécoute · ${music.title ?? 'Musique'}`;
+    // Played once, it stops by itself: its button goes back to « Écouter ».
+    if (!music.loop) setTimeout(() => { if (musicTried?.since === since) stop.click(); }, musicSeconds(music) * 1000 + 1500);
+  }
+  function setMusic(id: string, music: Music | undefined) {
+    const latest = editor.document;
+    const entity = latest?.entities.find(item => item.id === id);
+    if (!latest || entity?.mechanism?.type !== 'speaker') return;
+    const mechanism = { ...entity.mechanism, ...(music ? { music } : {}) };
+    if (!music) delete mechanism.music;
+    // In a loop, it is on by itself: the start that « Déclenchement de l’ambiance » wrote goes.
+    const route = music?.loop ? ambienceRoute(latest, id) : undefined;
+    editor.commit({ ...latest, entities: latest.entities.map(item => item.id === id ? { ...entity, mechanism } : item),
+      ...(route ? { reactions: (latest.reactions ?? []).filter(reaction => reaction !== route) } : {}) });
+  }
+  /** Loads a ready tune for the speaker chosen now; forgotten when another click or another source comes first. */
+  async function withTune(tune: Tune, load: () => Promise<Music>, use: (now: NonNullable<ReturnType<typeof speakerNow>>, music: Music) => void) {
+    const asked = ++tuneAsked;
+    const id = speakerNow()?.entity.id;
+    try {
+      const music = await load();
+      const now = speakerNow();
+      if (asked === tuneAsked && now && now.entity.id === id) use(now, music);
+    } catch {
+      if (asked === tuneAsked) status.textContent = `« ${tune.titre} » n’a pas pu être chargée : réessayez.`;
+    }
+  }
+  const tunes = musicBrowser({
+    listen: (tune, load) => {
+      if (musicTried?.tune === tune.id) { stop.click(); return; }
+      void withTune(tune, load, ({ room, entity }, music) => { startMusic(room, entity, music, tune.id); draw(); });
+    },
+    choose: (tune, load) => void withTune(tune, load, ({ room, entity }, music) => {
+      // Already heard from the list, it goes on without a break.
+      if (musicTried?.tune === tune.id) musicTried = { id: musicTried.id, since: musicTried.since };
+      else startMusic(room, entity, music);
+      setMusic(entity.id, music);
+      draw();
+    }),
+    playing: () => musicTried?.tune,
+    current: () => speakerNow()?.mechanism.music?.title,
+  });
   /** The inspector of the place chosen, on the right: its sound, and the whole library for another. */
   const chooser = slotPanel({
     room: () => editor.document, labels, listen: audition, favourites: favouriteSounds,
@@ -1671,33 +1735,18 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           if (!active.soundDecor) inspector.append(field('Annonce', message));
           // MUSIQUE-1 (docs/136): a music of four tracks takes the place of the tune of digits.
           const light = !!audioProfileOf(designProfileOf(room.settings)).lightMusic;
-          const setMusic = (music: Music | undefined) => {
-            const latest = editor.document;
-            if (!latest) return;
-            const changed = { ...mechanism, ...(music ? { music } : {}) };
-            if (!music) delete changed.music;
-            // In a loop, it is on by itself: the start that « Déclenchement de l’ambiance » wrote goes.
-            const route = music?.loop ? ambienceRoute(latest, active.id) : undefined;
-            editor.commit({ ...latest, entities: latest.entities.map(item => item.id === active.id ? { ...active, mechanism: changed } : item),
-              ...(route ? { reactions: (latest.reactions ?? []).filter(reaction => reaction !== route) } : {}) });
-          };
-          const tryMusic = (music: Music) => {
-            const gain = gainFromListener(active) * level.valueAsNumber / 100;
-            player.music({ id: active.id, music, gain, muffled: muffledAtListener(active), light, at: musicTried ? (performance.now() - musicTried.since) / 1000 : 0 });
-          };
-          inspector.append(el('h4', {}, 'Musique'), musicPanel(mechanism.music, light, setMusic, {
-            playing: musicTried?.id === active.id,
+          const trying = musicTried?.id === active.id && !musicTried.tune;
+          tunes.refresh();
+          inspector.append(el('h4', {}, 'Musique'), musicPanel(mechanism.music, light, music => setMusic(active.id, music), {
+            playing: trying,
             toggle: music => {
-              if (musicTried?.id === active.id) { stop.click(); return; }
-              if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
-              musicTried = { id: active.id, since: performance.now() };
-              tryMusic(music);
-              stop.disabled = false;
-              status.textContent = `Préécoute · ${music.title ?? 'Musique'}`;
+              if (trying) { stop.click(); return; }
+              tuneAsked++;
+              startMusic(room, active, music);
               draw();
             },
-            follow: music => { if (musicTried?.id === active.id) tryMusic(music); },
-          }, keyed));
+            follow: music => { if (musicTried?.id === active.id && !musicTried.tune) tryMusic(room, active, music); },
+          }, keyed, tunes.element));
           if (!mechanism.music) inspector.append(el('h4', {}, 'Mélodie'), composer);
           inspector.append(field('Altitude (m)', height));
           if (active.soundPurpose !== 'ambience') {

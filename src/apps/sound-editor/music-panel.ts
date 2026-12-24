@@ -32,6 +32,8 @@ export function musicPanel(
   change: (next: Music | undefined) => void,
   listen: { readonly playing: boolean; toggle(music: Music): void; follow(music: Music): void },
   keyed: <T extends HTMLElement>(control: T, key: string) => T,
+  /** The list of ready tunes, kept by the workshop from one drawing to the next. */
+  tunes: HTMLElement,
 ) {
   const box = el('div', { className: 'music-panel' });
   box.dataset.musicPanel = '';
@@ -62,7 +64,7 @@ export function musicPanel(
     const ready = keyed(el('button', { type: 'button' }, 'Mettre « La ronde de nuit »'), 'music-ready');
     ready.dataset.musicReady = '';
     ready.onclick = () => { refusal = ''; change(RONDE_DE_NUIT); };
-    box.append(field('Fichier MIDI (.mid)', file), report, ready);
+    box.append(tunes, ready, field('Fichier MIDI (.mid)', file), report);
     return box;
   }
 
@@ -136,7 +138,7 @@ export function musicPanel(
   const summary = el('p', { className: 'hint' }, musicSummary(music, light));
   summary.dataset.musicSummary = '';
   box.append(
-    el('p', { className: 'music-title' }, music.title ?? 'Musique sans titre'), play, summary,
+    el('p', { className: 'music-title' }, music.title ?? 'Musique sans titre'), play, summary, tunes,
     field('Style', style), field('Lecture', loop), how,
     el('div', { className: 'music-tracks' }, ...tracks),
     field(`Tempo (${Math.round(music.tempo)} / min)`, tempo), field(`Écho (${Math.round((music.echo ?? 1) * 100)} %)`, echo),

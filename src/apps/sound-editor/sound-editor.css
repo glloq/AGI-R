@@ -768,3 +768,10 @@
 .music-track button { justify-content: center; }
 /* A long list of sources never squeezes the tabs above it (docs/140). */
 .sound-left > .studio-left-tabs { flex: none; }
+.music-library { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.music-library > summary { cursor: pointer; font-weight: 700; }
+.music-library .sound-library { margin: 8px 0 0; }
+.music-library .sound-library-row { grid-template-columns: auto minmax(0, 1fr); }
+.music-library .sound-library-name { display: grid; row-gap: 0; }
+.music-library .sound-library-name small { margin: 0; overflow-wrap: anywhere; white-space: normal; }
+.music-library [aria-pressed="true"] > small { color: inherit; }
