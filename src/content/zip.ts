@@ -21,8 +21,8 @@ export function crc32(bytes: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Most entries and largest archive read (a game package: a manifest and 64 levels at most). */
-export const ZIP_LIMITS = { entries: 256, bytes: 256 * 1024 * 1024 } as const;
+/** Most entries and largest archive read (a game ready to host: its engine, a manifest and 64 levels at most). */
+export const ZIP_LIMITS = { entries: 1024, bytes: 256 * 1024 * 1024 } as const;
 /** 1980-01-01 00:00, the earliest DOS date: same files, same archive. */
 const DOS_TIME = 0;
 const DOS_DATE = (0 << 9) | (1 << 5) | 1;

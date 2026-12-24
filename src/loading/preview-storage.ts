@@ -3,12 +3,19 @@
  * same site as the game (`/AGI-R/apercu/<branche>/`), so they share its localStorage and IndexedDB.
  * A branch that converts a Lab draft or opens a database at a newer version would break the drafts of
  * the published game. A preview build (`AGI_R_STORE_PREFIX` set, vite.config.ts) gives each of its
- * keys and databases its own prefix; the published game is built without it and this module is
- * empty once minified. Imported first by both entries (src/game.ts, src/main.ts).
+ * keys and databases its own prefix; the published game is built without it. Imported first by both
+ * entries (src/game.ts, src/main.ts).
+ *
+ * An exported game (docs/184) is recognised by the mark the Lab writes in its page: two games in two
+ * folders of the same site each keep their own saves. The folder names them, not the game's id: a
+ * new version put in the same folder finds the saves of the one before.
  */
 declare const __AGI_R_STORE_PREFIX__: string;
 
-const prefix = __AGI_R_STORE_PREFIX__;
+/** Name of the mark (`<meta>`) in the page of an exported game (`apps/hosted-game.ts` writes it). */
+export const EXPORTED_MARK = 'agi-r-exported';
+const exported = typeof document !== 'undefined' && document.querySelector(`meta[name="${EXPORTED_MARK}"]`) ? `jeu:${new URL('./', location.href).pathname}:` : '';
+const prefix = __AGI_R_STORE_PREFIX__ + exported;
 if (prefix) isolateStorage(prefix);
 
 export function isolateStorage(prefix: string) {

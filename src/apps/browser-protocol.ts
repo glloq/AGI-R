@@ -78,8 +78,8 @@ export function createBrowserProtocol(protocol: BrowserProtocol, options: { path
   };
 }
 
-/** Base path of the game (`/AGI-R/` in production, `/` in development). */
-export const gamePath = () => import.meta.env.BASE_URL;
+/** Base path of the game (`/AGI-R/` on the site, the folder of an exported game, whose build is relative). */
+export const gamePath = () => new URL(import.meta.env.BASE_URL, location.href).pathname;
 
 /** Names of the game cookies present for this page (`agi-r-…`). */
 export function gameCookies(source = document.cookie) {

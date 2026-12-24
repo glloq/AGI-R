@@ -66,4 +66,12 @@ describe('mémoire du joueur entre les parties (lot Z-11)', () => {
     expect(second.history?.history).toMatchObject({ plays: 2, ending: 'battery', lastFalls: 2 });
     expect(parseHistory(store.get(`agi-r.player-history.${room.id}`))).toMatchObject({ plays: 2, ending: 'quit', lastFalls: 0 });
   });
+
+  it('stockage refusé (jeu dans la page d’un autre site) : un redémarrage reste connu jusqu’à la fermeture de la page', () => {
+    const refuse = () => { throw new DOMException('refusé', 'SecurityError'); };
+    vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse });
+    const room = { ...complexeRoom(), id: 'stockage-refuse' };
+    openPlayerHistory(room.id, new World(room))!.end('restart');
+    expect(openPlayerHistory(room.id, new World(room))!.history()).toMatchObject({ plays: 2, restarts: 1 });
+  });
 });

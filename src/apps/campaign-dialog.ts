@@ -8,6 +8,8 @@ import { readRoom } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { Journey } from '../runtime/journey';
 import { el } from './dom';
+import { download } from './layout';
+import { embedLine, folderAddress, hostedGame } from './hosted-game';
 
 /** « Fermer » of the window, with its stable hook (`data-close`, docs/114). */
 const closeButton = () => {
@@ -15,14 +17,14 @@ const closeButton = () => {
   close.dataset.close = '';
   return close;
 };
-import { download } from './layout';
 
 /**
  * « Assembler le jeu » (ADR 0104): the Studio turns levels into the game the players get. The
  * author adds levels (the room being edited, level files, a game package), chooses where the visit
  * starts, where each exit leads and, optionally, the goal; the check is the game's own (`Journey`).
- * « Exporter le jeu » writes the package (ADR 0103) as one `.zip`: unpacked into the site's `game/`
- * folder, it is the game.
+ * « Exporter le jeu » writes the levels and the engine as one `.zip` that goes into any folder of any
+ * site, and the window gives the line that shows it in a page (docs/184, ADR 0256). « Niveaux seuls »
+ * writes the package (ADR 0103) without the engine.
  */
 export interface CampaignDialogContext {
   /** The level being edited or played in the Studio, with the imported resources it uses. */
@@ -30,6 +32,8 @@ export interface CampaignDialogContext {
   /** Models shipped with every AGI-R (never written into a package). */
   readonly shipped: (id: string) => boolean;
 }
+
+const ADDRESS_KEY = 'agi-r-embed-address';
 
 const parseSpawn = (text: string) => {
   const values = text.split(/[;,\s]+/).filter(Boolean).map(Number);
@@ -57,8 +61,20 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
   files.dataset.campaignFiles = '';
   const archive = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true });
   archive.dataset.campaignZip = '';
-  const exportButton = el('button', { type: 'button' }, 'Exporter le jeu (.zip)');
+  const hostButton = el('button', { type: 'button', className: 'campaign-host' }, 'Exporter le jeu (.zip)');
+  hostButton.dataset.campaignHost = '';
+  const exportButton = el('button', { type: 'button', title: 'Sans le moteur : pour le dossier game/ d’un jeu déjà en ligne' }, 'Niveaux seuls (.zip)');
   exportButton.dataset.campaignExport = '';
+  // Where the author will put the game, kept from one visit to the next, and the line made from it.
+  const address = el('input', { type: 'text', size: 34, placeholder: 'https://mon-site.fr/jeu/', spellcheck: false });
+  address.dataset.campaignAddress = '';
+  try { address.value = localStorage.getItem(ADDRESS_KEY) ?? ''; } catch { /* storage refused */ }
+  const line = el('textarea', { readOnly: true, rows: 3, spellcheck: false });
+  line.dataset.campaignLine = '';
+  line.setAttribute('aria-label', 'Ligne à coller dans la page');
+  line.onfocus = () => line.select();
+  const copy = el('button', { type: 'button' }, 'Copier');
+  copy.dataset.campaignCopy = '';
 
   const action = (label: string, data: string, run: () => void | Promise<void>, tip = '') => {
     const node = el('button', { type: 'button', title: tip }, label);
@@ -69,7 +85,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
 
   dialog.append(
     el('h2', {}, 'Assembler le jeu'),
-    el('p', { className: 'hint' }, 'Les niveaux du jeu, la salle de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip : décompressé dans le dossier game/ du site, c’est le jeu que reçoivent les joueurs (chaque niveau exporté pour le jeu, images réduites).'),
+    el('p', { className: 'hint' }, 'Les niveaux du jeu, la salle de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip complet, à mettre dans n’importe quel dossier de votre site.'),
     el('div', { className: 'level-columns' },
       el('label', {}, 'Titre du jeu ', title),
       el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText),
@@ -84,8 +100,13 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
       action('Ouvrir un jeu (.zip)…', 'campaignOpenZip', () => archive.click(), 'Un jeu exporté ici, pour le modifier'),
       action('Ouvrir le jeu publié', 'campaignOpenPublished', openPublished, 'Le jeu servi par ce site (dossier game/)')),
     files, archive, levels, goal, check,
-    el('p', { className: 'actions' }, exportButton),
+    el('p', { className: 'actions' }, hostButton, exportButton),
     status,
+    el('div', { className: 'campaign-embed' },
+      el('h3', {}, 'Afficher le jeu dans une page'),
+      el('label', {}, 'Adresse du dossier où vous mettez le jeu ', address),
+      el('div', { className: 'campaign-line' }, line, copy),
+      el('p', { className: 'hint' }, 'Collez cette ligne dans la div de votre page. Le joueur clique dans le jeu pour que le clavier réponde.')),
     el('form', { method: 'dialog' }, closeButton()),
   );
   host.append(dialog);
@@ -139,24 +160,65 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     }
     update(draftFromPackage(contents, readRoom), 'Jeu publié ouvert : ses niveaux, son départ et ses liaisons.');
   }
-  exportButton.onclick = async () => {
-    exportButton.disabled = true;
+  /** The line for the address typed; undefined when the address cannot be one of a site. */
+  function showLine() {
+    const folder = folderAddress(address.value);
+    line.value = folder ? embedLine(folder, draft.title) : 'Adresse refusée : elle commence par https:// ou par le nom du dossier.';
+    copy.disabled = !folder;
+    return folder ? line.value : undefined;
+  }
+  address.oninput = () => {
+    showLine();
+    try { localStorage.setItem(ADDRESS_KEY, address.value); } catch { /* this visit only */ }
+  };
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(line.value);
+      status.textContent = 'Ligne copiée.';
+    } catch {
+      line.focus();
+      line.select();
+      status.textContent = 'Ligne sélectionnée : copiez-la avec Ctrl + C.';
+    }
+  };
+
+  async function exportGame(hosted: boolean) {
+    hostButton.disabled = exportButton.disabled = true;
     status.textContent = 'Export du jeu…';
     try {
       const { gameImage } = await import('../loading/game-images');
-      const { zip, report } = await compileDraft(draft, { prepareImage: gameImage, shipped: context.shipped });
-      download(`${draft.id}.zip`, zip as Uint8Array<ArrayBuffer>, 'application/zip');
+      const compiled = await compileDraft(draft, { prepareImage: gameImage, shipped: context.shipped });
+      const { report } = compiled;
+      let { zip } = compiled;
       const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
+      let engine = '';
+      if (hosted) {
+        const site = new URL(import.meta.env.BASE_URL, location.href);
+        const game = await hostedGame({
+          title: draft.title, line: showLine() ?? embedLine('jeu/', draft.title), files: compiled.files, rooms: compiled.rooms, capabilities: compiled.manifest.campaign.capabilities,
+          read: async path => {
+            // The files of the build are named by their content; the page and the list are not.
+            const response = await fetch(new URL(path, site), path.startsWith('assets/') ? {} : { cache: 'no-cache' });
+            if (!response.ok) throw new Error(`Fichier du moteur introuvable (${path}, ${response.status}) : rechargez le Lab, puis réessayez.`);
+            return new Uint8Array(await response.arrayBuffer());
+          },
+        });
+        zip = game.zip;
+        engine = `, dont ${kb(game.engine)} de moteur`;
+      }
+      download(`${draft.id}${hosted ? '' : '-niveaux'}.zip`, zip as Uint8Array<ArrayBuffer>, 'application/zip');
       const reduced = report.flatMap(level => level.reduced);
       const sealed = report.flatMap(level => level.sealed);
       const missing = report.reduce((sum, level) => sum + level.missing, 0);
-      status.textContent = `Jeu « ${draft.title} » exporté : ${report.length} niveau(x), ${kb(zip.byteLength)}${reduced.length ? ` ; images réduites, lisibilité à vérifier : ${reduced.join(', ')}` : ''}${sealed.length ? ` ; pièces que rien n’ouvre, non exportées : ${sealed.join(', ')}` : ''}${missing ? ` ; ${missing} ressource(s) absente(s) : dessinée(s) avec le motif de secours` : ''}.`;
+      status.textContent = `${hosted ? 'Jeu' : 'Niveaux de'} « ${draft.title} » ${hosted ? 'exporté' : 'exportés'} : ${report.length} niveau(x), ${kb(zip.byteLength)}${engine}${reduced.length ? ` ; images réduites, lisibilité à vérifier : ${reduced.join(', ')}` : ''}${sealed.length ? ` ; pièces que rien n’ouvre, non exportées : ${sealed.join(', ')}` : ''}${missing ? ` ; ${missing} ressource(s) absente(s) : dessinée(s) avec le motif de secours` : ''}.`;
     } catch (error) {
       status.textContent = describeError(error);
     } finally {
       render();
     }
-  };
+  }
+  hostButton.onclick = () => void exportGame(true);
+  exportButton.onclick = () => void exportGame(false);
 
   function update(next: CampaignDraft, message: string) {
     draft = next;
@@ -241,7 +303,8 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     const problem = verify();
     check.textContent = problem ? `À corriger : ${problem}` : `✓ Jeu prêt : ${draft.levels.length} niveau(x), ${draftManifest(draft).routes.length} liaison(s), départ « ${draft.entry} ».`;
     check.dataset.state = problem ? 'invalid' : 'valid';
-    exportButton.disabled = problem !== undefined;
+    hostButton.disabled = exportButton.disabled = problem !== undefined;
+    showLine();
   }
 
   render();

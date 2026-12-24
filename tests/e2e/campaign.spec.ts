@@ -26,12 +26,12 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   let pending = page.waitForEvent('download');
   await dialog.locator('[data-campaign-export]').click();
   let download = await pending;
-  expect(download.suggestedFilename()).toBe('complexe-r01-v1.zip');
+  expect(download.suggestedFilename()).toBe('complexe-r01-v1-niveaux.zip');
   const files = readZip(new Uint8Array(readFileSync((await download.path())!)));
   // Plus the notice to AIs (AI_README.md), which the build also puts in the site's game/ folder.
   expect([...files.keys()].sort()).toEqual(['AI_README.md', 'campaign.json', ...JSON.parse(readFileSync('tests/fixtures/campagne-r01/campaign.json', 'utf8')).levels.map((level: { file: string }) => level.file)].sort());
   for (const [name, bytes] of files) expect(Buffer.from(bytes).equals(readFileSync(name === 'AI_README.md' ? name : `tests/fixtures/campagne-r01/${name}`)), name).toBe(true);
-  await expect(dialog.locator('[data-campaign-status]')).toContainText('Jeu « Complexe R-01 » exporté : 7 niveau(x)');
+  await expect(dialog.locator('[data-campaign-status]')).toContainText('Niveaux de « Complexe R-01 » exportés : 7 niveau(x)');
 
   // The room being edited joins the game; an exit unlinked, then the room removed.
   await dialog.getByRole('button', { name: 'Ajouter la salle en cours' }).click();
@@ -55,7 +55,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   pending = page.waitForEvent('download');
   await dialog.locator('[data-campaign-export]').click();
   download = await pending;
-  expect(download.suggestedFilename()).toBe('mon-complexe.zip');
+  expect(download.suggestedFilename()).toBe('mon-complexe-niveaux.zip');
   const manifest = JSON.parse(new TextDecoder().decode(readZip(new Uint8Array(readFileSync((await download.path())!))).get('campaign.json')));
   expect(manifest.campaign).toMatchObject({ id: 'mon-complexe', title: 'Mon complexe', entry: 'reference' });
   expect(manifest.campaign.routes).toHaveLength(11);
