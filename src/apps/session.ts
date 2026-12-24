@@ -2337,6 +2337,7 @@ export function startSession(
     if (key === 'f') lampRelease();
     if (key === 'x') laser?.release();
   }, { signal });
+  let turnedAt = 0;
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
     const key = controlKey(event);
@@ -2423,7 +2424,11 @@ export function startSession(
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
     if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
     else if (key === 't' && !event.repeat && !world.heldObject && targets().list.some(manyTurns)) wind(targets().list.find(manyTurns), true);
-    else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    // MAINS-9: held down, the key keeps turning it, 15° at a time.
+    else if ((key === 'r' || key === 't') && (!event.repeat || (world.heldObject && event.timeStamp - turnedAt >= 120))) {
+      turnedAt = event.timeStamp;
+      queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    }
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         if (allowed('camera')) capturePending = true;

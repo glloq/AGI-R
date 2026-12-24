@@ -223,11 +223,11 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
           const hold = { ...(value !== 'auto' ? { how: value } : {}), ...(entity.grippable && entity.hold?.throw !== undefined ? { throw: entity.hold.throw } : {}) };
           return { ...next, grippable: true, ...(Object.keys(hold).length ? { hold } : {}) } as Entity;
         }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
-      line.title = active.mechanism ? 'R-01 le pousse au sol, et le prend dans ses mains pour le poser, le lancer ou l’empiler : 45 cm de large et 90 cm de haut au plus.' : 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
+      line.title = active.mechanism ? 'R-01 le pousse au sol, et le prend dans ses mains pour le poser, le lancer ou l’empiler : 60 cm de large et 90 cm de haut au plus.' : 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
       line.querySelector('select')!.dataset.meshSetting = 'grip';
       handling.push(line);
-      if (active.grippable && !active.mechanism) {
-        // MAINS-4: its mass, and what each mode of R-01 makes of it.
+      if (active.grippable) {
+        // MAINS-4: its mass, and what each mode of R-01 makes of it (what it pushes has its own among its physical properties).
         const [least, most] = [PHYSICS_RANGES.mass[0], Math.max(...Object.values(LIFT).map(({ heavy }) => heavy))];
         const mass = el('input', { type: 'number', min: String(least), max: String(PHYSICS_RANGES.mass[1]), step: 'any', placeholder: 'léger' });
         mass.value = entities.some(entity => entity.physics?.mass !== active.physics?.mass) ? '' : String(active.physics?.mass ?? '');
@@ -237,7 +237,8 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
           if (typed !== undefined && !Number.isFinite(typed)) return;
           apply(entity => (entity.grippable ? withPhysics(entity, { mass: typed === undefined ? undefined : Math.max(least, Math.min(PHYSICS_RANGES.mass[1], typed)) }) : undefined), 'Masse');
         };
-        handling.push(el('label', { title: `Vide : un objet léger. Au-delà de ${most} kg, R-01 ne le lève pas.` }, 'Masse (kg)', mass), hint(holdSummary(active)));
+        if (active.mechanism) handling.push(hint(holdSummary(active)));
+        else handling.push(el('label', { title: `Vide : un objet léger. Au-delà de ${most} kg, R-01 ne le lève pas.` }, 'Masse (kg)', mass), hint(holdSummary(active)));
         // MAINS-8: all but the optical parts, unless the author says otherwise.
         handling.push(check('Se lance (G maintenu)', 'R-01 le lance là où regarde sa tête : 2 m au plus en tank debout, 3,5 m en humanoïde, moins à deux mains ou s’il est lourd. Tombé dans une fosse, il revient où il était.',
           entities, canThrow,

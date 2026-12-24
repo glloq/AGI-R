@@ -41,3 +41,19 @@ test('E maintenu tourne la vanne jusqu’à sa butée, T la ramène', async ({ p
   await page.keyboard.press('t');
   await expect(status).not.toContainText('En butée');
 });
+
+test('une chaise se prend, se tourne par ses boutons, R et T, et se repose', async ({ page }) => {
+  const block = (id: string, label: string, model: string, x: number, z: number, size: readonly [number, number, number], mass: number) => ({
+    id, label, color: '#aa8855', solid: true, grippable: true, model, position: [x, size[1] / 2, z], size, mechanism: { type: 'push-block', weight: mass }, physics: { mass, gravity: true },
+  });
+  const level = room([block('chaise', 'Chaise', 'meeting-chair', 0, 1.45, [0.55, 0.85, 0.55], 6), block('carton', 'Carton', 'cardboard-box', 0, 0.2, [0.4, 0.3, 0.3], 3)]);
+  await openTestRoom(page, { ...level, settings: { robotModes: { allowed: ['tall', 'humanoid'], start: 'humanoid' } } });
+  await page.locator('[data-spot="grip:chaise"]').click();
+  await expect(page.locator('[data-spot="drop:chaise"]')).toBeVisible();
+  // A button each way, and the keys.
+  await page.locator('[data-spot="turn-right:chaise"]').click();
+  await page.keyboard.press('r');
+  await expect(page.locator('[data-spot="turn-left:chaise"]')).toBeVisible();
+  await page.keyboard.press('g');
+  await expect(page.locator('[data-spot="grip:chaise"]')).toBeVisible();
+});

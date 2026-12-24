@@ -94,8 +94,8 @@ test('« Poser » sur chaque objet ; place prise devant, l’objet se pose du c�
   expect(where(world, 'gauche')[0]).toBeCloseTo(-handSide, 6);
   expect(grip(world, 'droite')).toBe('placed');
 
-  // Alone in hand it goes straight ahead, unless something lies there: beside it then.
-  const beside = start([small('tenu', 0), small('obstacle', 0, -1)]);
+  // Alone in hand it goes straight ahead, unless something lies there that nothing stands on (a round thing of the kit): beside it then.
+  const beside = start([small('tenu', 0), { ...small('obstacle', 0, -1), ...{ model: 'plant-cactus' } }]);
   grip(beside);
   beside.player[2] = -0.6;
   expect(grip(beside, 'tenu')).toBe('placed');

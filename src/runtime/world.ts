@@ -3250,6 +3250,12 @@ export class World {
     Math.abs(this.player[2] - at[2]) < size[2] / 2 + this.size.radius &&
     at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
+  /** Whether R-01's hull, as it is turned, leaves room for a block turned by `yaw` at `at`. */
+  private clearOfHull({ size }: Entity, at: Position, yaw: number) {
+    return at[1] - size[1] / 2 >= this.player[1] + this.body.height - 1e-6 || at[1] + size[1] / 2 <= this.player[1] + 1e-6 ||
+      !this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, yaw);
+  }
+
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
@@ -3258,7 +3264,7 @@ export class World {
   private where(entity: Entity, out?: Position): Position {
     if (this.still.has(entity)) return entity.position;
     // A block in R-01's hands or in the air (MAINS-9) stops nothing.
-    if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity)!;
+    if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity) ?? entity.position;
     // A body whose place is only stored (a pushed block, an object put down, a switch): where
     // the blocks, the gripper or the room last put it. `position` would only copy that place.
     // Those places are replaced, never written in, so the array itself is safe to hand out
@@ -4318,9 +4324,13 @@ export class World {
 
   rotateGrip(direction: -1 | 1) {
     if (!this.can('gripper')) return false;
+    const { load } = this.gripper;
+    const [x, feet, z] = this.player;
+    const meets = () => this.gripper.loadMeets(this.layers.robot, this.locate, this.turnOf, x, z, feet, this.heading);
+    const stuck = load !== undefined && meets();
     const rotated = this.gripper.rotate(direction);
     // What both hands hold does not turn into a wall.
-    if (rotated && this.gripper.turning === this.gripper.load && !this.loadClear(this.player[0], this.player[2])) {
+    if (rotated && load && !stuck && meets()) {
       this.gripper.rotate(direction === 1 ? -1 : 1);
       return false;
     }
@@ -4450,9 +4460,10 @@ export class World {
       if (drop[1] > palm[1] && (pile || ground > this.player[1] + STEP_HEIGHT)) palm[1] = drop[1];
       const origin: Position = [this.player[0], palm[1], this.player[2]];
       const blocked = this.bodies.some(entity => {
-        if (!(entity.solid || entity.grippable) || this.gripper.things.includes(entity)) return false;
+        // A block is tried against the solids by its own box (`land`).
+        if (!(entity.solid || entity.grippable) || (held.solid && entity.solid) || this.gripper.things.includes(entity)) return false;
         const [x, y, z] = this.position(entity);
-        const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
+        const radius = entity.grippable && !entity.solid ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
         return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
           Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
           Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
@@ -4460,7 +4471,7 @@ export class World {
       if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) continue;
       const undo = this.gripper.place(held, drop, this.heading);
       if (held.solid) {
-        if (this.blocks.land(held, drop, angle, this.locate, this.clearOfRobot)) {
+        if (this.blocks.land(held, drop, angle, this.locate, place => this.clearOfHull(held, place, angle))) {
           this.gripper.settle(held);
           this.commitOutputs(this.blocks.signals(), true);
           this.changes++;
@@ -4529,7 +4540,7 @@ export class World {
     const { at: [x, y, z], yaw } = this.gripper.settle(block);
     for (let ring = 0; ring <= 4; ring++) for (let i = 0; i < (ring ? 8 : 1); i++) {
       const way = i * Math.PI / 4, out = ring * 0.12;
-      if (this.blocks.land(block, [x + out * Math.cos(way), y, z + out * Math.sin(way)], yaw, this.locate, this.clearOfRobot)) return;
+      if (this.blocks.land(block, [x + out * Math.cos(way), y, z + out * Math.sin(way)], yaw, this.locate, place => this.clearOfHull(block, place, yaw))) return;
     }
     if (!this.blocks.place(block, undefined, this.locate, this.clearOfRobot)) this.blocks.land(block, [x, y, z], yaw, this.locate, () => true);
   }

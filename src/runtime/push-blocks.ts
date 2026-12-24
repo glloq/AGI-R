@@ -28,8 +28,8 @@ const CENTRE = 0.1;
  */
 const GLIDE = 0.25;
 const NO_CARGO: Entity[] = [];
-/** Height of a block R-01 holds, for the tests of the room (m): under everything. */
-const LIFTED = -1000;
+/** Height of a block R-01 holds, for the tests of the room (m): under everything, within what a save keeps. */
+const LIFTED = -100;
 /** Friction between the front of R-01 and a block of the reference material (ADR 0151, μ ≈ 0.5). */
 export const CONTACT_FRICTION = 0.5;
 /** Steps of the search for the contact of a turned block (each halves the gap left: 1.5 cm → 0.1 mm). */
@@ -627,9 +627,9 @@ export class PushBlocks {
   }
 
   /** Puts a lifted block back on the floor at `at`, turned by `yaw`; false, still lifted: a solid or R-01 (`free`) is there. */
-  land(block: Entity, at: Position, yaw: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
+  land(block: Entity, at: Position, yaw: number, locate: Locate, free: (at: Position) => boolean) {
     this.setYaw(block, yaw);
-    if (!free(at, this.box(block)) || this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
+    if (!free(at) || this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
       this.setYaw(block, 0);
       return false;
     }

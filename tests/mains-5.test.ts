@@ -5,7 +5,7 @@ import type { Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import type { RobotModeId } from '../src/content/robot-modes';
-import { CONES } from '../src/content/maps/complexe/parties/75-cones';
+import { DRAGGED } from '../src/content/maps/complexe/parties/99-mains-trainer';
 import { World } from '../src/runtime/world';
 import type { WorldSnapshot } from '../src/runtime/world-snapshot';
 import { actionSpots } from '../src/runtime/action-spots';
@@ -176,12 +176,12 @@ test('les boutons disent « Traîner », puis « Lâcher »', () => {
   expect(verbs()).not.toContain('Traîner');
 });
 
-test('Complexe : un cône du hall se tire d’une main', () => {
+test('Complexe : les valises du hall se tirent', () => {
   const { trainee: _trainee, ...settings } = direct().settings ?? {};
   void _trainee;
   const world = new World(roomSchema.parse({ ...direct(), settings }));
   world.apply({ type: 'arms' });
-  const id = CONES[1];
+  const id = DRAGGED;
   const cone = world.position(block(world, id));
   at(world, cone[0], cone[2] + block(world, id).size[2] / 2 + 0.36, 0);
   settle(world, 0.2);

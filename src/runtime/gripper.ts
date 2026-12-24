@@ -488,14 +488,15 @@ export class Gripper {
   /** A tick of what is in the air; `hole`: it fell in a pit. Returns what came to rest, and whether it is back where it was before R-01 took it. */
   flyAll(seconds: number, air: Air, hole: (entity: Entity, at: Position) => boolean): { readonly entity: Entity; readonly back: boolean }[] {
     const ended: { entity: Entity; back: boolean }[] = [];
-    this.flights = this.flights.flatMap(before => {
+    // One after the other: what comes down first is there for the next to land on.
+    for (const before of this.flights) {
       const { flight, end } = fly(before, seconds, air);
-      if (!end) return [flight];
+      this.flights = this.flights.flatMap(item => (item !== before ? [item] : end ? [] : [flight]));
+      if (!end) continue;
       const back = end === 'lost' || hole(flight.entity, flight.at);
       if (!back) this.placements.set(flight.entity.id, flight.at);
       ended.push({ entity: flight.entity, back });
-      return [];
-    });
+    }
     return ended;
   }
 

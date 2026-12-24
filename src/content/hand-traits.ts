@@ -47,9 +47,9 @@ export function handGets(mode: RobotModeId, far: number, low: number, high: numb
 /** A crank E keeps turning while it is held (MAINS-7). */
 export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | undefined }) => mechanism?.type === 'crank' && mechanism.perTurn !== undefined;
 
-/** Whether a thing in hand may be thrown (MAINS-8): its author says so, else all but the optical parts. */
+/** Whether a thing in hand may be thrown (MAINS-8): its author says so, else all but the optical parts. A block R-01 carries too (MAINS-9). */
 export const canThrow = ({ hold, mechanism }: { readonly hold?: { readonly throw?: boolean | undefined } | undefined; readonly mechanism?: Mechanism | undefined }) =>
-  hold?.throw ?? !mechanism;
+  hold?.throw ?? (!mechanism || mechanism.type === 'push-block');
 
 /**
  * The kit models with a flat top as wide as they are: a thing may be piled on them (MAINS-9). Of

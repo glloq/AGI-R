@@ -87,10 +87,10 @@ export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'batt
 export const BOTH_HANDS_WIDTH = 0.12;
 /** The largest side (m) of a thing one hand of R-01 takes, and of a thing both take (lot MAINS-3). */
 export const HOLD_MAX = { one: 0.24, both: 0.45 } as const;
-/** A block R-01 pushes and lifts too (MAINS-9: a cone, a chair, a carton): as wide as both hands take, and this high (m). */
-export const CARRY_HEIGHT = 0.9;
+/** A block R-01 pushes may be lifted too (MAINS-9: a cone, a chair, a carton): this wide and this high at most (m). */
+export const CARRY_MAX = { width: 0.6, height: 0.9 } as const;
 /** Whether a thing of this size is one R-01 can carry as it pushes it. */
-export const carriable = ([width, height, depth]: readonly [number, number, number]) => Math.max(width, depth) <= HOLD_MAX.both && height <= CARRY_HEIGHT;
+export const carriable = ([width, height, depth]: readonly [number, number, number]) => Math.max(width, depth) <= CARRY_MAX.width && height <= CARRY_MAX.height;
 
 /**
  * What each mode lifts (kg, lot MAINS-4, the study of the hands): with one hand, with both, then

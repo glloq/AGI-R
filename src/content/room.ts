@@ -2340,7 +2340,7 @@ export const roomDocumentSchema = z.strictObject({
     // A block R-01 pushes may be lifted too (MAINS-9).
     if (grippable && (mechanism?.type === 'push-block' ? !carriable(size) : solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres ; et ce qu’il pousse, de 45 cm de large et 90 cm de haut au plus.' });
+        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres ; et ce qu’il pousse, de 60 cm de large et 90 cm de haut au plus.' });
     }
     if (mount !== undefined) {
       const carrier = entities.get(mount);
