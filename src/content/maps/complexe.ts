@@ -1,5 +1,5 @@
 import { roomSchema } from '../room-migrations';
-import type { Room } from '../room';
+import type { FloorPlanInput, Room } from '../room';
 import type { RouteData } from '../room';
 import type { ZiaKeywords } from '../zia-keywords';
 import { withSolidBodies } from '../tube-solid';
@@ -26,6 +26,9 @@ export { COMPLEXE_CODE, complexePlan };
  * The red room: push the crate onto the plate. The dark room: lamp on (F), the code on the floor.
  * Up the tank's stairwell (switchbacks on belts): the terminal wants the code, the hatch opens.
  *
+ * What greg has validated leaves the map (docs/178): it only holds what is still his to judge.
+ * The newest things to try are on the ground floor, near the capsule.
+ *
  * The map is assembled from its parts (docs/90 CF-3): the plan in complexe/commun.ts, one file per
  * room or novelty in complexe/parties/, taken in the order of their names. A thread that shows a new
  * mechanism adds its own part (or changes the part of its room); this file only keeps what the whole
@@ -34,8 +37,12 @@ export { COMPLEXE_CODE, complexePlan };
 const PARTS: ComplexePart[] = Object.entries(import.meta.glob<ComplexePart>('./complexe/parties/*.ts', { eager: true, import: 'default' }))
   .sort(([a], [b]) => a.localeCompare(b)).map(([, part]) => part);
 
-export function complexeRoom(): Room {
-  const built = demoRoom(complexePlan(), 'carte-complexe', 'Complexe', {
+export const complexeRoom = (): Room => complexeOf(complexePlan(), 'carte-complexe');
+
+/** The level on a plan, with `more` parts after its own: the tests put back what left the map (docs/178). */
+export function complexeOf(plan: FloorPlanInput, id: string, more: readonly ComplexePart[] = []): Room {
+  const parts = [...PARTS, ...more];
+  const built = demoRoom(plan, id, 'Complexe', {
     // In front of the capsule's exit (« Directement en mode robot » puts R-01 here).
     spawn: [1.7, 0, 4],
     // A battery for the HUD and the capsule's recharge (HJ-1, HJ-2, CA-2): ample for the whole tour.
@@ -64,18 +71,18 @@ export function complexeRoom(): Room {
     },
     entities: structure => {
       const kit = content(structure);
-      for (const part of PARTS) part.entities?.({ ...kit, structure });
+      for (const part of parts) part.entities?.({ ...kit, structure });
       return kit.entities;
     },
-    links: PARTS.flatMap(part => part.links ?? []),
+    links: parts.flatMap(part => part.links ?? []),
     // Lot ALL-IA: the words of every AI, from every part that gives some.
-    ziaKeywords: ziaKeywordsOf(PARTS.map(part => part.ziaKeywords)),
+    ziaKeywords: ziaKeywordsOf(parts.map(part => part.ziaKeywords)),
     // Lot DG-1 (docs/98): the dialogues of the AIs, started by the reactions.
-    dialogues: PARTS.flatMap(part => part.dialogues ?? []),
+    dialogues: parts.flatMap(part => part.dialogues ?? []),
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
-    memories: PARTS.flatMap(part => part.memories ?? []),
-    reactions: PARTS.flatMap(part => part.reactions ?? []),
+    memories: parts.flatMap(part => part.memories ?? []),
+    reactions: parts.flatMap(part => part.reactions ?? []),
     objectives: {
       order: 'any',
       steps: [
@@ -86,9 +93,9 @@ export function complexeRoom(): Room {
       ],
     },
     // Floor lines, cables, pipes and painted traces of every part (« Tracés »), with their solid bodies.
-    routes: withSolidBodies({ routes: PARTS.flatMap(part => part.routes ?? []) as RouteData[] }).routes,
+    routes: withSolidBodies({ routes: parts.flatMap(part => part.routes ?? []) as RouteData[] }).routes,
   });
-  return roomSchema.parse(PARTS.reduce((room, part) => part.finish?.(room) ?? room, built));
+  return roomSchema.parse(parts.reduce((room, part) => part.finish?.(room) ?? room, built));
 }
 
 /** Lot ALL-IA: the keywords of the parts, in one list (the first fallback of ZIA wins). */

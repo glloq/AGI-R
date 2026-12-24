@@ -3,8 +3,9 @@
 // refusé ». « Exporter pour le jeu » therefore leaves out the room and all it holds, and the export
 // window of the Lab says why. The door, its button and the refusal stay: the player sees and uses them.
 // To see it change: give the authorisation in any reaction (« mémoriser »), or tick « Garder ».
-import { cue, say, turnOn } from '../../../demos/demo-kit';
-import { RESERVE, type ComplexePart } from '../commun';
+import { cue, say, turnOn } from '../../../../src/content/demos/demo-kit';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
+import { RESERVE } from '../complexe-valides-plan';
 
 export const RESERVE_BUTTON = 'bouton-reserve';
 export const RESERVE_PASS = 'autorisation-maintenance';

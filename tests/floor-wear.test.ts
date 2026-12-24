@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import type { Entity } from '../src/content/room';
 import { MARKING_PRESETS, presetOf, WEAR_PRESETS } from '../src/content/route-presets';
 import { floorLineSchema, floorLinesOf, isWear, type FloorLine } from '../src/content/route-schema';
@@ -210,8 +210,8 @@ describe('usure au sol (docs/149)', () => {
     expect(mesh.movers).toEqual([]);
   });
 
-  it('Complexe montre les usures', () => {
-    const room = complexeRoom();
+  it('les usures validées de Complexe (docs/178)', () => {
+    const room = complexeValidesRoom();
     const worn = floorLinesOf(room.routes).filter(isWear);
     expect(worn.map(line => `${line.style}:${line.width}`).sort()).toEqual(['steps:0.25', 'steps:0.4', 'steps:0.6', 'tracks:0.34', 'tracks:0.34', 'tracks:0.34']);
   });
