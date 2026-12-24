@@ -1,8 +1,8 @@
 # Catalogue MIDI d’AGI-R
 
-75 boucles et 79 signaux joués une fois. Les 154 fichiers originaux totalisent 353 097 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+75 boucles et 79 signaux joués une fois. Les 154 fichiers originaux totalisent 353 097 octets, sans aucun échantillon audio. Ces sources sont hors du jeu. Le Lab les propose toutes : **Sons → un haut-parleur → Choisir une musique prête** ([docs/185](../../../docs/185-musiques-pretes.md)). Une entrée ajoutée à `catalogue.json`, avec son `ambiance`, y apparaît seule.
 
-## Importer
+## Importer à la main
 
 1. Dans le Lab : **Sons → Ajouter → Musique de fond (.mid)**.
 2. Importe le fichier dans le bloc **Musique** du haut-parleur.
