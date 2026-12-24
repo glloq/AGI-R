@@ -1134,7 +1134,19 @@ export class BetaRobot implements RobotRig {
    * `along`, `height`, `weight`: see stairWalk. True while it walks.
    */
   climb(flight: StairFlight | undefined, along = 0, height = 0, weight = 1) {
-    const pose = flight && this.current === 'humanoid' && !this.change ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    const can = flight && this.current === 'humanoid' && !this.change;
+    let pose = can ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    // Backing off the first step: its feet are on the floor before the game has let it fall there.
+    if (!pose && can && this.stairNow && along < 0 && height > 1e-4 && weight > 0) {
+      pose = this.stairPose;
+      const down = -height * Math.min(1, weight);
+      pose.hull.ahead = 0;
+      pose.hull.lift = down;
+      for (const foot of pose.feet) {
+        foot.up = down;
+        foot.ahead = foot.pitch = 0;
+      }
+    }
     this.stairNow = pose;
     // The suspension comes back over the last 12 cm of the flight, once both feet are at the top.
     const left = flight ? Math.max(0, Math.min(1, (flight.steps * flight.tread - along) / 0.12)) : 0;
@@ -1232,9 +1244,10 @@ export class BetaRobot implements RobotRig {
         const ky = py + (top + slide) * Math.cos(lean) - tz * Math.sin(lean);
         const kz = pz + (top + slide) * Math.sin(lean) + tz * Math.cos(lean);
         const far = Math.hypot(ky - hy, kz - hz);
-        if (far > 1e-6) {
-          pullY += (ky - hy) * (1 - length / far) / 2;
-          pullZ += (kz - hz) * (1 - length / far) / 2;
+        // What would bring the hip onto the knee of the leg that misses most.
+        if (miss > worst && far > 1e-6) {
+          pullY = (ky - hy) * (1 - length / far);
+          pullZ = (kz - hz) * (1 - length / far);
         }
         worst = Math.max(worst, miss);
         return { foot, lean, slide, ky, kz, hy, hz };
@@ -1242,8 +1255,9 @@ export class BetaRobot implements RobotRig {
       return { legs, pullY, pullZ, worst };
     };
     let solved = solve();
-    // Out of reach (a jump that charges, a mood that lifts): the hull comes back onto its legs, once.
-    if (solved.worst > 1e-4) {
+    // Out of reach (the hull thrown forward by a braking, a mood that lifts, the stride that fades):
+    // the hull comes back onto its legs, the leg furthest from it first.
+    for (let pass = 0; pass < 3 && solved.worst > 1e-4; pass++) {
       c.y += solved.pullY;
       c.z += solved.pullZ;
       solved = solve();
@@ -1952,7 +1966,8 @@ export class BetaRobot implements RobotRig {
     motion.turn += (turn / seconds - motion.turn) * k;
     motion.accel += ((motion.speed - before) / seconds - motion.accel) * k;
     // A hand that takes or puts down, a head that taps a control: the body holds still under them.
-    const steady = !!this.gesture || !!this.pending || this.striking() > 0;
+    // PROTOTYPE « escalier »: on a flight of human steps too, where the gait carries it.
+    const steady = !!this.gesture || !!this.pending || this.striking() > 0 || this.stairWeight > 0;
     this.bodyNow = this.bodyLife.update(now / 1000, seconds, this.current === 'humanoid' ? this.pose.stand : 0, motion, forward, turn, steady, this.life.rest);
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
     // Speeding up (forward is −Z): the hull lags, nose up; braking, it dips; on its legs it leans

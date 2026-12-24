@@ -101,7 +101,7 @@ test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches
   let clock = 1000;
   performance.now = () => clock;
   try {
-    robot.restless(true);
+    robot.restless(false);
     robot.mode('humanoid');
     robot.snap();
     const flightPose = { riser: 0, tread: 0, steps: 0 };
@@ -134,7 +134,7 @@ test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches
       if (!image(throttle)) {
         // Off the flight both legs are one again.
         expect(inner.hips[0]!.rotation.x).toBeCloseTo(inner.hips[1]!.rotation.x, 9);
-        return;
+        return false;
       }
       walked++;
       expect(inner.walkMiss).toBeLessThan(1e-4);
@@ -145,6 +145,7 @@ test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches
         expect(Math.abs(top / RISER - Math.round(top / RISER)) * RISER).toBeLessThan(1e-3);
         planted++;
       }
+      return true;
     };
     // Up to the landing, a pause, then back down backwards.
     for (let i = 0; i < 30 * 12 && world.player[2] > FOOT - TREAD * STEPS - 0.7; i++) check(1);
@@ -152,7 +153,12 @@ test('prototype escalier : en jeu, genoux attachés et chenilles sur les marches
     const up = walked;
     expect(up).toBeGreaterThan(60);
     for (let i = 0; i < 45; i++) check(0);
-    for (let i = 0; i < 30 * 12 && world.player[2] < -0.4; i++) check(-1);
+    for (let i = 0; i < 30 * 12 && world.player[2] < -0.4; i++) {
+      const walks = check(-1);
+      // As long as the game holds it between the landing and the floor (the fall off the first step
+      // too), its feet are where the gait puts them: on the floor before the game has dropped it there.
+      if (world.player[1] > 1e-3 && world.player[1] < RISER * STEPS - 1e-3) expect(walks).toBe(true);
+    }
     expect(walked - up).toBeGreaterThan(30);
     expect(planted).toBeGreaterThan(walked);
     for (let i = 0; i < 60; i++) check(0);
@@ -188,7 +194,7 @@ test('prototype escalier : un escalier humain du plan, sur tout un étage, se mo
   let clock = 1000;
   performance.now = () => clock;
   try {
-    robot.restless(true);
+    robot.restless(false);
     robot.mode('humanoid');
     robot.snap();
     const flightPose = { riser: 0, tread: 0, steps: 0 };
@@ -226,3 +232,51 @@ test('prototype escalier : un escalier humain du plan, sur tout un étage, se mo
     robot.dispose();
   }
 }, 120000);
+
+test('prototype escalier : sur une volée humaine l’humanoïde ne dépasse pas 0,40 m/s, dans les deux sens et turbo compris ; ailleurs sa vitesse ne change pas', () => {
+  const h = RISER * STEPS, run = TREAD * STEPS, PACE = 0.4;
+  const top = { spawn: [0, h, FOOT - run - 1.2] };
+  // The speeds while the centre is over the steps, past the two treads where it brakes.
+  const ride = (room: unknown, throttle: number, boost = false) => {
+    const world = new World(room as never);
+    const seen = { wheel: 0, real: 0, slow: Infinity, images: 0, world };
+    for (let i = 0; i < 30 * 14; i++) {
+      world.drive(throttle, 0, 1 / 30, boost);
+      const z = world.player[2];
+      if (z > FOOT - 2 * TREAD || z < FOOT - run + 2 * TREAD) continue;
+      seen.images++;
+      seen.wheel = Math.max(seen.wheel, Math.abs(world.motion.wheel));
+      seen.slow = Math.min(seen.slow, Math.abs(world.motion.wheel));
+      seen.real = Math.max(seen.real, Math.abs(world.motion.forward));
+    }
+    return seen;
+  };
+  const human = stairRoom('humanoid') as object;
+  // Up, facing the flight: the pace, held; the boost does not pass it; half the throttle stays under it.
+  const up = ride(human, 1);
+  expect(up.images).toBeGreaterThan(60);
+  expect(up.wheel).toBeLessThan(PACE + 1e-9);
+  expect(up.slow).toBeGreaterThan(PACE - 1e-6);
+  expect(up.world.player[1]).toBeCloseTo(h, 3);
+  expect(ride(human, 1, true).wheel).toBeLessThan(PACE + 1e-9);
+  const half = ride(human, 0.5);
+  expect(half.wheel).toBeLessThan(PACE - 0.02);
+  expect(half.wheel).toBeGreaterThan(0.2);
+  // Down, backwards then facing the floor: the same pace, in the fall from a tread to the next too.
+  for (const [heading, throttle] of [[0, -1], [180, 1]] as const) {
+    const down = ride({ ...human, ...top, spawnHeading: heading }, throttle);
+    expect(down.images).toBeGreaterThan(60);
+    expect(down.wheel).toBeLessThan(PACE + 1e-9);
+    expect(down.real).toBeLessThan(PACE + 0.01);
+    expect(down.world.player[1]).toBeCloseTo(0, 3);
+  }
+  // Steps of the robot's size are climbed as before, and flat ground is run as before.
+  expect(ride(stairRoom('humanoid', false), 1).wheel).toBeGreaterThan(0.6);
+  const flat = new World({ ...human, spawn: [3, 0, 2] } as never);
+  let fastest = 0;
+  for (let i = 0; i < 90; i++) {
+    flat.drive(1, 0, 1 / 30, false);
+    fastest = Math.max(fastest, Math.abs(flat.motion.forward));
+  }
+  expect(fastest).toBeCloseTo(1.3, 3);
+});
