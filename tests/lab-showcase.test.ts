@@ -5,10 +5,10 @@ import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
 describe('« Charger » : les cartes d’exemple (docs/63)', () => {
-  it('offre Complexe, Usine puis Noir, salles entières, et rien d’autre', () => {
+  it('offre le niveau 01, Complexe, Usine puis Noir, salles entières, et rien d’autre', () => {
     const groups = labShowcase();
     expect(groups.map(group => group.label)).toEqual(['Cartes d’exemple']);
-    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['complexe', 'usine', 'cubes', 'noir', 'acoustic-lab', 'n1', 'vide']);
+    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['niveau-1', 'complexe', 'usine', 'cubes', 'noir', 'acoustic-lab', 'n1', 'vide']);
     for (const key of LAB_SHOWCASE.levels.keys) expect(findLabScene(key)!.stations, key).toBeUndefined();
     expect(labCatalog.every(scene => inShowcase(scene.key))).toBe(true);
   });

@@ -1,0 +1,42 @@
+# 183 — Niveau 01, « Recrutement Z Industries »
+
+Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans une capsule de stockage, ZIA le prend pour un candidat et lui fait passer trois tests. Décision technique : [ADR 0255](adr/0255-mode-a-debloquer-et-bloc-remis-en-place.md).
+
+**Où** : `/AGI-R/Lab/niveau-1`, ou « Charger » dans le Lab. La racine du site garde N1 tant que greg n'a pas joué et validé.
+
+## Les pièces
+
+| Pièce | Fichier (`src/content/maps/niveau-1/`) | Ce qui s'y passe |
+| --- | --- | --- |
+| 00 Stockage | `00-stockage.ts` | Capsule, batterie qui se remplit depuis 20 %, sortie basse. Pas de réseau, donc pas de ZIA. |
+| 01 Accueil | `01-accueil.ts` | Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
+| 02 Tri | `02-formes.ts` | Trois pièces à pousser. Tout dans l'ouverture carrée = réussi. Rangées par forme = ZIA recommence. |
+| 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. Le dernier palier cède une seule fois. La sortie, derrière le rayonnage, est ouverte depuis le début. |
+| 04 Direction | `04-observation.ts` | La porte se ferme. Rouge pose une question au téléphone, réponse en texte libre. |
+| 05 Cérémonie, cagibi | `05-fete.ts` | Fête coupée net, phrases selon le temps mis, trappe du niveau 02 dans le cagibi. |
+
+## Règles données par greg
+
+- Camisole de stagiaire portée tout le niveau (`trainee`) : rien ne se fait avec les mains.
+- Seules ZIA et Rouge parlent, Rouge à partir du test 3.
+- Pas de code à 4 chiffres. Le test 3 est une question dont la réponse est sur une affiche de l'accueil (« Employé du mois : la plante verte »). Rien ne le signale au joueur.
+- Mauvaise réponse : Rouge critique la mémoire du robot, avec une phrase différente à chaque fois. ZIA dit que la réponse est à l'accueil. La porte reste fermée environ 3 minutes, puis la salle des sauts est rendue. Son entrée reste fermée.
+- Relire l'affiche demande de recommencer le niveau. ZIA le sait (condition « Le joueur… parties commencées ») : pas d'entretien, attentes réduites, et félicitations pour la rapidité à la fin.
+
+## Valeurs choisies, à ajuster après essai
+
+| Réglage | Valeur | Où |
+| --- | --- | --- |
+| Batterie au départ | 20 % | `niveau-1.ts` |
+| ZIA montre la sortie du test 2 | 300 s dans la pièce, ou batterie à 25 % après 60 s | `03-mobilite.ts` |
+| Porte fermée après une erreur | environ 180 s, 45 s pour qui a déjà joué | `04-observation.ts` (`SHUT`) |
+| Félicitations de vitesse | 130 s, puis 260 s | `05-fete.ts` (`SPEED`) |
+| Profils rapide, standard, lent | 7, 18 et 35 minutes | `05-fete.ts` (`PROFILES`) |
+
+## Suivi
+
+Le temps par pièce est compté dans des mémoires `temps-…`. Temps total, distance, sauts, chutes, batterie et réponses à ZIA viennent des statistiques de la partie. Les essais de tri sont dans `tri-essais`.
+
+## Tests
+
+`tests/niveau-1.test.ts` joue le niveau en simulation : parcours complet, mauvaises réponses, deuxième partie, montée de la tour en entier.

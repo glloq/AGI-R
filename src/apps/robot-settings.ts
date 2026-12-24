@@ -270,11 +270,16 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       const box = el('input', { type: 'checkbox', checked: allowed.includes(mode.id), disabled: mode.id === 'compact', title: mode.id === 'compact' ? 'Toujours disponible : conduits, batterie faible' : '' });
       box.dataset.robotModeAllowed = mode.id;
       box.onchange = () => setRobotMode(mode.id, box.checked ? 'allow' : 'forbid');
-      const radio = el('input', { type: 'radio', name: 'robot-mode-start', checked: mode.id === start, disabled: !allowed.includes(mode.id) });
+      // ADR 0255: allowed but locked until a reaction unlocks it.
+      const locked = room.settings?.robotModes?.locked?.includes(mode.id) === true;
+      const lock = el('input', { type: 'checkbox', checked: locked, disabled: mode.id === 'compact' || !allowed.includes(mode.id) });
+      lock.dataset.robotModeLocked = mode.id;
+      lock.onchange = () => setRobotMode(mode.id, lock.checked ? 'lock' : 'unlock');
+      const radio = el('input', { type: 'radio', name: 'robot-mode-start', checked: mode.id === start, disabled: locked || !allowed.includes(mode.id) });
       radio.dataset.robotModeStart = mode.id;
       radio.onchange = () => { if (radio.checked) setRobotMode(mode.id, 'start'); };
       grid.append(el('span', { className: 'robot-settings-mode' }, icon, ` ${mode.label}`),
-        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline' }, radio, ' Au départ'));
+        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline', title: 'Verrouillé au départ : une réaction le débloque (action « Mode du robot »)' }, lock, ' À débloquer'), el('label', { className: 'inline' }, radio, ' Au départ'));
     }
     // ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell; off for a puzzle.
     const fold = el('input', { type: 'checkbox', checked: room.settings?.robotModes?.autoFold !== false, disabled: !allowed.includes('compact') });
@@ -282,7 +287,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     fold.onchange = () => {
       const level = latest();
       const modes = level.settings?.robotModes ?? { allowed: [...allowedRobotModes(undefined)] };
-      commit(withSettings(level, { robotModes: { allowed: modes.allowed, ...(modes.start ? { start: modes.start } : {}), ...(fold.checked ? {} : { autoFold: false as const }) } }));
+      commit(withSettings(level, { robotModes: { allowed: modes.allowed, ...(modes.start ? { start: modes.start } : {}), ...(modes.locked ? { locked: modes.locked } : {}), ...(fold.checked ? {} : { autoFold: false as const }) } }));
       host.refresh();
     };
     const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
@@ -310,21 +315,25 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       grid, folding, taken, apprentice);
   }
 
-  function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {
+  function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start' | 'lock' | 'unlock') {
     const level = latest();
     const allowed = new Set(allowedRobotModes(level.settings?.robotModes));
     let start = startRobotMode(level.settings?.robotModes);
     if (change === 'allow') allowed.add(id);
     if (change === 'forbid') allowed.delete(id);
     if (change === 'start') start = id;
+    const locks = new Set(level.settings?.robotModes?.locked);
+    if (change === 'lock') locks.add(id);
+    if (change === 'unlock' || change === 'forbid') locks.delete(id);
     // At least one mode: the last one cannot be removed (the panel redraws it checked).
     if (!allowed.size) { host.refresh(); return; }
     const modes = robotModeIds.filter(mode => allowed.has(mode));
-    if (!allowed.has(start)) start = modes.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : modes[0]!;
+    const open = modes.filter(mode => !locks.has(mode));
+    if (!open.includes(start)) start = open.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : open[0]!;
     // Only the tall tank besides the compact one (always there): nothing to store.
-    const plain = modes.filter(mode => mode !== 'compact').join() === DEFAULT_ROBOT_MODE && start === DEFAULT_ROBOT_MODE;
+    const plain = modes.filter(mode => mode !== 'compact').join() === DEFAULT_ROBOT_MODE && start === DEFAULT_ROBOT_MODE && !locks.size;
     const autoFold = level.settings?.robotModes?.autoFold;
-    commit(withSettings(level, { robotModes: plain ? undefined : { allowed: modes, start, ...(autoFold === false ? { autoFold } : {}) } }));
+    commit(withSettings(level, { robotModes: plain ? undefined : { allowed: modes, start, ...(locks.size ? { locked: [...locks] } : {}), ...(autoFold === false ? { autoFold } : {}) } }));
     host.refresh();
   }
 

@@ -7,3 +7,6 @@
 .campaign-check { padding: 6px 8px; border-left: 3px solid #6b7c86; }
 .campaign-check[data-state="valid"] { border-color: #5fbf7f; }
 .campaign-check[data-state="invalid"] { border-color: #e08a5a; }
+.campaign-host { font-weight: 600; }
+.campaign-line { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.campaign-line textarea { flex: 1; min-width: 0; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }

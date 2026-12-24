@@ -1,5 +1,6 @@
 import './loading/preview-storage';
 import './loading/build-stamp';
+import './loading/embedded';
 import { bootConfig, mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
 import { fingerDriven } from './loading/phone';
 import type { FetchedFile } from './loading/game-package-fetch';

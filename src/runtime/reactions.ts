@@ -1,7 +1,9 @@
+import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
 import {
   calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
+  type SayStyle,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
@@ -37,7 +39,7 @@ export interface ReactionHost {
   /** Commits values of virtual sources and memories; false when the world refused them (a door on the robot). */
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
-  say(text: string, seconds: number, style?: 'title' | 'note'): void;
+  say(text: string, seconds: number, style?: SayStyle): void;
   /** v41 (docs/47): an order to a programmable terminal (the terminal decides what it does with it). */
   terminal?(order: Extract<Step, { do: 'terminal' }>): void;
   /** A message was sent (the world publishes it on its bus, for the terminals and the diagnostics). */
@@ -55,6 +57,10 @@ export interface ReactionHost {
   lose?(text: string | undefined): void;
   /** SLIME-2: a slime falls asleep, wakes up or goes home. */
   slime?(entity: string, order: SlimeOrder): void;
+  /** ADR 0255: a mode of the robot unlocked or locked. */
+  robotMode?(op: RobotModeOp, mode: RobotModeId): void;
+  /** ADR 0255: a push-block sent to a marker's place, or back to its own. */
+  placeBlock?(entity: string, at: string | undefined): void;
   /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
   ziaMood?(who?: AiCastId): ZiaMood;
   /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
@@ -717,6 +723,8 @@ export class Reactions {
       case 'scores': this.host.scores?.(step.board); break;
       case 'lose': this.host.lose?.(step.text); break;
       case 'slime': this.host.slime?.(step.entity, step.order); break;
+      case 'robot-mode': this.host.robotMode?.(step.op, step.mode); break;
+      case 'place-block': this.host.placeBlock?.(step.entity, step.at); break;
       case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);

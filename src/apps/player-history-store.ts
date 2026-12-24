@@ -6,24 +6,23 @@ import type { World } from '../runtime/world';
  * The player's history of a level on their machine (lot Z-11, greg 2026-12-12), in localStorage:
  * never sent anywhere. Opened when a play starts (the play is counted), written again when
  * something worth keeping changed (a fall, her mood, a kept memory) and when the play ends (won,
- * battery empty, restarted). Storage refused (private browsing): the play is a first one.
+ * battery empty, restarted). Storage refused (private browsing, a game shown inside another site
+ * whose browser blocks it): remembered until the page closes, so a restart is still known.
  */
 const KEY = 'agi-r.player-history.';
+const unsaved = new Map<string, string>();
 
 export type PlayEnding = 'won' | 'battery' | 'restart';
 
 export function openPlayerHistory(level: string, world: World) {
   const key = `${KEY}${level}`;
-  let stored: PlayerHistory;
   let written = '';
   let ended = false;
-  try {
-    const { read, stored: start } = startPlay(parseHistory(localStorage.getItem(key)));
-    world.useHistory(read);
-    stored = start;
-  } catch {
-    return undefined;
-  }
+  let kept: string | null = null;
+  try { kept = localStorage.getItem(key); } catch { /* storage refused */ }
+  const { read, stored: start } = startPlay(parseHistory(kept ?? unsaved.get(key) ?? null));
+  world.useHistory(read);
+  let stored: PlayerHistory = start;
   const base = { falls: stored.falls, disconnections: stored.disconnections, totals: { ...stored.totals }, records: { ...stored.records } };
   /** The level's statistics over every play: this play's added (or the highest kept). */
   const totals = () => {
@@ -37,7 +36,7 @@ export function openPlayerHistory(level: string, world: World) {
     const text = JSON.stringify(stored);
     if (text === written) return;
     written = text;
-    try { localStorage.setItem(key, text); } catch { /* storage refused: this play only */ }
+    try { localStorage.setItem(key, text); } catch { unsaved.set(key, text); }
   };
   /** What this play changed, folded into the stored history. */
   const refresh = () => {

@@ -1,8 +1,11 @@
+import { embedded } from './embedded';
+
 /**
  * « Lying down, full screen » (TACTILE-2, docs/142), asked over the whole page. At the opening of
  * the game (`welcome`), before the boot screen: a browser only gives the full screen and the lock
  * of the orientation to a tap. An iPhone gives neither, so it is asked to turn, and nothing is
- * asked of one already lying down. Within a room, only a phone standing up is asked. Refusing
+ * asked of one already lying down; inside a page of another site (docs/184), where the game is a
+ * strip of its screen, it is offered the game in a tab of its own. Within a room, only a phone standing up is asked. Refusing
  * always works, and is kept for the visit.
  */
 const uprightKey = 'agi-r-upright';
@@ -13,13 +16,14 @@ export function inviteToTurn({ welcome = false } = {}): Promise<void> {
   try { if (sessionStorage.getItem(uprightKey) === 'on') return Promise.resolve(); } catch { /* storage refused: ask */ }
   const lying = matchMedia('(orientation: landscape)');
   const full = document.fullscreenEnabled === true;
-  if (document.querySelector('[data-touch-invite]') || document.fullscreenElement || (welcome && !full && lying.matches)) return Promise.resolve();
+  const alone = welcome && !full && embedded();
+  if (document.querySelector('[data-touch-invite]') || document.fullscreenElement || (welcome && !full && lying.matches && !alone)) return Promise.resolve();
   const orientation = screen.orientation as (ScreenOrientation & { lock?(way: 'landscape'): Promise<void> }) | undefined;
-  const always = welcome && full;
+  const always = alone || (welcome && full);
   const invite = Object.assign(document.createElement('div'), { className: 'touch-invite' });
   invite.dataset.touchInvite = always ? 'always' : 'upright';
   invite.setAttribute('role', 'dialog');
-  const title = always ? 'Joue couché, en plein écran' : 'Tourne ton téléphone';
+  const title = alone ? 'Joue sur tout l’écran' : always ? 'Joue couché, en plein écran' : 'Tourne ton téléphone';
   invite.setAttribute('aria-label', title);
   invite.innerHTML = `${TURN}<strong>${title}</strong><span>Le jeu est plus grand couché.</span>`;
   return new Promise(resolve => {
@@ -37,6 +41,11 @@ export function inviteToTurn({ welcome = false } = {}): Promise<void> {
       answer(typeof orientation?.lock === 'function' ? 'Plein écran couché' : 'Plein écran', 'touchFullscreen', () => {
         void document.documentElement.requestFullscreen().then(() => orientation?.lock?.('landscape')).catch(() => undefined);
       });
+    }
+    if (alone) {
+      const link = Object.assign(document.createElement('a'), { href: location.href, target: '_blank', rel: 'noopener', textContent: 'Ouvrir le jeu en grand' });
+      link.dataset.touchAlone = '';
+      invite.append(link);
     }
     answer(always ? 'Continuer sans' : 'Continuer debout', 'touchUpright', () => {
       try { sessionStorage.setItem(uprightKey, 'on'); } catch { /* asked again on the next page */ }

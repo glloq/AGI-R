@@ -12,6 +12,9 @@ import type { Plugin } from 'vite';
 import { DECOR_LOTS } from '../src/rendering/kit/decor-index.ts';
 
 type Typescript = typeof import('typescript');
+const ENTRY = 'virtual:kit-object/';
+/** Module of one object in the build, before its name (read by `engine-files.ts`). */
+export const KIT_OBJECT_MODULE = `\0${ENTRY}`;
 const BASE = 'assets.ts';
 const LAMPS = 'assets-lamps-28.ts';
 
@@ -88,7 +91,6 @@ function sourcesHash(root: string) {
 export function kitObjectsPlugin(root: string): Plugin {
   const folder = join(root, 'src/rendering/kit').replace(/\\/g, '/');
   const kit = `kit-${sourcesHash(root)}`;
-  const ENTRY = 'virtual:kit-object/';
   let ts: Typescript;
   let objects: ReturnType<typeof kitObjects>;
   const idsOf = (file: string) => new Set([...objects].filter(([, object]) => object.file === file).map(([id]) => id));
@@ -104,8 +106,8 @@ export function kitObjectsPlugin(root: string): Plugin {
     },
     resolveId: id => id.startsWith(ENTRY) ? `\0${id}` : /[\\/]kit[\\/]assets[\w-]*\.ts\?object=/.test(id) ? id : undefined,
     load(id) {
-      if (id.startsWith(`\0${ENTRY}`)) {
-        const wanted = id.slice(ENTRY.length + 1);
+      if (id.startsWith(KIT_OBJECT_MODULE)) {
+        const wanted = id.slice(KIT_OBJECT_MODULE.length);
         const { file, table, rigs } = objects.get(wanted)!;
         const name = JSON.stringify(wanted);
         return `import { ${table} as table${rigs ? `, ${rigs} as rigs` : ''} } from ${JSON.stringify(`${folder}/${file}?object=${wanted}`)};

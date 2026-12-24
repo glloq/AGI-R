@@ -40,11 +40,11 @@ export interface Timeline {
 /** Where an action is drawn. */
 export function laneOf(step: Step): { lane: TimelineLane; entity?: string } {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime':
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'place-block':
     case 'animate': case 'behave': case 'stop-motion': case 'motion':
       return { lane: 'object', entity: step.entity };
     case 'shot': case 'camera-back': return { lane: 'camera' };
-    case 'robot': return { lane: 'robot' };
+    case 'robot': case 'robot-mode': return { lane: 'robot' };
     case 'sound': return { lane: 'sound' };
     case 'say': case 'zia': return { lane: 'text' };
     default: return { lane: 'logic' };

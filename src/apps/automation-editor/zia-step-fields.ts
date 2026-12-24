@@ -11,7 +11,7 @@ type ZiaStep = Extract<Step, { do: 'zia' }>;
 const PICTURE_WORDS: Readonly<Record<(typeof artworkIds)[number], string>> = {
   landscape: 'paysage', abstract: 'image abstraite', portrait: 'portrait', city: 'ville', blueprint: 'plan technique', chart: 'graphique',
   map: 'carte', 'safety-poster': 'affiche de sécurité', 'robot-poster': 'affiche de robot', 'team-photo': 'photo d’équipe',
-  'machine-photo': 'photo de machine', diagram: 'schéma',
+  'machine-photo': 'photo de machine', diagram: 'schéma', floppy: 'disquette soldée',
 };
 
 const toId = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(?![a-z])/, 'r-').slice(0, 63) || 'reponse';
