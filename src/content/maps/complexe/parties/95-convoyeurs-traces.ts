@@ -9,9 +9,10 @@ import type { Entity } from '../../../room';
 import { withConveyorLine, type ConveyorLine } from '../../../conveyor-line';
 import type { ComplexePart } from '../commun';
 
+// Its turn stays a metre off that wall: its legs stop R-01, and must leave the door buttons free.
 export const HALL_LINE: ConveyorLine = {
   id: 'convoyeur-hall',
-  points: [[4.4, 0.06, 1.5], [5.6, 0.06, 1.5], [7.2, 0.8, 1.5], [8.4, 0.8, 1.5], [8.4, 0.8, 4.4], [6.4, 0.8, 4.4]],
+  points: [[4.4, 0.06, 1.5], [5.6, 0.06, 1.5], [7.2, 0.8, 1.5], [7.6, 0.8, 1.5], [7.6, 0.8, 4.4], [6.4, 0.8, 4.4]],
   width: 0.6,
   speed: 0.6,
   sides: 'guide',
