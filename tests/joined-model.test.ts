@@ -103,6 +103,14 @@ test('un modèle articulé se dessine en un maillage qui suit ses articulations,
   expect(outlines.hulls).toBe(1);
   expect(hull.isSkinnedMesh).toBe(true);
   expect(hull.skeleton).toBe((joined as SkinnedMesh).skeleton);
+  // Sa coque porte le jumeau du matériau de contour (lot OPTIM-IMAGE), montré et caché avec lui.
+  expect(hull.material).toBe(outlines.joined);
+  expect(outlines.joined).not.toBe(outlines.material);
+  expect(outlines.joined.customProgramCacheKey()).toBe(outlines.material.customProgramCacheKey());
+  outlines.material.visible = false;
+  expect(outlines.joined.visible).toBe(false);
+  outlines.joined.visible = true;
+  expect(outlines.material.visible).toBe(true);
   rig!.dispose();
 });
 
@@ -140,8 +148,8 @@ test('R-01 : le corps et les chenilles en deux maillages, chaque sommet suit sa 
   expect(skins).toHaveLength(2);
   const parts: RobotPart[] = [];
   robot.group.traverse(node => { if (node instanceof RobotPart) parts.push(node); });
-  // Eight from the model, and the neck's second tube (RIG-15).
-  expect(parts).toHaveLength(9);
+  // Nine from the model, and the neck's second tube (RIG-15).
+  expect(parts).toHaveLength(10);
   for (const mode of ['compact', 'tall', 'humanoid'] as const) {
     robot.mode(mode);
     robot.snap();
@@ -158,6 +166,17 @@ test('R-01 : le corps et les chenilles en deux maillages, chaque sommet suit sa 
   outlines.add(robot.group, 'robot');
   expect(outlines.hulls).toBe(2);
   expect(skins.every(skin => skin.geometry.getAttribute(OUTLINE_NORMAL))).toBe(true);
+  // Lot OPTIM-IMAGE : aucun matériau n'habille deux sortes de maillage (à os, instancié, simple).
+  // Three.js garde un programme par matériau : porté par deux sortes, il en change à chaque image.
+  const kinds = new Map<unknown, Set<string>>();
+  robot.group.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const kind = mesh instanceof SkinnedMesh ? 'os' : (mesh as { isInstancedMesh?: boolean }).isInstancedMesh ? 'instances' : 'simple';
+    for (const material of [mesh.material].flat()) kinds.set(material, (kinds.get(material) ?? new Set()).add(kind));
+  });
+  expect([...kinds.values()].filter(set => set.size > 1)).toEqual([]);
+  expect([...kinds.values()].some(set => set.has('instances'))).toBe(true);
   robot.dispose();
 });
 

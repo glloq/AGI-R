@@ -27,7 +27,7 @@ export const posters: readonly Poster[] = z.strictObject({
 const byId = new Map(posters.map(poster => [poster.id, poster]));
 /** Longest side of the small copy of a poster: what the atlas of the walls shows of it (decal.ts). */
 export const POSTER_SMALL = 244;
-/** A poster, or its small copy (`images/small/`, same file name). */
+/** A poster, or its small copy (`images/small-avif/`, and `images/small/` for `poster-webp.ts`; same name). */
 export function poster(id: string, small = false): Poster | undefined {
   const found = byId.get(id);
   if (!found || !small) return found;
@@ -37,8 +37,9 @@ export function poster(id: string, small = false): Poster | undefined {
 
 /** URLs of the poster files (hashed by Vite), known only once this module is loaded. */
 const files = import.meta.glob<string>('./images/poster-*.webp', { query: '?url', import: 'default', eager: true });
-const smallFiles = import.meta.glob<string>('./images/small/poster-*.webp', { query: '?url', import: 'default', eager: true });
+const smallFiles = import.meta.glob<string>('./images/small-avif/poster-*.avif', { query: '?url&no-inline', import: 'default', eager: true });
+/** The small copies are AVIF, nearly half the weight of WebP (docs/153, OPTIM-7); a browser that cannot read them asks `poster-webp.ts`. */
 export const posterUrl = (id: string, small = false) => {
   const found = byId.get(id);
-  return found && (small ? smallFiles[`./images/small/${found.file}`] : files[`./images/${found.file}`]);
+  return found && (small ? smallFiles[`./images/small-avif/${found.file.replace(/webp$/, 'avif')}`] : files[`./images/${found.file}`]);
 };

@@ -3,10 +3,19 @@ import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
 import { movingSections } from '../content/moving-catalog';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
+import { drawnPictures } from './drawn-pictures';
 import type { KitAssetId } from '../content/asset-kit';
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
-const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon' };
+const searchAliases: Readonly<Record<string, string>> = {
+  'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon',
+  // RANGEMENT-1 (docs/182): other words for what R-01 meets, and the room of a lamp now sorted with the lamps.
+  slime: 'ennemi monstre adversaire boule', capsule: 'début commencer apparition', exit: 'fin arrivée finir', checkpoint: 'sauvegarde respawn', 'capsule-station': 'batterie',
+  lift: 'plateforme élévatrice monte-charge', pit: 'vide piège chute', conveyor: 'tapis roulant', 'push-block': 'caisse à pousser', zone: 'détection présence', plate: 'dalle',
+  'kit:quadruped': 'chien', 'kit:agv': 'chariot AGV', 'kit:drone': 'volant',
+  'kit:desk-lamp': 'bureau', 'kit:architect-lamp': 'bureau', 'kit:exam-lamp': 'infirmerie', 'kit:safelight': 'laboratoire photo', 'kit:magnifier-lamp': 'atelier', 'kit:grow-lamp': 'serre', 'kit:hanging-neon': 'abandon',
+  'kit:tv-stand': 'télévision', 'kit:ceiling-projector': 'réunion', 'kit:projection-screen': 'réunion',
+};
 import { catalogFamilies as families, decorFunction, decorFunctions, itemValues, type CatalogItem, type DecorFunction } from '../content/catalog-sections';
 export { catalogMarkup } from './studio-markup';
 
@@ -104,7 +113,7 @@ export function mountCatalog(root: HTMLElement, actions: {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
   const normalise = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const pictures = new Map<string, string>();
+  const pictures = new Map<string, string>(drawnPictures);
   const controller = new AbortController();
   let requested = false;
 
@@ -121,8 +130,9 @@ export function mountCatalog(root: HTMLElement, actions: {
     render();
   });
   watch?.observe(groups);
-  async function loadPictures(values: readonly string[]) {
+  async function loadPictures(entries: readonly string[]) {
     if (requested || !shownOnce) return;
+    const values = entries.filter(value => !drawnPictures.has(value));
     requested = true;
     const { renderThumbnails, pictureOf } = await import('../rendering/thumbnails');
     for (const value of values) {
@@ -266,6 +276,8 @@ export function mountCatalog(root: HTMLElement, actions: {
     const names = labels();
     // « En mouvement » (lot OU-2): its own sections, all shown, no family chips.
     const moving = part === 'moving';
+    // The family's name finds its elements too (« industrie », « robots »); not « décor », which is everything.
+    const familyNames = new Map(catalogFamilies.filter(item => item.id !== 'decor').map(item => [item.id, item.label]));
     const all: Section[] = moving ? movingSections().map(section => ({ ...section, family: 'moving' })) : sections();
     const query = normalise(search.value.trim());
     for (const chip of chips.querySelectorAll<HTMLButtonElement>('[data-catalog-family]')) {
@@ -276,7 +288,7 @@ export function mountCatalog(root: HTMLElement, actions: {
     filters.hidden = !filtering;
     for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-catalog-function]')) chip.setAttribute('aria-pressed', String(chip.dataset.catalogFunction === filter));
     const active = filtering && filter !== '';
-    const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label} ${searchAliases[value] ?? ''}`).includes(query);
+    const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label} ${familyNames.get(section.family) ?? ''} ${searchAliases[value] ?? ''}`).includes(query);
 
     // Every element is in the page (pictures load once); only the chosen family, or the search
     // results across all families, are shown. A search lists every matching variant on its own.

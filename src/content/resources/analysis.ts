@@ -5,17 +5,19 @@ import { fullLook, GRAPHICS_PROFILES, pointShadowSide, shadowMapBytes, type Grap
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
-import { planSegments, roomAtPoint } from '../floor-plan';
+import { planSegments, roomAtPoint, roomRects } from '../floor-plan';
 import { animatedEntities } from '../animation/validate';
 import { darkRoom } from '../engine-settings';
 import { inkAssembly, outlined } from '../mesh-config';
 import { fixedPosters, staticEntity } from '../static-entity';
+import { unseenVolume } from '../unseen-volumes';
 import type { Entity, Room } from '../room';
 import {
   designBudget, designProfileOf, metricDefinition, METRICS, RESOURCE_BUDGETS_VERSION, RUNTIME_PROFILE,
   type DesignProfile, type MetricId,
 } from './budgets';
 import { summarize, utilisation, usageState, type Contributor, type ElementFamily, type Metric, type Provenance, type UsageSummary } from './metrics';
+import { DRAWN_IN_PLAY, meanView, type Seen } from './one-view';
 import { EMPTY_ENTITY_CENSUS, type EntityCensus, type SceneCensus } from './census';
 
 /**
@@ -50,6 +52,19 @@ export interface AnalysisInput {
   readonly profile?: DesignProfile;
   readonly census?: SceneCensus;
   readonly exportInfo?: ExportInfo;
+  /** By room, how many times more triangles the game draws than the edit view (`playRatios`). */
+  readonly drawnInPlay?: ReadonlyMap<string, number>;
+}
+
+/** Triangles of a picture of each room, for a census of the edit view or of the game. */
+export function viewTriangles({ room, census }: Required<Pick<AnalysisInput, 'room' | 'census'>>): Map<string, number> {
+  const same: ReadonlyMap<string, number> = new Map((room.floorPlan?.rooms ?? [{ id: 'room' }]).map(item => [item.id, 1]));
+  return new Map(analyzeLevel({ room, census, drawnInPlay: same }).rooms.map(item => [item.id, item.metrics.find(entry => entry.id === 'gpu.triangles')?.value ?? 0]));
+}
+
+/** What the game draws of each room against the edit view of the same level. */
+export function playRatios(edit: ReadonlyMap<string, number>, play: ReadonlyMap<string, number>): Map<string, number> {
+  return new Map([...edit].flatMap(([id, drawn]) => (drawn > 0 && play.get(id) ? [[id, play.get(id)! / drawn] as const] : [])));
 }
 
 export interface ScopeReport {
@@ -171,13 +186,15 @@ function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet
   const mechanism = entity.mechanism;
   const type = mechanism?.type;
   if (mechanism?.type === 'light') {
-    // The planner of light-budget.ts: a lamp without a shadow is lit by the fixed path in Éco,
-    // per pixel in Normal and Qualité (docs/61 § GR-2); a spot with a shadow is the clue (gameplay).
-    if (mechanism.shadows || fullLook(runtime)) share.lights = 1;
+    // The planner of light-budget.ts: a point lamp without a shadow is lit at the vertices in every
+    // profile (LUMIERE-3, docs/170), a spot without one in Éco only; a spot with a shadow is the
+    // clue (gameplay).
+    if (mechanism.shadows || (fullLook(runtime) && mechanism.kind !== 'point')) share.lights = 1;
     else share.fixed = 1;
     if (mechanism.shadows && mechanism.kind === 'spot') share.gameplay = 1;
     if (mechanism.shadows && mechanism.kind === 'point') share.decorative = 1;
   }
+  if (mechanism?.type === 'capsule' && mechanism.light) share.fixed = 1;
   if (animated.has(entity.id) || type === 'conveyor' || type === 'part-station' || type === 'part-arm') share.animations = 1;
   if (type === 'articulated' && entity.importedModel) share.skeletal = 1;
   if ((type && MOVING.has(type)) || entity.grippable || type === 'item') share.bodies = 1;
@@ -186,6 +203,9 @@ function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet
   if (type === 'light-sensor') share.lightSensors = 1;
   return share;
 }
+
+/** The ground an entity covers, whatever way it is turned. */
+const footprint = ({ position, size }: Entity) => ({ x: position[0], z: position[2], radius: Math.hypot(size[0], size[2]) / 2 });
 
 /** Rooms a wall faces, as room-groups.ts finds them (the rooms just outside its side faces). */
 function facedRooms(plan: NonNullable<Room['floorPlan']>, entity: Entity) {
@@ -260,6 +280,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   if (manifest.lighting.clue) critical.add(manifest.lighting.clue);
 
   const shares = new Map(room.entities.map(entity => [entity.id, shareOf(entity, runtime, animated)]));
+  /** What the game draws: neither the volumes nor the blocks only the editor shows. */
+  const shown = new Set(room.entities.filter(entity => !unseenVolume(entity) && !entity.backstage && !entity.mesh?.hidden).map(entity => entity.id));
   /** Props the game merges into static batches (the manifest's rule). */
   const posters = fixedPosters(room);
   const mergedStatics = new Set(room.entities.filter(entity => (staticEntity(entity) || posters.has(entity.id)) && !animated.has(entity.id)).map(entity => entity.id));
@@ -280,7 +302,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   };
 
   /** Active metrics of a set of entities (the scenario of a room, or the whole level). */
-  function activeMetrics(members: readonly string[], together?: readonly string[]): Metric[] {
+  function activeMetrics(members: readonly string[], together?: readonly string[], middle?: readonly [number, number], ratio = 1): Metric[] {
+    const drawn = members.filter(id => shown.has(id));
     const memberShares = members.map(id => shares.get(id)!);
     const total = sumShares([...memberShares, globalShare]);
     // Like the planner (light-budget.ts): the lamps beyond the dynamic budget of the profile are
@@ -302,18 +325,19 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
       if (globalShare[key]) contributors.push({ id: 'robot', label: key === 'decorative' ? 'Ombre imposée de la lampe du robot' : key === 'lights' ? 'Lampe du robot' : 'Robot (sol, caméra, visée)', family: 'robot', value: globalShare[key], ...(key === 'raycasts' ? { estimated: true } : {}) });
       return metric(id, total[key], key === 'raycasts' ? 'estimated' : 'calculated', contributors);
     });
+    metrics.push(metric('gpu.objects', drawn.length, 'calculated', drawn.map(id => contributor(id, 1))));
     // Scene census: triangles and draw calls add up per instance; materials and textures once.
     if (!census) {
       for (const id of ['gpu.triangles', 'gpu.draw-calls', 'gpu.materials', 'gpu.textures'] as const) metrics.push(metric(id, null, 'unknown', [], 'Recensement de la scène indisponible (aucune vue ouverte).'));
       return metrics;
     }
-    const items: { id: string; label: string; family: ElementFamily; census: EntityCensus; rooms?: readonly string[] }[] = [
-      ...members.flatMap(id => {
+    const items: { id: string; label: string; family: ElementFamily; census: EntityCensus; rooms?: readonly string[]; at?: Seen['at'] }[] = [
+      ...drawn.flatMap(id => {
         const found = entityCensus(id);
-        return found ? [{ id, label: byId.get(id)?.label ?? id, family: familyOf(byId.get(id)!), census: found, rooms: owners.get(id) ?? [] }] : [];
+        return found ? [{ id, label: byId.get(id)?.label ?? id, family: familyOf(byId.get(id)!), census: found, rooms: owners.get(id) ?? [], at: footprint(byId.get(id)!) }] : [];
       }),
       // The merged decor of the rooms out of sight is not drawn (docs/162).
-      ...census.global.filter(({ zones }) => zones === undefined || !together?.length || zones.some(zone => together.includes(room.floorPlan?.rooms[zone]?.id ?? ''))).map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
+      ...census.global.filter(({ zones }) => zones === undefined || !together?.length || zones.some(zone => together.includes(room.floorPlan?.rooms[zone]?.id ?? ''))).map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item, at: item.at })),
     ];
     const missing = census.perEntity ? [] : members.filter(id => !entityCensus(id));
     const note = missing.length ? `Vue de jeu : ${missing.length} objet(s) fusionné(s) dans le décor, comptés dans « Décor fusionné ».` : undefined;
@@ -342,8 +366,9 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     })).size;
     const calls = list(item => item.meshes, true).filter(item => !mergedStatics.has(item.id) || !census.perEntity);
     if (batches) calls.push({ id: 'engine:static-batches', label: `Décor statique fusionné (${merged.length} objets, ${batches} lots)`, family: 'engine', value: batches, estimated: true });
+    const inView = middle ? meanView(middle, items.map(item => ({ at: item.at, cost: item.census.triangles }))) : sum(item => item.triangles);
     metrics.push(
-      metric('gpu.triangles', sum(item => item.triangles), 'calculated', list(item => item.triangles), note),
+      metric('gpu.triangles', Math.round(inView * ratio), 'estimated', list(item => item.triangles), note),
       metric('gpu.draw-calls', calls.reduce((acc, item) => acc + item.value, 0), 'estimated', calls, note),
       metric('gpu.materials', materials.size, 'calculated', owned(item => item.materials, materials), note),
       metric('gpu.textures', textures.size, 'calculated', owned(item => item.textures, textures), note),
@@ -423,6 +448,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   levelMetrics.push(
     metric('gpu.shadow-maps', plan.worstShadowMaps, 'calculated', [{ id: 'engine:shadows', label: `Plan d’éclairage (${runtime})`, family: 'engine', value: plan.worstShadowMaps }]),
     metric('gpu.render-targets', targets.reduce((acc, item) => acc + item.value, 0), 'estimated', targets),
+    metric('level.objects', room.entities.length, 'calculated', []),
     metric('cpu.links', room.links.length, 'calculated', []),
     metric('cpu.chain', manifest.dependencies.depth, 'calculated', []),
     metric('export.audio-recipes', audio.recipes, 'calculated', []),
@@ -446,9 +472,17 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
       info ? undefined : 'Dépendances lues à l’ouverture de l’analyse.'),
   );
 
+  /** The middle of a room (of its largest rectangle: an L-shaped room has none of its own). */
+  const middleOf = (id: string): readonly [number, number] | undefined => {
+    const found = room.floorPlan?.rooms.find(item => item.id === id);
+    if (!found) return undefined;
+    const largest = roomRects(found).reduce((best, item) => (item.width * item.depth > best.width * best.depth ? item : best));
+    return [largest.x + largest.width / 2, largest.z + largest.depth / 2];
+  };
+
   // Scopes: each room's scenario (its own entities, its neighbours', the global ones), or one room.
   const scope = (id: string, label: string, kind: ScopeReport['kind'], rooms: readonly string[], members: readonly string[]): ScopeReport => {
-    const metrics = [...activeMetrics(members, rooms), ...levelMetrics];
+    const metrics = [...activeMetrics(members, rooms, middleOf(id), census?.perEntity ? input.drawnInPlay?.get(id) ?? DRAWN_IN_PLAY : 1), ...levelMetrics];
     return { id, label, kind, rooms, metrics, summary: summarize(metrics) };
   };
   const roomReports: ScopeReport[] = groups
@@ -459,9 +493,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
       };
       const index = room.floorPlan?.rooms.findIndex(item => item.id === group.id) ?? -1;
       if (!sight || index < 0) return report([group.id, ...(neighbours[group.id] ?? [])]);
-      // Rooms behind shut doors are not drawn (docs/162): the dearest door to stand in, one at a time.
-      return sight.scenarios(index).map(rooms => report([group.id, ...rooms.filter(item => item !== index).map(item => room.floorPlan!.rooms[item]!.id)]))
-        .reduce((worst, item) => ((item.summary.percent ?? -1) > (worst.summary.percent ?? -1) ? item : worst));
+      // Rooms behind shut doors are not drawn (docs/162).
+      return report(sight.view(index).map(item => room.floorPlan!.rooms[item]!.id));
     })
     : [scope('room', 'Salle', 'room', [], room.entities.map(entity => entity.id))];
   // Level: the worst scenario for each active metric, its own figure for the others.
@@ -640,6 +673,9 @@ export function assetImpact(input: AnalysisInput, entities: Entity | readonly En
     const previous = before.level.metrics.find(item => item.id === metric.id)?.value ?? null;
     return [metric.id, metric.value === null || previous === null ? null : metric.value - previous];
   })) as Record<MetricId, number | null>;
+  // What the added objects hold, not their share of a mean picture (docs/180).
+  const added3d = list.map(entity => census?.entities.get(entity.id)?.triangles);
+  if (census && delta['gpu.triangles'] !== null) delta['gpu.triangles'] = added3d.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   // The room of the first entity: the one the author looks at.
   const landing = after.elements.find(row => row.id === list[0]?.id)?.rooms[0];
   const roomBefore = landing ? before.rooms.find(item => item.id === landing) : undefined;

@@ -50,6 +50,28 @@ describe('lampes gardées dans leur pièce', () => {
     expect(rendererLightOrder(scene, camera)).toEqual([c, a, b]);
   });
 
+  it('un matériau déjà corrigé pour le même plan n’est plus touché ; un autre plan, ou sa copie, le sont (OPTIM-IMAGE)', () => {
+    const material = new T.MeshStandardMaterial();
+    expect(patchMaterial(material, true, 2, false, 1)).toBe(true);
+    const version = material.version;
+    const defines = { ...material.defines };
+    // Asked again before every render: nothing moves, nothing recompiles.
+    for (let render = 0; render < 3; render++) expect(patchMaterial(material, true, 2, false, 1)).toBe(false);
+    expect(material.version).toBe(version);
+    expect(material.defines).toEqual(defines);
+    // Another plan (a photo, another view): the defines follow, and come back.
+    patchMaterial(material, true, 0);
+    expect(material.defines).not.toHaveProperty('AGI_DARK');
+    expect(material.version).toBeGreaterThan(version);
+    patchMaterial(material, true, 2, false, 1);
+    expect(material.defines).toEqual(defines);
+    // A copy carries the defines of its model: it is still looked at for itself.
+    const copy = material.clone();
+    patchMaterial(copy, true, 3);
+    expect(copy.defines!.AGI_DARK).toBe(3);
+    expect(material.defines!.AGI_DARK).toBe(2);
+  });
+
   it('le test de pièce s’ajoute aux matériaux éclairés, une fois, après chaque lampe ponctuelle et spot', () => {
     const material = new T.MeshStandardMaterial();
     expect(patchMaterial(material)).toBe(true);

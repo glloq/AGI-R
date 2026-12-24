@@ -507,7 +507,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       const group = document.createElement('ul');
       group.setAttribute('role', 'group');
       for (const source of sources) group.append(lightRow(`light-source:${source.id}`, source.label, source.mechanism?.type === 'light' && source.mechanism.on === false ? 'Lampe · éteinte' : 'Lampe', () => editor.select(source.id)));
-      if (!sources.length) group.append(lightRow('light-source:none', 'Aucune lampe', 'Catalogue › Lumières', () => undefined));
+      if (!sources.length) group.append(lightRow('light-source:none', 'Aucune lampe', 'Outils › Architecture › Lampes', () => undefined));
       li.append(group);
     }
     return li;

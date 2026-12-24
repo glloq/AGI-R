@@ -68,7 +68,7 @@ export interface LaserHost {
   readonly opaque: readonly Entity[];
   signal(id: string): Signal | undefined;
   position(entity: Entity): ReadVec3;
-  held(): Entity | undefined;
+  held(): readonly Entity[];
   input(id: string, port: string): Signal | undefined;
   turn(entity: Entity): number;
   /** The box of R-01, for the shots of the others. */
@@ -146,7 +146,7 @@ export class Lasers {
     const elements: OpticalElement[] = found.filter(element => element.entity.id !== order.shooter);
     for (const entity of host.opaque) {
       // An optical part left out is out of the way (a filter not in place): it lets the shot through.
-      if (known.has(entity) || entity === held || entity.id === order.shooter || hasOptics([entity])) continue;
+      if (known.has(entity) || held.includes(entity) || entity.id === order.shooter || hasOptics([entity])) continue;
       elements.push({ kind: 'blocker', entity, centre: [...host.position(entity)] as Vec3, size: entity.size });
     }
     if (order.shooter !== undefined) {

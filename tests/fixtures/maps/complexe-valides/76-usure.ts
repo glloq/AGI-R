@@ -1,7 +1,7 @@
 // Complexe, wear on the ground (docs/149, greg 2026-12-22): where people walk, a shortcut of the few
 // who know it, and the tracks a robot left on its daily way. Drawn like any floor line (Outils ›
 // Marquage au sol › Usure au sol); none is in the way, none is part of a riddle.
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   routes: [

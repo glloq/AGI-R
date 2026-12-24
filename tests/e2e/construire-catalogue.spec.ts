@@ -39,6 +39,14 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
   await left.locator('[data-catalog-section="moving/ascenseurs"] > summary').click();
   await expect(left.locator('[data-catalog-section="moving/ascenseurs"] [data-catalog-item="lift"]')).toBeVisible();
+  // RANGEMENT-1 (docs/182): the enemy is with what R-01 meets, not in the decor; other words find it.
+  await parts.getByRole('button', { name: 'Objets' }).click();
+  await left.locator('[data-catalog-family="course"]').click();
+  await left.locator('[data-catalog-section="course/ennemis"] > summary').click();
+  await expect(left.locator('[data-catalog-section="course/ennemis"] [data-catalog-item="slime"]')).toBeVisible();
+  await left.locator('[data-catalog-search]').fill('ennemi');
+  await expect(left.locator('[data-catalog-item]:visible')).toHaveCount(1);
+  await left.locator('[data-catalog-search]').fill('');
   // « Outils » (lot OU-1): named tiles by group, the tools to come greyed.
   await left.locator(hooks.leftTab.outils).click();
   const home = left.locator('[data-tools-home]');
@@ -53,7 +61,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   const row = home.locator('.tools-group:visible');
   await expect(row.getByRole('button')).toHaveText(['Pièces', 'Lampes', 'Conduits', 'Portes et trappes', 'Escaliers et ascenseurs']);
   await families.nth(2).click();
-  await expect(row.getByRole('button')).toHaveText(['Actionneurs', 'Plateformes', 'Mini-jeux', 'Ennemis', 'Pièges de téléportation']);
+  await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Ennemis', 'Pièges de téléportation']);
   await families.nth(3).click();
   await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
   // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.

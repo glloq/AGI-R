@@ -20,12 +20,13 @@ export default {
     // (Clear of the way along the south wall to the duct, z 6,3.)
     for (const [n, x, z] of [[1, 4.2, 4.65], [2, 4.8, 4.65], [3, 3.65, 5.3], [4, 5.35, 5.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
-    add(board('panneau-accueil', 'Complexe', [
-      '[E] sur un bouton : sa porte s’ouvre.',
-      'Salle rouge : la caisse sur la plaque.',
-      'Pièce sombre : [F] la lampe, le sol.',
+    // What is still to judge on the ground floor (docs/178), nearest first.
+    add(board('panneau-accueil', 'À essayer', [
+      'Pédale à l’ouest : le « Programme ».',
+      '[3] humanoïde : les marches au sud.',
+      '[E] bouton rouge : les particules.',
+      'Pièce sombre : virage au boost [Maj].',
       'La cage du tank monte à l’étage.',
-      'Ascenseur au sud : [E] l’appelle.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));
     // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
     // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north

@@ -28,7 +28,8 @@ import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
-import { commandSource, isCommandSource, Reactions } from './reactions';
+import { commandSource, isCommandSource } from './reaction-state';
+import type { Reactions } from './reactions';
 import { commandedInputs, type RobotState, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
@@ -136,11 +137,11 @@ const NO_BLOCKS = {
  * without their code (docs/153). Nothing else is ever called: there is no thing to hold or to put down.
  */
 const NO_HANDS = {
-  held: undefined, by: undefined, turnsHeld: false,
+  held: undefined, things: [], turning: undefined, by: () => undefined,
   get scale() { return 1; },
   set scale(_: number) { /* The size of hands that hold nothing. */ },
   get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
-  restore: (state: GripperState) => state.held === null && state.by === undefined && !Object.keys(state.placements).length && !Object.keys(state.angles).length,
+  restore: (state: GripperState) => state.held === null && state.by === undefined && !state.first && !Object.keys(state.placements).length && !Object.keys(state.angles).length,
   position: () => undefined, angle: () => 0, rotate: () => false,
 } as unknown as Gripper;
 
@@ -831,7 +832,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);
@@ -993,7 +994,7 @@ export class World {
       memory: item => this.reactions?.memory(item),
       declared: item => this.room.memories?.find(memory => memory.id === item),
       clip: item => this.animation?.status(item),
-      carries: item => this.inventory.has(item) || this.gripper.held?.id === item,
+      carries: item => this.inventory.has(item) || this.gripper.things.some(thing => thing.id === item),
       disk: () => this.consoles.get(id)?.disk ?? null,
       capability: item => this.can(item),
       powered: () => (consoleEntity ? this.consoles.get(id)?.power === true : this.terminals?.powers.get(id) !== false),
@@ -1662,7 +1663,7 @@ export class World {
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
     if (action.type === 'arms') return this.setArms(action.out ?? !this.arms);
     // RIG-12: stowed arms take nothing; a thing already held can always be put down.
-    if (action.type === 'grip') return !this.heldObject && !this.arms && this.can('gripper') ? 'stowed' : this.toggleGrip();
+    if (action.type === 'grip') return !this.heldObject && !this.arms && this.can('gripper') ? 'stowed' : this.toggleGrip(action.entity);
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
     // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
@@ -2200,7 +2201,7 @@ export class World {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
-    }, entity => this.position(entity, direct), this.gripper.held, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
+    }, entity => this.position(entity, direct), this.gripper.things, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
     this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
@@ -2740,7 +2741,7 @@ export class World {
         return offset ? Number(value ?? 0) + offset : value;
       },
       position: entity => this.position(entity),
-      held: () => this.gripper.held,
+      held: () => this.gripper.things,
       input: (id, port) => this.inputValue(id, port),
       turn: entity => this.blocks.angle(entity),
       robot: () => {
@@ -2874,7 +2875,8 @@ export class World {
           case 'lamp': return this.body.lamp === action.on || this.perform({ type: 'lamp' }) === true;
           case 'interact': return this.interact(action.entity);
           // An author's gesture brings the arms out by itself (RIG-12).
-          case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
+          // It puts down what R-01 holds, whatever lies in front (one thing at a time, as when it was written).
+          case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(this.gripper.held?.id); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
           case 'jacket-tug': return this.jacketMove('tug');
           case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
@@ -2927,7 +2929,7 @@ export class World {
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
         for (const item of this.grippables) {
-          if (this.gripper.held === item || !this.visible(item)) continue;
+          if (this.gripper.things.includes(item) || !this.visible(item)) continue;
           const at = this.position(item);
           if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
           occupied = true;
@@ -4121,13 +4123,24 @@ export class World {
     };
   }
 
+  /** The last thing taken: the one G puts down. */
   get heldObject() {
     return this.gripper.held;
   }
 
+  /** Everything in R-01's hands, the last taken at the end (MAINS-2): two things at most. */
+  get heldObjects(): readonly Entity[] {
+    return this.gripper.things;
+  }
+
   /** The hand, or hands, that hold the thing held (lot MAINS-1): the arms show it, they do not choose it. */
   get heldBy() {
-    return this.gripper.by;
+    return this.gripper.by();
+  }
+
+  /** The same for one of `heldObjects`. */
+  handOf(entity: Entity) {
+    return this.gripper.by(entity);
   }
 
   /**
@@ -4171,15 +4184,22 @@ export class World {
     return rotated;
   }
 
-  /** The thing G would take from here, arms out or not (TACTILE-1: its button is on it). */
+  /** The thing G would take from here with a free hand, arms out or not (TACTILE-1: its button is on it). */
   get gripTarget(): Entity | undefined {
-    if (this.gripper.held || !this.grippables.length || !this.can('gripper')) return undefined;
+    return this.takeable();
+  }
+
+  /** The nearest thing a free hand reaches from here; `only`: that one, if it does. */
+  private takeable(only?: string): Entity | undefined {
+    const { things } = this.gripper;
+    if (things.length > 1 || !this.grippables.length || !this.can('gripper')) return undefined;
     const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     let nearest: Entity | undefined;
     let reach = 0.23 * this.size.scale;
-    for (const entity of this.room.entities) {
-      if (!entity.grippable) continue;
+    for (const entity of this.grippables) {
+      if (only !== undefined && entity.id !== only) continue;
+      if (things.length && (things.includes(entity) || !this.gripper.free(entity))) continue;
       const contact = this.position(entity);
       const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
       const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
@@ -4192,44 +4212,52 @@ export class World {
     return nearest;
   }
 
-  /** The held thing turns with R and T (mirrors, lenses, splitters, prisms). */
-  get turnsHeld() {
-    return this.gripper.turnsHeld && this.can('gripper');
+  /** The held thing that turns with R and T (a mirror, a lens, a splitter, a prism): the last taken of them. */
+  get turning(): Entity | undefined {
+    return this.can('gripper') ? this.gripper.turning : undefined;
   }
 
-  toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
-    const held = this.gripper.held;
-    // Without the gripper nothing is picked up; an object already held can always be put down.
-    if (!held && !this.can('gripper')) return 'blocked';
-    if (held) {
-      const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
+  /** G (`entity`: that thing only, put down if it is held, else taken if it is in reach). */
+  toggleGrip(entity?: string): 'picked' | 'placed' | 'blocked' | 'empty' {
+    const held = entity === undefined ? undefined : this.gripper.things.find(thing => thing.id === entity);
+    if (held) return this.putDown(held);
+    const target = this.takeable(entity);
+    if (!target) {
+      // Without the gripper nothing is picked up; an object already held can always be put down.
+      if (entity === undefined && this.gripper.held) return this.putDown(this.gripper.held);
+      return this.can('gripper') ? 'empty' : 'blocked';
+    }
+    // Which hand takes it: the one on its side of the robot's axis (to the right: positive), if it is free.
+    const at = this.position(target);
+    const lateral = (at[0] - this.player[0]) * Math.cos(this.heading) - (at[2] - this.player[2]) * Math.sin(this.heading);
+    this.gripper.take(target, this.heading, lateral);
+    if (this.commitOutputs([], true)) return 'picked';
+    this.gripper.release();
+    return 'blocked';
+  }
+
+  /** Puts a held thing down in front, or beside when the place is taken (a thing held by one hand). */
+  private putDown(held: Entity): 'placed' | 'blocked' {
+    const angle = this.angle(held.id);
+    const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
+    const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
+    for (const side of this.gripper.sides(held)) {
+      const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale, side);
       const origin: Position = [this.player[0], palm[1], this.player[2]];
-      const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2);
-      const angle = this.angle(held.id);
-      const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
-      const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
+      const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2, side);
       const blocked = this.bodies.some(entity => {
-        if (!(entity.solid || entity.grippable) || entity.id === held.id) return false;
+        if (!(entity.solid || entity.grippable) || this.gripper.things.includes(entity)) return false;
         const [x, y, z] = this.position(entity);
         const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
         return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
           Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
           Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
       });
-      if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) return 'blocked';
-      const undo = this.gripper.place(drop, this.heading);
+      if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) continue;
+      const undo = this.gripper.place(held, drop, this.heading);
       if (this.commitOutputs([], true)) return 'placed';
       undo();
-      return 'blocked';
     }
-    const nearest = this.gripTarget;
-    if (!nearest) return 'empty';
-    // Which hand takes it: the one on its side of the robot's axis (to the right: positive).
-    const at = this.position(nearest);
-    const lateral = (at[0] - this.player[0]) * Math.cos(this.heading) - (at[2] - this.player[2]) * Math.sin(this.heading);
-    this.gripper.take(nearest, this.heading, lateral);
-    if (this.commitOutputs([], true)) return 'picked';
-    this.gripper.release();
     return 'blocked';
   }
 
