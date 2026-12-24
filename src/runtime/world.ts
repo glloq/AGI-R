@@ -59,7 +59,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
@@ -3409,6 +3409,47 @@ export class World {
     if (this.fall !== 0 || this.layers.slopes.length === 0) return 0;
     const normal = this.groundNormal;
     return Math.atan2(normal[0] * Math.sin(this.heading) + normal[2] * Math.cos(this.heading), normal[1]);
+  }
+
+  private readonly flightUnder = { riser: 0, tread: 0, steps: 0, along: 0, height: 0, facing: 0 };
+  /**
+   * PROTOTYPE « escalier », not for merging (read only, for the drawing): the flight of human steps
+   * the humanoid stands on or is about to set a foot on. `along`: its centre from the first riser,
+   * along the flight (m); `height`: its feet above the foot of the flight (m); `facing`: 1 facing up
+   * the flight, −1 facing down. The same object at each call. Nothing in the simulation reads it.
+   */
+  stairsUnder() {
+    const slopes = this.layers.slopes;
+    // A room without stairs, another form, a jump that rises: nothing to look for.
+    if (slopes.length === 0 || this.body.mode !== 'humanoid' || this.fall > 0) return undefined;
+    const x = this.player[0], y = this.player[1], z = this.player[2];
+    for (const entity of slopes) {
+      const riser = entity.riser;
+      if (entity.shape !== 'stairs' || !entity.slope || riser === undefined || riser <= STEP_HEIGHT) continue;
+      const at = this.locate(entity);
+      const axis = entity.slope[1] === 'x' ? 0 : 2;
+      const rising = entity.slope[0] === '+' ? 1 : -1;
+      const size = entity.size;
+      const run = size[axis], steps = stairSteps(size[1], riser), tread = run / steps, rise = size[1] / steps;
+      const along = ((axis === 0 ? x : z) - (at[axis] - rising * run / 2)) * rising;
+      if (along <= -tread || along >= run) continue;
+      if (Math.abs(axis === 0 ? z - at[2] : x - at[0]) > (axis === 0 ? size[2] : size[0]) / 2) continue;
+      const height = y - (at[1] - size[1] / 2);
+      // Where the game holds a robot that stands there: on the tread under the leading edge of its
+      // footprint. Anywhere else (under an open flight, high in a jump), it is not on these steps.
+      const edge = along + this.size.radius;
+      const expected = edge <= 0 ? 0 : Math.min(steps, Math.floor(edge / tread + 1e-9) + 1) * rise;
+      if (Math.abs(height - expected) > rise * 1.25) continue;
+      const out = this.flightUnder;
+      out.riser = rise;
+      out.tread = tread;
+      out.steps = steps;
+      out.along = along;
+      out.height = height;
+      out.facing = (axis === 0 ? -Math.sin(this.heading) : -Math.cos(this.heading)) * rising;
+      return out;
+    }
+    return undefined;
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */

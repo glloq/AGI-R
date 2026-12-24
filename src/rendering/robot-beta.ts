@@ -14,6 +14,7 @@ import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
 import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
+import { newStairPose, stairWalk, type StairFlight, type StairPose } from './robot-stair-walk';
 import { ArmLife } from './robot-arm-life';
 import { gripHeight, gripReach } from '../runtime/gripper';
 
@@ -964,13 +965,17 @@ export class BetaRobot implements RobotRig {
     }
   }
 
-  setPose(pose: SuspensionPose) {
-    this.suspension = pose;
+  setPose(asked: SuspensionPose) {
+    this.suspension = asked;
+    // PROTOTYPE « escalier »: walking up a flight, the feet stand on the steps one by one: what the
+    // suspension gives (both tracks along the flight, the hull nose up) fades with the gait's weight.
+    const walk = this.stairNow;
+    const pose = walk ? this.flatter(asked, 1 - this.stairWeight) : asked;
     const sides = [pose.left, pose.right];
     for (const [index, track] of this.tracks.entries()) {
       track.position.y = this.trackBase[index] = this.rest.get(track)!.y + sides[index]!.lift;
       track.position.z = this.rest.get(track)!.z;
-      track.rotation.x = sides[index]!.pitch;
+      track.rotation.x = this.trackPitch[index] = sides[index]!.pitch;
     }
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);
@@ -997,6 +1002,11 @@ export class BetaRobot implements RobotRig {
       c.z = f.z + y * sin + z * cos;
     }
     this.chassis.rotation.set(pose.chassis.pitch * (1 - up) + this.pose.tilt + this.sway.pitch.value + sink, this.sway.twist.value, pose.chassis.roll * (1 - up) + this.sway.roll.value);
+    // The hull where the gait puts it, from here on: the arms and what they hold follow it.
+    if (walk) {
+      this.chassis.position.y += walk.hull.lift;
+      this.chassis.position.z -= walk.hull.ahead;
+    }
     this.fitLegs();
   }
 
@@ -1067,7 +1077,7 @@ export class BetaRobot implements RobotRig {
     // Still out of reach (a hard landing, a fall): the hull comes back onto its legs.
     let ty = ky - hy, tk = kz - hz;
     const far = Math.hypot(ty, tk);
-    if (Math.abs(far - length) > 1e-4 && far > 1e-6) {
+    if (!this.stairNow && Math.abs(far - length) > 1e-4 && far > 1e-6) {
       const k = 1 - length / far;
       c.y += ty * k;
       c.z += tk * k;
@@ -1083,6 +1093,180 @@ export class BetaRobot implements RobotRig {
   private moved(part: RobotPart) {
     for (const skin of this.skins) skin.moved(part);
   }
+
+  // ---- PROTOTYPE « escalier », not for merging: the humanoid walks up human steps. ----------------
+  private readonly stairPose = newStairPose();
+  private stairNow: StairPose | undefined;
+  private stairWeight = 0;
+  private readonly trackPitch = [0, 0];
+  private readonly flatPose = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  private upperZ: Float32Array | undefined;
+  private walking = false;
+  private readonly walkLean = [0, 0];
+  /** The worst gap (m) left between a knee and its thigh by the last `walkLegs` (for the measures). */
+  walkMiss = 0;
+
+  /** The suspension's pose, `share` of it. */
+  private flatter(pose: SuspensionPose, share: number): SuspensionPose {
+    const out = this.flatPose;
+    out.left.lift = pose.left.lift * share;
+    out.left.pitch = pose.left.pitch * share;
+    out.right.lift = pose.right.lift * share;
+    out.right.pitch = pose.right.pitch * share;
+    out.chassis.lift = pose.chassis.lift * share;
+    out.chassis.roll = pose.chassis.roll * share;
+    out.chassis.pitch = pose.chassis.pitch * share;
+    return out;
+  }
+
+  /**
+   * The flight the humanoid walks on, asked at each image BEFORE `setPose` (undefined: none).
+   * `along`, `height`, `weight`: see stairWalk. True while it walks.
+   */
+  climb(flight: StairFlight | undefined, along = 0, height = 0, weight = 1) {
+    const pose = flight && this.current === 'humanoid' && !this.change ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    this.stairNow = pose;
+    // The suspension comes back over the last 12 cm of the flight, once both feet are at the top.
+    const left = flight ? Math.max(0, Math.min(1, (flight.steps * flight.tread - along) / 0.12)) : 0;
+    this.stairWeight = pose ? Math.max(0, Math.min(1, weight)) * left * left * (3 - 2 * left) : 0;
+    return pose !== undefined;
+  }
+
+  /**
+   * One leg alone: the lean and the slide of a shin whose ankle is at (py, pz) that put its knee on
+   * the thigh of the hip at (hy, hz), the closest to the lean asked (the search of fitLegs, which
+   * solves both legs as one; here reaching comes first, the leg works over its whole range).
+   */
+  private legAt(py: number, pz: number, hy: number, hz: number, want: number, slideWant: number) {
+    const top = this.upperTop.y, tz = this.upperTop.z;
+    const length = Math.hypot(this.knee.y, this.knee.z);
+    const dy = py - hy, dz = pz - hz;
+    const at = (lean: number) => {
+      const cos = Math.cos(lean), sin = Math.sin(lean);
+      const wy = dy - tz * sin, wz = dz + tz * cos;
+      const b = cos * wy + sin * wz;
+      const disc = b * b - (wy * wy + wz * wz - length * length);
+      const root = disc >= 0 ? Math.sqrt(disc) : 0;
+      const raw = Math.abs(-b + root - top - slideWant) < Math.abs(-b - root - top - slideWant) ? -b + root - top : -b - root - top;
+      const slide = Math.max(0, Math.min(this.stroke, raw));
+      const u = top + slide;
+      const miss = Math.abs(Math.hypot(wy + u * cos, wz + u * sin) - length);
+      const cost = ((slide - slideWant) / 0.3) ** 2 + ((lean - want) / 1.2) ** 2 + (miss / 0.002) ** 2;
+      return { lean, slide, cost, miss };
+    };
+    const [low, high] = LEAN_RANGE;
+    const steps = 32;
+    let best = at(Math.max(low, Math.min(high, want)));
+    for (let i = 0; i <= steps; i++) {
+      const option = at(low + (high - low) * i / steps);
+      if (option.cost < best.cost) best = option;
+    }
+    for (let span = (high - low) / steps; span > 1e-4; span /= 2) {
+      for (const lean of [best.lean - span, best.lean + span]) {
+        if (lean < low || lean > high) continue;
+        const option = at(lean);
+        if (option.cost < best.cost) best = option;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The legs of the gait, asked LAST in the image (after the moods and the head): each leg is solved
+   * alone for its own foot, each track follows its foot. Off the flight, the legs as they are posed
+   * (both alike), their vertices put back once.
+   */
+  walkLegs() {
+    const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
+    if (!mesh || !this.upperBase.length) return;
+    const position = mesh.geometry.getAttribute('position');
+    const pose = this.stairNow;
+    if (!pose) {
+      if (!this.walking) return;
+      this.walking = false;
+      for (let i = 0; i < this.upperBase.length; i++) position.setZ(this.upperStart + i, this.upperZ![i]!);
+      for (let i = 0; i < this.upperStart; i++) {
+        position.setY(i, this.lowerSides[3 * i + 1]!);
+        position.setZ(i, this.lowerSides[3 * i + 2]!);
+      }
+      // Every vertex written again by the pose of both legs.
+      this.slideNow = NaN;
+      this.feetMoved = true;
+      this.fitLegs();
+      return;
+    }
+    if (!this.upperZ) {
+      this.upperZ = new Float32Array(this.upperBase.length);
+      for (let i = 0; i < this.upperZ.length; i++) this.upperZ[i] = position.getZ(this.upperStart + i);
+    }
+    if (!this.walking) this.walkLean[0] = this.walkLean[1] = this.shins.rotation.x;
+    this.walking = true;
+    const c = this.chassis.position, a = this.chassis.rotation.x;
+    const p = this.shins.position;
+    const node = this.shins.rotation.x;
+    const cos0 = Math.cos(node), sin0 = Math.sin(node);
+    const top = this.upperTop.y, tz = this.upperTop.z;
+    const length = Math.hypot(this.knee.y, this.knee.z);
+    const hipAt = () => {
+      const at = this.at.copy(this.hips[0]!.position).applyQuaternion(this.chassis.quaternion);
+      return [c.y + at.y, c.z + at.z] as const;
+    };
+    const solve = () => {
+      const [hy, hz] = hipAt();
+      let pullY = 0, pullZ = 0, worst = 0;
+      const legs = ([0, 1] as const).map(side => {
+        const foot = pose.feet[side];
+        const py = p.y + foot.up, pz = p.z - foot.ahead;
+        // Each leg close to its lean of the last image: no jump between two ways of reaching.
+        const { lean, slide, miss } = this.legAt(py, pz, hy, hz, this.walkLean[side]!, this.pose.shin);
+        const ky = py + (top + slide) * Math.cos(lean) - tz * Math.sin(lean);
+        const kz = pz + (top + slide) * Math.sin(lean) + tz * Math.cos(lean);
+        const far = Math.hypot(ky - hy, kz - hz);
+        if (far > 1e-6) {
+          pullY += (ky - hy) * (1 - length / far) / 2;
+          pullZ += (kz - hz) * (1 - length / far) / 2;
+        }
+        worst = Math.max(worst, miss);
+        return { foot, lean, slide, ky, kz, hy, hz };
+      });
+      return { legs, pullY, pullZ, worst };
+    };
+    let solved = solve();
+    // Out of reach (a jump that charges, a mood that lifts): the hull comes back onto its legs, once.
+    if (solved.worst > 1e-4) {
+      c.y += solved.pullY;
+      c.z += solved.pullZ;
+      solved = solve();
+    }
+    this.walkMiss = solved.worst;
+    const turns: { oy: number; oz: number; cos: number; sin: number; slide: number }[] = [];
+    for (const [side, leg] of solved.legs.entries()) {
+      this.walkLean[side] = leg.lean;
+      this.hips[side]!.rotation.x = Math.atan2(leg.kz - leg.hz, leg.ky - leg.hy) - Math.atan2(this.knee.z, this.knee.y) - a;
+      const dy = leg.foot.up, dz = -leg.foot.ahead, turn = leg.lean - node;
+      turns.push({ oy: dy * cos0 + dz * sin0, oz: -dy * sin0 + dz * cos0, cos: Math.cos(turn), sin: Math.sin(turn), slide: leg.slide });
+      const track = this.tracks[side]!;
+      const rest = this.rest.get(track)!;
+      track.position.y = (this.trackBase[side] ?? rest.y) + leg.foot.up;
+      track.position.z = rest.z - leg.foot.ahead;
+      track.rotation.x = this.trackPitch[side]! + leg.foot.pitch;
+    }
+    for (let i = 0; i < position.count; i++) {
+      const lower = i < this.upperStart;
+      const leg = turns[(lower ? this.lowerSides[3 * i]! : position.getX(i)) < 0 ? 0 : 1]!;
+      const y = (lower ? this.lowerSides[3 * i + 1]! : this.upperBase[i - this.upperStart]!) + (i < this.footCount ? 0 : lower ? leg.slide / 2 : leg.slide);
+      const z = lower ? this.lowerSides[3 * i + 2]! : this.upperZ[i - this.upperStart]!;
+      position.setY(i, leg.oy + y * leg.cos - z * leg.sin);
+      position.setZ(i, leg.oz + y * leg.sin + z * leg.cos);
+    }
+    this.moved(mesh);
+    mesh.geometry.computeBoundingBox();
+    mesh.geometry.computeBoundingSphere();
+    // The grousers follow their tracks (placed by `update`, before the feet moved).
+    this.placed = '';
+    this.placeGrousers();
+  }
+  // ---- end of the prototype -------------------------------------------------------------------------
 
   /** The shins' slide (m) and lean (rad): the upper parts' vertices move along the leaning shins. */
   private shinsAt(slide: number, lean: number) {

@@ -27,6 +27,10 @@ export interface RobotRig {
   /** True while the model moves by itself (a change of mode under way): the view draws again. */
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
+  /** PROTOTYPE « escalier »: the human flight the humanoid walks on (undefined: none), asked before `setPose`. */
+  climb?(flight: { riser: number; tread: number; steps: number } | undefined, along?: number, height?: number, weight?: number): boolean;
+  /** PROTOTYPE « escalier »: the legs of that gait, asked last in the image. */
+  walkLegs?(): void;
   /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
   deploy?(out: boolean): void;
   /** RIG-13: a small movement of the arms is due at rest: a still picture has to be drawn again. */
