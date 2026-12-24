@@ -23,8 +23,8 @@ test('AF-1 : clic du catalogue sur la face visée, puis une affiche glisse d’u
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   // The camera looks down at the floor from above: a marking (any face) clicked in the catalogue: upright on a wall, not lying on the floor.
   await left.locator('[data-catalog-item="decal"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^decal-/);

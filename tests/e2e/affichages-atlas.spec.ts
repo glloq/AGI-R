@@ -54,8 +54,8 @@ test('AF-3 : affiche à bandeau du catalogue, sa mise en page et les polices du 
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="poster-banner"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^poster-banner-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -89,8 +89,8 @@ test('vignettes du catalogue : une affiche ou un texte n’envoie jamais une pag
   });
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   // The banner poster (a text display) gets its picture.
   await expect(left.locator('[data-catalog-item="poster-banner"] img').first()).toHaveAttribute('src', /^data:image\/png/, { timeout: 60_000 });
   const widest = await page.evaluate(() => (window as unknown as { __thumbUpload: { value: number } }).__thumbUpload.value);
@@ -103,8 +103,8 @@ test('AF-4 : le chevalet de bureau du catalogue garde son support, qu’on chang
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="desk-tent"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^desk-tent-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -121,8 +121,8 @@ test('AF-5 : l’affiche suspendue du catalogue se règle dans l’inspecteur : 
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="hanging-poster"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^hanging-poster-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -151,8 +151,8 @@ test('AF-6 : tableau blanc du catalogue, son fond et son cadre ; une image se r�
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="board-white"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^board-white-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -178,8 +178,8 @@ test('AF-7 : panneau Sortie du catalogue, sa plaque et la bibliothèque de symbo
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="sign-exit"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^sign-exit-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -204,8 +204,8 @@ test('AF-8 : la section Affichage en trois étapes, celle qui n’a rien à rég
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('button', { name: 'Indices', exact: true }).click();
-  await left.locator('summary', { hasText: /^Indices/ }).first().click();
+  await left.locator('[data-catalog-family="displays"]').click();
+  await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   await left.locator('[data-catalog-item="board-white"]').first().click();
   await expect(view).toHaveAttribute('data-edit-selection', /^board-white-/);
   const titles = page.locator('[data-decal-fields] .decal-group-title');
