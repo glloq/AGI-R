@@ -2,6 +2,7 @@ import { offeredCapabilityIds, capabilityLabels, capabilitySource, type Capabili
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
+import { allowedRobotModes, liftOf } from './robot-modes';
 import { ambience, DARK_AMBIENT, darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
@@ -126,6 +127,11 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const grippable = room.entities.find(entity => entity.grippable);
   if (grippable && source('gripper') === 'off') {
     issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id });
+  }
+  // MAINS-4: a thing none of the modes of the level lifts.
+  const modes = allowedRobotModes(room.settings?.robotModes);
+  for (const entity of room.entities) if (entity.grippable && !modes.some(mode => liftOf(entity, mode))) {
+    issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour les formes de R-01 permises dans ce niveau.`, entity: entity.id });
   }
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {

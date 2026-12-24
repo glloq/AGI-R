@@ -1227,7 +1227,7 @@ export class View {
       if (!this.editable && this.rig.grip && this.gripView.things !== world.heldObjects) {
         // MAINS-1: the hands are the game's choice; put down, the hands that held it.
         const grip = this.gripView, was = grip.by.get(entity.id), by = world.handOf(entity);
-        if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by });
+        if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by, heavy: world.heavyObject === entity });
         else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was });
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {

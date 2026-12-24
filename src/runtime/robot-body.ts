@@ -127,11 +127,11 @@ export function clampAimFor(mode: RobotModeId, aim: readonly number[]): Aim {
 
 export type BatteryConfig = NonNullable<Room['battery']>;
 /** What R-01 is doing with its body, as the battery counts it. */
-export interface Posture { mode: RobotModeId; arms: boolean; held: boolean }
+export interface Posture { mode: RobotModeId; arms: boolean; held: boolean; /** What the thing held costs, against a light one (MAINS-4). */ load?: number }
 /** The share of every cost R-01 pays in this posture (greg, 2026-12-22): its mode, plus the arms out, plus a thing held. */
-export const batteryFactor = (battery: BatteryConfig, { mode, arms, held }: Posture) =>
+export const batteryFactor = (battery: BatteryConfig, { mode, arms, held, load = 1 }: Posture) =>
   (mode === 'compact' ? battery.compactFactor ?? COMPACT_BATTERY_FACTOR : mode === 'humanoid' ? battery.humanoidFactor ?? HUMANOID_BATTERY_FACTOR : 1) *
-  (1 + (arms ? battery.armsShare ?? ARMS_BATTERY_SHARE : 0) + (held ? battery.carryShare ?? CARRY_BATTERY_SHARE : 0));
+  (1 + (arms ? battery.armsShare ?? ARMS_BATTERY_SHARE : 0) + (held ? (battery.carryShare ?? CARRY_BATTERY_SHARE) * load : 0));
 
 /**
  * Notches of the gauge of what R-01 spends now, in multiples of the tall tank at rest: enough to

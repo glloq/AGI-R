@@ -7,6 +7,9 @@ import {
 import { compoundBoxes, hasBakeGeometry, lodBoxes } from './collision-geometry';
 import { el, hint } from './dom';
 import { physicsSection } from './physics-panel';
+import { PHYSICS_RANGES } from '../content/physics-materials';
+import { withPhysics } from '../content/physics-authoring';
+import { holdSummary, LIFT } from '../content/robot-modes';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 
@@ -209,17 +212,30 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     if (settings.grip) {
       // MAINS-3: whether R-01 takes it (G), and with one hand or both; « Auto » leaves it to the size.
       const how = (entity: Entity) => (entity.grippable ? entity.hold?.how ?? 'auto' : 'none');
-      const line = select('Prise par R-01 (G)', [['none', 'Aucune'], ['auto', 'Auto, selon la taille'], ['one', 'Une main'], ['both', 'Deux mains']], how(active),
+      const line = select('Prise par R-01 (G)', [['none', 'Aucune'], ['auto', 'Auto, selon la taille'], ['one', 'Une main'], ['both', 'Deux mains'], ['heavy', 'Lourd, au ras du sol']], how(active),
         value => apply(entity => {
           if (!meshSettings(entity, room).grip) return undefined;
           const { grippable: _grippable, hold: _hold, ...next } = entity;
           void _grippable; void _hold;
-          if (value === 'none') return next as Entity;
-          return { ...next, grippable: true, ...(value === 'one' || value === 'both' ? { hold: { how: value } } : {}) } as Entity;
+          if (value === 'none') return withPhysics(next as Entity, { mass: undefined });
+          return { ...next, grippable: true, ...(value !== 'auto' ? { hold: { how: value } } : {}) } as Entity;
         }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
       line.title = 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
       line.querySelector('select')!.dataset.meshSetting = 'grip';
       handling.push(line);
+      if (active.grippable) {
+        // MAINS-4: its mass, and what each mode of R-01 makes of it.
+        const [least, most] = [PHYSICS_RANGES.mass[0], Math.max(...Object.values(LIFT).map(({ heavy }) => heavy))];
+        const mass = el('input', { type: 'number', min: String(least), max: String(PHYSICS_RANGES.mass[1]), step: 'any', placeholder: 'léger' });
+        mass.value = entities.some(entity => entity.physics?.mass !== active.physics?.mass) ? '' : String(active.physics?.mass ?? '');
+        mass.dataset.meshSetting = 'grip-mass';
+        mass.onchange = () => {
+          const typed = mass.value.trim() === '' ? undefined : Number(mass.value);
+          if (typed !== undefined && !Number.isFinite(typed)) return;
+          apply(entity => (entity.grippable ? withPhysics(entity, { mass: typed === undefined ? undefined : Math.max(least, Math.min(PHYSICS_RANGES.mass[1], typed)) }) : undefined), 'Masse');
+        };
+        handling.push(el('label', { title: `Vide : un objet léger. Au-delà de ${most} kg, R-01 ne le lève pas.` }, 'Masse (kg)', mass), hint(holdSummary(active)));
+      }
     }
     if (settings.pushChoice) handling.push(check('Poussable par R-01', 'Le robot le pousse en roulant contre lui ; il tombe d’un rebord. Masse et matière se règlent dans « Propriétés physiques ». Au plus 15 par pièce sur un PC modeste.',
       entities, entity => entity.mechanism?.type === 'push-block',

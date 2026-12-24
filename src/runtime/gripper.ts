@@ -1,7 +1,7 @@
 import type { Entity } from '../content/room';
-import type { RobotModeId } from '../content/robot-modes';
+import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
 import { boxesMeet } from './boxes2d';
-import { BOTH_HANDS_WIDTH, bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
+import { bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
 
 type Position = Entity['position'];
 const turnStep = Math.PI / 12;
@@ -28,14 +28,17 @@ interface Hold { readonly entity: Entity; readonly by: HeldBy; readonly heading:
 /** How far from the palm a thing is taken (m), and how far under the feet it is put down. */
 const TAKE_REACH = 0.23;
 const DROP_BELOW = 0.5;
+/** A heavy thing is held this far off the floor, and goes on nothing higher than this (m, MAINS-4). */
+const HEAVY_LIFT = 0.04;
+const HEAVY_TOP = 0.12;
 
 /**
  * The hand a thing is taken with (MAINS-1): both for a wide one (or as its author says), else the hand of its side.
  * `lateral`: how far to the right of the robot's axis the thing lies (m, negative to the left);
  * straight ahead, within a millimetre, goes to the right hand.
  */
-export function handsFor(entity: Pick<Entity, 'size' | 'hold'>, lateral: number): HeldBy {
-  const both = entity.hold?.how ? entity.hold.how === 'both' : Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH;
+export function handsFor(entity: Pick<Entity, 'size' | 'hold' | 'physics'>, lateral: number, mode: RobotModeId = 'tall'): HeldBy {
+  const both = liftOf(entity, mode) !== 'one' || (entity.hold?.how ? entity.hold.how === 'both' : Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH);
   return both ? 'both' : lateral < -0.001 ? 'L' : 'R';
 }
 
@@ -49,6 +52,8 @@ export class Gripper {
   private holds: readonly Hold[] = [];
   /** The things of `holds`, the same array as long as they do not change. */
   things: readonly Entity[] = [];
+  /** The mode R-01 is in: what it lifts and how high it reaches. Given by the world. */
+  mode: () => RobotModeId = () => 'tall';
   /** R-01's size in the level (robot.ts). */
   scale = 1;
   private pickupHeading = 0;
@@ -90,7 +95,7 @@ export class Gripper {
     if ((state.by !== undefined || state.first) && !held) return false;
     if (![...Object.keys(state.placements), ...Object.keys(state.angles)].every(id => find(id))) return false;
     // A save from before MAINS-1 does not say which hand: the one a thing straight ahead goes to.
-    const holds: Hold[] = held ? [{ entity: held, by: state.by ?? handsFor(held, 0), heading: state.pickupHeading }] : [];
+    const holds: Hold[] = held ? [{ entity: held, by: state.by ?? handsFor(held, 0, this.mode()), heading: state.pickupHeading }] : [];
     if (state.first) {
       const first = find(state.first.held);
       // One thing a hand, never the same one twice.
@@ -119,27 +124,57 @@ export class Gripper {
 
   position(entity: Entity, player: Position, heading: number) {
     if (!this.things.includes(entity)) return this.placements.get(entity.id);
-    return this.front(player, heading, holdHeight(entity.size) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
+    return this.front(player, heading, this.height(entity) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
+  }
+
+  /** How high its middle is held (m): a heavy one drags its foot. */
+  private height(entity: Entity) {
+    return this.heavy === entity ? entity.size[1] / 2 + HEAVY_LIFT : holdHeight(entity.size);
+  }
+
+  /** The thing held that is heavy for R-01 as it stands (MAINS-4): slow, no jump, close to the floor. */
+  get heavy(): Entity | undefined {
+    const { load } = this;
+    return load && liftOf(load, this.mode()) === 'heavy' ? load : undefined;
+  }
+
+  /** What the thing in both hands leaves of the top speed: all of it up to what they lift, then less with its mass. */
+  get pace() {
+    const thing = this.heavy;
+    if (!thing) return 1;
+    const { both, heavy, pace } = LIFT[this.mode()];
+    const mass = thing.physics?.mass ?? heavy;
+    return 1 - (1 - pace) * Math.max(0, Math.min(1, (mass - both) / (heavy - both)));
+  }
+
+  /** What holding costs the battery, against a light thing: more once past what the tall tank lifts with both hands. */
+  get cost() {
+    return Math.max(1, this.things.reduce((sum, thing) => sum + (thing.physics?.mass ?? 0), 0) / LIFT.tall.both);
+  }
+
+  /** Whether `mode` can hold what is held, in the hands that hold it. */
+  holdable(mode: RobotModeId) {
+    return this.holds.every(({ entity, by }) => { const lift = liftOf(entity, mode); return lift && (by === 'both' || lift === 'one'); });
   }
 
   /**
-   * How far from the palm a thing at `at` is when the hands of `mode` reach it, else nothing. Lower
+   * How far from the palm a thing at `at` is when the hands reach it in the mode R-01 is in, else nothing. Lower
    * than the palm: as near as before. Higher (a table, a shelf; MAINS-3): as near seen from above,
    * up to the height the arms of the mode reach. A bulky thing is met at its side, not its middle.
    */
-  reaches(entity: Entity, at: Position, player: Position, heading: number, mode: RobotModeId): number | undefined {
+  reaches(entity: Entity, at: Position, player: Position, heading: number): number | undefined {
     const palm = this.front(player, heading, gripHeight * this.scale);
     const flat = Math.hypot(at[0] - palm[0], at[2] - palm[2]);
     const distance = Math.hypot(flat, at[1] - palm[1]);
     const reach = TAKE_REACH * this.scale + (bulky(entity.size) ? Math.max(entity.size[0], entity.size[2]) / 2 - BOTH_HANDS_WIDTH / 2 : 0);
-    const high = at[1] > palm[1] && at[1] - player[1] <= HAND_TOP[mode] * this.scale;
+    const high = at[1] > palm[1] && at[1] - player[1] <= HAND_TOP[this.mode()] * this.scale;
     if (distance > reach && !(high && flat <= reach)) return undefined;
     return (at[0] - player[0]) * (palm[0] - player[0]) + (at[2] - player[2]) * (palm[2] - player[2]) > 0 ? distance : undefined;
   }
 
   /** The highest support `entity` is put down on, above the feet (m): its middle within the hands' reach. */
-  highest(entity: Entity, mode: RobotModeId) {
-    return HAND_TOP[mode] * this.scale - entity.size[1] / 2;
+  highest(entity: Entity) {
+    return this.heavy === entity ? HEAVY_TOP * this.scale : HAND_TOP[this.mode()] * this.scale - entity.size[1] / 2;
   }
 
   /** Whether a support at `ground` is within reach of the hands that put a thing down from `feet`. */
@@ -156,11 +191,11 @@ export class Gripper {
    * Whether the load would be inside one of `walls` with R-01 at `x`, `z`, `heading`. The
    * arms lift it over what they could put it on; only what stands higher stops it.
    */
-  loadMeets(walls: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number, x: number, z: number, feet: number, heading: number, mode: RobotModeId) {
+  loadMeets(walls: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number, x: number, z: number, feet: number, heading: number) {
     const load = this.load;
     if (!load) return false;
     const [cx, , cz] = this.front([x, 0, z], heading, 0, 0, load);
-    const over = feet + Math.max(this.highest(load, mode), robotDimensions.height * this.scale / 2);
+    const over = feet + Math.max(this.highest(load), robotDimensions.height * this.scale / 2);
     const yaw = this.angle(load.id, heading);
     for (const wall of walls) {
       if (!wall.solid) continue;
@@ -179,7 +214,7 @@ export class Gripper {
 
   /** The hand that would take `entity`, `lateral` metres to the right of the axis (see `handsFor`); nothing: none is free for it. */
   free(entity: Entity, lateral = 0): HeldBy | undefined {
-    const by = handsFor(entity, lateral);
+    const by = handsFor(entity, lateral, this.mode());
     const taken = this.holds[0]?.by;
     if (!taken) return by;
     if (by === 'both' || taken === 'both' || this.holds.length > 1) return undefined;

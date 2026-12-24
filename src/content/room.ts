@@ -1728,8 +1728,8 @@ export const roomDocumentSchema = z.strictObject({
       min: z.tuple([num(0, 1), num(0, 1), num(0, 1)]), max: z.tuple([num(0, 1), num(0, 1), num(0, 1)]),
     }), 1, 12)),
     grippable: z.optional(z.literal(true)),
-    /** How R-01 takes a grippable thing (MAINS-3): with one hand or both; absent, its size says it. */
-    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both'])) })),
+    /** How R-01 takes a grippable thing (MAINS-3, 4): one hand, both, or both just off the floor; absent, its size and mass say it. */
+    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both', 'heavy'])) })),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
     /**

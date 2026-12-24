@@ -1559,6 +1559,7 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
+      if (action.type === 'jump' && result === false && world.heavyObject) capabilityNotice = ' · Saut : l’objet porté est trop lourd';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
         const why = result === false && (action.type === 'arms' || world.heldObject) ? world.armsRefusal() : undefined;
         gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
@@ -1601,6 +1602,7 @@ export function startSession(
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'stowed' ? ' · Bras rangés : R pour les sortir'
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
+          : result === 'heavy' ? ` · Pince : trop lourd ${world.body.mode === 'humanoid' ? 'pour R-01' : 'dans cette forme'}`
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';

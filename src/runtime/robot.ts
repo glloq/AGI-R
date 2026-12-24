@@ -17,8 +17,6 @@ export const robotDimensions = {
 export const gripReach = 0.4;
 /** How high above its feet (m). */
 export const gripHeight = 0.11;
-/** A thing wider than this (m) is taken with both hands. */
-export const BOTH_HANDS_WIDTH = 0.12;
 /**
  * The highest the hands of each mode take a thing from or put it on: the height of its middle above
  * the feet (m), measured on the model (the study of the hands). The compact tank only holds.
