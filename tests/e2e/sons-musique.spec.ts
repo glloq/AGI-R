@@ -29,7 +29,10 @@ test('Sons › Musique : un MIDI importé, les trois styles, une piste changée,
   await expect(panel.locator('.music-track b')).toHaveText(['Chant', 'Contre-chant', 'Basse', 'Batterie']);
   await panel.locator('[data-music-style]').selectOption('console');
   await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('console');
-  await panel.locator('[data-music-instrument="0"]').selectOption('flute');
+  await panel.locator('[data-music-instrument="0"]').selectOption({ label: 'Clarinette basse' });
+  await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('clarinette-basse');
+  await panel.locator('[data-music-instrument="1"]').selectOption({ label: 'Piano préparé' });
+  await expect(panel.locator('[data-music-instrument="1"]')).toHaveValue('piano-prepare');
   await expect(panel.locator('[data-music-style]')).toHaveValue('');
   await panel.locator('[data-music-mute="3"]').click();
   await expect(panel.locator('[data-music-mute="3"]')).toHaveAttribute('aria-pressed', 'false');
@@ -45,6 +48,16 @@ test('Sons › Musique : un MIDI importé, les trois styles, une piste changée,
   await expect(page.locator('[data-panel="right"] [data-tune-composer]')).toBeVisible();
   await page.locator('[data-edit-undo]').click();
   await expect(panel.locator('.music-title')).toHaveText('cinq');
+
+  // A single held note is enough to witness dedicated MIDI timbre import.
+  const held = Buffer.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224,
+    77, 84, 114, 107, 0, 0, 0, 16, 0, 192, 42, 0, 144, 48, 96, 129, 112, 128, 48, 0, 0, 255, 47, 0]);
+  await panel.locator('[data-music-file]').setInputFiles({ name: 'instrument.mid', mimeType: 'audio/midi', buffer: held });
+  await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('violoncelle');
+  await panel.locator('[data-music-instrument="0"]').selectOption('cordes');
+  await panel.locator('[data-music-instrument="0"]').selectOption({ label: 'Violoncelle' });
+  await panel.locator('[data-music-play]').click();
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique prête', async ({ page }) => {
@@ -59,6 +72,9 @@ test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique 
   await expect(right.locator('.music-title')).toHaveText('La ronde de nuit');
   await expect(right.locator('[data-music-loop]')).toHaveValue('loop');
   await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
+  for (const [i, id] of ['violoncelle', 'clarinette-basse', 'piano-prepare'].entries()) {
+    await right.locator(`[data-music-instrument="${i}"]`).selectOption(id);
+  }
   // Tested at once, the speaker placed in the room where R-01 starts: the game's own engine plays it.
   const canvas = page.locator('canvas[data-music]');
   await editMode(page).click();

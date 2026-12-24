@@ -16,7 +16,7 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 | Une fois | joue le morceau entier à chaque déclenchement, 0,8 s après le signal. |
 
 ## Moteur (`src/audio/music/`)
-- 12 instruments et une batterie de 7 sons (`instruments.ts`).
+- 15 instruments et une batterie de 7 sons (`instruments.ts`).
 - 16 voix, 8 en Éco et sur le profil « PC ancien ». Quand elles manquent, la note la plus faible cède la première.
 - Un écho partagé, des notes programmées 0,9 s à l'avance, quatre réveils par seconde.
 - Les échantillons vont dans la mémoire audio commune du profil (`PcmCache`) et y sont retenus tant que la musique joue.
@@ -25,9 +25,13 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 ## Lab
 - Atelier Sons, « Ajouter » → **Musique de fond (.mid)** pose un haut-parleur avec « La ronde de nuit ».
 - Bloc **Musique** de tout haut-parleur : fichier `.mid`, écoute, style, lecture, puis par piste l'instrument, le volume et la coupure ; tempo et écho.
+- **Violoncelle** : disponible dans le choix d’instrument par piste. Une piste General MIDI programme 43 (octet de programme 42 : numérotation à partir de zéro) garde ce timbre au premier import, même si les autres pistes suivent le style. Resélectionner ensuite un style remplace les instruments, comme pour les autres pistes. Le coup d’archet initial et la tenue bouclée partagent le même échantillon ZzFX ; pas de banque à télécharger.
+- **Clarinette basse** et **Piano préparé** se choisissent par piste après l'import. General MIDI n'a pas de programme dédié à ces variantes : aucune réaffectation automatique, et le **Piano électrique** existant est conservé. Comme pour les autres timbres, choisir un style ensuite peut remplacer ces réglages.
 - **Styles** : Atelier, Console rétro, Salon. Un style ne change que les instruments, selon le rôle de chaque piste ; un instrument changé à la main donne « Personnalisé ».
 - Un fichier de plus de quatre pistes garde la batterie et les plus fournies ; les autres se choisissent dans une liste, jusqu'à la prochaine ouverture du Lab.
 - Ligne « Musique » du budget des sons : mémoire des instruments, limitée à la moitié de la mémoire audio du profil.
+
+Les MIDI déjà préparés, leur classement et leurs réglages sont dans le [catalogue](../tools/music-midi/catalogue/README.md). Ils sont à importer à la demande : aucun n’est chargé par défaut ni livré dans le bundle du joueur.
 
 ## Mesures
 « La ronde de nuit » : 598 notes, 1 minute, 4 pistes, 3,4 ko dans le niveau.
