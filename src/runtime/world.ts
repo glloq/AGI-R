@@ -56,7 +56,7 @@ import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
-import { canThrow, doesGesture, handGesture, handGets, type HandGesture } from '../content/hand-traits';
+import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
@@ -4499,10 +4499,23 @@ export class World {
     const at = this.where(entity), [w, h, d] = entity.size, [x, feet, z] = this.player;
     const far = Math.hypot(Math.max(0, Math.abs(at[0] - x) - w / 2), Math.max(0, Math.abs(at[2] - z) - d / 2));
     const gets = (form: RobotModeId) => handGets(form, far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale);
-    if (doesGesture(mode, gesture) && gets(mode)) return mode;
-    if (mode !== 'compact') return undefined;
+    if (gesture === 'press') {
+      const pressing = this.pressForms(entity);
+      if (mode !== 'compact') return pressing.includes(mode) && gets(mode) ? mode : undefined;
+      return pressing.find(form => gets(form) && this.modeRefusal(form) === undefined);
+    }
+    if (mode !== 'compact') return gets(mode) ? mode : undefined;
     const forms = (['tall', 'humanoid'] as const).filter(form => this.robotModes.includes(form));
     return (forms.length ? forms : ['tall'] as const).find(gets);
+  }
+
+  /** The forms that press a button (greg, 2026-12-24): a hand does it; with no hand left (straitjacket, or full where the level says so), the head, raised. Folded, neither. */
+  private pressForms(entity: Entity): readonly RobotModeId[] {
+    return this.headPresses(entity) ? ['tall'] : ['tall', 'humanoid'];
+  }
+
+  private headPresses(entity: Entity) {
+    return this.jacket || this.handsTaken(entity, 'pull');
   }
 
   /** MAINS-7, where the level says so: whether what R-01 holds leaves it too few hands for this control. Its head still presses the buttons. */
@@ -4515,16 +4528,17 @@ export class World {
     return [...things.map(thing => this.gripper.by(thing)), drag?.by].some(by => by === 'both') || things.length + (drag ? 1 : 0) > 1;
   }
 
-  /** What E takes to work `entity` (MAINS-6): the gesture, and the form R-01 stands up in first when it is folded; nothing: no hand (an exit, a screen). */
-  handFor(entity: Entity): { readonly gesture: HandGesture; readonly stand?: RobotModeId } | undefined {
+  /** What E takes to work `entity` (MAINS-6): the gesture, whether the head does it, and the form R-01 stands up in first when it is folded; nothing: no hand (an exit, a screen). */
+  handFor(entity: Entity): { readonly gesture: HandGesture; readonly head?: true; readonly stand?: RobotModeId } | undefined {
     const gesture = this.terminals?.of(entity.id) ? undefined : handGesture(entity);
     if (!gesture) return undefined;
     const form = this.handsOn(entity, gesture);
-    return { gesture, ...(form && form !== this.body.mode && this.can('gripper') && this.modeRefusal(form) === undefined ? { stand: form } : {}) };
+    const press = gesture === 'press';
+    return { gesture, ...(press && this.headPresses(entity) ? { head: true } : {}), ...(form && form !== this.body.mode && (press || this.can('gripper')) && this.modeRefusal(form) === undefined ? { stand: form } : {}) };
   }
 
-  /** Why E does nothing here though a control is near (MAINS-6): too far, or too high for this form, with the one that reaches it. */
-  handRefusal(): { readonly entity: Entity; readonly busy?: true; readonly high: boolean; readonly form?: RobotModeId } | undefined {
+  /** Why E does nothing here though a control is near (MAINS-6): too far, or too high for this form, with the one that reaches it; `press`: this form presses no button. */
+  handRefusal(): { readonly entity: Entity; readonly busy?: true; readonly press?: 'folded' | 'head'; readonly high: boolean; readonly form?: RobotModeId } | undefined {
     const near = this.size.reach + 0.15;
     let found: Entity | undefined, nearest = Infinity;
     for (const entity of this.room.entities) {
@@ -4537,6 +4551,12 @@ export class World {
     }
     if (!found) return undefined;
     if (this.handsTaken(found, handGesture(found)!)) return { entity: found, busy: true, high: false };
+    if (handGesture(found) === 'press') {
+      const { mode } = this.body, pressing = this.pressForms(found);
+      if (mode === 'compact' ? !pressing.some(form => this.modeRefusal(form) === undefined) : !pressing.includes(mode)) {
+        return { entity: found, press: mode === 'compact' ? 'folded' : 'head', high: false };
+      }
+    }
     const low = this.where(found)[1] - found.size[1] / 2 - this.player[1];
     const gets = (form: RobotModeId) => handGets(form, 0.2 * this.size.scale, low, low + found!.size[1], this.size.scale);
     const high = !gets(this.body.mode === 'compact' ? 'tall' : this.body.mode);

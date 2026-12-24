@@ -120,7 +120,10 @@ describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
   });
 
   it('joué : le haut-parleur de ZIA est un support de sa boîte et parle quand R-01 appuie sur E', () => {
-    const world = new World(direct());
+    // Out of its straitjacket: a hand presses at this height, not the head.
+    const { trainee: _trainee, ...settings } = direct().settings!;
+    void _trainee;
+    const world = new World({ ...direct(), settings });
     const supports = ziaSupports(world.room.entities);
     expect(supports.some(support => support.id === 'zia-haut-parleur' && support.kind === 'speaker')).toBe(true);
     world.placeRobot(4.6, 0.75, 0);

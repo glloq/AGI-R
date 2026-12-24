@@ -42,10 +42,14 @@ const inside = (entity: Entity, point: readonly number[]) =>
  */
 export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.robotModes)): LevelIssue[] {
   const scale = room.robotScale ?? 1, ground = room.entities.filter(entity => entity.solid && Math.min(entity.size[0], entity.size[2]) >= 0.35);
-  // Folded and nothing else, its head does what a hand would.
   const standing = modes.filter(mode => mode !== 'compact'), forms: readonly RobotModeId[] = standing.length ? standing : ['tall'];
+  // Its hands press the buttons; in a straitjacket its head does, raised; folded, nothing does.
+  const pressing = room.settings?.trainee ? standing.filter(mode => mode === 'tall') : standing;
   return room.entities.flatMap(entity => {
     if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || entity.parent) return [];
+    if (handGesture(entity) === 'press' && !pressing.length) {
+      return [{ severity: 'warning' as const, entity: entity.id, text: `« ${entity.label} » : R-01 ${standing.length ? 'en camisole appuie avec la tête, levée' : 'replié n’appuie sur aucun bouton'} : permettez le tank debout.` }];
+    }
     const [x, y, z] = entity.position, [w, h, d] = entity.size, low = y - h / 2;
     const floors = ground.filter(({ position: at, size }) => Math.abs(at[0] - x) < (size[0] + w) / 2 + 0.4 && Math.abs(at[2] - z) < (size[2] + d) / 2 + 0.4)
       .map(({ position: at, size }) => at[1] + size[1] / 2).filter(top => top < y + h / 2);

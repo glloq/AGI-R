@@ -718,14 +718,14 @@ export function startSession(
   function reachFor(entity: Entity, action: WorldAction) {
     if (using) return;
     const hand = world.handFor(entity);
-    // Folded, the head taps at once (ACTIONS-1).
-    if (!hand || options.autopilot || (world.body.mode === 'compact' && !hand.stand)) {
+    // The head taps at once (ACTIONS-1).
+    if (!hand || options.autopilot || (!hand.stand && (hand.head || world.body.mode === 'compact'))) {
       queue.push(action);
       return;
     }
     if (hand.stand) {
       queue.push({ type: 'mode', mode: hand.stand });
-      using = { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
+      using = hand.head ? { action, ticks: STAND_TICKS } : { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
     } else {
       using = { action, ticks: USE_TICKS };
       view.operate(world, entity, hand.gesture);
@@ -751,11 +751,12 @@ export function startSession(
   const focusPanel = mountInteractionFocus(host, canvas, {
     world,
     emit: action => {
-      queue.push(action);
-      // The panel's own action is at once; the hand shows it (MAINS-6).
+      // The panel's own action is at once; the hand shows it (MAINS-6). Folded, R-01 stands up for it.
       const entity = action.type === 'set-step' || action.type === 'enter-number' ? entityById.get(action.entity) : undefined;
       const hand = entity && world.handFor(entity);
-      if (hand) view.operate(world, entity, hand.gesture);
+      if (hand?.stand) queue.push({ type: 'mode', mode: hand.stand });
+      queue.push(action);
+      if (hand && !hand.head) view.operate(world, entity, hand.gesture);
     },
     answer: action => {
       applied.push(action);
@@ -2438,7 +2439,7 @@ export function startSession(
         else if (world.foldOffer()) queue.push({ type: 'fold' });
         else {
           const why = world.handRefusal();
-          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
           // E5: nothing within reach.
           react('reach');
         }

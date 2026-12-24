@@ -12,9 +12,6 @@ const gestures: Record<Handled, HandGesture | null> = {
   lever: 'flip', selector: 'turn', crank: 'wind', socket: 'insert', 'photo-projector': 'insert', item: 'take',
   exit: null, terminal: null, 'ai-console': null, 'push-block': null,
 };
-/** The gestures the head does too: folded, R-01 has no hands. */
-const HEAD: readonly HandGesture[] = ['press'];
-
 /** The kit models whose handle says another gesture than their mechanism. */
 const modelGestures: Readonly<Record<string, HandGesture>> = { 'pull-handle': 'pull', 'switch-box': 'flip' };
 
@@ -46,9 +43,6 @@ export function handGets(mode: RobotModeId, far: number, low: number, high: numb
   for (let i = first; i <= last; i++) if (far <= (zone[i]! + HAND_MARGIN) * scale) return true;
   return false;
 }
-
-/** Whether the form does this gesture itself; folded, R-01 stands up for the others when it can. */
-export const doesGesture = (mode: RobotModeId, gesture: HandGesture) => mode !== 'compact' || HEAD.includes(gesture);
 
 /** A crank E keeps turning while it is held (MAINS-7). */
 export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | undefined }) => mechanism?.type === 'crank' && mechanism.perTurn !== undefined;

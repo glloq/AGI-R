@@ -301,9 +301,9 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       commit(withSettings(latest(), { hands: busy.checked ? { busy: true } : undefined }));
       host.refresh();
     };
-    const taken = el('label', { className: 'inline', title: 'Coché : la main qui tient un objet n’actionne rien, une commande à deux mains les demande libres ; la tête appuie encore sur les boutons. Décoché : R-01 actionne tout, même chargé.' },
+    const taken = el('label', { className: 'inline', title: 'Coché : la main qui tient un objet n’actionne rien, une commande à deux mains les demande libres ; tête levée, R-01 appuie encore sur les boutons avec la tête. Décoché : R-01 actionne tout, même chargé.' },
       busy, ' Les mains prises n’actionnent rien');
-    const apprentice = el('label', { className: 'inline', title: 'Les bras sont pris dans une camisole marquée TRAINEE / SUPERVISED TRAINING au dos : la pince est refusée (G), le reste marche (tête, saut, modes, lampe).' },
+    const apprentice = el('label', { className: 'inline', title: 'Les bras sont pris dans une camisole marquée TRAINEE / SUPERVISED TRAINING au dos : la pince est refusée (G), et R-01 appuie sur les boutons avec la tête, levée (tank debout) ; le reste marche (saut, modes, lampe).' },
       trainee, ' Robot stagiaire (sans pince)');
     return group('modes', 'Modes du robot',
       'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',

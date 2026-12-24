@@ -45,8 +45,8 @@ test.each([
   expect(press(before(mode, far, y))).toBe(reached);
 });
 
-test('replié, R-01 se redresse pour ce que sa tête n’atteint pas ; seul compact permis, sa tête suffit', () => {
-  const world = before('compact', 0.44);
+test('replié, R-01 se redresse d’abord ; seul compact permis, il n’appuie sur aucun bouton', () => {
+  const world = before('compact', 0.3, 0.2);
   expect(world.handFor(world.room.entities.at(-1)!)).toEqual({ gesture: 'press', stand: 'tall' });
   const high = before('compact', 0.4, 0.9);
   expect(high.handFor(high.room.entities.at(-1)!)).toEqual({ gesture: 'press', stand: 'humanoid' });
@@ -56,6 +56,9 @@ test('replié, R-01 se redresse pour ce que sa tête n’atteint pas ; seul comp
   const only = before('compact', 0.4, 0.3, lever, ['compact']);
   expect(only.handFor(only.room.entities.at(-1)!)).toEqual({ gesture: 'flip' });
   expect(press(only)).toBe(true);
+  const folded = before('compact', 0.3, 0.2, {}, ['compact']);
+  expect(press(folded)).toBe(false);
+  expect(folded.handRefusal()).toMatchObject({ press: 'folded' });
 });
 
 test('hors de portée, le monde dit pourquoi : trop loin, ou trop haut et la forme qui l’atteint', () => {
@@ -165,16 +168,39 @@ test('la hauteur se lit par tranche, à la taille du robot', () => {
   expect(handGets('tall', 0.8, 0.5, 0.7, 2)).toBe(true);
 });
 
-test.each(['compact', 'tall'] as const)('en camisole, %s : toutes les commandes répondent à la même distance, sans que R-01 se relève', mode => {
-  const lever = { ...button(0.3), id: 'levier', mechanism: { type: 'lever', axis: 'x', detents: [-0.5, 0.5] } };
-  const base = room([button(0.3), lever], ['compact', 'tall']);
+const jacketed = (mode: RobotModeId, modes: readonly RobotModeId[], extra: object = {}) => {
+  const base = room([button(0.3, extra)], modes);
   const world = new World({ ...base, settings: { ...base.settings, trainee: true } });
   world.body.mode = mode;
   world.player[2] = 0.03 + 0.4;
-  expect(world.can('gripper')).toBe(false);
-  for (const id of ['bouton', 'levier']) {
-    expect(world.handFor(world.room.entities.find(entity => entity.id === id)!)?.stand).toBeUndefined();
-    expect(world.interact(id), id).toBe(true);
-  }
+  return world;
+};
+
+test('en camisole, la tête appuie sur les boutons, levée seulement (greg, 24 décembre)', () => {
+  const what = (world: World) => world.handFor(world.room.entities.at(-1)!);
+  const raised = jacketed('tall', ['tall', 'humanoid']);
+  expect(what(raised)).toEqual({ gesture: 'press', head: true });
+  expect(press(raised)).toBe(true);
+  // Folded, it raises its head first; where it may not, no button answers.
+  expect(what(jacketed('compact', ['tall']))).toEqual({ gesture: 'press', head: true, stand: 'tall' });
+  expect(press(jacketed('compact', ['compact']))).toBe(false);
+  const upright = jacketed('humanoid', ['tall', 'humanoid']);
+  expect(press(upright)).toBe(false);
+  expect(upright.handRefusal()).toMatchObject({ press: 'head' });
+  // Hands free: the hand, never the head.
+  expect(what(before('tall', 0.4))).toEqual({ gesture: 'press' });
+});
+
+test.each(['compact', 'tall'] as const)('en camisole, %s : un levier répond comme avant, sans que R-01 se relève', mode => {
+  const world = jacketed(mode, ['tall'], { mechanism: { type: 'lever', axis: 'x', detents: [-0.5, 0.5] } });
+  expect(world.handFor(world.room.entities.at(-1)!)?.stand).toBeUndefined();
+  expect(press(world)).toBe(true);
   expect(world.body.mode).toBe(mode);
+});
+
+test('Lab : un bouton qu’aucune forme permise ne presse est signalé', () => {
+  const said = (modes: readonly RobotModeId[], trainee?: true) => { const base = room([button(0.3)], modes); return handIssues({ ...base, settings: { ...base.settings, ...(trainee ? { trainee } : {}) } }).map(issue => issue.text); };
+  expect(said(['compact'])[0]).toMatch(/replié/);
+  expect(said(['humanoid'], true)[0]).toMatch(/camisole/);
+  expect(said(['tall'], true)).toEqual([]);
 });
