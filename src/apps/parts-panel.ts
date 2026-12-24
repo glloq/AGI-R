@@ -154,7 +154,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ...marks]));
     if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
-      : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
+      : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter. Tant que son entrée est inactive, elle garde celles qui sont dedans.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
     return done();
   }
   if (mechanism.type === 'part-exit') {

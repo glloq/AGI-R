@@ -87,6 +87,15 @@ describe('the pieces of a production line', () => {
     expect(first.color).toBe('#0000ff');
   });
 
+  it('holds the pieces inside a machine they cross while it is stopped, and the next ones before it', () => {
+    const world = small([belt('tapis', 0, 0, 9), source('source', -4, 0, { count: 5, every: 1.5 }), { id: 'marche', label: 'Marche', position: [0, 1, 3], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } },
+      { id: 'lavage', label: 'Lavage', position: [0, 0.7, 0], size: [1.4, 1.4, 1], color: '#4d9bd6', solid: false, mechanism: { type: 'part-station', passage: 'through', color: '#0000ff', seconds: 2 } }], [{ from: 'marche', to: 'lavage' }]);
+    run(world, 20, () => {
+      for (const part of world.parts!.parts) if (part.state === 'belt') { expect(part.at[0]).toBeLessThan(0.7); expect(part.color).not.toBe('#0000ff'); }
+    });
+    expect(world.parts!.parts.some(part => part.state === 'belt' && Math.abs(part.at[0]) < 0.7)).toBe(true);
+  });
+
   it('never lets two pieces overlap at a junction, and lets both belts through', () => {
     const world = small([
       belt('ligne', 0, 0, 8), belt('affluent', 0, -1.65, 2.7, 'z'),

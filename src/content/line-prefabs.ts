@@ -123,13 +123,13 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     entities: [
       belt('belt', 'Convoyeur', [-2.6, 0.4, 0], [4.2, 0.2, 0.6], 'x', 0.5),
       part({ id: 'source', label: 'Arrivée des cubes', position: [-4.3, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
-        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', '#5be36b'], count: 24, every: 3, size: 0.24 } }),
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', '#5be36b'], count: 24, every: 6, size: 0.24 } }),
       part({ id: 'gantry', label: 'Portique de contrôle', position: [-2.4, 0.65, 0], size: [0.3, 1.3, 1], color: '#5b8bb0', solid: true, model: 'check-gantry', mechanism: { type: 'part-station', seconds: 1, passage: 'through' } }),
       part({ id: 'arm', label: 'Bras de palettisation', position: [0.3, 0.65, 0], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', mechanism: { type: 'part-arm', onto: ['agv'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 } }),
       part({ id: 'wrapper', label: 'Filmeuse', position: [3.2, 0.95, 2.6], size: [1.4, 1.9, 1.7], color: '#6b7fb0', solid: true, model: 'pallet-wrapper', mechanism: { type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' } }),
       // Full, it goes, waits for its film, is unloaded and comes back under the arm.
       part({ id: 'agv', label: 'AGV porte-palette', position: [1.6, 0.15, 1.2], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true, model: 'pallet-agv',
-        route: { points: [[0, 0, -1.2], [0, 0, 1.4], [1.6, 0, 1.4], [4, 0, 1.4], [0, 0, 1.4]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'full' }, { wait: 0 }, { wait: 0.5, on: 'wrapper' }, { wait: 2 }, { wait: 0 }] } }),
+        route: { points: [[0, 0, -1.2], [0, 0, 1.4], [1.6, 0, 1.4], [4, 0, 1.4], [0, 0, 1.4]], mode: 'cycle', closed: true, speed: 1, dwell: 0, legs: [{ wait: 1, on: 'full' }, { wait: 0 }, { wait: 0.5, on: 'wrapper' }, { wait: 2 }, { wait: 0 }] } }),
       part({ id: 'full', label: 'AGV plein sous le bras', position: [1.6, 0.8, 0], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
       part({ id: 'exit', label: 'Déchargement de l’AGV', position: [5.6, 0.8, 2.6], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
       part({ id: 'start', label: 'Marche de la ligne', position: [-1.2, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),

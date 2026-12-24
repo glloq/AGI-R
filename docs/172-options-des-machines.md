@@ -49,7 +49,7 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
 - Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
-- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 58 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
+- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en utilise 56, l'atelier des cubes 60 une fois tout relié. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
 
 ## Tapis, station de charge et terminal (lot 26)
 
@@ -212,6 +212,15 @@ Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune 
 Vingt-deux objets du catalogue ont maintenant leurs points, sur le dessus : perceuse à colonne, imprimante 3D, armoire de commande robot, poste de diagnostic, compresseur, pompe, ventilateur, baies, chaudière (gaz, eau, électricité, conduit), refroidisseur, tour, autoclave, incubateur, photocopieur, fourneau, hotte, lave-vaisselle, lave-linge… (table `WORKSHOP` de `content/fittings.ts`, une ligne par objet).
 
 La fiche de l'objet montre « Branchements » : « Tout brancher », ou une borne en un clic. Rien ne se dessine tant que rien n'est branché, et aucun point n'est ajouté sur le modèle. « Toutes les machines » et le compte du niveau les laissent de côté, car un niveau peut en avoir beaucoup. Un test vérifie que chaque point touche le modèle ; cinq sources avaient le leur un peu au-dessus de leur modèle (compresseur, pompe, transformateur, bouteille de gaz, cuve) et sont corrigées.
+
+## Lignes continues (lot 37)
+
+Chaque ligne prête, l'atelier des cubes et l'Usine ont tourné dix minutes en simulation, pour y chercher ce qui bloque, tombe ou attend.
+
+- Une machine que les pièces traversent (`passage: 'through'`), à l'arrêt, **garde celles qui sont dedans** ; les suivantes attendent derrière. Avant, elles passaient sans être travaillées : une panne, un tapis de sécurité ou une borne coupée n'arrêtait donc pas un tunnel. Dans l'atelier des cubes, la panne du lavage arrête maintenant sa ligne, toutes les 30 pièces.
+- « Palettisation et AGV » : un cube toutes les 6 s au lieu de 3, l'AGV à 1 m/s. L'arrivée ne se bloque plus pendant que l'AGV est parti.
+- AGV des cartons à 1 m/s, camion de l'Usine déchargé en 5 s : le bout des lignes attend moins.
+- Usine : huile du broyeur et de la presse, évacuation du refroidissement, réseau du marqueur, moteurs du tapis d'arrivée et de sa montée.
 
 ## Usine
 
