@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { demoRoom, turnOn } from '../src/content/demos/demo-kit';
 import { gameLevel, gamePackageOf } from '../src/content/game-export';
 import { levelReach } from '../src/content/level-reach';
@@ -37,6 +38,13 @@ describe('portée du joueur : ce que rien ne permet d’atteindre reste hors du 
     expect(reach.entities.has(DOOR)).toBe(false);
     expect(reach.entities.has('plan-floor-fond')).toBe(true);
     expect(reach.entities.has('plan-floor-depart')).toBe(false);
+  });
+
+  it('un niveau enregistré puis rouvert (le linteau rangé sous sa porte dans l’arborescence) se ferme pareil', () => {
+    const room = level();
+    const opened = { ...room, entities: room.entities.map(entity => entity.structure === 'lintel' ? { ...entity, parent: DOOR } : entity) };
+    expect(opened.entities.some(entity => entity.parent === DOOR)).toBe(true);
+    expect(gone(roomSchema.parse(opened))).toMatchObject(SEALED);
   });
 
   it('une commande à portée ouvre ; la même enfermée dans la pièce n’ouvre jamais', () => {
@@ -121,7 +129,7 @@ describe('portée du joueur : ce que rien ne permet d’atteindre reste hors du 
 
 describe('Complexe : la réserve condamnée (PORTEE-1)', () => {
   it('l’export laisse la réserve, sa réaction et ses modèles ; la porte et le refus restent', () => {
-    const { room, reach } = gameLevel(complexeRoom());
+    const { room, reach } = gameLevel(complexeValidesRoom());
     expect(reach.rooms.map(item => item.id)).toEqual(['reserve']);
     expect([...reach.reactions]).toEqual(['reserve-ouvre']);
     expect([...reach.entities].filter(id => !/^(plan-|reserve-)/.test(id))).toEqual([]);
@@ -132,7 +140,7 @@ describe('Complexe : la réserve condamnée (PORTEE-1)', () => {
   });
 
   it('jouée : le bouton répond « accès refusé », la porte ne bouge pas, comme dans le niveau d’origine', () => {
-    for (const room of [complexeRoom(), roomSchema.parse(gameLevel(complexeRoom()).room)]) {
+    for (const room of [complexeValidesRoom(), roomSchema.parse(gameLevel(complexeValidesRoom()).room)]) {
       const world = new World(room);
       for (let tick = 0; tick < 5; tick++) world.step(0, 0, 1 / 30);
       world.player[0] = 4.02; world.player[2] = 6.5; world.heading = Math.PI;
@@ -144,7 +152,7 @@ describe('Complexe : la réserve condamnée (PORTEE-1)', () => {
   });
 
   it('la même avec l’autorisation donnée par une réaction : tout reste', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const given = roomSchema.parse({ ...room, reactions: [...room.reactions!, { id: 'donne', label: 'Donne', when: [{ on: 'level-starts' }], do: [{ do: 'set-memory', memory: 'autorisation-maintenance', value: true }] }] });
     expect(levelReach(given).entities.size).toBe(0);
   });

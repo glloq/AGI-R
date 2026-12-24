@@ -1,16 +1,15 @@
 import { expect, it } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { DRONE_FILM } from '../src/content/maps/complexe/parties/99-camera-mobile';
+import { DRONE_FILM } from './fixtures/maps/complexe-valides/99-camera-mobile';
 import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 
-// Complexe, lot CAMERA-1 (docs/144): the button films the drone with one camera that moves.
+// Complexe, lot CAMERA-1 (docs/144), validated, on tests/fixtures/maps/complexe-valides.ts: the button films the drone with one camera that moves.
 it('joué : le bouton lance le film ; la caméra garde R-01, puis le drone, au centre, vole avec lui et revient', () => {
-  const button = complexeRoom().entities.find(entity => entity.id === DRONE_FILM.button)!;
+  const button = directValides().entities.find(entity => entity.id === DRONE_FILM.button)!;
   // Flat on the south wall, facing the hall.
   expect(button.position[2] + button.size[2] / 2).toBeCloseTo(6.925, 3);
-  const world = new World(direct());
+  const world = new World(directValides());
   // The drone in the middle of its round: the film finds it where it is.
   settle(world, 6);
   at(world, 6.2, 6.45, Math.PI);

@@ -4,9 +4,9 @@
 // back. In Animer › Cinématiques, each key of its « Caméra » track shows one setting: « Vise » R-01
 // or the drone, « Se déplace avec » the drone. The drone is on its round (parties/99-robots-mobiles):
 // the camera finds it wherever it is, so the film is never twice the same.
-import type { AnimationCamera, AnimationClip } from '../../../animation/schema';
-import type { ComplexePart } from '../commun';
-import { ROBOTS } from './99-robots-mobiles';
+import type { AnimationCamera, AnimationClip } from '../../../../src/content/animation/schema';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
+import { ROBOTS } from '../../../../src/content/maps/complexe/parties/99-robots-mobiles';
 
 export const DRONE_FILM = { button: 'bouton-film-drone', clip: 'film-drone', camera: 'camera-mobile' } as const;
 
