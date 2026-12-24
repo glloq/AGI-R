@@ -38,10 +38,24 @@ export const robotModesSchema = z.strictObject({
   start: z.optional(z.enum(robotModeIds)),
   /** ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell of the tank, and unfolds it after; false for puzzles. */
   autoFold: z.optional(z.literal(false)),
+  /** ADR 0255: allowed here but locked until a reaction unlocks them (`do: 'robot-mode'`); never the compact tank. */
+  locked: z.optional(z.array(z.enum(robotModeIds)).check(
+    z.minLength(1), z.maxLength(robotModeIds.length - 1),
+    z.refine(modes => !modes.includes('compact'), 'Le tank compact existe partout : il ne se verrouille pas.'),
+  )),
 }).check(z.refine(modes => modes.start === undefined || modes.allowed.includes(modes.start), {
   message: 'Le mode de départ doit être un mode autorisé.', path: ['start'],
+}), z.refine(modes => modes.start === undefined || !modes.locked?.includes(modes.start), {
+  message: 'Le mode de départ ne peut pas être verrouillé.', path: ['start'],
+}), z.refine(modes => (modes.locked ?? []).every(mode => modes.allowed.includes(mode)), {
+  message: 'Un mode à débloquer doit être un mode autorisé.', path: ['locked'],
 }));
 export type RobotModes = z.infer<typeof robotModesSchema>;
+
+/** What a reaction does to a mode of the level (ADR 0255). */
+export const robotModeOps = ['unlock', 'lock'] as const;
+export type RobotModeOp = (typeof robotModeOps)[number];
+export const robotModeOpLabels: Readonly<Record<RobotModeOp, string>> = { unlock: 'Débloquer', lock: 'Verrouiller' };
 
 /** The modes allowed in a level, in the order of the selector (compact, tall, humanoid). */
 export function allowedRobotModes(settings?: RobotModes): readonly RobotModeId[] {
@@ -50,9 +64,14 @@ export function allowedRobotModes(settings?: RobotModes): readonly RobotModeId[]
   return robotModeIds.filter(id => id === 'compact' || allowed.includes(id));
 }
 
-/** The mode the robot starts in: the one set, else the tall tank if allowed, else the first allowed. */
+/** The modes R-01 may take while those of `locked` are (ADR 0255): the level's own locks when absent. */
+export function openRobotModes(settings?: RobotModes, locked: ReadonlySet<RobotModeId> = new Set(settings?.locked)): readonly RobotModeId[] {
+  return allowedRobotModes(settings).filter(id => !locked.has(id));
+}
+
+/** The mode the robot starts in: the one set, else the tall tank if allowed, else the first allowed (never a locked one). */
 export function startRobotMode(settings?: RobotModes): RobotModeId {
-  const allowed = allowedRobotModes(settings);
+  const allowed = openRobotModes(settings);
   if (settings?.start && allowed.includes(settings.start)) return settings.start;
   return allowed.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : allowed[0]!;
 }

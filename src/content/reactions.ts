@@ -4,6 +4,7 @@ import { animationCues, robotCommandSchema, type RobotCommand } from './animatio
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps } from './level-settings';
+import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
 import { artworkIds } from './surface-materials';
 import { statIds, type StatId } from './play-stats';
 import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
@@ -39,6 +40,9 @@ export const REACTION_LIMITS = {
   wait: 600, every: 600,
 } as const;
 
+/** How « Afficher un message » shows it (absent: a subtitle); `party`: the title, and paper confetti falling in front of the camera. */
+export const sayStyles = ['title', 'note', 'party'] as const;
+export type SayStyle = (typeof sayStyles)[number];
 export const comparisons = ['equal', 'at-least', 'at-most'] as const;
 export type Comparison = (typeof comparisons)[number];
 export const comparisonWords: Readonly<Record<Comparison, string>> = { equal: 'vaut', 'at-least': 'vaut au moins', 'at-most': 'vaut au plus' };
@@ -376,7 +380,7 @@ const simpleSteps = [
   step({ do: z.enum(clipCommands), clip: id }),
   step({ do: z.literal('sound'), cue: z.enum(animationCues) }),
   /** A message shown to the player as a subtitle, `seconds` long. */
-  step({ do: z.literal('say'), text: text(1, 200), seconds: z._default(num(0.5, 30), 4), style: z.optional(z.enum(['title', 'note'])) }),
+  step({ do: z.literal('say'), text: text(1, 200), seconds: z._default(num(0.5, 30), 4), style: z.optional(z.enum(sayStyles)) }),
   step({ do: z.literal('set-memory'), memory: id, value: z.union([z.boolean(), num(-9999, 9999), text(1, 30)]) }),
   step({ do: z.literal('add-memory'), memory: id, value: num(-9999, 9999) }),
   step({ do: z.literal('toggle-memory'), memory: id }),
@@ -452,6 +456,10 @@ const simpleSteps = [
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
   /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
+  /** ADR 0255: a mode the level locks (`robotModes.locked`) is unlocked, or an allowed one locked (never the compact tank). */
+  step({ do: z.literal('robot-mode'), mode: z.enum(robotModeIds), op: z.enum(robotModeOps) }),
+  /** ADR 0255: a push-block goes to the place of `at` (its foot), or back to its own; it waits until that place is free. */
+  step({ do: z.literal('place-block'), entity: id, at: z.optional(id) }),
 ] as const;
 
 export const chooseModes = ['first', 'random', 'turn'] as const;
@@ -586,6 +594,7 @@ export function reactionEntities(reaction: Pick<Reaction, 'when' | 'if' | 'do'>)
   for (const { entity } of readNames(reaction)) if (entity) entities.add(entity);
   for (const { step } of walkSteps(reaction.do)) {
     if ('entity' in step) entities.add(step.entity);
+    if (step.do === 'place-block' && step.at !== undefined) entities.add(step.at);
     for (const entity of commandedObjects(step)) entities.add(entity);
   }
   return entities;
@@ -616,6 +625,8 @@ export interface ReactionRoom {
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string }[] | undefined;
+  /** The robot modes the level allows (ADR 0255): what « Mode du robot » may lock or unlock. */
+  readonly settings?: { readonly robotModes?: RobotModes | undefined } | undefined;
 }
 /** A terminal as Orchestrer sees it: its id and the ids of what it holds. */
 export interface ReactionTerminal {
@@ -790,6 +801,14 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent de la salle.'); break;
+        case 'robot-mode':
+          if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
+          else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');
+          break;
+        case 'place-block':
+          if (entities.get(step.entity)?.mechanism?.type !== 'push-block') issue([...at, 'entity'], 'Cette action replace un bloc à pousser absent de la salle.');
+          if (step.at !== undefined && !entities.has(step.at)) issue([...at, 'at'], 'Le repère de cette action est absent de la salle.');
+          break;
         case 'dialogue': if (!(room.dialogues ?? []).some(item => item.id === step.dialogue)) issue([...at, 'dialogue'], 'Cette action lance un dialogue qui n’existe pas.'); break;
         case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;

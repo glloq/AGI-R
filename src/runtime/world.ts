@@ -29,7 +29,7 @@ import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
-import { commandedInputs, type RobotState, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
+import { commandedInputs, type RobotState, type SayStyle, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
@@ -58,7 +58,7 @@ import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
-import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
+import { allowedRobotModes, DEFAULT_ROBOT_MODE, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
@@ -383,7 +383,7 @@ export class World {
   /** Messages the reactions show to the player: text, start and length (s of simulation). */
   /** Clips made from the reactions (v35): mouvements, shots, actions of R-01. */
   readonly reactionClips: ReactionClips | undefined;
-  private readonly sayings: { text: string; start: number; seconds: number; style?: 'title' | 'note' }[] = [];
+  private readonly sayings: { text: string; start: number; seconds: number; style?: SayStyle }[] = [];
   private readonly blocks: PushBlocks;
   private readonly elevators: Elevators;
   /** Workshop capsules of R-01 (v74, ADR 0148): opening run and energy reserve of each. */
@@ -413,6 +413,10 @@ export class World {
   body: RobotBody;
   /** Robot modes this level allows (ADR 0092), in the order of the selector. */
   robotModes: readonly RobotModeId[];
+  /** Modes allowed but locked now (ADR 0255): the level's locks, then what the reactions changed. */
+  private lockedModes: Set<RobotModeId>;
+  /** Push-blocks a reaction sends to a place not free yet (ADR 0255): the marker, '' for their own. */
+  private readonly placing = new Map<string, string>();
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector: RobotProjector;
   private readonly plates: Entity[];
@@ -646,7 +650,8 @@ export class World {
     this.resize(this.room.robotScale);
     this.body = new RobotBody(this.room.battery, this.size.scale);
     // The level's robot modes (ADR 0092): the robot starts in its start mode, neck at that height.
-    this.robotModes = allowedRobotModes(this.room.settings?.robotModes);
+    this.lockedModes = new Set(this.room.settings?.robotModes?.locked);
+    this.robotModes = openRobotModes(this.room.settings?.robotModes);
     this.body.mode = startRobotMode(this.room.settings?.robotModes);
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
@@ -1075,13 +1080,15 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
+      robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
+      placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
       ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
       ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       robot: (state: RobotState) => (state === 'lamp' ? this.body.lamp : state === 'arms' ? this.armsOut : state === 'holding' ? this.gripper.held !== undefined : this.body.mode === state),
-      say: (text: string, seconds: number, style?: 'title' | 'note') => {
+      say: (text: string, seconds: number, style?: SayStyle) => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
       },
@@ -1275,6 +1282,8 @@ export class World {
       ...(this.slides.entities.length ? { photoProjectors: this.slides.state } : {}),
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
       ...(this.capabilities.snapshot ? { capabilityStates: this.capabilities.snapshot } : {}),
+      ...(this.modeLocksChanged ? { lockedModes: [...this.lockedModes].sort() } : {}),
+      ...(this.placing.size ? { placing: Object.fromEntries(this.placing) } : {}),
       ...(this.jacket !== (this.room.settings?.trainee === true) ? { straitjacket: this.jacket } : {}),
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
@@ -1309,6 +1318,12 @@ export class World {
     const world = new World(room, options);
     const parsed = worldSnapshotSchema.safeParse(input);
     return parsed.success && world.load(parsed.data) ? world : undefined;
+  }
+
+  /** Whether a reaction changed the locks of the level's modes (the snapshot then keeps them). */
+  private get modeLocksChanged() {
+    const start = this.room.settings?.robotModes?.locked ?? [];
+    return this.lockedModes.size !== start.length || start.some(mode => !this.lockedModes.has(mode));
   }
 
   /** A lever or crank output saved as an angle (snapshot version 1): its step now (1 to N). */
@@ -1366,6 +1381,12 @@ export class World {
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.capsules && !this.capsules.count) return false;
     if (!this.capsules.restore(state.capsules)) return false;
+    // Before the modes are read: the locks as they were (absent: as the level starts).
+    if (state.lockedModes) this.lockedModes = new Set(state.lockedModes);
+    this.robotModes = openRobotModes(this.room.settings?.robotModes, this.lockedModes);
+    if (state.placing && !Object.keys(state.placing).every(of('push-block'))) return false;
+    this.placing.clear();
+    for (const [id, marker] of Object.entries(state.placing ?? {})) this.placing.set(id, marker);
     if (state.capsuleMode && !this.robotModes.includes(state.capsuleMode)) return false;
     this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
@@ -1575,6 +1596,36 @@ export class World {
     if (!this.capabilities.apply(op, id)) return;
     this.changes++;
     this.enforceCapabilities();
+  }
+
+  /** A mode of the level locked or unlocked by a reaction (ADR 0255); locked while in use, R-01 folds up. */
+  private lockMode(mode: RobotModeId, on: boolean) {
+    if (mode === 'compact' || this.lockedModes.has(mode) === on || !allowedRobotModes(this.room.settings?.robotModes).includes(mode)) return;
+    if (on) this.lockedModes.add(mode);
+    else this.lockedModes.delete(mode);
+    this.robotModes = openRobotModes(this.room.settings?.robotModes, this.lockedModes);
+    if (on && this.capsuleMode === mode) this.capsuleMode = undefined;
+    if (on && this.body.mode === mode) this.switchMode('compact');
+    this.changes++;
+  }
+
+  /** The push-blocks waiting for their place take it as soon as it is free (ADR 0255). */
+  private placeBlocks() {
+    let placed = false;
+    for (const [id, marker] of this.placing) {
+      const block = this.entities.get(id);
+      const at = marker ? this.entities.get(marker) : undefined;
+      if (!block || (marker && !at)) { this.placing.delete(id); continue; }
+      const foot = at && this.position(at);
+      const to: Position | undefined = at && foot && [foot[0], foot[1] - at.size[1] / 2 + block.size[1] / 2, foot[2]];
+      if (!this.blocks.place(block, to, this.locate, this.clearOfRobot)) continue;
+      this.placing.delete(id);
+      if (this.pushing?.block === block) this.pushing = undefined;
+      placed = true;
+    }
+    if (!placed) return;
+    this.commitOutputs(this.blocks.signals(), true);
+    this.changes++;
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
@@ -2604,7 +2655,8 @@ export class World {
     Object.assign(this.room, { battery, settings, robotScale });
     this.resize(robotScale);
     this.jacket = settings?.trainee === true;
-    this.robotModes = allowedRobotModes(settings?.robotModes);
+    this.lockedModes = new Set(settings?.robotModes?.locked);
+    this.robotModes = openRobotModes(settings?.robotModes);
     this.body = new RobotBody(battery, this.size.scale);
     this.body.mode = startRobotMode(settings?.robotModes);
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
@@ -3880,6 +3932,7 @@ export class World {
     if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
+    if (this.placing.size) this.placeBlocks();
     // Awake blocks (ADR 0132): gliding, falling, sliding down a ramp. None awake: nothing runs.
     if (this.blocks.activeCount && this.blocks.advance(seconds, this.locate, this.clearOfRobot)) {
       this.commitOutputs(this.blocks.signals(), true);

@@ -9,7 +9,7 @@ import {
 import { motionDuration } from '../../content/reaction-clips';
 import { framingWords, motionSummary, robotMoodWords } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
-import type { Step } from '../../content/reactions';
+import type { SayStyle, Step } from '../../content/reactions';
 import type { IconName } from '../icons';
 import { button, el, numberField, select, textField } from './reaction-dom';
 import { ziaFields } from './zia-step-fields';
@@ -354,9 +354,9 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
     case 'robot': return robotFields(context, step);
     case 'zia': case 'zia-network': return ziaFields(context, step);
     case 'say': {
-      inline.push(select(`${key}.style`, [['', 'en sous-titre'], ['title', 'en titre au centre'], ['note', 'en note']], step.style ?? '', value => {
+      inline.push(select(`${key}.style`, [['', 'en sous-titre'], ['title', 'en titre au centre'], ['note', 'en note'], ['party', 'en fête : titre et confettis']], step.style ?? '', value => {
         const rest = omit(step, 'style');
-        put(value ? { ...rest, style: value as 'title' | 'note' } : rest);
+        put(value ? { ...rest, style: value as SayStyle } : rest);
       }, 'Style du texte'));
       return { inline, below };
     }

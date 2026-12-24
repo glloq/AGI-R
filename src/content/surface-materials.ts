@@ -86,9 +86,10 @@ export const markingSymbols = ['arrow', 'circle', 'cross', 'triangle', 'square',
   'exit', 'wc', 'info', 'warning', 'no-entry', 'forbidden', 'first-aid', 'fire', 'arrow-up', 'stairs', 'elevator', 'bell'] as const;
 
 /** Procedural pictures for posters, paintings, photos and plans (no download). */
-export const artworkIds = ['landscape', 'abstract', 'portrait', 'city', 'blueprint', 'chart', 'map', 'safety-poster', 'robot-poster', 'team-photo', 'machine-photo', 'diagram'] as const;
+export const artworkIds = ['landscape', 'abstract', 'portrait', 'city', 'blueprint', 'chart', 'map', 'safety-poster', 'robot-poster', 'team-photo', 'machine-photo', 'diagram', 'floppy'] as const;
 export const artworkNames: Record<(typeof artworkIds)[number], string> = {
   landscape: 'Paysage', abstract: 'Abstrait', portrait: 'Portrait', city: 'Ville la nuit', blueprint: 'Plan technique', chart: 'Graphique',
   map: 'Carte', 'safety-poster': 'Affiche de sécurité', 'robot-poster': 'Affiche R-01', 'team-photo': 'Photo d’équipe', 'machine-photo': 'Photo de machine', diagram: 'Schéma',
+  floppy: 'Disquette soldée',
 };
 export const frameStyles = ['none', 'thin', 'wood', 'metal', 'paper'] as const;
