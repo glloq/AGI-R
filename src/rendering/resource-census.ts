@@ -76,6 +76,16 @@ export function sceneCensus(roots: CensusRoots): SceneCensus {
     return { triangles, meshes, geometries: [...geometryKeys], materials: [...materialKeys], textures: [...textureKeys] };
   }
 
+  /** The ground a merged piece of the decor covers; undefined when it is drawn from everywhere. */
+  function place(object: T.Object3D) {
+    const mesh = object as T.Mesh;
+    if (!mesh.isMesh || !mesh.frustumCulled) return undefined;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    if ((mesh as T.InstancedMesh).isInstancedMesh && !(mesh as T.InstancedMesh).boundingSphere) (mesh as T.InstancedMesh).computeBoundingSphere();
+    const sphere = ((mesh as T.InstancedMesh).boundingSphere ?? mesh.geometry.boundingSphere)!.clone().applyMatrix4(mesh.matrixWorld);
+    return { x: sphere.center.x, z: sphere.center.z, radius: sphere.radius };
+  }
+
   const entities = new Map<string, EntityCensus>();
   for (const { id, object } of roots.entities) {
     const found = count(object);
@@ -87,6 +97,6 @@ export function sceneCensus(roots: CensusRoots): SceneCensus {
       textures: [...new Set([...known.textures, ...found.textures])],
     } : found);
   }
-  const global: GlobalCensus[] = roots.global.map(item => ({ id: item.id, label: item.label, ...(item.zones === undefined ? {} : { zones: item.zones }), ...count(item.object) }));
+  const global: GlobalCensus[] = roots.global.map(item => ({ id: item.id, label: item.label, ...(item.zones === undefined ? {} : { zones: item.zones }), at: place(item.object), ...count(item.object) }));
   return { entities, global, geometries, textures, perEntity: roots.perEntity };
 }

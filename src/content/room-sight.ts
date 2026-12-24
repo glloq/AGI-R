@@ -293,14 +293,11 @@ export class RoomSight {
   }
 
   /**
-   * What the resource monitor counts together around a room: the rooms next to it that an opening
-   * always shows, and the one behind a door, a door opened at a time (R-01 stands in one doorway).
+   * What the resource monitor counts as one view around a room (docs/180): the room and those an
+   * opening always shows. What a door hides is not drawn: it is counted from its own side.
    */
-  scenarios(room: number): number[][] {
-    const next = (links: readonly Link[]) => links.map(({ a, b }) => (a === room ? b : a));
-    const around = this.links.filter(({ a, b }) => a === room || b === room);
-    const always = [...new Set([room, ...next(around.filter(({ leaves }) => !leaves))])];
-    const behind = [...new Set(next(around.filter(({ leaves }) => leaves)))].filter(other => !always.includes(other));
-    return behind.length ? behind.map(other => [...always, other]) : [always];
+  view(room: number): number[] {
+    const open = this.links.filter(({ a, b, leaves }) => !leaves && (a === room || b === room));
+    return [...new Set([room, ...open.map(({ a, b }) => (a === room ? b : a))])];
   }
 }

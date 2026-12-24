@@ -1,5 +1,6 @@
 import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories } from '../../content/resources/budgets';
 import { formatPercent, formatValue, stateLabels, usageState, utilisation, type ElementFamily, type Metric, type Provenance, type UsageState } from '../../content/resources/metrics';
+import { limitLines } from '../../content/resources/verdict';
 import type { ResourceReport, ScopeReport } from '../../content/resources/analysis';
 import { el } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -64,6 +65,22 @@ export function categoryGauges(scope: ScopeReport, report: ResourceReport) {
     node.dataset.category = category;
     return node;
   });
+}
+
+/** The limits of the level (docs/180): a gauge each, with its count and the room where it is highest. */
+export function limitGauges(report: ResourceReport) {
+  const box = el('div', { className: 'resource-limits' }, ...limitLines(report).map(line => {
+    const state = shade(report, line.percent);
+    const node = gauge(line.name, line.percent, state, metricDefinition(line.id).method);
+    delete node.dataset.quiet;
+    node.dataset.limit = line.id;
+    node.querySelector('.resource-gauge-value')!.textContent = `${line.text}${state === 'over' ? ' ▲' : ''}`;
+    if (line.room) node.title = `Au plus haut dans « ${line.room} ».\n${node.title}`;
+    node.append(el('span', { className: 'resource-limit-room' }, line.room ?? ''));
+    return node;
+  }));
+  box.dataset.resourceLimits = '';
+  return box;
 }
 
 export const profileName = (report: ResourceReport) => designProfileLabels[report.profile];
