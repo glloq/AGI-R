@@ -164,3 +164,17 @@ test('la hauteur se lit par tranche, à la taille du robot', () => {
   expect(handGets('tall', 0.44, 0.55, 0.65)).toBe(false);
   expect(handGets('tall', 0.8, 0.5, 0.7, 2)).toBe(true);
 });
+
+test.each(['compact', 'tall'] as const)('en camisole, %s : toutes les commandes répondent à la même distance, sans que R-01 se relève', mode => {
+  const lever = { ...button(0.3), id: 'levier', mechanism: { type: 'lever', axis: 'x', detents: [-0.5, 0.5] } };
+  const base = room([button(0.3), lever], ['compact', 'tall']);
+  const world = new World({ ...base, settings: { ...base.settings, trainee: true } });
+  world.body.mode = mode;
+  world.player[2] = 0.03 + 0.4;
+  expect(world.can('gripper')).toBe(false);
+  for (const id of ['bouton', 'levier']) {
+    expect(world.handFor(world.room.entities.find(entity => entity.id === id)!)?.stand).toBeUndefined();
+    expect(world.interact(id), id).toBe(true);
+  }
+  expect(world.body.mode).toBe(mode);
+});
