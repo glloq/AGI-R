@@ -4,7 +4,7 @@ import type { LevelIssue } from '../content/level-checks';
 import { levelReview, reviewCount, withHold } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import { snapToPalette } from '../content/palette-check';
-import { LASER_GIVEN, withLaser, withSettings } from './robot-settings';
+import { GIVEN, withCapability, withSettings } from './robot-settings';
 import { browserStyles, ports, type Room } from '../content/room';
 import { resizeRoom, roomSize } from '../content/room-edit';
 import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-styles';
@@ -648,9 +648,10 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         give.dataset.levelFix = 'hold';
         item.append(give);
       }
-      if (issue.fix === 'laser') {
-        const give = button('Donner le laser à R-01', () => { if (commit(withLaser(editor.document!))) editor.report(LASER_GIVEN); });
-        give.dataset.levelFix = 'laser';
+      if (issue.fix && issue.fix !== 'palette') {
+        const { fix } = issue;
+        const give = button(GIVEN[fix].label, () => { if (commit(withCapability(editor.document!, fix))) editor.report(GIVEN[fix].done); });
+        give.dataset.levelFix = fix;
         item.append(give);
       }
       if (issue.fix === 'palette') {

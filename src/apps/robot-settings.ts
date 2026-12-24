@@ -1,5 +1,6 @@
 import './robot-settings.css';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, offeredCapabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import type { GivenCapability } from '../content/level-checks';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
 import { allowedRobotModes, ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { CAPSULE_BATTERY, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
@@ -18,9 +19,14 @@ export function withSettings(room: Room, patch: Partial<Settings>): Room {
   return { ...room, settings: Object.keys(settings).length ? settings : undefined };
 }
 
-/** LIENS-36 (docs/140): R-01 with its laser from the start, in one step from « À vérifier ». */
-export const withLaser = (room: Room): Room => withSettings(room, { capabilities: { ...room.settings?.capabilities, laser: 'start' } });
-export const LASER_GIVEN = 'R-01 a le tir laser dès le départ (réglages du robot). En jeu : X maintenu pour viser, lâché pour tirer.';
+/** LIENS-36 (docs/140), OPTIM-8 (docs/153): what « À vérifier » gives R-01 from the start, in one step. */
+export const GIVEN: Readonly<Record<GivenCapability, { readonly label: string; readonly done: string }>> = {
+  laser: { label: 'Donner le laser à R-01', done: 'R-01 a le tir laser dès le départ (réglages du robot). En jeu : X maintenu pour viser, lâché pour tirer.' },
+  camera: { label: 'Donner l’appareil photo à R-01', done: 'R-01 a l’appareil photo dès le départ (réglages du robot). En jeu : A pour la vue du robot, puis E.' },
+  projector: { label: 'Donner le projecteur à R-01', done: 'R-01 a le projecteur dès le départ (réglages du robot). En jeu : P.' },
+};
+export const withCapability = (room: Room, id: GivenCapability): Room => withSettings(room, { capabilities: { ...room.settings?.capabilities, [id]: 'start' } });
+export const withLaser = (room: Room): Room => withCapability(room, 'laser');
 
 /** What the robot's settings need from the Lab: the document, its commit, the selection, the view's tools. */
 export interface RobotSettingsHost {

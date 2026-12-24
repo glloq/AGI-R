@@ -155,6 +155,17 @@ Le prix : plus de fichiers (Usine 79 → 165). Sur un réseau simulé à 4 Mbit/
 
 ### Ce qui reste
 
-- **Appareil photo et projecteur de R-01 : 15 ko dans tout niveau qui n'en dit rien**, puisqu'il les a alors. Les régler sur « Désactivée » les retire. Changer la valeur par défaut changerait le jeu : au choix de greg.
+- **Appareil photo et projecteur de R-01 : 15 ko dans tout niveau qui n'en dit rien**, puisqu'il les a alors. Réglé pour les nouveaux niveaux par OPTIM-8, ci-dessous.
 - `world.ts` et `view.ts` : le code propre à chaque mécanisme y est mêlé au reste (environ 40 ko non exécutés dans une pièce vide). Le séparer est un gros chantier.
 - Three.js : environ 65 ko non exécutés, mais liés entre eux.
+
+## OPTIM-8 : un nouveau niveau part sans photo ni projecteur (2026-12-24)
+
+Un niveau créé dans le Lab (« Pièce vide », « Nouvelle scène », modèle de salle, plan d’étage) écrit `camera: 'off'` et `projector: 'off'` dans ses capacités (`content/new-level.ts`). La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, à l’octet près.
+
+Pour les rendre à R-01 :
+
+- **« À vérifier »** le propose dès qu’un objet les attend (indice photo, lecteur photo, matrice de cellules, capteur réglé sur le projecteur) : « Donner l’appareil photo à R-01 », « Donner le projecteur à R-01 », en un clic, comme le laser ;
+- l’inspecteur de R-01, « Capacités », dont le titre compte les capacités réglées.
+
+Une disquette ou une réaction qui donne une capacité désactivée ne fait rien : c’est maintenant signalé aussi.
