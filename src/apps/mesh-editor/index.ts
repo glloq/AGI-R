@@ -27,7 +27,7 @@ import { ask } from './ask';
 import { assetKind, assetKinds, kindIcon } from './kind';
 import { applyPiece, pieceAsset, type PieceLink } from './piece-tab';
 import { assetCost } from './cost';
-import { pictureCost } from './pictures';
+import { pictureCost, sourceSize } from './pictures';
 import { levelObjects, mountWelcome } from './welcome';
 import { copyAsset } from '../../content/mesh-asset-edit';
 import { prefabEntities } from '../../content/assembly-motion';
@@ -157,8 +157,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   });
   let leased: ReturnType<typeof startSession> | undefined;
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
-  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere() });
+  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere(), stage: view });
   view.append(topBar.element);
+  // Unfoldings keep the proportions of the zone's image, once it is known.
+  model.imageRatio = material => {
+    const picture = model.asset.materials[material]?.picture;
+    const size = picture?.kind === 'image' ? sourceSize(picture.texture) : undefined;
+    return size ? size[0] / size[1] : 1;
+  };
   // The settings of a shape just added, over the view (docs/128).
   const shapeWindow = mountShapeWindow(view, model);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save(), particles: jets => viewport.particles(jets) });
@@ -654,7 +660,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl || event.altKey) handled = false;
     // Maj + D: a copy in place that follows the pointer, as in Blender (docs/106 § MESHS-5).
     else if (key === 'd' && event.shiftKey) duplicateHere();
-    else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else if (model.mode === 'game') model.removeColliders(); else model.deleteElements(); }
+    else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else if (model.mode === 'game') model.removeColliders(); else if (model.uvOpen) model.report('« UV (option) » ne retire rien de la forme : fermez-la, ou passez en Modélisation.'); else model.deleteElements(); }
     else if (key === 'escape') { if (viewport.tools.tool === 'circle') viewport.tools.setTool('select'); else if (!viewport.cancel()) model.select([]); }
     else if (key === 'enter' && viewport.finish()) { /* the knife's line cut */ }
     else if (key === '/') topBar.press('isolate');
@@ -681,7 +687,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'p' && model.mode === 'model') separateToTab();
     else if (key === 'j' && model.mode === 'model') model.connectVertices();
     // Tab: Point → Arête → Face (edges only in Modélisation).
-    else if (key === 'tab') model.setElement(model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
+    else if (key === 'tab') model.setElement(model.uvOpen ? (model.element === 'edge' ? 'face' : 'edge') : model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
     else if (/^[1-6]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
     else if (key.startsWith('arrow') && model.mode === 'assemble') {
       const step = event.shiftKey ? 0.1 : 0.01;

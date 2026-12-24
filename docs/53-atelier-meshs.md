@@ -178,7 +178,7 @@ En Modélisation et en Peinture, **Cacher** (Maj + H) retire de la vue les faces
 | --- | --- |
 | Assemblage | Dupliquer, Grouper / Dégrouper, Au sol, Supprimer |
 | Modélisation | Point / Arête / Face (Tab), Sélection au cercle, Couteau, Coupe en boucle |
-| Apparence | Point / Face / Élément, Sélection au cercle, Pinceau, Remplir, Pipette |
+| Apparence | Point / Face / Élément, Sélection au cercle, Pinceau, Remplir, Pipette ; « UV (option) » ouverte : Arête / Face |
 | Optimisation | Point / Face, Protéger, Libérer, Nettoyer |
 | Mouvement | Tourne, Glisse, Pivot, Repos |
 | Collisions | Boîte autour de la sélection, Boîtes seules, Supprimer la boîte |
@@ -194,7 +194,7 @@ La suite est la même partout, dans cet ordre : **vue orthographique** (l'icône
 | Assemblage (1) | Union, Différence, Intersection et « Garder l'outil » avec deux meshes choisis (§ 7.3 septies) ; Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
 | Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L), Inverser la sélection (Ctrl + I), Agrandir / Réduire d'un rang ; Couteau (K, palette de la vue) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R) et sa Position (%), Biseau (largeur, segments, Ctrl + B), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J), Biseau des coins (largeur, Ctrl + B) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Retourner (les normales), Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
 | Apparence (3) | Pinceau (B : clic ou trait = une étape), Remplir (K : faces de même couleur reliées), Pipette (I : puis retour à l'outil d'avant) ; Point / Face / Élément ; pastilles du niveau, signaux réservés, palette industrielle ; « Palette du niveau » seulement ; couleur libre ; Peindre la sélection (P), Même couleur, Tout ; matériaux dans l'inspecteur |
-| Apparence › UV (option) | Volet replié dans « Outils » : projections boîte, plane X/Y/Z, cylindrique (densité), Retirer. L'ouvrir montre le damier, le fermer rend l'affichage Jeu. Textures : non disponibles (lot M08) |
+| Apparence › UV (option) | Volet replié dans « Outils » (docs/181) : Déplier, Couper et Recoller les arêtes choisies (coutures en rouge), fenêtre « Dépliage » ; projections boîte, plane X/Y/Z, cylindrique (densité) ; Retirer. L'ouvrir montre le damier et choisit des arêtes, le fermer rend l'affichage Jeu et le pinceau. |
 | Optimisation (4) | Faces hors palette du niveau et « Ramener à la palette », Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux, Simplifier (part gardée, écart permis, § 7.3 octies) ; diagnostic complet ; faces protégées |
 | Mouvement (5) | Pièces mobiles, pivots, liaisons, clips, Essayer (§ 7.6) |
 | Collisions (6) | Boîtes de collision d'abord (§ 7.7) : ajouter, déplacer et étirer dans la vue, supprimer (Suppr) ; puis rôle en jeu, solide, axe, étiquettes, statut, Enregistrer, Publier |
@@ -755,7 +755,7 @@ Constat annexe : pendant ces mesures, la génération en tâche de fond des vign
 | M04 | Atelier : coque, modes, vue prêtée, caméra, sélection objet/face/sommet, rectangle | implémenté |
 | M05 | Assemblage | implémenté |
 | M06 | Modélisation | partiel |
-| M07 | Peinture, matériaux, UV | partiel (peinture et matériaux implémentés ; UV : projections seulement) |
+| M07 | Peinture, matériaux, UV | implémenté (UV : projections, coutures et dépliage, docs/181) |
 | M08 | Textures | proposé |
 | M09 | Optimisation | partiel |
 | M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel (pièces mobiles, pivots, essai, clips d’animation, publication articulée, Animer, boîtes de collision : implémentés ; ancres : proposées) |
@@ -785,7 +785,7 @@ Détail par fonction :
 | Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
 | Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
 | UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
-| UV : coutures, dépliage, éditeur 2D des UV | proposé | — |
+| UV : coutures, dépliage, fenêtre 2D « Dépliage » (docs/181) | implémenté | unitaire, navigateur |
 | Textures (application, peinture de texture) | proposé (M08) | — |
 | Diagnostic complet ; nettoyage ; appels de dessin mesurés | implémenté | unitaire, navigateur |
 | Décimation (« Simplifier » : part gardée, écart permis ; faces protégées, bords et contours de couleur intacts) | implémenté | unitaire, aléatoire, chasse, navigateur |
@@ -861,7 +861,7 @@ Détail par fonction :
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier) ; le travail non enregistré l'est, par le brouillon de secours (§ 15 bis), sans son historique.
-- Textures, coutures UV, ancres : non implémentés (lots M07, M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
+- Textures des GLB importés et ancres : non implémentées (lots M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
 - Pièces mobiles : arrivées des clés de clips au choix entre trois (douce, régulière, sèche), pas de courbe libre ; une animation retouchée dans Blender n'est pas relue (la source embarquée fait foi) ; le pivot se déplace au gizmo en translation seulement (l'orientation de l'axe d'une pièce est celle de l'élément : la tourner, c'est tourner l'élément en Assemblage).
 - Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé (il sortirait des couleurs du niveau).
 - Booléens : arbre BSP sans arithmétique exacte. Un contact par une arête seule (formes tangentes), ou des faces gauches avec des points presque confondus, donnent un résultat non fermé : il est refusé, et il faut décaler un peu l'outil. Le coût croît avec le carré du nombre de faces d'un solide convexe : 0,5 s pour une union de 2 × 1 920 faces sous Node, non mesuré sur un vieux PC. Pas d'aperçu avant de valider (l'annulation y supplée), et pas de booléen sur une sélection de faces.
@@ -875,7 +875,7 @@ Détail par fonction :
 3. **Assemblage** : placer (glisser au sol, champs numériques), dupliquer (Ctrl+D) ou copier lié (Alt+D), grouper (Ctrl+G), aligner, répéter.
 4. **Modélisation** : cliquer une face (Tab pour les sommets), **E** extruder, **I** inset, glisser une face choisie pour la pousser ; Suppr, Boucher, Souder, Miroir.
 5. **Apparence** : choisir une teinte (palette ou couleur), **P** peindre la sélection ; matériaux dans l'inspecteur (lumineux pour un voyant).
-6. **UV**, seulement si l'objet recevra une texture : Apparence › « UV (option) », projection boîte ou cylindrique, vérifier au damier.
+6. **Image ou texte** sur une zone : elle est dépliée toute seule. Pour l'ajuster : Apparence › « UV (option) » (docs/181).
 7. **Optimisation** : vérifier « Fermé : oui », zéro bord ouvert, le budget de la famille ; **Nettoyer** si besoin ; **protéger** les faces d'indice.
 8. **Mouvement**, pour un objet articulé : choisir l'élément qui bouge › **Tourne** ou **Glisse**, **Pivot** › côté (Gauche pour une charnière) › **Placer**, régler axe et course ; **Essayer** au curseur. **Collisions** : boîtes que le robot heurte, rôle en jeu (décor, objet à saisir, interrupteur, porte, coulisse, levier, manivelle), solide, axe.
 9. **Enregistrer** (Ctrl+S) : une révision dans « Mes créations ». **Publier** : le modèle apparaît dans le catalogue › « Mes modèles ».
