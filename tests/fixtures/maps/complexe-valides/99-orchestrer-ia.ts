@@ -6,7 +6,7 @@
 // Lot ORCH-IA-2 (docs/124 § 2): each AI's affection and phone words in Orchestrer too. Write
 // « merci » twice to Roux on the phone (C, choose « Roux »): her affection reaches 60, she says so;
 // then Bleu speaks according to what she heard herself (« merci » written to her, or not).
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   reactions: [

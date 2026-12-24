@@ -15,8 +15,8 @@ export { COMPLEXE_CODE, complexePlan };
  *
  *  Ground storey (2,8 m)                    Storey 1 (4,5 m), « Étage de ZIA », over the hall
  *     z 0 ┌───────────────┬──────┐            ┌───────────────┐
- *         │cage ▓▓▓  jeux │Rouge │ red         │cage ▓▓▓  ZIA  │ platforms, traps, springboard,
- *         │               ├──────┤             │               │ ZIA's screens and speaker,
+ *         │cage ▓▓▓  jeux │Rouge │ red         │cage ▓▓▓  ZIA  │ ZIA's screen and speaker,
+ *         │               ├──────┤             │               │ Bleu's big screen,
  *         │▣ capsule      │Sombre│ dark        │      terminal ═══ chute duct over the dark room
  *     z 7 └───────────────┴──────┘            └───────────────┘
  *       x 0               9      13
@@ -52,6 +52,8 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
       capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'start' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
+      // COMPLEXE-5 (greg 2026-12-24, docs/178): ZIA speaks by the speakers of the rooms; her questions stay on the phone.
+      voices: { zia: { speaker: true } },
       // VOIX-2 (docs/112): the level's lexicon, shown in « Prononciation du niveau » of the ZIA tab (sounds between bars).
       lexicon: [{ word: 'Hmm', say: '/m m m/' }],
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },

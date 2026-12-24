@@ -83,3 +83,36 @@ test('onglet ZIA : un mot deviné de la phrase d’essai passe dans la prononcia
   await expect(panel).toHaveAttribute('data-voice-played', '1');
   await page.screenshot({ path: test.info().outputPath('voix-lexique.png') });
 });
+
+test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui malgré le réseau, et reste lisible au téléphone', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const room = {
+    ...fixture, title: 'ZIA au haut-parleur',
+    settings: { ...fixture.settings, voices: { zia: { speaker: true } } },
+    entities: [...fixture.entities,
+      { id: 'hp-zia', label: 'Haut-parleur', position: [0.3, 0.9, 0.8], size: [0.3, 0.2, 0.2], color: '#3a3f44', solid: false, mechanism: { type: 'speaker', message: 'Bip.', tones: '', seconds: 2 } }],
+    reactions: [{ id: 'bonjour', label: 'Bonjour', when: [{ on: 'level-starts' }], rerun: 'ignore',
+      do: [{ do: 'zia', text: 'Je parle d’ici.' }, { do: 'wait', seconds: 1 }, { do: 'zia', text: 'Tu réponds ?', choices: [{ label: 'Oui', send: 'oui' }] }] }],
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  await expect(page.locator('[data-zia-bubble]')).toContainText('Je parle d’ici.');
+  const notify = page.locator('[data-zia-notify]');
+  await expect(notify).toContainText('Tu réponds ?', { timeout: 15_000 });
+  await notify.click();
+  await expect(page.locator('[data-zia-phone]')).toContainText('Je parle d’ici.');
+});
+
+test('COMPLEXE-5 : la case « Parle par le haut-parleur proche » suit l’IA choisie et survit à « Voix de base »', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=terminaux');
+  const panel = page.locator('[data-voice-panel]');
+  await panel.locator(':scope > summary').click();
+  const aloud = panel.locator('[data-voice-speaker]');
+  await expect(aloud).toBeChecked();
+  await panel.locator('[data-voice-reset]').click();
+  await expect(aloud).toBeChecked();
+  await page.locator('[data-cast-who="bleu"]').click();
+  await expect(aloud).not.toBeChecked();
+});

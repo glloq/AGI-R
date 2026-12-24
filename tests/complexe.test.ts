@@ -33,7 +33,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     }
     // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4. A new part adds its
     // few objects under this limit; a validated one goes to tests/fixtures/maps/complexe-valides/.
-    expect(room.entities.length).toBeLessThanOrEqual(170);
+    expect(room.entities.length).toBeLessThanOrEqual(155);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.

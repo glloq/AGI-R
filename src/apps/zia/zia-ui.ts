@@ -157,7 +157,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const phoneMood = el('span', 'zia-phone-mood');
   phoneTitles.append(el('strong', 'zia-phone-name', 'ZIA'), phoneMood);
   const phoneBars = el('span', 'zia-phone-bars');
-  const phoneClose = button('zia-phone-close', 'Ranger le téléphone (T)', '✕');
+  const phoneClose = button('zia-phone-close', 'Ranger le téléphone (C)', '✕');
   phoneHead.append(phoneAvatar, phoneTitles, phoneBars, phoneClose);
   const list = el('ol', 'zia-phone-list');
   list.setAttribute('role', 'log');
@@ -213,6 +213,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let paintArtwork: typeof import('../../rendering/surfaces/artworks').paintArtwork | undefined;
 
   const mood = () => zia.state.mood;
+  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`). */
+  const spokenAloud = (post: ZiaPost) => world.room.settings?.voices?.[post.who ?? 'zia']?.speaker === true;
   /** Lot IA-3: the AI whose message the notification shows. */
   let speaking: AiCastId = 'zia';
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
@@ -270,7 +272,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   }
 
   function renderPhone() {
-    const posts = zia.state.posts.filter(post => post.via === 'network');
+    // COMPLEXE-5 (docs/178): what an AI set to speak by the speakers said stays readable here.
+    const posts = zia.state.posts.filter(post => post.via === 'network' || spokenAloud(post));
     const last = posts.at(-1);
     const to = recipient();
     const key = `${to}|${writable().join(',')}|${zia.moodOf(to)}|${zia.affectionOf(to)}|${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
@@ -414,7 +417,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const at = options.project([item.at[0] + dx * out, item.at[1], item.at[2] + dz * out]);
       const scale = Math.min(1.15, Math.max(0.75, 3 / Math.max(0.5, far)));
       item.node.style.setProperty('--zia-scale', scale.toFixed(2));
-      item.node.hidden = !at;
+      // COMPLEXE-5 (docs/178): the speaker of an AI set to speak by the speakers is out of the picture:
+      // her words stay readable, under the notification's place, without a tip.
+      const pinned = !at && spokenAloud(item.post);
+      item.node.hidden = !at && !pinned;
+      if (pinned) {
+        item.node.dataset.side = 'away';
+        item.node.style.setProperty('--zia-scale', '1');
+        item.node.style.transform = `translate(${Math.round((rect.width - item.node.offsetWidth) / 2)}px, 76px)`;
+      }
       if (!at) continue;
       // Above the speaker, or under it when it is near the top of the view; always inside the view.
       const height = item.node.offsetHeight;
@@ -447,7 +458,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         }
         wifi.innerHTML = bars(now);
         wifi.dataset.level = String(now);
-        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]} — ouvrir le téléphone (T)`;
+        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]} — ouvrir le téléphone (C)`;
         wifi.setAttribute('aria-label', wifi.title);
         phoneShown = '-';
         changed = true;

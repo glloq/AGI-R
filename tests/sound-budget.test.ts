@@ -33,7 +33,7 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   const kept = /Le jeu exporté en garde (\d,\d+) Kio/.exec(measure(room, 'size').detail);
   expect(kept).not.toBeNull();
   expect(Number(kept![1]!.replace(',', '.'))).toBeLessThan(measure(room, 'size').value);
-  expect(measure(room, 'speakers')).toMatchObject({ value: 4, text: '4 / 8', state: 'optimal' });
+  expect(measure(room, 'speakers')).toMatchObject({ value: 6, text: '6 / 8', state: 'watch' });
   // Objects whose sound was replaced: counted, never limited (the red button's click; one more once a door takes a variant).
   expect(measure(room, 'replaced')).toMatchObject({ value: 1, text: '1', percent: null });
   const door = room.entities.find(entity => entity.id === 'plan-door-porte-rouge')!;
@@ -45,7 +45,7 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   expect(budget.limiting?.id).toBe('continuous');
   expect(budget.percent).toBe(125);
   expect(budget.state).toBe('over');
-  expect(budget.lines.filter(line => line.advice).map(line => line.id)).toEqual(['continuous', 'music']);
+  expect(budget.lines.filter(line => line.advice).map(line => line.id)).toEqual(['continuous', 'speakers', 'music']);
 });
 
 test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de sa limite et nomme les sources', () => {
@@ -63,12 +63,12 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
   expect(budget.state).toBe('over');
   // Five held sounds of two layers each and their background noise (one voice, A1), plus the richest triggered one.
   expect(measure(loaded, 'voices').value).toBe(measure(room, 'voices').value + 4 * (CUE_ASSETS.chime.length + 1));
-  expect(measure(loaded, 'speakers')).toMatchObject({ value: 8, state: 'near' });
+  expect(measure(loaded, 'speakers')).toMatchObject({ value: 10, state: 'over' });
 
   // « PC ancien » : the same level weighs more against smaller limits; « libre » limits nothing.
   const old = roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'ultra-low' } } });
   expect(measure(old, 'continuous')).toMatchObject({ text: '5 / 2', percent: 250 });
-  expect(measure(old, 'speakers')).toMatchObject({ text: '4 / 4', state: 'near' });
+  expect(measure(old, 'speakers')).toMatchObject({ text: '6 / 4', state: 'over' });
   expect(measure(old, 'speakers').advice).toBeTruthy();
   const free = soundBudget(roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'free' } } }));
   expect(free.state).toBe('free');

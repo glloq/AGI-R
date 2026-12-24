@@ -43,7 +43,7 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
   });
 
   it('Complexe : les nœuds disent quelles IA parlent (ORCH-5)', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const graph = logicGraph(room);
     const voices = new Set(graph.nodes.flatMap(node => nodeVoices(room, node)));
     expect([...voices]).toEqual(expect.arrayContaining(['zia', 'gris', 'roux']));
@@ -58,7 +58,7 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
   });
 
   it('Complexe : « Quand… » a ses instants sans objet, dont le début du niveau et l’humeur d’une IA (ORCH-11)', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const graph = logicGraph(room);
     const start = graph.nodes.find(node => node.id === 'event:level-starts');
     expect(start?.label).toBe('Début du niveau');

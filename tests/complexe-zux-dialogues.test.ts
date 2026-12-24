@@ -1,11 +1,11 @@
 // Complexe, lots ZUX (docs/126): each AI has a dialogue; Bleu's question leads to Gris or Rouge.
 import { expect, test } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { roomSchema } from '../src/content/room-migrations';
 import { aiCastIds } from '../src/content/ai-cast';
 
 test('Complexe ZUX : chaque IA a au moins un dialogue, et chacun est lancé par Orchestrer', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   expect(roomSchema.safeParse(room).success).toBe(true);
   expect(room.entities.length).toBeLessThan(250);
   for (const who of aiCastIds) expect((room.dialogues ?? []).some(item => (item.who ?? 'zia') === who), who).toBe(true);
@@ -16,7 +16,7 @@ test('Complexe ZUX : chaque IA a au moins un dialogue, et chacun est lancé par 
 
 test('Complexe ZUX : Rouge se fâche, Bleu pose sa question, « Oui » passe la main à Gris', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   settle(world, 20);
   world.zia.setMood('roux', 'sulky', undefined);

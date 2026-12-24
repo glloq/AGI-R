@@ -12,6 +12,10 @@ Rien n'est retiré du Lab ni du jeu : ces objets se posent toujours depuis les O
 
 À reprendre un jour, selon greg : l'interface des bornes d'arcade et l'animation du retrait de la camisole.
 
+Troisième passe (COMPLEXE-5, greg, 2026-12-24 dans la nuit : « retirer plateforme au premiers et garder que 2 zia (vert et bleu) vert passe par un haut parleur ») : toutes les plateformes de l'étage de ZIA (trois blocs de saut, plateforme mobile, dalles piégées avec leur trou, tremplin, AGV) et trois IA sur cinq (Rouge, Gris, Roux : écrans, répliques, dialogues, mots-clés). Restent ZIA et Bleu.
+
+ZIA parle par le haut-parleur proche de R-01 : un à l'accueil, un en salle rouge, celui de l'étage ; aucun dans la pièce sombre, où ses messages attendent. C'est un réglage du niveau, `settings.voices.zia.speaker`, une case « Parle par le haut-parleur proche » dans « Voix de ZIA » (onglet ZIA), utilisable pour chaque IA de tout niveau. Ses mots simples sortent du haut-parleur le plus proche (8 m, même pièce) malgré le réseau ; les questions, les images et les réponses au joueur restent au téléphone. Haut-parleur hors de la vue : la bulle se range en haut de l'écran. Le téléphone garde aussi ce qu'elle a dit.
+
 ## Ce qui reste malgré un oui
 
 - La capsule : c'est le départ du niveau et la recharge de la batterie.
@@ -23,16 +27,15 @@ Rien n'est retiré du Lab ni du jeu : ces objets se posent toujours depuis les O
 ## Ce qui bouge
 
 - Les trois marches humaines (RIG-18) descendent de l'étage de ZIA à l'accueil, contre le mur sud : quelques secondes après la sortie de la capsule au lieu d'un détour par la cage du tank.
-- L'AGV prend leur place à l'étage, avec un trajet plus court (1,6 m).
 - Le panneau de l'accueil liste ce qui est à essayer au rez-de-chaussée.
 
 ## Mesures (Lab, moniteur « PC modeste »)
 
-| | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 |
-| --- | --- | --- | --- |
-| Objets | 241 | 174 | 153 |
-| Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) |
-| Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré |
+| | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 |
+| --- | --- | --- | --- | --- |
+| Objets | 241 | 174 | 153 | 140 |
+| Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 |
+| Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré |
 
 Images par seconde sur le PC de greg : non mesurées. La ligne « Niveau exporté » compare la carte allégée à `complexe-valides` (242 objets).
 

@@ -1,18 +1,15 @@
-// Complexe, ZIA's storey (over the hall): her screens and speakers, the exit terminal, jumps, a moving platform, traps, a springboard.
+// Complexe, ZIA's storey (over the hall): her screen, Bleu's and her speaker, the exit
+// terminal. Its platforms and the screens of the three other AIs, taken out by greg (docs/178), are in
+// tests/fixtures/maps/complexe-valides/ (41-plateformes-etage, 94-distribution).
 import { board, piece } from '../../../demos/demo-kit';
-import { COMPLEXE_CODE, HEIGHT, UP, UPSTAIRS_HEIGHT, on, platform, up, type ComplexePart } from '../commun';
-import type { Entity } from '../../../room';
+import { COMPLEXE_CODE, HEIGHT, UP, UPSTAIRS_HEIGHT, on, up, type ComplexePart } from '../commun';
 
 export default {
   entities: ({ structure, add }) => {
-    // Storey 1, ZIA's room: her face on three screens in her three tints (Z-2), her speaker.
+    // Storey 1, ZIA's room: her face on her desk (her digital eyes, IA-4), Bleu's on the big screen, her speaker.
     add(up(piece(structure, 'kit:desk', 'zia-bureau', 'Bureau', [6, 0.5])));
-    add(up(piece(structure, 'zia:monitor', 'zia-ecran-vert', 'Écran de ZIA (vert)', [6, 0.5]), 0.75));
-    add(up(piece(structure, 'zia:video-conference-screen', 'zia-ecran-bleu', 'Grand écran de ZIA (bleu)', [8, 0.15], { zia: { tint: 'blue', gaze: true, react: true } }), 0.9));
-    // Lot EC-1: the amber screen plays a short video (three images in turn, 2 s each) until ZIA comes on it.
-    add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran sur pied (petite vidéo)', [8.6, 2.2], {
-      zia: { tint: 'amber', gaze: true, react: true }, screen: { show: 'slides', images: ['blueprint', 'machine-photo', 'robot-poster'], seconds: 2 },
-    }, 3)));
+    add(up(piece(structure, 'zia:monitor', 'zia-ecran-vert', 'Écran de ZIA (vert)', [6, 0.5], { zia: { tint: 'green', gaze: true, react: true, eyes: 'digital' } }), 0.75));
+    add(up(piece(structure, 'zia:video-conference-screen', 'zia-ecran-bleu', 'Grand écran de Bleu', [8, 0.15], { zia: { tint: 'blue', gaze: true, react: true, who: 'bleu' } }), 0.9));
     // E on her speaker: she speaks, and the network is cut for a while (Z-3, Z-4).
     add(up(piece(structure, 'speaker', 'zia-haut-parleur', 'Haut-parleur de ZIA', [4.6, 0.18], {
       position: [4.6, 0.8, 0.18], soundReach: 9,
@@ -31,29 +28,7 @@ export default {
       mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La pièce sombre : allumez la lampe et regardez le sol.' },
     }, 3)));
     add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
-    // Jumps (P-1, P-0): a step (small hop), a crate (charged jump), a landing (at the limit).
-    for (const [id, label, x, h, style, edge] of [['saut-marche', 'Marche (12 cm)', 4.4, 0.12, 0, 0], ['saut-caisse', 'Caisse (30 cm)', 5.3, 0.3, 3, 0], ['saut-palier', 'Palier (48 cm)', 6.3, 0.48, 4, 2]] as const) {
-      // PF-1 (docs/92): the landing on steel legs, blue; R-01 (38 cm) drives under its deck (42 cm).
-      add(platform(id, label, [x, 2.9], { w: 0.6, d: 0.6, h, style, edge, ...(id === 'saut-palier' ? { mount: 2, tint: 2 } : {}) }));
-    }
-    // A moving platform (P-2, P-2b): R-01 drives on, it leaves to the east, then rises 30 cm northwards.
-    add(platform('zia-plateforme-mobile', 'Plateforme mobile', [0.9, 3], { w: 0.8, d: 0.8, h: 0.07, style: 4, edge: 2 },
-      { route: { points: [[2.6, 0, 0], [2.6, 0.3, -0.6]], mode: 'auto', speed: 0.5, dwell: 2, legs: [{ wait: 1 }, { speed: 0.3 }] } } as Partial<Entity>));
-    // (Its cone, an object carried along, left with lot SORTIE-1: the storey at its « PC modeste »
-    // budget once R-01 wears the trainee's straitjacket; the carrying stays checked on tests/fixtures/maps/complexe-v1.ts.)
-    // Traps (P-3, P-3b): a hole into the dark in the south-west corner, three tiles over it, a
-    // checkpoint north of it, the switch of two of the tiles.
-    add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [1.4, 5.6], { size: [1.4, 0.1, 2.3] })));
-    add(up(piece(structure, 'checkpoint', 'zia-reprise', 'Point de reprise', [1.4, 3.9])));
-    for (const [id, label, z, trap] of [
-      ['zia-piege-effondre', 'Dalle qui s’effondre', 4.8, { kind: 'collapse', after: 1, back: 4 }],
-      ['zia-piege-signal', 'Dalle sur interrupteur', 5.6, { kind: 'signal', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
-      ['zia-piege-apparait', 'Dalle qui apparaît', 6.4, { kind: 'appear', after: 1, back: 4, on: 'zia-interrupteur-piege' }],
-    ] as const) add(platform(id, label, [1.4, z], { w: 0.6, d: 0.6, h: 0.07, style: 1, edge: 2 }, { trap } as Partial<Entity>));
-    add(up(piece(structure, 'switch', 'zia-interrupteur-piege', 'Interrupteur de la dalle', [2.7, 4])));
-    // A springboard (P-4): R-01 driving on is thrown 1 m up.
-    add(platform('zia-tremplin', 'Tremplin', [4.4, 5.6], { w: 0.7, d: 0.7, h: 0.07, style: 4, edge: 2 }, { spring: { height: 1 } } as Partial<Entity>));
-    add(up(board('panneau-zia', 'Étage de ZIA', ['Haut-parleur [E] : coupure réseau.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Au sud-ouest : dalles piégées.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [2.9, 1.3, 6.92], '-z', 1.6)));
+    add(up(board('panneau-zia', 'Étage de ZIA', ['ZIA parle par le haut-parleur.', '[E] dessus : coupure réseau.', 'Questions : au téléphone [C].', 'Grand écran : Bleu.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [2.9, 1.3, 6.92], '-z', 1.6)));
   },
   links: [{ from: 'terminal', to: 'sortie', input: 'in' }],
   reactions: [

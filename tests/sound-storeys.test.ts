@@ -103,7 +103,7 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   const storey = planObjects(room, up);
   const solids = room.entities.filter(entity => entity.solid && entity.structure === undefined);
   expect(ground.length).toBeGreaterThan(10);
-  expect(storey.length).toBeGreaterThan(5);
+  expect(storey.length).toBeGreaterThan(2);
   expect(ground.length + storey.length).toBe(solids.length);
   expect(ground.some(item => item.tall)).toBe(true);
   expect(ground.some(item => !item.tall)).toBe(true);
