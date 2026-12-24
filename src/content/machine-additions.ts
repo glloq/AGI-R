@@ -1,13 +1,15 @@
 import { withoutEntities } from './entity-uses';
+import { dropOf, withoutDrop } from './line-drop';
+import { stopperOf } from './line-stopper';
 import { sensorAt, SENSOR_ENDS, type SensorEnd } from './part-sensors';
 import type { Entity, Room } from './room';
 
 /**
  * What one click added to a machine (lot USINE-3, docs/172): its sensors, its counter, the button of
- * its line, its breakdown and its mat, found again in the room so that one click takes each off. Pure.
+ * its line, its breakdown, its mat and its stopper, found again in the room so that one click takes each off. Pure.
  */
 
-export type Addition = SensorEnd | 'counter' | 'stop' | 'fault' | 'guard';
+export type Addition = SensorEnd | 'stopper' | 'drop' | 'counter' | 'stop' | 'fault' | 'guard';
 
 /** The object of each addition this machine has. */
 export function additionsOf(room: Room, machine: Entity): Partial<Record<Addition, string>> {
@@ -16,6 +18,10 @@ export function additionsOf(room: Room, machine: Entity): Partial<Record<Additio
     const sensor = sensorAt(room, machine, end);
     if (typeof sensor === 'string' && room.entities.some(entity => entity.id === sensor)) found[end] = sensor;
   }
+  const stopper = stopperOf(room, machine.id);
+  if (stopper) found.stopper = stopper;
+  const drop = dropOf(room, machine.id);
+  if (drop) found.drop = drop;
   const byId = new Map(room.entities.map(entity => [entity.id, entity]));
   const counter = room.links.find(link => link.from === found.out && link.input === 'up' && byId.get(link.to)?.model === 'count-display');
   if (counter) found.counter = counter.to;
@@ -32,6 +38,7 @@ export function additionsOf(room: Room, machine: Entity): Partial<Record<Additio
 export function withoutAddition(room: Room, machine: Entity, addition: Addition): Room | string {
   const id = additionsOf(room, machine)[addition];
   if (!id) return room;
+  if (addition === 'drop') return withoutDrop(room, machine.id);
   if ((addition === 'in' || addition === 'out') && room.links.some(link => link.from === id)) return 'Ce capteur commande encore quelque chose (compteur, panne, voyant…) : retirez-le d’abord, ou supprimez le capteur dans la vue.';
   return withoutEntities(room, new Set([id]));
 }

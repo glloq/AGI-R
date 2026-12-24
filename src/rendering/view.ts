@@ -71,7 +71,8 @@ function workOf(entity: Entity, world: World): RigWork | undefined {
   const { id } = entity;
   if (entity.mechanism?.type === 'part-source') return standing(entity) ? { on: world.inputValue(id, 'in') !== false, share: parts.making(id) } : { on: world.active(id) };
   if (entity.mechanism?.type === 'part-arm') return { on: true, hand: parts.armPose(id)?.hand };
-  return { on: world.inputValue(id, 'in') !== false, share: parts.working(id)?.share };
+  // What bars the belt goes up for the piece it lets go.
+  return { on: entity.model === 'part-gate' ? parts.letting(id) : world.inputValue(id, 'in') !== false, share: parts.working(id)?.share };
 }
 /** A hole into the dark (lot P-3) and a checkpoint (lot P-3b) are drawn in play too, on the floor. */
 const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;

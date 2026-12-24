@@ -1,4 +1,5 @@
 import { lineWithout } from './line-removal';
+import { withoutFeeds } from './line-stopper';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
@@ -128,6 +129,9 @@ export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
   for (const entity of room.entities) if (!ids.has(entity.id) && entity.particles?.some(jet => jet.on !== undefined && ids.has(jet.on))) {
     uses.push({ text: `Les particules de ${quoted(entity.label)} sortent tant qu’il est actif : elles s’arrêteraient.`, open: { at: 'object', entity: entity.id } });
   }
+  for (const { id, label, mechanism } of room.entities) if (!ids.has(id) && mechanism?.type === 'part-station' && mechanism.feeds !== undefined && ids.has(mechanism.feeds)) {
+    uses.push({ text: `Le vérin ${quoted(label)} attend son appel : il ne ferait plus qu’espacer les pièces.`, open: { at: 'object', entity: id } });
+  }
   for (const link of room.links) {
     if (ids.has(link.from) === ids.has(link.to)) continue;
     uses.push({ text: ids.has(link.from) ? `Un fil commande ${name(link.to)}.` : `Un fil vient de ${name(link.from)}.`, open: { at: 'rule', to: link.to, input: link.input ?? 'in' } });
@@ -158,7 +162,7 @@ export function withoutEntities(whole: Room, asked: ReadonlySet<string>): Room {
   const { room, ids } = lineWithout(whole, asked);
   const next: Room = {
     ...room,
-    entities: room.entities.filter(entity => !ids.has(entity.id)).map(entity => withoutSource(entity, ids)),
+    entities: room.entities.filter(entity => !ids.has(entity.id)).map(entity => withoutFeeds(withoutSource(entity, ids), ids)),
     links: room.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
   };
   if (room.reactions) next.reactions = room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]);
