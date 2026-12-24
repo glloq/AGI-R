@@ -15,6 +15,7 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 Version joueur : la carte seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre la carte dans un nouvel onglet.
 
 - [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/studio/#/play) — sept salles enchaînées, carnet et sauvegarde locale, dans le Joueur du Lab.
+- [Niveau 01 · Recrutement](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=niveau-1) — le premier vrai niveau : ZIA prend R-01 pour un candidat et lui fait passer trois tests.
 - [Complexe](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) — six salles, cinq éclairages (accueil chaud, couloir et sas aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge clignotant, réserve noire), câbles, tuyaux, lignes au sol, conduit, caisse sur une plaque et code peint dans le noir.
 - [Atelier des cubes](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=cubes) — deux lignes de production courtes à regarder et à copier : percer, marquer, trier, emballer, souder, peser, monter à l’étage.
 - [Noir](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=noir) — un sous-sol sans aucune lampe : la lampe du robot, la lueur des commandes et un câble lumineux guident jusqu’à la sortie.

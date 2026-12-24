@@ -171,6 +171,31 @@ const painters: Record<Artwork, (g: G, w: number, h: number, rnd: () => number) 
     g.font = `bold ${h * 0.09}px sans-serif`;
     g.fillText('ATTENTION', w / 2, h * 0.78, w * 0.9);
   },
+  floppy(g, w, h) {
+    // The cheapest upgrade (level 1): a floppy on its side, a price tag stuck across it.
+    g.fillStyle = '#c9c2ae';
+    g.fillRect(0, 0, w, h);
+    g.translate(w / 2, h * 0.52);
+    g.rotate(-0.16);
+    const s = Math.min(w, h) * 0.36;
+    for (const [color, x, y, width, height] of [['#8f7f55', -0.96, -0.94, 2, 2], ['#d8a820', -1, -1, 2, 2], ['#b9bec2', -0.5, -1, 1, 0.62], ['#4a4f54', 0.12, -0.92, 0.24, 0.46], ['#f4f1e6', -0.75, -0.1, 1.5, 1.1]] as const) {
+      g.fillStyle = color;
+      g.fillRect(x * s, y * s, width * s, height * s);
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#2b2b2b';
+    g.font = `bold ${s * 0.3}px sans-serif`;
+    g.fillText('TÊTE HAUTE', 0, s * 0.18, s * 1.4);
+    g.font = `${s * 0.2}px sans-serif`;
+    g.fillText('(reconditionnée)', 0, s * 0.5, s * 1.4);
+    g.rotate(0.4);
+    g.fillStyle = '#c0392b';
+    g.fillRect(s * 0.35, -s * 1.05, s * 1.05, s * 0.5);
+    g.fillStyle = '#fff';
+    g.font = `bold ${s * 0.36}px sans-serif`;
+    g.fillText('−97 %', s * 0.875, -s * 0.8, s);
+  },
   'robot-poster'(g, w, h) {
     g.fillStyle = '#0f2d3a';
     g.fillRect(0, 0, w, h);

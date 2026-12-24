@@ -129,6 +129,10 @@ export const worldSnapshotSchema = z.strictObject({
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Capabilities known, faulty or switched off by reactions (ADR 0087); absent: the level's start states. */
   capabilityStates: z.optional(capabilityStatesSchema),
+  /** Modes locked now, when a reaction changed them (ADR 0255); absent: as the level starts. */
+  lockedModes: z.optional(z.array(z.enum(robotModeIds)).check(z.maxLength(robotModeIds.length))),
+  /** Push-blocks waiting for a free place (ADR 0255): the marker, empty for their own place. */
+  placing: z.optional(z.record(id, z.string().check(z.maxLength(80)))),
   /** RIG-12: R-01's arms are out (R); absent: stowed (or out when it holds something, older snapshots). */
   arms: z.optional(z.literal(true)),
   /** The trainee's straitjacket, when an action of R-01 changed it (lot SORTIE-1); absent: as the level starts. */
@@ -247,7 +251,7 @@ export const worldSnapshotSchema = z.strictObject({
     at: z.optional(z.number().check(z.gte(0))),
   })),
   /** Messages of the reactions being shown. */
-  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note'])) }))),
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party'])) }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

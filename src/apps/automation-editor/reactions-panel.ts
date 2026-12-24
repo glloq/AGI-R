@@ -44,6 +44,7 @@ import { levelLogic } from '../../content/level-logic';
 import { retargetChoices, retargetReaction } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
+import { allowedRobotModes, robotModeLabels, robotModeOpLabels, robotModeOps } from '../../content/robot-modes';
 
 /**
  * The reactions of the room in the atelier « Orchestrer » (docs/45 § 9, § 11): on the left what
@@ -158,7 +159,8 @@ const pickGroups: readonly { readonly id: string; readonly label: string; readon
     { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
   ] },
   ...motionPickGroups.map(group => ({ ...group, id: group.label === 'Mouvement' ? 'motion' : 'robot', icon: (group.label === 'Mouvement' ? 'move' : 'camera') as IconName,
-    picks: group.label === 'Mouvement' ? group.picks : [...group.picks, { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot' as IconName, family: 'robot' as StepFamily }] })),
+    picks: group.label === 'Mouvement' ? group.picks : [...group.picks, { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot' as IconName, family: 'robot' as StepFamily },
+      { id: 'robot-mode', label: 'Mode du robot', hint: 'débloquer ou verrouiller le tank debout, l’humanoïde', icon: 'robot' as IconName, family: 'robot' as StepFamily }] })),
   { id: 'memory', label: 'Mémoires et messages', icon: 'memory', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
     { id: 'calc', label: 'Calculer', hint: 'un compteur = deux valeurs, ou un tirage au hasard', icon: 'memory', family: 'memory' },
@@ -856,6 +858,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('clip' in step) return `c:${step.clip}`;
     if (step.do === 'terminal') return `t:${step.terminal}`;
     if (step.do === 'capability') return `k:${step.capability}`;
+    if (step.do === 'robot-mode') return `r:${step.mode}`;
     return step.do;
   }
   function stepVerbs(subject: string): [string, string, () => Step][] {
@@ -873,6 +876,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const capability = capabilityCatalog.find(item => item.id === id)?.id;
       return capability ? capabilityOps.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
     }
+    if (kind === 'r') return lockableModes().filter(mode => mode === id).flatMap(mode => robotModeOps.map(op => [op, robotModeOpLabels[op], () => ({ do: 'robot-mode', mode, op })] as [string, string, () => Step]));
     if (kind === 'm') {
       const memory = memories().find(item => item.id === id);
       if (!memory) return [];
@@ -883,6 +887,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     return [];
   }
+  /** The modes a reaction can lock or unlock (ADR 0255): those the level allows, but the compact tank. */
+  const lockableModes = () => allowedRobotModes(room?.settings?.robotModes).filter(mode => mode !== 'compact');
   /** An order to a terminal with what it needs filled in: the first command, hint, dialogue or variable it names. */
   function terminalStep(terminal: string, op: TerminalOp): Step {
     const program = terminals().find(item => item.id === terminal);
@@ -895,7 +901,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in step) return actionKey(step);
     if (step.do === 'set-memory') return typeof step.value === 'boolean' ? (step.value ? 'on' : 'off') : 'set-memory';
     if (step.do === 'add-memory') return step.value < 0 ? 'remove' : 'add';
-    if (step.do === 'capability') return step.op;
+    if (step.do === 'capability' || step.do === 'robot-mode') return step.op;
     return step.do;
   }
   /** What a new subject of an action starts as (a value of the first list, or an entry of « + action »). */
@@ -920,6 +926,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'scores': return { do: 'scores' };
       case 'lose': return { do: 'lose', text: 'Temps écoulé' };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
+      case 'robot-mode': { const modes = lockableModes(); const mode = room?.settings?.robotModes?.locked?.[0] ?? modes[0]; return mode ? { do: 'robot-mode', mode, op: 'unlock' } : undefined; }
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
       case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
       case 'repeat': return { do: 'repeat', times: 2, steps: [{ do: 'wait', seconds: 1 }] };
@@ -938,6 +945,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (id === 'call' && reactions().length < 2) return 'aucune autre réaction dans la salle';
     if (id === 'calc' && !memories().some(item => item.kind === 'counter')) return 'créez d’abord une mémoire « compteur »';
     if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
+    if (id === 'robot-mode' && !lockableModes().length) return 'seul le tank compact est autorisé ici (Robot, « Modes »)';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
     if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
@@ -1090,6 +1098,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const special: Readonly<Record<string, Partial<PickItem>>> = {
       sound: { short: 'Son', options: () => animationCues.map(cue => option(undefined, cueLabels[cue], cue, { do: 'sound', cue })) },
       robot: { short: 'Robot R-01', options: () => robotVerbs.filter(verb => (verb !== 'gesture' || room!.animations?.gestures?.length) && (verb !== 'interact' || room!.entities.length)).map(verb => option(undefined, robotActionLabels[verb], verb, { do: 'robot', action: robotDefault(verb, room!) })) },
+      'robot-mode': { short: 'Mode', options: () => lockableModes().flatMap(mode => robotModeOps.map(op => option(undefined, `${robotModeOpLabels[op]} · ${robotModeLabels[mode]}`, `${mode}:${op}`, { do: 'robot-mode', mode, op }))) },
       capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: capabilityOps[0]! })),
         searched: () => capabilityCatalog.flatMap(item => capabilityOps.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
     };
@@ -1179,6 +1188,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       ...motionSubjectGroups,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores'], ['lose', 'Faire perdre la partie']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
+      { group: 'Modes du robot', options: lockableModes().map(mode => [`r:${mode}`, robotModeLabels[mode]] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
       { group: 'Les IA', options: [['zia', 'Une IA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['call', 'Lancer une réaction'], ['stop-reaction', 'Arrêter une réaction']] },
@@ -1247,6 +1257,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
       case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
+      case 'place-block':
+        line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity).map(item => [item.id, `au pied de « ${item.label} »`] as const)], step.at ?? '',
+          at => put(at ? { ...step, at } : without(step, 'at') as Step), 'Où'));
+        break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
       case 'terminal': {
         const program = terminals().find(item => item.id === step.terminal);

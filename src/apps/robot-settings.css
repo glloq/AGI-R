@@ -6,7 +6,7 @@
 .robot-start-choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .robot-start-choice input { margin: 0; }
 .robot-start-choice strong { font-size: 13px; }
-.robot-settings-modes { display: grid; grid-template-columns: 1fr max-content max-content; gap: 4px 10px; align-items: center; margin-bottom: 6px; font-size: .9rem; }
+.robot-settings-modes { display: grid; grid-template-columns: 1fr max-content max-content max-content; gap: 4px 10px; align-items: center; margin-bottom: 6px; font-size: .9rem; }
 .robot-settings-mode { display: inline-flex; align-items: center; gap: 6px; }
 /* One line per capability: its icon (state at the start), name, source, « ? » unknown, « ! » faulty. */
 .robot-capabilities { display: grid; gap: 3px; }

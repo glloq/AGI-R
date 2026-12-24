@@ -12,6 +12,7 @@ import { ports, signalKind, type Entity, type Room } from './room';
 import { reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
+import { robotModeLabels, robotModeOpLabels } from './robot-modes';
 import { actionText, quoted, releaseText } from './wiring-reading';
 import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaIntent, type ZiaNetwork, type ZiaReply } from './zia';
 import { type ZiaKeywords } from './zia-keywords';
@@ -124,6 +125,7 @@ export interface Choice<T> { readonly value: string; readonly label: string; mak
 export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>): Choice<Step>[] {
   const choices: Choice<Step>[] = [];
   if (entity.slime) for (const order of slimeOrders) choices.push({ value: `slime:${order}`, label: slimeOrderWords[order], make: () => ({ do: 'slime', entity: entity.id, order }) });
+  if (entity.mechanism?.type === 'push-block') choices.push({ value: 'place-block', label: 'Remettre à sa place', make: () => ({ do: 'place-block', entity: entity.id }) });
   for (const [input, type] of commandableInputs(room, entity)) {
     const port = input === 'in' ? '' : ` (${inputName(input)})`;
     if (type === 'number') {
@@ -322,7 +324,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'note' ? ' en note' : ''}`;
+    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;
@@ -330,6 +332,8 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'choose': return step.by === 'first' ? `Choisir selon ${step.cases.length} cas` : `Choisir ${step.by === 'random' ? 'au hasard' : 'à tour de rôle'} parmi ${step.cases.length} suites`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
     case 'send': return `Envoyer le message ${quoted(step.message)}`;
+    case 'robot-mode': return `${robotModeOpLabels[step.op]} le mode ${quoted(robotModeLabels[step.mode])}`;
+    case 'place-block': return `Remettre ${entityName(room, step.entity)} ${step.at === undefined ? 'à sa place' : `à la place de ${entityName(room, step.at)}`}`;
     case 'capability': return `${capabilityOpLabels[step.op]} la capacité ${quoted(capabilityLabels[step.capability])}`;
     case 'stop-reaction': {
       const target = step.reaction === undefined ? undefined : room.reactions?.find(item => item.id === step.reaction);
@@ -561,10 +565,10 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
 export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': return 'object';
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'place-block': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
-    case 'robot': case 'capability': return 'robot';
+    case 'robot': case 'capability': case 'robot-mode': return 'robot';
     case 'wait': case 'wait-until': return 'time';
     case 'set-memory': case 'add-memory': case 'toggle-memory': case 'calc': return 'memory';
     case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';

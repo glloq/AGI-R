@@ -144,7 +144,7 @@ export async function compileDraft(
     ['campaign.json', new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`)], ...files,
     [AI_README_FILE, new TextEncoder().encode(aiReadme)],
   ]);
-  return { zip: writeZip(archive), manifest, report };
+  return { files: archive, rooms: levels.map(level => level.room), zip: writeZip(archive), manifest, report };
 }
 
 /**
@@ -173,5 +173,9 @@ export function draftFromPackage(files: ReadonlyMap<string, Uint8Array>, read: R
   };
 }
 
-/** `draftFromPackage` of a ZIP archive. */
-export const draftFromZip = (bytes: Uint8Array, read: RoomReader) => draftFromPackage(readZip(bytes), read);
+/** `draftFromPackage` of a ZIP archive: the levels alone, or a game ready to host (docs/184), whose levels are under `game/`. */
+export function draftFromZip(bytes: Uint8Array, read: RoomReader) {
+  const files = readZip(bytes);
+  if (files.has('campaign.json') || !files.has('game/campaign.json')) return draftFromPackage(files, read);
+  return draftFromPackage(new Map([...files].flatMap(([name, content]) => (name.startsWith('game/') ? [[name.slice('game/'.length), content] as const] : []))), read);
+}
