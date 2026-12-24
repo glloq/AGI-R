@@ -262,12 +262,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     // Assemblage and Collisions choose whole elements: no face, edge or point lit.
     const nodesOnly = model.mode === 'assemble' || model.mode === 'game';
     const pose = model.preview.size ? posedMatrices(model.asset, model.preview) : undefined;
+    const seams = model.shownSeams();
+    // Diagnostic for tests: the seams drawn (« UV (option) »).
+    if (seams) host.dataset.meshSeams = String(seams.size); else delete host.dataset.meshSeams;
     scene.setPictures(pictures.provider(model.asset, model.resolve));
     scene.sync(model.asset, {
       nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
       faces: new Set(nodesOnly ? [] : selection.faces), vertices: new Set(nodesOnly ? [] : selection.vertices),
       edges: new Set(nodesOnly ? [] : model.edges),
       showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
+      ...(seams ? { seams } : {}),
       showEdges: model.mode === 'model' || (model.mode === 'paint' && model.element !== 'face'),
       // Moving parts (M10): their pivots, circles and segments (lot AR-4) in Assemblage and
       // Mouvement, and the « Essayer » pose.
@@ -372,9 +376,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return node?.id ?? id;
   }
 
+  /** A click chooses edges: in Modélisation, and where seams are cut (« UV (option) »). */
+  const edgesChosen = () => model.element === 'edge' && (model.mode === 'model' || model.uvOpen);
+
   /** In edge mode, the edge a click would choose is lit (preselection); `x` undefined: none. */
   function hoverEdge(x?: number, y?: number) {
-    const on = x !== undefined && y !== undefined && model.mode === 'model' && model.element === 'edge' && tools.tool !== 'view' && !tools.hot;
+    const on = x !== undefined && y !== undefined && edgesChosen() && tools.tool !== 'view' && !tools.hot;
     const found = on ? hit(x, y) : undefined;
     const mesh = found?.edgeNear && found.edge !== undefined ? model.meshOf(found.node) : undefined;
     const key = mesh ? `${found!.node}:${found!.edge}` : '';
@@ -1399,7 +1406,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && !current.middle && tools.tool !== 'view') {
       // Alt + clic: a loop of edges (Ctrl + Alt: a ring); Maj then adds to the choice.
       const ring = event.ctrlKey || event.metaKey;
-      if (event.altKey && model.element === 'edge' && model.mode === 'model') click(event.clientX, event.clientY, event.shiftKey, true, ring);
+      if (event.altKey && edgesChosen()) click(event.clientX, event.clientY, event.shiftKey, true, ring);
       // Mouvement: Alt + clic chooses the element itself, not its joint; « Pivot »: the exact point.
       else click(event.clientX, event.clientY, current.add, event.altKey && (model.mode === 'configure' || tools.tool === 'pivot'));
     }
@@ -1463,6 +1470,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
     projection(orthographic: boolean) { scene.orthographic = orthographic; host.dataset.meshProjection = orthographic ? 'ortho' : 'perspective'; invalidate(); },
     /** Collisions: the boxes alone, to see and choose them. */
+    /** The image a zone shows in the view, once drawn (« Dépliage » draws the pieces over it). */
+    zoneImage(material: number) {
+      const shown = model.asset.materials[material];
+      return shown?.picture ? pictures.provider(model.asset, model.resolve)?.(shown)?.image as HTMLCanvasElement | undefined : undefined;
+    },
     collidersOnly(on: boolean) { scene.setCollidersOnly(on); host.dataset.meshCollidersOnly = String(on); invalidate(true); },
     grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
     /** « Rayons X »: see and choose through the surfaces (a rectangle then takes hidden faces and points too). */

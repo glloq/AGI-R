@@ -476,10 +476,16 @@ export class BetaRobot implements RobotRig {
     patchTones(body);
     patchFeet(body);
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
-    const tread = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
-    patchTones(tread);
-    patchFeet(tread);
-    this.materials = [body, glow, tread];
+    // The belts follow a skeleton, the grousers are instances: one material each. Worn by both,
+    // a material changes program twice an image (lot OPTIM-IMAGE); the two programs exist anyway.
+    const treads = [0, 1].map(() => {
+      const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+      patchTones(material);
+      patchFeet(material);
+      return material;
+    });
+    const [tread, studs] = treads as [MeshStandardMaterial, MeshStandardMaterial];
+    this.materials = [body, glow, tread, studs];
 
     // Merge what does not move yet with the hinge that carries it now (arms, fingers on the hull;
     // each foot on its track). One part for each thigh (on human steps each leg has its own angle,
@@ -677,7 +683,7 @@ export class BetaRobot implements RobotRig {
       this.geometries.add(grouser);
       triangles += (grouser.index ? grouser.index.count : grouser.getAttribute('position').count) / 3 * GROUSERS * 2;
       // One instanced mesh for both tracks, under the robot: each grouser takes its track's pose.
-      const instances = new InstancedMesh(grouser, tread, GROUSERS * 2);
+      const instances = new InstancedMesh(grouser, studs, GROUSERS * 2);
       instances.castShadow = true;
       instances.receiveShadow = true;
       instances.frustumCulled = false;

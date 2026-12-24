@@ -198,26 +198,40 @@ export function unionHull(meshes: readonly Mesh[], placed = false, frames?: read
   return geometry;
 }
 
-/** The outline of one view: a single material shared by every hull. */
+/**
+ * The outline of one view: one material for every hull, and its twin for the hulls that follow a
+ * skeleton. Three.js keeps one program per material: a material worn by a skinned mesh and by a
+ * plain one changes program at each passage from one to the other, twice an image at least (lot
+ * OPTIM-IMAGE). The twin compiles nothing more: the two programs existed already.
+ */
 export class Outlines {
   private readonly pixel = { value: new Vector2() };
   /** Least share of the full width: one drawn pixel. */
   private readonly least = { value: 0.2 };
-  readonly material = new MeshBasicMaterial({ color: OUTLINE_COLOR, side: BackSide });
+  readonly material = this.ink('outline');
+  /** For the hulls of the joined models (R-01, the articulated machines). Shown and hidden with `material`. */
+  readonly joined = this.ink('outline-joined');
   /** Hulls added so far, and the time spent preparing them, smoothed normals included (diagnostics). */
   hulls = 0;
   ms = 0;
 
   constructor() {
-    this.material.name = 'outline';
+    // One switch for both (the view sets `material.visible`, lot of the comic look).
+    const { material } = this;
+    Object.defineProperty(this.joined, 'visible', { get: () => material.visible, set: (on: boolean) => { material.visible = on; } });
+  }
+
+  private ink(name: string) {
+    const material = new MeshBasicMaterial({ color: OUTLINE_COLOR, side: BackSide });
+    material.name = name;
     // The hull is drawn where the stencil differs from its assembly's number (set per draw), and writes none.
-    this.material.stencilWrite = true;
-    this.material.stencilFunc = NotEqualStencilFunc;
-    this.material.stencilWriteMask = 0;
-    this.material.stencilFail = KeepStencilOp;
-    this.material.stencilZFail = KeepStencilOp;
-    this.material.stencilZPass = KeepStencilOp;
-    this.material.onBeforeCompile = shader => {
+    material.stencilWrite = true;
+    material.stencilFunc = NotEqualStencilFunc;
+    material.stencilWriteMask = 0;
+    material.stencilFail = KeepStencilOp;
+    material.stencilZFail = KeepStencilOp;
+    material.stencilZPass = KeepStencilOp;
+    material.onBeforeCompile = shader => {
       const anchor = '#include <project_vertex>';
       if (!shader.vertexShader.includes(anchor)) throw new Error('Contour : point d’insertion du shader introuvable (version de Three.js ?).');
       shader.uniforms.agiOutlinePixel = this.pixel;
@@ -237,7 +251,8 @@ export class Outlines {
         vec4 agiOutlineNearer = projectionMatrix * vec4(mvPosition.xyz * ${(1 - OUTLINE_NEARER).toFixed(4)}, 1.0);
         gl_Position.z = agiOutlineNearer.z / agiOutlineNearer.w * gl_Position.w;`)}`;
     };
-    this.material.customProgramCacheKey = () => 'agi-outline';
+    material.customProgramCacheKey = () => 'agi-outline';
+    return material;
   }
 
   /** `width`, `height`: size of the picture in CSS pixels; `bufferHeight`: lines actually drawn. */
@@ -266,7 +281,7 @@ export class Outlines {
     let hull: Mesh;
     if (first!.userData[OUTLINE_JOINED]) {
       const { skeleton, bindMatrix, boundingSphere } = first as SkinnedMesh;
-      const skinned = new SkinnedMesh(geometry, this.material);
+      const skinned = new SkinnedMesh(geometry, this.joined);
       skinned.bind(skeleton, bindMatrix);
       skinned.boundingSphere = boundingSphere;
       hull = skinned;
@@ -465,5 +480,6 @@ export class Outlines {
     for (const geometry of this.unions.values()) geometry.dispose();
     this.unions.clear();
     this.material.dispose();
+    this.joined.dispose();
   }
 }

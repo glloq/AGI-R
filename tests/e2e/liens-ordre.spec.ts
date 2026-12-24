@@ -18,7 +18,7 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
     await page.locator('[data-equipment-model="kit:wall-button"]').click();
     await expect(name).toHaveValue(label);
   }
-  await page.locator('[data-tool-tile="platform"]').click();
+  await page.locator('[data-tool-tile="level"]').click();
   await page.locator('[data-equipment-model="exit"]').click();
   // Beside each other on the wall, none carried by another.
   await page.locator('[data-left-tab="tree"]').click();

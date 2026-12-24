@@ -3,6 +3,7 @@ import { BEVEL_SEGMENTS } from '../../geometry/bevel';
 import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
+import { mountUvWindow } from './uv-window';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
 import { pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { subtree } from '../../content/mesh-asset';
@@ -23,7 +24,7 @@ import type { MeshViewport } from './viewport';
 type Priority = 1 | 2 | 3;
 interface Entry { readonly element: HTMLElement; readonly priority: Priority }
 
-export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hooks: { separateToTab(): void; duplicateHere?(): void; paste?(): void } = { separateToTab() { /* no tabs */ } }) {
+export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hooks: { separateToTab(): void; duplicateHere?(): void; paste?(): void; /** The view, for the windows over it. */ stage?: HTMLElement } = { separateToTab() { /* no tabs */ } }) {
   const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Réglages de la vue' });
   bar.dataset.meshViewBar = '';
   // The tools of the mode: a pane of their own (tab « Outils » of the left column, docs/106), all
@@ -263,8 +264,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
       sync() {
         for (const { kind, control } of controls) {
           control.setAttribute('aria-pressed', String(model.element === kind));
-          // Edges are a modelling choice (model.setMode turns them into faces elsewhere).
-          control.hidden = kind === 'edge' && model.mode !== 'model';
+          // Edges are chosen to model and to cut seams (model.setMode turns them into faces elsewhere).
+          control.hidden = model.uvOpen ? kind === 'vertex' : kind === 'edge' && model.mode !== 'model';
         }
       },
     };
@@ -308,27 +309,43 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
   const keepTool = toggle('Garder l’outil', 'Garder l’outil : après le booléen, le second mesh reste en place (pour couper ailleurs)', 'meshBooleanKeep', model.keepBooleanTool, on => model.setKeepBooleanTool(on));
 
   /**
-   * UV maps, an option of Apparence folded by default (greg, 2026-12-22: costly, specific, to be done
-   * properly later). Opened, the view shows the squares; closed, the game's look again.
+   * UV maps, an option of Apparence folded by default (greg, 2026-12-22; docs/181). Open, a click
+   * chooses edges to cut, the seams show in red over the squares and « Dépliage » shows the pieces.
    */
   const uvBox = h('details', { className: 'mesh-uv-option' });
   uvBox.dataset.meshUv = '';
   const uvBody = h('div', { className: 'mesh-uv-body' });
-  uvBox.append(h('summary', { textContent: 'UV (option)', title: 'Projections pour poser une image sur l’élément : à ne préparer que si l’objet en a besoin' }), uvBody);
-  uvBox.ontoggle = () => {
-    if (uvBox.open) showDisplay('checker');
-    else if (shownDisplay === 'checker') showDisplay('solid');
-    draw(true);
-  };
+  uvBox.append(h('summary', { textContent: 'UV (option)', title: 'Déplier l’élément pour y placer une image avec précision : à ne préparer que si l’objet en a besoin' }), uvBody);
+  uvBox.ontoggle = () => model.setUvOpen(uvBox.open);
+  // Made the first time it opens: its place is read from the view, which has no size before.
+  let uvWindow: ReturnType<typeof mountUvWindow> | undefined;
+  let uvShown = false;
+  /** The view, the tool and the window follow the option, however it was opened or left. */
+  function syncUv() {
+    const open = model.uvOpen;
+    uvBox.open = open;
+    if (open === uvShown) return;
+    uvShown = open;
+    if (open) showDisplay('checker'); else if (shownDisplay === 'checker') showDisplay('solid');
+    if (model.mode === 'paint') viewport.tools.setTool(open ? 'select' : 'brush');
+    if (open) uvWindow ??= mountUvWindow(hooks.stage, model, material => viewport.zoneImage(material));
+    uvWindow?.show(open);
+  }
   function uvOption(ready: boolean) {
-    if (!uvBox.open) return uvBox;
+    if (!model.uvOpen) return uvBox;
     const project = (label: string, how: Parameters<typeof model.project>[0], title: string, data: string) => act(label, () => model.project(how, value(uvDensity, 1)), title, data);
-    const missing = h('p', { className: 'mesh-note', textContent: `Faces sans UV : ${model.uvMissing()}` });
+    const note = (text: string) => h('p', { className: 'mesh-note', textContent: text });
+    const missing = note(`Faces sans UV : ${model.uvMissing()}`);
     missing.dataset.meshFact = 'uv-missing';
     uvBody.replaceChildren(...(ready ? [missing,
+      group(act('Déplier', () => model.unwrap(), 'Mettre l’élément (ou les faces choisies) à plat : ouvert le long de ses arêtes vives, morceaux droits et rangés dans l’image', 'uv-unwrap')),
+      note('Coutures (en rouge) : cliquez des arêtes (Maj : plusieurs, Alt : une boucle).'),
+      group(act('Couper', () => model.cutSeams(true), 'Ouvrir les arêtes choisies (ou le tour des faces choisies) et remettre à plat', 'uv-cut'),
+        act('Recoller', () => model.cutSeams(false), 'Refermer les arêtes choisies et remettre à plat', 'uv-join')),
+      note('Projection, pour un motif qui se répète :'),
       group(uvDensity, project('Boîte', 'box', 'Projection boîte', 'uv-box'), project('Cylindre', 'cylinder', 'Projection cylindrique', 'uv-cylinder')),
       group(project('Plan X', 'planar-x', 'Projection plane X', 'uv-x'), project('Plan Y', 'planar-y', 'Projection plane Y', 'uv-y'), project('Plan Z', 'planar-z', 'Projection plane Z', 'uv-z')),
-      group(act('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear'))] : [hint('Choisissez l’élément à projeter (clic dans la vue).')]));
+      group(act('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear'))] : [hint('Choisissez l’élément à déplier (clic dans la vue).')]));
     return uvBox;
   }
 
@@ -358,7 +375,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         on(iconAct('ground', 'Au sol', () => model.dropToGround(), 'Poser la sélection au sol', 'drop'), nodes > 0),
         on(iconAct('trash', 'Supprimer', () => model.remove(), 'Supprimer la sélection (Suppr)', 'remove'), nodes > 0))];
       case 'model': return [elements.element, viewport.tools.special];
-      case 'paint': return [paintSwitch(), viewport.tools.special];
+      case 'paint': return model.uvOpen ? [elements.element] : [paintSwitch(), viewport.tools.special];
       case 'optimize': {
         const faces = model.selection.faces.length > 0;
         return [elements.element, segment(
@@ -498,6 +515,12 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         break;
       }
       case 'paint': {
+        // Unfolding is a work of its own: the colours come back when the option is folded.
+        if (model.uvOpen) {
+          add(1, uvOption(mesh !== undefined));
+          if (mesh) add(3, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Choisir ce qui est relié à la sélection (L)', 'select-linked')));
+          break;
+        }
         paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
         add(1, paintSwitch());
         paintMirror.setAttribute('aria-pressed', String(model.paintMirror));
@@ -627,15 +650,14 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     const { selection } = model;
     // Mouvement: the tools follow the chosen element, its part, what carries it and the tool.
     const motion = model.mode === 'configure' ? [model.selection.active ?? '', model.active?.parent ?? '', JSON.stringify(model.asset.config.parts.find(part => part.node === model.selection.active) ?? null), model.asset.config.parts.length, model.asset.nodes.length, viewport.tools.tool] : [];
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed, uvBox.open ? model.uvMissing() : ''] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : model.mode === 'game' ? [boxesOnly, model.asset.nodes.filter(node => node.collider).length, model.selection.nodes.every(id => model.node(id)?.collider)] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed, model.uvOpen, model.uvOpen ? model.uvMissing() : ''] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : model.mode === 'game' ? [boxesOnly, model.asset.nodes.filter(node => node.collider).length, model.selection.nodes.every(id => model.node(id)?.collider)] : [];
     return [model.mode, model.element, ...paint, ...motion, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), model.canPaste, bar.clientWidth].join('|');
   };
 
   function draw(force = false) {
     elements.sync();
     if (model.mode !== 'game') showBoxesOnly(false);
-    // The squares go with the option that showed them.
-    if (model.mode !== 'paint') uvBox.open = false;
+    syncUv();
     // Settings the view may change (« Coupe en boucle » tool): shown as they are, unless being typed.
     for (const [field, shown] of [[loopCutAt, Math.round(model.loopCutAt * 100)], [loopCutCount, model.loopCutCount], [loopCutSpread, Math.round(model.loopCutSpread * 100)]] as const) {
       if (document.activeElement !== field) field.value = String(shown);

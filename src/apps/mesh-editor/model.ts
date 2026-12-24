@@ -14,7 +14,7 @@ import { MODEL_LIMITS, type ModelRole } from '../../content/model-manifest';
 import { DEFAULT_DENSITY, panelMesh } from '../../content/mesh-asset-pictures';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { copyFaces, copyNodes, pasteClip, type MeshClip } from '../../content/mesh-clipboard';
-import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, shownMesh, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
+import { bounds, edgeEnds, edgeFaces, edgeKey, faceCenter, faceIndex, shownMesh, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, mirroredLoopCuts, slideEdges, splitEdges, verticesOfEdges, type CutPlane, type LoopCutImage,
@@ -29,6 +29,7 @@ import { decimate } from '../../geometry/decimate';
 import { diagnose } from '../../geometry/diagnostics';
 import type { BooleanOperation } from '../../geometry/boolean';
 import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
+import { changeSeams, fillPieces, mapUv, openEdges, packPieces, piecesWith, seamsOf, turnPieces, unwrapFaces, uvPieces, uvStretch } from '../../geometry/unwrap';
 
 /**
  * The state of the Meshs atelier (docs/53 § 6–9) without DOM nor WebGL: the asset being edited,
@@ -41,7 +42,7 @@ import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../.
 export const meshModes = [
   { id: 'assemble', label: 'Assemblage', key: '1', hint: 'Ajouter, placer, grouper, dupliquer, fusionner des éléments' },
   { id: 'model', label: 'Modélisation', key: '2', hint: 'Faces et sommets : extruder, inset, supprimer, miroir, souder' },
-  // UVs are an option of Apparence, folded (greg, 2026-12-22): to be done properly later.
+  // UVs are an option of Apparence, folded (greg, 2026-12-22): `uvOpen` below, docs/181.
   { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
   { id: 'optimize', label: 'Optimisation', key: '4', hint: 'Diagnostic, budget, nettoyage, matériaux partagés, faces protégées' },
   // The id stays « configure » (documents, tests, other lots): the work is making parts move.
@@ -188,7 +189,8 @@ export class MeshEditorModel {
     this.hidden = new Map(parked.hidden);
     const mode = this.mode !== parked.mode;
     this.mode = parked.mode;
-    this.element = parked.element;
+    this.uvOpen = false;
+    this.element = parked.mode !== 'model' && parked.element === 'edge' ? 'face' : parked.element;
     this.emit('document');
     if (mode) this.emit('mode');
   }
@@ -275,6 +277,7 @@ export class MeshEditorModel {
     // The « Essayer » pose belongs to Mouvement: elsewhere the asset is shown at rest.
     this.preview.clear();
     this.clipShown = undefined;
+    this.uvOpen = false;
     // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
     if (mode !== 'model' && this.element === 'edge') this.setElement('face');
     this.mode = mode;
@@ -2152,12 +2155,115 @@ export class MeshEditorModel {
     });
   }
 
-  /** Changes what a zone's panel shows (its picture), or removes it (`undefined`). */
+  /**
+   * Changes what a zone's panel shows (its picture), or removes it (`undefined`). A first picture
+   * needs no UV work: the zone's faces without UVs are laid flat, the picture whole on each piece.
+   */
   setPicture(index: number, picture: AssetMaterial['picture'], key?: string) {
-    return this.apply(picture ? 'Modifier le panneau' : 'Retirer l’image', asset => updateMaterial(asset, index, { picture }), key);
+    return this.apply(picture ? 'Modifier le panneau' : 'Retirer l’image', asset => {
+      let next = updateMaterial(asset, index, { picture });
+      let laid = false;
+      if (picture && !asset.materials[index]?.picture) {
+        for (const node of asset.nodes) {
+          if (!node.mesh || node.locked || node.collider) continue;
+          const bare = node.mesh.faces.filter(face => face.material === index && !face.uvs).map(face => face.id);
+          if (!bare.length) continue;
+          laid = true;
+          next = editMesh(next, node.id, mesh => fillPieces(unwrapFaces(mesh, bare), bare));
+        }
+      }
+      return laid ? { asset: next, message: 'Zone dépliée : l’image est posée sur chaque morceau. Pour l’ajuster : Outils › « UV (option) ».' } : next;
+    }, key);
   }
 
   // ——— UV ———
+
+  /** « UV (option) » of Apparence is open: a click chooses edges, the seams show (docs/181). */
+  uvOpen = false;
+  /** Width over height of the image a zone shows (the atelier knows the images; 1 without one). */
+  imageRatio: (material: number) => number = () => 1;
+
+  setUvOpen(on: boolean) {
+    if (on === this.uvOpen || on && this.mode !== 'paint') return;
+    this.uvOpen = on;
+    if (on && !this.activeMesh) {
+      // One element: nothing to choose.
+      const meshes = this.asset.nodes.filter(node => !node.collider && this.meshOf(node.id));
+      if (meshes.length === 1) this.selection = { nodes: [meshes[0]!.id], active: meshes[0]!.id, faces: [], vertices: [] };
+    }
+    // Emits once: `setElement` does when the kind of choice changes.
+    const element: ElementMode = on ? 'edge' : 'face';
+    if (this.element === element) this.emit('selection'); else this.setElement(element);
+  }
+
+  /** The seams shown in the view: the cuts of the unfolding and those asked for. */
+  shownSeams(): ReadonlySet<number> | undefined {
+    const mesh = this.uvOpen ? this.activeMesh : undefined;
+    return mesh ? new Set([...openEdges(mesh), ...seamsOf(mesh)]) : undefined;
+  }
+
+  /** The faces a UV command works on: the chosen ones, else the whole element. */
+  private uvFaces(mesh: EditableMesh) {
+    return this.selection.faces.length ? this.selection.faces : mesh.faces.map(face => face.id);
+  }
+
+  /** What the unfolding of the active element looks like now, for the message of a command. */
+  uvSummary() {
+    const mesh = this.activeMesh;
+    if (!mesh) return undefined;
+    return { pieces: uvPieces(mesh).length, stretch: uvStretch(mesh, mesh.faces.map(face => face.id), this.imageRatio) };
+  }
+
+  private uvReport(done: string) {
+    const summary = this.uvSummary();
+    if (summary) this.report(`${done} : ${summary.pieces} morceau${summary.pieces > 1 ? 'x' : ''}, étirement ${summary.stretch} %.`);
+    return true;
+  }
+
+  /** « Déplier »: the chosen faces (else the element) flat, opened along their sharp edges. */
+  unwrap() {
+    return this.editActive('Déplier', mesh => unwrapFaces(mesh, this.uvFaces(mesh), undefined, this.imageRatio)) && this.uvReport('Déplié');
+  }
+
+  /** « Couper » / « Recoller » the chosen edges (else the outline of the chosen faces). */
+  cutSeams(open: boolean) {
+    const label = open ? 'Couper des arêtes' : 'Recoller des arêtes';
+    let still = 0;
+    const done = this.editActive(label, mesh => {
+      const faces = new Set(this.selection.faces);
+      const edges = this.edges.length ? this.edges : [...edgeFaces(mesh)]
+        .filter(([, pair]) => pair.length === 2 && pair.filter(index => faces.has(mesh.faces[index]!.id)).length === 1).map(([key]) => key);
+      if (!edges.length) throw new Error('Choisissez d’abord des arêtes (clic ; Maj : plusieurs ; Alt : une boucle).');
+      const next = changeSeams(mesh, edges, open, this.imageRatio);
+      const cut = openEdges(next);
+      still = open ? 0 : edges.filter(key => cut.has(key)).length;
+      return next;
+    });
+    if (!done) return false;
+    if (still) {
+      this.report(`${still} arête${still > 1 ? 's restent ouvertes' : ' reste ouverte'} : la forme ne tient pas à plat sans cette coupe.`);
+      return true;
+    }
+    return this.uvReport(open ? 'Coupé' : 'Recollé');
+  }
+
+  /** The commands of « Dépliage » on the pieces chosen (else all of the element). */
+  arrangeUv(how: 'turn' | 'mirror' | 'fill' | 'pack') {
+    const labels = { turn: 'Tourner des morceaux d’UV', mirror: 'Retourner des morceaux d’UV', fill: 'Toute l’image', pack: 'Ranger les morceaux d’UV' };
+    return this.editActive(labels[how], mesh => {
+      const faces = this.uvFaces(mesh);
+      if (how === 'fill') return fillPieces(mesh, faces);
+      // « Ranger » is for the whole element: a part alone would land on the others.
+      if (how === 'pack') return packPieces(mesh, mesh.faces.map(face => face.id), this.imageRatio);
+      return turnPieces(mesh, faces, how, this.imageRatio);
+    });
+  }
+
+  /** Moves (`du`, `dv`) and scales (about `at`) the pieces of these faces: a drag in « Dépliage ». */
+  dragUv(faces: readonly number[], change: { du?: number; dv?: number; factor?: number; at?: readonly [number, number] }, key: string) {
+    const { du = 0, dv = 0, factor = 1, at = [0, 0] } = change;
+    return this.editActive('Placer des morceaux d’UV', mesh => mapUv(mesh, piecesWith(mesh, faces).flat(), (u, v) => [at[0] + (u - at[0]) * factor + du, at[1] + (v - at[1]) * factor + dv]), key);
+  }
 
   project(kind: 'box' | 'planar-x' | 'planar-y' | 'planar-z' | 'cylinder', density = 1) {
     return this.editActive('Projection UV', mesh => {

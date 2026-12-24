@@ -1,11 +1,11 @@
 // Complexe, the mini-games (MJ, docs/86; BORNES-3, greg 2026-12-23): only on arcade cabinets, one per
 // generation, each with one game. G0, G2 and G3 stand against the hall's north wall, in front of R-01
 // as it leaves its capsule; the G1 cabinet against the south wall, by the capsule.
-import type { Room } from '../../../room';
-import { insertPrefab, prefabLibrary } from '../../../prefabs';
-import { turnedPrefab } from '../../../door-prefabs';
-import { withSuccessNote } from '../../../puzzle-rewards';
-import type { ComplexePart } from '../commun';
+import type { Room } from '../../../../src/content/room';
+import { insertPrefab, prefabLibrary } from '../../../../src/content/prefabs';
+import { turnedPrefab } from '../../../../src/content/door-prefabs';
+import { withSuccessNote } from '../../../../src/content/puzzle-rewards';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   finish: (built: Room): Room => {

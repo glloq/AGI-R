@@ -66,7 +66,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   await page.clock.runFor(500);
   await goTo(page, 2.2, 4);
   // South of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
-  await goTo(page, 3.2, 6.3);
+  // Between the table's chairs and the human steps of the south wall (docs/178).
+  await goTo(page, 2.9, 5.83);
+  await goTo(page, 5.8, 5.83);
   await goTo(page, 6.5, 6.3);
   await page.keyboard.press('Digit1');
   await page.clock.runFor(800);

@@ -32,6 +32,9 @@ const scenes: readonly LabScene[] = [
   // The new reference maps (EX-1), built with the Lab's tools: every light mode of the plan.
   { key: 'complexe', label: 'Complexe', roomId: 'carte-complexe', guide: 'Carte légère : départ dans la capsule ouverte devant, accueil sur deux étages relié par la cage à tapis du tank, deux portes à bouton vers une salle rouge (caisse et plaque) et une pièce sombre (code au sol sous la lampe), étage de ZIA avec sauts, pièges, tremplin, terminal et sortie.',
     load: () => import('../../../src/content/maps/complexe').then(module => module.complexeRoom()) },
+  // What left Complexe once validated (docs/178), put back on it for its tests.
+  { key: 'complexe-valides', label: 'Complexe avec ce qui est validé', roomId: 'complexe-valides', guide: 'Complexe, plus l’ascenseur, le film du drone, les bornes d’arcade, l’usure au sol et la réserve condamnée.',
+    load: () => import('../maps/complexe-valides').then(module => module.complexeValidesRoom()) },
   { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
     load: () => import('../../../src/content/maps/noir').then(module => module.noirRoom()) },
   // Presentation rooms: closed rooms that gather the examples of one family (stations).

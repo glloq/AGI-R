@@ -28,7 +28,8 @@ import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
-import { commandSource, isCommandSource, Reactions } from './reactions';
+import { commandSource, isCommandSource } from './reaction-state';
+import type { Reactions } from './reactions';
 import { commandedInputs, type RobotState, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
@@ -839,7 +840,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);

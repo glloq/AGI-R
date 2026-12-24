@@ -410,7 +410,8 @@ export function kitGameSetup(asset: KitAssetId): { solid: boolean; role: ModelRo
 export function pieceOptions(): [value: string, label: string][] {
   const options: [string, string][] = pieceKinds.map(kind => [kind, pieces[kind].label]);
   for (const [asset, info] of Object.entries(kitAssets)) {
-    if ('decor' in info && info.decor && asset !== 'block') options.push([`kit:${asset}`, `Décor · ${info.label}`]);
+    // A model that works as soon as it is added is offered too (key, lock, handwheel: docs/182).
+    if (asset !== 'block' && (('decor' in info && info.decor) || functionalDefault(asset as KitAssetId))) options.push([`kit:${asset}`, `Décor · ${info.label}`]);
   }
   return options;
 }

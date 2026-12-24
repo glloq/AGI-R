@@ -182,7 +182,8 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await side.locator('[data-equipment-model="pit"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^pit(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Trou noir');
-  // P-3b: a checkpoint, where a fall sends R-01 once it went through it.
+  // P-3b: a checkpoint, where a fall sends R-01 once it went through it; with the start and the exit (docs/182).
+  await openTool(page.locator('[data-panel="left"]'), 'level');
   await side.locator('[data-equipment-model="checkpoint"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^checkpoint(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Point de reprise');
