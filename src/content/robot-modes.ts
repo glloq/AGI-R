@@ -62,3 +62,6 @@ export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'batt
   if (why === 'battery') return `${robotModeLabels[mode]} : batterie trop faible, R-01 reste replié`;
   return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
 }
+
+/** The largest side (m) of a thing one hand of R-01 takes, and of a thing both take (lot MAINS-3). */
+export const HOLD_MAX = { one: 0.24, both: 0.45 } as const;

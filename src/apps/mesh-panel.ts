@@ -132,7 +132,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       summary.textContent = '';
       return;
     }
-    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.physics, entity.shape, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.model]));
+    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.physics, entity.shape, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.hold, entity.model]));
     if (!force && key === shown) return;
     // A control being used keeps its panel until the change is recorded.
     if (!force && body.contains(document.activeElement) && shown.split('"')[1] === key.split('"')[1]) return;
@@ -206,14 +206,21 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
 
     // Interaction and handling by the robot.
     const handling: HTMLElement[] = [];
-    if (settings.grip) handling.push(check('Saisissable par la pince (G)', 'Petit objet non solide de 24 cm au plus.', entities, entity => entity.grippable === true,
-      on => apply(entity => {
-        if (!meshSettings(entity, room).grip) return undefined;
-        const next = { ...entity };
-        if (on) next.grippable = true;
-        else delete next.grippable;
-        return next;
-      }, 'Saisissable'), 'grip'));
+    if (settings.grip) {
+      // MAINS-3: whether R-01 takes it (G), and with one hand or both; « Auto » leaves it to the size.
+      const how = (entity: Entity) => (entity.grippable ? entity.hold?.how ?? 'auto' : 'none');
+      const line = select('Prise par R-01 (G)', [['none', 'Aucune'], ['auto', 'Auto, selon la taille'], ['one', 'Une main'], ['both', 'Deux mains']], how(active),
+        value => apply(entity => {
+          if (!meshSettings(entity, room).grip) return undefined;
+          const { grippable: _grippable, hold: _hold, ...next } = entity;
+          void _grippable; void _hold;
+          if (value === 'none') return next as Entity;
+          return { ...next, grippable: true, ...(value === 'one' || value === 'both' ? { hold: { how: value } } : {}) } as Entity;
+        }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
+      line.title = 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
+      line.querySelector('select')!.dataset.meshSetting = 'grip';
+      handling.push(line);
+    }
     if (settings.pushChoice) handling.push(check('Poussable par R-01', 'Le robot le pousse en roulant contre lui ; il tombe d’un rebord. Masse et matière se règlent dans « Propriétés physiques ». Au plus 15 par pièce sur un PC modeste.',
       entities, entity => entity.mechanism?.type === 'push-block',
       on => apply((entity, current) => {

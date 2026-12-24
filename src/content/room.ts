@@ -26,7 +26,7 @@ import { SOUND_LOOPS } from './sound-loops';
 import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
 import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
-import { robotModesSchema } from './robot-modes';
+import { HOLD_MAX, robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -1728,6 +1728,8 @@ export const roomDocumentSchema = z.strictObject({
       min: z.tuple([num(0, 1), num(0, 1), num(0, 1)]), max: z.tuple([num(0, 1), num(0, 1), num(0, 1)]),
     }), 1, 12)),
     grippable: z.optional(z.literal(true)),
+    /** How R-01 takes a grippable thing (MAINS-3): with one hand or both; absent, its size says it. */
+    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both'])) })),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
     /**
@@ -2324,9 +2326,13 @@ export const roomDocumentSchema = z.strictObject({
     // Optical parts the gripper may hold (lot O6): turning around Y, or with no axis (a filter).
     const holdable = !mechanism || mechanism.type === 'optical-filter' ||
       (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
-    if (grippable && (solid || Math.max(...size) > 0.24 || !holdable)) {
+    const hold = room.entities[index]!.hold;
+    if (hold && !grippable) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre.' });
+    }
+    if (grippable && (solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'La pince accepte les accessoires non solides de 24 cm maximum : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
+        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
     }
     if (mount !== undefined) {
       const carrier = entities.get(mount);

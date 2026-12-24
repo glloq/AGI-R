@@ -1246,6 +1246,16 @@ export class View {
           if (castsShadow(entity)) this.pushedShadows.slid();
         }
       }
+      // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
+      if (!this.editable && entity.grippable && !mechanism) {
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+        const yaw = base + world.angle(entity.id);
+        if (object.rotation.y !== yaw) {
+          object.rotation.y = yaw;
+          this.shadowMoved(entity, object);
+          this.changes++;
+        }
+      }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         // A control drawn with its own handle (lot ACT-2) turns the handle alone; its mount stays.

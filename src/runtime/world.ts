@@ -136,7 +136,7 @@ const NO_BLOCKS = {
  * without their code (docs/153). Nothing else is ever called: there is no thing to hold or to put down.
  */
 const NO_HANDS = {
-  held: undefined, things: [], turning: undefined, by: () => undefined,
+  held: undefined, things: [], load: undefined, turning: undefined, by: () => undefined,
   get scale() { return 1; },
   set scale(_: number) { /* The size of hands that hold nothing. */ },
   get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
@@ -3822,8 +3822,11 @@ export class World {
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) {
       const before = this.heading;
-      this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
-      if (this.pushables.length && !this.turnClear()) this.heading = before;
+      const after = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+      if (this.loadClear(this.player[0], this.player[2], after)) {
+        this.heading = after;
+        if (this.pushables.length && !this.turnClear()) this.heading = before;
+      }
     }
     const sign = Math.sign(speed);
     const bumps = this.bumps;
@@ -3913,12 +3916,12 @@ export class World {
         nextX = this.player[0] + x / length * pace * seconds;
         nextZ = this.player[2] + z / length * pace * seconds;
       }
-      const reachedX = this.canStand(nextX, this.player[2]) ? nextX : this.pushed ? this.creep(0, nextX) : undefined;
+      const reachedX = this.canStand(nextX, this.player[2]) && this.loadClear(nextX, this.player[2]) ? nextX : this.pushed ? this.creep(0, nextX) : undefined;
       if (reachedX !== undefined) {
         this.moving ||= this.player[0] !== reachedX;
         this.player[0] = reachedX;
       }
-      const reachedZ = this.canStand(this.player[0], nextZ) ? nextZ : this.pushed ? this.creep(2, nextZ) : undefined;
+      const reachedZ = this.canStand(this.player[0], nextZ) && this.loadClear(this.player[0], nextZ) ? nextZ : this.pushed ? this.creep(2, nextZ) : undefined;
       if (reachedZ !== undefined) {
         this.moving ||= this.player[2] !== reachedZ;
         this.player[2] = reachedZ;
@@ -4192,18 +4195,17 @@ export class World {
   private takeable(only?: string): Entity | undefined {
     const { things } = this.gripper;
     if (things.length > 1 || !this.grippables.length || !this.can('gripper')) return undefined;
-    const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
-    const origin: Position = [this.player[0], palm[1], this.player[2]];
+    const origin: Position = [this.player[0], this.player[1] + gripHeight * this.size.scale, this.player[2]];
     let nearest: Entity | undefined;
-    let reach = 0.23 * this.size.scale;
+    let reach = Infinity;
     for (const entity of this.grippables) {
       if (only !== undefined && entity.id !== only) continue;
       if (things.length && (things.includes(entity) || !this.gripper.free(entity))) continue;
       const contact = this.position(entity);
-      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
-      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
-        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
-      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
+      const distance = this.gripper.reaches(entity, contact, this.player, this.heading, this.body.mode);
+      // From the palm, or from above for a thing on a table: the arm goes over its edge.
+      if (distance !== undefined && distance <= reach && (this.obstruction(origin, contact, 0, undefined, 'robot') >= 1 ||
+        (contact[1] > origin[1] && this.obstruction([origin[0], contact[1], origin[2]], contact, 0, undefined, 'robot') >= 1))) {
         nearest = entity;
         reach = distance;
       }
@@ -4235,15 +4237,21 @@ export class World {
     return 'blocked';
   }
 
-  /** Puts a held thing down in front, or beside when the place is taken (a thing held by one hand). */
+  /**
+   * Puts a held thing down in front, or beside when the place is taken (a thing held by one hand): on
+   * the highest support the hands reach there (MAINS-3: a table, a shelf, a belt), else on the floor.
+   */
   private putDown(held: Entity): 'placed' | 'blocked' {
     const angle = this.angle(held.id);
     const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
     const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
     for (const side of this.gripper.sides(held)) {
-      const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale, side);
+      const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale, side, held);
+      const ground = this.supportAt(palm[0], palm[2], this.gripper.highest(held, this.body.mode), held);
+      if (!this.gripper.lands(ground, this.player[1])) continue;
+      const drop: Position = [palm[0], ground + held.size[1] / 2, palm[2]];
+      if (drop[1] > palm[1] && ground > this.player[1] + STEP_HEIGHT) palm[1] = drop[1];
       const origin: Position = [this.player[0], palm[1], this.player[2]];
-      const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2, side);
       const blocked = this.bodies.some(entity => {
         if (!(entity.solid || entity.grippable) || this.gripper.things.includes(entity)) return false;
         const [x, y, z] = this.position(entity);
@@ -4259,6 +4267,27 @@ export class World {
     }
     return 'blocked';
   }
+
+  /** What `held` rests on at a point, no higher than `highest` above the feet: above a step, nothing that moves nor narrower than half of it. */
+  private supportAt(x: number, z: number, highest: number, held: Entity) {
+    const feet = this.player[1];
+    this.groundQueries++;
+    const found = groundContact(this.layers.ground, this.locate, x, z, 0.01, feet + Math.max(highest - STEP_HEIGHT, 0), { height: 0, entity: undefined });
+    const { height, entity } = found;
+    if (height <= feet + STEP_HEIGHT || !entity) return height;
+    const wide = entity.size[0] >= held.size[0] / 2 && entity.size[2] >= held.size[2] / 2;
+    if (wide && (this.still.has(entity) || entity.mechanism?.type === 'conveyor')) return height;
+    return groundAt(this.layers.ground, this.locate, x, z, 0.01, feet);
+  }
+
+  /** Whether what both hands hold may go there with R-01 (MAINS-3); already in a wall, it may turn and back out. */
+  private loadClear(x: number, z: number, heading = this.heading) {
+    if (!this.gripper.load) return true;
+    const [px, feet, pz] = this.player;
+    const meets = (mx: number, mz: number, way: number) => this.gripper.loadMeets(this.layers.robot, this.locate, this.turnOf, mx, mz, feet, way, this.body.mode);
+    return !meets(x, z, heading) || (-(x - px) * Math.sin(heading) - (z - pz) * Math.cos(heading) <= 1e-9 && meets(px, pz, this.heading));
+  }
+  private readonly turnOf = (entity: Entity) => this.blocks.angle(entity);
 
   /**
    * Everything E can act on or read from here: controls first, then things only read, each group

@@ -3,7 +3,7 @@ import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32Bu
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
-import { gripHeight, gripReach, robotDimensions } from '../runtime/robot';
+import { bulky, holdAhead, holdHeight, robotDimensions } from '../runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../runtime/robot-body';
 import { jumpPower } from '../runtime/terrain';
 import { Spring, type SuspensionPose } from '../runtime/suspension';
@@ -226,6 +226,10 @@ const GRIP_RAMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, 
   tall: {},
   humanoid: { reach: [ARM_JOINTS.reach.max, ARM_JOINTS.reach.max], ram: [ARM_JOINTS.ram.max, ARM_JOINTS.ram.max] },
 };
+/** How high above the ground R-01 standing carries what both hands hold (m): before the chest (MAINS-3). */
+const CHEST = 0.52;
+/** How much the knees bend for a thing at that height above the ground (m): all the way on the floor, not at all on a table. */
+const kneesFor = (height: number) => Math.max(0, Math.min(1, (0.36 - height) / 0.2));
 /** RIG-13: how far the shoulder's hinge opens to reach a thing beside the arm (degrees). */
 const SHOULDER_AIM: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [0, 75], humanoid: [140, 180] };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
@@ -1589,9 +1593,9 @@ export class BetaRobot implements RobotRig {
    * it lay, held in the hand while carried (it follows the hull's sway), put down where it goes.
    * By thing: each hand may have its own (MAINS-2).
    */
-  private readonly gestures = new Map<string, { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold'; at: Vector3 }>();
+  private readonly gestures = new Map<string, { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold'; at: Vector3; deep: number }>();
   /** The arms that carry each thing, and the hand's opening on it. */
-  private readonly carrying = new Map<string, { sides: ('L' | 'R')[]; open: number; mode: RobotModeId }>();
+  private readonly carrying = new Map<string, { sides: ('L' | 'R')[]; open: number; mode: RobotModeId; size: Vector3Tuple }>();
 
   /** The gestures asked while the arms are still on their way out (RIG-12): done once they are there. */
   private readonly pending = new Map<string, GripEvent>();
@@ -1612,18 +1616,18 @@ export class BetaRobot implements RobotRig {
       else this.pending.set(id, event);
       return;
     }
-    const toHull = this.bentFrame().invert();
+    const deep = kneesFor(event.at[1] - this.group.position.y);
+    const toHull = this.bentFrame(deep).invert();
     const world = new Vector3(...event.at);
     const target = world.clone().applyMatrix4(toHull);
     const width = Math.max(event.size[0], event.size[2]);
     // Each arm moves in its own upright plane. Which hands: the game's choice (MAINS-1), the hand
     // of the thing's side or both for a wide thing between them; put down, the hands that carry it.
-    const shoulder = (side: 'L' | 'R') => new Vector3().setFromMatrixPosition(this.relative(arms.nodes.get(`${side}.plate`)!.node));
     const carried = event.kind === 'put' ? this.carrying.get(id) : undefined;
     const sides: ('L' | 'R')[] = carried?.sides ?? (event.by === 'both' ? ['L', 'R'] : [event.by]);
     const open = carried?.open ?? handOpening(width, sides.length);
     if (event.kind === 'put') this.carrying.delete(id);
-    else this.carrying.set(id, { sides, open, mode: this.current });
+    else this.carrying.set(id, { sides, open, mode: this.current, size: [...event.size] });
     // A hand asked again before its last gesture is over leaves that one.
     for (const [other, gesture] of this.gestures) if (gesture.sides.some(side => sides.includes(side))) this.gestures.delete(other);
     if (this.current === 'compact') {
@@ -1633,14 +1637,13 @@ export class BetaRobot implements RobotRig {
     }
     const plans = sides.map(side => {
       const { limits, fixed } = this.gripArm(side);
-      const at = (point: Vector3) => [shoulder(side).x, point.y, point.z] as const;
       // RIG-13: the shoulder turns towards the thing; with both hands, each goes to its own side.
-      const aim = [target.x + (sides.length === 2 ? (side === 'L' ? -1 : 1) * width / 2 : 0), target.y, target.z] as const;
+      const aim = [target.x + (sides.length === 2 ? (side === 'L' ? -1 : 1) * (width / 2 + (bulky(event.size) ? 0.02 : 0)) : 0), target.y, target.z] as const;
       const reach = reachPose(pose => this.handFor(side, pose), aim, { ...limits, ...GRIP_RAMS[this.current], shoulder: SHOULDER_AIM[this.current] }, fixed).pose;
-      const after = event.kind === 'take' ? reachPose(pose => this.handFor(side, pose), at(this.carryPoint()), limits, fixed).pose : { ...this.armRest() };
+      const after = event.kind === 'take' ? this.carryPose(side) : { ...this.armRest() };
       return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, reach, after, open) };
     });
-    this.gestures.set(id, { keys: new Map(plans.map(plan => [plan.side, plan.keys])), start: performance.now(), handover: plans[0]!.handover, sides, kind: event.kind, at: world });
+    this.gestures.set(id, { keys: new Map(plans.map(plan => [plan.side, plan.keys])), start: performance.now(), handover: plans[0]!.handover, sides, kind: event.kind, at: world, deep });
     this.steadyOther(sides);
   }
 
@@ -1655,13 +1658,8 @@ export class BetaRobot implements RobotRig {
     if (this.current !== 'humanoid') return;
     for (const side of ['L', 'R'] as const) {
       if (busy.includes(side) || !this.carries(side)) continue;
-      const { limits, fixed } = this.gripArm(side);
-      const pose = (bend: number) => {
-        const point = this.carryPoint(bend);
-        return reachPose(arm => this.handFor(side, arm), [this.shoulderX(side), point.y, point.z], limits, fixed).pose;
-      };
-      const up = pose(0);
-      const down = pose(1);
+      const up = this.carryPose(side, 0);
+      const down = this.carryPose(side, 1);
       this.steady.set(side, Object.fromEntries((Object.keys(up) as ArmJoint[]).map(joint => [joint, down[joint]! - up[joint]!])));
     }
   }
@@ -1707,10 +1705,23 @@ export class BetaRobot implements RobotRig {
     return frame;
   }
 
-  /** Where the carried thing is held, in the hull's frame (knees at `bend`): where the game holds it, ahead of R-01. */
-  private carryPoint(bend = 0) {
+  /**
+   * The arm that carries what `side` holds, knees at `bend`: where the game holds it, ahead of R-01;
+   * standing, what both hands hold is before the chest (MAINS-3). Around a bulky thing, the shoulders
+   * open to its sides; else the arm hangs ahead of its own shoulder.
+   */
+  private carryPose(side: 'L' | 'R', bend = 0) {
+    const { limits, fixed } = this.gripArm(side);
+    const carried = [...this.carrying.values()].find(({ sides }) => sides.includes(side));
+    const size = carried?.size ?? [0, 0, 0];
+    const both = carried?.sides.length === 2;
     this.group.updateWorldMatrix(true, true);
-    return new Vector3(0, gripHeight, -gripReach).applyMatrix4(this.group.matrixWorld).applyMatrix4(this.bentFrame(bend).invert());
+    const height = both && this.current === 'humanoid' ? CHEST : holdHeight(size);
+    const point = new Vector3(0, height, -holdAhead(size)).applyMatrix4(this.group.matrixWorld).applyMatrix4(this.bentFrame(bend).invert());
+    const shoulder = this.shoulderX(side);
+    const wide = both && bulky(size) && Math.max(size[0], size[2]) / 2 > Math.abs(shoulder);
+    const x = wide ? (side === 'L' ? -1 : 1) * (Math.max(size[0], size[2]) / 2 + 0.02) : shoulder;
+    return reachPose(pose => this.handFor(side, pose), [x, point.y, point.z], wide ? { ...limits, ...GRIP_RAMS[this.current], shoulder: SHOULDER_AIM[this.current] } : limits, fixed).pose;
   }
 
   private stepGrip(now: number) {
@@ -1731,14 +1742,12 @@ export class BetaRobot implements RobotRig {
         if (this.current === 'compact') for (const side of carrying.sides) this.armPose(side, this.restFingers());
         else if (carrying.sides.length) {
           // Out again: the arms come to hold it.
-          const point = this.carryPoint();
           const plans = carrying.sides.map(side => {
-            const { limits, fixed } = this.gripArm(side);
-            const hold = reachPose(pose => this.handFor(side, pose), [this.shoulderX(side), point.y, point.z], limits, fixed).pose;
+            const hold = this.carryPose(side);
             const keys = gripKeys('take', { ...arms.pose[side] }, hold, hold, carrying.open).keys.map(key => ({ ...key, open: carrying.open, close: 1 }));
             return { side, keys };
           });
-          this.gestures.set(id, { keys: new Map(plans.map(plan => [plan.side, plan.keys])), start: now, handover: 0, sides: carrying.sides, kind: 'hold', at: new Vector3() });
+          this.gestures.set(id, { keys: new Map(plans.map(plan => [plan.side, plan.keys])), start: now, handover: 0, sides: carrying.sides, kind: 'hold', at: new Vector3(), deep: 0 });
         }
       }
       return;
@@ -1749,14 +1758,14 @@ export class BetaRobot implements RobotRig {
   }
 
   /** One gesture at `now`; true once it is over. */
-  private stepGesture(gesture: { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold' }, now: number) {
+  private stepGesture(gesture: { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold'; deep: number }, now: number) {
     const t = (now - gesture.start) / 1000;
     // Standing, the knees bend while the hand goes down and straighten as it comes back up.
     const { hand, back } = GRIP_SECONDS;
     const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
     const there = gesture.handover - hand;
     // Two hands at work: the knees serve the one that needs them most.
-    const bend = gesture.kind === 'hold' ? 0 : ease(t / there) * (1 - ease((t - gesture.handover) / back));
+    const bend = gesture.kind === 'hold' ? 0 : gesture.deep * ease(t / there) * (1 - ease((t - gesture.handover) / back));
     this.gripBend = Math.max(this.gripBend, bend);
     let done = true;
     for (const side of gesture.sides) {

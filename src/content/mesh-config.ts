@@ -1,3 +1,4 @@
+import { HOLD_MAX } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
@@ -175,8 +176,8 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
-    /** The gripper takes small light props (validation decides which). */
-    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= 0.24,
+    /** R-01 takes light props (validation decides which). */
+    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= HOLD_MAX.both,
     shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
     visibility: kind !== 'trigger' && !entity.backstage,
   };

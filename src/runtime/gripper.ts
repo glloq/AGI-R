@@ -1,5 +1,7 @@
 import type { Entity } from '../content/room';
-import { BOTH_HANDS_WIDTH, gripHeight, gripReach, handSide, type HeldBy } from './robot';
+import type { RobotModeId } from '../content/robot-modes';
+import { boxesMeet } from './boxes2d';
+import { BOTH_HANDS_WIDTH, bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
 
 type Position = Entity['position'];
 const turnStep = Math.PI / 12;
@@ -23,13 +25,18 @@ export interface GripperState {
 /** A thing in hand: with which hand, and where R-01 was heading when it took it. */
 interface Hold { readonly entity: Entity; readonly by: HeldBy; readonly heading: number }
 
+/** How far from the palm a thing is taken (m), and how far under the feet it is put down. */
+const TAKE_REACH = 0.23;
+const DROP_BELOW = 0.5;
+
 /**
- * The hand a thing is taken with (MAINS-1): both for a wide one, else the hand of its side.
+ * The hand a thing is taken with (MAINS-1): both for a wide one (or as its author says), else the hand of its side.
  * `lateral`: how far to the right of the robot's axis the thing lies (m, negative to the left);
  * straight ahead, within a millimetre, goes to the right hand.
  */
-export function handsFor(entity: Pick<Entity, 'size'>, lateral: number): HeldBy {
-  return Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH ? 'both' : lateral < -0.001 ? 'L' : 'R';
+export function handsFor(entity: Pick<Entity, 'size' | 'hold'>, lateral: number): HeldBy {
+  const both = entity.hold?.how ? entity.hold.how === 'both' : Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH;
+  return both ? 'both' : lateral < -0.001 ? 'L' : 'R';
 }
 
 /**
@@ -99,9 +106,9 @@ export class Gripper {
     return true;
   }
 
-  /** The point R-01 holds a thing at, `side` metres to its right. */
-  front(player: Position, heading: number, height: number, side = 0): Position {
-    const sin = Math.sin(heading), cos = Math.cos(heading), ahead = gripReach * this.scale;
+  /** The point R-01 holds a thing at, `side` metres to its right (`entity`: a bulky one is held farther). */
+  front(player: Position, heading: number, height: number, side = 0, entity?: Entity): Position {
+    const sin = Math.sin(heading), cos = Math.cos(heading), ahead = (entity ? holdAhead(entity.size) : gripReach) * this.scale;
     return [player[0] - ahead * sin + side * cos, player[1] + height, player[2] - ahead * cos - side * sin];
   }
 
@@ -112,7 +119,56 @@ export class Gripper {
 
   position(entity: Entity, player: Position, heading: number) {
     if (!this.things.includes(entity)) return this.placements.get(entity.id);
-    return this.front(player, heading, gripHeight * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0);
+    return this.front(player, heading, holdHeight(entity.size) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
+  }
+
+  /**
+   * How far from the palm a thing at `at` is when the hands of `mode` reach it, else nothing. Lower
+   * than the palm: as near as before. Higher (a table, a shelf; MAINS-3): as near seen from above,
+   * up to the height the arms of the mode reach. A bulky thing is met at its side, not its middle.
+   */
+  reaches(entity: Entity, at: Position, player: Position, heading: number, mode: RobotModeId): number | undefined {
+    const palm = this.front(player, heading, gripHeight * this.scale);
+    const flat = Math.hypot(at[0] - palm[0], at[2] - palm[2]);
+    const distance = Math.hypot(flat, at[1] - palm[1]);
+    const reach = TAKE_REACH * this.scale + (bulky(entity.size) ? Math.max(entity.size[0], entity.size[2]) / 2 - BOTH_HANDS_WIDTH / 2 : 0);
+    const high = at[1] > palm[1] && at[1] - player[1] <= HAND_TOP[mode] * this.scale;
+    if (distance > reach && !(high && flat <= reach)) return undefined;
+    return (at[0] - player[0]) * (palm[0] - player[0]) + (at[2] - player[2]) * (palm[2] - player[2]) > 0 ? distance : undefined;
+  }
+
+  /** The highest support `entity` is put down on, above the feet (m): its middle within the hands' reach. */
+  highest(entity: Entity, mode: RobotModeId) {
+    return HAND_TOP[mode] * this.scale - entity.size[1] / 2;
+  }
+
+  /** Whether a support at `ground` is within reach of the hands that put a thing down from `feet`. */
+  lands(ground: number, feet: number) {
+    return feet - ground <= DROP_BELOW * this.scale;
+  }
+
+  /** What is held with both hands stands ahead of R-01 (MAINS-3): it does not go through walls. */
+  get load(): Entity | undefined {
+    return this.holds[0]?.by === 'both' ? this.holds[0].entity : undefined;
+  }
+
+  /**
+   * Whether the load would be inside one of `walls` with R-01 at `x`, `z`, `heading`. The
+   * arms lift it over what they could put it on; only what stands higher stops it.
+   */
+  loadMeets(walls: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number, x: number, z: number, feet: number, heading: number, mode: RobotModeId) {
+    const load = this.load;
+    if (!load) return false;
+    const [cx, , cz] = this.front([x, 0, z], heading, 0, 0, load);
+    const over = feet + Math.max(this.highest(load, mode), robotDimensions.height * this.scale / 2);
+    const yaw = this.angle(load.id, heading);
+    for (const wall of walls) {
+      if (!wall.solid) continue;
+      const at = where(wall);
+      if (at[1] + wall.size[1] / 2 <= over || at[1] - wall.size[1] / 2 >= over + load.size[1]) continue;
+      if (boxesMeet(cx, cz, load.size[0] / 2, load.size[2] / 2, yaw, at[0], at[2], wall.size[0] / 2, wall.size[2] / 2, turn(wall))) return true;
+    }
+    return false;
   }
 
   /** Where to put `entity` down, in the order to try them (metres to the right of the axis): where it is held, then beside. */
@@ -145,8 +201,8 @@ export class Gripper {
 
   angle(id: string, heading: number) {
     let turned = this.angles.get(id) ?? 0;
-    // A held part turns with the chassis.
-    for (const hold of this.holds) if (hold.entity.id === id && turnable(hold.entity)) turned += heading - hold.heading;
+    // A held part turns with the chassis, a bulky thing too (both arms are around it).
+    for (const hold of this.holds) if (hold.entity.id === id && (turnable(hold.entity) || bulky(hold.entity.size))) turned += heading - hold.heading;
     return turned;
   }
 
@@ -172,7 +228,7 @@ export class Gripper {
   place(entity: Entity, position: Position, heading: number) {
     const holds = this.holds;
     const previousAngle = this.angles.get(entity.id);
-    if (turnable(entity)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
     const previous = this.placements.get(entity.id);
     this.placements.set(entity.id, position);
     this.pickupHeading = holds.find(hold => hold.entity === entity)?.heading ?? this.pickupHeading;

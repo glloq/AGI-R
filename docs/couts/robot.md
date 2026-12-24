@@ -10,5 +10,6 @@
 - **RIG-18** (2026-12-24) : montée des marches humaines en marchant (`rendering/robot-stair-walk.ts`), dans le modèle bêta à la demande ; hors d'une volée humaine, seulement la recherche `World.stairsUnder()` en humanoïde.
 - **RIG-20** (2026-12-24) : descente de face en marchant, même calcul que la montée ; la cuisse droite est une pièce à elle (un os de plus dans le maillage joint, 0 appel de dessin, 0 triangle).
 - **MAINS-2** (2026-12-24) : un objet par main ; famille `hands` 0,84 → 1,2 ko gz (à la demande), démarrage du jeu +0,2 ko gz. Par image : rien tant que rien n'est tenu, un geste par main au travail ensuite ; 0 appel de dessin.
+- **MAINS-3** (2026-12-24) : poser en hauteur (une requête de sol par pose), boîtes à deux mains contre les murs (un test de boîtes par pas, en roulant avec elles seulement) ; famille `hands` 1,7 ko gz, démarrage +0,6 ko gz.
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.
