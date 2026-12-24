@@ -1,7 +1,9 @@
 // LIENS-15 (docs/140) : l'auteur fait perdre la partie depuis Orchestrer.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 const losing = (text: string) => ({ ...fixtureRoom('salles/lighting'), reactions: [
   { id: 'perdu', label: 'Perdu', when: [{ on: 'level-starts' }], do: [{ do: 'wait', seconds: 2 }, { do: 'lose', text }] },

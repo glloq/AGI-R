@@ -259,7 +259,8 @@
 .studio-shell[data-automate="edit"] .auto-dock[data-view="reactions"] .auto-bar { display: none; }
 .auto-dock[data-collapsed="true"] .auto-bar { display: none; }
 .auto-dock[data-view="reactions"] [data-wiring-only], .auto-dock:not([data-view="reactions"]) [data-reactions-only] { display: none !important; }
-.auto-reactions { position: relative; flex: 1 1 0; min-width: 0; display: flex; --rx-when: #f0b45a; --rx-if: #7fb2ff; --rx-do: #7be09b; --rx-memory: #d39cf5; }
+.auto-reactions { position: relative; flex: 1 1 0; min-width: 0; display: flex; }
+.auto-reactions, .auto-reaction-slot, .phrases { --rx-when: #f0b45a; --rx-if: #7fb2ff; --rx-do: #7be09b; --rx-memory: #d39cf5; }
 .rx-ico { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #1a2a35; color: var(--muted); }
 .rx-ico svg { width: 14px; height: 14px; }
 .rx-ico[data-family="object"] { color: #f0b45a; }
@@ -412,13 +413,38 @@
 .rx-pipette svg { width: 15px; height: 15px; }
 .rx-pipette[aria-pressed="true"] { background: #e8c58a; color: #1a1206; }
 /* « + action »: the families of actions, under the place of the new one. */
-.rx-picker { margin: 2px 0 4px 38px; padding: 8px; border: 1px solid #3d5568; border-radius: 9px; background: #0c161d; box-shadow: 0 6px 18px #0007; }
-.rx-picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
-.rx-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px 10px; }
-.rx-picker-group { display: grid; align-content: start; gap: 2px; }
-.rx-picker-group h6 { margin: 0 0 2px; color: var(--muted); font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.rx-picker, .phrase { scroll-margin-top: 52px; }
+.rx-picker { container-type: inline-size; list-style: none; margin: 4px 0 8px; padding: 8px; border: 1px solid #3d5568; border-radius: 9px; background: #0c161d; box-shadow: 0 6px 18px #0007; }
+.rx-picker-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rx-picker-head strong { color: #f0b45a; }
+.rx-picker-head input { flex: 1; min-width: 100px; height: 30px; }
+.rx-picker-body { display: grid; grid-template-columns: 11rem minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
+.rx-picker h6 { margin: 0 0 4px; color: var(--muted); font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.rx-picker-rail { display: flex; flex-direction: column; gap: 2px; }
+.rx-picker-family { justify-content: flex-start; gap: 7px; padding: 5px 8px; border: 0; background: none; text-align: left; font-size: .86rem; }
+.rx-picker-family:hover, .rx-picker-family:focus-visible { background: #1f3340; }
+.rx-picker-things, .rx-picker-options { max-height: 340px; overflow-y: auto; min-width: 0; }
+.rx-picker-options { padding-left: 10px; border-left: 1px solid #263844; }
+.rx-picker-group { display: grid; align-content: start; gap: 2px; margin-bottom: 10px; }
+.rx-picker-far { display: grid; gap: 2px; }
+.rx-picker :is(.rx-picker-group, .rx-picker-far, .rx-picker-found, .rx-pick)[hidden] { display: none; }
+.rx-picker-more, .rx-picker-point { justify-content: flex-start; padding: 5px 8px; border: 1px dashed #3a4b5e; background: none; font-size: .84rem; text-align: left; }
+.rx-picker-point { width: 100%; margin-bottom: 8px; gap: 7px; }
+.rx-picker-point[aria-pressed="true"] { border-color: #f0b45a; background: #2a2010; }
+.rx-picker-found { display: grid; gap: 2px; }
+.rx-picker[data-searching] .rx-picker-point { display: none; }
+.rx-picker-chosen { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-weight: 600; }
+.rx-picker-sub { margin: 8px 0 2px; color: var(--muted); font-size: .76rem; }
+.rx-pick-option { display: block; width: 100%; margin-bottom: 3px; padding: 6px 10px; text-align: left; white-space: normal; }
+.rx-pick-more { margin-left: auto; color: var(--muted); }
+.rx-pick[data-picked] { background: #24435a; }
+@container (max-width: 560px) {
+  .rx-picker-body { grid-template-columns: minmax(0, 1fr); }
+  .rx-picker-rail { flex-direction: row; flex-wrap: wrap; }
+  .rx-picker-options { max-height: none; padding: 8px 0 0; border: 0; border-top: 1px solid #263844; }
+}
 .rx-pick { display: flex; align-items: flex-start; gap: 7px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; text-align: left; white-space: normal; }
-.rx-pick > span:last-child { display: grid; line-height: 1.25; }
+.rx-pick > span:nth-child(2) { display: grid; line-height: 1.25; }
 .rx-pick strong { font-size: .82rem; font-weight: 600; }
 .rx-pick small { color: var(--muted); font-size: .72rem; }
 .rx-pick:hover, .rx-pick:focus-visible { background: #1f3340; outline: none; }
@@ -461,7 +487,6 @@
   .rx-side, .rx-journal { width: auto; max-height: 40%; border: 0; border-bottom: 1px solid var(--line); }
   .rx-step .rx-condition, .rx-branch, .rx-else { margin-left: 20px; }
   .rx-step-add { padding-left: 0; }
-  .rx-picker { margin-left: 0; }
 }
 
 /* ---- v35: mouvements, caméra, R-01, départs et chronologie (docs/46) ---- */
@@ -616,7 +641,7 @@
 .logic-tabs button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
 
 .auto-dock:not([data-view="mixed"]) [data-auto-mixed],
-.auto-dock[data-view="mixed"] :is([data-wiring-only], .auto-bar),
+.auto-dock[data-view="mixed"] :is([data-wiring-only]:not(.auto-reaction-slot *), .auto-bar),
 .studio-shell[data-automate="test"] [data-auto-view="mixed"] { display: none !important; }
 [data-auto-mixed] { flex: 1; min-width: 0; overflow: auto; padding: 0 10px 10px; }
 /* Keep the search beside the sheet. Only the compact scope strip follows scrolling. */
@@ -668,10 +693,6 @@
 .port-picker { display: grid; gap: 5px; margin: 6px 0; grid-template-columns: minmax(0, 1fr); }
 .port-picker select { min-width: 0; }
 .port-picker output:empty { display: none; }
-.rx-picker-head { flex-wrap: wrap; gap: 5px; }
-.rx-picker-head input { order: 1; min-width: 100px; flex: 1; }
-.rx-picker-head button { order: 2; }
-.rx-picker-grid + .rx-picker-grid { margin-top: 6px; }
 .rx-block[data-block="do"] h5 { flex-wrap: wrap; }
 .rx-views { flex-shrink: 0; }
 .rx-compact { padding: 0; margin: 0; list-style: none; }
@@ -780,12 +801,27 @@
 .auto-abilities .ability-builtin { margin: 2px 0; padding: 4px 8px; border-left: 3px dashed #8894a0; font-style: italic; font-size: .84rem; }
 .auto-abilities :is(button):focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
 
-/* AUTO-4b (docs/97): a reaction of the graph edited in the right panel, under the 3D view. */
-.auto-reaction-slot { border: 1px solid var(--line, #2c3a44); border-radius: 8px; margin: 8px 0; background: var(--panel-2, #16222b); }
-.auto-reaction-slot[hidden], .auto-below[data-reaction] > .auto-object { display: none; }
-.auto-reaction-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 8px; border-bottom: 1px solid var(--line, #2c3a44); }
-.auto-reaction-head strong { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f0b45a; }
+/* ORCH-CLAIR (docs/174): the settings of a reaction, in the centre: under its sentence, or under the nodes. */
+.auto-reaction-slot { box-sizing: border-box; min-width: 0; border: 1px solid #f0b45a; border-radius: 8px; background: #131d29; }
+.auto-reaction-slot[hidden] { display: none; }
+.auto-reaction-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 10px; border-bottom: 1px solid var(--line, #2c3a44); }
+.auto-reaction-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f0b45a; }
 .auto-reaction-head button { padding: 2px 8px; font-size: 0.85em; }
+.auto-reaction-body { padding: 4px 6px 8px; }
+.phrases .auto-reaction-slot { margin: 0 0 10px; }
+.phrases .auto-reaction-slot [data-auto-reaction-big] { display: none; }
+.auto-body:has(> .auto-reaction-slot:not([hidden])) { flex-direction: column; }
+.auto-body > .auto-reaction-slot { flex: 0 1 auto; max-height: 58%; margin: 6px 8px 8px; overflow: auto; }
+.auto-body > .auto-reaction-slot .auto-reaction-head { position: sticky; top: 0; z-index: 2; background: #131d29; }
+.auto-body > .auto-reaction-slot[data-full] { flex: 1 1 0; max-height: none; }
+.auto-body:has(> .auto-reaction-slot[data-full]) > [data-auto-mixed] { display: none; }
+.auto-reaction-slot .rx-jumps { display: none; }
+.auto-reaction-slot .rx-block > .rx-add { margin-top: 6px; }
+.phrase[aria-expanded="true"] + .auto-reaction-slot .auto-reaction-head strong { visibility: hidden; }
+.auto-reaction-slot .rx-reaction > .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr); }
+.auto-reaction-slot .rx-reaction > .rx-fields > :is([data-block="when"], [data-block="if"]) { grid-column: 1; }
+.auto-reaction-slot .rx-sentence { order: 10; }
+.auto-reaction-slot .rx-options { order: 11; }
 .rx-work[data-docked] { display: block; flex: none; min-height: auto; }
 .rx-work[data-docked] .rx-card { padding-inline: 6px; overflow: visible; flex: none; }
 .rx-work[data-docked] [data-rx-list-toggle] { display: none; }
@@ -863,28 +899,6 @@
 .logic-sommaire-object { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-items: center; padding: 5px 7px; border: 1px solid #2c3a4b; border-radius: 6px; background: #16212e; }
 .logic-sommaire-object small { grid-column: 1; color: #8193a6; }
 .logic-sommaire-object button { grid-row: 1 / span 2; grid-column: 2; }
-/* ORCH-G1: a card docked at the right is the inspector of that node; the level's card comes back when it closes. */
-.studio-right:has(> .auto-below[data-reaction]) > .sandbox-editor { display: none; }
-
-/* ORCH-G2 (docs/131): « Quand / Faire », the card of a reaction over the graph, in three columns. */
-.auto-quand-faire { position: absolute; inset: 6px; z-index: 6; display: flex; flex-direction: column; border: 1px solid #f0b45a; border-radius: 10px; background: #131d29; box-shadow: 0 16px 48px #000c; }
-.auto-quand-faire[hidden] { display: none; }
-.auto-quand-faire-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #2c3a4b; }
-.auto-quand-faire-head strong { font-size: 1.05rem; color: #f0b45a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
-.auto-quand-faire-head span { flex: 1; color: var(--muted, #8193a6); font-size: .8rem; }
-.auto-quand-faire-body { flex: 1 1 0; min-height: 0; overflow: auto; padding: 10px 12px; }
-.auto-quand-faire-body .rx-jumps { display: none; }
-.auto-quand-faire-body .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
-.auto-quand-faire-body .rx-fields > :not(.rx-block[data-block="when"], .rx-block[data-block="if"], .rx-block[data-block="do"]) { grid-column: 1 / -1; }
-.auto-quand-faire-body .rx-fields > .rx-block[data-block="when"] { grid-column: 1; }
-.auto-quand-faire-body .rx-fields > .rx-block[data-block="if"] { grid-column: 2; }
-.auto-quand-faire-body .rx-fields > .rx-block[data-block="do"] { grid-column: 3; }
-.auto-quand-faire-body .rx-sentence { order: 10; font-size: .95rem; }
-.auto-quand-faire-body .rx-options { order: 11; }
-.auto-reaction-away { margin: 6px 10px; color: var(--muted, #8193a6); font-size: .85rem; }
-.auto-reaction-away[hidden], .auto-reaction-body[hidden] { display: none; }
-.auto-quand-faire-body .rx-block h5 { flex-wrap: wrap; }
-
 /* ORCH-G3 (docs/131): sheets as tabs, each a canvas of nodes (Quand → Seulement si → Faire). */
 .sheet-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; padding: 2px 4px 0; border-bottom: 1px solid #2c3a4b; }
 .sheet-tabs[hidden] { display: none; }
@@ -981,5 +995,54 @@
 .sheet-line-legend span[data-kind="signal"]::before { border-top: 2px dashed #e8c15a; }
 .logic-sommaire-wired { display: flex; flex-direction: column; }
 .logic-sommaire-wired summary { margin-top: 8px; color: #8fa3b8; font-size: .8rem; cursor: pointer; }
-.auto-below[data-reaction] > .auto-machine { display: none; }
+
 .auto-machine:not(:empty) { margin-bottom: 10px; }
+
+/* ORCH-CLAIR (docs/174): the arrival of « Orchestrer », the level in sentences by room. */
+.mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 2px; }
+.mode-bar[hidden], .phrases[hidden] { display: none; }
+.mode-title { flex: 1; min-width: 8rem; font-size: 1.08rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mode-choice { display: inline-flex; }
+.mode-choice button { border-radius: 0; }
+.mode-choice button:first-child { border-radius: 6px 0 0 6px; }
+.mode-choice button:last-child { border-radius: 0 6px 6px 0; }
+.mode-bar [aria-pressed="true"], .phrase-bar [aria-pressed="true"] { border-color: #f0b45a; background: #33291a; color: #f0b45a; }
+.mode-new { border-color: #3e9c7c; background: #1f5a47; font-weight: 600; }
+.phrase-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 2px 8px; background: #141f29; }
+.phrase-bar > button[hidden] { display: none; }
+.phrase-bar input { flex: 1; min-width: 12rem; height: 32px; }
+:is(.phrase-bar, .auto-reaction-slot) input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { padding: 3px 8px; border: 1px solid #3a4d5c; border-radius: 6px; background: #0f1921; color: inherit; font: inherit; }
+.phrase-section { margin-bottom: 8px; }
+.phrase-section > summary { padding: 5px 2px; cursor: pointer; }
+.phrase-section > summary strong { font-size: 1rem; }
+.phrase-section > summary small { margin-left: 8px; color: var(--muted); }
+.phrase-section > summary .phrase-warned { color: #f0d070; }
+.phrase-section[data-part] > summary strong { font-weight: 500; font-size: .92rem; color: var(--muted); }
+.phrase-rows { display: grid; gap: 5px; }
+.phrase { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; align-items: baseline; gap: 2px 12px; padding: 7px 12px; border: 1px solid #263844; border-left: 5px solid var(--rx-when, #f0a045); border-radius: 7px; background: #182530; text-align: left; white-space: normal; font-size: .95rem; line-height: 1.35; }
+.phrase[data-lead="while"] { border-left-color: #76ddc4; }
+.phrase:hover, .phrase:focus-visible { background: #1f3340; }
+.phrase[aria-expanded="true"] { border-color: #f0b45a; background: #26241c; }
+.phrase[data-near] { box-shadow: 0 0 0 1px #8fb8ff; }
+.phrase[data-off] { opacity: .6; }
+.phrase i { font-style: normal; }
+.phrase b { font-weight: 600; }
+.phrase-name { grid-column: 1 / -1; color: var(--muted); font-size: .78rem; }
+.phrase :is(.phrase-when, .phrase-do) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.phrase-when > i, .phrase-when > b { color: #f5bd6e; }
+.phrase-only > i { color: #c9a7ff; }
+.phrase-do > i, .phrase-do > b { color: #8ecbff; }
+.phrase-tags { display: flex; gap: 4px; }
+.phrase-tags em { padding: 1px 8px; border: 1px solid #47596a; border-radius: 10px; font-style: normal; font-size: .76rem; white-space: nowrap; }
+.phrase-warning { grid-column: 1 / -1; color: #f0d070; font-size: .84rem; }
+.phrase-part { display: flex; gap: 10px; align-items: baseline; padding: 5px 12px; border: 1px solid #22313d; border-radius: 6px; background: none; text-align: left; white-space: normal; font-size: .88rem; }
+.phrase-part strong { flex: 0 0 auto; max-width: 45%; font-weight: 600; }
+.phrase-part span { color: var(--muted); }
+.phrase-part:hover, .phrase-part:focus-visible { background: #1f3340; }
+.phrase-empty { color: var(--muted); }
+.logic-index[data-phrases-on] { display: none; }
+.logic-sommaire:has(+ .logic-index[data-phrases-on]) { max-height: none; flex: 1 1 auto; border-bottom: 0; }
+@container (max-width: 620px) { .phrase { grid-template-columns: minmax(0, 1fr) auto; } .phrase-do { grid-column: 1 / -1; } }
+.phrases { container-type: inline-size; }
+/* One link is being set: the others stay in « Vue liste ». */
+.auto-reaction-body > .auto-rules:has([data-auto-done]) :is(section, li, h4, .auto-warnings):not(:has([data-auto-done])) { display: none; }

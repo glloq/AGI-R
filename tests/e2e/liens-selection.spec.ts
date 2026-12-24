@@ -1,7 +1,9 @@
 // LIENS-2 (docs/140) : l'objet choisi suit l'auteur d'un atelier à l'autre.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('l’objet choisi : proposé en premier dans Meshs, retrouvé en revenant ; ZIA le fait parler en un clic', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

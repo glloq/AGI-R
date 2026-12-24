@@ -1,0 +1,83 @@
+// ORCH-CLAIR (docs/174, greg 2026-12-24) : « Orchestrer » s'ouvre sur des phrases par pièce ; la
+// réaction cliquée se règle dessous, au centre ; déclencheur et action se choisissent en deux temps.
+import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+
+async function openComplexe(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-phrase]').first()).toBeVisible({ timeout: 30_000 });
+}
+
+test('Orchestrer · arrivée en phrases, réglage au centre, rien dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openComplexe(page);
+  await expect(page.locator('[data-logic-graph]')).toBeHidden();
+  await expect(page.locator('[data-logic-index]')).toBeHidden();
+  // Une phrase dit son déclencheur et ses actions.
+  const row = page.locator('[data-phrase="reaction:bouton-rouge"]');
+  await expect(row).toContainText('Quand on actionne');
+  await expect(row).toContainText('La salle rouge');
+  // Rien de caché : chaque réaction et chaque lien d'état a sa phrase, une seule fois.
+  const total = Number((await page.locator('[data-phrase-filter="all"]').textContent())!.replace(/\D/g, ''));
+  await expect(page.locator('[data-phrase]')).toHaveCount(total);
+  await expect(page.locator('[data-phrase-section="part:builtin"]')).toBeVisible();
+  // Un clic : la fiche sous la phrase, pas à droite ; un second la referme.
+  await row.click();
+  const slot = page.locator('[data-phrases] .auto-reaction-slot');
+  await expect(slot.locator('[data-block="when"]')).toBeVisible();
+  await expect(page.locator('.studio-right [data-rx-card]')).toHaveCount(0);
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  // La phrase suit ce qu'on écrit, et le champ garde le clavier.
+  const text = slot.locator('[data-key="do.0.text"]');
+  await text.fill('Entrez.');
+  await text.press('Enter');
+  await expect(row).toContainText('Entrez.');
+  await expect(text).toBeFocused();
+  await row.click();
+  await expect(slot).toBeHidden();
+  // La recherche, les vérifications, une pièce seule.
+  await page.locator('[data-phrase-search]').fill('levier mural essaye');
+  await expect(page.locator('[data-phrase]')).toHaveCount(1);
+  await page.locator('[data-phrase-search]').fill('');
+  await page.locator('[data-phrase-filter="check"]').click();
+  await expect(page.locator('[data-phrase], [data-phrase-check]').first()).toContainText('⚠');
+  await page.locator('[data-summary-piece="rouge"]').click();
+  await expect(page.locator('[data-mode-title]')).toHaveText('Salle rouge');
+  await expect(page.locator('[data-phrase-filter="check"]')).not.toHaveAttribute('aria-pressed', 'true');
+  // Le schéma à un clic, gardé à la visite suivante.
+  await page.locator('[data-logic-mode="schema"]').click();
+  await expect(page.locator('[data-sheet-canvas]')).toBeVisible();
+  await expect(page.locator('[data-phrases]')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('Orchestrer · « + Quand… faire… » : déclencheur puis action, chacun en deux temps', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('[data-phrase]').first()).toBeVisible({ timeout: 20_000 });
+  const before = await page.locator('[data-phrase]').count();
+  await page.locator('[data-mode-new]').click();
+  // 1. Le déclencheur : l'objet, puis ce qui lui arrive.
+  const when = page.locator('[data-rx-picker="when"]');
+  await expect(when.locator('[data-rx-pick-search]')).toBeFocused();
+  await when.locator('[data-rx-pick="e:free-switch"]').click();
+  await when.locator('[data-rx-option]').first().click();
+  // 2. L'action s'ouvre toute seule ; la recherche porte sur l'objet et son verbe à la fois.
+  const act = page.locator('[data-rx-picker="do"]');
+  await act.locator('[data-rx-pick-search]').fill('allumer voyant libre');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-rx-picker]')).toHaveCount(0);
+  const row = page.locator('[data-phrase][aria-expanded="true"]');
+  await expect(row).toContainText('Quand on actionne Interrupteur libre');
+  await expect(row).toContainText('Allumer Voyant libre');
+  await expect(page.locator('[data-phrase]')).toHaveCount(before + 1);
+  // Le nom d'une ligne rouvre le même choix ; l'objet peut être montré dans la vue ou l'arborescence.
+  await page.locator('.auto-reaction-slot [data-key="do.0.subject"]').click();
+  await act.locator('[data-rx-pick-point]').click();
+  await selectEntity(page, 'free-door');
+  await expect(act.locator('.rx-picker-chosen')).toContainText('Porte libre');
+  await act.locator('[data-rx-option]').first().click();
+  await expect(row).toContainText('Ouvrir Porte libre');
+});

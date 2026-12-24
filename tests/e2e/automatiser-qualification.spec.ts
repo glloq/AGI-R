@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 // These tests start on « Réactions » or « Câblage » and open « Graphe » themselves.
 test.beforeEach(({ page }) => automationWithoutGraph(page));

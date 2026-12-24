@@ -27,6 +27,12 @@ test('réactions : condition groupée, calcul, cas, plusieurs objets et bloc app
     await card.locator(`[data-rx-picker="${list}"] [data-rx-pick="${action}"]`).click();
   };
 
+  // ORCH-CLAIR: a condition is chosen in two steps, what is read, then its state.
+  const chosen = async (what: string, state: string) => {
+    await card.locator(`[data-rx-picker] [data-rx-pick="${what}"]`).click();
+    await card.locator(`[data-rx-picker] [data-rx-option="${state}"]`).click();
+  };
+
   // 1. A block: the model writes a reaction without a trigger; the warning says nothing calls it yet.
   await page.locator('[data-rx-models-toggle]').click();
   await page.locator('[data-rx-model="block"]').click();
@@ -38,12 +44,11 @@ test('réactions : condition groupée, calcul, cas, plusieurs objets et bloc app
   await page.locator('[data-rx-new]').click();
   await field('when.0.subject').selectOption('cond');
   await field('when.0.if.add').click();
-  await field('when.0.if.1.subject').selectOption('group');
-  await field('when.0.if.1.is').selectOption('no');
+  await chosen('group', 'no');
   await field('when.0.if.1.group.0.subject').selectOption('robot');
   await field('when.0.if.1.group.0.is').selectOption('compact');
   await field('when.0.if.1.group.add').click();
-  await field('when.0.if.1.group.1.subject').selectOption('values');
+  await chosen('values', 'at-least');
   await field('when.0.if.1.group.1.b.source').selectOption('m:presses');
   await expect(card.locator('.rx-issue')).toHaveCount(0);
   await expect(sentence).toContainText('R-01 est replié');

@@ -635,6 +635,17 @@ export async function automationWithoutGraph(page: Page) {
   });
 }
 
+/** ORCH-CLAIR (docs/174): « Orchestrer » opens on sentences; a test of the nodes starts on « Schéma », as an author who chose it. */
+export async function schemaMode(page: Page) {
+  await page.addInitScript(() => {
+    const key = 'agi-r.automation-editor.v1';
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+      if (!('mode' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, mode: 'schema' }));
+    } catch { /* The default layout. */ }
+  });
+}
+
 /**
  * « Outils » of Construire (lot OUTILS-2): the tool's family on the left, then the tool in its row
  * (by its key, `data-tool-tile`, or by its name).

@@ -131,7 +131,8 @@ test('Orchestrer : une réaction fait faire un geste de R-01, et « Essayer » l
   const steps = await card.locator('.rx-steps > .rx-step').count();
   await card.locator('[data-key="do.add"]').click();
   await card.locator('[data-rx-pick="robot"]').click();
-  await card.locator(`[data-key="do.${steps}.verb"]`).selectOption('gesture');
+  await card.locator('[data-rx-option="gesture"]').click();
+  await expect(card.locator(`[data-key="do.${steps}.verb"]`)).toHaveValue('gesture');
   await expect(card.locator(`[data-key="do.${steps}.gesture"]`)).toHaveValue('s-incline');
   await expect(sentence).toContainText('R-01 fait le geste « S’incline »');
 

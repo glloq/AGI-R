@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('mesures Orchestrer sur la salle réactions', async ({ page }, info) => {
   test.setTimeout(120000);

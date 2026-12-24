@@ -1,6 +1,9 @@
 // LIENS-17 (docs/140) : une caméra posée d'un clic va au mur, et sert de capteur.
 import { expect, test } from '@playwright/test';
+import { schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('caméra : posée au mur en hauteur, « + Quand il détecte… », puis l’énigme « Repéré par une caméra »', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

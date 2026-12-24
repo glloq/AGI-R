@@ -1,8 +1,10 @@
 // ORCH-G1 (docs/131, greg 2026-12-21) : le Sommaire de la logique à gauche (niveau, pièces, énigmes,
 // feuilles), l'objet choisi dans Construire qui ne grise plus le graphe en arrivant, un clic sans saut.
 import { expect, test } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('Orchestrer · sommaire, arrivée depuis Construire sans grisage, clic sans saut', async ({ page }) => {
   test.setTimeout(90_000);

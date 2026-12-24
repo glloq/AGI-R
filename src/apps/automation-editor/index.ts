@@ -31,7 +31,7 @@ import { presentationIndex } from './presentation-index';
 import { isMachine, machineSettings } from '../machine-settings';
 import '../machine-settings.css';
 import { cycleClipId, motionCycle } from '../../content/motion-cycle';
-import { mountMixed } from './mixed-view';
+import { mountMixed, type LogicMode } from './mixed-view';
 import { mountLogicSummary } from './logic-sommaire';
 import { confirmWire } from './confirm-wire';
 import { mountLogicIndex } from './logic-index';
@@ -66,7 +66,7 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; classic?: boolean; left?: 'logic' | 'tree' | 'abilities' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; classic?: boolean; left?: 'logic' | 'tree' | 'abilities'; mode?: LogicMode }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -137,6 +137,7 @@ function loadPrefs(): Prefs {
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
     if (stored.classic === true) prefs.classic = true;
+    if (stored.mode === 'schema') prefs.mode = 'schema';
     if (stored.left === 'logic' || stored.left === 'tree' || stored.left === 'abilities') prefs.left = stored.left;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
@@ -881,7 +882,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const index = presentationIndex();
   const createReaction = (mode?: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => {
     // In the graph (AUTO-4c): the new reaction's card opens at the right, the graph kept.
-    if (currentView() === 'mixed' && rightBelow.isConnected) { reactionsPanel.create(mode, chosen); dockReaction(undefined); return; }
+    if (currentView() === 'mixed' && rightBelow.isConnected) {
+      const ask = mode || chosen ? undefined : reactionsPanel.compose();
+      if (!ask) reactionsPanel.create(mode, chosen);
+      if (dockReaction(undefined) && ask) reactionsPanel.ask(ask);
+      return;
+    }
     showView('reactions');
     reactionsPanel.create(mode, chosen);
   };
@@ -902,81 +908,33 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const slotWide = document.createElement('button');
   slotWide.type = 'button';
   slotWide.dataset.autoReactionWide = '';
-  slotWide.textContent = 'En grand';
-  slotWide.title = 'La même fiche en grand, avec la liste des réactions';
+  slotWide.textContent = 'Vue liste';
+  slotWide.title = 'La même fiche à côté de la liste des réactions, des mémoires et des mouvements enregistrés';
   const slotClose = document.createElement('button');
   slotClose.type = 'button';
   slotClose.dataset.autoReactionClose = '';
   slotClose.textContent = 'Fermer';
   slotClose.title = 'Revenir à l’objet choisi';
-  // ORCH-G2 (docs/131): « Quand / Faire », the card of a reaction in a large window over the graph,
-  // in three columns; the tree, the 3D view and its « désigner » stay at hand around it.
+  // Under the nodes, the card takes half of the centre; « Agrandir » (or a second click on the node) gives it all.
   const slotBig = document.createElement('button');
   slotBig.type = 'button';
   slotBig.dataset.autoReactionBig = '';
-  slotBig.textContent = '⤢ Quand / Faire';
-  slotBig.title = 'La fiche en grand, en trois colonnes : ce qui la lance, ce qui doit être vrai, ce qu’elle fait (double clic sur la réaction dans le graphe)';
+  slotBig.onclick = () => enlarge(!reactionSlot.hasAttribute('data-full'));
   slotHead.append(slotTitle, slotBig, slotWide, slotClose);
   const slotBody = document.createElement('div');
   slotBody.className = 'auto-reaction-body';
-  const slotAway = document.createElement('p');
-  slotAway.className = 'auto-reaction-away';
-  slotAway.textContent = 'Ouverte en grand dans « Quand / Faire ».';
-  slotAway.hidden = true;
-  reactionSlot.append(slotHead, slotAway, slotBody);
-  const bigWindow = document.createElement('section');
-  bigWindow.className = 'auto-quand-faire';
-  bigWindow.dataset.quandFaire = '';
-  bigWindow.setAttribute('role', 'dialog');
-  bigWindow.setAttribute('aria-label', 'Quand / Faire');
-  bigWindow.hidden = true;
-  const bigHead = document.createElement('div');
-  bigHead.className = 'auto-quand-faire-head';
-  const bigTitle = document.createElement('strong');
-  bigTitle.textContent = 'Quand / Faire';
-  const bigHint = document.createElement('span');
-  bigHint.textContent = 'Se lit de gauche à droite : ce qui la lance, ce qui doit être vrai à cet instant, puis ce qu’elle fait de haut en bas.';
-  const bigClose = document.createElement('button');
-  bigClose.type = 'button';
-  bigClose.dataset.quandFaireClose = '';
-  bigClose.textContent = 'Fermer';
-  bigClose.title = 'Revenir au graphe (Échap) ; la fiche reste à droite';
-  bigHead.append(bigTitle, bigHint, bigClose);
-  const bigBody = document.createElement('div');
-  bigBody.className = 'auto-quand-faire-body';
-  bigWindow.append(bigHead, bigBody);
-  function openBig() {
-    if (docked?.kind !== 'reaction' || !bigWindow.isConnected && !mountBig()) return;
-    reactionsPanel.dock(bigBody);
-    bigWindow.hidden = false;
-    slotAway.hidden = false;
-    slotBody.hidden = true;
-    slotBig.hidden = true;
-    bigWindow.querySelector<HTMLElement>('[data-rx-jump="label"], .rx-title')?.focus({ preventScroll: true });
+  reactionSlot.append(slotHead, slotBody);
+  function enlarge(full: boolean) {
+    reactionSlot.toggleAttribute('data-full', full);
+    slotBig.textContent = full ? 'Réduire' : 'Agrandir';
+    slotBig.title = full ? 'Revoir le schéma au-dessus (Échap)' : 'Toute la place pour les réglages (deux clics sur la réaction du schéma)';
   }
-  function closeBig(back = true) {
-    if (bigWindow.hidden) return;
-    bigWindow.hidden = true;
-    slotAway.hidden = true;
-    slotBody.hidden = false;
-    slotBig.hidden = false;
-    if (back && docked && docked.kind !== 'rule') reactionsPanel.dock(slotBody);
-  }
-  /** The window lies over the graph, in the atelier's body. */
-  function mountBig() {
-    const body = q('[data-auto-mixed]').parentElement;
-    if (!body) return false;
-    body.append(bigWindow);
-    return true;
-  }
-  slotBig.onclick = openBig;
-  bigClose.onclick = () => closeBig();
-  bigWindow.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    const target = event.target as HTMLElement;
-    if (target.closest('[data-rx-picker], select, dialog')) return;
+  enlarge(false);
+  reactionSlot.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !reactionSlot.hasAttribute('data-full')) return;
+    if ((event.target as HTMLElement).closest('[data-rx-picker], select, dialog')) return;
     event.stopPropagation();
-    closeBig();
+    enlarge(false);
   });
   const rightBelow = document.createElement('div');
   rightBelow.className = 'auto-below';
@@ -1003,19 +961,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       machineSlot.append(go);
     }
   }
-  rightBelow.append(reactionSlot, machineSlot, objectSheet);
+  rightBelow.append(machineSlot, objectSheet);
   // A rule « tant que » of the graph (AUTO-4e.2): the form of « Règles » docked the same way.
   const rulesRoot = q('[data-auto-rules]');
   const rulesHome = document.createComment('Règles');
   rulesRoot.before(rulesHome);
   function undockReaction() {
     if (reactionSlot.hidden) return;
-    closeBig(false);
+    enlarge(false);
     if (docked?.kind === 'rule') { rulesHome.after(rulesRoot); rules.show(false); }
     else reactionsPanel.dock(undefined);
     reactionSlot.hidden = true;
-    rightBelow.removeAttribute('data-reaction');
     docked = undefined;
+    placeSlot();
+  }
+  /** ORCH-CLAIR (docs/174): the settings stand in the centre, under their sentence or under the nodes. */
+  function placeSlot() {
+    mixed?.place(docked ? reactionSlot : undefined, docked && (docked.kind === 'rule' ? `rule:${docked.id}/${docked.input}` : docked.id ? `${docked.kind}:${docked.id}` : undefined));
   }
   /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
   let docked: { kind: 'reaction' | 'memory' | 'link' | 'rule'; id: string; input?: string } | undefined;
@@ -1025,19 +987,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (docked?.kind === 'rule') undockReaction();
     if (id === undefined) id = kind === 'reaction' ? shownReaction?.id ?? '' : '';
     else if (kind === 'memory') reactionsPanel.openMemory(id); else if (kind === 'reaction') reactionsPanel.open(id);
-    reactionsPanel.dock(bigWindow.hidden ? slotBody : bigBody);
+    reactionsPanel.dock(slotBody);
     docked = { kind, id };
-    if (kind !== 'reaction') closeBig();
-    slotBig.hidden = kind !== 'reaction' || !bigWindow.hidden;
     slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
       : kind === 'link' ? 'Lien d’état'
       : shownReaction?.id === id ? shownReaction.label : 'Réaction';
-    bigTitle.textContent = 'Quand / Faire · ' + slotTitle.textContent;
     reactionSlot.hidden = false;
-    rightBelow.setAttribute('data-reaction', '');
+    placeSlot();
     return true;
   }
   slotClose.onclick = undockReaction;
+  // « Terminé » of a link closes its card: the list of every link belongs to « Vue liste ».
+  slotBody.addEventListener('click', event => { if ((event.target as HTMLElement).closest('[data-auto-done]')) undockReaction(); });
   /** The rule that ends at `edge`, its form at the right, the graph kept (false: not possible here). */
   function dockRule(edge: { readonly to: string; readonly input: string }) {
     if (!rightBelow.isConnected || !editor.editing || !rules.sentence(edge)) return false;
@@ -1048,7 +1009,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     docked = { kind: 'rule', id: edge.to, input: edge.input };
     slotTitle.textContent = `Règle « tant que » · ${label(edge.to)}`;
     reactionSlot.hidden = false;
-    rightBelow.setAttribute('data-reaction', '');
+    placeSlot();
     return true;
   }
   slotWide.onclick = () => {
@@ -1109,7 +1070,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const id = node.dataset.mixedLine!, at = event.timeStamp;
     const again = lastPress?.id === id && at - lastPress.at < 600;
     lastPress = again ? undefined : { id, at };
-    if (again) setTimeout(openBig);
+    if (again) setTimeout(() => { if (docked?.kind === 'reaction') enlarge(true); });
   }, { capture: true, signal });
   let mixed: ReturnType<typeof mountMixed> | undefined;
   let summaryBound = false;
@@ -1132,7 +1093,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     pickable: id => !editor.previewMasked(id) && !editor.isHidden(id) && !editor.isLocked(id) && !lab.session().edit.cutaway.has(id),
     select: id => editor.select(id),
     create: createReaction,
-    logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); },
+    logic: () => { host.querySelector<HTMLButtonElement>('[data-left-tab="logic"]')?.click(); logicIndex.focus(); mixed?.about(); },
   }, signal);
   // « Capacités » (AUTO-3, docs/97): what the selected object can signal and do, one click to a reaction.
   const abilities = mountAbilities(host.querySelector<HTMLElement>('[data-auto-abilities]')!, {
@@ -1176,6 +1137,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let returning = false;
   function resetNavigation() {
     overview = opensOnGraph();
+    undockReaction();
     mixedRoot.replaceChildren();
     mixed = undefined;
     summaryBound = false;
@@ -1237,7 +1199,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       shownRoom = undefined;
       render();
       view.invalidate();
-      if (overview) return report('Graphe : choisissez un nœud pour ouvrir son atelier. Ctrl+F pour chercher dans le niveau.');
+      if (overview) return report('Cliquez une réaction pour la régler. Ctrl+F pour chercher dans le niveau.');
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
         : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
     };
@@ -1358,6 +1320,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
             lab.host.querySelector<HTMLElement>('[data-sounds-mode]')?.click();
           }
         }
+      }, {
+        read: () => prefs.mode ?? 'phrases',
+        write: mode => { prefs.mode = mode; savePrefs(); },
+        close: undockReaction,
       });
       if (!summaryBound) { summaryBound = true; mixed.listen(() => summaryPanel.fill(mixed?.summary())); }
       mixed.fill(current, index(current), chosen, editing ? editor.selectedIds : []);
@@ -1718,8 +1684,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
           : 'Atelier « Orchestrer » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
         return;
       }
-      report(links ? 'Atelier « Orchestrer » : tirez un fil d’une sortie (à droite d’un nœud) vers une entrée, ou utilisez « Quand… alors… ». Un clic sur un nœud le sélectionne dans la vue.'
-        : 'Atelier « Orchestrer » : rien n’est encore relié. Choisissez une source après « Quand », ce qu’elle commande après « alors », puis « Relier » — ou tirez un fil d’un nœud à l’autre.');
+      report(links ? 'Orchestrer : chaque ligne dit une réaction du niveau. Cliquez-la pour la régler ; « + Quand… faire… » en écrit une.'
+        : 'Orchestrer : rien n’est encore relié. « + Quand… faire… » écrit la première réaction.');
       return;
     }
     on = false;

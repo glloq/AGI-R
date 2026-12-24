@@ -25,8 +25,8 @@ test('Orchestrer : qui parle, humeur, affection et mots entendus de chaque IA', 
   await expect(card.locator('[data-rx-who-note="noir"]')).toBeVisible();
   // A condition on Roux's mood.
   await card.locator('[data-key="if.add"]').click();
-  await card.locator('[data-key="if.0.subject"]').selectOption('z:mood:roux');
-  await card.locator('[data-key="if.0.is"]').selectOption('sulky');
+  await card.locator('[data-rx-picker="if"] [data-rx-pick="z:mood:roux"]').click();
+  await card.locator('[data-rx-picker="if"] [data-rx-option="sulky"]').click();
   await expect(sentence).toContainText('Roux est vexée');
   // A trigger: when Gris becomes curious.
   await card.locator('[data-key="when.0.subject"]').selectOption('z:gris');

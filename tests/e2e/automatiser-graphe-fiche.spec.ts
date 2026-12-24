@@ -2,7 +2,9 @@
 // vue 3D ; on la modifie sans quitter le graphe. « En grand » la rouvre dans « Réactions »,
 // « Fermer » rend la fiche de l'objet.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, schemaMode } from './helpers';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('graphe · la fiche d’une réaction s’ouvre et se modifie dans le volet droit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -14,7 +16,7 @@ test('graphe · la fiche d’une réaction s’ouvre et se modifie dans le volet
   const node = page.locator('[data-logic-graph] [data-mixed-line="reaction:open-hall"]');
   await expect(node).toBeVisible();
   await node.click();
-  const slot = page.locator('.studio-right .auto-reaction-slot');
+  const slot = page.locator('.auto-body .auto-reaction-slot');
   await expect(slot).toBeVisible();
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
   await expect(sheet).toBeHidden();
