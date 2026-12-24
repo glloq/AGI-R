@@ -264,6 +264,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:safety-mat', label: 'Tapis de sécurité', group: LINE },
       { value: 'kit:part-sensor', label: 'Capteur de pièces', group: LINE },
       { value: 'kit:count-display', label: 'Compteur de production', group: LINE },
+      { value: 'kit:din-breaker', label: 'Disjoncteur', group: LINE },
       { value: 'kit:utility-post', label: 'Borne de branchement', group: LINE },
       { value: 'kit:hydraulic-unit', label: 'Centrale hydraulique', group: LINE },
       { value: 'kit:vacuum-unit', label: 'Centrale de vide', group: LINE },

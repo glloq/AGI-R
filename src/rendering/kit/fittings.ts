@@ -1,5 +1,5 @@
 import { isPort } from '../../content/fitting-kinds';
-import { beltPlace, DESK, MOTOR, motorPlace, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { beltPlace, DESK, MOTOR, motorPlace, PLATE, STRIP, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import type { Entity } from '../../content/room';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
@@ -38,9 +38,10 @@ export function port(m: Mesher, kind: PortKind, at: Readonly<Vec3>, normal: Read
   if (back) collar(-back, -0.01, radius + 0.004, steel);
 }
 
-function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly<Vec3>) {
+function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly<Vec3>, inside = false) {
   const [x, y, z] = at;
   const front = z + way * d;
+  if (inside) { openCabinet(m, at, way, [w, h, d]); return; }
   m.box([x, y, z + way * d / 2], [w, h, d], white);
   // Its frame on the machine, the plinth, the door with its gap, handle and hinges.
   m.box([x, y, z - way * 0.05], [w * 0.7, h * 0.8, 0.12], darkSteel);
@@ -49,7 +50,11 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
   m.box([x, y + 0.03, front], [w - 0.045, h - 0.115, 0.02], white);
   m.box([x + 0.36 * w, y, front + way * 0.015], [0.022, 0.13, 0.025], darkSteel);
   for (const up of [-0.28, 0.32]) m.box([x - w / 2 + 0.016, y + up * h, front + way * 0.006], [0.02, 0.06, 0.02], steel);
-  // The switch, two lights, the sign of danger, the slots of air.
+  cabinetDoor(m, [x, y], front, way, w, h);
+}
+
+/** What is on the door of a cabinet: the switch, two lights, the sign of danger, the slots of air. */
+export function cabinetDoor(m: Mesher, [x, y]: readonly [number, number], front: number, way: number, w: number, h: number) {
   const top = y + h / 2 - 0.13;
   m.box([x - 0.26 * w, top, front + way * 0.014], [0.07, 0.07, 0.012], hazard);
   m.box([x - 0.26 * w, top, front + way * 0.026], [0.018, 0.056, 0.02], rgb('#c0392b'));
@@ -60,6 +65,33 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
   m.face([x, y + 0.052, face + way * skin], [0.012, 0.036, 0], 2, way as 1 | -1, black);
   for (let k = 0; k < 3; k++) m.face([x, y - h / 2 + 0.12 + k * 0.03, face], [w * 0.45, 0.012, 0], 2, way as 1 | -1, black);
 }
+
+/**
+ * The same cabinet, its door an object of its own (content/cabinet-inside.ts): the case, the strip of
+ * the latch, and on the plate what never moves: a row of modules, the trunking, the terminals.
+ */
+function openCabinet(m: Mesher, [x, y, z]: Readonly<Vec3>, way: number, [w, h, d]: Readonly<Vec3>) {
+  const wall = 0.016, back = z + way * PLATE, right = x + way * w / 2;
+  m.box([x, y, z - way * 0.05], [w * 0.7, h * 0.8, 0.12], darkSteel);
+  m.box([x, y, z + way * PLATE / 2], [w, h, PLATE], white);
+  m.box([x - way * (w - wall) / 2, y, z + way * d / 2], [wall, h, d], white);
+  m.box([right - way * STRIP / 2, y, z + way * d / 2], [STRIP, h, d], white);
+  m.box([x, y + (h - wall) / 2, z + way * d / 2], [w, wall, d], white);
+  m.box([x, y - h / 2 + 0.03, z + way * (d / 2 + 0.004)], [w + 0.01, 0.06, d], darkSteel);
+  const wide = w - STRIP - wall, cx = x - way * (STRIP - wall) / 2, face = (skins: number) => back + way * skins * skin;
+  const plate = (dx: number, dy: number, sx: number, sy: number, color: RGB, skins = 2) => m.face([cx + way * dx, y + dy, face(skins)], [sx, sy, 0], 2, way as 1 | -1, color);
+  plate(0, 0.02, wide - 0.02, h - 0.1, rgb('#d9a441'), 1);
+  // The trunking down both sides and between the two rows, the rail and its modules, the wires down to the terminals.
+  for (const side of [-1, 1]) plate(side * (wide / 2 - 0.022), 0.02, 0.024, h - 0.13, rgb('#8b959b'));
+  plate(0, 0.012 * h, wide - 0.07, 0.026, rgb('#8b959b'));
+  const top = y + h / 2 - 0.075;
+  m.box([cx, top, back + way * 0.012], [wide - 0.08, 0.05, 0.024], rgb('#3a4247'));
+  for (let k = 0; k < 4; k++) m.face([cx + way * (k - 1.5) * (wide - 0.1) / 4, top, back + way * (0.024 + skin)], [(wide - 0.1) / 4 - 0.012, 0.03, 0], 2, way as 1 | -1, k % 2 ? white : rgb('#cfd6d9'));
+  const low = -h / 2 + 0.1;
+  m.box([cx, y + low, back + way * 0.012], [wide - 0.08, 0.035, 0.024], rgb('#7e8a90'));
+  WIRES.forEach((tint, k) => { plate((k - 1.5) * 0.02, (low + 0.012 * h) / 2, 0.006, 0.012 * h - low, rgb(tint), 3); });
+}
+const WIRES = ['#c0392b', '#2b6fc4', '#2f9e4f', '#1d2225'];
 
 /** A screen on a foot, before the machine: three curves and three buttons, that command nothing. */
 function desk(m: Mesher, at: Readonly<Vec3>, way: number) {
@@ -137,7 +169,7 @@ export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = fa
   }
   for (const fitting of fittings) {
     const { at, normal } = fittingPlace(fitting, size, foot);
-    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size, foot));
+    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size, foot), fitting.inside);
     else if (isPort(fitting.kind)) port(m, fitting.kind, at, normal);
     else if (fitting.kind === 'desk') desk(m, at, normal[2]);
     else if (fitting.kind === 'guard') guard(m, at, normal[2], size);

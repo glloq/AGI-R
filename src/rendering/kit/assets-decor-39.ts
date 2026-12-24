@@ -1,7 +1,7 @@
 import { Matrix4 } from 'three';
 import { fixedPorts, needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
-import { port } from './fittings';
+import { cabinetDoor, port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
 import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
 import { capped, clear, strapping } from '../parts/shapes';
@@ -78,6 +78,32 @@ const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
     for (const side of [-1, 1]) light.box([side * w * 0.3, top - 0.088, d * 0.46 + 0.003], [0.05, 0.04, 0.02], rgb('#35c46a'));
   }
   for (const side of [-1, 1] as const) for (let k = 0; k < 6; k++) body.face([side * (w * 0.4 + skin), -top + 0.2 + k * 0.06, -0.06 * d], [0, 0.03, d * 0.7], 0, side, k % 2 ? black : hazard);
+};
+
+/** The leaf of a cabinet that opens: hinges at −x, the look of the closed one in front, a pocket for the diagrams behind. */
+const cabinetLeaf: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  // The panel is a third of the box: what stands out of it on both sides is within.
+  const thick = d / 3, front = d / 15, back = front - thick;
+  body.box([0, 0, front - thick / 2], [w, h, thick], c.base);
+  for (const up of [-0.28, 0.32]) body.box([-w / 2 + 0.012, up * h, front], [0.02, 0.06, 0.02], steel);
+  cabinetDoor(body, [0, -0.02], front - 0.01, 1, w, h);
+  body.box([0, -0.18 * h, back - 0.004], [w * 0.62, h * 0.26, 0.008], steel);
+  body.face([0.02 * w, -0.1 * h, back - 0.008 - skin], [w * 0.44, h * 0.16, 0], 2, -1, white);
+};
+/** The latch beside it: a lock plate, and the handle that shines a little for R-01 to find it. */
+const cabinetLatch: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  body.box([0, 0, -0.35 * d], [w, h, 0.3 * d], darkSteel);
+  body.prism([0, 0.22 * h, 0], 2, -0.2 * d, 0.1 * d, 0.3 * w, 8, steel);
+  light.box([0, 0, 0.27 * d], [0.4 * w, 0.72 * h, 0.4 * d], rgb(color));
+};
+/** A breaker of the plate: its case, and the toggle, high, that is lit while it is on. */
+const dinBreaker: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  body.box([0, 0, -0.2 * d], [w, h, 0.6 * d], white);
+  body.box([0, 0, 0.14 * d], [w * 0.92, h * 0.5, 0.1 * d], rgb('#cfd6d9'));
+  body.face([0, 0, 0.19 * d + skin], [w * 0.5, h * 0.4, 0], 2, 1, black);
+  for (const side of [-1, 1]) for (const x of [-0.27, 0.27]) body.face([x * w, side * 0.38 * h, 0.1 * d + skin], [w * 0.2, h * 0.1, 0], 2, 1, darkSteel);
+  light.box([0, 0.05 * h, 0.32 * d], [w * 0.42, h * 0.24, 0.34 * d], rgb(color));
 };
 
 const green = rgb('#35c46a');
@@ -1029,7 +1055,7 @@ const counter: Model = {
 export const models = { 'cube-molder': molder, 'cube-saw': saw, 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'hydraulic-unit': hydraulicUnit, 'vacuum-unit': vacuumUnit, 'dust-collector': dustCollector, 'count-display': still(counter),
+  'cabinet-door': cabinetLeaf, 'cabinet-latch': cabinetLatch, 'din-breaker': dinBreaker, 'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'hydraulic-unit': hydraulicUnit, 'vacuum-unit': vacuumUnit, 'dust-collector': dustCollector, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 

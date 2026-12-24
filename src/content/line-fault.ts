@@ -14,11 +14,19 @@ import { block, ruleActions, ruleSources, writeRule } from './wiring-rules';
 export const FAULT_AFTER = 10;
 const SIZE = [0.12, 0.12, 0.06] as const;
 
+/** The button that starts this machine again, if it breaks down. */
+export const faultButton = (room: Pick<Room, 'entities' | 'links'>, id: string) => room.entities.find(entity => entity.parent === id && entity.mechanism?.type === 'timed-button' && room.links.some(link => link.from === entity.id && link.input === 'reset'));
+/** Where that button is on the front of the machine. */
+export function faultPlace(room: Pick<Room, 'entities'>, machine: Entity) {
+  const { position, size, yaw } = buttonOn(room, machine, SIZE, 0.17, { id: 'relance', label: '', model: 'button-round', color: '#35c46a', mechanism: {} });
+  return { position, size, ...(yaw ? { yaw } : {}) };
+}
+
 /** The room where this machine stops after `after` pieces; or why not. */
 export function withFault(room: Room, id: string, after = FAULT_AFTER): { readonly room: Room; readonly button: string; readonly count: string } | string {
   const machine = room.entities.find(entity => entity.id === id);
   if (!machine) return 'Machine introuvable.';
-  if (room.entities.some(entity => entity.parent === id && entity.mechanism?.type === 'timed-button' && room.links.some(link => link.from === entity.id && link.input === 'reset'))) return 'Cette machine a déjà une panne à réparer.';
+  if (faultButton(room, id)) return 'Cette machine a déjà une panne à réparer.';
   const found = sensorAt(room, machine, 'out');
   if (typeof found === 'string' && !room.entities.some(entity => entity.id === found)) return found;
   const sensor = typeof found === 'string' ? found : found.sensor;

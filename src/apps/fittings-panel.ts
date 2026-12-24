@@ -6,13 +6,23 @@ import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-su
 import { usualPorts } from '../content/fitting-usual';
 import { plugCount, wirable, wire, wiringNote } from '../content/fitting-wiring';
 import { lacksSource, withPost } from '../content/post-place';
-import { FAULT_AFTER, withFault } from '../content/line-fault';
+import { CABINET_SLOT_LABELS, CABINET_SLOTS, hasInside, insideOf, withCabinet, withInside, withoutInside, withoutSlot, withSlot, type CabinetSlot } from '../content/cabinet-inside';
+import { FAULT_AFTER, faultButton, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
 import { lineMembers, withLineStop } from '../content/line-stop';
 import { additionsOf, withoutAddition, type Addition } from '../content/machine-additions';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
+
+const INSIDE_HINTS: Record<CabinetSlot, string> = {
+  main: 'R-01 coupe la machine et la remet en marche ici. Le lien se lit et se change dans « Orchestrer ».',
+  fuse: 'La machine attend son fusible, posé au sol devant elle : déplacez-le où R-01 devra le trouver.',
+  reset: 'Le bouton qui relance la machine après sa panne passe derrière la porte. Il faut « Panne à réparer ».',
+  spare: 'Un disjoncteur que rien ne suit encore : reliez-le à une lampe, une porte ou une ligne dans « Orchestrer ».',
+};
+/** An option on or off: a cabinet goes with what is in it. */
+const set = (room: Room, id: string, kind: FittingKind, on: boolean, side?: FittingSide) => (kind === 'cabinet' ? withCabinet(room, id, on, side) : withFitting(room, id, kind, on, side));
 
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 /** The way chosen for the last tube, kept for the next one. */
@@ -62,16 +72,39 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     const fitting = entity.fittings?.find(item => item.kind === kind);
     const check = el('input', { type: 'checkbox', checked: !!fitting });
     check.dataset.fitting = kind;
-    check.onchange = () => change(current => withFitting(current, entity.id, kind, check.checked));
+    check.onchange = () => change(current => set(current, entity.id, kind, check.checked));
     const row = el('div', { className: 'fitting-row' }, el('label', FITTING_HINTS[kind] ? { title: FITTING_HINTS[kind] } : {}, check, ` ${FITTING_LABELS[kind]}`));
     if (!fitting) return row;
     const side = el('select', {}, ...sidesFor(kind, entity).map(value => el('option', { value, selected: value === sideOf(fitting) }, SIDE_LABELS[value])));
     side.setAttribute('aria-label', `Côté : ${FITTING_LABELS[kind]}`);
     side.dataset.fittingSide = kind;
-    side.onchange = () => change(current => withFitting(current, entity.id, kind, true, side.value as FittingSide));
+    side.onchange = () => change(current => set(current, entity.id, kind, true, side.value as FittingSide));
     row.append(side);
     if (isPort(kind)) row.append(plugRow(kind));
+    if (kind === 'cabinet') row.append(insideRow());
     return row;
+  };
+  /** The door of the cabinet and what is behind it, each on or off in one click. */
+  const insideRow = () => {
+    const opens = hasInside(entity), held = insideOf(room, entity);
+    const check = el('input', { type: 'checkbox', checked: opens });
+    check.dataset.cabinetInside = '';
+    check.onchange = () => change(current => (check.checked ? withInside : withoutInside)(current, entity.id), check.checked ? 'R-01 ouvre la porte avec sa poignée ; le disjoncteur général coupe la machine.' : 'Armoire refermée, son contenu retiré.');
+    const inside = el('div', { className: 'fitting-inside' }, el('label', { title: 'Une vraie porte, que R-01 ouvre et ferme. Ce qu’il y a derrière n’est pas dessiné en jeu tant qu’elle est fermée.' }, check, ' S’ouvre'));
+    if (!opens) return inside;
+    const slot = (key: CabinetSlot) => {
+      const there = held[key] !== undefined;
+      const button = el('button', { type: 'button', className: 'platform-choice', title: `${INSIDE_HINTS[key]}${there ? ' Cliquez pour le retirer.' : ''}` }, `${there ? '✓' : '+'} ${CABINET_SLOT_LABELS[key]}`);
+      button.setAttribute('aria-pressed', String(there));
+      button.dataset.cabinetSlot = key;
+      button.disabled = key === 'reset' && !faultButton(room, entity.id);
+      button.onclick = () => change(current => (there ? withoutSlot : withSlot)(current, entity.id, key), there ? `${CABINET_SLOT_LABELS[key]} : retiré.` : INSIDE_HINTS[key]);
+      return button;
+    };
+    const devices = el('div', { className: 'platform-choices', role: 'group' }, ...CABINET_SLOTS.map(slot));
+    devices.setAttribute('aria-label', 'Dans l’armoire');
+    inside.append(devices);
+    return inside;
   };
   /** Where something this machine needs has no source: one click sets a post by it. */
   const postRow = () => {

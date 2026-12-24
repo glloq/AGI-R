@@ -47,6 +47,14 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   const options = page.locator('[data-panel="right"] [data-fittings="presse"]');
   await options.locator('[data-fitting="cabinet"]').check();
   await expect(options.locator('[data-fitting-side="cabinet"]')).toHaveValue('back');
+  // Its cabinet opens: a door, its latch and the main breaker, then a fuse to find; all of it goes with the box unticked.
+  await options.locator('[data-cabinet-inside]').check();
+  await expect(options.locator('[data-cabinet-slot="main"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(options.locator('[data-cabinet-slot="reset"]')).toBeDisabled();
+  await options.locator('[data-cabinet-slot="fuse"]').click();
+  await expect(options.locator('[data-cabinet-slot="fuse"]')).toHaveAttribute('aria-pressed', 'true');
+  await options.locator('[data-cabinet-inside]').uncheck();
+  await expect(options.locator('[data-cabinet-slot]')).toHaveCount(0);
   await options.locator('[data-fitting="power"]').check();
   await expect(options.locator('[data-plug-to="power"]')).toHaveValue('borne');
   await options.locator('[data-plug="power"]').click();
