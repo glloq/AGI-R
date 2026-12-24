@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { Connect } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { gameChunks, headsetPlugin } from './tools/game-chunks.ts';
+import { engineFilesPlugin } from './tools/engine-files.ts';
 
 /** Commit of the build, written in benchmark exports (docs/03: versions and commit of every run). */
 function commit() {
@@ -51,7 +52,8 @@ const PRODUCTS: Readonly<Record<string, Record<string, string>>> = {
 
 export default defineConfig(({ command, isPreview, mode }) => ({
   // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
-  base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
+  // The game alone is built with relative addresses (docs/184, ADR 0256): the same files work in any folder of any site.
+  base: command === 'build' && mode === 'game' ? './' : process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
   define: {
     __AGI_R_COMMIT__: JSON.stringify(commit()),
     __AGI_R_STAMP__: JSON.stringify(stamp()),
@@ -60,7 +62,7 @@ export default defineConfig(({ command, isPreview, mode }) => ({
   // The G.H.O.S.T. notice to AIs (AI_README.md, greg) at the root of every build and in its game/
   // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
   // (nothing added to its bundle).
-  plugins: [...(mode === 'game' ? [headsetPlugin] : []), {
+  plugins: [...(mode === 'game' ? [headsetPlugin, engineFilesPlugin(import.meta.dirname)] : []), {
     name: 'agi-r-lab-addresses',
     configureServer: server => { server.middlewares.use(labAddresses); },
     configurePreviewServer: server => { server.middlewares.use(labAddresses); },

@@ -182,7 +182,8 @@ function site(out) {
     const folder = join(out, 'apercu', preview.slug);
     unpack(preview.artifact, folder);
     // A build made before the previews (or by hand) points at the site's root: it would load main's files.
-    if (!readFileSync(join(folder, 'index.html'), 'utf8').includes(previewEnv(preview.branch).AGI_R_BASE)) {
+    // Read in the Lab's page: the game's own addresses are relative (docs/184).
+    if (!readFileSync(join(folder, 'studio/index.html'), 'utf8').includes(previewEnv(preview.branch).AGI_R_BASE)) {
       rmSync(folder, { recursive: true, force: true });
       console.log(`${preview.branch} : build sans chemin d'aperçu, ignoré`);
       continue;

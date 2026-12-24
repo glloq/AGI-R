@@ -88,7 +88,8 @@ function measure(page, { startup = false } = {}) {
   for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) first.add(fileOf(match[1], file));
   const started = startup ? closure([...initial, ...first], lazy) : initial;
   // The styles of the engine come with it (listed by the preload helper of the entry).
-  if (startup) for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/["'`]((?:\.\/)?assets\/[^"'`]+\.css)["'`]/g)) css.push(join(DIST, match[1].replace(/^\.\//, '')));
+  // (written from the page's folder, or from the entry's own: the game is built with relative addresses).
+  if (startup) for (const file of scripts) for (const match of readFileSync(file, 'utf8').matchAll(/["'`](?:\.\/)?(?:assets\/)?([^"'`\/]+\.css)["'`]/g)) css.push(join(DIST, 'assets', match[1]));
   for (const file of started) lazy.delete(file);
   const boot = startup ? sum(initial) : 0;
   return {
