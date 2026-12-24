@@ -23,17 +23,11 @@ test('Ligne de production : la forme et les couleurs d’une arrivée, la forme 
   await selectEntity(page, 'presse');
   await expect(section).toHaveAttribute('data-parts-settings', 'part-station');
   await section.locator('[data-parts="shape"]').selectOption('cube');
-  // Its steam: smaller, then off, with nothing left to set.
-  await section.locator('[data-particles="size"]').fill('0.5');
-  await expect(section.locator('[data-particles="size"]')).toHaveValue('0.5');
-  await section.locator('[data-particles="on"]').uncheck();
-  await expect(section.locator('[data-particles="size"]')).toHaveCount(0);
   // The setting is the level's: it is still there when the object is chosen again.
   await selectEntity(page, 'arrivee');
   await expect(section.locator('[data-parts="shape"]')).toHaveValue('pyramid');
   await selectEntity(page, 'presse');
   await expect(section.locator('[data-parts="shape"]')).toHaveValue('cube');
-  await expect(section.locator('[data-particles="on"]')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

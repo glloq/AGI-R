@@ -213,14 +213,6 @@ Vingt-deux objets du catalogue ont maintenant leurs points, sur le dessus : perc
 
 La fiche de l'objet montre « Branchements » : « Tout brancher », ou une borne en un clic. Rien ne se dessine tant que rien n'est branché, et aucun point n'est ajouté sur le modèle. « Toutes les machines » et le compte du niveau les laissent de côté, car un niveau peut en avoir beaucoup. Un test vérifie que chaque point touche le modèle ; cinq sources avaient le leur un peu au-dessus de leur modèle (compresseur, pompe, transformateur, bouteille de gaz, cuve) et sont corrigées.
 
-## Particules des machines (lot 39)
-
-Question de greg (2026-12-24) : « un système de grosses particules, mais je ne vois pas où c'est réglé ». Elles étaient écrites en dur dans le mouvement de douze machines. Leur fiche a maintenant « Particules » : activer ou couper, taille (25 à 200 %), quantité (25 à 200 % ; pas pour la peinture, dont chaque jet tient à sa buse).
-
-- Champ facultatif `particles` de `part-station` (`size`, `amount`) ; absent, la machine est dessinée comme avant. Noms et bornes : `content/machine-particles.ts`.
-- Ce sont des pièces du mesh de la machine (`loose` dans son modèle) : aucun appel de dessin en plus. Coupées, elles ne sont plus dans le mesh. Au-delà de 100 %, la machine est posée une seconde fois, un peu en avance, pour placer celles qui s'ajoutent.
-- Une nouvelle machine qui en a déclare `loose` et son nom dans `MACHINE_PARTICLES` ; un test vérifie les deux.
-
 ## Intérieur de l'armoire (lot 38)
 
 Demande de greg (2026-12-24) : « Go armoire ». Dans la fiche d'une machine, sous « Armoire électrique », la case **S'ouvre** pose une porte, sa poignée et le disjoncteur général. Quatre appareils, chacun en un clic :

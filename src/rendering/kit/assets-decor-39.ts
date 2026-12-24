@@ -3,7 +3,7 @@ import { fixedPorts, needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
 import { cabinetDoor, port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
-import { group, HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
+import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
 import { capped, clear, strapping } from '../parts/shapes';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
@@ -219,7 +219,6 @@ function feet(m: Mesher, w: number, half: number) {
 /** Two jaws hold the piece, the drill turns and goes down into it, the chips fly, it goes back up. */
 const drill: Model = {
   size: [0.9, 1.8, 1.1],
-  loose: group(5, CHIPS), around: true,
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -473,7 +472,6 @@ const CURLS = 4;
 /** A hollow cutter, wider than the piece, turns and comes down round it: a cube goes in, a cylinder comes out. */
 const rounder: Model = {
   size: [1, 1.8, 1.1],
-  loose: group(3, CURLS), around: true,
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -526,7 +524,6 @@ const rounder: Model = {
 /** A hood comes down on a carton, shakes it open, and goes up from the pieces that were in it. */
 const opener: Model = {
   size: [1.2, 1.9, 1.2],
-  loose: group(2, 5), around: true,
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -574,7 +571,6 @@ const PILE = -0.36;
 /** A disc saw comes down on the cube, between its two guards, and leaves two halves. */
 const saw: Model = {
   size: [1, 1.7, 1.1],
-  loose: group(3, CHIPS),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -885,7 +881,6 @@ const joint = new Matrix4();
 /** Two torches, one on each side: they come down on the edges of the piece and follow them, in sparks. */
 const welder: Model = {
   size: [1.2, 1.6, 1.2],
-  loose: group(5, SPARKS),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
