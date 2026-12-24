@@ -188,7 +188,13 @@ test.each(['tall', 'humanoid'] as const)('le modèle tient un objet dans chaque 
     expect(b[0]).toBeGreaterThan(0.03);
     expect(a[1]).toBeCloseTo(b[1], 2);
     robot.grip({ kind: 'put', id: 'a', at: [-0.15, 0.03, -0.4], size, by: 'L' });
-    run(1.2);
+    // Standing, the knees bend for it: the other thing stays ahead of the tracks and off the floor.
+    for (let i = 0; i < 24; i++) {
+      run(0.04);
+      const carried = robot.heldPoint('b')!;
+      expect(carried[1]).toBeGreaterThan(0.08);
+      expect(carried[2]).toBeLessThan(b[2] + 0.005);
+    }
     expect(robot.heldPoint('a')).toBeUndefined();
     const still = robot.heldPoint('b')!;
     for (const axis of [0, 1, 2] as const) expect(still[axis]).toBeCloseTo(b[axis], 3);

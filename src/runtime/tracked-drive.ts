@@ -174,10 +174,9 @@ export class TrackedDrive {
 
   /**
    * The motor. `factor` scales the top speed (1 on level concrete: the resistance of the surface
-   * and the slope under the robot, `slopeFactor`); `agility`, the top turning speed. `limit`
-   * (RIG-19, human steps): the tracks ask no more than this speed (m/s), whatever the rest.
+   * and the slope under the robot, `slopeFactor`); `agility`, the top turning speed.
    */
-  advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1, agility = 1, limit = Infinity) {
+  advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1, agility = 1) {
     this.before = this.speed;
     if (this.calm > 0) this.calm = Math.max(0, this.calm - seconds);
     // Out of control (lot ROBOT, greg 2026-12-20): the spin goes on and dies out, but the keys
@@ -188,7 +187,6 @@ export class TrackedDrive {
     const braking = Math.abs(targetTurn) < Math.abs(this.angularSpeed);
     let targetSpeed = throttle * this.top * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
-    if (Math.abs(targetSpeed) > limit) targetSpeed = Math.sign(targetSpeed) * limit;
     this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * share * seconds);
     // The spin dies out slowly (it shows) with the hands off or still steering into it; counter-steering
     // brakes it with all the tracks have.

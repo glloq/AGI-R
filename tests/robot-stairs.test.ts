@@ -79,6 +79,24 @@ test('RIG-18 : le monde dit la volée humaine sous l’humanoïde, et rien dans 
   expect(flight.along).toBeCloseTo(FOOT - world.player[2], 6);
   expect(flight.height).toBeCloseTo(world.player[1], 6);
   expect(flight.facing).toBeCloseTo(1, 6);
+  // Backing down, the game drops it off the first step once its feet are on the floor: the flight is
+  // still told until it has landed, whatever its size and its speed (the drawing holds its feet there).
+  for (const robotScale of [0.5, 1, 2]) {
+    for (const boost of [false, true]) {
+      const down = new World({ ...(stairRoom('humanoid') as object), spawn: [0, RISER * STEPS, FOOT - TREAD * STEPS - 1.1], robotScale } as never);
+      let falls = 0;
+      for (let i = 0; i < 20 * 12 && down.player[2] < FOOT + 1.5; i++) {
+        down.drive(-1, 0, 1 / 20, boost);
+        if (down.player[1] > 1e-3 && down.player[1] < RISER - 1e-3) {
+          falls++;
+          expect(down.stairsUnder()).toBeDefined();
+        }
+      }
+      expect(falls).toBeGreaterThan(0);
+      expect(down.player[1]).toBeCloseTo(0, 6);
+      expect(down.stairsUnder()).toBeUndefined();
+    }
+  }
   // The tall tank stays at the foot of human steps: no flight under it.
   const tall = new World(stairRoom('tall'));
   for (let i = 0; i < 90; i++) tall.drive(1, 0, 1 / 30, false);
@@ -232,55 +250,6 @@ test.each([['animations réduites', true], ['foulée vivante (RIG-17)', false]])
     robot.dispose();
   }
 }, 120000);
-
-test('RIG-19 : sur une volée humaine l’humanoïde ne dépasse pas 0,40 m/s, dans les deux sens et turbo compris ; ailleurs sa vitesse ne change pas', () => {
-  const h = RISER * STEPS, run = TREAD * STEPS, PACE = 0.4;
-  const top = { spawn: [0, h, FOOT - run - 1.2] };
-  // The speeds while the centre is over the steps, past the two treads where it brakes.
-  const ride = (room: unknown, throttle: number, boost = false) => {
-    const world = new World(room as never);
-    const seen = { wheel: 0, real: 0, slow: Infinity, images: 0, world };
-    for (let i = 0; i < 30 * 14; i++) {
-      world.drive(throttle, 0, 1 / 30, boost);
-      const z = world.player[2];
-      if (z > FOOT - 2 * TREAD || z < FOOT - run + 2 * TREAD) continue;
-      seen.images++;
-      seen.wheel = Math.max(seen.wheel, Math.abs(world.motion.wheel));
-      seen.slow = Math.min(seen.slow, Math.abs(world.motion.wheel));
-      seen.real = Math.max(seen.real, Math.abs(world.motion.forward));
-    }
-    return seen;
-  };
-  const human = stairRoom('humanoid') as object;
-  // Up, facing the flight: the pace, held; the boost does not pass it; half the throttle stays under it.
-  const up = ride(human, 1);
-  expect(up.images).toBeGreaterThan(60);
-  expect(up.wheel).toBeLessThan(PACE + 1e-9);
-  expect(up.slow).toBeGreaterThan(PACE - 1e-6);
-  expect(up.world.player[1]).toBeCloseTo(h, 3);
-  expect(ride(human, 1, true).wheel).toBeLessThan(PACE + 1e-9);
-  const half = ride(human, 0.5);
-  expect(half.wheel).toBeLessThan(PACE - 0.02);
-  expect(half.wheel).toBeGreaterThan(0.2);
-  // Down, backwards then facing the floor: the same pace, in the fall from a tread to the next too.
-  for (const [heading, throttle] of [[0, -1], [180, 1]] as const) {
-    const down = ride({ ...human, ...top, spawnHeading: heading }, throttle);
-    expect(down.images).toBeGreaterThan(60);
-    expect(down.wheel).toBeLessThan(PACE + 1e-9);
-    expect(down.real).toBeLessThan(PACE + 0.01);
-    expect(down.world.player[1]).toBeCloseTo(0, 3);
-  }
-  // Steps of the robot's size are climbed as before, and flat ground is run as before.
-  expect(ride(stairRoom('humanoid', false), 1).wheel).toBeGreaterThan(0.6);
-  const flat = new World({ ...human, spawn: [3, 0, 2] } as never);
-  let fastest = 0;
-  for (let i = 0; i < 90; i++) {
-    flat.drive(1, 0, 1 / 30, false);
-    fastest = Math.max(fastest, Math.abs(flat.motion.forward));
-  }
-  expect(fastest).toBeCloseTo(1.3, 3);
-});
-
 test('RIG-20 : la descente de face pose un pied puis l’autre, sur les marches, et rejoint la pose de sol plat à chaque marche', () => {
   const pose = newStairPose();
   const stand = TREAD - 0.205 - 0.01;
@@ -353,12 +322,14 @@ test.each([
     for (let i = 0; i < 10; i++) image(0);
     const rest = inner.tracks.map(track => track.position.y);
     const ride = (throttle: number, done: () => boolean) => {
-      const seen = { walked: 0, planted: 0, apart: 0, miss: 0, off: 0, jump: 0 };
+      const seen = { walked: 0, far: 0, planted: 0, apart: 0, miss: 0, off: 0, jump: 0 };
       let last: number | undefined;
       for (let i = 0; i < 30 * 20 && !done(); i++) {
+        const before = world.player[2];
         const walks = image(throttle);
         if (!walks) { last = undefined; continue; }
         seen.walked++;
+        seen.far += Math.abs(world.player[2] - before);
         seen.miss = Math.max(seen.miss, inner.walkMiss);
         const hull = world.player[1] + inner.chassis.position.y;
         if (last !== undefined) seen.jump = Math.max(seen.jump, Math.abs(hull - last));
@@ -381,7 +352,8 @@ test.each([
     // Each thigh turns with its own leg: a part of its own, a bone of the same skin (no draw call).
     for (const side of ['L', 'R']) expect(robot.group.getObjectByName(`PIVOT_hip_${side}_mesh`)?.parent?.name).toBe(`PIVOT_hip_${side}`);
     for (const seen of [down, up]) {
-      expect(seen.walked).toBeGreaterThan(boost ? 40 : 60);
+      // Walked over the whole flight, whatever the speed.
+      expect(seen.far).toBeGreaterThan(run - tread);
       expect(seen.miss).toBeLessThan(1e-4);
       expect(seen.off).toBeLessThan(1e-3);
       expect(seen.planted).toBeGreaterThan(seen.walked * 0.9);
