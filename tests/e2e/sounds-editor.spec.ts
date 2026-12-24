@@ -155,7 +155,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(hall.locator('summary small')).toHaveText('15');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Interrupteur de la musique', 'Musique de l’accueil',
-    'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Cible laser']);
+    'Levier mural à deux mains (MAINS-7)', 'Manivelle murale, trois tours (MAINS-7)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Cible laser']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(2);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.

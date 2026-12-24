@@ -17,7 +17,7 @@ test('cesse de soumettre des images quand la scène est immobile puis reprend au
 });
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/angle'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/angle'), 0.25));
   await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
@@ -230,7 +230,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
 });
 
 test('règle le levier sur le cran qui aligne la transmission', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/transmission'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/transmission'), 0.2));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Levier à trois crans');
