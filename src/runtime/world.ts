@@ -3448,7 +3448,10 @@ export class World {
       const size = entity.size;
       const run = size[axis], steps = stairSteps(size[1], riser), tread = run / steps, rise = size[1] / steps;
       const along = ((axis === 0 ? x : z) - (at[axis] - rising * run / 2)) * rising;
-      if (along <= -tread || along >= run) continue;
+      if (along >= run) continue;
+      // Before the flight: a step's depth. Further only while it falls off the first step, backing
+      // down (as far as half a second takes it): the drawing holds its feet on the floor until it lands.
+      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.size.speed / 2))) continue;
       if (Math.abs(axis === 0 ? z - at[2] : x - at[0]) > (axis === 0 ? size[2] : size[0]) / 2) continue;
       const height = y - (at[1] - size[1] / 2);
       // Where the game holds a robot that stands there: on the tread under the leading edge of its
