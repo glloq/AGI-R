@@ -307,6 +307,12 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-left[data-mesh-display="tiles"] .mesh-tiles > .mesh-asset-row { grid-column: 1 / -1; }
 .mesh-results .mesh-item-picture { width: 24px; height: 24px; }
 /* The window of a shape's settings, over the 3D view (shape-window.ts). */
+.mesh-uv-window { width: 286px; }
+/* The view's own canvas fills it (`.mesh-view canvas`): this one is a picture in a window. */
+.mesh-view canvas.mesh-uv-map { position: static; flex: none; width: 268px; height: 268px; border-radius: 4px; cursor: pointer; touch-action: none; }
+.mesh-uv-window .mesh-note { margin: 0; }
+.mesh-uv-window .mesh-row { flex-wrap: wrap; }
+.mesh-uv-window .mesh-field[hidden] { display: none; }
 .mesh-shape-window { width: 250px; }
 .mesh-shape-hint { margin: 0; color: #9fb2bc; font-size: 11px; line-height: 1.35; }
 .mesh-shape-field { display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 2px 6px; align-items: center; }
