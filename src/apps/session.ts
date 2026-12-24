@@ -66,6 +66,7 @@ import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
+import { STAND_TICKS, USE_TICKS } from '../content/hand-traits';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -707,11 +708,36 @@ export function startSession(
   function direct(entity: Entity) {
     if (entity.mechanism?.type === 'exit') {
       if (world.canExit(entity)) leave(entity.id);
-    } else queue.push({ type: 'interact', entity: entity.id });
+    } else reachFor(entity, { type: 'interact', entity: entity.id });
+  }
+  /** The control R-01's hand goes to (MAINS-6): its action, and the steps left before the hand touches it. */
+  let using: { action: WorldAction; ticks: number; gesture?: () => void } | undefined;
+  /** E: the hand goes to the control, which acts once touched, half a second later. World says then whether R-01 is still there. */
+  function reachFor(entity: Entity, action: WorldAction) {
+    if (using) return;
+    const hand = world.handFor(entity);
+    // Folded, the head taps at once (ACTIONS-1).
+    if (!hand || options.autopilot || (world.body.mode === 'compact' && !hand.stand)) {
+      queue.push(action);
+      return;
+    }
+    if (hand.stand) {
+      queue.push({ type: 'mode', mode: hand.stand });
+      using = { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
+    } else {
+      using = { action, ticks: USE_TICKS };
+      view.operate(world, entity, hand.gesture);
+    }
   }
   const focusPanel = mountInteractionFocus(host, canvas, {
     world,
-    emit: action => queue.push(action),
+    emit: action => {
+      queue.push(action);
+      // The panel's own action is at once; the hand shows it (MAINS-6).
+      const entity = action.type === 'set-step' || action.type === 'enter-number' ? entityById.get(action.entity) : undefined;
+      const hand = entity && world.handFor(entity);
+      if (hand) view.operate(world, entity, hand.gesture);
+    },
     answer: action => {
       applied.push(action);
       const result = world.apply(action);
@@ -1552,6 +1578,13 @@ export function startSession(
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    if (using) {
+      if (using.ticks === USE_TICKS) using.gesture?.();
+      if (--using.ticks <= 0) {
+        actions.push(using.action);
+        using = undefined;
+      }
+    }
     const hauled = world.dragged;
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
@@ -2351,8 +2384,12 @@ export function startSession(
         if (target) activate(target);
         // ES-4: in front of a duct or a stairwell, E folds R-01 up (and stands it up again after).
         else if (world.foldOffer()) queue.push({ type: 'fold' });
-        // E5: nothing within reach.
-        else react('reach');
+        else {
+          const why = world.handRefusal();
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${!why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          // E5: nothing within reach.
+          react('reach');
+        }
       }
     }
     // F: a tap switches the lamp; held, the boost lights while it is held (HJ-3).

@@ -93,6 +93,7 @@ import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
+import type { HandGesture } from '../content/hand-traits';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -362,6 +363,8 @@ export class View {
   private contactDirty = true;
   /** Presses of the head already shown (ACTIONS-1). */
   private strikesSeen = 0;
+  /** When a hand last worked a control (MAINS-6). */
+  private handAt = -Infinity;
   private strikeWorld: World | undefined;
   /** The lamps lit when the still shadows were last stretched (RENDU-2). */
   private contactLit = '';
@@ -1521,7 +1524,8 @@ export class View {
       const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
       const at = target ? world.position(target) : undefined;
       const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
-      this.rig.strike?.(world.strikeTaps, yaw);
+      // A hand did it (MAINS-6): the head stays.
+      if (performance.now() - this.handAt > 2000) this.rig.strike?.(world.strikeTaps, yaw);
       this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
       this.changes++;
     }
@@ -3607,6 +3611,18 @@ export class View {
 
   private readonly heldAt = new T.Vector3();
   /** RIG-11: starts the arms' gestures of the image, then draws each carried thing in its hand. */
+  /** MAINS-6: R-01's hand goes to a control; the game acts when it gets there (`USE_TICKS`). */
+  operate(world: World, entity: Entity, gesture: HandGesture) {
+    const [x, y, z] = world.position(entity), [w, h, d] = entity.size, [px, feet, pz] = world.player;
+    const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
+    // The middle of the control, or of the part of it within the hands' height.
+    const top = feet + (world.body.mode === 'humanoid' ? 1 : 0.45) * world.size.scale;
+    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)] })) {
+      this.handAt = performance.now();
+      this.changes++;
+    }
+  }
+
   private drawHeld(world: World) {
     const grip = this.gripView;
     const rig = this.rig;

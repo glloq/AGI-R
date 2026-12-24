@@ -2,7 +2,8 @@ import { offeredCapabilityIds, capabilityLabels, capabilitySource, type Capabili
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
-import { allowedRobotModes, liftOf } from './robot-modes';
+import { allowedRobotModes, liftOf, robotModeIds, type RobotModeId } from './robot-modes';
+import { handGesture, handGets, HULL } from './hand-traits';
 import { ambience, DARK_AMBIENT, darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
@@ -34,6 +35,28 @@ export const PALETTE_ISSUES = 8;
 /** Whether a point lies inside an entity's box (its world box: quarter turns keep `size`). */
 const inside = (entity: Entity, point: readonly number[]) =>
   entity.position.every((centre, axis) => Math.abs(point[axis]! - centre) < entity.size[axis]! / 2 - 1e-3);
+
+/**
+ * MAINS-6: the controls no form of the level gets to, by their height over what R-01 stands on: a
+ * floor, a platform, a step wide enough beside it. A speaker is also heard: it asks for no hand.
+ */
+export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.robotModes)): LevelIssue[] {
+  const scale = room.robotScale ?? 1, ground = room.entities.filter(entity => entity.solid && Math.min(entity.size[0], entity.size[2]) >= 0.35);
+  // Folded and nothing else, its head does what a hand would.
+  const standing = modes.filter(mode => mode !== 'compact'), forms: readonly RobotModeId[] = standing.length ? standing : ['tall'];
+  return room.entities.flatMap(entity => {
+    if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || entity.parent) return [];
+    const [x, y, z] = entity.position, [w, h, d] = entity.size, low = y - h / 2;
+    const floors = ground.filter(({ position: at, size }) => Math.abs(at[0] - x) < (size[0] + w) / 2 + 0.4 && Math.abs(at[2] - z) < (size[2] + d) / 2 + 0.4)
+      .map(({ position: at, size }) => at[1] + size[1] / 2).filter(top => top < y + h / 2);
+    const gets = (mode: RobotModeId) => floors.some(top => handGets(mode, HULL * scale, low - top, low + h - top, scale));
+    if (!floors.length || forms.some(gets)) return [];
+    const other = robotModeIds.find(mode => mode !== 'compact' && gets(mode));
+    return [{ severity: 'warning' as const, entity: entity.id, text: other === 'humanoid'
+      ? `« ${entity.label} » est trop haut pour les formes permises : baissez-le (0,50 m du sol au plus) ou permettez l’humanoïde.`
+      : `« ${entity.label} » est trop haut pour les mains de R-01 : ${other ? 'permettez le tank debout' : 'baissez-le (1 m du sol au plus)'}.` }];
+  });
+}
 
 export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssue[] {
   const issues: LevelIssue[] = [];
@@ -133,6 +156,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const entity of room.entities) if (entity.grippable && !modes.some(mode => liftOf(entity, mode))) {
     issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour les formes de R-01 permises dans ce niveau.`, entity: entity.id });
   }
+  issues.push(...handIssues(room, modes));
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {
     issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience' });

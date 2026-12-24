@@ -4451,6 +4451,34 @@ export class World {
     return (forms.length ? forms : ['tall'] as const).find(gets);
   }
 
+  /** What E takes to work `entity` (MAINS-6): the gesture, and the form R-01 stands up in first when it is folded; nothing: no hand (an exit, a screen). */
+  handFor(entity: Entity): { readonly gesture: HandGesture; readonly stand?: RobotModeId } | undefined {
+    const gesture = this.terminals?.of(entity.id) ? undefined : handGesture(entity);
+    if (!gesture) return undefined;
+    const form = this.handsOn(entity, gesture);
+    return { gesture, ...(form && form !== this.body.mode && this.can('gripper') && this.modeRefusal(form) === undefined ? { stand: form } : {}) };
+  }
+
+  /** Why E does nothing here though a control is near (MAINS-6): too far, or too high for this form, with the one that reaches it. */
+  handRefusal(): { readonly entity: Entity; readonly high: boolean; readonly form?: RobotModeId } | undefined {
+    const near = this.size.reach + 0.15;
+    let found: Entity | undefined, nearest = Infinity;
+    for (const entity of this.room.entities) {
+      if (!handGesture(entity) || entity.mechanism?.type === 'item' || this.terminals?.of(entity.id) || !this.visible(entity)) continue;
+      const at = this.where(entity), far = Math.hypot(at[0] - this.player[0], at[2] - this.player[2]);
+      if (far >= nearest || far - Math.max(entity.size[0], entity.size[2]) / 2 > near || at[1] < this.player[1] || at[1] - this.player[1] > 1.6 * this.size.scale) continue;
+      if (this.obstruction([this.player[0], this.player[1] + this.size.eyeHeight, this.player[2]], this.position(entity), 0, entity.id, 'robot') < 1) continue;
+      found = entity;
+      nearest = far;
+    }
+    if (!found) return undefined;
+    const low = this.where(found)[1] - found.size[1] / 2 - this.player[1];
+    const gets = (form: RobotModeId) => handGets(form, 0.2 * this.size.scale, low, low + found!.size[1], this.size.scale);
+    const high = !gets(this.body.mode === 'compact' ? 'tall' : this.body.mode);
+    const form = high ? this.robotModes.find(mode => mode !== 'compact' && gets(mode)) : undefined;
+    return { entity: found, high, ...(form ? { form } : {}) };
+  }
+
   nearestInteractable(): Entity | undefined {
     return this.interactables()[0];
   }

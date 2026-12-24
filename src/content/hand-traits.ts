@@ -33,6 +33,8 @@ export const HAND_ZONE: Record<RobotModeId, readonly number[]> = {
   tall: [0.38, 0.4, 0.4, 0.39, 0.32, 0.19],
   humanoid: [0.4, 0.44, 0.44, 0.44, 0.44, 0.44, 0.44, 0.44, 0.42, 0.37, 0.29, 0.16],
 };
+/** Against a wall, how far R-01's centre stays from it (m). */
+export const HULL = 0.2;
 /** What is granted beyond (m): no player stands to the millimetre. */
 export const HAND_MARGIN = 0.05;
 
@@ -47,3 +49,7 @@ export function handGets(mode: RobotModeId, far: number, low: number, high: numb
 
 /** Whether the form does this gesture itself; folded, R-01 stands up for the others when it can. */
 export const doesGesture = (mode: RobotModeId, gesture: HandGesture) => mode !== 'compact' || HEAD.includes(gesture);
+
+/** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
+export const USE_TICKS = 15;
+export const STAND_TICKS = 36;
