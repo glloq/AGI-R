@@ -131,12 +131,11 @@ describe('pièces dessinées (RoomSight)', () => {
     expect(names(sight)).toEqual(['open-space']);
   });
 
-  it('counts, for the resource monitor, one opened door at a time', () => {
+  it('counts, for the resource monitor, a room with what its open passages show, never behind a door', () => {
     const sight = new RoomSight({ floorPlan: plan, entities: room.entities });
-    const sets = sight.scenarios(plan.rooms.findIndex(item => item.id === 'rh')).map(rooms => rooms.map(index => plan.rooms[index]!.id).sort());
-    expect(sets).toContainEqual(['direction', 'rh']);
-    expect(sets).toContainEqual(['couloir-1', 'rh']);
-    expect(sets.every(set => !(set.includes('direction') && set.includes('halle')))).toBe(true);
+    const view = (id: string) => sight.view(plan.rooms.findIndex(item => item.id === id)).map(index => plan.rooms[index]!.id).sort();
+    expect(view('rh')).toEqual(['rh']);
+    expect(view('couloir-1')).toEqual(['couloir-1', 'couloir-2']);
   });
 
   it('draws everything from outside or from above', () => {

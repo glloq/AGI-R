@@ -1,9 +1,9 @@
 import { categoryPlain } from '../../content/resources/budgets';
-import { valueText, verdictOf } from '../../content/resources/verdict';
+import { limitLines, valueText, verdictOf } from '../../content/resources/verdict';
 import { el } from '../dom';
 import { icon } from '../icons';
 import type { ResourceMonitor } from './monitor';
-import { categoryGauges, familyIcon, percentText, profileName, shade, stateLabels, stateMarks } from './ui';
+import { familyIcon, limitGauges, percentText, profileName, shade, stateLabels, stateMarks } from './ui';
 
 /** How long the bar shows the move of the last edit (« +3 depuis 78 % »): fixed text, no animation. */
 const CHANGE_MS = 6000;
@@ -26,6 +26,8 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
   track.setAttribute('aria-expanded', 'false');
   const fill = el('span', { className: 'resource-fill' });
   track.append(fill);
+  const limits = el('span', { className: 'resource-counts' });
+  limits.dataset.resourceCounts = '';
   const target = el('span', { className: 'resource-target' });
   target.dataset.resourceTarget = '';
   const value = el('output', { className: 'resource-value' });
@@ -44,7 +46,7 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
   popover.setAttribute('aria-label', 'Budget du niveau');
   popover.hidden = true;
   track.setAttribute('aria-controls', popover.id);
-  node.append(track, target, value, delta, open, popover);
+  node.append(track, limits, target, value, delta, open, popover);
 
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -97,6 +99,11 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     node.dataset.state = state;
     node.dataset.percent = percent === null ? '' : String(Math.round(percent));
     fill.style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
+    limits.replaceChildren(...(report ? limitLines(report).map(line => {
+      const count = el('span', { title: line.room ? `${line.name}, au plus haut dans « ${line.room} »` : line.name }, line.short);
+      count.dataset.state = shade(report, line.percent);
+      return count;
+    }) : []));
     const partial = report?.level.summary.partial ? '*' : '';
     target.textContent = report ? profileName(report) : '';
     target.title = report ? 'Machine visée par ce niveau (profil de conception). À changer dans « Analyser et optimiser ».' : '';
@@ -146,7 +153,7 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     analyse.onclick = () => { hide(); actions.open('summary'); };
     const head = el('div', { className: 'resource-popover-head' },
       el('strong', {}, `Budget « ${profileName(report)} »`), el('span', { className: 'resource-popover-percent' }, `${stateMarks[shade(report, summary.percent)]} ${percentText(report, summary.percent)}`));
-    const lines: Node[] = [head, el('p', { className: 'hint' }, 'Ce que ce niveau coûte sur la machine visée.'), el('p', { className: 'resource-verdict' }, verdict.text), ...categoryGauges(report.level, report)];
+    const lines: Node[] = [head, el('p', { className: 'resource-verdict' }, verdict.text), limitGauges(report)];
     if (top.length && metric) {
       lines.push(el('p', { className: 'resource-top-title' }, room && report.hasPlan ? `Ce qui pèse le plus dans « ${room.label} » :` : 'Ce qui pèse le plus :'));
       lines.push(el('ul', { className: 'resource-top' }, ...top.map(item => {

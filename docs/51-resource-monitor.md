@@ -67,6 +67,8 @@ L'interface dit « machine visée » et montre le nom lisible ; le code anglais 
 
 Le profil de conception **n'est pas** le profil graphique du joueur (Éco / Normal / Qualité) : il ne change aucun contenu, aucun réglage moteur, aucun manifeste (test unitaire).
 
+> Seuils « PC modeste » recalés le 2026-12-24 (version 3) : voir [docs/180](180-limites-d-un-niveau.md). La table ci-dessous est celle d'origine.
+
 Budgets initiaux (`RESOURCE_BUDGETS_VERSION = 1`, `src/content/resources/budgets.ts`, seul registre) :
 
 | Métrique | Portée | Ultra Low | Low Spec | Balanced | Standard | Contrat docs/03 (Éco / Normal / Qualité) |
