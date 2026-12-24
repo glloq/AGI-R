@@ -10,6 +10,8 @@ import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/brows
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { behindDoors } from '../content/cabinet-doors';
+import type { ParticleJet } from '../content/particles';
+import type { RoomParticles } from './particles/room';
 import { unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -225,6 +227,8 @@ export class View {
     walker?: KitRig;
     /** A slime (docs/147): drawn by the room's lot, not by its object. */
     slime?: true;
+    /** Share of its particles an animation lets out (docs/175). */
+    flow?: number | undefined;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
     capsule?: CapsuleVisual;
   }[] = [];
@@ -1700,6 +1704,11 @@ export class View {
    * clip that holds, a blink between two edges or a room without animation cost no picture.
    */
   animate(world: World) {
+    this.animateObjects(world);
+    this.drawParticles(world);
+  }
+
+  private animateObjects(world: World) {
     const engine = this.editable ? this.previewEngine : world.animation;
     if (!engine && !this.boundEngine) return;
     if (this.bindingDirty || engine !== this.boundEngine) {
@@ -2149,6 +2158,40 @@ export class View {
       this.rewarm();
     }
     if (this.pieces.update(parts)) this.changes++;
+  }
+
+  /** What comes out of the objects (docs/175), drawn together; its module comes with the first level or object that has some. */
+  private particles?: RoomParticles;
+  private particlesAsked = false;
+  /** Edit mode: the object whose particles are shown. */
+  private chosen: { readonly id: string; readonly jets: readonly ParticleJet[] } | undefined;
+  private drawParticles(world: World) {
+    if (!this.particles) {
+      const module = visuals.loaded('particles');
+      if (!module) {
+        if (this.editable && this.chosen !== undefined && !this.particlesAsked) {
+          this.particlesAsked = true;
+          void visuals.loadOne('particles').catch(() => undefined);
+        }
+        return;
+      }
+      this.particles = new module.RoomParticles(this.scene, this.kit.body('gloss'), () => this.rewarm());
+      this.zoneResources.push(this.particles);
+    }
+    const changed = this.particles.update(world, {
+      items: this.dynamic, camera: this.camera, calm: this.profile === 'eco' || this.steadyIndicators, work: workOf,
+      editor: this.editable ? { chosen: this.chosen, animated: this.previewEngine !== undefined } : undefined,
+      seen: ({ position, size }) => !this.sight || this.sight.shown(this.sight.zonesOf(position, size)),
+    });
+    if (!changed) return;
+    this.changes++;
+    // Read by the tests: how many are in the air.
+    this.expose('particles', String(this.particles.drawn));
+  }
+
+  /** Edit mode: the object whose particles are shown while it is set, and what they are (undefined: none). */
+  setParticles(id: string | undefined, jets: readonly ParticleJet[] = []) {
+    this.chosen = id === undefined ? undefined : { id, jets };
   }
 
   private addEntity(entity: Entity) {

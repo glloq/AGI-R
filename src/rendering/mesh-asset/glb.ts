@@ -1,3 +1,4 @@
+import type { ParticleJet } from '../../content/particles';
 import { type AnimationClip, Euler, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -29,6 +30,14 @@ async function writeGlb(root: Group, animations: AnimationClip[] = []) {
   return new Uint8Array(result);
 }
 
+/** The object of the level a jet follows stays in that level: in a model, the jet always flows. */
+function withoutSource(jet: ParticleJet): ParticleJet {
+  const free = { ...jet };
+  if (jet.when === 'signal') delete free.when;
+  delete free.on;
+  return free;
+}
+
 /** The manifest of a compiled asset: its use in a room, its measured box. */
 export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelManifest {
   // Measured at rest as the GLB holds it: the parts at their `min` (lot AR-1).
@@ -51,6 +60,7 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
       id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.min ? Math.round((part.travel - part.min) * 1e6) / 1e6 : part.travel,
       ...(part.min ? { min: part.min } : {}), input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}),
     })),
+    ...(asset.config.particles?.length ? { particles: asset.config.particles.map(withoutSource) } : {}),
   });
 }
 

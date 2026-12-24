@@ -29,6 +29,8 @@ export interface AnimatedItem {
   shown?: boolean | undefined;
   /** Parts of the imported model are posed by an animation: its own inputs are ignored meanwhile. */
   posed?: boolean | undefined;
+  /** Share of its particles an animation lets out (docs/175); undefined while none decides. */
+  flow?: number | undefined;
 }
 
 type Standard = T.MeshStandardMaterial;
@@ -57,6 +59,7 @@ interface Bound {
   intensity?: PropertyGroup;
   lightColor?: PropertyGroup;
   lightOn?: PropertyGroup;
+  flow?: PropertyGroup;
   readonly parts: PropertyGroup[];
   /** Delta of this entity around its pivot, and the same after its ancestors' deltas. */
   readonly local: T.Matrix4;
@@ -147,6 +150,7 @@ export class AnimationBinder {
         case 'light.intensity': bound.intensity = group; break;
         case 'light.color': bound.lightColor = group; break;
         case 'light.on': bound.lightOn = group; break;
+        case 'particles.flow': bound.flow = group; break;
         case 'model.part': bound.parts.push(group); break;
       }
     }
@@ -229,6 +233,14 @@ export class AnimationBinder {
       }
       if (bound.emission || bound.color || bound.opacity || bound.uv) changed = this.materials(bound, engine) || changed;
       if (bound.intensity || bound.lightColor || (this.preview && bound.lightOn)) changed = this.light(bound, engine) || changed;
+      if (bound.flow) {
+        const value = engine.written(bound.flow) ? engine.evaluate(bound.flow, this.out) as number : undefined;
+        if (value !== bound.item.flow) {
+          bound.item.flow = value;
+          changed = true;
+          this.written++;
+        }
+      }
       if (bound.parts.length && bound.item.rig) {
         let posed = false;
         for (const group of bound.parts) {
@@ -462,6 +474,7 @@ export class AnimationBinder {
       bound.item.place = undefined;
       bound.item.shown = undefined;
       bound.item.posed = undefined;
+      bound.item.flow = undefined;
       if (bound.intensity || bound.lightColor || bound.lightOn) this.lights.animate(bound.entity.id, undefined, undefined, undefined);
     }
     this.bound = [];

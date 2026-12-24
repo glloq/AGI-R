@@ -1,4 +1,6 @@
-import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { Matrix4, MeshStandardMaterial, Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
+import type { ParticleJet } from '../../content/particles';
+import { ParticleLot } from '../../rendering/particles/lot';
 import { AssetViewportScene, jointPoint, type DisplayMode, type JointGizmo, type PivotView, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, shownMesh, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
@@ -192,12 +194,32 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const { width, height } = size();
     // Read by the browser tests: the tool shown and the handle under the pointer (as in the rooms).
     host.dataset.meshGizmo = scene.gizmo.mode ? `${scene.gizmo.mode}${tools.hot ? `:${tools.hot}` : ''}` : 'off';
+    playParticles();
     scene.render(lease.renderer, width, height);
     last = performance.now();
     host.dataset.meshFrames = String(scene.measured.frames);
     host.dataset.meshCalls = String(scene.measured.calls);
     host.dataset.meshTriangles = String(scene.measured.triangles);
     stats?.(scene.measured);
+  }
+
+  /** What comes out of the asset while « Mouvement » is open (docs/175): the same drawing as in the game. */
+  let jets: readonly ParticleJet[] = [];
+  let lot: { readonly particles: ParticleLot; readonly material: MeshStandardMaterial } | undefined;
+  function playParticles() {
+    if (!jets.length && !lot?.particles.drawn) return;
+    if (!lot) {
+      const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
+      lot = { particles: new ParticleLot(scene.scene, material), material };
+    }
+    const { asset } = model;
+    const box = nodesBounds(asset, asset.nodes.filter(node => node.parent === undefined).map(node => node.id), true);
+    const size = [0, 1, 2].map(k => (box ? box.max[k]! - box.min[k]! : 1)) as Vec3;
+    const frame = new Matrix4().makeTranslation(...[0, 1, 2].map(k => (box ? (box.max[k]! + box.min[k]!) / 2 : 0)) as Vec3);
+    lot.particles.update(performance.now() / 1000, jets.length ? [{ id: asset.id, jets, size, frame, flow: () => 1 }] : [], scene.camera.position);
+    host.dataset.meshParticlesDrawn = String(lot.particles.drawn);
+    // They move: the next image follows this one.
+    if (jets.length) setTimeout(() => invalidate());
   }
 
   /**
@@ -1434,6 +1456,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       detach();
     },
     invalidate,
+    particles(next: readonly ParticleJet[]) {
+      if (!next.length && !jets.length) return;
+      jets = next;
+      invalidate();
+    },
     onStats(listener: typeof stats) { stats = listener; },
     display(mode: DisplayMode) { scene.setDisplay(mode); host.dataset.meshDisplayMode = mode; invalidate(true); },
     view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
@@ -1514,6 +1541,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       resize.disconnect();
       detach();
       cameraBar.dispose();
+      lot?.particles.dispose();
+      lot?.material.dispose();
       scene.dispose();
       pictures.dispose();
       layer.remove();

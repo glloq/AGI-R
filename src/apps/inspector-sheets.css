@@ -109,3 +109,14 @@
 
 /* TRAJETS-1: the way traced in the view, first and alone on its line. */
 .platform-trace.platform-trace { width: 100%; min-height: 30px; font-weight: 600; }
+
+/* « Particules » (docs/175): one card per jet, in the inspector of Construire and in Meshs. */
+.particles-sheet .particles-jet { display: grid; gap: 6px; min-width: 0; margin: 0 0 8px; padding: 6px 8px 8px; border: 1px solid rgb(255 255 255 / .14); border-radius: 6px; }
+.particles-sheet .particles-jet > label:not(.settings-check), .particles-sheet .particles-more > label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 6px; margin: 0; }
+.particles-sheet .settings-slider.settings-slider { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 4.2em; }
+.particles-sheet .settings-slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.particles-sheet :is(select, input[type="range"], input[type="number"]) { width: 100%; min-width: 0; }
+.particles-sheet .particles-more { display: grid; gap: 6px; }
+.particles-sheet .particles-more > label { margin-top: 6px; }
+.particles-sheet .particles-during { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.particles-sheet .particles-actions { display: flex; flex-wrap: wrap; gap: 6px; }

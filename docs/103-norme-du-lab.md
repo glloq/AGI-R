@@ -35,6 +35,7 @@ du titre (`.summary-detail`). Un bloc sans objet pour la sélection est caché. 
 | 2 | Contenu | Texte, image, qui s'affiche, score | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
 | 3 | Liens | Connexions, récompense, « Pourquoi ? » | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
 | 4 | Apparence | Couleur, matériau, finition | Ouvert |
+| 4 bis | Particules | Ce qui sort de l'objet, d'où et quand (docs/175) | Ouvert seulement si l'auteur en a mis |
 | 5 | Son | Ce que l'objet joue et quand ; le reste dans Sons (LIENS-26) | Fermé |
 | 5 bis | Ambiance | Animation en boucle avec le niveau | Ouvert seulement si l'objet en a une |
 | 6 | Lecture (E) | Ce que R-01 lit | Ouvert seulement si l'objet se lit |

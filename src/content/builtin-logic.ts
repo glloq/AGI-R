@@ -1,5 +1,7 @@
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
 import { mobileRobot } from './mobile-robots';
+import { PARTICLE_LOOKS, particlesOf, particleWhen } from './particle-looks';
+import type { ParticleJet } from './particles';
 import type { Room } from './room';
 
 /**
@@ -52,6 +54,17 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
     case 'part-stock': return { kind: 'Pile de palettes', sentences: [`Quand il reste ${mechanism.low} palette${mechanism.low > 1 ? 's' : ''}${mechanism.low ? ' ou moins' : ''} : sa sortie demande une pile neuve`] };
     case 'part-exit': return { kind: 'Enlèvement des pièces', sentences: ['Quand une pièce y arrive : l’enlève, elle repart de son arrivée ; la palette part après la dernière', ...(mechanism.stock ? [`Tant que son entrée est active : un véhicule vide arrêté y reçoit une pile neuve pour ${quoted(mechanism.stock)}`] : [])] };
     default: return undefined;
+  }
+}
+
+/** When the particles of an object come out (docs/175), those the kit gives a machine too. */
+function jetWords(jet: ParticleJet, quoted: (id: string) => string) {
+  const what = `laisse sortir des particules (${PARTICLE_LOOKS[jet.kind].label.toLowerCase()})`;
+  switch (particleWhen(jet)) {
+    case 'always': return `Toujours : ${what}`;
+    case 'work': return jet.during && (jet.during[0] > 0 || jet.during[1] < 1) ? `Pendant son travail, de ${Math.round(jet.during[0] * 100)} à ${Math.round(jet.during[1] * 100)} % : ${what}` : `Tant qu’il est en marche : ${what}`;
+    case 'signal': return `Tant que ${quoted(jet.on ?? '')} est actif : ${what}`;
+    case 'clip': return `Quand une animation le demande : ${what}`;
   }
 }
 
@@ -108,7 +121,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
-    const follows = [...new Set([...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const jets = particlesOf(entity);
+    if (jets.length) { kind ||= 'Particules'; sentences.push(...new Set(jets.map(jet => jetWords(jet, quoted)))); }
+    const follows = [...new Set([...jets.flatMap(jet => jet.on ?? []), ...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
     const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
     if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });
   }

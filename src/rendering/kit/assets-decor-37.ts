@@ -7,7 +7,7 @@ import { SHAPES } from '../parts/shapes';
 import { mix, Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 import { bake } from './posed';
-import { bump, grow, HIDDEN, hood, type Model, pane, place, puff, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
+import { bump, grow, HIDDEN, hood, type Model, pane, place, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
 
 /*
  * Lot 37 of the kit: the machines of a production line (lot USINE-1, docs/161, ADR 0233). They stand
@@ -23,7 +23,6 @@ const orange = rgb('#ff8a2a');
 const fire = rgb('#ffc24a');
 const rubber = rgb('#23282c');
 const water = rgb('#8fe3ff');
-const steam = rgb('#f4f7f8');
 const straw = rgb('#d7b47a');
 
 /* ---------- Arrivée au plafond ---------- */
@@ -68,7 +67,6 @@ const chute: Model = {
 
 /* ---------- Lavage ---------- */
 
-const DROPS = 6;
 const wash: Model = {
   size: [1.2, 1.4, 1],
   build(color) {
@@ -103,16 +101,12 @@ const wash: Model = {
       }
       return r;
     };
-    return [m, upright(), upright(), ...Array.from({ length: DROPS }, () => puff(0.024, water))];
+    return [m, upright(), upright()];
   },
-  pose({ run, going }, out) {
+  pose({ run }, out) {
     place(out[0]!, 0, 0, 0);
     place(out[1]!, 0, 0.58, -0.27, Y, -run * 7);
     place(out[2]!, 0, 0.58, 0.27, Y, run * 7);
-    for (let k = 0; k < DROPS; k++) {
-      const t = (run * 1.7 + k / DROPS) % 1;
-      place(out[3 + k]!, (k % 2 ? 0.42 : -0.42) + 0.1 * t * (k % 3 - 1), 1.03 - 0.5 * t * t - 0.05 * t, (k * 0.41 % 1 - 0.5) * 0.56, X, 0, going > 0.1 ? 1 - t * 0.3 : HIDDEN);
-    }
   },
 };
 
@@ -135,14 +129,10 @@ const heat: Model = {
     for (const x of [-0.29, 0.29]) m.box([x, 1.33, 0], [0.07, 0.05, 0.86], darkSteel);
     m.box([0, 0.72, 0.52], [2.9, 0.035, 0.035], copper);
     for (const x of CHIMNEYS) m.prism([x, 0, -0.2], 1, 1.3, 1.4, 0.09, 6, darkSteel);
-    return [m, ...Array.from({ length: 4 }, () => puff(0.06, steam))];
+    return [m];
   },
-  pose({ run, going }, out) {
+  pose(_pose, out) {
     place(out[0]!, 0, 0, 0);
-    for (let k = 0; k < 4; k++) {
-      const t = (run * 0.6 + k / 4) % 1;
-      place(out[1 + k]!, CHIMNEYS[k % 2]! + 0.05 * Math.sin(t * 5 + k), 1.4 + t * 0.45, -0.2, Y, k, going > 0.1 ? 0.4 + 1.1 * bump(t, -0.4, 1) : HIDDEN);
-    }
   },
 };
 const CHIMNEYS = [-0.86, 0.86] as const;
@@ -178,17 +168,11 @@ const cool: Model = {
       }
       return f;
     };
-    return [m, ...FANS.map(fan), ...Array.from({ length: 4 }, () => puff(0.045, water))];
+    return [m, ...FANS.map(fan)];
   },
-  pose({ run, going }, out) {
+  pose({ run }, out) {
     place(out[0]!, 0, 0, 0);
     FANS.forEach((x, k) => place(out[1 + k]!, x, FAN_AT, 0.565, Z, (k % 2 ? -1 : 1) * run * 13));
-    // The cold air comes out at both ends.
-    for (let k = 0; k < 4; k++) {
-      const t = (run * 1.1 + k / 4) % 1;
-      const side = k % 2 ? 1 : -1;
-      place(out[4 + k]!, side * (0.95 + 0.4 * t), 0.72 + 0.12 * Math.sin(k * 2 + t * 4), k < 2 ? 0.22 : -0.22, Y, 0, going > 0.1 ? HIDDEN + 1.1 * bump(t, 0, 1) : HIDDEN);
-    }
   },
 };
 
@@ -226,25 +210,12 @@ const polish: Model = {
       }
       return w;
     };
-    const star = () => {
-      const s = new Mesher();
-      s.box([0, 0, 0], [0.09, 0.014, 0.014], fire);
-      s.box([0, 0, 0], [0.014, 0.09, 0.014], fire);
-      return s;
-    };
-    return [m, wheel(), wheel(), star(), star()];
+    return [m, wheel(), wheel()];
   },
-  pose({ run, going, share }, out) {
+  pose({ run }, out) {
     place(out[0]!, 0, 0, 0);
     place(out[1]!, -0.29, 0.99, 0, Z, -run * 9);
     place(out[2]!, 0.29, 0.99, 0, Z, -run * 9);
-    // Sparks under the wheel the piece is under.
-    const at = (share - 0.5) * 1.2;
-    const near = share >= 0 && Math.min(Math.abs(at - 0.29), Math.abs(at + 0.29)) < 0.16;
-    for (const k of [0, 1]) {
-      const t = (run * 2.3 + k / 2) % 1;
-      place(out[3 + k]!, (at < 0 ? -0.29 : 0.29) - 0.05 - 0.22 * t, 0.77 + 0.1 * t - 0.2 * t * t, k ? 0.08 : -0.08, Z, run * 4, going > 0.1 && near ? HIDDEN + bump(t, 0, 1) : HIDDEN);
-    }
   },
 };
 
@@ -298,7 +269,7 @@ const grinder: Model = {
       }
       return d;
     };
-    return [m, drum(), drum(), ...Array.from({ length: 4 }, () => puff(0.035, straw))];
+    return [m, drum(), drum()];
   },
   pose({ run, going, share }, out) {
     // The whole housing shakes while it bites.
@@ -307,17 +278,11 @@ const grinder: Model = {
     place(out[0]!, shake, 0, 0);
     place(out[1]!, -0.21 + shake, DRUMS, 0, Z, -run * 5);
     place(out[2]!, 0.21 + shake, DRUMS, 0, Z, run * 5 + 0.6);
-    // Crumbs that jump out of the hopper.
-    for (let k = 0; k < 4; k++) {
-      const t = (run * 2.2 + k / 4) % 1;
-      place(out[3 + k]!, (k - 1.5) * 0.2, 2 + 0.35 * Math.sin(Math.PI * t), (k % 2 ? 1 : -1) * (0.1 + 0.25 * t), X, t * 6, bite > 0.1 ? 1 - 0.5 * t : HIDDEN);
-    }
   },
 };
 
 /* ---------- Presse à cubes ---------- */
 
-const PUFFS = 4;
 /** Top of a pressed cube on the belt, where the ram stops. */
 const RAM_LOW = 0.81;
 const RAM_HIGH = 1.16;
@@ -373,23 +338,17 @@ const press: Model = {
       for (const z of [-0.14, 0.14]) g.box([0, 0.6, z], [0.03, 0.6, 0.03], steel);
       return g;
     };
-    return [m, ram, jaw(-1), jaw(1), gate(), gate(), ...Array.from({ length: PUFFS }, () => puff(0.1, steam))];
+    return [m, ram, jaw(-1), jaw(1), gate(), gate()];
   },
   pose({ share }, out) {
     place(out[0]!, 0, 0, 0);
-    // All at once down; it bounces, steam bursts out, it goes back up.
+    // All at once down; it bounces, it goes back up.
     const down = share < 0.14 ? 0 : share < 0.48 ? ((share - 0.14) / 0.34) ** 4 : share < 0.6 ? 1 - 0.1 * bump(share, 0.48, 0.58) : 1 - smooth((share - 0.6) / 0.24);
     place(out[1]!, 0, RAM_HIGH + (RAM_LOW - RAM_HIGH) * down, 0);
     const jaws = share < 0 ? 0 : share < 0.5 ? smooth((share - 0.1) / 0.2) : 1 - smooth((share - 0.62) / 0.2);
     const gates = share < 0 ? 0 : share < 0.5 ? smooth(share / 0.14) : 1 - smooth((share - 0.74) / 0.22);
     for (const [index, side] of [[2, -1], [3, 1]] as const) place(out[index]!, 0, 0.66, side * (JAW_OPEN + (JAW_SHUT - JAW_OPEN) * jaws));
     for (const [index, side] of [[4, -1], [5, 1]] as const) place(out[index]!, side * GATE_AT, 0.52 + GATE_UP * (1 - gates), 0);
-    const t = share < 0.46 ? 0 : (share - 0.46) / 0.54;
-    for (let k = 0; k < PUFFS; k++) {
-      const a = (k + 0.5) * 2 * Math.PI / PUFFS;
-      const far = 0.25 + 0.6 * Math.sqrt(t);
-      place(out[6 + k]!, far * Math.cos(a), 0.72 + 0.22 * t * (1 + k % 3), far * Math.sin(a), Y, a, HIDDEN + 1.5 * bump(t, 0, 1));
-    }
   },
 };
 

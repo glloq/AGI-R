@@ -1,4 +1,5 @@
 import { Systems } from '../core/systems';
+import { PARTICLE_TEXT } from '../content/particles';
 import { PART_MECHANISM } from '../content/parts';
 import { roomsInSight } from '../content/room-sight-rule';
 import { robotTakesPhotos } from '../runtime/families';
@@ -23,6 +24,8 @@ export interface Visuals {
   readonly slimes: typeof import('./slime/lot');
   /** The pieces of the production lines (docs/161). */
   readonly parts: typeof import('./parts/lot');
+  /** Steam, sparks, drops… of any object (docs/175). */
+  readonly particles: typeof import('./particles/room');
   /** Which rooms are in sight, for a large plan (docs/162). */
   readonly sight: typeof import('../content/room-sight');
   /** Belts that scroll, cones and mounts of cameras, sheets that come out (lot OPTIM-5). */
@@ -62,6 +65,12 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./parts/lot'),
     needs: ({ text }) => PART_MECHANISM.test(text),
+  },
+  particles: {
+    label: 'particules',
+    optional: true,
+    load: () => import('./particles/room'),
+    needs: ({ text }) => PARTICLE_TEXT.test(text),
   },
   sight: {
     label: 'pièces en vue',

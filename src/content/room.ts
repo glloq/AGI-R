@@ -42,6 +42,7 @@ import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { SOUND_FAMILIES } from './material-sounds';
 import { physicsIssues, physicsSchema, resolveSurface, STOPPED_BELT } from './physics-materials';
+import { particlesSchema } from './particles';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
@@ -1837,6 +1838,8 @@ export const roomDocumentSchema = z.strictObject({
      * electrical cabinet, and points to plug cables and pipes in. Absent: none.
      */
     fittings: z.optional(list(z.strictObject({ kind: z.enum(FITTINGS), side: z.optional(z.enum(FITTING_SIDES)), inside: z.optional(z.literal(true)) }), 1, FITTINGS.length)),
+    /** What comes out of it: steam, sparks, drops… (docs/175, content/particles.ts). `[]`: a machine that lets nothing out. */
+    particles: z.optional(particlesSchema),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
@@ -2197,6 +2200,11 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route || room.entities[index]!.trap) context.addIssue({ code: 'custom', path: where, message: 'Un tremplin ne bouge pas : ni plateforme mobile, ni piège.' });
     }
+    room.entities[index]!.particles?.forEach((jet, rank) => {
+      if (jet.when === 'signal' && (jet.on === undefined || !entities.has(jet.on))) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'particles', rank, 'on'], message: 'Des particules « tant qu’un objet est actif » doivent nommer un objet du niveau.' });
+      }
+    });
     const trap = room.entities[index]!.trap;
     if (trap) {
       const where = ['entities', index, 'trap'];

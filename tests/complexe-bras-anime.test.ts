@@ -12,7 +12,8 @@ test('Complexe : le bras de la salle rouge salue, une piste par articulation, gr
   expect(arm.importedModel).toBeDefined();
   const clip = room.animations!.clips.find(item => item.id === WAVING_CLIP)!;
   expect(clip.autoplay).toBe(true);
-  expect(clip.tracks.map(trackTitle)).toEqual(['base', 'epaule', 'coude', 'pince-gauche', 'pince-droite'].map(part => `Articulation « ${part} »`));
-  expect(new Set(clip.tracks.map(track => track.group))).toEqual(new Set(['Bras de la salle rouge']));
+  const joints = clip.tracks.filter(track => 'property' in track && track.property === 'model.part');
+  expect(joints.map(trackTitle)).toEqual(['base', 'epaule', 'coude', 'pince-gauche', 'pince-droite'].map(part => `Articulation « ${part} »`));
+  expect(new Set(joints.map(track => track.group))).toEqual(new Set(['Bras de la salle rouge']));
   expect(animationAdvice(room).filter(item => item.clip === WAVING_CLIP)).toEqual([]);
 });
