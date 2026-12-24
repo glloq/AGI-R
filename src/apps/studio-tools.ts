@@ -433,7 +433,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     },
     /**
      * Catalogue click: adds the element at the screen point, or at the nearest free place
-     * around it (rings of 40 px) when that point is taken; the reason is told when none fits.
+     * around it (rings, 40 px and more) when that point is taken; the reason is told when none fits.
      */
     add(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
@@ -441,10 +441,16 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const first = afterChosen(choice) ?? propose(choice, x, y);
       if (first?.kind === 'entity' && first.onBelt) return apply(first);
       if (first?.valid) return apply(inRow(choice, first) ?? (piledUp(first) ? beside(choice, first, x, y) : undefined) ?? first);
-      for (const radius of [40, 80, 120, 160]) {
-        for (let step = 0; step < 8; step++) {
-          const angle = step * Math.PI / 4;
-          const proposal = propose(choice, x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+      // From afar the outside of the walls can fill the middle of the view: the far rings are finer
+      // and go as far as those of `beside`, or a small floor in sight is missed (COMPLEXE-3).
+      const view = stage.getBoundingClientRect();
+      for (const radius of [40, 80, 120, 160, 220, 280]) {
+        const steps = radius < 120 ? 8 : 24;
+        for (let step = 0; step < steps; step++) {
+          const angle = step * 2 * Math.PI / steps;
+          const [px, py] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+          if (px < view.left || px > view.right || py < view.top || py > view.bottom) continue;
+          const proposal = propose(choice, px, py);
           if (proposal?.valid) return apply(proposal);
         }
       }
