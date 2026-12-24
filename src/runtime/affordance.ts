@@ -132,6 +132,10 @@ export function describe(entity: Entity, state: {
   }
 }
 
+const PANELS = new Set(['crank', 'lever', 'selector', 'keypad', 'terminal', 'ai-console']);
+/** Whether E on this object may open a panel (`describe` above, or something to read): a level without any never loads the panels ahead. */
+export const opensPanel = (entity: Entity) => PANELS.has(entity.mechanism?.type ?? '') || inspectable(entity);
+
 /** Stable key of an affordance: a panel is redrawn only when it changes. */
 export function affordanceKey(affordance: Affordance | undefined) {
   return JSON.stringify(affordance ?? null);
