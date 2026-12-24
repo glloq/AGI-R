@@ -187,7 +187,7 @@ const NO_MACHINES = {
 } as unknown as Elevators & Conveyors & Cameras & Printers;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
-  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, step: () => false, snapshot: () => undefined, restore: () => undefined,
+  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => undefined, step: () => false, snapshot: () => undefined, restore: () => undefined,
 } as unknown as Dialogues;
 /** A level where R-01 has neither camera nor projector, nor any photo (family « photo », lot OPTIM-5). */
 const NO_PROJECTOR = {

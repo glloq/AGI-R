@@ -62,7 +62,10 @@ test('DG-1 : un dialogue suit son graphe (message, attente, question, humeur, qu
   const saved = JSON.parse(JSON.stringify(run.snapshot()));
   const again = new Dialogues(DEMO);
   again.restore(saved);
+  // The phone offers to write to the AI who asked, and only while the question waits.
+  expect(again.awaits()).toBe('gris');
   expect(again.typed('un CHAT noir', 5, h.self)).toBe(true);
+  expect(again.awaits()).toBeUndefined();
   expect(h.sent).toEqual(['mot-chat', 'fini']);
   expect(again.active).toBe(false);
   expect(again.snapshot()).toBeUndefined();
