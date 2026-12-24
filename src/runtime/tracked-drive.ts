@@ -43,8 +43,20 @@ const SLIP_END = 1e-4;
 export const BOOST_PULL = 2;
 /** Seconds a loss of control lasts (a spin of the tank, a stumble of the humanoid). */
 export const LOST_SECONDS = { tracks: 0.9, legs: 1.1 } as const;
-/** Turn rate (rad/s) a tank that loses control spins at, the way it skids. */
+/** Turn rate (rad/s) a shock from outside spins a tank at, and the most a spin turns seen through R-01's eyes. */
 const SPIN_OUT = 3.2;
+/**
+ * A tank that loses control in a bend whirls round into that bend (greg 2026-12-24; it used to turn
+ * back outwards): the turn rate it starts at (rad/s), and how fast it dies out while the keys do
+ * not fight it (rad/s²). About half a turn in all.
+ */
+const WHIRL = 5;
+const WHIRL_DECAY = 3;
+/**
+ * Share of the whirl its way takes with it: the speed still throws it outwards, along a curve that
+ * goes round the bend instead of straight on.
+ */
+const WHIRL_CARRY = 0.3;
 /**
  * Out of control the player still drives (greg 2026-12-20: the spin must show, never lock the
  * keys): this share of the usual turn and pull answers. Counter-steering stops the spin sooner.
@@ -176,8 +188,12 @@ export class TrackedDrive {
     let targetSpeed = throttle * this.top * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
     this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * share * seconds);
-    // Hands off, the spin dies out slowly, as it did before (it shows); steering brings it back sooner.
-    const turnRate = share < 1 && steering === 0 ? 3 : (braking ? this.lost === 0 && Math.abs(this.angularSpeed) > SPIN_TOP ? SPIN_BRAKING : angularBraking : 6) * share;
+    // The spin dies out slowly (it shows) with the hands off or still steering into it; counter-steering
+    // brakes it with all the tracks have.
+    const against = targetTurn * this.angularSpeed < 0;
+    const turnRate = share < 1 && braking && !against ? WHIRL_DECAY
+      : share < 1 && against ? angularBraking
+        : (braking ? this.lost === 0 && Math.abs(this.angularSpeed) > SPIN_TOP ? SPIN_BRAKING : angularBraking : 6) * share;
     this.angularSpeed = approach(this.angularSpeed, targetTurn, turnRate * seconds);
     return { speed: this.speed, turn: this.angularSpeed * seconds };
   }
@@ -195,6 +211,13 @@ export class TrackedDrive {
       // Until now the robot went where its tracks pointed: (`bx`, `bz`), their way a tick ago.
       this.vx = bx * this.before;
       this.vz = bz * this.before;
+    }
+    if (this.lost > 0 && profile.gait === 'tracks') {
+      // Whirling: the way it is thrown bends round with it.
+      const angle = this.angularSpeed * WHIRL_CARRY * seconds;
+      const cos = Math.cos(angle), sin = Math.sin(angle), vx = this.vx;
+      this.vx = vx * cos + this.vz * sin;
+      this.vz = this.vz * cos - vx * sin;
     }
     const ux = fx * this.speed;
     const uz = fz * this.speed;
@@ -229,16 +252,17 @@ export class TrackedDrive {
 
   /**
    * Loss of control (lot ROBOT): faster than the mode's normal top speed and skidding sideways
-   * (`lateral`, m/s, to the right) past what the mode holds, the tank spins out the way it skids,
-   * the humanoid stumbles (the tracks stop, no spin). On a slippery floor (`grip` below 1) it
+   * (`lateral`, m/s, to the right) past what the mode holds, the tank whirls round into its bend
+   * (away from the side it skids to, when it no longer turns; slower through R-01's `eyes`), the
+   * humanoid stumbles (the tracks stop, no spin). On a slippery floor (`grip` below 1) it
    * goes sooner. The keys still answer, at LOST_CONTROL, and none can follow for CALM_SECONDS
    * after. Returns true when control was lost now.
    */
-  loseControl(lateral: number, profile: RobotDriveProfile, grip = 1) {
+  loseControl(lateral: number, profile: RobotDriveProfile, grip = 1, eyes = false) {
     if (this.lost > 0 || this.calm > 0 || Math.abs(lateral) <= profile.spinOut * (0.6 + 0.4 * Math.min(1, grip))) return false;
     this.lost = LOST_SECONDS[profile.gait];
     this.calm = LOST_SECONDS[profile.gait] + CALM_SECONDS;
-    if (profile.gait === 'tracks') this.angularSpeed = Math.sign(lateral) * -SPIN_OUT;
+    if (profile.gait === 'tracks') this.angularSpeed = (Math.abs(this.angularSpeed) > 0.3 ? Math.sign(this.angularSpeed) : -Math.sign(lateral)) * (eyes ? SPIN_OUT : WHIRL);
     else this.speed = 0;
     return true;
   }

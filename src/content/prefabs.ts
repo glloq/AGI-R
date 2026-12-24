@@ -343,6 +343,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.mechanism?.type === 'conveyor' && copy.mechanism.lead) copy.mechanism.lead = scoped(copy.mechanism.lead);
       if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
+      for (const jet of copy.particles ?? []) if (jet.on) jet.on = scoped(jet.on);
       if (copy.route?.on) copy.route.on = scoped(copy.route.on);
       for (const leg of copy.route?.legs ?? []) if (leg.on) leg.on = scoped(leg.on);
       if (copy.mechanism?.type === 'part-arm') { copy.mechanism.onto = copy.mechanism.onto.map(scoped); if (copy.mechanism.from) copy.mechanism.from = copy.mechanism.from.map(scoped); if (copy.mechanism.empties) copy.mechanism.empties = copy.mechanism.empties.map(scoped); }

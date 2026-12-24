@@ -1,3 +1,4 @@
+import { particlesSchema } from './particles';
 import * as z from 'zod/mini';
 import { grainSchema } from './material-grain';
 import { MODEL_ID, MODEL_LIMITS, modelRoles, positionsSchema } from './model-manifest';
@@ -229,6 +230,8 @@ const meshAssetShape = z.strictObject({
     axis: z._default(z.enum(['x', 'y', 'z']), 'x'),
     parts: z._default(z.array(assetPartSchema).check(z.maxLength(ASSET_PART_LIMIT)), []),
     clips: z._default(z.array(assetClipSchema).check(z.maxLength(ASSET_CLIP_LIMIT)), []),
+    /** What comes out of it (docs/175); an object placed from it starts with them. */
+    particles: z.optional(particlesSchema),
   }), { role: 'decor', solid: true, axis: 'x', parts: [], clips: [] }),
   published: z._default(z.array(z.strictObject({
     model: z.string().check(z.regex(MODEL_ID)),

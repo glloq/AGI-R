@@ -3,7 +3,7 @@ import { fixedPorts, needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
 import { cabinetDoor, port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
-import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
+import { HIDDEN, hood, place, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
 import { capped, clear, strapping } from '../parts/shapes';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
@@ -206,7 +206,6 @@ const dustCollector: Builder = ({ body }, { size, color }) => {
 };
 
 const straw = rgb('#c79a5e');
-const CHIPS = 5;
 /** Out and back over [from, to] of the work, each way in `ramp` of it. */
 const hold = (share: number, from: number, to: number, ramp: number) => share < from ? 0 : Math.min(smooth((share - from) / ramp), 1 - smooth((share - to + ramp) / ramp));
 
@@ -249,7 +248,7 @@ const drill: Model = {
       j.box([0, 0, side * 0.1], [0.07, 0.07, 0.16], white);
       return j;
     };
-    return [m, head, bit, jaw(-1), jaw(1), ...Array.from({ length: CHIPS }, () => puff(0.02, hazard))];
+    return [m, head, bit, jaw(-1), jaw(1)];
   },
   pose({ share, run }, out) {
     const low = 1.12 - 0.26 * hold(share, 0.16, 0.86, 0.22);
@@ -259,11 +258,6 @@ const drill: Model = {
     place(out[2]!, 0, low, 0, Y, share < 0 ? 0 : run * 24);
     place(out[3]!, 0, 0.62, -0.28 + 0.12 * held);
     place(out[4]!, 0, 0.62, 0.28 - 0.12 * held);
-    for (let k = 0; k < CHIPS; k++) {
-      const t = (share * 7 + k / CHIPS) % 1, a = k * 2.4;
-      const far = 0.05 + 0.22 * t;
-      place(out[5 + k]!, far * Math.cos(a), 0.78 + 0.5 * t - 0.9 * t * t, far * Math.sin(a), X, 0, share > 0.36 && share < 0.66 ? 1 - 0.5 * t : HIDDEN);
-    }
   },
 };
 
@@ -468,7 +462,6 @@ const strapper: Model = {
   },
 };
 
-const CURLS = 4;
 /** A hollow cutter, wider than the piece, turns and comes down round it: a cube goes in, a cylinder comes out. */
 const rounder: Model = {
   size: [1, 1.8, 1.1],
@@ -506,18 +499,13 @@ const rounder: Model = {
       cutter.orientedBox([0.182 * co, 0.02, 0.182 * s], [[co, 0, s], [0, 1, 0], [-s, 0, co]], [0.012, 0.025, 0.03], darkSteel);
       if (k % 2) cutter.orientedBox([0.186 * co, 0.19, 0.186 * s], [[co, 0, s], [0, 1, 0], [-s, 0, co]], [0.008, 0.11, 0.022], hazard);
     }
-    return [m, slide, cutter, ...Array.from({ length: CURLS }, () => puff(0.024, white))];
+    return [m, slide, cutter];
   },
   pose({ share, run }, out) {
     const low = 0.95 - 0.44 * hold(share, 0.06, 0.94, 0.3);
     place(out[0]!, 0, 0, 0);
     place(out[1]!, 0, low, 0);
     place(out[2]!, 0, low, 0, Y, share < 0 ? 0 : run * 14);
-    for (let k = 0; k < CURLS; k++) {
-      const t = (share * 6 + k / CURLS) % 1, a = k * 1.7 + 0.6;
-      const far = 0.2 + 0.18 * t;
-      place(out[3 + k]!, far * Math.cos(a), 0.56 + 0.4 * t - 0.6 * t * t, far * Math.sin(a), X, 0, share > 0.24 && share < 0.66 ? 1 - 0.5 * t : HIDDEN);
-    }
   },
 };
 
@@ -551,18 +539,13 @@ const opener: Model = {
       hood.face([0, 0.2, side * (0.2125 + skin)], [0.22, 0.14, 0], 2, side, glass);
       hood.box([0, 0.03, side * 0.216], [0.44, 0.03, 0.012], hazard);
     }
-    return [m, hood, ...Array.from({ length: 5 }, () => puff(0.022, straw))];
+    return [m, hood];
   },
   pose({ share }, out) {
     const down = hold(share, 0.04, 0.98, 0.2);
     const shake = share > 0.28 && share < 0.74 ? 0.018 * Math.sin((share - 0.28) * 90) : 0;
     place(out[0]!, 0, 0, 0);
     place(out[1]!, shake, 0.96 - 0.445 * down, 0);
-    for (let k = 0; k < 5; k++) {
-      const t = (share * 6 + k / 5) % 1, a = k * 2.5;
-      const far = 0.24 + 0.16 * t;
-      place(out[2 + k]!, far * Math.cos(a), 0.62 + 0.5 * t - 0.8 * t * t, far * Math.sin(a), Y, 6 * t, share > 0.3 && share < 0.74 ? 1 - 0.5 * t : HIDDEN);
-    }
   },
 };
 
@@ -602,17 +585,13 @@ const saw: Model = {
     }
     for (const side of [-1, 1] as const) for (const x of [-0.12, 0.12]) blade.disc([x, 0, side * (0.006 + skin)], 2, 0.03, 6, darkSteel, side);
     blade.prism([0, 0, 0], 2, -0.02, 0.02, 0.05, 8, darkSteel);
-    return [m, head, blade, ...Array.from({ length: CHIPS }, () => puff(0.02, hazard))];
+    return [m, head, blade];
   },
   pose({ share, run }, out) {
     const y = 1.18 - 0.42 * hold(share, 0.12, 0.88, 0.3);
     place(out[0]!, 0, 0, 0);
     place(out[1]!, 0, y, 0);
     place(out[2]!, 0, y, 0, Z, share < 0 ? 0 : -run * 24);
-    for (let k = 0; k < CHIPS; k++) {
-      const t = (share * 8 + k / CHIPS) % 1;
-      place(out[3 + k]!, -0.12 - 0.26 * t, 0.7 + 0.35 * t - 0.6 * t * t, 0.07 * Math.sin(k * 2.4), X, 0, share > 0.34 && share < 0.66 ? 1 - 0.5 * t : HIDDEN);
-    }
   },
 };
 
@@ -876,7 +855,6 @@ const gate: Model = {
   },
 };
 
-const SPARKS = 4;
 const joint = new Matrix4();
 /** Two torches, one on each side: they come down on the edges of the piece and follow them, in sparks. */
 const welder: Model = {
@@ -911,10 +889,9 @@ const welder: Model = {
       t.prism([0, 0, 0], 2, Math.min(-side * 0.43, -side * 0.52), Math.max(-side * 0.43, -side * 0.52), 0.018, 6, copper);
       return t;
     };
-    const spark = () => { const s = new Mesher(); s.box([0, 0, 0], [0.07, 0.012, 0.012], hazard); s.box([0, 0, 0], [0.012, 0.07, 0.012], white); return s; };
-    return [m, foot(), torch(-1), foot(), torch(1), ...Array.from({ length: SPARKS }, spark)];
+    return [m, foot(), torch(-1), foot(), torch(1)];
   },
-  pose({ share, run }, out) {
+  pose({ share }, out) {
     const down = hold(share, 0.02, 0.98, 0.16);
     const go = Math.max(0, Math.min(1, (share - 0.2) / 0.6));
     place(out[0]!, 0, 0, 0);
@@ -923,10 +900,6 @@ const welder: Model = {
       const yaw = down * 0.26 * (k ? 1 : -1) * Math.cos(2 * Math.PI * go);
       place(out[at]!, 0, 1.04, side * 0.5, Y, yaw);
       out[at + 1]!.copy(out[at]!).multiply(place(joint, 0, 0.14, 0, X, -side * (-0.25 + 0.95 * down)));
-      for (let n = 0; n < SPARKS / 2; n++) {
-        const t = (run * 4 + n / 2 + k / 4) % 1, a = n * 3 + k * 2 + Math.floor(run * 4) * 1.7;
-        place(out[5 + k * 2 + n]!, -side * Math.sin(yaw) * 0.42 + 0.14 * t * Math.cos(a), 0.78 + 0.12 * t, side * 0.1 + 0.14 * t * Math.sin(a), Z, run * 9 + n, share > 0.18 && share < 0.82 ? 1 - 0.7 * t : HIDDEN);
-      }
     });
   },
 };

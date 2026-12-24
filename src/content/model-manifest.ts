@@ -1,3 +1,4 @@
+import { particlesSchema } from './particles';
 import { grainZoneSchema } from './material-grain';
 import * as z from 'zod/mini';
 import { positionAt, type Positions } from './positions';
@@ -110,6 +111,8 @@ export const modelManifestSchema = z.strictObject({
   colliders: z._default(z.array(z.strictObject({ min: z.tuple([fraction, fraction, fraction]), max: z.tuple([fraction, fraction, fraction]) })).check(z.maxLength(MODEL_LIMITS.colliders)), []),
   parts: z._default(z.array(modelPartSchema).check(z.maxLength(MODEL_LIMITS.parts)), []),
   clips: z._default(z.array(modelClipSchema).check(z.maxLength(MODEL_LIMITS.clips)), []),
+  /** What comes out of it, given to each object placed (docs/175). */
+  particles: z.optional(particlesSchema),
 }).check(z.superRefine((manifest, context) => {
   for (const [key, list] of [['parts', manifest.parts], ['clips', manifest.clips]] as const) {
     const ids = list.map(item => item.id);

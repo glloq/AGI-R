@@ -161,7 +161,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   view.append(topBar.element);
   // The settings of a shape just added, over the view (docs/128).
   const shapeWindow = mountShapeWindow(view, model);
-  const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
+  const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save(), particles: jets => viewport.particles(jets) });
   const left = mountLibrary(model, library, {
     open: id => openFromLibrary(id),
     reference: id => {
@@ -799,7 +799,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (!changed.length) return '';
     // From now on these objects share the new model: « tous » follows it.
     source.drawn = { model: published };
-    const entities = room.entities.map(entity => targets.has(entity.id) && entity.importedModel !== published ? { ...entity, importedModel: published, modelGrainZones: undefined } : entity);
+    const { particles } = model.asset.config;
+    const entities = room.entities.map(entity => targets.has(entity.id) && entity.importedModel !== published ? { ...entity, importedModel: published, modelGrainZones: undefined, ...(particles ? { particles: structuredClone(particles) } : {}) } : entity);
     if (!editor.commit({ ...room, entities })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
     return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
   }
@@ -864,6 +865,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
     const opened = (id: string | undefined, load: () => string, moving?: { follows: boolean }) => openTab(id, () => {
       const said = load();
+      // What comes out of the object of the level goes with it, unless its asset says otherwise.
+      if (entity.particles && !model.asset.config.particles?.length || moving && entity.particles) model.configure({ config: { particles: structuredClone(entity.particles) } });
       setMode(moving ? 'configure' : 'paint');
       if (moving) inspector.play('cycle');
       // A robot on its way, an arm of a line: the game moves them, a published model would not follow.

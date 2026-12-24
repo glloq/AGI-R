@@ -1,6 +1,9 @@
+import type { ParticleJet } from '../../content/particles';
+import { particlesSheet } from '../particles-panel';
 import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
 import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, subtree } from '../../content/mesh-asset';
 import { clipDuration, clipPoints, modelledShare, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { nodesBounds } from '../../content/mesh-asset-edit';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
@@ -20,6 +23,8 @@ export interface InspectorContext {
   measured(): { calls: number; triangles: number; frames: number };
   publish(): void;
   save(): void;
+  /** The particles shown in the view, while they are set (docs/175). */
+  particles(jets: readonly ParticleJet[]): void;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -916,7 +921,29 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('p', { className: 'mesh-note', textContent: 'Dans la vue : glissez un cercle (rotation) ou un trait (translation) pour bouger la pièce.' }));
   }
 
+  /** « Particules » (docs/175): what comes out of the asset; each object placed from it starts with them. */
+  function particlesBox() {
+    const { asset } = model;
+    const jets = asset.config.particles ?? [];
+    const spotOn = () => {
+      const whole = nodesBounds(asset, asset.nodes.filter(node => node.parent === undefined).map(node => node.id), true);
+      const part = nodesBounds(asset, model.selection.nodes, true) ?? whole;
+      if (!whole || !part) return [0, 0.5, 0] as const;
+      const share = (value: number, k: number) => Math.max(-1, Math.min(1, round((value - (whole.min[k]! + whole.max[k]!) / 2) / Math.max(1e-3, whole.max[k]! - whole.min[k]!), 3)));
+      return [share((part.min[0]! + part.max[0]!) / 2, 0), share(part.max[1]!, 1), share((part.min[2]! + part.max[2]!) / 2, 2)] as const;
+    };
+    const write = (next: ParticleJet[]) => model.configure({ config: { particles: next } });
+    const made = box('Particules', h('p', { className: 'mesh-note', textContent: 'Vapeur, étincelles, gouttes… Chaque objet posé depuis cet asset part avec ce réglage, puis se règle à part dans Construire.' }), particlesSheet({
+      jets, whens: ['always', 'work', 'clip'], works: 'Pendant que l’objet est en marche', shares: jets.some(jet => jet.during), sources: [], spot: spotOn(),
+      write: (next, live) => { if (live) context.particles(next); else write(next); },
+      pick: { label: 'Mettre sur la pièce choisie', title: 'Elles sortent du dessus de l’élément sélectionné', run: rank => write(jets.map((jet, k) => (k === rank ? { ...jet, at: [...spotOn()] } : jet))) },
+    }));
+    made.dataset.meshParticles = '';
+    return made;
+  }
+
   function draw() {
+    context.particles(model.mode === 'configure' ? model.asset.config.particles ?? [] : []);
     const node = model.active;
     const parts: HTMLElement[] = [assetBox()];
     if (!node && (model.mode === 'assemble' || model.mode === 'configure') && model.asset.config.parts.length) parts.push(jointsBox());
@@ -938,7 +965,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;
       case 'configure':
-        parts.push(partsBox(), clipsBox());
+        parts.push(partsBox(), clipsBox(), particlesBox());
         break;
       case 'game':
         parts.push(collidersBox(), configureBox());
