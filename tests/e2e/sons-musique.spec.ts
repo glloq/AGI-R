@@ -29,7 +29,10 @@ test('Sons › Musique : un MIDI importé, les trois styles, une piste changée,
   await expect(panel.locator('.music-track b')).toHaveText(['Chant', 'Contre-chant', 'Basse', 'Batterie']);
   await panel.locator('[data-music-style]').selectOption('console');
   await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('console');
-  await panel.locator('[data-music-instrument="0"]').selectOption('flute');
+  await panel.locator('[data-music-instrument="0"]').selectOption({ label: 'Clarinette basse' });
+  await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('clarinette-basse');
+  await panel.locator('[data-music-instrument="1"]').selectOption({ label: 'Piano préparé' });
+  await expect(panel.locator('[data-music-instrument="1"]')).toHaveValue('piano-prepare');
   await expect(panel.locator('[data-music-style]')).toHaveValue('');
   await panel.locator('[data-music-mute="3"]').click();
   await expect(panel.locator('[data-music-mute="3"]')).toHaveAttribute('aria-pressed', 'false');

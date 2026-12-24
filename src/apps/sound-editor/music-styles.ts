@@ -2,6 +2,7 @@ import type { Music, MusicInstrument } from '../../content/music';
 
 export const MUSIC_INSTRUMENT_LABELS: Readonly<Record<MusicInstrument, string>> = {
   batterie: 'Batterie', basse: 'Basse ronde', 'basse-synthe': 'Basse synthé', nappe: 'Nappe chaude', cordes: 'Cordes synthé', orgue: 'Orgue',
+  'clarinette-basse': 'Clarinette basse', 'piano-prepare': 'Piano préparé',
   piano: 'Piano électrique', cloche: 'Cloche', marimba: 'Marimba', meneur: 'Synthé meneur', flute: 'Flûte douce', console: 'Console 8 bits', triangle: 'Triangle 8 bits',
 };
 

@@ -3,7 +3,7 @@ import { zzfxSamples } from '../zzfx';
 
 /**
  * The instruments, made from ZzFX when a score is loaded. ZzFX draws one wave at a time; a note is
- * two or three of them added once, then only read back at the right speed while playing.
+ * a few of them added once, then only read back at the right speed while playing.
  */
 export interface Layer {
   /** ZzFX's shape: 0 sine, 1 triangle, 2 saw, 4 noise, 5 square. */
@@ -41,6 +41,16 @@ export const INSTRUMENTS: Readonly<Record<Exclude<MusicInstrument, 'batterie'>, 
     { shape: 2, ratio: 0.994, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1.006, gain: 0.35, cut: 11 } ] },
   orgue: { seconds: 0.8, loop: true, attack: 0.012, release: 0.04, gain: 0.3, layers: [
     { shape: 0, ratio: 1, gain: 0.5 }, { shape: 0, ratio: 2, gain: 0.3 }, { shape: 0, ratio: 3.001, gain: 0.2 }, { shape: 0, ratio: 4, gain: 0.1 } ] },
+  // Odd harmonics give the reed its hollow tone; a quiet even harmonic keeps it from sounding square.
+  'clarinette-basse': { seconds: 0.48, loop: true, attack: 0.043, release: 0.085, gain: 0.49, layers: [
+    { shape: 0, ratio: 1, gain: 0.66 }, { shape: 0, ratio: 3, gain: 0.32 },
+    { shape: 0, ratio: 5, gain: 0.14 }, { shape: 0, ratio: 7, gain: 0.07 },
+    { shape: 0, ratio: 2, gain: 0.06 } ] },
+  // The slightly inharmonic strike decays much faster than the damped strings.
+  'piano-prepare': { seconds: 1.15, attack: 0.003, release: 0.075, gain: 0.52, layers: [
+    { shape: 0, ratio: 1, gain: 0.57, fade: 0.30 }, { shape: 0, ratio: 2.003, gain: 0.22, fade: 0.15 },
+    { shape: 0, ratio: 3.014, gain: 0.11, fade: 0.092 }, { shape: 0, ratio: 4.77, gain: 0.18, fade: 0.033 },
+    { shape: 0, ratio: 8.29, gain: 0.09, fade: 0.013 } ] },
   piano: { seconds: 2, attack: 0.002, release: 0.09, gain: 0.5, layers: [
     { shape: 0, ratio: 1, gain: 0.7, fade: 0.75 }, { shape: 0, ratio: 2.001, gain: 0.2, fade: 0.4 }, { shape: 1, ratio: 1.002, gain: 0.2, fade: 0.5 }, { shape: 0, ratio: 14, gain: 0.12, fade: 0.07 } ] },
   cloche: { seconds: 1.8, attack: 0.001, release: 0.5, gain: 0.42, layers: [

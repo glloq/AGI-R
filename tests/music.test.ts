@@ -265,3 +265,24 @@ test('chaque instrument a son échantillon', () => {
     expect(take.speed).toBeLessThan(1.5);
   }
 });
+
+test('les deux timbres personnalisés survivent à la sauvegarde et réutilisent le cache par note racine', () => {
+  const ids = ['clarinette-basse', 'piano-prepare'] as const;
+  const score: Music = { tempo: 120, beats: 4, tracks: ids.map(instrument => ({
+    instrument, notes: writeNotes([{ at: 0, pitch: 48, velocity: 0.8, length: 1 }]),
+  })) };
+  expect(musicSchema.parse(JSON.parse(JSON.stringify(score)))).toEqual(score);
+  for (const grain of [FULL, LIGHT]) {
+    const reed = takeOf(ids[0], 48, grain);
+    const piano = takeOf(ids[1], 48, grain);
+    expect(reed.key).toBe(takeOf(ids[0], 49, grain).key);
+    expect(piano.key).not.toBe(takeOf('piano', 48, grain).key);
+    expect(reed.instrument.loop).toBe(true);
+    expect(piano.instrument.loop).toBeUndefined();
+    const rms = (values: Float32Array) => Math.sqrt(values.reduce((sum, value) => sum + value ** 2, 0) / values.length);
+    const clarinet = made(reed.instrument, reed.hz, grain).data;
+    const prepared = made(piano.instrument, piano.hz, grain).data;
+    expect(rms(clarinet.slice(-512))).toBeGreaterThan(0.3);
+    expect(rms(prepared.slice(0, 512))).toBeGreaterThan(6 * rms(prepared.slice(-1024, -512)));
+  }
+});

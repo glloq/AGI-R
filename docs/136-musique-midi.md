@@ -16,7 +16,7 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 | Une fois | joue le morceau entier à chaque déclenchement, 0,8 s après le signal. |
 
 ## Moteur (`src/audio/music/`)
-- 12 instruments et une batterie de 7 sons (`instruments.ts`).
+- 14 instruments et une batterie de 7 sons (`instruments.ts`).
 - 16 voix, 8 en Éco et sur le profil « PC ancien ». Quand elles manquent, la note la plus faible cède la première.
 - Un écho partagé, des notes programmées 0,9 s à l'avance, quatre réveils par seconde.
 - Les échantillons vont dans la mémoire audio commune du profil (`PcmCache`) et y sont retenus tant que la musique joue.
@@ -25,6 +25,7 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 ## Lab
 - Atelier Sons, « Ajouter » → **Musique de fond (.mid)** pose un haut-parleur avec « La ronde de nuit ».
 - Bloc **Musique** de tout haut-parleur : fichier `.mid`, écoute, style, lecture, puis par piste l'instrument, le volume et la coupure ; tempo et écho.
+- **Clarinette basse** et **Piano préparé** se choisissent par piste après l'import. General MIDI n'a pas de programme dédié à ces variantes : aucune réaffectation automatique, et le **Piano électrique** existant est conservé. Comme pour les autres timbres, choisir un style ensuite peut remplacer ces réglages.
 - **Styles** : Atelier, Console rétro, Salon. Un style ne change que les instruments, selon le rôle de chaque piste ; un instrument changé à la main donne « Personnalisé ».
 - Un fichier de plus de quatre pistes garde la batterie et les plus fournies ; les autres se choisissent dans une liste, jusqu'à la prochaine ouverture du Lab.
 - Ligne « Musique » du budget des sons : mémoire des instruments, limitée à la moitié de la mémoire audio du profil.
