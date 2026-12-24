@@ -7,6 +7,7 @@ import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const room = doorGallery2Room();
 const entity = (id: string) => room.entities.find(item => item.id === id)!;
@@ -25,14 +26,14 @@ const reach = (world: World, id: string, gap = 0.62) => {
 };
 const press = (world: World, id: string) => {
   reach(world, id);
-  return world.interact(id);
+  return use(world, id);
 };
 /** R-01 at (x, z) facing the entity `id`, then E on it. */
 const take = (world: World, id: string, x: number, z: number) => {
   const [ex, , ez] = entity(id).position;
   world.player.splice(0, 3, x, 0, z);
   world.heading = facing(ex - x, ez - z);
-  return world.interact(id);
+  return use(world, id);
 };
 /** Drives R-01 straight across a row at `x`, from the hall towards the strip behind; true if it gets there. */
 const through = (world: World, x: number, row: -2 | 2) => {

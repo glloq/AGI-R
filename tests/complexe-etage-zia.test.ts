@@ -7,6 +7,7 @@ import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { direct } from './complexe-kit';
 import { platformChoice } from '../src/geometry/platform';
+import { use } from './hands-kit';
 
 // Complexe, the crash test map (docs/90 CF-3): one test file per part of the map, as the map itself.
 describe('Complexe, l’étage de ZIA', () => {
@@ -73,7 +74,7 @@ describe('Complexe, l’étage de ZIA', () => {
     world.player[0] = 2.15; world.player[2] = 4;
     for (let i = 0; i < 5; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-apparait')[1] - up).toBeLessThan(-2);
-    expect(world.interact('zia-interrupteur-piege')).toBe(true);
+    expect(use(world, 'zia-interrupteur-piege')).toBe(true);
     for (let i = 0; i < 2 * 30; i++) world.step(0, 0, 1 / 30);
     expect(tile('zia-piege-signal')[1] - up).toBeLessThan(-2);
     expect(tile('zia-piege-apparait')[1]).toBeCloseTo(rest, 3);

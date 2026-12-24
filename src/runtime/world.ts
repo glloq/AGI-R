@@ -55,6 +55,7 @@ import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
+import { doesGesture, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
@@ -513,8 +514,8 @@ export class World {
    * Shocks against an obstacle since the world was made (docs/36 § 6.3, T6): at more than half
    * speed, a tick that covers almost none of its way right after a tick that covered most of it.
    * Sliding along a wall or pushing a block is no shock, nor creeping the last centimetres to the
-   * wall (collisions stop a step short): BUMP_TRAVEL of free way first. Presentation only: neither
-   * saved nor replayed.
+   * wall (collisions stop a step short): BUMP_TRAVEL of free way first. The way before one is saved: the
+   * statistics of a play count them.
    */
   bumps = 0;
   /**
@@ -1272,6 +1273,7 @@ export class World {
       ...(this.blocks.activeCount ? { blockMotion: this.blocks.motionState } : {}),
       ...(this.blocks.angled ? { blockYaw: this.blocks.yawState } : {}),
       ...(this.pushing ? { push: { block: this.pushing.block.id, axis: 0 as const, velocity: this.pushing.vx, across: this.pushing.vz } } : {}),
+      ...(this.stride > 0 || this.sinceBump < BUMP_TRAVEL ? { travel: [this.stride, this.lost, Math.min(this.sinceBump, BUMP_TRAVEL)] as [number, number, number] } : {}),
       ...(this.teeter > 0 || this.tip ? { balance: { teeter: this.teeter, ...(this.tip ? { tip: [...this.tip] as [number, number], tipTime: this.tipTime } : {}) } } : {}),
       elevators: this.elevators.state,
       body: this.body.state,
@@ -1417,6 +1419,7 @@ export class World {
     this.traction.restore(state.drive);
     const drag = state.gripper.drag && this.draggables.find(block => block.id === state.gripper.drag!.held);
     if (state.gripper.drag && !(drag && this.gripper.grab(drag, this.position(drag), this.blocks.angle(drag), this.player, this.heading, state.gripper.drag.by))) return false;
+    [this.stride, this.lost, this.sinceBump] = state.travel ?? [0, 0, Infinity];
     this.teeter = state.balance?.teeter ?? 0;
     this.tip = state.balance?.tip ? [...state.balance.tip] : undefined;
     this.tipTime = state.balance?.tipTime ?? 0;
@@ -2880,7 +2883,12 @@ export class World {
           }
           case 'jump': return this.jump(action.power);
           case 'lamp': return this.body.lamp === action.on || this.perform({ type: 'lamp' }) === true;
-          case 'interact': return this.interact(action.entity);
+          case 'interact': {
+            // An author's scene (MAINS-6) acts from where it was laid out, as before the arms had their reach.
+            this.directed = true;
+            this.interactCache = undefined;
+            try { return this.interact(action.entity); } finally { this.directed = false; this.interactCache = undefined; }
+          }
           // An author's gesture brings the arms out by itself (RIG-12).
           // It puts down what R-01 holds, whatever lies in front (one thing at a time, as when it was written).
           case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(this.gripper.held?.id); return result === 'picked' || result === 'placed'; }
@@ -4401,6 +4409,9 @@ export class World {
     return (this.interactCache = { revision: this.changes, x, y, z, list: this.findInteractables() }).list;
   }
 
+  /** A scene of the author is acting for R-01. */
+  private directed = false;
+
   private findInteractables(): Entity[] {
     const eye: Position = [this.player[0], this.player[1] + this.size.eyeHeight, this.player[2]];
     const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
@@ -4417,7 +4428,8 @@ export class World {
         (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
       const point = this.interactionPoint(entity);
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
-      if (distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
+      const hand = interactive && !this.directed && !this.terminals?.of(entity.id) ? handGesture(entity) : undefined;
+      if (hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
       // A locked exit has nothing to offer E: a control beside it comes first (LIENS-33, docs/140).
@@ -4425,6 +4437,18 @@ export class World {
     }
     return found.sort((a, b) => Number(b.control) - Number(a.control) || a.distance - b.distance || b.order - a.order)
       .map(({ entity }) => entity);
+  }
+
+  /** The form whose hands get to a control from here (MAINS-6): R-01's own, or folded, the one it stands up in; nothing: too far, or too high. */
+  private handsOn(entity: Entity, gesture: HandGesture): RobotModeId | undefined {
+    const { mode } = this.body;
+    const at = this.where(entity), [w, h, d] = entity.size, [x, feet, z] = this.player;
+    const far = Math.hypot(Math.max(0, Math.abs(at[0] - x) - w / 2), Math.max(0, Math.abs(at[2] - z) - d / 2));
+    const gets = (form: RobotModeId) => handGets(form, far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale);
+    if (doesGesture(mode, gesture) && gets(mode)) return mode;
+    if (mode !== 'compact') return undefined;
+    const forms = (['tall', 'humanoid'] as const).filter(form => this.robotModes.includes(form));
+    return (forms.length ? forms : ['tall'] as const).find(gets);
   }
 
   nearestInteractable(): Entity | undefined {

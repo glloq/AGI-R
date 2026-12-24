@@ -15,6 +15,7 @@ import { ziaLine, ziaSays } from '../src/content/zia-lines';
 import { ziaIntents, ziaMoods } from '../src/content/zia';
 import { terminalsSchema, validateTerminals } from '../src/content/terminals';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';
+import { act, use } from './hands-kit';
 
 beforeAll(loadStudioDecor);
 
@@ -114,7 +115,8 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     at(world, 4.6, 0.75, up);
     world.heading = 0;
     settle(world, 7);
-    expect(world.interact('zia-haut-parleur')).toBe(true);
+    world.body.mode = 'humanoid';
+    expect(use(world, 'zia-haut-parleur')).toBe(true);
     settle(world, 5);
     expect(world.zia.network(world.player)).toBe(0);
     expect(world.zia.state.posts.at(-1)).toMatchObject({ via: 'speaker', speaker: 'zia-haut-parleur', mood: 'concerned' });

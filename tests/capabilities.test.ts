@@ -5,6 +5,7 @@ import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { Journey } from '../src/runtime/journey';
 import { World } from '../src/runtime/world';
+import { act } from './hands-kit';
 
 function near(world: World, x: number, z: number, y = 0) {
   world.player.splice(0, 3, x, y, z);
@@ -18,7 +19,7 @@ function near(world: World, x: number, z: number, y = 0) {
 function install(world: World, disk: 'disquette-lampe' | 'disquette-saut') {
   if (disk === 'disquette-lampe') near(world, 1.2, -2.4);
   else near(world, -5.4, -2.6, MEZZANINE);
-  expect(world.apply({ type: 'interact', entity: disk })).toBe(true);
+  expect(act(world, { type: 'interact', entity: disk })).toBe(true);
   near(world, 0, -3);
   if (!world.consoles.get('console')?.power) expect(world.apply({ type: 'console', entity: 'console', op: 'power-on' })).toBe(true);
   if (world.consoles.get('console')?.disk) expect(world.apply({ type: 'console', entity: 'console', op: 'eject' })).toBe(true);
@@ -84,7 +85,7 @@ describe('capacités du robot dans le monde', () => {
         mechanism: { type: 'item', disk: { kind: 'photo', label: 'Photo' } } }] });
     const carried = (world: World) => {
       near(world, 0, 1.2);
-      expect(world.apply({ type: 'interact', entity: 'photo-disk' })).toBe(true);
+      expect(act(world, { type: 'interact', entity: 'photo-disk' })).toBe(true);
       return world.projector.carriedDisks;
     };
     expect(carried(new World(withPhotoDisk()))).toEqual(['photo-disk']);

@@ -7,6 +7,7 @@ import { materialsRoom } from './fixtures/scenes/materials-lab';
 import { rotateEntity } from '../src/content/room-edit';
 import { World } from '../src/runtime/world';
 import { buildDecal, decalExtent } from '../src/rendering/surfaces/decal';
+import { act } from './hands-kit';
 
 test('un marquage toujours visible l’est dès le départ, les marquages cachés attendent leur lumière', () => {
   const world = new World(materialsRoom());
@@ -16,7 +17,7 @@ test('un marquage toujours visible l’est dès le départ, les marquages caché
   expect(world.active('lamp-mark')).toBe(false);
   expect(world.visible(byId('lamp-mark'))).toBe(false);
   world.player.splice(0, 3, -1.9, 0, 1.75);
-  expect(world.apply({ type: 'interact', entity: 'lamp-switch' })).toBe(true);
+  expect(act(world, { type: 'interact', entity: 'lamp-switch' })).toBe(true);
   world.drive(0, 0, 1 / 30);
   expect(world.active('lamp-mark')).toBe(true);
   expect(world.visible(byId('lamp-mark'))).toBe(true);

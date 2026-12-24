@@ -92,6 +92,8 @@ export const worldSnapshotSchema = z.strictObject({
   /** Turns of the pushed blocks that pivoted (ADR 0151), radians; absent: none did. */
   blockYaw: z.optional(z.record(id, finite)),
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
+  /** What the shocks of the statistics are told by (MAINS-6): the share of its way the last tick covered, the share it lost, the way since the last shock. */
+  travel: z.optional(z.tuple([finite, finite, finite])),
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
   fall: z._default(finite, 0),

@@ -10,6 +10,7 @@ import { soundBarriers, soundPath, spatialSoundGain } from '../src/audio/occlusi
 import { resolvedActionSound } from '../src/audio/action-sounds';
 import { ziaReach, ziaSupports } from '../src/runtime/zia-reach';
 import { settle, direct } from './complexe-kit';
+import { use } from './hands-kit';
 
 // Complexe, the crash test map (docs/90 CF-3): one test file per part of the map, as the map itself.
 describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
@@ -126,7 +127,9 @@ describe('Complexe, carte légère : l’atelier Sons (SO-7)', () => {
     world.player[1] = up;
     settle(world, 0.2);
     expect(ziaReach(supports, world.player, world.room.floorPlan)?.id).toBe('zia-haut-parleur');
-    expect(world.interact('zia-haut-parleur')).toBe(true);
+    // At a man's height: standing.
+    world.body.mode = 'humanoid';
+    expect(use(world, 'zia-haut-parleur')).toBe(true);
     settle(world, 0.2);
     expect(world.announcements().find(item => item.entity.id === 'zia-haut-parleur')?.message).toMatch(/Ici ZIA/);
   });

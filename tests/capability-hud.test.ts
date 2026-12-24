@@ -14,6 +14,7 @@ import { RobotCapabilities, type CapabilityChange } from '../src/runtime/capabil
 import { replay, roomFingerprint } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
+import { act } from './hands-kit';
 
 const room = (settings: Record<string, unknown> | undefined, reactions: unknown[] = [], entities: unknown[] = [toggle('s')]): Room =>
   roomSchema.parse({ ...animatedRoom({ entities, links: [] }), ...(settings ? { settings } : {}), ...(reactions.length ? { reactions } : {}) });
@@ -21,7 +22,7 @@ const press = (world: World, id: string) => {
   const entity = world.room.entities.find(item => item.id === id)!;
   const player = [...world.player];
   world.player.splice(0, 3, entity.position[0], 0, entity.position[2] + 0.45);
-  const done = world.apply({ type: 'interact', entity: id });
+  const done = act(world, { type: 'interact', entity: id });
   world.player.splice(0, 3, ...player);
   return done;
 };
@@ -229,7 +230,7 @@ describe('dans le monde', () => {
     expect(states(world).jump).toBe('locked');
     world.player.splice(0, 3, 1.2, 0, -2.4);
     world.drive(0, 0, 1 / 30);
-    expect(world.apply({ type: 'interact', entity: 'disquette-lampe' })).toBe(true);
+    expect(act(world, { type: 'interact', entity: 'disquette-lampe' })).toBe(true);
     world.player.splice(0, 3, 0, 0, -3);
     world.drive(0, 0, 1 / 30);
     if (!world.consoles.get('console')?.power) world.apply({ type: 'console', entity: 'console', op: 'power-on' });

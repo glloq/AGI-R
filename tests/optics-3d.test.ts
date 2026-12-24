@@ -1,15 +1,16 @@
 import { expect, it } from 'vitest';
 import room from './fixtures/scenes/vertical-light-lab.json';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 it('réfléchit un rayon horizontal vers un détecteur en hauteur', () => {
   const world = new World(room);
   expect(world.active('receiver')).toBe(false);
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.beams[1]?.[1][1]).toBeCloseTo(1.67);
   expect(world.beams[1]?.[1][2]).toBeCloseTo(-0.75);
   expect(world.active('lamp')).toBe(true);
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.active('lamp')).toBe(false);
 });
 
@@ -25,6 +26,6 @@ it('incline le faisceau au départ et vérifie les limites réelles du miroir', 
   const miss = new World({
     ...room, entities: room.entities.map(entity => entity === mirror ? { ...mirror, position: [0.3, 0.47, -0.75] } : entity),
   });
-  expect(miss.interact('crank')).toBe(true);
+  expect(use(miss, 'crank')).toBe(true);
   expect(miss.active('receiver')).toBe(false);
 });

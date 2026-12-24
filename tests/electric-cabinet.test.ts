@@ -8,6 +8,7 @@ import { registerFamily } from '../src/runtime/families';
 import { AnimationEngine } from '../src/runtime/animation/engine';
 import { World } from '../src/runtime/world';
 import type { Room } from '../src/content/room';
+import { act } from './hands-kit';
 
 beforeAll(() => registerFamily('animation', AnimationEngine));
 
@@ -41,7 +42,7 @@ describe('armoire électrique à commutateurs (ARMOIRE-1, note 71)', () => {
     const door = id(world, 'door');
     expect(world.active(door)).toBe(false);
     at(world, 0, -2.1);
-    expect(world.apply({ type: 'interact', entity: id(world, 'handle') })).toBe(true);
+    expect(act(world, { type: 'interact', entity: id(world, 'handle') })).toBe(true);
     expect(world.active(door)).toBe(true);
     // The door swings open (2 s).
     for (let frame = 0; frame < 60; frame++) world.drive(0, 0, 1 / 30);
@@ -49,13 +50,13 @@ describe('armoire électrique à commutateurs (ARMOIRE-1, note 71)', () => {
     const xs = [-0.24, 0, 0.24];
     CABINET_CODE.forEach((index, k) => {
       at(world, xs[k]!, -2.3);
-      expect(world.apply({ type: 'set-step', entity: id(world, `q${k + 1}`), index })).toBe(true);
+      expect(act(world, { type: 'set-step', entity: id(world, `q${k + 1}`), index })).toBe(true);
       // Not set until the last one is.
       expect(world.active(light)).toBe(k === 2);
     });
     // One switch off its position: the light goes out.
     at(world, 0.24, -2.3);
-    expect(world.apply({ type: 'interact', entity: id(world, 'q3') })).toBe(true);
+    expect(act(world, { type: 'interact', entity: id(world, 'q3') })).toBe(true);
     expect(world.active(light)).toBe(false);
   });
 });

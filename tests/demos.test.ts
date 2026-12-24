@@ -6,6 +6,7 @@ import { optiqueRoom, OPTIQUE_PHOTO } from './fixtures/scenes/demos/optique';
 import { reveilRoom, REVEIL_CODE } from './fixtures/scenes/demos/reveil';
 import { World } from '../src/runtime/world';
 import { loadStudioDecor } from '../src/apps/studio-decor';
+import { use } from './hands-kit';
 
 // The Studio loads every decor lot when it starts (ADR 0106): its bakes see the real models.
 beforeAll(loadStudioDecor);
@@ -26,14 +27,14 @@ describe('Démo 1 · Réveil', () => {
     settle(world);
     expect(world.active('plan-door-porte-reserve')).toBe(false);
     at(world, -1.2, -1.75);
-    expect(world.interact('interrupteur')).toBe(true);
+    expect(use(world, 'interrupteur')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-reserve')).toBe(true);
     // Presses of E (5 cm each, ADR 0086) north put the crate on the plate.
     for (let push = 0; push < 40 && !world.active('plaque'); push++) {
       const crate = world.position(world.room.entities.find(entity => entity.id === 'caisse')!);
       at(world, crate[0], crate[2] + 0.55);
-      expect(world.interact('caisse'), `poussée ${push + 1}`).toBe(true);
+      expect(use(world, 'caisse'), `poussée ${push + 1}`).toBe(true);
     }
     settle(world, 1);
     expect(world.active('plaque')).toBe(true);
@@ -74,17 +75,17 @@ describe('Démo 2 · Bureaux', () => {
     at(world, -6.5, -1.4);
     drive(world, 0, -1, 4);
     expect(world.player[1]).toBeCloseTo(0.75, 2);
-    expect(world.interact('interrupteur')).toBe(true);
+    expect(use(world, 'interrupteur')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-reunion')).toBe(true);
     world.player[1] = 0;
     // Under the desk of office 2: R-01 fits under it and picks up the key.
     at(world, -2.2, -3.9);
     expect(world.canSpawn([-2.2, 0, -4.0]), 'sous le bureau').toBe(true);
-    expect(world.interact('cle')).toBe(true);
+    expect(use(world, 'cle')).toBe(true);
     expect(world.carriedItem).toBe('cle');
     at(world, 7, 0.2, 0);
-    expect(world.interact('serrure')).toBe(true);
+    expect(use(world, 'serrure')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-reserve')).toBe(true);
     // The sticky note is under the meeting table: readable from under it.
@@ -118,7 +119,7 @@ describe('Démo 3 · Laboratoire', () => {
     settle(world);
     expect(world.active('detecteur')).toBe(false);
     at(world, -1, 0.35);
-    expect(world.interact('manivelle')).toBe(true);
+    expect(use(world, 'manivelle')).toBe(true);
     settle(world, 0.5);
     expect(world.active('detecteur')).toBe(true);
     settle(world, 2);
@@ -142,13 +143,13 @@ describe('Démo 4 · Hangar', () => {
     expect(world.apply({ type: 'jump' }), 'pas de saut avant le module').toBe(false);
     expect(world.apply({ type: 'lamp' }), 'pas de lampe avant le module').toBe(false);
     at(world, 1.2, -2.4);
-    expect(world.interact('disquette-lampe')).toBe(true);
+    expect(use(world, 'disquette-lampe')).toBe(true);
     // Up the stairs to the mezzanine.
     at(world, -5, 0);
     drive(world, 0, -1, 3);
     expect(world.player[1]).toBeCloseTo(MEZZANINE, 2);
     at(world, -5.4, -2.6);
-    expect(world.interact('disquette-saut')).toBe(true);
+    expect(use(world, 'disquette-saut')).toBe(true);
     // Back on the hall floor (the lift's own test is below).
     world.player[1] = 0;
     at(world, 0, -3);

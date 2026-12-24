@@ -108,7 +108,7 @@ export const surveillancePrefabs: Readonly<Record<string, Prefab>> = {
       swingLeaf(),
       part({ id: 'printer', label: 'Imprimante', position: [-0.75, 0.175, onFace(0.45)], size: [0.5, 0.35, 0.45], color: '#d9dde0', solid: true, model: 'printer',
         mechanism: { type: 'printer', sheet: 'sheet', seconds: 3 } }),
-      control('print', 'Bouton « Imprimer »', [-0.75, 0.5, onFace(0.05)], [0.1, 0.1, 0.05], '#3a8fd8', 'wall-button', { type: 'timed-button', seconds: 1 }),
+      control('print', 'Bouton « Imprimer »', [-0.6, 0.24, onFace(0.95)], [0.1, 0.1, 0.05], '#3a8fd8', 'wall-button', { type: 'timed-button', seconds: 1 }),
       part({ id: 'sheet', label: 'Feuille imprimée', position: [-0.75, 0.003, 1.1], size: [0.3, 0.006, 0.42], color: '#1b1f23', solid: false,
         mechanism: { type: 'decal', facing: '+y', content: 'text', text: 'CODE\n2718', textStyle: { font: 'mono', bold: true, align: 'center', background: '#f4f1e8' }, clue: true, reveal: 'always', frame: 'none' } }),
       control('keypad', 'Digicode', [0.75, 0.4, onFace(0.05)], [0.16, 0.24, 0.05], '#58d8a0', 'digicode', { type: 'terminal', prompt: 'Code ?', answers: ['2718'] }),

@@ -10,6 +10,7 @@ import type { Entity, Room } from '../src/content/room';
 import { rotateEntity } from '../src/content/room-edit';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
+import { act, beside } from './hands-kit';
 
 const version = usineRoom().schemaVersion;
 const FRONT: Record<number, [number, number]> = { 0: [0, 1], 1: [1, 0], 2: [0, -1], 3: [-1, 0] };
@@ -38,17 +39,19 @@ describe('the inside of a machine’s cabinet (USINE-3)', () => {
     const { door, latch, main } = held(laid);
     const way = FRONT[(yaw + (side === 'back' ? 2 : 0)) % 4]!;
     const world = new World(laid);
+    // A cabinet is at a man's height: standing.
+    world.body.mode = 'humanoid';
     stand(world, latch!, way, 0.3);
     const reach = () => world.interactables().map(entity => entity.id);
     expect(reach()).toContain(latch);
     expect(reach()).not.toContain(main);
-    expect(world.apply({ type: 'interact', entity: latch! })).toBe(true);
+    expect(act(world, { type: 'interact', entity: latch! })).toBe(true);
     expect(world.active(door!)).toBe(true);
-    expect(reach()).toContain(main);
+    expect(beside(world, main!, reach)).toContain(main);
     expect(world.active(main!)).toBe(true);
     const command = laid.links.find(link => link.to === 'four' && link.input === 'in')!.from;
     expect(command).toBe(main);
-    expect(world.apply({ type: 'interact', entity: main! })).toBe(true);
+    expect(act(world, { type: 'interact', entity: main! })).toBe(true);
     expect(world.active(main!)).toBe(false);
     // The leaf stands clear of the machine, on the left of who looks at it.
     const leaf = get(laid, door!);
@@ -65,12 +68,12 @@ describe('the inside of a machine’s cabinet (USINE-3)', () => {
     expect([supplied(laid, 'four', main!), supplied(laid, 'four', fuse!)]).toEqual([true, true]);
     const world = new World(laid);
     stand(world, item, FRONT[0]!, 0.3);
-    expect(world.apply({ type: 'interact', entity: item })).toBe(true);
+    expect(act(world, { type: 'interact', entity: item })).toBe(true);
     stand(world, latch!, FRONT[0]!, 0.3);
-    world.apply({ type: 'interact', entity: latch! });
+    act(world, { type: 'interact', entity: latch! });
     for (let frame = 0; frame < 30; frame++) world.drive(0, 0, 1 / 30);
     expect(world.active(fuse!)).toBe(false);
-    expect(world.apply({ type: 'interact', entity: fuse! })).toBe(true);
+    expect(act(world, { type: 'interact', entity: fuse! })).toBe(true);
     expect(world.active(fuse!)).toBe(true);
     const without = ok(withoutSlot(laid, 'four', 'fuse'));
     expect(without.entities.some(entity => entity.id === item)).toBe(false);

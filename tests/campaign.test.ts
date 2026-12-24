@@ -3,6 +3,7 @@ import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { Journey } from '../src/runtime/journey';
 import type { World } from '../src/runtime/world';
 import { LEVELS_MEZZANINE } from '../src/content/campaign/levels-room';
+import { act } from './hands-kit';
 
 /** Places the robot like a player would stand: never inside a solid. */
 function at(world: World, x: number, z: number) {
@@ -11,7 +12,7 @@ function at(world: World, x: number, z: number) {
 }
 
 function press(world: World, entity: string) {
-  expect(world.apply({ type: 'interact', entity }), `${world.room.id}/${entity}`).toBe(true);
+  expect(act(world, { type: 'interact', entity }), `${world.room.id}/${entity}`).toBe(true);
 }
 
 /**

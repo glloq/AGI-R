@@ -6,6 +6,7 @@ import { roomSchema } from '../src/content/room-migrations';
 import { levelIssues } from '../src/content/level-checks';
 import { World } from '../src/runtime/world';
 import { at, clipState, ticks } from './animation-helpers';
+import { act, use } from './hands-kit';
 
 /** The scene as the Lab opens it: through the catalogue, with its objectives. */
 const open = async (key: string) => new World(roomSchema.parse(await findLabScene(key)!.load()));
@@ -15,7 +16,7 @@ const press = (world: World, id: string) => {
   const entity = world.room.entities.find(item => item.id === id)!;
   const player = [...world.player];
   world.player.splice(0, 3, entity.position[0], 0, entity.position[2] + 0.45);
-  const done = world.apply({ type: 'interact', entity: id });
+  const done = act(world, { type: 'interact', entity: id });
   world.player.splice(0, 3, ...player);
   return done;
 };
@@ -89,7 +90,7 @@ test('ANIM-02 : le convoyeur accélère, transporte, s’arrête seul ; vitesse,
   expect(early).toBeLessThan(0.4 * 0.5);
   // Faster on « Rapide ».
   world.player.splice(0, 3, -1, 0, 2.25);
-  expect(world.apply({ type: 'set-step', entity: 'speed-selector', index: 2 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'speed-selector', index: 2 })).toBe(true);
   ticks(world, 60);
   const before = at(world, 'crate')[0]!;
   ticks(world, 30);
@@ -145,7 +146,7 @@ test('ANIM-03 : le bac arrive, le bras fait son cycle ; pause, cadence, parenté
   press(world, 'pause-switch');
   // « Rapide »: twice the speed.
   world.player.splice(0, 3, 1.2, 0, 2.05);
-  expect(world.apply({ type: 'set-step', entity: 'speed-selector', index: 2 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'speed-selector', index: 2 })).toBe(true);
   ticks(world, 3);
   const from = clipState(world, 'cycle').time;
   ticks(world, 30);
@@ -294,17 +295,17 @@ test('ANIM-06 : le bouton à crans ajoute et retire les paliers', async () => {
   const playing = () => world.animation!.describe().filter(item => item.status === 'playing').length;
   expect(playing()).toBe(0);
   world.player.splice(0, 3, 0, 0, 1.65);
-  expect(world.apply({ type: 'set-step', entity: 'load', index: 1 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'load', index: 1 })).toBe(true);
   ticks(world, 4);
   expect(playing()).toBe(1);
   expect(world.active('palier-1')).toBe(true);
-  expect(world.apply({ type: 'set-step', entity: 'load', index: 5 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'load', index: 5 })).toBe(true);
   ticks(world, 4);
   expect(playing()).toBe(5);
   expect(done(world)).toBe(true);
   // Decorative loops: the simulation evaluates none of them.
   expect(world.animation!.compiled.functional).toEqual([]);
-  expect(world.apply({ type: 'set-step', entity: 'load', index: 0 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'load', index: 0 })).toBe(true);
   ticks(world, 4);
   expect(playing()).toBe(0);
 });
@@ -346,11 +347,11 @@ test('ANIM-07 : l’énigme se résout dans l’ordre, et le projecteur reste é
   // The photo of the plan, kept on the blank floppy, then given to the projector.
   const near = (id: string) => { const [x, , z] = world.room.entities.find(entity => entity.id === id)!.position; world.player.splice(0, 3, x, 0, z + 0.55); };
   near('vierge');
-  expect(world.interact('vierge')).toBe(true);
+  expect(use(world, 'vierge')).toBe(true);
   expect(world.apply({ type: 'photo', content: { code: 'cadence-plan', images: [], throwRatio: 1.2, aspect: 4 / 3 } })).toBe(true);
   expect(world.apply({ type: 'memorize' })).toBe(true);
   near('slide');
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   ticks(world, 3);
   expect(world.active('slide')).toBe(true);
   expect(world.active('reader')).toBe(true);
@@ -365,11 +366,11 @@ test('ANIM-07 : sans le cadran verrouillé, la bonne disquette ne suffit pas', a
   const world = await open('anim-enigme');
   const near = (id: string) => { const [x, , z] = world.room.entities.find(entity => entity.id === id)!.position; world.player.splice(0, 3, x, 0, z + 0.55); };
   near('vierge');
-  world.interact('vierge');
+  use(world, 'vierge');
   world.apply({ type: 'photo', content: { code: 'cadence-plan', images: [], throwRatio: 1.2, aspect: 4 / 3 } });
   world.apply({ type: 'memorize' });
   near('slide');
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   ticks(world, 30);
   expect(world.active('slide')).toBe(false);
   expect(world.active('reader')).toBe(false);
