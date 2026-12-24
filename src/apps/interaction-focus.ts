@@ -1,5 +1,5 @@
 import type { Entity } from '../content/room';
-import { affordanceKey, reading } from '../runtime/affordance';
+import { affordanceKey, opensPanel, reading } from '../runtime/affordance';
 import type { Wiring } from '../content/logic-table';
 import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import type { World } from '../runtime/world';
@@ -195,8 +195,8 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     /** E (or a click) on a target: opens its panel, acts at once, or closes the open panel. */
     activate: (entity: Entity) => void open(entity),
     close: () => close(),
-    /** Loads the panels once the room is playable, so E and the next key never race the import. */
-    preload: () => { void import('./focus-panels'); },
+    /** Loads the panels once the room is playable, so E and the next key never race the import; not in a room where nothing opens one. */
+    preload: () => { if (world.room.entities.some(opensPanel)) void import('./focus-panels'); },
     /** At the render cadence: closes a panel whose target left reach, updates what changed. */
     refresh() {
       if (!current) return;

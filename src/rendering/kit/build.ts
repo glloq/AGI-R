@@ -26,7 +26,7 @@ export function buildKitAsset(asset: KitAssetId, spec: KitSpec, raw = false, spl
   const body = new Mesher();
   const light = new Mesher();
   const turn = new Mesher();
-  kitBuilders[asset]({ body, light, turn }, spec);
+  (kitBuilders[asset] ?? kitBuilders.block)({ body, light, turn }, spec);
   if (!raw) {
     const hidden = hiddenTriangles(kitSoups(body, light));
     const offset = body.triangles;
