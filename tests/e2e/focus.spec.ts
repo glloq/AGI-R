@@ -1,6 +1,6 @@
 // Panneaux d'interaction focalisés (docs/22).
 import { expect, test, type Page } from '@playwright/test';
-import { face, faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
+import { face, faceTowards, fixtureRoom, goTo, openTestRoom, stepUp, untilPlayable } from './helpers';
 
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name });
 
@@ -139,7 +139,7 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   // Terminal: same answer flow as before, in the panel.
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
-  await expect(status).toContainText('E · Terminal de la salle');
+  await stepUp(page, 'E · Terminal de la salle');
   await page.keyboard.press('e');
   const terminal = panel(page, 'Terminal de la salle');
   await expect(terminal.getByLabel('Réponse')).toBeFocused();
@@ -154,7 +154,7 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   await canvas.focus();
   await goTo(page, 1.15, 0.5);
   await face(page, 0, true);
-  await expect(status).toContainText('E · Disquette « Accès »');
+  await stepUp(page, 'E · Disquette « Accès »');
   await page.keyboard.press('e');
   await page.clock.runFor(800);
   await expect(page.locator('dialog.focus-panel')).toHaveCount(0);
@@ -165,7 +165,7 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   // The console: power, then the second floppy chosen by name.
   await goTo(page, 1.4, -0.3);
   await face(page, 0, true);
-  await expect(status).toContainText('E · Console AGI-R');
+  await stepUp(page, 'E · Console AGI-R');
   await page.keyboard.press('e');
   const console_ = panel(page, 'Console AGI-R');
   await expect(console_.getByRole('img', { name: 'Écran de Console AGI-R' })).toBeVisible();
