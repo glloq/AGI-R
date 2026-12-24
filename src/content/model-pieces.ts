@@ -55,7 +55,7 @@ export function createModelPiece(room: Pick<Room, 'entities'>, id: string, manif
   const size = [...manifest.size] as [number, number, number];
   const base = {
     id: freeId(room, prefixOf(manifest.label)), label: manifest.label, position: [x, size[1] / 2, z] as [number, number, number],
-    size, color: '#8fa3ad', importedModel: id,
+    size, color: '#8fa3ad', importedModel: id, ...(manifest.particles?.length ? { particles: structuredClone(manifest.particles) } : {}),
   };
   // Moving or carried things are never solid where the engine forbids it.
   switch (manifest.role) {

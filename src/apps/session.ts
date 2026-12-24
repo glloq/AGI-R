@@ -2554,6 +2554,8 @@ export function startSession(
       routes: (routes: Parameters<View['setRoutes']>[0]) => view.setRoutes(routes),
       preview: (id: string, position?: readonly [number, number, number]) => view.setPreview(id, position),
       trial: (id: string, share?: number) => view.setTrial(id, share),
+      /** The object whose particles are shown (docs/175). */
+      particles: (id?: string, jets?: Parameters<View['setParticles']>[1]) => view.setParticles(id, jets),
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>, floors?: ReadonlySet<string>) => view.setHidden(ids, floors),

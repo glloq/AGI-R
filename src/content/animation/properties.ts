@@ -140,6 +140,12 @@ const definitions = [
     impact: { physics: false, shadows: false, puzzles: false }, neutral: [0, 0], additive: true, unavailable: visualOnly,
   },
   {
+    id: 'particles.flow', label: 'Débit des particules', type: 'number', min: 0, max: 1, step: 0.05, control: 'slider',
+    description: 'Part des particules de l’objet qui sortent (0 : rien, 1 : tout). Leur aspect et l’endroit d’où elles sortent se règlent dans Construire, « Particules ».',
+    keyframes: true, procedural: true, easings: 'all', domain: 'visual',
+    impact: { physics: false, shadows: false, puzzles: false }, neutral: 1, additive: false, unavailable: () => undefined,
+  },
+  {
     id: 'model.part', label: 'Pièce articulée', type: 'number', min: -1, max: 1, step: 0.01, control: 'slider',
     description: 'Course d’une pièce ou d’un clip du modèle importé (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',

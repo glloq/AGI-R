@@ -1493,18 +1493,19 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   });
 }
 
+/** What the author sets on an object of the plan and the plan knows nothing of: its sounds, its particles. */
+const AUTHOR_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundLoop', 'soundEvents', 'particles'] as const;
+
+/** `entity` with what the author set on `before` (the same object of the plan, redrawn). */
+function withAuthorOf(entity: Entity, before: Entity): Entity {
+  const kept = AUTHOR_FIELDS.filter(field => before[field] !== undefined);
+  return kept.length ? { ...entity, ...Object.fromEntries(kept.map(field => [field, before[field]])) } : entity;
+}
+
 /**
  * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
  * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
  */
-const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundLoop', 'soundEvents'] as const;
-
-/** `entity` with the sound settings of `before` (the same object of the plan, redrawn). */
-function withSoundOf(entity: Entity, before: Entity): Entity {
-  const kept = SOUND_FIELDS.filter(field => before[field] !== undefined);
-  return kept.length ? { ...entity, ...Object.fromEntries(kept.map(field => [field, before[field]])) } : entity;
-}
-
 export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   return currentRoomSchema.parse(rebuiltByPlan(room, input));
 }
@@ -1522,7 +1523,7 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const structure = floorPlanEntities(plan).map(generated => {
     const before = previous.get(generated.id);
     // Its sounds too (atelier Sons, docs/76): a door of the plan keeps its sound, reach and transmission.
-    const entity = before ? withSoundOf(generated, before) : generated;
+    const entity = before ? withAuthorOf(generated, before) : generated;
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;

@@ -109,12 +109,6 @@ export function brush(length: number, radius: number, dark: RGB, light: RGB) {
   return m;
 }
 
-/** A puff, a drop: a small faceted ball. */
-export function puff(radius: number, color: RGB) {
-  const m = new Mesher();
-  m.sphere([0, 0, 0], radius, 5, 3, () => color);
-  return m;
-}
 /** 0 → 1 → 0 over [from, to]. */
 export const bump = (t: number, from: number, to: number) => t <= from || t >= to ? 0 : Math.sin(Math.PI * (t - from) / (to - from));
 export const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
@@ -132,7 +126,7 @@ export const still = (model: Model): Builder => ({ body }, { size, color }) => {
   const frames = parts.map(() => new Matrix4());
   model.pose(REST, frames);
   const { matrix } = fitTo(model, size);
-  // Drops, steam and dust are not there at rest.
+  // What only shows at work (the paint of the nozzles, a beam, a strap) is not there at rest.
   parts.forEach((part, index) => { if (frames[index]!.determinant() > 1e-6) bake(body, part, frames[index]!.premultiply(matrix)); });
 };
 

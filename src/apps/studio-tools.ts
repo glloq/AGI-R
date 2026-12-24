@@ -39,7 +39,9 @@ const WATCH_HEIGHT = 1.6;
  * Materials are settings of the selection (inspector), not catalogue drops. Every change goes through the editor (schema, undo).
  */
 export function mountStudioTools(stage: HTMLElement, editor: Editor, session: () => Session) {
-  let tool: 'aim' | 'spawn' | 'link' | undefined;
+  let tool: 'aim' | 'spawn' | 'link' | 'point' | undefined;
+  /** What waits for the point the next click gives (`pickPoint`). */
+  let picked: ((point: Vec3, entity: Entity) => void) | undefined;
   const controller = new AbortController();
   /**
    * The start being dragged (greg 2026-12-11, réponse 201): R-01 itself, or the capsule it starts
@@ -262,7 +264,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     }
     const hit = hitAt(event.clientX, event.clientY, chosen === 'aim' ? current?.id : undefined);
     if (!hit) return;
-    if (chosen === 'aim' && current) {
+    if (chosen === 'point') {
+      if (current && hit.entity.id !== current.id) editor.report(`Ce point est sur « ${hit.entity.label} » : cliquez sur « ${current.label} ».`);
+      else picked?.(hit.point, hit.entity);
+    } else if (chosen === 'aim' && current) {
       editor.commit({ ...room, entities: room.entities.map(item => item.id === current.id ? (isProjector(item.model) ? aimProjector(item, hit.point) : aimEntity(item, hit.point)) : item) }, current.id);
     } else if (chosen === 'spawn') {
       if (hit.normal[1] < 0.5) {
@@ -485,6 +490,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       stage.querySelector('canvas')?.setAttribute('data-studio-tool', kind);
       editor.report(kind === 'aim' ? 'Cliquez le point à viser dans la vue (Échap pour annuler).' : 'Cliquez le sol où le robot doit démarrer (Échap pour annuler).');
       return true;
+    },
+    /** The next click in the view gives a point of the selection (where its particles come out, docs/175). */
+    pickPoint(done: (point: Vec3, entity: Entity) => void) {
+      tool = 'point';
+      picked = done;
+      stage.querySelector('canvas')?.setAttribute('data-studio-tool', 'point');
+      editor.report('Cliquez sur l’objet, là où les particules sortent (Échap pour annuler).');
     },
     dispose() { controller.abort(); },
   };
