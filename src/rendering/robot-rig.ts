@@ -15,7 +15,7 @@ import type { HeldBy } from '../runtime/robot';
  * holds it with (lot MAINS-1): the model shows that choice, it no longer makes it. `id` tells the
  * things of the two hands apart (MAINS-2).
  */
-export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy; /** Carried just off the floor, knees bent (MAINS-4). */ heavy?: boolean }
+export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy; /** Carried just off the floor, knees bent (MAINS-4). */ heavy?: boolean; /** A block dragged on the floor (MAINS-5): the hands go on it and stay; `at` is its centre, `size` its box as R-01 faces it. */ drag?: boolean }
 
 export interface RobotRig {
   readonly group: Group;

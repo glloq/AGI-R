@@ -46,6 +46,9 @@ const presets: Partial<Record<KitAssetId, PhysicsConfig>> = {
   'tray-stack': { material: 'plastic', mass: 4 },
 };
 
+/** A prop up to this mass (kg) may be dragged too as soon as it is pushable (MAINS-5). */
+export const DRAG_PRESET = 12;
+
 /** The kit props of POUSSE-1 (the kit's rules list `push-block` for each, tests check both agree). */
 export const pushPresetAssets = Object.keys(presets) as KitAssetId[];
 

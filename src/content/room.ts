@@ -1728,8 +1728,8 @@ export const roomDocumentSchema = z.strictObject({
       min: z.tuple([num(0, 1), num(0, 1), num(0, 1)]), max: z.tuple([num(0, 1), num(0, 1), num(0, 1)]),
     }), 1, 12)),
     grippable: z.optional(z.literal(true)),
-    /** How R-01 takes a grippable thing (MAINS-3, 4): one hand, both, or both just off the floor; absent, its size and mass say it. */
-    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both', 'heavy'])) })),
+    /** How R-01 takes a grippable thing (MAINS-3, 4): one hand, both, or both just off the floor; a pushed block is dragged (MAINS-5); absent, its size and mass say it. */
+    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both', 'heavy', 'drag'])) })),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
     /**
@@ -2327,8 +2327,8 @@ export const roomDocumentSchema = z.strictObject({
     const holdable = !mechanism || mechanism.type === 'optical-filter' ||
       (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
     const hold = room.entities[index]!.hold;
-    if (hold && !grippable) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre.' });
+    if (hold && (hold.how === 'drag' ? mechanism?.type !== 'push-block' : !grippable)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre ; « à traîner », à un objet qu’il pousse.' });
     }
     if (grippable && (solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],

@@ -81,6 +81,8 @@ export const worldSnapshotSchema = z.strictObject({
     by: z.optional(z.enum(['L', 'R', 'both'])),
     /** The thing taken before `held`, in the other hand (lot MAINS-2); absent with one thing or none. */
     first: z.optional(z.strictObject({ held: id, pickupHeading: finite, by: z.enum(['L', 'R', 'both']) })),
+    /** The block dragged along (lot MAINS-5); absent: none. */
+    drag: z.optional(z.strictObject({ held: id, by: z.enum(['L', 'R', 'both']) })),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */

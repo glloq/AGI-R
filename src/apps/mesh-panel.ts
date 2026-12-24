@@ -243,6 +243,15 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
         if (!meshSettings(entity, current).pushChoice || entity.mesh?.lock) return undefined;
         return toPhysics(entity, on ? 'dynamic' : 'static');
       }, 'Poussable par R-01'), 'push'));
+    // MAINS-5: a pushed block may be held too, to pull it or turn it.
+    if (active.mechanism?.type === 'push-block') handling.push(check('Se traîne aussi (G)', 'R-01 le tient par les mains : il le pousse, le tire et le tourne avec lui. Une main jusqu’à 10 kg, deux au-delà ; 40 kg au plus en tank debout, 25 kg en humanoïde.',
+      entities, entity => entity.hold?.how === 'drag',
+      on => apply(entity => {
+        if (entity.mechanism?.type !== 'push-block' || entity.mesh?.lock) return undefined;
+        const { hold: _hold, ...next } = entity;
+        void _hold;
+        return (on ? { ...next, hold: { how: 'drag' } } : next) as Entity;
+      }, 'Se traîne'), 'drag'));
     const use = active.mechanism ? MECHANISM_USE[active.mechanism.type] : undefined;
     if (use) handling.push(hint(use));
     if (handling.length) nodes.push(el('fieldset', { className: 'mesh-group' }, el('legend', {}, 'Interaction'), ...handling));

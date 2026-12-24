@@ -231,6 +231,9 @@ const CHEST = 0.52;
 /** How much its knees stay bent under a heavy thing, and how far off the floor that is held (m, MAINS-4). */
 const HEAVY_KNEES = 0.6;
 const HEAVY_LIFT = 0.04;
+/** Where the hands hold a block on the floor (MAINS-5): how high at most by mode, under its top edge. */
+const DRAG_HEIGHT: Record<RobotModeId, number> = { compact: 0.2, tall: 0.24, humanoid: 0.5 };
+interface Spot { x: number; half: number; y: number; z: number }
 /** How much the knees bend for a thing at that height above the ground (m): all the way on the floor, not at all on a table. */
 const kneesFor = (height: number) => Math.max(0, Math.min(1, (0.36 - height) / 0.2));
 /** RIG-13: how far the shoulder's hinge opens to reach a thing beside the arm (degrees). */
@@ -1598,7 +1601,7 @@ export class BetaRobot implements RobotRig {
    */
   private readonly gestures = new Map<string, { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold'; at: Vector3; deep: number; from: number }>();
   /** The arms that carry each thing, and the hand's opening on it. */
-  private readonly carrying = new Map<string, { sides: ('L' | 'R')[]; open: number; mode: RobotModeId; size: Vector3Tuple; heavy: boolean }>();
+  private readonly carrying = new Map<string, { sides: ('L' | 'R')[]; open: number; mode: RobotModeId; size: Vector3Tuple; heavy: boolean; /** Where the hands stay on a block they drag (MAINS-5), in R-01's frame: middle, half width, height, near face. */ spot?: Spot }>();
 
   /** The gestures asked while the arms are still on their way out (RIG-12): done once they are there. */
   private readonly pending = new Map<string, GripEvent>();
@@ -1621,7 +1624,8 @@ export class BetaRobot implements RobotRig {
     }
     // The knees go from how they are to what the thing asks, then to what carrying it asks.
     const from = this.gripBend;
-    const deep = kneesFor(event.at[1] - this.group.position.y);
+    const spot = event.drag ? this.dragSpot(event) : undefined;
+    const deep = kneesFor(spot?.y ?? event.at[1] - this.group.position.y);
     const toHull = this.bentFrame(deep).invert();
     const world = new Vector3(...event.at);
     const target = world.clone().applyMatrix4(toHull);
@@ -1632,7 +1636,7 @@ export class BetaRobot implements RobotRig {
     const sides: ('L' | 'R')[] = carried?.sides ?? (event.by === 'both' ? ['L', 'R'] : [event.by]);
     const open = carried?.open ?? handOpening(width, sides.length);
     if (event.kind === 'put') this.carrying.delete(id);
-    else this.carrying.set(id, { sides, open, mode: this.current, size: [...event.size], heavy: event.heavy === true });
+    else this.carrying.set(id, { sides, open, mode: this.current, size: [...event.size], heavy: event.heavy === true, ...(spot ? { spot } : {}) });
     // A hand asked again before its last gesture is over leaves that one.
     for (const [other, gesture] of this.gestures) if (gesture.sides.some(side => sides.includes(side))) this.gestures.delete(other);
     if (this.current === 'compact') {
@@ -1641,6 +1645,11 @@ export class BetaRobot implements RobotRig {
       return;
     }
     const plans = sides.map(side => {
+      // A block on the floor: the hands go on it and stay there, or leave it.
+      if (spot) {
+        const hold = event.kind === 'take' ? this.carryPose(side, this.carryBend) : { ...arms.pose[side] };
+        return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, hold, event.kind === 'take' ? hold : { ...this.armRest() }, open) };
+      }
       const { limits, fixed } = this.gripArm(side);
       // RIG-13: the shoulder turns towards the thing; with both hands, each goes to its own side.
       const aim = [target.x + (sides.length === 2 ? (side === 'L' ? -1 : 1) * (width / 2 + (bulky(event.size) ? 0.02 : 0)) : 0), target.y, target.z] as const;
@@ -1687,7 +1696,7 @@ export class BetaRobot implements RobotRig {
   /** Under a heavy thing, the knees stay bent (MAINS-4). */
   private get carryBend() {
     if (this.current !== 'humanoid') return 0;
-    for (const { heavy } of this.carrying.values()) if (heavy) return HEAVY_KNEES;
+    for (const { heavy, spot } of this.carrying.values()) if (heavy || spot) return spot ? kneesFor(spot.y) : HEAVY_KNEES;
     return 0;
   }
   /** The part of it that each hand asked for its own gesture. */
@@ -1721,18 +1730,32 @@ export class BetaRobot implements RobotRig {
    * standing, what both hands hold is before the chest (MAINS-3). Around a bulky thing, the shoulders
    * open to its sides; else the arm hangs ahead of its own shoulder.
    */
+  private dragSpot({ at, size }: GripEvent): Spot {
+    this.group.updateWorldMatrix(true, true);
+    const centre = new Vector3(...at).applyMatrix4(this.group.matrixWorld.clone().invert());
+    return { x: centre.x, half: size[0] / 2, y: Math.max(0.06, Math.min(DRAG_HEIGHT[this.current], centre.y + size[1] / 2 - 0.05)), z: centre.z + size[2] / 2 };
+  }
+
   private carryPose(side: 'L' | 'R', bend = 0) {
     const { limits, fixed } = this.gripArm(side);
     const carried = [...this.carrying.values()].find(({ sides }) => sides.includes(side));
     const size = carried?.size ?? [0, 0, 0];
     const both = carried?.sides.length === 2;
     this.group.updateWorldMatrix(true, true);
+    const reaching = { ...limits, ...GRIP_RAMS[this.current], shoulder: SHOULDER_AIM[this.current] };
+    if (carried?.spot) {
+      // On its two sides when the arms go round it, else flat on its face before each shoulder.
+      const { x, half, y, z } = carried.spot, out = side === 'L' ? -1 : 1;
+      const around = both && half < 0.26;
+      const point = new Vector3(around ? x + out * (half + 0.01) : both ? this.shoulderX(side) : x, y, around ? z - 0.05 : z).applyMatrix4(this.group.matrixWorld).applyMatrix4(this.bentFrame(bend).invert());
+      return reachPose(pose => this.handFor(side, pose), [point.x, point.y, point.z], reaching, fixed).pose;
+    }
     const height = carried?.heavy ? size[1] / 2 + HEAVY_LIFT : both && this.current === 'humanoid' ? CHEST : holdHeight(size);
     const point = new Vector3(0, height, -holdAhead(size)).applyMatrix4(this.group.matrixWorld).applyMatrix4(this.bentFrame(bend).invert());
     const shoulder = this.shoulderX(side);
     const wide = both && bulky(size) && Math.max(size[0], size[2]) / 2 > Math.abs(shoulder);
     const x = wide ? (side === 'L' ? -1 : 1) * (Math.max(size[0], size[2]) / 2 + 0.02) : shoulder;
-    return reachPose(pose => this.handFor(side, pose), [x, point.y, point.z], wide ? { ...limits, ...GRIP_RAMS[this.current], shoulder: SHOULDER_AIM[this.current] } : limits, fixed).pose;
+    return reachPose(pose => this.handFor(side, pose), [x, point.y, point.z], wide ? reaching : limits, fixed).pose;
   }
 
   private stepGrip(now: number) {

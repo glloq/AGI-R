@@ -1,6 +1,8 @@
 import type { Entity } from '../content/room';
 import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
 import { boxesMeet } from './boxes2d';
+import { PUSH_SPEED } from './push-limits';
+import type { PushBlocks } from './push-blocks';
 import { bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
 
 type Position = Entity['position'];
@@ -20,7 +22,19 @@ export interface GripperState {
   angles: Record<string, number>;
   by?: HeldBy | undefined;
   first?: HoldState | undefined;
+  /** The block dragged along (MAINS-5): where it is held is worked out from where it stands. */
+  drag?: { held: string; by: HeldBy } | undefined;
 }
+
+/**
+ * A block R-01 drags (MAINS-5), rigid with it: where its centre is from R-01's, in R-01's own frame
+ * (to the right, ahead, up), and its turn from the heading.
+ */
+export interface Haul { readonly entity: Entity; readonly by: HeldBy; readonly side: number; readonly ahead: number; readonly up: number; readonly yaw: number }
+/** A block up to this mass (kg) is dragged with one hand. */
+const DRAG_ONE = 10;
+/** How far from the palm the side of a block is held (m). */
+const DRAG_REACH = 0.05;
 
 /** A thing in hand: with which hand, and where R-01 was heading when it took it. */
 interface Hold { readonly entity: Entity; readonly by: HeldBy; readonly heading: number }
@@ -54,6 +68,8 @@ export class Gripper {
   things: readonly Entity[] = [];
   /** The mode R-01 is in: what it lifts and how high it reaches. Given by the world. */
   mode: () => RobotModeId = () => 'tall';
+  /** The block held on the floor (MAINS-5): not one of `things`, it stays a solid of the room. */
+  drag: Haul | undefined;
   /** R-01's size in the level (robot.ts). */
   scale = 1;
   private pickupHeading = 0;
@@ -83,6 +99,7 @@ export class Gripper {
       placements: Object.fromEntries(this.placements),
       angles: Object.fromEntries(this.angles),
       ...(last ? { by: last.by } : {}),
+      ...(this.drag ? { drag: { held: this.drag.entity.id, by: this.drag.by } } : {}),
       ...(first ? { first: { held: first.entity.id, pickupHeading: first.heading, by: first.by } } : {}),
     };
   }
@@ -103,6 +120,7 @@ export class Gripper {
       holds.unshift({ entity: first, by: state.first.by, heading: state.first.pickupHeading });
     }
     this.keep(holds);
+    this.drag = undefined;
     this.pickupHeading = state.pickupHeading;
     this.placements.clear();
     for (const [id, position] of Object.entries(state.placements)) this.placements.set(id, [...position]);
@@ -154,7 +172,7 @@ export class Gripper {
 
   /** Whether `mode` can hold what is held, in the hands that hold it. */
   holdable(mode: RobotModeId) {
-    return this.holds.every(({ entity, by }) => { const lift = liftOf(entity, mode); return lift && (by === 'both' || lift === 'one'); });
+    return !(this.drag && mode === 'compact') && this.holds.every(({ entity, by }) => { const lift = liftOf(entity, mode); return lift && (by === 'both' || lift === 'one'); });
   }
 
   /**
@@ -214,11 +232,87 @@ export class Gripper {
 
   /** The hand that would take `entity`, `lateral` metres to the right of the axis (see `handsFor`); nothing: none is free for it. */
   free(entity: Entity, lateral = 0): HeldBy | undefined {
-    const by = handsFor(entity, lateral, this.mode());
-    const taken = this.holds[0]?.by;
-    if (!taken) return by;
-    if (by === 'both' || taken === 'both' || this.holds.length > 1) return undefined;
-    return taken === 'L' ? 'R' : 'L';
+    return this.spare(handsFor(entity, lateral, this.mode()));
+  }
+
+  /** The hands that take something wanting `by`: those, or the one left; nothing when they are busy. */
+  private spare(by: HeldBy): HeldBy | undefined {
+    const busy = [...this.holds.map(hold => hold.by), ...(this.drag ? [this.drag.by] : [])];
+    if (!busy.length) return by;
+    if (by === 'both' || busy.length > 1 || busy[0] === 'both') return undefined;
+    return busy[0] === 'L' ? 'R' : 'L';
+  }
+
+  /** How far the palm is from a block at `at` turned by `yaw` that a hand could drag from here (MAINS-5), else nothing. */
+  grabs(entity: Entity, at: Position, yaw: number, player: Position, heading: number): number | undefined {
+    if (this.mode() === 'compact' || !this.spare(this.dragHands(entity, 0))) return undefined;
+    const palm = this.front(player, heading, gripHeight * this.scale);
+    if (at[1] - entity.size[1] / 2 > palm[1] || at[1] + entity.size[1] / 2 < player[1] + 0.05) return undefined;
+    const dx = palm[0] - at[0], dz = palm[2] - at[2], c = Math.cos(yaw), s = Math.sin(yaw);
+    const out = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - entity.size[0] / 2), Math.max(0, Math.abs(dx * s + dz * c) - entity.size[2] / 2));
+    return out <= DRAG_REACH * this.scale ? out : undefined;
+  }
+
+  private dragHands(entity: Entity, lateral: number): HeldBy {
+    return (entity.physics?.mass ?? Infinity) > DRAG_ONE ? 'both' : lateral < -0.001 ? 'L' : 'R';
+  }
+
+  /** Holds a block where it stands; `by`: those hands (a save). */
+  grab(entity: Entity, at: Position, yaw: number, player: Position, heading: number, by?: HeldBy) {
+    const dx = at[0] - player[0], dz = at[2] - player[2], sin = Math.sin(heading), cos = Math.cos(heading);
+    const side = dx * cos - dz * sin;
+    const hands = this.spare(by ?? this.dragHands(entity, side));
+    if (!hands) return false;
+    this.drag = { entity, by: hands, side, ahead: -dx * sin - dz * cos, up: at[1] - player[1], yaw: yaw - heading };
+    return true;
+  }
+
+  /** Where the dragged block stands with R-01 at `player`, `heading`. */
+  private hauled({ side, ahead }: Haul, player: Position, heading: number): readonly [number, number] {
+    const sin = Math.sin(heading), cos = Math.cos(heading);
+    return [player[0] + side * cos - ahead * sin, player[2] - side * sin - ahead * cos];
+  }
+
+  /**
+   * Whether the block still stands where R-01 holds it. A block that falls off a ledge, that a belt,
+   * a lift or a teleport parts from R-01, is let go by this alone.
+   */
+  follows(at: Position, yaw: number, player: Position, heading: number) {
+    const haul = this.drag;
+    if (!haul) return true;
+    const [x, z] = this.hauled(haul, player, heading);
+    const twist = yaw - heading - haul.yaw;
+    return Math.hypot(at[0] - x, at[2] - z) < 0.04 && Math.abs(at[1] - player[1] - haul.up) < 0.08 && Math.abs(Math.atan2(Math.sin(twist), Math.cos(twist))) < 0.05;
+  }
+
+  /** The most R-01 turns in a tick while it drags a block that goes at `share` of the push speed (radians). */
+  haulTurn(share: number, seconds: number) {
+    const haul = this.drag!;
+    return PUSH_SPEED * share * seconds / Math.max(0.1, Math.hypot(haul.side, haul.ahead));
+  }
+
+  /** Swings the dragged block round R-01 from its heading to `to`; false, nothing moved: something is in the way. */
+  swing(blocks: PushBlocks, locate: (entity: Entity) => Position, player: Position, from: number, to: number) {
+    const haul = this.drag!;
+    const at = locate(haul.entity);
+    const [x, z] = this.hauled(haul, player, to);
+    const moves = [x - at[0], z - at[2]] as const;
+    blocks.begin();
+    const done = ([0, 2] as const).every((axis, i) => Math.abs(moves[i]!) < 1e-6 || Math.abs(blocks.slide(haul.entity, axis, moves[i]!, locate) - moves[i]!) < 1e-9) &&
+      blocks.turn(haul.entity, Math.atan2(Math.sin(to - from), Math.cos(to - from)), locate);
+    blocks.end();
+    if (!done) blocks.revert();
+    return done;
+  }
+
+  /** Moves the block and R-01 by (dx, dz) together, axis by axis, as far as both go (`stand`: R-01 fits there). Returns how far. */
+  haul(blocks: PushBlocks, locate: (entity: Entity) => Position, player: Position, dx: number, dz: number, stand: (x: number, z: number) => boolean): readonly [number, number] {
+    const { entity } = this.drag!;
+    blocks.begin();
+    const mx = dx && stand(player[0] + dx, player[2]) ? blocks.slide(entity, 0, dx, locate, true) : 0;
+    const mz = dz && stand(player[0] + mx, player[2] + dz) ? blocks.slide(entity, 2, dz, locate, true) : 0;
+    blocks.end();
+    return [mx, mz];
   }
 
   /** Takes `entity`, lying `lateral` metres to the right of the robot's axis, with a hand that is free. */

@@ -268,7 +268,7 @@ export class View {
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
    */
-  private readonly gripView: { things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), events: [] };
+  private readonly gripView: { drag?: World['dragged']; things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), events: [] };
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -1492,7 +1492,7 @@ export class View {
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
-    this.rig.holdObject(Boolean(world.heldObject));
+    this.rig.holdObject(Boolean(world.heldObject ?? world.dragged));
     // The arms just asked out or in: the images after this one follow their way.
     this.rig.deploy?.(world.arms && !this.editable);
     if (this.rig.moving) this.changes++;
@@ -3611,6 +3611,16 @@ export class View {
     const grip = this.gripView;
     const rig = this.rig;
     if (!rig.grip || !rig.heldPoint || this.editable) return;
+    // MAINS-5: the hands go to the block R-01 drags, or leave it; the block is drawn where it stands.
+    const haul = world.dragged;
+    if (haul?.entity !== grip.drag?.entity) {
+      for (const [kind, held] of [['put', grip.drag], ['take', haul]] as const) if (held) {
+        const turn = world.blockAngle(held.entity) - world.heading, [w, h, d] = held.entity.size;
+        rig.grip({ kind, id: held.entity.id, at: [...world.position(held.entity)], by: held.by, drag: true,
+          size: [Math.abs(w * Math.cos(turn)) + Math.abs(d * Math.sin(turn)), h, Math.abs(w * Math.sin(turn)) + Math.abs(d * Math.cos(turn))] });
+      }
+      grip.drag = haul;
+    }
     if (grip.things !== world.heldObjects) {
       grip.things = world.heldObjects;
       grip.by.clear();

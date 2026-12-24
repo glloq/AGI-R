@@ -115,8 +115,8 @@ export const families = new Systems<MechanismFamilies>({
   hands: {
     label: 'mains de R-01',
     load: () => import('./gripper').then(module => module.Gripper),
-    // A thing to take, in the room or carried by a belt: without any, there is nothing to hold.
-    needs: ({ text }) => /"grippable":true/.test(text),
+    // A thing to take or to drag, in the room or carried by a belt: without any, there is nothing to hold.
+    needs: ({ text }) => /"grippable":true|"how":"drag"/.test(text),
   },
 });
 

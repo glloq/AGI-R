@@ -69,7 +69,7 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
     placed = spots.map(({ entity, act, verb }) => {
       const turning = act === 'turn-left' || act === 'turn-right';
       // G does one thing at a time: it takes what is in reach, else puts down the last thing taken.
-      const key = (act === 'use' && entity !== target) || (act === 'drop' && (taking || entity !== world.heldObject)) ? '' : KEYS[act];
+      const key = (act === 'use' && entity !== target) || (act === 'drop' && (taking || entity !== (world.dragged?.entity ?? world.heldObject))) ? '' : KEYS[act];
       const element = button(turning ? '' : verb, `${verb} · ${entity.label}`, GLYPHS[verb] ?? GLYPHS[act]!, key, () => {
         if (act === 'use') actions.use(entity);
         else if (turning) actions.turn(act === 'turn-left' ? -1 : 1);

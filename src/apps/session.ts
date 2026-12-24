@@ -902,7 +902,7 @@ export function startSession(
         })(),
         // « Saisir » brings the arms out first (greg's mock-up): the thing waits for them.
         grip: entity => ready(() => {
-          if (!world.heldObject && !world.arms) queue.push({ type: 'arms' });
+          if (!world.heldObject && !world.dragged && !world.arms) queue.push({ type: 'arms' });
           queue.push({ type: 'grip', entity: entity.id });
         })(),
         turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
@@ -1552,6 +1552,7 @@ export function startSession(
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    const hauled = world.dragged;
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
@@ -1559,9 +1560,9 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
-      if (action.type === 'jump' && result === false && world.heavyObject) capabilityNotice = ' · Saut : l’objet porté est trop lourd';
+      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
-        const why = result === false && (action.type === 'arms' || world.heldObject) ? world.armsRefusal() : undefined;
+        const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
         gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
           : why === 'space' ? ' · Bras : pas la place de se redresser ici'
             : why === 'battery' ? ' · Bras : batterie trop faible, R-01 reste replié' : '';
@@ -1604,7 +1605,7 @@ export function startSession(
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'heavy' ? ` · Pince : trop lourd ${world.body.mode === 'humanoid' ? 'pour R-01' : 'dans cette forme'}`
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
-            : result === 'placed' ? ' · Objet posé' : '';
+            : result === 'placed' ? (hauled && !world.dragged ? ' · Objet lâché' : ' · Objet posé') : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
     });
     trailSpin(seconds);
@@ -2133,7 +2134,7 @@ export function startSession(
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
-        arms: world.arms, holding: Boolean(world.heldObject),
+        arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
       const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
@@ -2335,7 +2336,7 @@ export function startSession(
     }
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
-    if (key === 'r' && !event.repeat && !world.heldObject) queue.push({ type: 'arms' });
+    if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
     else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {

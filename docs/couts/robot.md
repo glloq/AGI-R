@@ -12,5 +12,6 @@
 - **MAINS-2** (2026-12-24) : un objet par main ; famille `hands` 0,84 → 1,2 ko gz (à la demande), démarrage du jeu +0,2 ko gz. Par image : rien tant que rien n'est tenu, un geste par main au travail ensuite ; 0 appel de dessin.
 - **MAINS-3** (2026-12-24) : poser en hauteur (une requête de sol par pose), boîtes à deux mains contre les murs (un test de boîtes par pas, en roulant avec elles seulement) ; famille `hands` 1,7 ko gz, démarrage +0,6 ko gz.
 - **MAINS-4** (2026-12-24) : objets lourds, une multiplication sur la vitesse quand R-01 en tient un ; famille `hands` 1,9 ko gz, démarrage +0,4 ko gz.
+- **MAINS-5** (2026-12-24) : traîner ; par pas, un déplacement de bloc comme une poussée, seulement quand R-01 traîne ; famille `hands` 2,6 ko gz (limite de docs/153 : 3), démarrage 431,0 → 431,9 ko gz.
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.
