@@ -10,7 +10,7 @@ import { uniqueId } from '../../content/terminal-nodes';
 import { button, choice, field, h, input, lines } from './dom';
 import { renderKeywordMap } from './keyword-map';
 import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
-import { renderTalk, voiceOf } from './talk-panel';
+import { mendOf, renderTalk, voiceOf } from './talk-panel';
 
 /**
  * « Mots-clés » of the atelier ZIA (ZA-3, ZA-6): how she answers what the player writes on the
@@ -314,10 +314,10 @@ function renderTrial(room: Room, current: ZiaKeywords, settings: HTMLElement, wh
     ziaMood: (of?: AiCastId) => ((of ?? 'zia') === who ? trial.mood : 'neutral'), ziaAffection: (of?: AiCastId) => ((of ?? 'zia') === who ? trial.affection : ZIA_AFFECTION_START),
   };
   const describe = (typed: string) => {
-    const answer = answerTyped(current, typed, trial.memory, reader, who, voiceOf(who));
+    const answer = answerTyped(current, typed, trial.memory, reader, who, voiceOf(who), mendOf(current));
     const said = answer.text ?? `(réplique « ${ZIA_INTENTS[answer.say as keyof typeof ZIA_INTENTS] ?? answer.say} »)`;
     const why = answer.entry ? `mot-clé « ${answer.entry.id} »${answer.entry.after ? ` (suite de « ${answer.entry.after} »)` : ''}` : answer.theme ? `base, sujet « ${talkLabel(answer.theme)} »` : 'aucun mot-clé';
-    return { answer, said, why };
+    return { answer, said, why: answer.read ? `lu « ${answer.read} », ${why}` : why };
   };
   const box = h('input', { type: 'text', maxLength: ZIA_KEYWORD_LIMITS.typed, placeholder: 'Le joueur écrit… (Entrée)' });
   box.setAttribute('aria-label', 'Essayer une phrase');

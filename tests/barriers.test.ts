@@ -163,7 +163,7 @@ describe('balisage de signal (lot TR-4)', () => {
     const routes = Array.from({ length: 9 }, (_, index) => index < 5
       ? { id: `cable-${index}`, profile: 'cable', signal: 'porte', points: [[0, 1, index], [1, 1, index]] }
       : { id: `balisage-${index}`, profile: 'glow', signal: 'porte', points: [[0, 0, index], [1, 0, index]] });
-    expect(routeIssues(routes).map(issue => issue.message)).toEqual(['Une salle a au plus 8 câbles ou balisages de signal.']);
+    expect(routeIssues(routes).map(issue => issue.message)).toEqual(['Un niveau a au plus 8 câbles ou balisages de signal.']);
     expect(routeIssues(routes.slice(0, 8))).toEqual([]);
   });
 });

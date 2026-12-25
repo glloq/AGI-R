@@ -675,7 +675,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   });
   (room.memories ?? []).forEach((memory, index) => {
     const path = ['memories', index];
-    if (entities.has(memory.id)) issue([...path, 'id'], 'Une mémoire ne porte pas le nom d’un objet de la salle.');
+    if (entities.has(memory.id)) issue([...path, 'id'], 'Une mémoire ne porte pas le nom d’un objet du niveau.');
     if ((room.memories ?? []).findIndex(item => item.id === memory.id) !== index) issue([...path, 'id'], 'Deux mémoires portent le même identifiant.');
     if (memory.kind === 'counter' && memory.max <= memory.min) issue([...path, 'max'], 'Le maximum d’un compteur dépasse son minimum.');
     if (memory.kind === 'steps') {
@@ -688,7 +688,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     return type ? ports.signal(type) : undefined;
   };
   const checkEntitySignal = (path: (string | number)[], entity: string, want: SignalType) => {
-    if (!entities.has(entity)) return issue(path, 'Cette réaction nomme un objet absent de la salle.');
+    if (!entities.has(entity)) return issue(path, 'Cette réaction nomme un objet absent du niveau.');
     const kind = signalOf(entity);
     if (!kind) return issue(path, `« ${entities.get(entity)!.label} » ne donne aucun signal.`);
     if (kind !== want) issue(path, want === 'number' ? `« ${entities.get(entity)!.label} » donne un oui/non, pas un nombre.` : `« ${entities.get(entity)!.label} » donne un nombre : comparez-le à une valeur.`);
@@ -712,7 +712,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     if (typeof value !== 'object') return;
     if ('memory' in value) checkMemory(path, value.memory);
     else if ('entity' in value) {
-      if (!entities.has(value.entity)) issue(path, 'Cette réaction nomme un objet absent de la salle.');
+      if (!entities.has(value.entity)) issue(path, 'Cette réaction nomme un objet absent du niveau.');
       else if (!signalOf(value.entity)) issue(path, `« ${entities.get(value.entity)!.label} » ne donne aucun signal.`);
     } else if ('random' in value && value.random[0] > value.random[1]) issue(path, 'Au hasard : le premier nombre est le plus petit.');
   };
@@ -755,7 +755,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           if (step.do === 'set-number' && step.from !== undefined) checkValue([...at, 'from'], step.from);
           for (const id of commandedObjects(step)) {
             const entity = entities.get(id);
-            if (!entity?.mechanism) { issue(at, 'Cette action vise un objet absent de la salle, ou qui ne se commande pas.'); continue; }
+            if (!entity?.mechanism) { issue(at, 'Cette action vise un objet absent du niveau, ou qui ne se commande pas.'); continue; }
             const type = entity.mechanism.type;
             const want: SignalType = step.do === 'set-number' ? 'number' : 'boolean';
             const kind = ports.inputs(type)?.[step.input];
@@ -793,37 +793,37 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'toggle-memory': checkMemory(at, step.memory, 'boolean'); break;
         case 'terminal': {
           const terminal = terminals.get(step.terminal);
-          if (!terminal) { issue(at, 'Cette action vise un terminal programmable absent de la salle.'); break; }
+          if (!terminal) { issue(at, 'Cette action vise un terminal programmable absent du niveau.'); break; }
           const targets = terminalTargets(terminal, step.op);
           if (targets && (step.target === undefined || !targets.includes(step.target))) issue(at, 'Cette action nomme un élément que ce terminal n’a pas.');
           if (['say', 'append', 'face', 'mode', 'image'].includes(step.op) && step.text === undefined) issue(at, 'Cette action attend un texte ou une valeur.');
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
-        case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent de la salle.'); break;
+        case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
         case 'robot-mode':
           if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
           else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');
           break;
         case 'place-block':
-          if (entities.get(step.entity)?.mechanism?.type !== 'push-block') issue([...at, 'entity'], 'Cette action replace un bloc à pousser absent de la salle.');
-          if (step.at !== undefined && !entities.has(step.at)) issue([...at, 'at'], 'Le repère de cette action est absent de la salle.');
+          if (entities.get(step.entity)?.mechanism?.type !== 'push-block') issue([...at, 'entity'], 'Cette action replace un bloc à pousser absent du niveau.');
+          if (step.at !== undefined && !entities.has(step.at)) issue([...at, 'at'], 'Le repère de cette action est absent du niveau.');
           break;
         case 'dialogue': if (!(room.dialogues ?? []).some(item => item.id === step.dialogue)) issue([...at, 'dialogue'], 'Cette action lance un dialogue qui n’existe pas.'); break;
-        case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
+        case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent du niveau.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':
-          if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent de la salle.');
+          if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent du niveau.');
           if (step.do === 'motion' && !motions.has(step.motion)) issue([...at, 'motion'], 'Ce mouvement enregistré n’existe plus.');
           if (step.do === 'animate' && new Set(step.tracks.map(track => track.property)).size !== step.tracks.length) issue([...at, 'tracks'], 'Une propriété a une seule ligne de clés par mouvement.');
           break;
         case 'shot':
           if ((step.of === undefined) === (step.camera === undefined)) issue(at, 'Un plan montre un objet, R-01, ou passe par une caméra posée : un seul des trois.');
-          else if (step.of !== undefined && step.of !== 'robot' && !entities.has(step.of)) issue([...at, 'of'], 'Ce plan montre un objet absent de la salle.');
+          else if (step.of !== undefined && step.of !== 'robot' && !entities.has(step.of)) issue([...at, 'of'], 'Ce plan montre un objet absent du niveau.');
           else if (step.camera !== undefined && !(room.animations?.cameras ?? []).some(camera => camera.id === step.camera)) issue([...at, 'camera'], 'Cette caméra n’existe plus.');
           break;
         case 'robot':
-          if (step.action.do === 'interact' && !entities.has(step.action.entity)) issue([...at, 'action', 'entity'], 'R-01 actionnerait un objet absent de la salle.');
+          if (step.action.do === 'interact' && !entities.has(step.action.entity)) issue([...at, 'action', 'entity'], 'R-01 actionnerait un objet absent du niveau.');
           if (step.action.do === 'gesture' && !(room.animations?.gestures ?? []).some(gesture => gesture.id === (step.action as { gesture: string }).gesture)) issue([...at, 'action', 'gesture'], 'Ce geste de R-01 n’existe plus.');
           break;
         case 'repeat': if (step.until) checkCondition([...at, 'until'], step.until); checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
@@ -858,11 +858,11 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-changes': checkMemory(where, trigger.memory); break;
         case 'memory-reaches': checkMemory(where, trigger.memory, 'number'); break;
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
-        case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
-        case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
+        case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent du niveau.'); break;
+        case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
-        case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent de la salle.'); break;
-        case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent de la salle.'); break;
+        case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;
+        case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent du niveau.'); break;
         default: break;
       }
     });

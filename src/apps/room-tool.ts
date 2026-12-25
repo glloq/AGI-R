@@ -17,7 +17,7 @@ import type { Entity, FloorPlan, Room } from '../content/room';
 import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
 import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
-import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
+import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, placeRoom, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
 import { storeyOfEntity } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
 import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '../content/floor-plan-ops';
@@ -1321,11 +1321,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   for (const key of ['x', 'z'] as const) q<HTMLInputElement>(`[data-room-${key}]`).onchange = () => {
     const id = selected;
     const value = fixed(figure(key));
-    if (id && Number.isFinite(value) && edit(sp => {
-      const room = sp.rooms.find(item => item.id === id);
-      if (!room) return { reason: 'Cette pièce n’existe plus.' };
-      return checked(sp, moveRoom(sp, id, key === 'x' ? value : room.x, key === 'z' ? value : room.z));
-    })) say('Pièce déplacée avec ses portes, piliers et lampes.', 'info');
+    if (id && Number.isFinite(value) && edit(sp => placeRoom(sp, id, { [key]: value }))) say('Pièce déplacée avec ses portes, piliers et lampes.', 'info');
     refresh();
   };
   q<HTMLSelectElement>('[data-room-height]').onchange = event => setHeight(Number((event.target as HTMLSelectElement).value));

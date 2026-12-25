@@ -50,8 +50,8 @@ export function neuralBootControls(settings: NeuralBootSettings | undefined, sav
   preview.dataset.bootPreview = '';
   return [
     el('h3', {}, 'Neural Boot du jeu'),
-    hint('Le mini-monde que le joueur parcourt pendant le chargement de ce niveau (démarrage du jeu, passage d’une salle à l’autre, « Recommencer la salle ») : il entre dans le cube pour jouer. Le panneau Zindustries montre le message ci-dessous, puis les messages de chargement du niveau et les transmissions du jeu, un toutes les 6 secondes.'),
-    field('Titre du niveau dans le boot (vide : titre de la salle)', title),
+    hint('Le mini-monde que le joueur parcourt pendant le chargement de ce niveau (démarrage du jeu, passage d’un niveau à l’autre, « Recommencer la salle ») : il entre dans le cube pour jouer. Le panneau Zindustries montre le message ci-dessous, puis les messages de chargement du niveau et les transmissions du jeu, un toutes les 6 secondes.'),
+    field('Titre du niveau dans le boot (vide : titre du niveau)', title),
     field('Message du panneau Zindustries (160 caractères)', message),
     colorControl('Lumière du cube', current.light, light => commit({ light })),
     colorControl('Boule', current.orb, orb => commit({ orb })),

@@ -45,7 +45,7 @@ test('un bloc d’animations valide est accepté et reçoit ses valeurs par déf
 test('les références et les valeurs invalides sont refusées avec un message lisible', () => {
   const base = { entities: [prop('crate', [1, 0.2, 1]), light('lamp'), toggle('button'), light('wired', [1, 2.6, 1])], links: [{ from: 'button', to: 'wired' }] };
   const reject = (tracks: unknown[], more: Record<string, unknown> = {}) => messages(animatedRoom({ ...base, animations: { clips: [clip('a', tracks, more)] } }));
-  expect(reject([keys('k', 'ghost', 'motion.offset', [[0, [0, 0, 0]]])])).toContain('Cible absente de la salle.');
+  expect(reject([keys('k', 'ghost', 'motion.offset', [[0, [0, 0, 0]]])])).toContain('Cible absente du niveau.');
   expect(reject([keys('k', 'crate', 'light.intensity', [[0, 1]])]).join()).toMatch(/Réservé aux lumières/);
   expect(reject([keys('k', 'lamp', 'light.intensity', [[0, 9]])]).join()).toMatch(/hors du domaine/);
   expect(reject([keys('k', 'lamp', 'light.intensity', [[0, '#ffffff']])]).join()).toMatch(/hors du domaine/);

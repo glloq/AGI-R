@@ -1,4 +1,6 @@
 import { random } from '../grid-games';
+import type { CycleMachine } from './kinds';
+import { MACHINE_CYCLES, type MachineCycle } from './machine-cycles';
 import { drawerOf, kept, pick, type Bench, type Puzzle, type Reading, type TableRules } from './bench';
 
 /*
@@ -15,6 +17,8 @@ export interface GrafcetPuzzle extends Puzzle {
   readonly want: readonly (readonly number[])[];
   /** The movements asked, in order (« A+ »: A comes out). */
   readonly moves: readonly string[];
+  /** The machine this cycle is that of (lot TABLES-2): its movements are named. */
+  readonly machine?: MachineCycle;
 }
 /** Instants a cylinder takes to cross; instants a timed transition waits. */
 export const TRAVEL = 2, WAIT = 3;
@@ -69,13 +73,16 @@ const LEVELS = [
   { cylinders: 2, steps: 5, pauses: 1, actions: 1, conditions: 1 }, { cylinders: 3, steps: 6, pauses: 0, actions: 1, conditions: 2 }, { cylinders: 3, steps: 7, pauses: 1, actions: 2, conditions: 2 },
 ] as const;
 
-function draw(level: number, seed: number): GrafcetPuzzle {
-  const { cylinders, steps, pauses, actions, conditions } = LEVELS[level]!;
+function draw(level: number, seed: number, cycle?: CycleMachine): GrafcetPuzzle {
+  const { pauses, actions, conditions } = LEVELS[level]!;
+  const machine = cycle && MACHINE_CYCLES[cycle];
+  const cylinders = machine ? machine.names.length : LEVELS[level]!.cylinders;
+  const steps = machine ? machine.order.length + pauses : LEVELS[level]!.steps;
   const next = random(seed * 16 + level + 1);
   const names = 'ABC'.slice(0, cylinders);
   // Each cylinder comes out then back in; from « Moyen » on, two are out at the same time at least once.
   let order: string[] = [];
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 40 && !machine; attempt++) {
     const left = [...names].map(() => 2), out = [...names].map(() => false);
     order = [];
     let both = false;
@@ -88,7 +95,9 @@ function draw(level: number, seed: number): GrafcetPuzzle {
     }
     if (both || level < 2 || cylinders < 2) break;
   }
-  for (let pause = 0; pause < pauses; pause++) order.splice(1 + Math.floor(next() * (order.length - 1)), 0, '');
+  // A machine moves in its own order, and waits where it works: all its movements done, before the first one back.
+  if (machine) order = [...machine.order.slice(0, cylinders), ...Array<string>(pauses).fill(''), ...machine.order.slice(cylinders)];
+  else for (let pause = 0; pause < pauses; pause++) order.splice(1 + Math.floor(next() * (order.length - 1)), 0, '');
   const pieces = [{ kind: 'dcy', at: transitionSlot(0) }, ...order.flatMap((action, at) => [
     ...(action ? [{ kind: action, at: actionSlot({ steps }, at + 1) }] : []),
     { kind: action ? action[0]!.toLowerCase() + (action[1] === '+' ? '1' : '0') : 't', at: transitionSlot(at + 1) },
@@ -98,7 +107,7 @@ function draw(level: number, seed: number): GrafcetPuzzle {
     ...Array.from({ length: conditions }, () => ({ kind: next() < 0.3 ? 't' : pick([...names], next).toLowerCase() + pick(['0', '1'], next) }))]);
   const base = { cylinders, steps, ...drawn };
   const { line, moves } = run(base, drawn.solution);
-  return { ...base, want: line, moves };
+  return { ...base, want: line, moves, ...(machine ? { machine } : {}) };
 }
 
 const refusal = (puzzle: GrafcetPuzzle, _bench: Bench, tile: number, slot: number) => isAction(puzzle.tiles[tile]!) === isActionSlot(puzzle, slot) ? undefined

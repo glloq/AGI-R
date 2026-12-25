@@ -233,7 +233,7 @@ function place<T extends RoomLike>(room: T, id: string | undefined, stack: Stack
 
 const plural = (count: number, one: string, many: string) => (count > 1 ? `${count} ${many}` : one);
 const tooBig = (room: ReadRoom) => (room.entities.length > ROOM_LIMITS.entities || room.links.length > ROOM_LIMITS.links
-  ? `Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris : la suite en demanderait davantage.` : undefined);
+  ? `Un niveau contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris : la suite en demanderait davantage.` : undefined);
 const sideNotes = (room: ReadRoom, stack: Stack, placed: Placed<unknown>) => [
   ...(placed.joined.length ? [`${placed.joined.map(quoted).join(', ')} ${placed.joined.length > 1 ? 'étaient déjà commandés' : 'était déjà commandé'} : la suite s’y ajoute (l’un OU l’autre)`] : []),
   ...stackRemarks(room, stack),
@@ -246,7 +246,7 @@ const sideNotes = (room: ReadRoom, stack: Stack, placed: Placed<unknown>) => [
 export function writeStack<T extends RoomLike>(room: T, rule: Rule, stack: Stack): RuleResult<T> | Refusal {
   const issue = stackIssue(room, stack);
   if (issue) return { refusal: issue };
-  if (clips(room).length >= ANIMATION_LIMITS.clips) return { refusal: `Une salle contient au plus ${ANIMATION_LIMITS.clips} animations, et une suite en est une.` };
+  if (clips(room).length >= ANIMATION_LIMITS.clips) return { refusal: `Un niveau contient au plus ${ANIMATION_LIMITS.clips} animations, et une suite en est une.` };
   const placed = place(room, undefined, stack, []);
   const start: RuleAction = { ...stackAction, key: `@${placed.clip}/start`, clip: placed.clip };
   const swap = (steps: readonly RuleStep[]) => steps.map(step => (step.action.key === STACK_KEY ? { ...step, action: start } : step));

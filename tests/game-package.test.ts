@@ -108,7 +108,7 @@ describe('paquet de jeu : contrôles à la lecture', () => {
     const [first, second] = readGamePackage(manifest).levels;
     const bytes = new Uint8Array(readFileSync(`${DIR}/${first!.file}`));
     expect(() => readPackagedLevel({ ...first!, bytes: first!.bytes + 1 }, bytes)).toThrow(/annoncés/);
-    expect(() => readPackagedLevel({ ...second!, bytes: bytes.byteLength }, bytes)).toThrow(/contient la salle/);
+    expect(() => readPackagedLevel({ ...second!, bytes: bytes.byteLength }, bytes)).toThrow(/contient le niveau/);
   });
 
 });

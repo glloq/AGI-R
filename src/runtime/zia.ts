@@ -155,7 +155,7 @@ export class Zia extends ZiaMemory {
       ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: (who?: AiCastId) => this.affectionOf(who ?? 'zia'),
       ziaHeard: (id: string, who?: AiCastId) => this.heard(id, who),
     };
-    const answer = kit.answerTyped(keywords, text, memory, reading ?? this.reader, to, families.loaded(`talk_${to}`)?.talk);
+    const answer = kit.answerTyped(keywords, text, memory, reading ?? this.reader, to, families.loaded(`talk_${to}`)?.talk, keywords?.talk && families.loaded('talk_typos')?.mend);
     const next = kit.remember(memory, answer);
     if (Object.keys(next.heard).length) {
       if (other) this.state.heardBy = { ...this.state.heardBy, [other]: next.heard };

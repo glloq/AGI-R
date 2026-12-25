@@ -353,7 +353,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’un niveau).`);
   }
   return problems;
 }

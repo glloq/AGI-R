@@ -35,7 +35,7 @@ type Gestures = readonly RobotGesture[] | undefined;
 /** A new gesture from a template (or a still pose), with a free id. */
 export function addGesture(gestures: Gestures, template: typeof gestureTemplates[number] | undefined, label?: string): { gestures: RobotGesture[]; id: string } | string {
   const list = gestures ?? [];
-  if (list.length >= GESTURE_LIMITS.gestures) return `Une salle a au plus ${GESTURE_LIMITS.gestures} gestes.`;
+  if (list.length >= GESTURE_LIMITS.gestures) return `Un niveau a au plus ${GESTURE_LIMITS.gestures} gestes.`;
   const name = (label ?? template?.label ?? 'Geste').slice(0, 40);
   const id = gestureIdOf(name, new Set(list.map(gesture => gesture.id)));
   const keys = template ? template.keys.map(key => ({ ...key })) : [{ t: 0 }, { t: 0.5, headPitch: 15 }, { t: 1 }];
@@ -86,7 +86,7 @@ export function duplicateGesture(gestures: Gestures, id: string): { gestures: Ro
   const list = gestures ?? [];
   const source = list.find(gesture => gesture.id === id);
   if (!source) return 'Ce geste n’existe plus.';
-  if (list.length >= GESTURE_LIMITS.gestures) return `Une salle a au plus ${GESTURE_LIMITS.gestures} gestes.`;
+  if (list.length >= GESTURE_LIMITS.gestures) return `Un niveau a au plus ${GESTURE_LIMITS.gestures} gestes.`;
   const label = `${source.label.slice(0, 32)} (copie)`;
   const copy = { id: gestureIdOf(label, new Set(list.map(gesture => gesture.id))), label, keys: source.keys.map(key => ({ ...key })) };
   const index = list.indexOf(source);

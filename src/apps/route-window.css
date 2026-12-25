@@ -149,12 +149,17 @@
 .route-edit-panel { display: grid; gap: 6px; margin: 6px 0 8px; padding: 8px; border: 1px solid #33454f; border-radius: 6px; background: #16222a; }
 .route-edit-panel[hidden] { display: none; }
 .route-edit-panel .route-edit { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
-.route-leave { height: 26px; margin: 0; font-size: 12px; }
+.route-leave { height: 26px; min-height: 0; margin: 0; padding: 0 8px; font-size: 12px; }
 .route-edit-panel { min-width: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
 .route-edit-panel .route-settings .line-bar { flex-wrap: wrap; width: 100%; }
 .route-edit-panel .route-settings .line-bar > * { max-width: 100%; }
 .route-edit-panel .route-edit button span { display: none; }
 .route-edit-panel .route-edit button { padding: 0 2px; }
+/* FINITION-4: in the inspector for the chosen route, wide enough to say what each button does. */
+[data-tool-inspector] .route-edit-panel { margin: 0; padding: 0; border: 0; background: none; }
+[data-tool-inspector] .route-edit-panel .route-edit { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-tool-inspector] .route-edit-panel .route-edit button { gap: 4px; }
+[data-tool-inspector] .route-edit-panel .route-edit button span { display: inline; font-size: 12px; }
 .route-edit-panel .tube-points li { grid-template-columns: 20px repeat(3, minmax(0, 1fr)) 16px 16px; gap: 2px; }
 .route-edit-panel .tube-points li > button:not(.tube-point-pick) { font-size: 12px; }
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }

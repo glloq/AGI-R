@@ -57,6 +57,8 @@ export interface DuctHost {
   surfaces(): readonly Entity[];
   /** Opens the floor plan on this duct (« Voir dans le plan 2D »). */
   openPlan?(id: string): void;
+  /** Shows the settings of the chosen duct in the inspector; none: nothing is chosen any more (docs/190). */
+  inspect?(settings: HTMLElement | undefined): void;
   /** Chooses an object and starts a reaction that commands it (a hatch, in « Orchestrer »). */
   automate?(id: string, next: 'do' | 'when'): void;
   /** The view's three move arrows at `center` (lot CONDUITS-6), `hot` the one dragged; none: hidden. */
@@ -148,6 +150,12 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   element.className = 'duct-side';
   element.dataset.ductSide = '';
   element.hidden = true;
+  /** What is chosen is set in the inspector (docs/103), what comes next stays in the tool. */
+  const inspector = document.createElement('div');
+  inspector.className = 'duct-side';
+  inspector.dataset.ductInspector = '';
+  /** The duct the inspector shows, '' for none. */
+  let inspected = '';
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
@@ -626,12 +634,21 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte et descend avec lui, et ses virages sont relevés (R-01 est porté dans le tournant)">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>${now ? `<label class="duct-row" title="L’aspect de la bande (lot TAPIS-2)">Aspect du tapis <select data-duct-belt-look>${BELT_LOOKS.map(([value, label, help]) => `<option value="${value}" title="${escape(help)}"${value === (duct.beltLook ?? 'chevron') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>` : ''}`;
   }
 
+  /** Hands the chosen duct to the inspector, once per choice: an object chosen since then keeps it. */
+  function inspect() {
+    const key = open && !drawing ? chosen()?.id ?? '' : '';
+    if (key === inspected) return;
+    inspected = key;
+    host.inspect?.(key ? inspector : undefined);
+  }
+
   function render() {
     element.hidden = !open;
+    inspect();
     if (!open) return;
     // Read from the panel itself: its « toggle » event comes later than the click, and a setting
     // changed in between would fold the card again.
-    for (const fold of element.querySelectorAll<HTMLDetailsElement>('[data-duct-fold]')) {
+    for (const fold of inspector.querySelectorAll<HTMLDetailsElement>('[data-duct-fold]')) {
       if (fold.open) unfolded.add(fold.dataset.ductFold!);
       else unfolded.delete(fold.dataset.ductFold!);
     }
@@ -641,13 +658,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const ends = duct ? ([0, 1] as const).map(end => `<button type="button" class="duct-end-pick" data-duct-pick-end="${end}" aria-pressed="${point === (end ? duct.points.length - 1 : 0)}" title="Régler ce bout">${end ? 'Arrivée' : 'Départ'} : ${endKind(duct, end) === 'cap' && whole?.portals.some(item => item.from === duct.id && item.fromEnd === end) ? 'téléporteur' : END_KINDS[endKind(duct, end)].toLowerCase()}</button>`).join('') : '';
     const head = duct && whole && !drawing ? `<section class="duct-chosen" data-duct-chosen="${duct.id}">
         <header class="duct-chosen-head"><h4>Conduit ${escape(ductName(duct.id))}</h4><button type="button" class="duct-remove" data-duct-remove title="Supprime ce conduit (Suppr ; Ctrl+Z pour revenir)">🗑</button></header>
-        <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points · Échap : en tracer un autre</p>
+        <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points</p>
         <div class="duct-end-picks">${ends}</div>
         ${partCard(whole, duct)}
         <div class="duct-row duct-lift" title="Tout le conduit monte ou descend (Page↑ Page↓ sans point choisi, ou la flèche verte au-dessus de sa poignée)"><span>Tout le conduit à ${metres(Math.min(...ductLevels(duct)))} du sol</span><span class="duct-raise"><button type="button" data-duct-raise="-1" aria-label="Descendre le conduit">▼</button><button type="button" data-duct-raise="1" aria-label="Monter le conduit">▲</button></span></div>
         <label class="duct-check" title="Coché : entre deux points de hauteurs différentes, tout le côté penche (sol, murs et toit). Décoché : une rampe ou des marches au milieu du côté"><input type="checkbox" data-duct-incline${duct.incline ? ' checked' : ''}> Montées en pente continue</label>
         ${beltRow(duct)}
         ${extrasCard(whole, duct)}
+        ${styleCard(duct)}
         ${host.openPlan ? '<button type="button" class="duct-plan-link" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
       </section>` : '';
     const drawingCard = drawing ? `<section class="duct-new" data-duct-drawing>
@@ -659,11 +677,10 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       </section>` : '';
     element.innerHTML = `
       ${whole ? '' : '<p class="hint" data-duct-no-plan>Ce niveau n’a pas encore de plan d’étage : ouvrez « Plan » pour dessiner ses pièces, puis ses conduits ici.</p>'}
-      ${duct && !drawing ? '' : '<p class="duct-howto" data-duct-howto title="Clics : un point chacun, double-clic pour finir. Dans le vide, le bout est fermé ; finir sur un autre conduit le raccorde."><b>Glissez</b> au sol pour un conduit droit, ou <b>cliquez</b> point par point. Un conduit cliqué se règle ici.</p>'}
+      ${head ? '<p class="duct-howto" data-duct-chosen-hint>Le conduit choisi se règle dans <b>l’inspecteur</b>. Échap : le lâcher et en tracer un autre.</p>' : '<p class="duct-howto" data-duct-howto title="Clics : un point chacun, double-clic pour finir. Dans le vide, le bout est fermé ; finir sur un autre conduit le raccorde."><b>Glissez</b> au sol pour un conduit droit, ou <b>cliquez</b> point par point. Un conduit cliqué se règle dans l’inspecteur.</p>'}
       ${drawingCard}
-      ${head}
       <p class="route-message" role="status" data-duct-message data-kind="${messageKind}"${message ? '' : ' hidden'}>${escape(message ?? '')}</p>
-      ${whole ? styleCard(drawing ? undefined : duct) : ''}
+      ${whole && !head ? styleCard(undefined) : ''}
       ${whole && (!duct || drawing) ? `<label class="duct-row" title="Hauteur du premier point au-dessus du sol (Page↑ Page↓ pendant le tracé : le point suivant)">Départ à <select data-duct-start${drawing?.points.length ? ' disabled' : ''}>${START_LEVELS.map(value => `<option value="${value}"${Math.abs(value - startLevel) < 1e-6 ? ' selected' : ''}>${value ? `${Math.round(value * 100)} cm du sol` : 'au sol'}</option>`).join('')}</select></label>` : ''}
       ${whole && storeyCount(whole) > 1 && !duct ? `<label class="duct-row">Étage <select data-duct-storey${drawing?.points.length ? ' disabled' : ''}><option value=""${drawStorey === undefined ? ' selected' : ''}>Celui du premier clic</option>${Array.from({ length: storeyCount(whole) }, (_, index) => `<option value="${index}"${drawStorey === index ? ' selected' : ''}>${escape(storeyLabel(whole, index))}</option>`).join('')}</select></label>` : ''}
       <section class="route-list"><h4>Conduits du niveau (${list.length})</h4><ul data-duct-list>${list.length ? list.map(item => `
@@ -681,8 +698,10 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <li>Ctrl+clic sur une boule : le point revient au sol. Page↑ Page↓ : monter ou descendre le point choisi (Alt : 1 cm) ; flèches : le décaler.</li>
         <li>Suppr : retire le point choisi, sinon le conduit. Échap : lâche le conduit.</li>
       </ul></details>`;
-    const q = <T extends Element>(selector: string) => element.querySelector<T>(selector);
-    const all = <T extends Element>(selector: string) => element.querySelectorAll<T>(selector);
+    inspector.innerHTML = head;
+    if (!host.inspect) element.append(inspector);
+    const q = <T extends Element>(selector: string) => element.querySelector<T>(selector) ?? inspector.querySelector<T>(selector);
+    const all = <T extends Element>(selector: string) => [...new Set([...element.querySelectorAll<T>(selector), ...inspector.querySelectorAll<T>(selector)])];
     // Style (lot CONDUITS-3): one card, on the chosen duct or the next one.
     for (const button of all<HTMLButtonElement>('[data-duct-gauge]')) button.onclick = () => setStyle({ height: DUCT_GAUGES[button.dataset.ductGauge as DuctGauge].height });
     const heightSelect = q<HTMLSelectElement>('[data-duct-height]');
@@ -1386,6 +1405,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       refresh();
     },
     select,
+    /** An object was chosen elsewhere: the inspector is its own, no duct stays chosen. */
+    unchoose() {
+      if (!open) selected = undefined;
+      if (!inspected) return;
+      inspected = '';
+      host.inspect?.(undefined);
+      select(undefined);
+    },
     roomChanged() {
       if (open && !drag) refresh();
     },

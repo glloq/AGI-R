@@ -11,7 +11,7 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   await expect(side).toBeVisible();
   // The two gauges set the inside height of the next duct.
   await expect(side.locator('[data-duct-gauge="compact"]')).toHaveAttribute('aria-pressed', 'true');
@@ -24,8 +24,8 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   await side.locator('[data-duct-item="conduit-1"]').click();
   // Opened and set in one go, before the browser tells of the opening: the card stays open.
   await page.evaluate(() => {
-    document.querySelector<HTMLElement>('[data-duct-side] [data-duct-fold="style"] > summary')!.click();
-    const fill = document.querySelector<HTMLSelectElement>('[data-duct-side] [data-duct-fill]')!;
+    document.querySelector<HTMLElement>('[data-duct-inspector] [data-duct-fold="style"] > summary')!.click();
+    const fill = document.querySelector<HTMLSelectElement>('[data-duct-inspector] [data-duct-fill]')!;
     fill.value = 'both';
     fill.dispatchEvent(new Event('change', { bubbles: true }));
   });

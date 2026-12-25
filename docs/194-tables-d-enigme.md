@@ -99,7 +99,7 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 
 ## 7. Limites
 
-- **Dans la fenêtre seulement.** La table Grafcet anime des vérins dessinés, la table de programmation un petit robot dessiné. Faire jouer le cycle à une vraie machine de la pièce, ou le programme à un robot mobile, demande que la table donne plus qu'un signal oui/non : non fait. Aujourd'hui, la table réussie donne son signal, qu'Orchestrer relie à une machine.
+- **Un signal oui/non.** La table Grafcet démarre une vraie machine (§ 10), qui joue alors son propre cycle ; un montage faux se voit dans la fenêtre, pas sur la machine, qui reste arrêtée. La table de programmation n'anime qu'un petit robot dessiné : pas encore de robot mobile.
 - Pas de résultat écrit par l'auteur (l'équivalent de CIRCUIT-2) : tirage seulement.
 - Programmation : avancer, tourner, foncer, répéter. Pas de « saisir ».
 - Table lumineuse : l'ordre des plaques ne compte pas (la lumière passe ou ne passe pas), seuls le choix et le sens comptent.
@@ -110,7 +110,7 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 
 ## 8. Suite possible
 
-1. Entrées et sorties réelles : la table Grafcet commande une machine de la pièce, la table de programmation un robot mobile, la table optique un vrai rayon.
+1. Entrées et sorties réelles : la table de programmation commande un robot mobile, la table optique un vrai rayon (la table Grafcet commande une machine depuis TABLES-2, § 10).
 2. Résultat écrit par l'auteur, table par table, avec un solveur comme `logic-solver.ts`.
 3. Pièces à ramasser dans le niveau pour remplir le tiroir (comme CIRCUIT-4).
 4. Une vraie roue du générateur sur la table 3D des engrenages, si le budget de triangles le permet.
@@ -123,3 +123,22 @@ Dans Complexe, toutes en « Facile », graine 4127 (`parties/62-tables-enigme.ts
 - **accueil**, mur sud, derrière les chaises : ombres, relais, neuronale.
 
 Une table validée par greg part dans `tests/fixtures/maps/complexe-valides/` comme le reste (docs/178). Ce niveau de test ne garde pas les tables de Complexe : elles y occuperaient la place de la caisse et de la table à composants, validées.
+
+## 10. La table Grafcet démarre une vraie machine (TABLES-2)
+
+La table demande le **cycle de la machine elle-même**, et la met en marche quand il est juste.
+
+| Machine | A | B | C | Cycle |
+|---|---|---|---|---|
+| Perceuse | mâchoires | foret | | A+ B+ B− A− |
+| Marqueuse de dés | tampons de côté | tampon du dessus | | A+ B+ B− A− |
+| Presse à injecter | moule | vis | | A+ B+ B− A− |
+| Mise en carton | tête | rabats | | A+ B+ B− A− |
+| Presse à cubes | barrières | mâchoires | pilon | A+ B+ C+ C− B− A− |
+
+- **Poser** : fiche de la machine › Ajouter à cette machine › « + Table Grafcet ». La table se place devant, à côté du passage, là où R-01 peut se tenir ; un second clic la retire. Une étape d'annulation.
+- **Régler** : fiche de la table › « Cycle demandé » (une machine, ou « Tiré au sort » comme avant). La difficulté ajoute une temporisation au travail et des pièces de trop ; l'ordre reste celui de la machine.
+- **Rien de caché** : un lien ordinaire de la table vers « marche » de la machine, lu et changé dans « Orchestrer ». Si autre chose commande déjà la machine (arrêt de la ligne, tapis de sécurité), les deux sont demandés par une porte ET.
+- **Récompense** : la liste « Récompense » de toute énigme propose aussi « Mettre en marche » une machine, une arrivée ou un bras de la ligne.
+- Dans le code : champ facultatif `terminal.table.cycle`, `content/tables/machine-cycles.ts` (les cycles), `content/line-table.ts` (la pose). `tests/table-machine.test.ts` compare chaque cycle aux mouvements du modèle 3D : une animation changée sans son cycle fait échouer le test.
+- Dans Complexe : étage de ZIA, côté ouest (`parties/63-table-machine.ts`).

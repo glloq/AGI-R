@@ -74,7 +74,7 @@ const lightOnly = (entity: Target) => (entity.mechanism?.type === 'light' ? unde
 const definitions = [
   {
     id: 'motion.offset', label: 'Déplacement', type: 'vec3', unit: 'm', min: -50, max: 50, step: 0.05, control: 'vector',
-    description: 'Décalage par rapport à la position posée dans la salle. Sur un objet solide, le déplacement est simulé : il s’arrête devant le robot et le porte.',
+    description: 'Décalage par rapport à la position posée dans le niveau. Sur un objet solide, le déplacement est simulé : il s’arrête devant le robot et le porte.',
     keyframes: true, procedural: true, easings: 'all', domain: 'by-solidity',
     impact: { physics: true, shadows: true, puzzles: true }, neutral: [0, 0, 0], additive: true, unavailable: plainProp,
   },

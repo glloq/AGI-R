@@ -823,7 +823,7 @@ function upgrade(document: Record<string, unknown>) {
   let current = document;
   for (let version = Number(current.schemaVersion); version >= 5 && version < ROOM_SCHEMA_VERSION; version = Number(current.schemaVersion)) {
     const next = UPGRADES[version - 5]!(current) as Record<string, unknown>;
-    if (Number(next.schemaVersion) <= version) throw new Error(`Migration de salle v${version} sans effet.`);
+    if (Number(next.schemaVersion) <= version) throw new Error(`Migration de niveau v${version} sans effet.`);
     current = next;
   }
   return current;

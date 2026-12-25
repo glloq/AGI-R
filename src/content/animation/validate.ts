@@ -77,8 +77,8 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
   if (!animations) return;
   /** What a view looks at, and what carries it, are in the room. */
   const checkView = (view: CameraView, path: (string | number)[]) => {
-    if (view.follow !== undefined && view.follow !== 'robot' && !entities.has(view.follow)) issue([...path, 'follow'], 'La caméra suit un objet absent de la salle.');
-    if (view.ride !== undefined && view.ride !== 'robot' && !entities.has(view.ride)) issue([...path, 'ride'], 'La caméra se déplace avec un objet absent de la salle.');
+    if (view.follow !== undefined && view.follow !== 'robot' && !entities.has(view.follow)) issue([...path, 'follow'], 'La caméra suit un objet absent du niveau.');
+    if (view.ride !== undefined && view.ride !== 'robot' && !entities.has(view.ride)) issue([...path, 'ride'], 'La caméra se déplace avec un objet absent du niveau.');
   };
   const cameraIds = new Set<string>();
   animations.cameras.forEach((camera, index) => {
@@ -173,7 +173,7 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
             }
             if (event.do === 'wait') {
               const entity = entities.get(event.signal);
-              if (!entity || kindOf(entity) !== 'boolean') issue([...path, 'events', index, 'signal'], 'L’attente désigne un objet de la salle qui donne un signal oui/non.');
+              if (!entity || kindOf(entity) !== 'boolean') issue([...path, 'events', index, 'signal'], 'L’attente désigne un objet du niveau qui donne un signal oui/non.');
             }
           });
           break;
@@ -189,7 +189,7 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
           if (++robotTracks > 1) issue(path, 'Une animation n’a qu’une piste robot.');
           ordered(track.actions.map(({ t }) => t), 'actions');
           track.actions.forEach((action, index) => {
-            if (action.do === 'interact' && !entities.has(action.entity)) issue([...path, 'actions', index, 'entity'], 'Objet absent de la salle.');
+            if (action.do === 'interact' && !entities.has(action.entity)) issue([...path, 'actions', index, 'entity'], 'Objet absent du niveau.');
             if (action.do === 'gesture' && !gestures.has(action.gesture)) issue([...path, 'actions', index, 'gesture'], 'Ce geste de R-01 n’existe pas (volet « Robot » › Gestes).');
           });
           break;
@@ -211,7 +211,7 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
       const entity = entities.get(target);
       if (seen.has(target)) issue([...path, 'targets', index], 'Cible citée deux fois.');
       seen.add(target);
-      if (!entity) return issue([...path, 'targets', index], 'Cible absente de la salle.');
+      if (!entity) return issue([...path, 'targets', index], 'Cible absente du niveau.');
       const reason = definition.unavailable(entity, linked.has(target));
       if (reason) issue([...path, 'targets', index], `« ${definition.label} » : ${reason}`);
     });

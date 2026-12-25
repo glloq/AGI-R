@@ -18,7 +18,7 @@ import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
-import { TABLE_KINDS } from './tables/kinds';
+import { CYCLE_MACHINES, TABLE_KINDS } from './tables/kinds';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -208,6 +208,8 @@ const mechanisms = z.discriminatedUnion('type', [
       kind: z.enum(TABLE_KINDS),
       level: int(0, 5),
       seed: int(0, 999999),
+      /** TABLES-2: the machine whose own cycle a Grafcet table asks, in place of a drawn one. */
+      cycle: z.optional(z.enum(CYCLE_MACHINES)),
       reset: z.optional(z.literal(true)),
       live: z.optional(z.literal(true)),
     })),
@@ -2078,7 +2080,7 @@ export const roomDocumentSchema = z.strictObject({
     // The expected value has the type of the signal this entity gives the graph.
     // A memory (v33) is a signal too: a flag a yes/no, a counter or a step a number.
     const kind = (mechanism && signalKind(mechanism)) ?? memoryKinds.get(step.signal);
-    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet de la salle qui donne un signal, ou une mémoire.' });
+    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet du niveau qui donne un signal, ou une mémoire.' });
     else if (kind !== typeof step.expected) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'expected'], message: kind === 'number' ? 'Ce signal est un nombre : la valeur attendue aussi.' : 'Ce signal est un oui/non : la valeur attendue aussi.' });
     if (step.tolerance !== undefined && typeof step.expected !== 'number') context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'tolerance'], message: 'La tolérance ne vaut que pour un nombre.' });
   });
@@ -2099,7 +2101,7 @@ export const roomDocumentSchema = z.strictObject({
       if (item.on.type === 'signal') {
         const type = entities.get(item.on.entity)?.mechanism?.type;
         if (!type || ports[type].output !== 'boolean') {
-          context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'on'], message: `Browser Protocol : « ${item.on.entity} » n’a pas de sortie booléenne dans la salle.` });
+          context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'on'], message: `Browser Protocol : « ${item.on.entity} » n’a pas de sortie booléenne dans le niveau.` });
         }
       }
       if (kind === 'cookies' && answers.has(normalizeAnswer((item as { value: string }).value))) {
@@ -2183,12 +2185,12 @@ export const roomDocumentSchema = z.strictObject({
   // A spot with a shadow is the room's shadow clue, guaranteed in every profile: one at most.
   // Point lights may ask for a shadow too, granted by the profile budget (ADR 0016).
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.kind === 'spot' && mechanism.shadows).length > 1) {
-    context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par niveau : son ombre est un indice garanti dans tous les profils.' });
   }
   // The room renders 3 photo projections at most, in every profile (docs/27 § 3): the robot's
   // and those of two fixed projectors, so that no source ever loses its direct picture.
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
-    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
+    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par niveau : avec celui du robot, le niveau rend 3 projections dans tous les profils.` });
   }
   const pieces = room.entities.reduce((sum, { mechanism }) => sum + (mechanism?.type === 'part-source' ? mechanism.count : 0), 0);
   if (pieces > MAX_PARTS) context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PARTS} pièces de production par niveau, toutes arrivées confondues (${pieces} demandées).` });
@@ -2324,7 +2326,7 @@ export const roomDocumentSchema = z.strictObject({
       for (const accepted of mechanism.accepts) {
         const disk = entities.get(accepted)?.mechanism;
         if (disk?.type !== 'item' || !disk.disk) {
-          context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette de la salle.` });
+          context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette du niveau.` });
         }
       }
     }
@@ -2343,7 +2345,7 @@ export const roomDocumentSchema = z.strictObject({
       }
       if ((mechanism.reveal === 'light') !== (mechanism.light !== undefined) ||
           (mechanism.light !== undefined && entities.get(mechanism.light)?.mechanism?.type !== 'light')) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe de la salle.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe du niveau.' });
       }
       // A lectern or a roll-up stands on the floor like furniture (lot AF-5): it may block the robot.
       if (solid && mechanism.support !== 'stand' && mechanism.support !== 'rollup') {
@@ -2434,7 +2436,7 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'item' && mechanism.carry) {
       if (carryKeys.has(mechanism.carry.key)) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets du niveau portent la même clé de transport « ${mechanism.carry.key} ».` });
       }
       carryKeys.add(mechanism.carry.key);
     }
@@ -2456,7 +2458,7 @@ export const roomDocumentSchema = z.strictObject({
     if (mechanism?.type === 'printer') {
       const sheet = entities.get(mechanism.sheet)?.mechanism;
       if (sheet?.type !== 'decal' || sheet.reveal !== 'always' || printed.has(mechanism.sheet)) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible de la salle, imprimé par une seule imprimante.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible du niveau, imprimé par une seule imprimante.' });
       }
       printed.add(mechanism.sheet);
     }
