@@ -12,7 +12,7 @@ test('Sons : Complexe montre les quatre types de points (interaction, continu, Z
   const room = complexeRoom();
   expect(soundKinds.map(kind => kind.id)).toEqual(['interaction', 'continuous', 'zia', 'ambience']);
   // The hum repeats every 10 s: « continu ». The jingle plays once at the start: « ambiance ».
-  expect(count(room, 'continuous')).toEqual(['zia-ventilation', 'musique-accueil']);
+  expect(count(room, 'continuous')).toEqual(['zia-ventilation']);
   expect(count(room, 'ambience')).toEqual(['accueil-jingle']);
   expect(count(room, 'zia')).toEqual(['zia-haut-parleur', 'zia-haut-parleur-accueil', 'zia-haut-parleur-rouge']);
   const door = room.entities.find(entity => entity.mechanism?.type === 'door')!;
@@ -59,7 +59,7 @@ test('Sons : une source est « réglée » dès qu’un son, un volume, une port
 });
 
 test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const usages = (id: string) => {
     const entity = room.entities.find(item => item.id === id)!;
     return cuesOf(entity).map(cue => usageOf(entity, cue));

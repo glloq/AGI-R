@@ -24,11 +24,11 @@ export default {
     add(board('panneau-accueil', 'À essayer', [
       'Mur ouest : levier, manivelle [E].',
       'Pédale à l’ouest : le « Programme ».',
-      'Petites boîtes : [R], puis [G].',
-      '[3] humanoïde : les marches au sud.',
-      '[E] bouton rouge : les particules.',
-      'Pièce sombre : virage au boost [Maj].',
+      'Boîtes et cônes : [R], puis [G].',
+      '[3] humanoïde : la grande boîte.',
       'La cage du tank monte à l’étage.',
+      'Là-haut : ZIA, Bleu, le terminal',
+      'et le tableau des scores.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));
     // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
     // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north

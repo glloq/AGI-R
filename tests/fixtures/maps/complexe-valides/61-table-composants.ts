@@ -1,9 +1,9 @@
 // Complexe, the components table (lot LOGIQUE-1, docs/164): against the south wall of the red room.
 // E opens its board: lay the logic gates, pull the wires, give the result asked. ZIA comments.
-import type { Room } from '../../../room';
-import { insertPrefab, prefabLibrary } from '../../../prefabs';
-import { turnedPrefab } from '../../../door-prefabs';
-import type { ComplexePart } from '../commun';
+import type { Room } from '../../../../src/content/room';
+import { insertPrefab, prefabLibrary } from '../../../../src/content/prefabs';
+import { turnedPrefab } from '../../../../src/content/door-prefabs';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const TABLE = 'logic-table-1-table';
 

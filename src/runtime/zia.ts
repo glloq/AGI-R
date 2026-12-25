@@ -91,8 +91,11 @@ export class Zia extends ZiaMemory {
   }
 
   private keep(post: ZiaPost) {
-    this.state.posts.push(post);
-    if (this.state.posts.length > ZIA_LIMITS.history) this.state.posts.shift();
+    const { posts } = this.state;
+    posts.push(post);
+    // Lot TEL-1: each AI has her own conversation, a talkative one never erases another's.
+    const own = posts.filter(item => item.who === post.who);
+    if (own.length > ZIA_LIMITS.history) posts.splice(posts.indexOf(own[0]!), 1);
     return true;
   }
 
@@ -106,6 +109,13 @@ export class Zia extends ZiaMemory {
   /** Lot DG-1: the answer picked for message `seq`, once the player answered it. */
   answered(seq: number) {
     return this.state.posts.find(item => item.seq === seq)?.answered;
+  }
+
+  /** Lot TEL-1: the player's own words to a dialogue's question, kept under it (under her last message when the question had no words). */
+  replied(who: AiCastId, seq: number, text: string) {
+    const own = this.state.posts.filter(item => item.via === 'network' && (item.who ?? 'zia') === who);
+    const post = own.find(item => item.seq === seq) ?? own.at(-1);
+    if (post) post.replied = (post.replied ? `${post.replied}\n${text}` : text).slice(0, ZIA_LIMITS.replied);
   }
 
   /**

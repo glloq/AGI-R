@@ -107,7 +107,7 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   expect(ground.length + storey.length).toBe(solids.length);
   expect(ground.some(item => item.tall)).toBe(true);
   expect(ground.some(item => !item.tall)).toBe(true);
-  const crate = room.entities.find(entity => entity.id === 'caisse')!;
+  const crate = room.entities.find(entity => entity.id === 'sombre-cartons')!;
   expect(ground).toContainEqual({ x: crate.position[0], z: crate.position[2], width: crate.size[0], depth: crate.size[2], angle: 0, color: crate.color, tall: false });
 
   // The plan draws one rectangle per object, turned by its angle.

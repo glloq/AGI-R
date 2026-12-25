@@ -21,7 +21,7 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
   // A kit prop, a ZIA screen, a floor-plan wall and lamp, a switch, a crate to push.
-  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'caisse']) {
+  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'sombre-cartons']) {
     await selectEntity(page, id);
     const { names, overflow } = await shownBlocks(page);
     expect(names, id).not.toContain('?');
@@ -42,7 +42,7 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(page.locator('[data-room-wiring]')).toBeHidden();
   // A crate to push: « Masse, inertie et glissade » unfolds its physical properties (finalisation).
-  await selectEntity(page, 'caisse');
+  await selectEntity(page, 'sombre-cartons');
   await page.locator('[data-push-physics]').click();
   await expect(page.locator('[data-mesh-config]')).toHaveAttribute('open', '');
   await expect(page.locator('[data-physics]')).toHaveAttribute('open', '');
