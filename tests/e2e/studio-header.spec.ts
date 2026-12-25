@@ -10,7 +10,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const top = page.locator('.studio-top');
-    const file = page.getByRole('group', { name: 'Fichier de la salle' });
+    const file = page.getByRole('group', { name: 'Fichier du niveau' });
     const ateliers = page.locator(hooks.ateliers);
     const oneLine = async () => expect((await top.boundingBox())!.height).toBeLessThan(60);
 

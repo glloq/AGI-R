@@ -12,7 +12,7 @@ test('assemblage : clic = tout l’assemblage, curseur de durée, double-clic = 
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
   await page.locator('[data-view="plan"]').click();

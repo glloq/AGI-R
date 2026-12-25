@@ -52,7 +52,7 @@ export function mountOutdatedNotice(host: HTMLElement, beforeReload: () => Promi
     notice.className = 'lab-outdated';
     notice.setAttribute('role', 'alert');
     notice.dataset.labOutdated = '';
-    notice.innerHTML = '<span>Une nouvelle version du Lab a été publiée pendant que cette page était ouverte : cet atelier ne peut plus se charger. Rechargez la page (la salle en cours est gardée dans « Charger »).</span> <button type="button" data-lab-reload>Recharger</button> <button type="button" data-lab-outdated-close aria-label="Fermer">×</button>';
+    notice.innerHTML = '<span>Une nouvelle version du Lab a été publiée pendant que cette page était ouverte : cet atelier ne peut plus se charger. Rechargez la page (le niveau en cours est gardé dans « Charger »).</span> <button type="button" data-lab-reload>Recharger</button> <button type="button" data-lab-outdated-close aria-label="Fermer">×</button>';
     const reload = notice.querySelector<HTMLButtonElement>('[data-lab-reload]')!;
     reload.onclick = async () => {
       reload.disabled = true;

@@ -462,7 +462,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     };
     if (draft.anchors.length < 2) return fail('Une ligne demande au moins deux points : cliquez au sol pour en poser.');
     const route = routed({ id: newRouteId(room.routes ?? [], isWear(settings) ? 'usure' : 'ligne'), profile: 'floor-line', ...settings, points: [] } as FloorLine, draft);
-    if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) return fail(`Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`);
+    if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) return fail(`Un niveau a au plus ${LINE_LIMITS.routes} lignes au sol.`);
     if (route.points.length > LINE_LIMITS.points || tooClose(route.points)) return fail('Cette ligne ne tient pas : un tronçon est trop court ou il y a trop de points.');
     if (!host.commit({ ...room, routes: [...room.routes ?? [], route] })) return 'L’éditeur a refusé cette ligne.';
     draft = undefined;

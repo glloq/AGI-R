@@ -137,7 +137,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       step: 0, resources: { rooms, ...(report.worst ? { critical: report.worst } : {}) },
       ...(state.room ? { selection: { kind: 'room', id: state.room } } : {}),
     });
-    canvas.setAttribute('aria-label', `Plan des salles colorées selon leur consommation (${state.planCategory === 'all' ? 'globale' : categoryPlain[state.planCategory]}).`);
+    canvas.setAttribute('aria-label', `Plan des pièces colorées selon leur consommation (${state.planCategory === 'all' ? 'globale' : categoryPlain[state.planCategory]}).`);
   }
   const roomPercent = (item: ScopeReport) => (state.planCategory === 'all' ? item.summary.percent : item.summary.categories[state.planCategory].percent);
   const roomUnder = (event: PointerEvent | MouseEvent) => {
@@ -178,8 +178,8 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     tooltip.replaceChildren(
       el('strong', {}, `${item.label} — ${percentText(report, item.summary.percent)}`),
       ...resourceCategories.map(category => el('div', {}, `${categoryPlain[category]} : ${formatPercent(item.summary.categories[category].percent)}`)),
-      el('div', { className: 'hint' }, item.rooms.length > 1 ? `Comptée avec ce qu’on voit par ses portes : ${item.rooms.filter(room => room !== item.id).map(room => report.rooms.find(entry => entry.id === room)?.label ?? room).join(', ')}` : 'Aucune salle voisine visible'),
-      el('div', { className: 'hint' }, 'Clic : ce qui coûte dans cette salle.'),
+      el('div', { className: 'hint' }, item.rooms.length > 1 ? `Comptée avec ce qu’on voit par ses portes : ${item.rooms.filter(room => room !== item.id).map(room => report.rooms.find(entry => entry.id === room)?.label ?? room).join(', ')}` : 'Aucune pièce voisine visible'),
+      el('div', { className: 'hint' }, 'Clic : ce qui coûte dans cette pièce.'),
     );
   });
   canvas.addEventListener('pointerleave', () => { tooltip.hidden = true; });
@@ -212,7 +212,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     const report = monitor.report;
     heading.textContent = 'Ressources du niveau';
     if (!report) {
-      panel.replaceChildren(hint('Aucune salle à analyser : ouvrez ou créez une scène.'));
+      panel.replaceChildren(hint('Aucune pièce à analyser : ouvrez ou créez une scène.'));
       return;
     }
     const scroll = panel.scrollTop;
@@ -294,17 +294,17 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       filter.value = state.planCategory;
       filter.dataset.resourcePlanFilter = '';
       filter.onchange = () => { state.planCategory = filter.value as typeof state.planCategory; drawMap(); };
-      nodes.push(el('h3', {}, 'Carte des salles'),
+      nodes.push(el('h3', {}, 'Carte des pièces'),
         el('div', { className: 'resource-toolbar' }, field('Colorer selon', filter),
-          el('span', { className: 'hint' }, 'Survol : détail · clic : ce qui coûte dans la salle · glisser, molette : déplacer, zoomer.')),
+          el('span', { className: 'hint' }, 'Survol : détail · clic : ce qui coûte dans le niveau · glisser, molette : déplacer, zoomer.')),
         el('div', { className: 'resource-plan-wrap' }, canvas, tooltip, corner.element),
         legend());
     } else {
-      nodes.push(el('h3', {}, 'Salle'), el('ul', { className: 'resource-rooms' }, ...report.rooms.map(item => {
+      nodes.push(el('h3', {}, 'Pièce'), el('ul', { className: 'resource-rooms' }, ...report.rooms.map(item => {
         const open = el('button', { type: 'button', className: 'resource-link' }, item.label);
         open.onclick = () => showElements(undefined);
         return el('li', {}, open, ` — ${stateMarks[shade(report, item.summary.percent)]} ${percentText(report, item.summary.percent)}`);
-      })), hint('Niveau sans plan d’étage : il est analysé comme une seule salle.'));
+      })), hint('Niveau sans plan d’étage : il est analysé comme une seule pièce.'));
     }
     nodes.push(el('h3', {}, 'À faire'), todo(report));
 
@@ -462,7 +462,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     metricSelect.value = metricId;
     metricSelect.dataset.resourceMetric = '';
     metricSelect.onchange = () => { state.metric = metricSelect.value as MetricId; state.all = false; render(); };
-    const scope = el('select', {}, new Option('Tout le niveau', 'level'), ...report.rooms.filter(() => report.hasPlan).map(item => new Option(`Salle « ${item.label} »`, `room:${item.id}`)), new Option('Robot et moteur', 'global'));
+    const scope = el('select', {}, new Option('Tout le niveau', 'level'), ...report.rooms.filter(() => report.hasPlan).map(item => new Option(`Pièce « ${item.label} »`, `room:${item.id}`)), new Option('Robot et moteur', 'global'));
     scope.value = state.scope === 'room' && state.room ? `room:${state.room}` : state.scope === 'room' ? 'level' : state.scope;
     scope.dataset.resourceScope = '';
     scope.onchange = () => {
@@ -490,7 +490,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     const count = state.all ? rows.length : Math.max(TOP, highlighted + 1);
     const shown = rows.slice(0, count);
     const table = el('table', { className: 'level-engine-table resource-elements' });
-    table.createTHead().append(el('tr', {}, ...['Objet', 'Salle', `Part du budget (${definition.plain.toLowerCase()})`, ''].map(text => el('th', { scope: 'col' }, text))));
+    table.createTHead().append(el('tr', {}, ...['Objet', 'Pièce', `Part du budget (${definition.plain.toLowerCase()})`, ''].map(text => el('th', { scope: 'col' }, text))));
     const body = table.createTBody();
     const advice = new Map(report.recommendations.map(item => [item.element, item]));
     for (const row of shown) {
@@ -543,7 +543,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     testButton.onclick = () => {
       monitor.resetMeasures();
       actions.test();
-      state.message = 'Test lancé : jouez la salle ; les mesures arrivent deux fois par seconde.';
+      state.message = 'Test lancé : jouez le niveau ; les mesures arrivent deux fois par seconde.';
       render();
     };
     const nodes: Node[] = [
@@ -588,7 +588,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     for (const [label, value] of rows) body.append(el('tr', {}, el('th', { scope: 'row' }, label), el('td', {}, value)));
     const details = el('details', { className: 'resource-details' }, el('summary', {}, 'Détails des mesures'), table,
       el('h4', {}, `Historique court (${samples.length} mesures, 2 par seconde)`), history(samples, period),
-      ...(monitor.worst ? [hint(`Pire moment observé : p95 ${fmt(monitor.worst.intervalP95)} ms, ${monitor.worst.calls} objets dessinés, ${monitor.worst.triangles.toLocaleString('fr-FR')} triangles${monitor.worst.room ? `, salle « ${report.rooms.find(item => item.id === monitor.worst!.room)?.label ?? monitor.worst.room} »` : ''}.`)] : []),
+      ...(monitor.worst ? [hint(`Pire moment observé : p95 ${fmt(monitor.worst.intervalP95)} ms, ${monitor.worst.calls} objets dessinés, ${monitor.worst.triangles.toLocaleString('fr-FR')} triangles${monitor.worst.room ? `, pièce « ${report.rooms.find(item => item.id === monitor.worst!.room)?.label ?? monitor.worst.room} »` : ''}.`)] : []),
       hint('Mesures de cette machine dans le Lab : elles ne qualifient aucun matériel (docs/03, page Benchmark). Un intervalle égal au plafond n’est pas un ralentissement.'));
     nodes.push(details);
     return nodes;

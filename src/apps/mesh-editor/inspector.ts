@@ -666,7 +666,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
-      h('p', { className: 'mesh-note', textContent: 'Ce qui bouge (pièces mobiles, clips) se règle dans Mouvement : l’atelier Animer et les salles le font bouger.' }),
+      h('p', { className: 'mesh-note', textContent: 'Ce qui bouge (pièces mobiles, clips) se règle dans Mouvement : l’atelier Animer et les niveaux le font bouger.' }),
       h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
   }
@@ -760,7 +760,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       // While it moves, the way it goes decides; at rest, where it stands (left Mouvement: closed).
       const open = ((element.dataset.meshPartMoving === part.id ? heading.get(part.id) : undefined) ?? model.preview.get(part.id) ?? 0) < 0.5;
       notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
-        `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
+        `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée du niveau (vue seulement)`, { meshPartRun: part.id })));
     }
     // Liaisons (lot AR-1, docs/105): what the part hangs on, its two ends, its value while tried.
     const unit = part.kind === 'turn' ? '°' : 'm';
