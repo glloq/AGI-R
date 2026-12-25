@@ -412,6 +412,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
+    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => host.inspectTool!(settings) } : {}),
     ...arrows('duct'),
   });
   sq<HTMLElement>('.route-side-main').append(ductTool.element);
@@ -947,7 +948,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     select(id: string | undefined) {
       lines.select(id);
       tubes.select(id);
-      if (id === undefined) roomTool.unchoose();
+      if (id === undefined) {
+        roomTool.unchoose();
+        ductTool.unchoose();
+      }
     },
     roomChanged() {
       lines.roomChanged();
