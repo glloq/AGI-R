@@ -1,9 +1,9 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { aim, approachPrompt, east, face, fixtureRoom, openTestRoom, setProfile, turnSteps, west } from './helpers';
+import { aim, approachPrompt, east, face, fixtureRoom, nearer, openTestRoom, setProfile, turnSteps, west } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/optics'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/optics'), 0.25));
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
@@ -15,7 +15,9 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
 });
 
 test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/shutter'));
+  // Its lane passes within an arm's length of the controls.
+  const shutter = fixtureRoom('salles/shutter');
+  await openTestRoom(page, { ...shutter, spawn: [(shutter.spawn as number[])[0], 0, 1.18] });
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Alimentation du projecteur');
@@ -62,7 +64,7 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
 });
 
 test('incline le miroir et éclaire le détecteur en hauteur en profil économique', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/vertical-light'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/vertical-light'), 0.15));
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle d’inclinaison');
   await page.locator('canvas[data-robot-model]').focus();

@@ -44,7 +44,7 @@ test('câble de signal : il s’allume en vert avec l’interrupteur, lisible à
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   // From under the switch, along the floor to the north wall, then up it: in front of the robot.
   const room = {
-    ...fixture, spawn: [-0.5, 0, 1.25], lighting: undefined,
+    ...fixture, spawn: [-0.5, 0, 1.1], lighting: undefined,
     routes: [{ id: 'cable-signal', profile: 'cable', color: 'black', radius: 0.02, signal: 'interrupteur', points: [[-0.3, 0.02, 0.55, 3], [-0.3, 0.02, -2.98, 3], [-0.3, 1.4, -2.98, 5]] }],
   };
   const canvas = page.locator('canvas[data-robot-model]');

@@ -2,13 +2,14 @@ import { expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { insertPrefab } from '../src/content/prefabs';
 import { World } from '../src/runtime/world';
+import { act, use } from './hands-kit';
 
 const empty = () => createClosedRoom('studio-room', 'Atelier', { width: 4, depth: 4, height: 2.4 });
 
 it('développe une porte et sa console imbriquée sans croiser les instances', () => {
   const room = insertPrefab(insertPrefab(empty(), 'gate', [0.5, 0, -0.45]), 'gate', [-1, 0, -1]);
   const world = new World(room);
-  expect(world.interact('gate-1-console-switch')).toBe(true);
+  expect(use(world, 'gate-1-console-switch')).toBe(true);
   expect(world.active('gate-1-console-lamp')).toBe(true);
   expect(world.active('gate-1-door')).toBe(true);
   expect(world.active('gate-2-door')).toBe(false);
@@ -31,9 +32,9 @@ it('la clé ouvre la porte à serrure, et le prefab garde ses références inter
   const world = new World(room);
   world.player.splice(0, 3, 0, 0, 1.1);
   world.heading = 0;
-  expect(world.apply({ type: 'interact', entity: 'key-lock-1-key' })).toBe(true);
+  expect(act(world, { type: 'interact', entity: 'key-lock-1-key' })).toBe(true);
   world.player.splice(0, 3, 0.65, 0, -0.2);
-  expect(world.apply({ type: 'interact', entity: 'key-lock-1-lock' })).toBe(true);
+  expect(act(world, { type: 'interact', entity: 'key-lock-1-lock' })).toBe(true);
   expect(world.active('key-lock-1-lock')).toBe(true);
 });
 
@@ -46,7 +47,7 @@ it('coffre à code : le code se lit sous la lampe, le clavier ouvre la trappe et
   // The key is behind the closed hatch: out of reach.
   world.player.splice(0, 3, 0, 0, 0.75);
   world.heading = 0;
-  expect(world.apply({ type: 'interact', entity: 'code-safe-1-key' })).toBe(false);
+  expect(act(world, { type: 'interact', entity: 'code-safe-1-key' })).toBe(false);
   // The code on the floor is a clue revealed by the robot lamp.
   const code = room.entities.find(entity => entity.id === 'code-safe-1-code')!;
   world.step(0, 0, 1 / 30);
@@ -63,6 +64,6 @@ it('coffre à code : le code se lit sous la lampe, le clavier ouvre la trappe et
   for (let i = 0; i < 90; i++) world.step(0, 0, 1 / 30);
   expect(world.active('code-safe-1-door')).toBe(true);
   world.player.splice(0, 3, 0, 0, 0.6);
-  expect(world.apply({ type: 'interact', entity: 'code-safe-1-key' })).toBe(true);
+  expect(act(world, { type: 'interact', entity: 'code-safe-1-key' })).toBe(true);
   expect(world.carriedItem).toBe('code-safe-1-key');
 });

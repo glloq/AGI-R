@@ -1,9 +1,10 @@
+import { manyTurns } from '../content/hand-traits';
 import { ports, type Entity } from '../content/room';
 import { inspectable } from './affordance';
 import type { World } from './world';
 
 /** What a button on a thing does (TACTILE-1, ADR 0214): E on it, G, or R and T on the held one. */
-export type SpotAct = 'use' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
+export type SpotAct = 'throw' | 'use' | 'back' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
 
 export interface ActionSpot {
   readonly entity: Entity;
@@ -57,14 +58,22 @@ export function actionSpots(world: World, options: { readonly targets: readonly 
   // MAINS-2: one « Poser » a thing held, the last taken first (G puts that one down).
   const held = world.heldObjects;
   for (let i = held.length - 1; i >= 0; i--) buttons.push({ entity: held[i]!, act: 'drop', verb: 'Poser' });
+  // MAINS-8: held, « Lancer » charges the throw of the last thing taken.
+  const throwable = world.throwable;
+  if (throwable) buttons.push({ entity: throwable, act: 'throw', verb: 'Lancer' });
+  const dragged = world.dragged?.entity;
+  if (dragged) buttons.push({ entity: dragged, act: 'drop', verb: 'Lâcher' });
   const turning = held.length ? world.turning : undefined;
   if (turning) buttons.push({ entity: turning, act: 'turn-left', verb: 'Tourner à gauche' }, { entity: turning, act: 'turn-right', verb: 'Tourner à droite' });
   const { target } = options;
   const ordered = target ? [target, ...options.targets.filter(entity => entity !== target)] : options.targets;
-  const usable = ordered.filter(entity => !held.includes(entity) && !pushOnly(entity) && (!options.firstPerson || direct(world, entity)));
+  const usable = ordered.filter(entity => !held.includes(entity) && entity !== dragged && !pushOnly(entity) && (!options.firstPerson || direct(world, entity)));
   for (const entity of usable.slice(0, MAX_SPOTS)) buttons.push({ entity, act: 'use', verb: useVerb(world, entity) });
+  // MAINS-7: a crank of several turns goes both ways, as long as its button is held.
+  const wheel = usable.slice(0, MAX_SPOTS).find(entity => manyTurns(entity));
+  if (wheel) buttons.push({ entity: wheel, act: 'back', verb: 'Autre sens' });
   const grip = world.gripTarget;
-  if (grip) buttons.push({ entity: grip, act: 'grip', verb: 'Saisir' });
+  if (grip) buttons.push({ entity: grip, act: 'grip', verb: grip.grippable ? 'Saisir' : 'Traîner' });
   const shown = new Set(buttons.map(spot => spot.entity.id));
   const dots = usable.slice(MAX_SPOTS).filter(entity => !shown.has(entity.id));
   for (const entity of nearThings(world)) if (!shown.has(entity.id) && !dots.includes(entity)) dots.push(entity);

@@ -3,6 +3,7 @@ import type { AnimationClip, RobotAction } from '../src/content/animation/schema
 import { animationsSchema } from '../src/content/animation/schema';
 import { cleanSamples, recordedActions, recordedStart, recordInto, SPACING, type DriveSample, type HandSample } from '../src/content/animation/robot-recording';
 import { legBlock, type SolidLike } from '../src/content/animation/robot-route-check';
+import { act } from './hands-kit';
 
 /** « Enregistrer le trajet » (docs/39 § 10.3): R-01 driven by hand becomes « Aller à » actions. */
 const body = { radius: 0.2, height: 0.38, step: 0.07 };
@@ -266,7 +267,7 @@ describe('trajet enregistré rejoué par le jeu', () => {
     let pressed = false;
     for (let attempt = 0; attempt < 60 && !pressed; attempt++) {
       run(0, -1, 2);
-      pressed = world.apply({ type: 'interact', entity: 'lever' }) === true;
+      pressed = act(world, { type: 'interact', entity: 'lever' }) === true;
     }
     expect(pressed).toBe(true);
     hands.push({ t: world.seconds, action: { do: 'interact', entity: 'lever' } });

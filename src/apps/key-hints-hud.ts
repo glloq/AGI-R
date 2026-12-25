@@ -59,7 +59,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('gripper')) {
     if (source.holding) right.push(cap('R', '↺ objet'), cap('T', '↻ objet'));
     else right.push(cap('R', source.arms ? 'Ranger' : 'Bras'));
-    if (source.arms || source.holding) right.push(cap('G', source.holding ? 'Poser' : 'Saisir'));
+    if (source.arms || source.holding) right.push(cap('G', source.holding ? 'Poser, maintenu : lancer' : 'Saisir'));
   }
   if (source.can('lamp')) right.push(cap('F', 'Lampe'));
   if (source.neck) right.push(cap('H', 'Tête ↑'), cap('B', 'Tête ↓'));

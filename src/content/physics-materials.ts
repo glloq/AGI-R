@@ -73,7 +73,7 @@ export const physicsSchema = z.strictObject({
   /** A low solid the robot and the blocks do not climb onto. */
   support: z.optional(z.literal(false)),
   /**
-   * Pushed blocks only. `mass` (kg): the physical mass that resists a push, apart from the logical
+   * Pushed blocks, and what R-01 lifts (MAINS-4). `mass` (kg): the physical mass that resists a push, apart from the logical
    * `weight` of the weight plates. Without it the block moves as before v60, whoever pushes.
    */
   mass: within(PHYSICS_RANGES.mass),
@@ -147,7 +147,7 @@ export function resolveBlock(physics: PhysicsConfig | undefined): BlockPhysics |
   };
 }
 
-export type PhysicsEntity = Pick<Entity, 'solid' | 'shape' | 'mechanism'> & { readonly physics?: PhysicsConfig | undefined; readonly structure?: Entity['structure'] };
+export type PhysicsEntity = Pick<Entity, 'solid' | 'shape' | 'mechanism'> & { readonly grippable?: Entity['grippable']; readonly physics?: PhysicsConfig | undefined; readonly structure?: Entity['structure'] };
 
 /** Whether the entity is a surface something may rest on or rub against (a solid, a ramp, stairs). */
 export const hasSurface = (entity: Pick<Entity, 'solid' | 'shape'>) => entity.solid || entity.shape === 'ramp' || entity.shape === 'stairs';
@@ -157,6 +157,8 @@ export function physicsIssues(entity: PhysicsEntity): string[] {
   const physics = entity.physics;
   if (!physics) return [];
   const issues: string[] = [];
+  // What R-01 lifts weighs something (MAINS-4), and has nothing else of a surface.
+  if (entity.grippable) return Object.keys(physics).some(key => key !== 'mass') ? ['Propriétés physiques : un objet que R-01 prend n’a qu’une masse.'] : [];
   if (!hasSurface(entity)) issues.push('Propriétés physiques : seuls un objet solide, une rampe ou un escalier ont une surface.');
   if (entity.mechanism?.type !== 'push-block' && BLOCK_KEYS.some(key => physics[key] !== undefined)) {
     issues.push('Propriétés physiques : masse, inertie, gravité et glissement ne valent que pour un bloc à pousser.');
@@ -174,6 +176,7 @@ export function fitPhysics<T extends PhysicsEntity>(entity: T): T {
   if (!entity.physics || !physicsIssues(entity).length) return entity;
   const copy = { ...entity } as T & { physics?: PhysicsConfig | undefined };
   delete copy.physics;
+  if (entity.grippable) return entity.physics.mass === undefined ? copy : { ...copy, physics: { mass: entity.physics.mass } };
   if (!hasSurface(entity)) return copy;
   const next = { ...entity.physics } as Record<string, unknown>;
   if (entity.mechanism?.type !== 'push-block') for (const key of BLOCK_KEYS) delete next[key];

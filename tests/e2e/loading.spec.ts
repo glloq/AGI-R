@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { chooseScene, fixtureRoom, openTestRoom, robotPosition, turnSteps } from './helpers';
+import { chooseScene, fixtureRoom, nearer, openTestRoom, robotPosition, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -214,7 +214,7 @@ test('joue avec le R-01 low poly dès la première image, ne télécharge que le
     if (/r01-beta\.glb(\?|$)/.test(request.url())) robot++;
     else if (/\.(glb|gltf)(\?|$)/.test(request.url())) requests++;
   });
-  await openTestRoom(page, fixtureRoom('salles/optics'), { start: 'sandbox' });
+  await openTestRoom(page, nearer(fixtureRoom('salles/optics'), 0.25), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
   await canvas.focus();

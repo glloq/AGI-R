@@ -4,6 +4,7 @@ import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { numberControlsRoom } from './fixtures/scenes/number-controls-lab';
 import { World } from '../src/runtime/world';
+import { act } from './hands-kit';
 
 /** The robot in front of a control (north of it, facing it). */
 function at(world: World, x: number, z: number) {
@@ -30,17 +31,17 @@ describe('commandes à plusieurs crans (SN-3, schéma v18)', () => {
 
   it('sélecteur : E passe à la position suivante, le panneau choisit une position par son nom', () => {
     const world = new World(numberControlsRoom());
-    at(world, -2, 0.85);
+    at(world, -2, 0.78);
     expect(world.affordance('selector')).toEqual({ kind: 'choices', labels: ['Arrêt', 'Lent', 'Rapide'], index: 0 });
-    expect(world.apply({ type: 'interact', entity: 'selector' })).toBe(true);
+    expect(act(world, { type: 'interact', entity: 'selector' })).toBe(true);
     expect(world.signalValue('selector')).toBe(2);
-    expect(world.apply({ type: 'set-step', entity: 'selector', index: 2 })).toBe(true);
+    expect(act(world, { type: 'set-step', entity: 'selector', index: 2 })).toBe(true);
     expect(world.active('fast-lamp')).toBe(true);
     expect(world.angle('selector')).toBeCloseTo(Math.PI / 3, 9);
     // Back to the first one after the last.
-    expect(world.apply({ type: 'interact', entity: 'selector' })).toBe(true);
+    expect(act(world, { type: 'interact', entity: 'selector' })).toBe(true);
     expect(world.signalValue('selector')).toBe(1);
-    expect(world.apply({ type: 'set-step', entity: 'selector', index: 3 })).toBe(false);
+    expect(act(world, { type: 'set-step', entity: 'selector', index: 3 })).toBe(false);
   });
 
   it('bouton à crans et levier : la somme de leurs crans ouvre la porte', () => {
@@ -48,28 +49,28 @@ describe('commandes à plusieurs crans (SN-3, schéma v18)', () => {
     at(world, -0.35, 0.85);
     // Step button on 3 (two presses) + lever on 2 = 5.
     expect(world.affordance('button')).toEqual({ kind: 'direct' });
-    world.apply({ type: 'interact', entity: 'button' });
-    world.apply({ type: 'interact', entity: 'button' });
+    act(world, { type: 'interact', entity: 'button' });
+    act(world, { type: 'interact', entity: 'button' });
     expect(world.signalValue('button')).toBe(3);
     expect(world.active('door')).toBe(false);
     at(world, 0.35, 0.85);
-    expect(world.apply({ type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
+    expect(act(world, { type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
     expect(world.signalValue('sum')).toBe(5);
     expect(world.active('door')).toBe(true);
   });
 
   it('clavier : le nombre validé est envoyé, hors des chiffres permis ou hors de portée il est refusé', () => {
     const world = new World(numberControlsRoom());
-    expect(world.apply({ type: 'enter-number', entity: 'keypad', value: 417 })).toBe(false);
-    at(world, 2, 0.3);
+    expect(act(world, { type: 'enter-number', entity: 'keypad', value: 417 })).toBe(false);
+    at(world, 2, 0.2);
     expect(world.affordance('keypad')).toEqual({ kind: 'keypad', digits: 3, value: 0 });
     // E alone does nothing: the number is typed in the panel.
-    expect(world.apply({ type: 'interact', entity: 'keypad' })).toBe(false);
-    expect(world.apply({ type: 'enter-number', entity: 'keypad', value: 1000 })).toBe(false);
-    expect(world.apply({ type: 'enter-number', entity: 'keypad', value: 4.5 })).toBe(false);
-    expect(world.apply({ type: 'enter-number', entity: 'keypad', value: 416 })).toBe(true);
+    expect(act(world, { type: 'interact', entity: 'keypad' })).toBe(false);
+    expect(act(world, { type: 'enter-number', entity: 'keypad', value: 1000 })).toBe(false);
+    expect(act(world, { type: 'enter-number', entity: 'keypad', value: 4.5 })).toBe(false);
+    expect(act(world, { type: 'enter-number', entity: 'keypad', value: 416 })).toBe(true);
     expect(world.active('safe')).toBe(false);
-    expect(world.apply({ type: 'enter-number', entity: 'keypad', value: 417 })).toBe(true);
+    expect(act(world, { type: 'enter-number', entity: 'keypad', value: 417 })).toBe(true);
     expect(world.active('safe')).toBe(true);
     expect(world.affordance('keypad')).toMatchObject({ value: 417 });
     // The number survives a snapshot round trip.

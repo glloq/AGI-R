@@ -93,6 +93,7 @@ import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
+import type { HandGesture } from '../content/hand-traits';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -139,6 +140,9 @@ import { capsuleScale } from '../content/capsule';
 import { standing } from '../content/parts';
 import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
+/** From the hand to its flight, a thing thrown takes this long to join (s). */
+const TOSS_JOIN = 0.15;
+
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
   projecting: boolean;
@@ -146,6 +150,8 @@ export interface RobotLook extends PhotoAim {
   throwRatio?: number;
   /** Seconds Space has been held to charge a jump (0: not charging). */
   charge?: number;
+  /** MAINS-8: the thing G is about to throw. */
+  toss?: { readonly id: string; readonly power: number } | undefined;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
   /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
@@ -268,7 +274,7 @@ export class View {
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
    */
-  private readonly gripView: { things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), events: [] };
+  private readonly gripView: { drag?: World['dragged']; things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly tossed: Map<string, { readonly from: T.Vector3; readonly start: number }>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), tossed: new Map(), events: [] };
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -362,6 +368,8 @@ export class View {
   private contactDirty = true;
   /** Presses of the head already shown (ACTIONS-1). */
   private strikesSeen = 0;
+  /** When a hand last worked a control (MAINS-6). */
+  private handAt = -Infinity;
   private strikeWorld: World | undefined;
   /** The lamps lit when the still shadows were last stretched (RENDU-2). */
   private contactLit = '';
@@ -1227,8 +1235,8 @@ export class View {
       if (!this.editable && this.rig.grip && this.gripView.things !== world.heldObjects) {
         // MAINS-1: the hands are the game's choice; put down, the hands that held it.
         const grip = this.gripView, was = grip.by.get(entity.id), by = world.handOf(entity);
-        if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by });
-        else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was });
+        if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by, heavy: world.heavyObject === entity });
+        else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was, ...(world.flights.some(flight => flight.entity === entity) ? { thrown: true } : {}) });
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -1244,6 +1252,16 @@ export class View {
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
           if (castsShadow(entity)) this.pushedShadows.slid();
+        }
+      }
+      // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
+      if (!this.editable && entity.grippable && !mechanism) {
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+        const yaw = base + world.angle(entity.id);
+        if (object.rotation.y !== yaw) {
+          object.rotation.y = yaw;
+          this.shadowMoved(entity, object);
+          this.changes++;
         }
       }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
@@ -1482,7 +1500,8 @@ export class View {
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
-    this.rig.holdObject(Boolean(world.heldObject));
+    this.rig.cock?.(look.toss?.id);
+    this.rig.holdObject(Boolean(world.heldObject ?? world.dragged));
     // The arms just asked out or in: the images after this one follow their way.
     this.rig.deploy?.(world.arms && !this.editable);
     if (this.rig.moving) this.changes++;
@@ -1511,7 +1530,8 @@ export class View {
       const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
       const at = target ? world.position(target) : undefined;
       const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
-      this.rig.strike?.(world.strikeTaps, yaw);
+      // A hand did it (MAINS-6): the head stays.
+      if (performance.now() - this.handAt > 2000) this.rig.strike?.(world.strikeTaps, yaw);
       this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
       this.changes++;
     }
@@ -3597,20 +3617,55 @@ export class View {
 
   private readonly heldAt = new T.Vector3();
   /** RIG-11: starts the arms' gestures of the image, then draws each carried thing in its hand. */
+  /** MAINS-6: R-01's hand goes to a control; the game acts when it gets there (`USE_TICKS`). */
+  operate(world: World, entity: Entity, gesture: HandGesture) {
+    const [x, y, z] = world.position(entity), [w, h, d] = entity.size, [px, feet, pz] = world.player;
+    const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
+    // The middle of the control, or of the part of it within the hands' height.
+    const top = feet + (world.body.mode === 'humanoid' ? 1 : 0.45) * world.size.scale;
+    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: Math.min(0.3, Math.max(w, d) * 0.8) } : {}) })) {
+      this.handAt = performance.now();
+      this.changes++;
+    }
+  }
+
   private drawHeld(world: World) {
     const grip = this.gripView;
     const rig = this.rig;
     if (!rig.grip || !rig.heldPoint || this.editable) return;
+    // MAINS-5: the hands go to the block R-01 drags, or leave it; the block is drawn where it stands.
+    const haul = world.dragged;
+    if (haul?.entity !== grip.drag?.entity) {
+      for (const [kind, held] of [['put', grip.drag], ['take', haul]] as const) if (held) {
+        const turn = world.blockAngle(held.entity) - world.heading, [w, h, d] = held.entity.size;
+        rig.grip({ kind, id: held.entity.id, at: [...world.position(held.entity)], by: held.by, drag: true,
+          size: [Math.abs(w * Math.cos(turn)) + Math.abs(d * Math.sin(turn)), h, Math.abs(w * Math.sin(turn)) + Math.abs(d * Math.cos(turn))] });
+      }
+      grip.drag = haul;
+    }
     if (grip.things !== world.heldObjects) {
       grip.things = world.heldObjects;
       grip.by.clear();
       for (const entity of grip.things) grip.by.set(entity.id, world.handOf(entity)!);
       // Put down first: the same hand may take another thing in the same image.
       for (const kind of ['put', 'take'] as const) for (const event of grip.events) if (event.kind === kind) {
+        // Thrown (MAINS-8): from the hand, it joins its flight in a few images.
+        const hand = event.thrown && rig.heldPoint(event.id);
+        if (hand) grip.tossed.set(event.id, { from: new T.Vector3(...hand), start: performance.now() });
         rig.grip(event);
-        grip.drawn.add(event.id);
+        if (!event.thrown) grip.drawn.add(event.id);
+        else grip.drawn.delete(event.id);
       }
       grip.events.length = 0;
+    }
+    for (const [id, { from, start }] of grip.tossed) {
+      const share = (performance.now() - start) / 1000 / TOSS_JOIN;
+      const item = this.dynamic.find(entry => entry.entity.id === id);
+      if (share >= 1 || !item || grip.by.has(id)) grip.tossed.delete(id);
+      if (!item) continue;
+      this.heldAt.set(...world.position(item.entity));
+      item.object.position.copy(share < 1 ? this.heldAt.lerp(from, 1 - share) : this.heldAt);
+      this.changes++;
     }
     for (const id of grip.drawn) {
       const point = rig.heldPoint(id);

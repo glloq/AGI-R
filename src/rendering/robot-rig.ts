@@ -1,3 +1,4 @@
+import type { HandGesture } from '../content/hand-traits';
 import type { Group, Object3D, Vector3Tuple } from 'three';
 import type { RobotModeId } from '../content/robot-modes';
 import type { SuspensionPose } from '../runtime/suspension';
@@ -15,7 +16,10 @@ import type { HeldBy } from '../runtime/robot';
  * holds it with (lot MAINS-1): the model shows that choice, it no longer makes it. `id` tells the
  * things of the two hands apart (MAINS-2).
  */
-export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy }
+export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy; /** Carried just off the floor, knees bent (MAINS-4). */ heavy?: boolean; /** A block dragged on the floor (MAINS-5): the hands go on it and stay; `at` is its centre, `size` its box as R-01 faces it. */ drag?: boolean; /** Put down, it is thrown (MAINS-8): the arms swing after it. */ thrown?: boolean }
+
+/** A hand on a control (MAINS-6): where it touches it, in the world. */
+export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple; /** Both hands (MAINS-7), this far apart (m). */ readonly apart?: number }
 
 export interface RobotRig {
   readonly group: Group;
@@ -43,6 +47,10 @@ export interface RobotRig {
   holdObject(held: boolean): void;
   /** RIG-11: the arms take a thing where it lay, or put it down where it goes (world, its size). */
   grip?(event: GripEvent): void;
+  /** MAINS-6: a free hand works a control, touching it half a second later; false: none can (folded, both hold something, behind). */
+  operate?(event: UseEvent): boolean;
+  /** G is held on that thing (MAINS-8): the arms wind up to throw it; nothing: they are let go. Called at each image. */
+  cock?(id: string | undefined): void;
   /** Where the carried thing is drawn now (world); nothing: where the game puts it. */
   heldPoint?(id?: string): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */

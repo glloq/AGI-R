@@ -1,6 +1,6 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
-import { aim, approachPrompt, east, face, fixtureRoom, followSignals, openTestRoom, robotPosition, ROOM_SCHEMA_VERSION, selectEntity, signalState, stationFrame, turnSteps, west } from './helpers';
+import { aim, approachPrompt, east, face, fixtureRoom, followSignals, handy, openTestRoom, robotPosition, ROOM_SCHEMA_VERSION, selectEntity, signalState, stationFrame, turnSteps, west } from './helpers';
 import { hooks } from './ui';
 
 /** Heading from the robot towards a floor point. */
@@ -143,7 +143,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   page.on('console', message => {
     if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
   });
-  await openTestRoom(page, fixtureRoom('salles/photo-mirror'));
+  await openTestRoom(page, handy(fixtureRoom('salles/photo-mirror'), 'photo-mirror-1-lever', -0.34, -0.05));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   const at = await stationFrame(page, [0, 0.8]);
@@ -156,7 +156,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   // The mirror, north: on its first detent it sends the photo back; the lever sets it.
-  await face(page, await headingTo(page, ...at(0.5, 0.2)));
+  await face(page, await headingTo(page, ...at(-0.34, 0.75)));
   await expect(page.locator('[data-status]')).toContainText('Levier du miroir');
   await turnSteps(page, 1);
   await aim(page, 0, 0.03);
@@ -165,7 +165,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-mirror.png` });
   // Two mirrors: the projector-sensitive sensor lights up.
-  await openTestRoom(page, fixtureRoom('salles/photo-double-mirror'));
+  await openTestRoom(page, handy(fixtureRoom('salles/photo-double-mirror'), 'photo-double-mirror-1-lever', 0.34, -0.05));
   await canvas.focus();
   const second = await stationFrame(page, [0, 0.6]);
   await page.keyboard.press('KeyQ');
@@ -173,7 +173,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', /[1-9]/);
   await page.keyboard.press('KeyQ');
-  await face(page, await headingTo(page, ...second(0.5, 0)));
+  await face(page, await headingTo(page, ...second(0.34, 0.55)));
   await expect(page.locator('[data-status]')).toContainText('Levier du miroir B');
   await turnSteps(page, 1);
   await aim(page, 0, 0.03);
@@ -213,10 +213,10 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lens-convergent.png` });
   // Cylindrical lens: the photo stretched across lights both side sensors.
-  await openTestRoom(page, fixtureRoom('salles/lens-cylinder'));
+  await openTestRoom(page, handy(fixtureRoom('salles/lens-cylinder'), 'lens-cylinder-1-lever', 0.34, -0.1));
   await canvas.focus();
   const cylinder = await stationFrame(page, [0, 1.0]);
-  await face(page, await headingTo(page, ...cylinder(0.6, 0.6)));
+  await face(page, await headingTo(page, ...cylinder(0.34, 0.9)));
   await expect(page.locator('[data-status]')).toContainText('Levier de la lentille');
   await turnSteps(page, 1);
   await aim(page, 0, 0.03);
@@ -257,13 +257,13 @@ test('filtre partiel, diaphragme et matrice photosensible', async ({ page }) => 
   await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*filter$/);
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-filter.png` });
-  await openTestRoom(page, fixtureRoom('salles/photo-matrix'));
+  await openTestRoom(page, handy(fixtureRoom('salles/photo-matrix'), 'photo-matrix-1-lever', 0.34, -0.05));
   // While the robot aims, its beam sweeps the sensors of the station next door: their lines fill
   // the twelve-line trace and push the door's line out (one run in four). Follow each state instead.
   await followSignals(page);
   await photoNorth();
   const at = await stationFrame(page, [0, 1.0]);
-  await face(page, await headingTo(page, ...at(0.6, 0.7)));
+  await face(page, await headingTo(page, ...at(0.34, 0.95)));
   await expect(page.locator('[data-status]')).toContainText('Levier du diaphragme');
   await turnSteps(page, 1);
   await aim(page, 0, 0.03);
