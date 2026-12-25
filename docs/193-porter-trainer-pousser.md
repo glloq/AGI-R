@@ -38,8 +38,23 @@ La masse vient de l'auteur, sinon de la table `handling-mass.ts`, sinon du volum
 
 ## 4. Ce qui suit le meuble
 
-Suivent les objets rattachés au meuble, posés dessus et sans fonction propre (`riders.ts`). Une lampe, une affiche ou un mécanisme
-posés sur le meuble restent en place : le volet les nomme.
+Suivent les objets rattachés au meuble et posés dessus (`riders.ts`) : le décor, et depuis PORTER-2 ce qui marche où qu'il soit
+(`WORKS_ANYWHERE`) : affiches et textes, lampes, voyants, boutons, interrupteurs, claviers, leviers, manivelles, sélecteurs,
+haut-parleurs, compteurs, capteurs de lumière, objets à ramasser, prises, terminaux et consoles des IA.
+
+Le jeu s'en sert là où le meuble les a emmenés, tournés avec lui : portée des mains (`World.position`), face d'une affiche lue ou
+photographiée, cône d'un projecteur de lumière (`World.riderAngle`), écran d'un terminal (`World.standing`), son d'une radio.
+La lampe dessinée suit (`RoomLights.carry`) : seuls des nombres changent, aucun shader n'est recompilé. Le décor est découpé pour
+sa lumière 4 m au-delà de sa portée, dans les profils qui éclairent aux sommets.
+
+Restent en place, et le volet les nomme (`leftBehind`) :
+
+| Ce qui reste | Pourquoi | Ce que coûterait le suivi |
+| --- | --- | --- |
+| Projecteurs, miroirs, lentilles, prismes, lecteurs de photo | leur faisceau est calculé depuis une place et une face fixes | un lot : tourner les repères de l'optique et des photos, vérifier chaque énigme de lumière |
+| Caméras de surveillance | balayage et cône fixes | un demi-lot |
+| Plaques, zones, cibles de visée | tests au sol, sur une boîte droite | un demi-lot, peu utile sur un meuble |
+| Portes, ascenseurs, tapis, machines, imprimantes | leur mouvement et leurs collisions partent d'une place fixe | un gros lot, non conseillé |
 
 ## 5. Champs du niveau
 

@@ -30,6 +30,8 @@ export class LoopHearing {
     private readonly isOpen: DoorOpenness,
     /** The doors among the barriers (their state changes the paths). */
     private readonly doors: readonly Entity[] = barriers.filter(barrier => barrier.mechanism?.type === 'door'),
+    /** Where a source is now, when R-01 may move what it stands on (PORTER-2). */
+    private readonly place: (source: Entity) => Point = source => source.position,
   ) {
     this.gains = new Float32Array(sources.length);
     this.muffled = new Uint8Array(sources.length);
@@ -47,7 +49,7 @@ export class LoopHearing {
     if (!changed) { this.kept++; return false; }
     this.at[0] = listener[0]; this.at[1] = listener[1]; this.at[2] = listener[2];
     for (let index = 0; index < this.sources.length; index++) {
-      const { gain, muffled } = soundPath(this.sources[index]!, listener, this.barriers, this.isOpen);
+      const { gain, muffled } = soundPath(this.sources[index]!, listener, this.barriers, this.isOpen, this.place(this.sources[index]!));
       this.gains[index] = gain;
       this.muffled[index] = muffled ? 1 : 0;
     }

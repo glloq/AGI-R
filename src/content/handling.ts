@@ -1,3 +1,4 @@
+import { ridable } from './riders';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { decorFunction } from './catalog-sections';
 import { MASS_OF } from './handling-mass';
@@ -170,14 +171,14 @@ export function withRiders(room: Room, id: string): Room {
   const on = new Set(descendants(room.entities, [id]).filter(child => child !== id));
   if (!on.size) return room;
   const floor = base.position[1] - base.size[1] / 2 + 0.05;
-  return { ...room, entities: room.entities.map(entity => on.has(entity.id) && entity.solid && !entity.mechanism && !entity.structure && !entity.route && !entity.trap && !entity.spring && !entity.slime && entity.position[1] - entity.size[1] / 2 > floor
+  return { ...room, entities: room.entities.map(entity => on.has(entity.id) && entity.solid && ridable(entity) && !entity.trap && !entity.spring && !entity.slime && entity.position[1] - entity.size[1] / 2 > floor
     ? { ...toKind(entity, 'visual'), castShadow: entity.castShadow ?? true } as Entity : entity) };
 }
 
-/** What has a role of its own on `id` and stays where it is when R-01 moves it (a lamp, a screen's poster). */
+/** What works from its own place on `id` and stays there when R-01 moves it (a projector, a camera, a machine). */
 export const leftBehind = (room: Pick<Room, 'entities'>, id: string) => {
   const on = new Set(descendants(room.entities, [id]).filter(child => child !== id));
-  return room.entities.filter(entity => on.has(entity.id) && entity.mechanism && entity.mechanism.type !== 'push-block' && !entity.grippable);
+  return room.entities.filter(entity => on.has(entity.id) && entity.mechanism && entity.mechanism.type !== 'push-block' && !entity.grippable && !ridable(entity));
 };
 
 /** Whether `mode` moves a block of the level on a bare floor: what it takes to start it (`PushBlocks.effort`). */

@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import { turnedAbout } from './facing';
 import { firstPhotoSurface } from './photo-sight';
 import type { World } from './world';
 
@@ -41,7 +42,9 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0
 export function pictureOf(world: World, entity: Entity) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') return undefined;
-  const frame = FRAMES[marking.facing];
+  const turn = world.riderAngle(entity.id);
+  const { right, up, normal } = FRAMES[marking.facing];
+  const frame = { right: turnedAbout(right, turn), up: turnedAbout(up, turn), normal: turnedAbout(normal, turn) };
   const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
   const [w, h, d] = entity.size;
   const extent: [number, number] = axis === 0 ? [d, h] : axis === 1 ? [w, d] : [w, h];
