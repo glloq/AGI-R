@@ -14,7 +14,7 @@
  */
 import type { Entity, Room } from '../content/room';
 import {
-  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineEntities, lineOfPiece, lineProblem, lineWithout, movedLine, nextLineId, nextPoints, pulledLine, squaredPoints, withConveyorLine, withoutConveyorLine,
+  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineEntities, lineName, lineOfPiece, lineProblem, lineWithout, movedLine, nextLineId, nextPoints, pulledLine, squaredPoints, withConveyorLine, withoutConveyorLine,
   type ConveyorLine, type ConveyorSides, type LinePoint,
 } from '../content/conveyor-line';
 import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
@@ -36,6 +36,8 @@ export interface ConveyorHost extends Pick<ArrowHost, 'gizmo'> {
   guides(segments: readonly Guide[]): void;
   handles?(list: readonly PointBall[]): void;
   grid(): number;
+  /** Says a refusal over the view too, where the author is clicking (docs/190). */
+  refused?(text: string): void;
   /** Chooses an object in the view and the inspector. */
   select?(id: string): void;
 }
@@ -79,7 +81,11 @@ export function mountConveyorTool(host: ConveyorHost) {
   const lines = () => host.room()?.conveyorLines ?? [];
   const line = () => lines().find(item => item.id === chosen);
   const step = () => Math.max(0.05, host.grid());
-  const say = (text: string | undefined, kind: 'error' | 'info' = 'error') => { message = text; messageKind = kind; };
+  const say = (text: string | undefined, kind: 'error' | 'info' = 'error') => {
+    message = text;
+    messageKind = kind;
+    if (text && kind === 'error') host.refused?.(text);
+  };
 
   function commit(next: ConveyorLine, select?: string): boolean {
     const room = host.room();
@@ -109,6 +115,13 @@ export function mountConveyorTool(host: ConveyorHost) {
     const id = nextLineId(room);
     const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
     if (commit(next, `${id}-1`)) say(`Tapis posé : ${points.length - 1} tronçon${points.length > 2 ? 's, commandés ensemble' : ', commandé'} dans « Orchestrer ».`, 'info');
+    render();
+  }
+
+  /** The last point of the belt being drawn taken back. */
+  function dropLast() {
+    drawing?.points.pop();
+    say(undefined);
     render();
   }
 
@@ -194,10 +207,11 @@ export function mountConveyorTool(host: ConveyorHost) {
         <label>${drawing ? 'Hauteur du prochain point' : 'Hauteur de départ'} <select data-conveyor-level>${LINE_LEVELS.map(value => `<option value="${value}"${Math.abs(value - level) < 1e-6 ? ' selected' : ''}>${value < 0.1 ? 'Au sol' : cm(value)}</option>`).join('')}${LINE_LEVELS.some(value => Math.abs(value - level) < 1e-6) ? '' : `<option value="${level}" selected>${cm(level)}</option>`}</select></label>
       </div>
       <button type="button" class="route-start" data-conveyor-draw ${pressed(Boolean(drawing))}>${drawing ? 'Terminer le tapis (Entrée)' : current ? 'Tracer un autre tapis' : 'Tracer un tapis'}</button>
-      ${drawing ? `<p class="hint" data-conveyor-hint>Cliquez les points sur le sol. Hauteur du prochain : <b>${cm(drawing.level)}</b> (Page↑ Page↓). Entrée ou double-clic pour finir, Échap pour annuler.</p>` : ''}
+      ${drawing ? `<p class="hint" data-conveyor-hint>Cliquez les points sur le sol. Hauteur du prochain : <b>${cm(drawing.level)}</b> (Page↑ Page↓). Entrée ou double-clic pour finir, Échap pour annuler.</p>
+        <div class="conveyor-tool-actions"><button type="button" data-conveyor-undo-point title="Enlever le dernier point (Retour arrière)"${drawing.points.length ? '' : ' disabled'}>↶ Point</button></div>` : ''}
       ${message ? `<p class="${messageKind === 'error' ? 'route-error' : 'hint'}" data-conveyor-message role="status">${escape(message)}</p>` : ''}
       ${current && !drawing ? `<div class="conveyor-tool-chosen" data-conveyor-chosen="${current.id}">
-        <h5>Tapis « ${escape(current.id)} »</h5>
+        <h5>${escape(lineName(current))}</h5>
         <p class="hint" title="${escape(POINT_HELP)}">${point === undefined ? 'Glissez une boule pour déplacer un point, un « + » bleu pour en ajouter un ; cliquez une boule pour voir ses flèches.' : `Point ${point + 1} sur ${current.points.length}, à <b>${cm(current.points[point]![1])}</b> du sol.`}</p>
         <div class="conveyor-tool-actions">${point === undefined ? '' : `
           <button type="button" data-conveyor-raise="1" title="Monter le point de 5 cm (Page↑, Alt : 1 cm)">▲ Monter</button>
@@ -206,14 +220,15 @@ export function mountConveyorTool(host: ConveyorHost) {
           <button type="button" data-conveyor-drop title="Retirer ce point (Suppr) ; un tapis en garde deux au moins"${current.points.length <= 2 ? ' disabled' : ''}>− Point</button>`}
           <button type="button" data-conveyor-remove title="Supprimer tout le tapis (une étape d’annulation)">Supprimer le tapis</button></div>
       </div>` : ''}
-      <details class="conveyor-tool-look" data-conveyor-settings${settingsOpen ? ' open' : ''}><summary>${current && !drawing ? 'Réglages de ce tapis' : 'Réglages du prochain'} <small>${cm(width)}, ${escape(dress.toLowerCase())}</small></summary>
+      ${current && !drawing ? '' : `<details class="conveyor-tool-look" data-conveyor-settings${settingsOpen ? ' open' : ''}><summary>Réglages du prochain <small>${cm(width)}, ${escape(dress.toLowerCase())}</small></summary>
         <div class="conveyor-tool-settings">
         ${row('Largeur', WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" ${pressed(Math.abs(value - width) < 1e-6)}>${cm(value)}</button>`).join(''))}
         ${row('Vitesse', SPEEDS.map(([value, label]) => `<button type="button" data-conveyor-speed="${value}" ${pressed(Math.abs(value - Math.abs(speed)) < 1e-6)}>${label}</button>`).join(''))}
         ${row('Bords', LINE_SIDES.map(([value, label, help]) => `<button type="button" data-conveyor-dress="${value}" title="${escape(help)}" ${pressed(value === sides)}>${label}</button>`).join(''))}
         ${row('Aspect de la bande', BELT_LOOKS.map(([value, label, help]) => `<button type="button" data-conveyor-look="${value}" title="${escape(help)}" ${pressed(value === look)}>${label}</button>`).join(''))}
-        </div></details></section>`;
-    element.querySelector<HTMLDetailsElement>('[data-conveyor-settings]')!.ontoggle = event => { settingsOpen = (event.target as HTMLDetailsElement).open; };
+        </div></details>`}</section>`;
+    const folded = element.querySelector<HTMLDetailsElement>('[data-conveyor-settings]');
+    if (folded) folded.ontoggle = () => { settingsOpen = folded.open; };
     const q = <T extends HTMLElement>(selector: string) => element.querySelector<T>(selector);
     q<HTMLSelectElement>('[data-conveyor-level]')!.onchange = event => {
       level = Number((event.target as HTMLSelectElement).value);
@@ -259,6 +274,8 @@ export function mountConveyorTool(host: ConveyorHost) {
       render();
     };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-raise]')) button.onclick = event => nudge(1, Number(button.dataset.conveyorRaise) * (event.altKey ? 0.01 : 0.05));
+    const undo = q<HTMLButtonElement>('[data-conveyor-undo-point]');
+    if (undo) undo.onclick = dropLast;
     const add = q<HTMLButtonElement>('[data-conveyor-add]');
     if (add) add.onclick = addPoint;
     const drop = q<HTMLButtonElement>('[data-conveyor-drop]');
@@ -268,7 +285,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       const room = host.room();
       if (!room || !chosen) return;
       if (host.commit(withoutConveyorLine(room, chosen))) {
-        say(`Tapis « ${chosen} » supprimé.`, 'info');
+        say(`${lineName({ id: chosen })} supprimé (Ctrl+Z pour revenir).`, 'info');
         chosen = undefined;
         point = undefined;
       }
@@ -368,6 +385,8 @@ export function mountConveyorTool(host: ConveyorHost) {
     roomChanged() {
       if (!open || drag) return;
       if (chosen && !line()) chosen = undefined;
+      // Its last point taken away, by the tool or an undo: nothing left to show the arrows of.
+      if (point !== undefined && point >= (line()?.points.length ?? 0)) point = undefined;
       render();
     },
     pointerDown(event: PointerEvent): boolean {
@@ -468,6 +487,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       const key = event.key;
       if (drawing) {
         if (key === 'Enter') { finish(); return true; }
+        if (key === 'Backspace') { dropLast(); return true; }
         if (key === 'Escape') { drawing = undefined; hover = undefined; say(undefined); render(); return true; }
         if (key === 'PageUp' || key === 'PageDown') {
           const by = (key === 'PageUp' ? 1 : -1) * (event.altKey ? 0.01 : 0.05);

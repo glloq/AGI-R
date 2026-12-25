@@ -31,9 +31,18 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - Publier depuis Meshs ouvre le Catalogue sur « Mes modèles ».
 - La fenêtre des formes de Meshs s'ouvre sous la barre d'outils (une place déjà choisie par l'auteur est gardée).
 
+## FINITION-3
+
+- Tapis : retirer le dernier point ne plante plus (`roomChanged` rendait un point disparu). Un clic presque dans l'axe reste droit (`straightTo`) au lieu d'ajouter un coin trop court. « ↶ Point » (Retour arrière) enlève le dernier point posé. Les réglages d'un tapis choisi sont dans l'inspecteur seulement ; à gauche, ceux du prochain. Pas de « Modèle » sur un tronçon : la ligne le refait. Un nom donné à un tronçon reste quand on bouge ses points.
+- Conduits : `nextDuctPoints` refuse au clic ce qui ne pourrait pas être posé (côté trop court, demi-tour) ; avant, l'auteur l'apprenait à la fin et devait tout refaire.
+- Les refus de tous les outils de tracé (tapis, conduits, pièces, portes, pièges) se lisent aussi dans la vue (`refused` des hôtes).
+- Noms : « Tapis 1 » (`lineName`), « conduit 1 » (`ductName`) au lieu des identifiants.
+- Animer : pas d'étiquette de saut sur l'objet qu'on anime ; le message du bas se lit en entier.
+- Exporter : la réponse est dans la fenêtre (`[data-export-done]`). « Assembler le jeu » commence avec le niveau ouvert et le remet à jour à chaque ouverture ; « Sauvegardes » et « Fin du jeu » repliées.
+
 ## Reste
 
 - « salle » dans les messages de `src/content` (vérifications, refus de câblage).
 - L'onglet « Toute la pièce » (face choisie) n'a ni taille, ni position, ni lumière.
 - Conduits et tracés choisis se règlent encore à gauche.
-- Pas encore essayés en détail : timeline d'Animer, écoute des sons, relecture du fichier exporté.
+- Pas encore essayé en détail : l'écoute des sons.

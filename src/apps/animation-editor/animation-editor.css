@@ -77,8 +77,8 @@
 .anim-tabs button[aria-selected="true"] { background: #273942; color: var(--accent); font-weight: 700; }
 .anim-bar button[aria-pressed="true"] { background: #273942; color: var(--accent); }
 /* One line of feedback under the panes, always in the same place: what was just done, what to do next. */
-.anim-status { flex: none; display: flex; align-items: center; height: 22px; border-top: 1px solid var(--line); background: #111c24; }
-.anim-message { margin: 0; flex: 1; min-width: 0; line-height: 22px; padding: 0 10px; color: #f0d9a8; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anim-status { flex: none; display: flex; align-items: center; min-height: 22px; border-top: 1px solid var(--line); background: #111c24; }
+.anim-message { margin: 0; flex: 1; min-width: 0; line-height: 18px; padding: 2px 10px; color: #f0d9a8; font-size: .78rem; }
 /* The level's cost, always in sight (budget.ts): same colours as the behaviours' cost classes. */
 .anim-budget { flex: none; height: 18px; margin: 0 6px; padding: 0 8px; line-height: 16px; font-size: .74rem; border-radius: 9px; border: 1px solid var(--line); border-left-width: 4px; background: transparent; color: var(--text, #dfe8ee); white-space: nowrap; }
 .anim-budget[hidden] { display: none; }

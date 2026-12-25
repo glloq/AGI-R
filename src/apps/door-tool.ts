@@ -16,6 +16,8 @@ import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
 
 export interface DoorHost {
+  /** Says a refusal over the view too, where the author is clicking (docs/190). */
+  refused?(text: string): void;
   room(): Room | undefined;
   /** Records a room rebuilt from its plan (one step of undo); false when refused (the editor says why). */
   commitPlan(room: Room): boolean;
@@ -84,6 +86,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   function say(text: string | undefined, kind: 'error' | 'info' = 'error') {
     message = text;
     messageKind = kind;
+    if (text && kind === 'error') host.refused?.(text);
   }
 
   /** The plan changed in one step of undo; false when refused (the reason is said). */

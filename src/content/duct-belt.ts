@@ -12,6 +12,7 @@
  *   comes round. Two small ramps a corner: no new mesh, no shader.
  */
 import { subtractAll, type Point, type Rect } from './plan-rects';
+import { ductName } from './duct-name';
 import type { Entity } from './room';
 import type { BeltLook } from './conveyor-look';
 
@@ -95,7 +96,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
       const level = input.level(index, middle);
       const base = round(level + input.plate(level));
       entities.push({
-        id: `plan-duct-${id}-belt-${++count}`, label: `Tapis roulant · conduit ${id}`, structure: 'floor', solid: true, color: FRAME,
+        id: `plan-duct-${id}-belt-${++count}`, label: `Tapis roulant · conduit ${ductName(id)}`, structure: 'floor', solid: true, color: FRAME,
         position: [round(rect.x + rect.width / 2), round(base + thick / 2), round(rect.z + rect.depth / 2)], size: [rect.width, thick, rect.depth],
         mechanism: { type: 'conveyor', axis, speed: round(way * speedOf(index)), acceleration: 2, on: true, ...(input.look ? { look: input.look } : {}) },
       } as Entity);
@@ -126,7 +127,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
       size[along === 'x' ? 0 : 2] = DUCT_BANK.depth;
       size[across] = round(half);
       entities.push({
-        id: `plan-duct-${id}-bank-${++bank}`, label: `Virage relevé · conduit ${id}`, structure: 'floor', solid: false, shape: 'ramp',
+        id: `plan-duct-${id}-bank-${++bank}`, label: `Virage relevé · conduit ${ductName(id)}`, structure: 'floor', solid: false, shape: 'ramp',
         slope: `${towards > 0 ? '+' : '-'}${along}`, color: FRAME, position, size,
       } as Entity);
     };

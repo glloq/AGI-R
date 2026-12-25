@@ -423,6 +423,13 @@ export function mount(host: HTMLElement) {
    * One file per level (ADR 0096): the room, with the imported textures and models of this browser
    * it uses (models shipped with the game stay out: every AGI-R has them).
    */
+  /** What an export answers, in its window: the line of the editor is behind it (docs/190). */
+  function exportAnswer(text: string, failed = false) {
+    const line = host.querySelector<HTMLElement>('[data-export-done]')!;
+    line.hidden = !text;
+    line.textContent = text;
+    line.dataset.kind = failed ? 'error' : 'done';
+  }
   async function exportLevel(room: Room, name: string, done: string, game = false) {
     try {
       const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
@@ -444,14 +451,18 @@ export function mount(host: HTMLElement) {
       // A level alone carries the notice to AIs at its head (q. 770): the game's ZIP has AI_README.md.
       const file = levelFile(withAiNotice(room), images, stored, shipped);
       // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.
-      if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
-      else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
+      const written = file.content instanceof Uint8Array ? name.replace(/\.json$/, LEVEL_EXTENSION) : name;
+      if (file.content instanceof Uint8Array) download(written, file.content, LEVEL_MIME);
+      else download(written, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
-      if (!(file.content instanceof Uint8Array) && !game) return;
-      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
+      if (!(file.content instanceof Uint8Array) && !game) return exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
+      const answer = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
+      editStatus.textContent = answer;
+      exportAnswer(`${answer} « ${written} » est dans vos téléchargements.`);
     } catch (error) {
       editStatus.textContent = describeError(error);
+      exportAnswer(describeError(error), true);
     }
   }
   host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
@@ -481,7 +492,7 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   }
-  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => void listReach());
+  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void listReach(); });
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no

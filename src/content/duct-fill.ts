@@ -1,3 +1,4 @@
+import { ductName } from './duct-name';
 import type { Entity } from './room';
 
 /**
@@ -104,8 +105,8 @@ export function ductFillEntities(duct: { readonly id: string; readonly fill?: Du
   const { cables, pipes, points } = fillPieces(sides, levels, height, half, duct.fill, duct.leds === true);
   const id = (kind: string, index: number) => `plan-duct-${duct.id}-${kind}${index ? `-${index + 1}` : ''}`;
   return [
-    ...gathered(cables, index => ({ id: id('cables', index), label: `Câbles · conduit ${duct.id}`, structure: 'floor', solid: true, castShadow: false, color: CABLE.color, surface: { material: 'rubber-floor', tint: CABLE.color } } as Entity)),
-    ...gathered(pipes, index => ({ id: id('pipes', index), label: `Tuyaux · conduit ${duct.id}`, structure: 'floor', solid: true, castShadow: false, color: PIPE.color, surface: { material: 'brushed-metal', tint: PIPE.color } } as Entity)),
-    ...gathered(points, index => ({ id: id('leds', index), label: `LED · conduit ${duct.id}`, structure: 'ceiling', solid: true, castShadow: false, color: LED.color, surface: { material: 'plaster', tint: LED.color, emission: LED.emission } } as Entity)),
+    ...gathered(cables, index => ({ id: id('cables', index), label: `Câbles · conduit ${ductName(duct.id)}`, structure: 'floor', solid: true, castShadow: false, color: CABLE.color, surface: { material: 'rubber-floor', tint: CABLE.color } } as Entity)),
+    ...gathered(pipes, index => ({ id: id('pipes', index), label: `Tuyaux · conduit ${ductName(duct.id)}`, structure: 'floor', solid: true, castShadow: false, color: PIPE.color, surface: { material: 'brushed-metal', tint: PIPE.color } } as Entity)),
+    ...gathered(points, index => ({ id: id('leds', index), label: `LED · conduit ${ductName(duct.id)}`, structure: 'ceiling', solid: true, castShadow: false, color: LED.color, surface: { material: 'plaster', tint: LED.color, emission: LED.emission } } as Entity)),
   ];
 }

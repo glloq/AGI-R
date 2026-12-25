@@ -16,7 +16,7 @@
  * Pure (tested in Node).
  */
 import { withBeltLead } from './belt-lead';
-import { foldedPoints, followedPoints, turnsBack } from './points-3d';
+import { foldedPoints, followedPoints, straightTo, turnsBack } from './points-3d';
 import type { Entity, Room } from './room';
 
 export type ConveyorLine = NonNullable<Room['conveyorLines']>[number];
@@ -27,7 +27,7 @@ type Conveyor = Extract<NonNullable<Entity['mechanism']>, { type: 'conveyor' }>;
 /** What a new line takes when nothing is said. */
 export const LINE_DEFAULTS = { width: 0.6, speed: 0.6, color: '#3d4a52' } as const;
 /** Limits of a line, in metres. */
-export const LINE_LIMITS = { width: [0.3, 1.5], height: [0.06, 6], points: 24, lines: 16, steepest: 0.6 } as const;
+export const LINE_LIMITS = { width: [0.3, 1.5], height: [0.06, 6], points: 24, lines: 16, steepest: 0.6, shortest: 0.3 } as const;
 /** Thickness of the bed of a belt in the air. */
 export const LINE_BED = 0.1;
 /** Under this height, a flat side is one block down to the floor (no legs). */
@@ -90,7 +90,8 @@ export function squaredPoints(points: readonly LinePoint[]): LinePoint[] {
  */
 export function nextPoints(points: readonly LinePoint[], to: LinePoint): { added: LinePoint[] } | { reason: string } {
   const last = points.at(-1);
-  const usual = squaredPoints([...(last ? [last] : []), to]).slice(last ? 1 : 0);
+  const [x, z] = last ? straightTo([last[0], last[2]], [to[0], to[2]], LINE_LIMITS.shortest) : [to[0], to[2]];
+  const usual = squaredPoints([...(last ? [last] : []), [x, to[1], z]]).slice(last ? 1 : 0);
   if (!last || !usual.length) return { added: usual };
   const reasonOf = (added: readonly LinePoint[]) => lineProblem({ points: squaredPoints([...points, ...added]) });
   const reason = reasonOf(usual);
@@ -153,7 +154,7 @@ export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefi
     const a = points[side.index]!;
     const b = points[side.index + 1]!;
     if (Math.abs(b[0] - a[0]) > EPS && Math.abs(b[2] - a[2]) > EPS) return `Le tronçon ${side.index + 1} n’est pas droit : ses côtés vont selon X ou Z.`;
-    if (side.length < 0.3) return `Le tronçon ${side.index + 1} est trop court (30 cm au moins).`;
+    if (side.length < LINE_LIMITS.shortest) return `Le tronçon ${side.index + 1} est trop court (30 cm au moins).`;
     if (Math.abs(side.rise) > LINE_LIMITS.steepest * side.length + EPS) return `Le tronçon ${side.index + 1} est trop raide : ${Math.round(LINE_LIMITS.steepest * 100)} cm par mètre au plus.`;
   }
   for (let index = 0; index + 1 < sides.length; index++) {
@@ -166,6 +167,9 @@ export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefi
 
 const sloped = (side: LineSide) => Math.abs(side.rise) > EPS;
 const turns = (a: LineSide | undefined, b: LineSide | undefined) => Boolean(a && b && a.axis !== b.axis);
+
+/** The name of a line in the Lab: « Tapis 1 » for `convoyeur-1`, « Tapis hall » for `convoyeur-hall`. */
+export const lineName = (line: Pick<ConveyorLine, 'id'>) => `Tapis ${line.id.replace(/^convoyeur-/, '')}`;
 
 /** The id of the piece of side `index` of a line (from 1). */
 export const pieceId = (line: Pick<ConveyorLine, 'id'>, index: number) => `${line.id}-${index + 1}`;
@@ -218,7 +222,7 @@ export function lineEntities(line: ConveyorLine): Entity[] {
     // TAPIS-4: the first piece commands the line, unless the author wants each piece on its own.
     if (side.index > 0 && !line.apart) mechanism.lead = pieceId(line, 0);
     const base = {
-      id: pieceId(line, side.index), label: `Convoyeur ${line.id} · ${side.index || line.apart || sides.length < 2 ? `tronçon ${side.index + 1}` : 'toute la ligne'}`, model: 'conveyor', color, position, size, mechanism,
+      id: pieceId(line, side.index), label: `${lineName(line)} · ${side.index || line.apart || sides.length < 2 ? `tronçon ${side.index + 1}` : 'toute la ligne'}`, model: 'conveyor', color, position, size, mechanism,
     } as Entity;
     if (sloped(side)) {
       const low = Math.min(a[1], b[1]);
@@ -248,6 +252,9 @@ export function lineEntities(line: ConveyorLine): Entity[] {
  * again from its points, keeping their ids, so that the wires and reactions to them stay. Wires
  * to a piece that no longer exists are dropped. A line with a problem is refused (`reason`).
  */
+/** Whether a piece still has a name its line gave it (« Convoyeur convoyeur-1 · … » before FINITION-3). */
+const madeLabel = (line: ConveyorLine, label: string) => [lineName(line), `Convoyeur ${line.id}`].some(name => label.startsWith(`${name} · `));
+
 /** Whether two belts run at the same times. */
 const sameRun = (a: Conveyor, b: Conveyor) => a.on === b.on && a.approach === b.approach;
 
@@ -272,7 +279,9 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
     // SONS-CACHES: a line is one machine, its first piece sounds for all (the others set silent,
     // shown so in Sons); a piece keeps the sound settings the author gave it.
     // Its motor and what it is plugged to too (docs/172).
-    const sound = { ...(was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {}), ...(was?.fittings ? { fittings: was.fittings } : {}) };
+    // And the name the author gave it: only those written by the line follow it.
+    const named = was && !madeLabel(line, was.label) ? { label: was.label } : {};
+    const sound = { ...named, ...(was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {}), ...(was?.fittings ? { fittings: was.fittings } : {}) };
     if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return { ...piece, ...sound } as Entity;
     const mechanism = { ...piece.mechanism };
     // A piece set apart by hand before the line had one command keeps its own run settings.

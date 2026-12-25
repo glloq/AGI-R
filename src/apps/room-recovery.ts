@@ -136,7 +136,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
         sources.set(room.id, '');
         await lab.edit(room);
         region.closest('dialog')?.close();
-        status.textContent = `Niveau « ${room.title} » repris tel qu’il était ${moment} : « Exporter » la garde dans un fichier.`;
+        status.textContent = `Niveau « ${room.title} » repris tel qu’il était ${moment} : « Exporter » le garde dans un fichier.`;
         void refresh();
       } catch (error) {
         status.textContent = describeError(error);

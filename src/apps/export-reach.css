@@ -5,3 +5,5 @@
 .export-reach li { margin: 4px 0; line-height: 1.4; }
 .export-reach label { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
 .export-reach[data-export-review] { border-color: #8a6a38; background: #2b2216; color: #f6e2c2; }
+.export-done { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #5fbf7f; background: #16302a; }
+.export-done[data-kind="error"] { border-color: #e08a5a; background: #33231c; }

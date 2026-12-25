@@ -2,6 +2,7 @@
  * Equipment of the « Tracés » rail (lots CO-7 and CO-8, docs/67): speakers and cameras already
  * in the engine, listed with how each is tied to the logic of the level (wires or reactions).
  */
+import { lineName } from './conveyor-line';
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
@@ -462,7 +463,7 @@ function wholeBelts(room: EquipmentRoom, found: EquipmentRoom['entities'], items
     const speed = Math.abs(byId.get(first.id)?.mechanism?.speed ?? 0);
     return {
       ...first,
-      label: line ? `Tapis « ${line} »` : first.label,
+      label: line ? lineName({ id: line }) : first.label,
       detail: `${parts.length} tronçon${parts.length > 1 ? 's' : ''}, ${String(speed).replace('.', ',')} m/s`,
       pieces: parts.map(part => part.id),
       ...(line ? { line } : {}),

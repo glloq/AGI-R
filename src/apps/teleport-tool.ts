@@ -19,6 +19,8 @@ type Vec3 = [number, number, number];
 type Door = FloorPlan['doors'][number];
 
 export interface TeleportHost {
+  /** Says a refusal over the view too, where the author is clicking (docs/190). */
+  refused?(text: string): void;
   room(): Room | undefined;
   /** Records the room changed (one step of undo); false when refused (the editor says why). */
   commit(room: Room): boolean;
@@ -77,6 +79,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
   function say(text: string | undefined, kind: 'error' | 'info' = 'error') {
     message = text;
     messageKind = kind;
+    if (text && kind === 'error') host.refused?.(text);
   }
   function commitEntities(change: (entities: Entity[]) => Entity[]) {
     const room = host.room();
