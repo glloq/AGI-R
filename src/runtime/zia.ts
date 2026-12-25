@@ -4,7 +4,7 @@ import { affectionTone, ZIA_ANSWER_NETWORK, ZIA_LIMITS, type ZiaReply } from '..
 import { ziaSays } from '../content/zia-lines';
 import { ZiaMemory, type PlanRooms, type Vec3, type ZiaPost, type ZiaStep } from './zia-memory';
 import { ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
-import { answerTyped, remember } from '../content/zia-answers';
+import { families } from './families';
 import type { TermReader } from '../content/reactions';
 import type { AiCastId } from '../content/ai-cast';
 
@@ -34,6 +34,12 @@ export class Zia extends ZiaMemory {
     super(plan);
     this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
   }
+
+  /** Her states alone, in a level without any reaction to read. */
+  private readonly reader: TermReader = {
+    signal: () => undefined, memory: () => undefined, declared: () => undefined, clip: () => undefined,
+    ziaMood: who => this.moodOf(who ?? 'zia'), ziaAffection: who => this.affectionOf(who ?? 'zia'), ziaHeard: (id, who) => this.heard(id, who),
+  };
 
   /** The speaker that carries her voice to R-01 without network: the nearest of its room, `SPEAKER_REACH` at most. */
   speakerFor(robot: Vec3) {
@@ -139,7 +145,9 @@ export class Zia extends ZiaMemory {
    */
   type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader, to: AiCastId = 'zia') {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
-    if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
+    // docs/192: without the family of the player's words, the level listens to none.
+    const kit = families.loaded('talk');
+    if (!kit || !text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
     // Lot ALL-IA: the player writes to one AI of the cast; her entries, counters and affection answer.
     const other = to === 'zia' ? undefined : to;
     const memory = { heard: (other ? this.state.heardBy?.[other] : this.state.heard) ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
@@ -147,13 +155,13 @@ export class Zia extends ZiaMemory {
       ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: (who?: AiCastId) => this.affectionOf(who ?? 'zia'),
       ziaHeard: (id: string, who?: AiCastId) => this.heard(id, who),
     };
-    const answer = answerTyped(keywords, text, memory, reading, to);
-    const next = remember(memory, answer);
+    const answer = kit.answerTyped(keywords, text, memory, reading ?? this.reader, to, families.loaded(`talk_${to}`)?.talk);
+    const next = kit.remember(memory, answer);
     if (Object.keys(next.heard).length) {
       if (other) this.state.heardBy = { ...this.state.heardBy, [other]: next.heard };
       else this.state.heard = next.heard;
     }
-    if (answer.entry) this.state.lastKeyword = answer.entry.id;
+    if (next.last) this.state.lastKeyword = next.last;
     else delete this.state.lastKeyword;
     const step: ZiaStep = {
       do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}),
@@ -161,7 +169,7 @@ export class Zia extends ZiaMemory {
     };
     this.post(step, time, robot, text);
     // Lot Z-13: no keyword answered (or only « n'importe quoi »): she babbled, the message was for nothing.
-    this.babbled = !answer.entry || answer.entry.match === 'anything';
+    this.babbled = !next.last || answer.entry?.match === 'anything';
     return answer.send ?? '';
   }
 }

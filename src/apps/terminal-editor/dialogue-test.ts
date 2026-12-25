@@ -1,11 +1,13 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces } from '../../content/console-faces';
-import { DIALOGUE_CHANNELS, type Dialogue } from '../../content/dialogues';
+import { DIALOGUE_CHANNELS, speakerOf, type Dialogue } from '../../content/dialogues';
 import { ZIA_DIRECTIONS, ZIA_MOODS, type ZiaReply } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import type { Condition } from '../../content/reactions';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
+import { answerTyped, remember, type KeywordMemory } from '../../content/zia-answers';
+import { voiceOf } from './talk-panel';
 import { button, h } from './dom';
 import { playerPreview } from './player-preview';
 
@@ -90,6 +92,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   };
   const stop = () => { if (timer !== undefined) clearInterval(timer); timer = undefined; };
   let shown = '';
+  let memory: KeywordMemory = { heard: {}, seq: 0 };
   const draw = () => {
     const run = runner.state.runs[0];
     const face = runner.state.faces && Object.entries(runner.state.faces).find(([, item]) => item && time < item.until);
@@ -122,7 +125,14 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
       box.onkeydown = event => {
         if (event.key !== 'Enter' || !box.value.trim()) return;
         line(box.value.trim(), 'player');
-        runner.typed(box.value.trim(), time, host);
+        // docs/192: off the subject, her base answers and the question still waits.
+        if (!runner.typed(box.value.trim(), time, host)) {
+          const who = speakerOf(dialogue, node);
+          const answer = answerTyped(keywords, box.value.trim(), memory, undefined, who, voiceOf(who));
+          memory = remember(memory, answer);
+          host.post({ do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), who, ...(answer.mood ? { mood: answer.mood } : {}) }, 'phone');
+          box.value = '';
+        }
         tick();
       };
       answers.append(box);
@@ -142,6 +152,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     seq = 0;
     time = 0;
     shown = '';
+    memory = { heard: {}, seq: 0 };
     runner = new Dialogues([dialogue], keywords);
     runner.start(dialogue.id);
     tick();

@@ -788,7 +788,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
       if (node.choices.length < DIALOGUE_LIMITS.choices) box.append(button('+ Réponse', () => set({ ...node, choices: [...node.choices, { label: `Réponse ${node.choices.length + 1}` }] }), 'Une réponse de plus', { dlgAddChoice: '' }));
       break;
     }
-    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set)); break; }
+    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set, speaker, next => host.commit(next))); break; }
     case 'wait':
       box.append(
         field('Secondes', input(node.seconds, value => { const seconds = Number(value); if (seconds >= 0.1 && seconds <= DIALOGUE_LIMITS.wait) patch('seconds', seconds); }, 'number', 'Secondes', 'dlg-seconds')),
