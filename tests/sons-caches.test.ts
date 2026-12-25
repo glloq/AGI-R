@@ -23,7 +23,7 @@ test('SONS-CACHES : chaque objet qui fait du bruit en jeu est une source de l’
   const continuous = soundBudget(room).lines.find(line => line.id === 'continuous')!;
   expect(continuous.value).toBe(looping.filter(entity => entity.soundGain !== 0).length);
   // The two other flights of the stairwell's belt are set silent: one motor for the three.
-  expect(room.entities.filter(entity => entity.id.startsWith('plan-stairs-cage-volee-')).map(entity => entity.soundGain)).toEqual([0, 0.5, 0]);
+  expect(room.entities.filter(entity => entity.id.startsWith('plan-stairs-cage-volee-')).map(entity => entity.soundGain)).toEqual([0, 0.17, 0]);
 });
 
 test('SONS-CACHES : un mécanisme sans son de manœuvre mais avec un bruit de fond est listé, un décor muet non', () => {

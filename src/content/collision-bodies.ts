@@ -1,3 +1,4 @@
+import { conveyorLegBodies } from './conveyor-frame';
 import { fittingBodies } from './fitting-place';
 import type { Entity, Room } from './room';
 
@@ -12,10 +13,13 @@ const MAX_SLICES = 16;
  * Boxes the physics uses. A static prop with `colliders` becomes one body per collider (same id,
  * so obstruction ignore lists still work); everything else is its own box. A prop turned by a
  * free `angle` becomes thin axis-aligned slices that follow its turned footprint (the engine
- * only collides axis-aligned boxes). Computed once per room: such props never move.
+ * only collides axis-aligned boxes). A raised conveyor adds the legs under its bed. Computed once per room: such props never move.
  */
 export function collisionBodies(entities: readonly Entity[]): Entity[] {
-  return entities.flatMap(entity => (entity.fittings ? fittingBodies(entity) : [entity])).flatMap(entity => {
+  return entities.flatMap(entity => {
+    const own = entity.fittings ? fittingBodies(entity) : [entity];
+    return entity.mechanism?.type === 'conveyor' ? [...own, ...conveyorLegBodies(entity)] : own;
+  }).flatMap(entity => {
     const { colliders, angle, ...rest } = entity;
     const boxes = colliders
       ? colliders.map(({ min, max }) => ({
