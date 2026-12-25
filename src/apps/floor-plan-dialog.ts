@@ -118,7 +118,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /**
    * Note 20 of greg (2026-12-16, réponse 840; done 2026-12-19 once the room tool had every control):
    * the plan of a level being edited is only looked at here; it is changed in the 3D view (Outils ›
-   * Pièces). The plan stays a full editor to start a level (« Nouvelle scène », or « Nouveau niveau
+   * Pièces). The plan stays a full editor to start a level (« Nouveau niveau », or « Nouveau niveau
    * depuis ce plan »).
    */
   let readOnly = false;
@@ -1400,7 +1400,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
      * (« Modifier dans le plan » from the 3D inspector, PL-12), that element chosen with the Main.
      */
     open(focus?: PlanElement, start?: { plan: FloorPlan; title: string }) {
-      // `start` (« Modifier ce plan… » of « Nouvelle scène », lot CONSTRUIRE-2): a new plan to shape,
+      // `start` (« Modifier ce plan… » of « Nouveau niveau », lot CONSTRUIRE-2): a new plan to shape,
       // whatever room is being edited.
       const current = start ? undefined : actions.current();
       const existing = current?.floorPlan;

@@ -2,6 +2,7 @@ import { outsideRooms, outsideText } from '../content/level-play-checks';
 import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
 import { toolName } from '../content/equipment';
+import { handGesture, handGets, HULL } from '../content/hand-traits';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
@@ -303,7 +304,9 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
   function heightAbove(entity: Entity): number {
     const room = editor.document;
     const [px, py, pz] = entity.position;
-    const ground = room && surfaceHit(room, [px, py, pz], [0, -1, 0], entity.id);
+    // What R-01 stands on: never the button already set just below (FINITION-6).
+    const floors = room && { entities: room.entities.filter(item => item.solid && Math.min(item.size[0], item.size[2]) >= 0.35) };
+    const ground = floors && surfaceHit(floors, [px, py, pz], [0, -1, 0], entity.id);
     return py - (ground?.point[1] ?? 0);
   }
   function centre(choice: string): [number, number] {
@@ -318,14 +321,17 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     // element, it goes up to the first upright face (greg, 2026-12-11: « pas par terre »).
     const display = first?.kind === 'entity' && first.entity.mechanism?.type === 'decal';
     const camera = first?.kind === 'entity' && first.entity.mechanism?.type === 'security-camera';
-    if (mount === 'any' && !camera && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    // A control R-01's hand works goes on a wall, not on the door leaf that fills the middle (FINITION-6).
+    const control = first?.kind === 'entity' && first.entity.mechanism?.type !== 'speaker' && handGesture(first.entity) !== undefined;
+    const onDoor = (px: number, py: number) => hitAt(px, py)?.entity.mechanism?.type === 'door';
+    if (mount === 'any' && !camera && !(control && onDoor(x, middle)) && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
     let foot: [number, number] | undefined;
     // Finer steps: from afar, 24 px of screen can jump over the whole reach of R-01.
-    for (let y = middle; y >= rect.top + 8; y -= foot ? 6 : 24) {
+    for (let y = middle; y >= rect.top + 8; y -= foot ? 3 : 24) {
       const proposal = propose(choice, x, y);
-      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5)) continue;
+      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5) || (control && onDoor(x, y))) continue;
       // LIENS-8: the first wall point met is its foot; a control goes up to R-01's hands (docs/140).
-      if ((mount !== 'wall' && !camera) || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
+      if ((mount !== 'wall' && !camera && !control) || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
       const up = heightAbove(proposal.entity);
       // A camera goes as high as the wall lets it, up to where it watches from.
       if (camera) {
@@ -333,7 +339,16 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
         foot = [x, y];
         continue;
       }
-      if (up >= HAND_HEIGHT && up < HAND_HEIGHT + 0.3) return [x, y];
+      const inHands = (entity: Entity, height: number) => height >= HAND_HEIGHT && handGets('tall', HULL, height - entity.size[1] / 2, height + entity.size[1] / 2);
+      if (inHands(proposal.entity, up)) return [x, y];
+      // The middle of the view already aims above R-01's hands: down the same wall to them (FINITION-6).
+      if (!foot && up >= HAND_HEIGHT) {
+        for (let down = y + 3; down < rect.bottom - 8; down += 3) {
+          const lower = propose(choice, x, down);
+          if (!lower?.valid || lower.kind !== 'entity' || lower.entity.parent !== proposal.entity.parent) break;
+          if (inHands(lower.entity, heightAbove(lower.entity))) return [x, down];
+        }
+      }
       if (foot && up >= HAND_HEIGHT) break;
       foot ??= [x, y];
     }
@@ -401,13 +416,18 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
   function beside(choice: string, first: Proposal, x: number, y: number): Proposal | undefined {
     const from = hitAt(x, y);
     const view = stage.getBoundingClientRect();
-    for (const radius of [40, 80, 120, 160, 220, 280]) {
-      for (let step = 0; step < 8; step++) {
-        const angle = step * Math.PI / 4;
+    // On a wall, first at the same height, however the wall runs across the screen (FINITION-6).
+    const upright = from !== undefined && Math.abs(from.normal[1]) < 0.5;
+    for (const [level, radius] of [...upright ? [40, 80, 120, 160].map(far => [true, far] as const) : [], ...[40, 80, 120, 160, 220, 280].map(far => [false, far] as const)]) {
+      const steps = level ? 32 : 8;
+      for (let step = 0; step < steps; step++) {
+        const angle = step * 2 * Math.PI / steps;
         const [px, py] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
         if (px < view.left || px > view.right || py < view.top || py > view.bottom) continue;
         const hit = hitAt(px, py);
         if (!from || !hit || Math.abs(hit.normal[1] - from.normal[1]) > 0.1 || hit.point[1] > from.point[1] + 0.01) continue;
+        // On a wall, the same one: not the door beside it, nor the wall of the next room.
+        if (upright && (hit.entity.id !== from.entity.id || (level && from.point[1] - hit.point[1] > 0.1))) continue;
         const proposal = propose(choice, px, py);
         if (proposal?.valid && proposal.kind === first.kind && !piledUp(proposal)) return proposal;
       }
@@ -457,7 +477,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
           const [px, py] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
           if (px < view.left || px > view.right || py < view.top || py > view.bottom) continue;
           const proposal = propose(choice, px, py);
-          if (proposal?.valid) return put(proposal);
+          // Pushed away from a taken point, it never ends up on a door leaf, which would carry it off.
+          if (proposal?.valid && hitAt(px, py)?.entity.mechanism?.type !== 'door') return put(proposal);
         }
       }
       return first ? put(first) : false;

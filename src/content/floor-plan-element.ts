@@ -1,4 +1,5 @@
-import { planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
+import { ductName } from './duct-name';
+import { doorRooms, planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
 import type { Entity, FloorPlan } from './room';
 
 /**
@@ -52,6 +53,14 @@ export function planElementLabel(plan: FloorPlan, element: PlanElement): string 
     const room = plan.rooms.find(item => item.id === element.id);
     return `${element.part === 'ceiling' ? 'Plafond' : 'Sol'} · ${room?.label ?? element.id}`;
   }
-  const names = { pillar: 'Pilier', partition: 'Mur intérieur', door: 'Ouverture', duct: 'Conduit', portal: 'Téléportation', lamp: 'Lampe' } as const;
-  return `${names[element.kind]} · ${element.id}`;
+  if (element.kind === 'door') {
+    const door = plan.doors.find(item => item.id === element.id);
+    return `Ouverture · ${door ? doorRooms(plan, door) : element.id}`;
+  }
+  if (element.kind === 'duct') return `Conduit ${ductName(element.id)}`;
+  if (element.kind === 'portal') return 'Téléportation entre conduits';
+  const names = { pillar: 'Pilier', partition: 'Mur intérieur', lamp: 'Lampe' } as const;
+  const item = element.kind === 'pillar' ? plan.pillars.find(one => one.id === element.id) : element.kind === 'lamp' ? plan.lamps.find(one => one.id === element.id) : undefined;
+  const room = item && roomAt(plan, item.x, item.z);
+  return room ? `${names[element.kind]} · ${room.label}` : names[element.kind];
 }

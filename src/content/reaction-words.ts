@@ -73,9 +73,12 @@ export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
   && entity?.mechanism?.type !== 'decal';
 /** A display always in sight never changes: it starts nothing (LIENS-21). A hidden one appears. */
 const alwaysShown = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'always';
+/** An exit ends the level when R-01 takes it: nothing starts from that, only from its lock, if it has one (FINITION-6). */
+const isExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit';
+const openExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit' && !entity.mechanism.locked;
 /** What an author would first start a reaction from: a control, a sensor, a slime, a hidden display. */
 export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime'>) =>
-  entity.slime !== undefined || isInteractive(entity) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
+  entity.slime !== undefined || (isInteractive(entity) && !openExit(entity)) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
 
 /**
  * The yes and no of an object, in the words of what the player sees (LIENS-21, docs/140):
@@ -168,9 +171,9 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
-  if (isInteractive(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
+  if (isInteractive(entity) && !isExit(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
   const kind = objectSignal(entity);
-  if (kind === 'boolean' && !alwaysShown(entity)) {
+  if (kind === 'boolean' && !alwaysShown(entity) && !openExit(entity)) {
     const [on, off, is] = wordsOf(entity);
     choices.push(
       { value: 'turns-on', label: on, make: () => ({ on: 'turns-on', entity: id }) },

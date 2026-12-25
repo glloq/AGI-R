@@ -50,7 +50,7 @@ export interface LabEditingHost {
   /** The manifest of an imported model of the visit, once loaded (its parts and clips). */
   modelManifest?(id: string): ModelManifest | undefined;
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
-  authored(room: { id: string; guide: string }): void;
+  authored(room: { id: string }): void;
   /** A level opened from a file or a draft: the guide of the scene shown before is not its own. */
   opened(id: string): void;
   /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
@@ -490,7 +490,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       }));
       newRoomDialog.close();
       guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : niveau créé dans le Studio.` });
+      lab.authored({ id: room.id });
       await edit(newHands(room));
     } catch (error) {
       host.querySelector('[data-edit-status]')!.textContent = describeError(error);
@@ -505,7 +505,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     create: async made => {
       const room = asNewLevel(made);
       guide.textContent = 'Plan d’étage : cliquez ou glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : niveau construit depuis le plan d’étage.` });
+      lab.authored({ id: room.id });
       await edit(newHands(room));
     },
     // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
@@ -525,7 +525,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-tile="rooms"]')?.click();
     },
   });
-  // « Nouvelle scène » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,
+  // « Nouveau niveau » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,
   // son plan dessiné dessous ; « Créer ce plan » le construit, « Modifier ce plan… » l'ouvre en 2D.
   const styles = host.querySelector<HTMLElement>('[data-new-styles]')!;
   const preview = host.querySelector<HTMLElement>('[data-new-preview]')!;
@@ -554,7 +554,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       const room = asNewLevel(floorPlanRoom(stylePlan, `salle-${style.id}`, style.label));
       newRoomDialog.close();
       guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : niveau créé depuis un style de départ.` });
+      lab.authored({ id: room.id });
       await edit(room);
     } catch (error) {
       summary.textContent = describeError(error);

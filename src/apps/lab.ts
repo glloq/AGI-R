@@ -242,7 +242,7 @@ export function mount(host: HTMLElement) {
   }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
-  let authored: { id: string; guide?: string } | undefined;
+  let authored: { id: string } | undefined;
   function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
     playWarmup.stop();
@@ -280,10 +280,9 @@ export function mount(host: HTMLElement) {
     resources?.refresh();
     if (!editable) {
       trace.textContent = '';
-      // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
-      if (authored?.id === room.id) { if (authored.guide) showToast(authored.guide); }
-      // A scene the author changed is a level of their own: neither its first title nor its guide (LIENS-40).
-      else if (!editing?.editor.edited) {
+      // A level made in the Lab, or a scene the author changed, is their own: neither its first title
+      // nor its guide (LIENS-40), and no word over what the level itself says (FINITION-6).
+      if (authored?.id !== room.id && !editing?.editor.edited) {
         const selected = findLabScene(scene.value);
         if (selected) describe(selected);
       } else toast.hidden = true;
@@ -291,7 +290,7 @@ export function mount(host: HTMLElement) {
   }
   /**
    * The editing tools (editor, inspector, catalogue, scene tree, lighting, floor plan, room
-   * models) load when first needed: « Éditer », « Nouvelle scène », a room file, a draft from the
+   * models) load when first needed: « Éditer », « Nouveau niveau », a room file, a draft from the
    * 2D plan (docs/32 § 9, N2). Their markup is in the page from the start.
    */
   let editing: LabEditing | undefined;

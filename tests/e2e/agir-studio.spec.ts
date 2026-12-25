@@ -1454,7 +1454,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  // The header « Plan » button of the editor opens the plan (also reachable from « Nouvelle scène »).
+  // The header « Plan » button of the editor opens the plan (also reachable from « Nouveau niveau »).
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.

@@ -2,7 +2,7 @@ import type { FloorPlan } from '../content/room';
 
 /**
  * Small drawing of a floor plan seen from above (lot CONSTRUIRE-2): rooms with their names, doors,
- * pillars, stairs and ducts, for « Nouvelle scène ». Upper storeys are drawn dashed. SVG text,
+ * pillars, stairs and ducts, for « Nouveau niveau ». Upper storeys are drawn dashed. SVG text,
  * metres as units, no listener.
  */
 export function planPreviewSvg(plan: FloorPlan): string {

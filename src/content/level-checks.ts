@@ -31,6 +31,8 @@ export type LevelIssue = {
   readonly tab?: 'general' | 'ambience' | 'objectives' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
   /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`); a capability, given to R-01 from the start. */
   readonly fix?: 'palette' | GivenCapability;
+  /** A control out of R-01's hands brought down to them in one click: the height of its middle (m). */
+  readonly lower?: { readonly entity: string; readonly height: number };
 };
 
 /** At most this many « hors palette » warnings; the others are counted in one more. */
@@ -43,14 +45,25 @@ const inside = (entity: Entity, point: readonly number[]) =>
 /**
  * MAINS-6: the controls no form of the level gets to, by their height over what R-01 stands on: a
  * floor, a platform, a step wide enough beside it. A speaker is also heard: it asks for no hand.
+ * A control fixed to a wall is a child of it: only what a moving parent carries is left out.
  */
 export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.robotModes)): LevelIssue[] {
   const scale = room.robotScale ?? 1, ground = room.entities.filter(entity => entity.solid && Math.min(entity.size[0], entity.size[2]) >= 0.35);
   const standing = modes.filter(mode => mode !== 'compact'), forms: readonly RobotModeId[] = standing.length ? standing : ['tall'];
   // Its hands press the buttons; in a straitjacket its head does, raised; folded, nothing does.
   const pressing = room.settings?.trainee ? standing.filter(mode => mode === 'tall') : standing;
+  const byId = new Map(room.entities.map(entity => [entity.id, entity]));
+  const carried = (entity: Entity) => {
+    const seen = new Set<string>();
+    for (let up = entity.parent; up !== undefined && !seen.has(up); up = byId.get(up)?.parent) {
+      seen.add(up);
+      const holder = byId.get(up);
+      if (holder && (holder.mechanism || holder.grippable)) return true;
+    }
+    return false;
+  };
   return room.entities.flatMap(entity => {
-    if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || entity.parent) return [];
+    if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || carried(entity)) return [];
     if (handGesture(entity) === 'press' && !pressing.length) {
       return [{ severity: 'warning' as const, entity: entity.id, text: `« ${entity.label} » : R-01 ${standing.length ? 'en camisole appuie avec la tête, levée' : 'replié n’appuie sur aucun bouton'} : permettez le tank debout.` }];
     }
@@ -60,7 +73,9 @@ export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.
     const gets = (mode: RobotModeId) => floors.some(top => handGets(mode, HULL * scale, low - top, low + h - top, scale));
     if (!floors.length || forms.some(gets)) return [];
     const other = robotModeIds.find(mode => mode !== 'compact' && gets(mode));
-    return [{ severity: 'warning' as const, entity: entity.id, text: other === 'humanoid'
+    const limit = other === 'humanoid' ? 0.5 : other ? undefined : 1;
+    const height = limit === undefined ? undefined : Math.max(...floors) + limit * scale;
+    return [{ severity: 'warning' as const, entity: entity.id, ...(height === undefined ? {} : { lower: { entity: entity.id, height } }), text: other === 'humanoid'
       ? `« ${entity.label} » est trop haut pour les formes permises : baissez-le (0,50 m du sol au plus) ou permettez l’humanoïde.`
       : `« ${entity.label} » est trop haut pour les mains de R-01 : ${other ? 'permettez le tank debout' : 'baissez-le (1 m du sol au plus)'}.` }];
   });

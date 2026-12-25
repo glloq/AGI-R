@@ -284,7 +284,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .studio-top [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* Header, left to right (docs/41 § 4.1): brand, the file box (scene name with Annuler / Rétablir
-   in edit mode, Charger, Exporter, Nouvelle scène as icons, then Éditer / Tester), the ateliers
+   in edit mode, Charger, Exporter, Nouveau niveau as icons, then Éditer / Tester), the ateliers
    (words), then the tools of the open atelier, Aide and Réglages (icons). */
 .studio-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .studio-brand { margin: 0; font-weight: 800; letter-spacing: .04em; color: var(--accent); white-space: nowrap; }
@@ -322,8 +322,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-center { position: relative; }
 /* Fold buttons on the edges of the view: panel-columns.css (one component for every atelier). */
 .studio-modal[data-new-room] .studio-dimensions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-/* « Nouvelle scène » compacte (CONSTRUIRE-2) : styles en boutons, aperçu du plan dessous. */
+/* « Nouveau niveau » compacte (CONSTRUIRE-2) : styles en boutons, aperçu du plan dessous. */
 .new-scene { width: min(520px, 94vw); }
+.new-scene [data-new-create] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .new-styles { display: flex; flex-wrap: wrap; gap: 6px; }
 .new-styles button[aria-pressed="true"] { outline: 2px solid var(--accent, #6fd3ff); outline-offset: 1px; }
 .new-preview { margin: 10px 0 4px; background: #12171b; border-radius: 6px; padding: 6px; }
@@ -1186,7 +1187,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .icon-button { display: inline-grid !important; place-items: center; width: 34px; height: 32px; padding: 0 !important; }
 /* In edit mode the tools sit top right: the optional metrics move top left. */
 .studio-shell[data-mode="edit"] [data-hud] { right: auto; left: 14px; }
-/* « Nouvelle scène » : the room models as a grid of four small pictures. */
+/* « Nouveau niveau » : the room models as a grid of four small pictures. */
 .studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

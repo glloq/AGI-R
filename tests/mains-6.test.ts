@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
 import { handGesture, handGets, HAND_ZONE, USE_TICKS } from '../src/content/hand-traits';
 import { handIssues, levelIssues } from '../src/content/level-checks';
+import { withLowered } from '../src/content/level-review';
 import { ports, type Room } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
@@ -74,6 +75,14 @@ test('Lab : une commande trop haute pour les formes permises est signalée', () 
   expect(said(0.9, ['tall'])[0]).toMatch(/permettez l’humanoïde/);
   expect(said(0.9, ['tall', 'humanoid'])).toEqual([]);
   expect(said(1.6, ['tall', 'humanoid'])[0]).toMatch(/baissez-le/);
+});
+
+// FINITION-6: a button placed on a wall is its child; the check said nothing of it.
+test('Lab : une commande trop haute posée sur un mur est signalée, et se baisse d’un clic', () => {
+  const base = room([{ ...button(0.65), parent: 'mur' }, { id: 'mur', label: 'Mur', solid: true, structure: 'wall', position: [0, 1.3, -0.12], size: [2, 2.6, 0.15], color: '#888888' }], ['tall']);
+  const [issue] = handIssues(base);
+  expect(issue).toMatchObject({ entity: 'bouton', lower: { height: 0.5 } });
+  expect(handIssues(withLowered(base, issue!.lower!))).toEqual([]);
 });
 
 test('aucune commande des salles livrées n’est trop haute pour les formes de sa salle', { timeout: 30_000 }, async () => {

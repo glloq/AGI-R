@@ -24,7 +24,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     // Editing: « Tester » sits with the file buttons; these are icons that keep their names.
     await page.locator(hooks.editer).click();
     await expect(page.locator(hooks.tester)).toBeVisible();
-    for (const name of ['Charger', 'Exporter', 'Nouvelle scène']) {
+    for (const name of ['Charger', 'Exporter', 'Nouveau niveau']) {
       const control = file.getByRole('button', { name, exact: true });
       await expect(control).toBeVisible();
       await expect(control).toHaveText('');
