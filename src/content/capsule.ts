@@ -190,8 +190,13 @@ export function capsuleTransfer(capacity: number, charge: number, reserve: numbe
 /** Full recharges a reserve still holds for a battery of `capacity`. */
 export const capsuleRecharges = (reserve: number, capacity: number) => (capacity > 0 ? Math.floor(reserve / capacity + 1e-9) : 0);
 
-/** The battery R-01 gets when a capsule is placed in a level that had none (the Level settings' defaults). */
-export const CAPSULE_BATTERY: NonNullable<Room['battery']> = { capacity: 90, perMetre: 1, perRadian: 0.2, lampPerSecond: 0.01, perAction: 2, idlePerSecond: 0.02 };
+/**
+ * R-01's usual battery: the maps of the repository, a capsule placed in a level that had none, the
+ * defaults of the robot settings. Sized for a play that rolls more than half the time, a quarter of it
+ * in boost (greg, 2026-12-25): at least 15 min as a humanoid with its hands out and its lamp lit,
+ * two to three times that as the tall tank (`tests/robot-autonomy.test.ts`).
+ */
+export const CAPSULE_BATTERY: NonNullable<Room['battery']> = { capacity: 1200, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 };
 
 const hasCapsule = (room: Pick<Room, 'entities'>) => room.entities.some(entity => entity.mechanism?.type === 'capsule');
 
