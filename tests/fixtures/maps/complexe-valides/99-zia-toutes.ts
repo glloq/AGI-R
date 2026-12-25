@@ -1,7 +1,7 @@
 // Complexe, lot ALL-IA (docs/126 § 6, greg 2026-12-20): the four other AIs answer the phone too,
 // each with her base personality in her own voice (Lab: ZIA tab, choose a face, « Quand le joueur
-// écrit »). A minute into the level, Roux, after Bleu (parties/94-bleu), tells the player she can be written to; on the
-// phone (C), the names above the input choose who to write to. Rouge also takes a code: « rapport »;
+// écrit »). A minute into the level, Roux, after Bleu (parties/94-bleu), tells the player she can be written to;
+// on the phone (C), each AI has her own conversation. Rouge also takes a code: « rapport »;
 // her answer reads her own affection (« Affection de Rouge »), raised by a « merci », lowered by an
 // insult. Gris keeps her own words for what nothing fits.
 import { commonKeywordsOf } from '../../../../src/content/cast-keywords';

@@ -190,7 +190,7 @@ const NO_MACHINES = {
 } as unknown as Elevators & Conveyors & Cameras & Printers;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
-  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => undefined, step: () => false, snapshot: () => undefined, restore: () => undefined,
+  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
 } as unknown as Dialogues;
 /** A level where R-01 has neither camera nor projector, nor any photo (family « photo », lot OPTIM-5). */
 const NO_PROJECTOR = {
@@ -1765,6 +1765,7 @@ export class World {
       return this.zia.state.seq > before ? this.zia.state.seq : 0;
     },
     answered: seq => this.voice?.answered(seq),
+    replied: (who, seq, text) => this.voice?.replied(who, seq, text),
     mood: (who, mood, affection) => this.zia.setMood(who, mood, affection),
     send: message => {
       this.reactions?.post(message);
@@ -1791,10 +1792,10 @@ export class World {
 
   /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
   private typeZia(text: string, to: AiCastId = 'zia') {
-    // Lot DG-1: a dialogue waiting on a typed question takes the words first.
+    // Lot DG-1: a dialogue waiting on a typed question takes the words first; lot TEL-1: only the words written to the AI who asks.
     if (this.zia.network(this.player) >= ZIA_ANSWER_NETWORK && this.dialogues.active) {
       const clean = text.trim();
-      if (clean && this.dialogues.typed(clean, this.time, this.dialogueHost)) {
+      if (clean && this.dialogues.typed(clean, this.time, this.dialogueHost, to)) {
         this.stats.add('zia-answers');
         return this.changed(true);
       }
