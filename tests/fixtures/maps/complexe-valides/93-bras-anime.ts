@@ -3,9 +3,9 @@
 // the arm's name in Animer's timeline: the place to try the joint sliders of the inspector (select
 // the arm, move a slider, release: a key at the play head). Nothing hidden: the clip starts with the
 // level (« Démarre avec le niveau »), as Animer shows.
-import { robotArmEntity } from '../../../robot-arm-prefabs';
-import type { AnimationClip } from '../../../animation/schema';
-import type { ComplexePart } from '../commun';
+import { robotArmEntity } from '../../../../src/content/robot-arm-prefabs';
+import type { AnimationClip } from '../../../../src/content/animation/schema';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const WAVING_ARM = 'bras-anime';
 export const WAVING_CLIP = 'bras-salue';

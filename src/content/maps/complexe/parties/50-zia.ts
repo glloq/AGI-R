@@ -45,7 +45,7 @@ export default {
     { id: 'zia-accueil', label: 'ZIA : l’accueil capte moyennement', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }],
       do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Je te parle par les haut-parleurs. Mes questions, elles, arrivent au téléphone : regarde les barres en haut à droite.', mood: 'curious' },
         { do: 'wait', seconds: 6 }, { do: 'zia', say: 'direction', direction: 'up' }] },
-    { id: 'zia-rouge', label: 'ZIA : photo de la salle rouge', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }],
+    { id: 'zia-rouge', label: 'ZIA : photo de la salle rouge', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'rouge-presence' }],
       do: [{ do: 'zia', say: 'bravo', mood: 'proud' }, { do: 'wait', seconds: 3 },
         { do: 'zia', text: 'Ici le réseau est faible : tu ne peux pas répondre. Retourne à l’accueil. Tu veux une photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }] },
     { id: 'zia-photo', label: 'ZIA : photo envoyée', group: 'ZIA', when: [{ on: 'message', message: 'zia-photo' }],

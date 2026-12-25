@@ -36,7 +36,7 @@ export default {
   reactions: [
     { id: 'bleu-bonjour', label: 'Bleu se présente', group: 'IA', once: true, when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 22 }, { do: 'zia', who: 'bleu', text: 'Ici Bleu, à la maintenance. ZIA parle dans les haut-parleurs, moi j’écris.', mood: 'happy' },
-        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), choisis « Bleu » au-dessus du clavier.', mood: 'happy' }] },
+        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), puis ma conversation, « Bleu ».', mood: 'happy' }] },
     { id: 'bleu-service', label: 'Bleu demande un coup de main', group: 'IA', once: true, when: [{ on: 'message', message: 'zia-oui' }],
       do: [{ do: 'wait', seconds: 6 }, { do: 'dialogue', dialogue: 'bleu-service' }] },
   ],

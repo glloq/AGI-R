@@ -1,8 +1,8 @@
 // Complexe, lot RIG-18 (greg 2026-12-24): three human steps (17 cm) up to a low landing, against the
 // south wall of the hall, straight on from the capsule's corner (docs/178). In humanoid (3), R-01 walks up them, one foot after the other; the
 // tanks stay at their foot. Backwards, it walks down the same way.
-import type { Entity } from '../../../room';
-import type { ComplexePart } from '../commun';
+import type { Entity } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const HUMAN_STAIRS = 'escalier-humain';
 const RISER = 0.17, TREAD = 0.284, STEPS = 3;

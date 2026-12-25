@@ -60,17 +60,17 @@ test('Orchestrer · une porte de la feuille mène à l’autre bout du message (
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
-  // Salle rouge : la plaque prévient Bleu par un message, attendu hors de la pièce (énigme « Portes »).
+  // Salle rouge : R-01 qui entre prévient Bleu par un message, attendu hors de la pièce (énigme « Portes »).
   await page.locator('[data-summary-piece="rouge"]').click();
   const sheet = page.locator('[data-sheet-canvas]');
-  const door = sheet.locator('[data-sheet-node="reaction:feuille-plaque-message/do"] [data-sheet-door="reaction:feuille-bleu-repond"]');
-  await expect(door).toContainText('plaque-chargee');
+  const door = sheet.locator('[data-sheet-node="reaction:feuille-rouge-message/do"] [data-sheet-door="reaction:feuille-bleu-repond"]');
+  await expect(door).toContainText('rouge-visitee');
   await door.click();
   await expect(page.locator('[data-sheet-tab="topic:Portes"]')).toHaveAttribute('aria-selected', 'true');
   await expect(sheet.locator('[data-sheet-node="reaction:feuille-bleu-repond/when/0"]')).toHaveAttribute('data-chosen', '');
   // Dans l'énigme « Portes », les deux chaînes sont sur la feuille : un fil de message, plus de porte.
   await expect(sheet.locator('.sheet-wires path[data-kind="message"]')).toHaveCount(1);
-  await expect(sheet.locator('[data-sheet-door="reaction:feuille-plaque-message"]')).toHaveCount(0);
+  await expect(sheet.locator('[data-sheet-door="reaction:feuille-rouge-message"]')).toHaveCount(0);
 });
 
 test('Orchestrer · la palette d’une feuille ajoute un compteur, marqué Σ, à la feuille (ORCH-G5)', async ({ page }) => {
