@@ -199,7 +199,7 @@ const mechanisms = z.discriminatedUnion('type', [
       live: z.optional(z.literal(true)),
     })),
     /**
-     * TABLES-1 (docs/tables-d-enigme.md): a puzzle table of the same family. E opens its board: pieces
+     * TABLES-1 (docs/194): a puzzle table of the same family. E opens its board: pieces
      * of a drawer to lay until the board gives the result asked; done, it gives the terminal's answer.
      * `kind`: which table; `level` 0 (Découverte) to 5 (Maître); `seed` draws it (always solvable).
      */

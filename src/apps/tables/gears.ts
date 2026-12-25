@@ -11,7 +11,7 @@ const shaftX = (puzzle: GearsPuzzle, shaft: number) => {
 };
 /** The train as it is built, and under it the places of each shaft: in front, behind. */
 const TRAIN = BOARD.y + 150;
-const placeY = (puzzle: GearsPuzzle, layer: number) => BOARD.y + (puzzle.layers > 1 ? 302 + layer * 44 : 322);
+const placeY = (puzzle: GearsPuzzle, layer: number) => BOARD.y + (puzzle.layers > 1 ? 307 + layer * 42 : 322);
 const BRASS = ['#d9a441', '#93a4b0'];
 
 /** A gear of the kit's generator, turned by `phase`. */

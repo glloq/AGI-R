@@ -6,7 +6,7 @@ import { face, fixtureRoom, goTo, openTestRoom, openTool, untilPlayable } from '
 import { TABLE_RULES as RULES } from '../tables-kit';
 import { hooks } from './ui';
 
-// Lot TABLES-1 (docs/tables-d-enigme.md): the eleven puzzle tables, played with the mouse in the
+// Lot TABLES-1 (docs/194): the eleven puzzle tables, played with the mouse in the
 // Lab and in a level. The places come from the board itself (`data-table-slots`, `data-table-kinds`).
 
 /** A point of the board on the page: the canvas is drawn « contain » in its box. */

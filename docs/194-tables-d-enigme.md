@@ -1,8 +1,8 @@
-# Les tables d'énigme (lot TABLES-1)
+# 194 · Les tables d’énigme (TABLES-1)
 
 Date : 2026-12-25. Demande de greg : « beaucoup plus de jeux dans le même style que la table avec les portes logiques », puis « concevoir tous les mini-jeux listés sur une branche », en réutilisant ce qui existe dans le moteur (dont le générateur d'engrenages) et en gardant le peu de ressources comme premier objectif.
 
-Numéro de document, ADR et préfixe de lot : à recevoir du coordinateur (docs/80). « TABLES-1 » est un nom de travail.
+Décision structurante : ADR 0266. Intégration à main : COMPLEXE les montre toutes les onze (§ 9).
 
 ## 1. La recette, reprise de la table à composants (docs/164)
 
@@ -103,7 +103,7 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 - Pas de résultat écrit par l'auteur (l'équivalent de CIRCUIT-2) : tirage seulement.
 - Programmation : avancer, tourner, foncer, répéter. Pas de « saisir ».
 - Table lumineuse : l'ordre des plaques ne compte pas (la lumière passe ou ne passe pas), seuls le choix et le sens comptent.
-- Table 3D : pièces en blocs plats de la couleur de la pièce, pas de vraie roue dentée ni de rayon. Partie reprise d'une sauvegarde : la table 3D est vide jusqu'à la prochaine ouverture, comme la table à composants.
+- Table 3D : pièces en blocs plats de la couleur de la pièce, pas de vraie roue dentée ni de rayon. Partie reprise d'une sauvegarde : la table 3D ne montre que son tiroir jusqu'à la prochaine ouverture, comme la table à composants.
 - Aux niveaux bas, peu de tirages différents (3 à 25 selon la table en Découverte) : les plaques sont petites.
 - Quand aucun tirage ne passe les contrôles, la table joue un classique du niveau (relais : moins de 1 % des graines essayées) ou un tirage du niveau d'en dessous (optique Maître : 7 % des graines essayées).
 - Vérifié dans Chromium, à la souris et au clavier. Pas sur un vrai téléphone, pas sur le vieux PC.
@@ -114,3 +114,12 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 2. Résultat écrit par l'auteur, table par table, avec un solveur comme `logic-solver.ts`.
 3. Pièces à ramasser dans le niveau pour remplir le tiroir (comme CIRCUIT-4).
 4. Une vraie roue du générateur sur la table 3D des engrenages, si le budget de triangles le permet.
+
+## 9. Où les essayer
+
+Dans Complexe, toutes en « Facile », graine 4127 (`parties/62-tables-enigme.ts`) :
+
+- **salle rouge**, en tournant depuis la porte : optique, boîte à miroirs, couleurs (mur nord) ; lumineuse, électrique (mur est) ; engrenages, Grafcet, programmation (mur sud) ;
+- **accueil**, mur sud, derrière les chaises : ombres, relais, neuronale.
+
+Une table validée par greg part dans `tests/fixtures/maps/complexe-valides/` comme le reste (docs/178). Ce niveau de test ne garde pas les tables de Complexe : elles y occuperaient la place de la caisse et de la table à composants, validées.

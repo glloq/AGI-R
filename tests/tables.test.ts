@@ -16,7 +16,7 @@ import { relay, plainRelay, run as runLadder } from '../src/content/tables/relay
 import { shadows, fewest, heightsOf } from '../src/content/tables/shadows';
 import { SPECTRA, channels } from '../src/runtime/optics/spectrum';
 
-// Lot TABLES-1 (docs/tables-d-enigme.md): the pure rules of the eleven puzzle tables.
+// Lot TABLES-1 (docs/194): the pure rules of the eleven puzzle tables.
 const RULES: Record<string, TableRules<Puzzle>> = TABLE_RULES;
 const SEEDS = [1, 2, 3, 7, 42, 1234, 99999, 424242];
 

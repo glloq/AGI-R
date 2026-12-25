@@ -22,6 +22,7 @@ export default {
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
     // What is still to judge on the ground floor (docs/178), nearest first.
     add(board('panneau-accueil', 'À essayer', [
+      'Salle rouge et mur sud : 11 tables [E].',
       'Mur ouest : levier, manivelle [E].',
       'Pédale à l’ouest : le « Programme ».',
       'Boîtes et cônes : [R], puis [G].',

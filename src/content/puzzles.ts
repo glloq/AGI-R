@@ -98,7 +98,7 @@ export const logicTablePrefab: MiniGamePrefab = {
 };
 
 /**
- * TABLES-1 (docs/tables-d-enigme.md): the other puzzle tables, on the same bench as the components
+ * TABLES-1 (docs/194): the other puzzle tables, on the same bench as the components
  * table. One card, as for a cabinet (greg, MJ-12): the table is chosen in the inspector. Solved, it
  * gives its signal to whatever is linked to it.
  */

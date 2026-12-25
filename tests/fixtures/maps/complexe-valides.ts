@@ -38,6 +38,9 @@ import wear from './complexe-valides/76-usure';
 import film from './complexe-valides/99-camera-mobile';
 import store from './complexe-valides/99-reserve';
 
-export const complexeValidesRoom = (): Room => complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+/** Without the puzzle tables still to judge: they stand in the red room where the crate, the arm and the components table were. */
+const withoutPuzzleTables = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !entity.id.startsWith('table-puzzle-')) });
+
+export const complexeValidesRoom = (): Room => withoutPuzzleTables(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
-  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]);
+  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));

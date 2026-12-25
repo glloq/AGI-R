@@ -1,5 +1,5 @@
 /*
- * Lot TABLES-1 (docs/tables-d-enigme.md; greg 2026-12-25): the puzzle tables, the family of the
+ * Lot TABLES-1 (docs/194; greg 2026-12-25): the puzzle tables, the family of the
  * components table (docs/164). A drawer of pieces, a board, a result asked and the one obtained.
  * Only what the schema of the rooms and the 3D table read is here: nothing heavy, no rule.
  */

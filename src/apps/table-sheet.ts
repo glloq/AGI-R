@@ -1,5 +1,5 @@
 /*
- * The Lab's sheet of a puzzle table (lot TABLES-1, docs/tables-d-enigme.md): which table, its
+ * The Lab's sheet of a puzzle table (lot TABLES-1, docs/194): which table, its
  * difficulty and draw, the table as the player finds it (or with a solution), and a trial in its own
  * window. As the sheet of the components table (docs/164): everything updates in place.
  */

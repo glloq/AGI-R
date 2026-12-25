@@ -22,7 +22,8 @@ describe('Tables d’énigme : le montage du joueur sur la table 3D (TABLES-1)',
   it('dans le budget du kit, même la table la plus chargée', () => {
     for (const kind of TABLE_KINDS) {
       const rest = triangles(kind);
-      expect(triangles(kind, { laid: [], tray: [] })).toBe(rest);
+      // Never opened, its tray already shows a few pieces.
+      expect(triangles(kind, { laid: [], tray: [] }), kind).toBeLessThan(rest);
       expect(triangles(kind, full)).toBeGreaterThan(rest);
       expect(triangles(kind, full), kind).toBeLessThanOrEqual(KIT_TRIANGLE_BUDGET);
     }

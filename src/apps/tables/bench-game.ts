@@ -1,5 +1,5 @@
 /*
- * Lot TABLES-1 (docs/tables-d-enigme.md): what the puzzle tables share in the common 2D window, as
+ * Lot TABLES-1 (docs/194): what the puzzle tables share in the common 2D window, as
  * the components table before them (docs/164). A board, the panel « Résultat à obtenir » (asked and
  * obtained, line by line) and the drawer. Pieces go two ways: drag, or click what is taken then
  * where it goes (arrows and Enter do the same); laid again on its own place, a piece turns.
