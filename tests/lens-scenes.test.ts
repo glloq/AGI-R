@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest';
 import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from './fixtures/scenes/lens-scenes';
 import { World } from '../src/runtime/world';
+import { act, use } from './hands-kit';
 
 /** Switch on the laser, then step the lever: the door opens on `solution`, not before. */
 function solve(room: unknown, solution: number) {
   const world = new World(room);
-  world.apply({ type: 'set-step', entity: 'laser-switch', index: 0 });
+  act(world, { type: 'set-step', entity: 'laser-switch', index: 0 });
   world.player.splice(0, 3, 0.35, 0, 1.05);
-  expect(world.interact('laser-switch')).toBe(true);
+  expect(use(world, 'laser-switch')).toBe(true);
   world.player.splice(0, 3, 0.6, 0, 0.9);
   for (let index = 0; index < solution; index++) {
     expect(world.active('door'), `cran ${index}`).toBe(false);
-    expect(world.apply({ type: 'set-step', entity: 'lever', index: index + 1 }) || index + 1 === solution).toBe(true);
+    expect(act(world, { type: 'set-step', entity: 'lever', index: index + 1 }) || index + 1 === solution).toBe(true);
   }
   world.step(0, 0, 1 / 30);
   return world;
@@ -27,7 +28,7 @@ it('lentille divergente : le rayon décentré part vers le détecteur latéral',
   const room = lensDivergentRoom();
   const before = new World(room);
   before.player.splice(0, 3, 0.4, 0, 1.15);
-  before.interact('laser-switch');
+  use(before, 'laser-switch');
   expect(before.active('straight')).toBe(true);
   expect(solve(room, 1).active('receiver')).toBe(true);
 });
@@ -35,12 +36,12 @@ it('lentille divergente : le rayon décentré part vers le détecteur latéral',
 it('miroir concave : le foyer à R/2 allume le détecteur exigeant, au bon cran seulement', () => {
   const world = new World(mirrorConcaveRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
-  world.interact('laser-switch');
+  use(world, 'laser-switch');
   world.player.splice(0, 3, 0.6, 0, 0.9);
   expect(world.active('receiver')).toBe(false);
-  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(world, { type: 'set-step', entity: 'lever', index: 1 });
   expect(world.active('receiver')).toBe(true);
-  world.apply({ type: 'set-step', entity: 'lever', index: 2 });
+  act(world, { type: 'set-step', entity: 'lever', index: 2 });
   expect(world.active('receiver')).toBe(false);
 });
 
@@ -49,9 +50,9 @@ it('miroir convexe : seul le miroir bombé envoie le rayon jusqu’au détecteur
   const solved = (curvature: number) => [0, 1, 2].some(index => {
     const world = new World({ ...room, entities: room.entities.map(entity => entity.id === 'mirror' ? { ...entity, mechanism: { ...entity.mechanism, curvature } } : entity) });
     world.player.splice(0, 3, 0.35, 0, 1.05);
-    world.interact('laser-switch');
+    use(world, 'laser-switch');
     world.player.splice(0, 3, 0.6, 0, 0.9);
-    world.apply({ type: 'set-step', entity: 'lever', index });
+    act(world, { type: 'set-step', entity: 'lever', index });
     return world.active('receiver');
   });
   expect(solved(-0.6)).toBe(true);
@@ -61,10 +62,10 @@ it('miroir convexe : seul le miroir bombé envoie le rayon jusqu’au détecteur
 it('deux lentilles : la seconde rend le faisceau parallèle et le détecteur lointain s’allume', () => {
   const world = new World(lensCombinationRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
-  world.interact('laser-switch');
+  use(world, 'laser-switch');
   world.player.splice(0, 3, 0.6, 0, 0.9);
   expect(world.active('receiver')).toBe(false);
-  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(world, { type: 'set-step', entity: 'lever', index: 1 });
   expect(world.active('receiver')).toBe(true);
 });
 
@@ -76,7 +77,7 @@ it.each([1.5, 0.96])('lentille cylindrique : la photo étirée allume les deux c
   world.step(0, 0, 1 / 30);
   expect(world.active('left') || world.active('right')).toBe(false);
   world.player.splice(0, 3, 0.4, 0, 0.8);
-  expect(world.apply({ type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
   world.player.splice(0, 3, 0, 0, 1.0);
   world.step(0, 0, 1 / 30);
   expect(world.projections.map(item => item.via.join('>'))).toEqual(['', 'lens']);
@@ -97,11 +98,11 @@ it('séparateur : à 45°, les deux détecteurs reçoivent chacun une moitié du
   const { beamSplitterRoom } = await import('./fixtures/scenes/lens-scenes');
   const world = new World(beamSplitterRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
-  world.interact('laser-switch');
+  use(world, 'laser-switch');
   world.player.splice(0, 3, 0.6, 0, 1.0);
   expect(world.active('receiver-a')).toBe(true);
   expect(world.active('receiver-b')).toBe(false);
-  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(world, { type: 'set-step', entity: 'lever', index: 1 });
   expect(world.active('receiver-a')).toBe(true);
   expect(world.active('receiver-b')).toBe(true);
   expect(world.active('door')).toBe(true);
@@ -115,10 +116,10 @@ it('prisme : les couleurs se séparent, rouge et bleu atteignent leurs détecteu
   const { opticalPrismRoom } = await import('./fixtures/scenes/lens-scenes');
   const world = new World(opticalPrismRoom());
   world.player.splice(0, 3, 0.35, 0, 1.05);
-  world.interact('laser-switch');
+  use(world, 'laser-switch');
   world.player.splice(0, 3, 0.6, 0, 1.0);
   expect(world.active('door')).toBe(false);
-  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(world, { type: 'set-step', entity: 'lever', index: 1 });
   expect(world.active('red')).toBe(true);
   expect(world.active('blue')).toBe(true);
   expect(world.active('door')).toBe(true);
@@ -148,15 +149,15 @@ it('banc optique : chariot au bon cran, cardan tourné et incliné, le détecteu
   const world = new World(opticalBenchRoom());
   const reach = (x: number, z: number) => world.player.splice(0, 3, x, 0, z);
   reach(-0.65, 1.1);
-  expect(world.interact('laser-switch')).toBe(true);
+  expect(use(world, 'laser-switch')).toBe(true);
   reach(0.5, 1.15);
-  expect(world.apply({ type: 'set-step', entity: 'yaw', index: 1 })).toBe(true);
-  expect(world.apply({ type: 'set-step', entity: 'tilt', index: 1 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'yaw', index: 1 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'tilt', index: 1 })).toBe(true);
   // The lens moves with its carriage: 0,2 m per crank detent.
   reach(-0.25, 1.15);
   const focused: boolean[] = [];
   for (let index = 0; index < 4; index++) {
-    expect(world.apply({ type: 'set-step', entity: 'crank', index }) || index === 0).toBe(true);
+    expect(act(world, { type: 'set-step', entity: 'crank', index }) || index === 0).toBe(true);
     const lens = world.room.entities.find(entity => entity.id === 'lens')!;
     expect(world.position(lens)[0]).toBeCloseTo(-0.5 + 0.2 * index, 4);
     focused.push(world.active('receiver'));
@@ -166,7 +167,7 @@ it('banc optique : chariot au bon cran, cardan tourné et incliné, le détecteu
   expect(world.active('door')).toBe(true);
   // Without the tilt, the beam stays on the table.
   reach(0.5, 1.15);
-  expect(world.apply({ type: 'set-step', entity: 'tilt', index: 0 })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: 'tilt', index: 0 })).toBe(true);
   expect(world.active('receiver')).toBe(false);
 });
 

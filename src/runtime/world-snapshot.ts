@@ -81,6 +81,10 @@ export const worldSnapshotSchema = z.strictObject({
     by: z.optional(z.enum(['L', 'R', 'both'])),
     /** The thing taken before `held`, in the other hand (lot MAINS-2); absent with one thing or none. */
     first: z.optional(z.strictObject({ held: id, pickupHeading: finite, by: z.enum(['L', 'R', 'both']) })),
+    /** The block dragged along (lot MAINS-5); absent: none. */
+    drag: z.optional(z.strictObject({ held: id, by: z.enum(['L', 'R', 'both']) })),
+    /** The things thrown, still in the air (lot MAINS-8); absent: none. */
+    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(2))),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
@@ -90,6 +94,10 @@ export const worldSnapshotSchema = z.strictObject({
   /** Turns of the pushed blocks that pivoted (ADR 0151), radians; absent: none did. */
   blockYaw: z.optional(z.record(id, finite)),
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
+  /** What the shocks of the statistics are told by (MAINS-6): the share of its way the last tick covered, the share it lost, the way since the last shock. */
+  travel: z.optional(z.tuple([finite, finite, finite])),
+  /** The crank R-01 keeps turning (MAINS-7). */
+  winding: z.optional(z.strictObject({ entity: id, back: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(5)) })),
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
   fall: z._default(finite, 0),
@@ -220,7 +228,7 @@ export const worldSnapshotSchema = z.strictObject({
     affections: z.optional(z.partialRecord(z.enum(otherCast), z.int().check(z.gte(0), z.lte(100)))),
     heardBy: z.optional(z.partialRecord(z.enum(otherCast), heardSchema)),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
-    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
+    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))), replied: z.optional(z.string().check(z.maxLength(ZIA_LIMITS.replied))) })).check(z.maxLength(ZIA_LIMITS.history * aiCastIds.length)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
   })),
   /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
@@ -253,6 +261,8 @@ export type WorldAction =
   | { readonly type: 'interact'; readonly entity: string }
   /** Focus panel: go to step `index` of a crank or lever detent (validated by World). */
   | { readonly type: 'set-step'; readonly entity: string; readonly index: number }
+  /** MAINS-7: E held on a crank of several turns keeps it turning, a step every 5 ticks (`back`: the other way), until let go (`on` false). */
+  | { readonly type: 'operate'; readonly entity: string; readonly on: boolean; readonly back?: boolean }
   /** Floor panel of the lift the robot rides (lot ESC-3): go to stop `stop`, counted from the bottom. */
   | { readonly type: 'call-lift'; readonly entity: string; readonly stop: number }
   /** Keypad panel (v18): the number typed and confirmed (an integer of at most `digits` digits). */
@@ -264,6 +274,8 @@ export type WorldAction =
   /** G: takes the thing in front with a free hand, else puts the last one down; `entity`: that thing, taken or put down (MAINS-2). */
   | { readonly type: 'grip'; readonly entity?: string }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
+  /** G held then let go (MAINS-8): throws that thing held where the head looks, `power` from 0 to 1. */
+  | { readonly type: 'throw'; readonly entity: string; readonly power: number }
   /**
    * Older replays only: a projected photo reaching a reader. World now finds the reader itself
    * from the projector state (lot O0); the action is still accepted.

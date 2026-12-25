@@ -314,7 +314,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || (value !== 'scores' && value !== 'kit') || value === mode) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || value !== 'kit' || value === mode) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {

@@ -11,6 +11,7 @@ import { copyEntities } from '../src/content/room-edit';
 import { gameLevel } from '../src/content/game-export';
 import type { Entity, Room } from '../src/content/room';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const LINE: ConveyorLine = { id: 'l', points: [[-3, 0.4, 0], [0, 0.4, 0], [0, 0.4, 3], [-3, 0.4, 3]], speed: 0.6 };
 // R-01 starts away from the line, next to the switch.
@@ -44,7 +45,7 @@ describe('un seul ordre pour tout un tapis (TAPIS-4)', () => {
     const world = new World(room);
     run(world, 1);
     expect(speeds(world)).toEqual([0, 0, 0]);
-    world.interact('levier');
+    use(world, 'levier');
     run(world, 1);
     // The third one runs back towards −x.
     expect(speeds(world)).toEqual([0.6, 0.6, -0.6]);

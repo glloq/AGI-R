@@ -22,6 +22,16 @@ export function jumpPower(seconds: number) {
   return Math.round(Math.min(1, Math.max(0, power)) * 100) / 100;
 }
 
+/** A throw charges from nothing to full in `swing` seconds, stays there for `stay`, and comes back the same way. */
+const THROW_CHARGE = { swing: 1.4, stay: 0.4 } as const;
+/** Power of a throw (0..1, two decimals) after G was held `seconds` (MAINS-8); nothing: a tap, which puts the thing down. */
+export const throwPower = (seconds: number) => {
+  if (seconds < 0.25) return undefined;
+  // It goes up and down for as long as G is held: every strength comes back.
+  const { swing, stay } = THROW_CHARGE, t = (seconds - 0.25) % (2 * (swing + stay));
+  return Math.round(Math.max(0, Math.min(1, t <= swing + stay ? t / swing : 1 - (t - swing - stay) / swing)) * 100) / 100;
+};
+
 /** Height of a jump of that power (m): the hop, up to `JUMP_CHARGE.max`. */
 export const jumpHeight = (power = 0) => JUMP_HEIGHT + (JUMP_CHARGE.max - JUMP_HEIGHT) * Math.min(1, Math.max(0, power));
 /** Reference floor of every room: authored floors have their top at y = 0. */

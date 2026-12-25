@@ -63,9 +63,9 @@ test('DG-1 : un dialogue suit son graphe (message, attente, question, humeur, qu
   const again = new Dialogues(DEMO);
   again.restore(saved);
   // The phone offers to write to the AI who asked, and only while the question waits.
-  expect(again.awaits()).toBe('gris');
+  expect(again.awaits()).toEqual(['gris']);
   expect(again.typed('un CHAT noir', 5, h.self)).toBe(true);
-  expect(again.awaits()).toBeUndefined();
+  expect(again.awaits()).toEqual([]);
   expect(h.sent).toEqual(['mot-chat', 'fini']);
   expect(again.active).toBe(false);
   expect(again.snapshot()).toBeUndefined();
@@ -113,7 +113,7 @@ test('Complexe DG-1 : Roux mène son dialogue au téléphone, se souvient où il
     settle(back, 0.2);
     expect(back.zia.moodOf('roux')).toBe('happy');
     expect(back.zia.state.posts.at(-1)?.text).toBe('Écris-moi où tu l’as vue, cette caisse.');
-    expect(back.apply({ type: 'zia-type', text: 'dans la salle Rouge' })).toBe(true);
+    expect(back.apply({ type: 'zia-type', text: 'dans la salle Rouge', to: 'roux' })).toBe(true);
     settle(back, 0.2);
     expect(back.zia.state.posts.at(-1)?.text).toBe('La salle rouge ! Je la note, merci.');
     expect(back.dialogues.state.runs.some(run => run.dialogue === 'chat-roux-caisse')).toBe(false);

@@ -3,6 +3,7 @@
  * no Three.js scene: the arm's reach (a small search over its joints) and the gesture's timeline.
  * The model (robot-beta.ts) gives the hand's place for a pose; the view draws the object there.
  */
+import type { HandGesture } from '../content/hand-traits';
 import type { ArmJoint, ArmPose } from './robot-beta';
 
 type Limits = Partial<Record<ArmJoint, readonly [number, number]>>;
@@ -26,8 +27,9 @@ const HAND_SPAN = 0.08;
  * a coarse grid over the plate, the elbow and the two rams, then halving steps around the best.
  * With a range for the shoulder (RIG-13), the hinge turns too, to aim at a thing beside the arm.
  * `tip` places the hand for a pose (the model's own joints). `fixed` keeps the other joints.
+ * `start` (MAINS-6): a pose already near, refined without the grid.
  */
-export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: Limits, fixed: ArmPose): { pose: ArmPose; miss: number } {
+export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: Limits, fixed: ArmPose, start?: ArmPose): { pose: ArmPose; miss: number } {
   const range = (joint: ArmJoint) => limits[joint] ?? [0, 0];
   const cost = (pose: ArmPose) => {
     const at = tip({ ...fixed, ...pose });
@@ -41,7 +43,11 @@ export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: 
   };
   let best: ArmPose = {};
   let bestCost = Infinity;
-  const plates = steps('plate', Math.max(1, Math.round((range('plate')[1] - range('plate')[0]) / 20)));
+  if (start) {
+    best = start;
+    bestCost = cost(start).cost;
+  }
+  const plates = start ? [] : steps('plate', Math.max(1, Math.round((range('plate')[1] - range('plate')[0]) / 20)));
   const hinges: (number | undefined)[] = limits.shoulder ? steps('shoulder', 3) : [undefined];
   for (const shoulder of hinges) for (const plate of plates) for (const elbow of steps('elbow', 6)) for (const reach of steps('reach', 1)) for (const ram of steps('ram', 1)) {
     const pose: ArmPose = { plate, elbow, reach, ram, ...(shoulder === undefined ? {} : { shoulder }) };
@@ -49,8 +55,9 @@ export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: 
     if (value < bestCost) { bestCost = value; best = pose; }
   }
   const step: Record<string, number> = { plate: 10, elbow: 8, reach: 0.015, ram: 0.015, shoulder: 12 };
+  if (start) for (const joint in step) step[joint]! /= 2;
   const joints: ArmJoint[] = ['plate', 'elbow', 'reach', 'ram', ...(limits.shoulder ? ['shoulder' as const] : [])];
-  for (let round = 0; round < 7; round++) {
+  for (let round = start ? 2 : 0; round < 7; round++) {
     for (const joint of joints) {
       const [lo, hi] = range(joint);
       for (const sign of [-1, 1]) {
@@ -101,6 +108,37 @@ export function gripKeys(kind: 'take' | 'put', from: ArmPose, reach: ArmPose, af
     handover: go + hand,
   };
 }
+
+/** The four times of a hand on a control (MAINS-6, s): it comes up, stretches to it, acts, goes back. The effect of the game is at the contact. */
+export const USE_SECONDS = { approach: 0.35, contact: 0.5, act: 0.15, back: 0.35 } as const;
+
+/**
+ * The hand on a control: where it passes, from the control's face (m: `out` towards R-01, `up`,
+ * `side`), its wrist (degrees) and its fingers, once it touches. Winding goes round.
+ */
+export interface UseStep { readonly at: number; readonly out: number; readonly up: number; readonly side: number; readonly wrist: number; readonly close: number }
+/** `both`: the two hands on the same handle pull it all the way (MAINS-7). */
+export function useSteps(gesture: HandGesture, both = false): UseStep[] {
+  const { contact, act } = USE_SECONDS;
+  const step = (at: number, more: Partial<UseStep> = {}): UseStep => ({ at, out: 0, up: 0, side: 0, wrist: 0, close: 1, ...more });
+  switch (gesture) {
+    case 'press': return [step(contact), step(contact + act, { out: -0.02 })];
+    case 'flip': return both ? [step(contact, { up: 0.05 }), step(contact + 2 * act, { up: -0.06 })] : [step(contact, { up: 0.03 }), step(contact + act, { up: -0.03 })];
+    case 'turn': return [step(contact), step(contact + act, { wrist: 60 })];
+    case 'pull': return [step(contact), step(contact + act, { out: 0.05 })];
+    case 'insert': return [step(contact, { out: 0.03 }), step(contact + act)];
+    case 'take': return [step(contact, { close: 0 }), step(contact + act)];
+    case 'wind': return [0, 1, 2, 3, 4].map(k => step(contact + k * act * 0.75, { side: 0.05 * Math.sin(k * Math.PI / 2), up: 0.05 * Math.cos(k * Math.PI / 2) }));
+  }
+}
+
+/** A throw (MAINS-8, s): the arms draw back while G is held, swing once it is let go, come back to rest. */
+export const THROW_SECONDS = { cock: 0.3, swing: 0.12, back: 0.4 } as const;
+/** Where the hands go for it, in R-01's frame (m: up, ahead negative): the tank throws under-arm, the humanoid over the shoulder. */
+export const THROW_AT = {
+  tall: { back: [0.16, -0.24], out: [0.46, -0.4] },
+  humanoid: { back: [0.95, -0.12], out: [0.78, -0.5] },
+} as const;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 

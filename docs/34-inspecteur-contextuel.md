@@ -243,7 +243,7 @@ Pour tous les types, **« Emportée d'une salle à l'autre »** est commun avec 
 **Objets** :
 - objet à collecter : emporté entre salles, identifiant partagé, présent au départ, « S'utilise dans : … » ;
 - bloc à pousser : poids ;
-- décor : « Saisissable par la pince », affiché **seulement** s'il est éligible ; « Le robot passe dessous » (plateau et pieds, qui quitte l'Apparence, A4) ; « Porte une ombre ».
+- décor : « Prise par R-01 » (MAINS-3 ; avant, « Saisissable par la pince »), affiché **seulement** s'il est éligible ; « Le robot passe dessous » (plateau et pieds, qui quitte l'Apparence, A4) ; « Porte une ombre ».
 
 **Affichage (marquage)** : Visibilité (toujours, sous la lampe du robot, sous une lampe de la salle choisie par son nom) · Indice nécessaire · ▸ **Écran de superposition** (nouveau : image attendue, calage automatique, à travers les miroirs).
 

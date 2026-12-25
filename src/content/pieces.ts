@@ -150,13 +150,16 @@ const pieces = {
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
   lever: { label: 'Levier', solid: false, size: [0.16, 0.36, 0.16], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
   crank: { label: 'Manivelle', solid: false, size: [0.26, 0.26, 0.14], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
+  // MAINS-7: E held turns the valve, T the other way, three turns from end to end; both hands on the wheel of the other.
+  'valve-turns': { label: 'Vanne ronde à plusieurs tours', solid: false, size: [0.3, 0.3, 0.1], y: 0.36, color: '#c0392b', model: 'handwheel', mechanism: { type: 'crank', axis: 'z', stops: 24, perTurn: 8, ends: true } },
+  'two-hands': { label: 'Commande à deux mains', solid: false, size: [0.36, 0.36, 0.12], y: 0.36, color: '#e2b13c', model: 'handwheel', mechanism: { type: 'crank', axis: 'z', stops: 16, perTurn: 8, ends: true }, hold: { hands: 2 } },
   gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, offset: 0 } },
   slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
   'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.16, 0.16, 0.08], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
   // Multi-step controls (v18, docs/35): they send a number.
-  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.18, 0.18, 0.08], y: 0.6, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
+  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.18, 0.18, 0.08], y: 0.42, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
   'step-button': { label: 'Bouton à crans', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
-  keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.9, mechanism: { type: 'keypad', digits: 3 } },
+  keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.42, mechanism: { type: 'keypad', digits: 3 } },
   counter: { label: 'Compteur', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
   plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
@@ -417,7 +420,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
-  if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
+  if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'valve-turns', 'two-hands', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'laser-target', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';

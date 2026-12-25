@@ -7,6 +7,7 @@ import type { Entity } from '../src/content/room';
 import { surveillancePrefabs } from '../src/content/surveillance-prefabs';
 import { surveillanceRoom } from '../src/content/surveillance-lab';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const room = surveillanceRoom();
 const entity = (id: string) => room.entities.find(item => item.id === id)!;
@@ -29,7 +30,7 @@ const press = (world: World, id: string, gap = 0.62) => {
   const [x, , z] = entity(id).position;
   world.player.splice(0, 3, x, 0, z + gap);
   world.heading = 0;
-  return world.interact(id);
+  return use(world, id);
 };
 const behind = (world: World) => world.player[2] < -2.2;
 
@@ -100,7 +101,7 @@ it('imprimante : le bouton imprime le code, qui ouvre la porte au digicode', () 
   const sheet = entity('printer-code-1-sheet');
   expect(world.visible(sheet)).toBe(false);
   expect(world.apply({ type: 'answer', entity: 'printer-code-1-keypad', text: '0000' })).not.toBe('accepted');
-  expect(press(world, 'printer-code-1-print', 0.7)).toBe(true);
+  expect(press(world, 'printer-code-1-print', 0.45)).toBe(true);
   settle(world, 1.5);
   expect(world.visible(sheet)).toBe(false);
   expect(world.printProgress('printer-code-1-printer')).toBeGreaterThan(0.4);

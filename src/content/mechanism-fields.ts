@@ -186,7 +186,11 @@ export const mechanismFields: MechanismFields = {
     positions: custom('Positions'),
   },
   'photo-matrix': { facing: custom('Matrice photosensible'), columns: custom('Matrice photosensible'), rows: custom('Matrice photosensible'), pattern: custom('Matrice photosensible') },
-  crank: { axis, stops: { kind: 'number', label: 'Nombre de crans', min: 2, max: 32, step: 1, integer: true } },
+  crank: {
+    axis, stops: { kind: 'number', label: 'Nombre de crans', min: 2, max: 32, step: 1, integer: true },
+    perTurn: { kind: 'number', label: 'Crans par tour', min: 4, max: 32, step: 1, integer: true, optional: true, fallback: 8, help: 'Pour une vanne de plusieurs tours : 24 crans à 8 par tour font 3 tours. E maintenu la fait tourner, T dans l’autre sens.' },
+    ends: { kind: 'toggle', label: 'Butée aux deux bouts (ne reboucle pas)' },
+  },
   lever: { axis, detents: custom('Panneau du joueur') },
   gear: {
     axis,

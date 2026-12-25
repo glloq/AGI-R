@@ -81,7 +81,7 @@ export const families = new Systems<MechanismFamilies>({
     label: 'animations et réactions',
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
     // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
-    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap)":/.test(text),
+    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin)":/.test(text),
   },
   reactions: {
     label: 'réactions et mémoires',
@@ -123,8 +123,8 @@ export const families = new Systems<MechanismFamilies>({
   hands: {
     label: 'mains de R-01',
     load: () => import('./gripper').then(module => module.Gripper),
-    // A thing to take, in the room or carried by a belt: without any, there is nothing to hold.
-    needs: ({ text }) => /"grippable":true/.test(text),
+    // A thing to take or to drag, in the room or carried by a belt: without any, there is nothing to hold.
+    needs: ({ text }) => /"grippable":true|"how":"drag"/.test(text),
   },
 });
 

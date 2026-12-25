@@ -26,6 +26,8 @@ export interface ZiaPost {
   answered?: number | undefined;
   /** What the player wrote to her, that this message answers (ZA-3). */
   readonly asked?: string | undefined;
+  /** Lot TEL-1: the player's own words to this question of a dialogue (one line per answer). */
+  replied?: string | undefined;
   /** Lot IA-3: who of the cast wrote it (absent: ZIA). */
   readonly who?: Exclude<AiCastId, 'zia'> | undefined;
 }

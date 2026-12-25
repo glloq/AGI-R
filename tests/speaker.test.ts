@@ -5,6 +5,7 @@ import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { announcementSeconds, TONE_SECONDS, TUNE_DELAY, tuneText } from '../src/runtime/announcements';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const part = (entity: Record<string, unknown>) => entity as unknown as Entity;
 const settle = (world: World, seconds: number) => {
@@ -28,7 +29,7 @@ const world = (speaker: Record<string, unknown> = {}) => new World(roomSchema.pa
 const flip = (target: World) => {
   target.player.splice(0, 3, 2, 0, -2.3);
   target.heading = 0;
-  expect(target.interact('go')).toBe(true);
+  expect(use(target, 'go')).toBe(true);
 };
 
 it('le haut-parleur annonce au front montant de son entrée, le temps prévu, sans recommencer en cours', () => {
@@ -59,14 +60,14 @@ it('le haut-parleur annonce au front montant de son entrée, le temps prévu, sa
 it('E sur le haut-parleur refait l’annonce, à portée seulement et pas pendant qu’il parle', () => {
   const room = world();
   room.player.splice(0, 3, 0, 0, 0);
-  expect(room.interact('speaker')).toBe(false);
+  expect(use(room, 'speaker')).toBe(false);
   room.player.splice(0, 3, 0, 0, -2.3);
   room.heading = 0;
-  expect(room.interact('speaker')).toBe(true);
+  expect(use(room, 'speaker')).toBe(true);
   expect(room.active('speaker')).toBe(true);
-  expect(room.interact('speaker')).toBe(false);
+  expect(use(room, 'speaker')).toBe(false);
   settle(room, 3.1);
-  expect(room.interact('speaker')).toBe(true);
+  expect(use(room, 'speaker')).toBe(true);
 });
 
 it('une mélodie allonge l’annonce : carillon, une note par chiffre, puis une pause', () => {

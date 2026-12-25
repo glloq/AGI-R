@@ -31,6 +31,7 @@ import { buildKitAsset } from '../src/rendering/kit/build';
 import { loadAllKitAssets, loadKitAssets } from '../src/rendering/kit/decor-lots';
 import { kitRigs } from '../src/rendering/kit/rigs';
 import { PartsLot } from '../src/rendering/parts/lot';
+import { use } from './hands-kit';
 
 const version = usineRoom().schemaVersion;
 const room = (entities: object[], links: object[] = []): Room => roomSchema.parse({
@@ -406,7 +407,7 @@ describe('the button that stops a whole line (USINE-3)', () => {
     const run = (seconds: number) => { for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); };
     const members = lineMembers(now, packer).map(entity => entity.id);
     const going = () => members.filter(id => world.inputValue(id, 'in') !== false).length;
-    const press = (id: string) => { const { position } = get(now, id); world.player[0] = position[0]; world.player[2] = position[2] + 0.5; expect(world.interact(id)).toBeTruthy(); run(1); };
+    const press = (id: string) => { const { position } = get(now, id); world.player[0] = position[0]; world.player[2] = position[2] + 0.5; expect(use(world, id)).toBeTruthy(); run(1); };
     run(20);
     expect(going()).toBe(9);
     press(made.stop);
@@ -625,7 +626,7 @@ describe('a machine that breaks down (USINE-3)', () => {
     expect(runs()).toBe(false);
     const { position } = get(now, made.button);
     world.player[0] = position[0]; world.player[2] = position[2] + 0.5;
-    expect(world.interact(made.button)).toBe(true);
+    expect(use(world, made.button)).toBe(true);
     expect(until(true)).toBeLessThan(1);
     expect(until(false)).toBeGreaterThan(8);
   });

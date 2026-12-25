@@ -59,7 +59,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('gripper')) {
     if (source.holding) right.push(cap('R', '↺ objet'), cap('T', '↻ objet'));
     else right.push(cap('R', source.arms ? 'Ranger' : 'Bras'));
-    if (source.arms || source.holding) right.push(cap('G', source.holding ? 'Poser' : 'Saisir'));
+    if (source.arms || source.holding) right.push(cap('G', source.holding ? 'Poser, maintenu : lancer' : 'Saisir'));
   }
   if (source.can('lamp')) right.push(cap('F', 'Lampe'));
   if (source.neck) right.push(cap('H', 'Tête ↑'), cap('B', 'Tête ↓'));
@@ -67,7 +67,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
   if (source.can('projector') && source.photo) notes.push('P : projeter');
-  if (source.zia) notes.push('C : téléphone de ZIA');
+  if (source.zia) notes.push('C : téléphone');
   if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
   if (source.can('laser')) notes.push('X maintenu : viser, lâché : tirer (ou clic)');
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');

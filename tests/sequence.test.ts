@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import fixture from './fixtures/scenes/sequence-lab.json';
 import { Sequence } from '../src/runtime/sequence';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 it('reconnaît les fronts, préserve le préfixe utile et respecte le reset', () => {
   const sequence = new Sequence(['a', 'a', 'c'], () => false);
@@ -32,7 +33,7 @@ it('combine des impulsions du monde pour ouvrir la porte après A, C, B', () => 
   const world = new World(fixture);
   for (const [key, x] of [['a', -0.75], ['c', 0.75], ['b', 0]] as const) {
     world.player[0] = x;
-    expect(world.interact(`button-${key}`)).toBe(true);
+    expect(use(world, `button-${key}`)).toBe(true);
     expect(world.active('gate')).toBe(false);
     world.step(0, 0, 1 / 30);
   }

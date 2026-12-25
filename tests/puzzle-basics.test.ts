@@ -5,6 +5,7 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { insertPrefab } from '../src/content/prefabs';
 import type { Entity } from '../src/content/room';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 const room = puzzleBasicsRoom();
 const entity = (id: string) => room.entities.find(item => item.id === id)!;
@@ -38,7 +39,7 @@ it('la lampe UV révèle le code du cadenas, seulement allumée', () => {
   settle(world, 0.1);
   expect(world.visible(clue)).toBe(false);
   at(world, -3.75, -2.6);
-  expect(world.interact('uv-clue-1-switch')).toBe(true);
+  expect(use(world, 'uv-clue-1-switch')).toBe(true);
   expect(world.active('uv-clue-1-lamp')).toBe(true);
   at(world, -3.3, -2.2);
   settle(world, 0.1);
@@ -50,7 +51,7 @@ it('les trois molettes au code 3 7 1 ouvrent la cage, le tournevis dévisse la g
   const tool = 'combination-padlock-1-tool';
   at(world, -1.48, -2.05);
   const turn = (k: number, times: number) => {
-    for (let i = 0; i < times; i++) expect(world.interact(`combination-padlock-1-dial-${k}`)).toBe(true);
+    for (let i = 0; i < times; i++) expect(use(world, `combination-padlock-1-dial-${k}`)).toBe(true);
   };
   // A wrong code keeps the cage shut; the angle shows the digit at the front.
   turn(1, 3);
@@ -61,12 +62,12 @@ it('les trois molettes au code 3 7 1 ouvrent la cage, le tournevis dévisse la g
   expect(world.active('combination-padlock-1-gate')).toBe(true);
   settle(world);
   at(world, -2.1, -2.2);
-  expect(world.interact(tool)).toBe(true);
+  expect(use(world, tool)).toBe(true);
   expect(world.carriedItem).toBe(tool);
   // The grille is screwed: the screwdriver takes the screw out and it rises into the wall.
   expect(world.active('vent-passage-1-cover')).toBe(false);
   at(world, 3.6, -0.75);
-  expect(world.interact('vent-passage-1-screw')).toBe(true);
+  expect(use(world, 'vent-passage-1-screw')).toBe(true);
   expect(world.active('vent-passage-1-cover')).toBe(true);
   settle(world);
   expect(world.position(entity('vent-passage-1-cover'))[1]).toBeCloseTo(0.71);
@@ -76,7 +77,7 @@ it('le digicode ouvre le coffre, la carte va au lecteur et ouvre la porte ouest'
   const world = new World(room);
   const card = 'model-safe-1-card';
   at(world, -0.55, -2.15);
-  expect(world.interact(card)).toBe(false);
+  expect(use(world, card)).toBe(false);
   // The code is on the floor, under the robot lamp.
   const code = entity('model-safe-1-code');
   at(world, -0.55, -1.25);
@@ -89,9 +90,9 @@ it('le digicode ouvre le coffre, la carte va au lecteur et ouvre la porte ouest'
   expect(world.active('model-safe-1-keypad')).toBe(true);
   settle(world);
   at(world, -0.55, -2.15);
-  expect(world.interact(card)).toBe(true);
+  expect(use(world, card)).toBe(true);
   at(world, -3.5, 0.4, Math.PI / 2);
-  expect(world.interact('reader')).toBe(true);
+  expect(use(world, 'reader')).toBe(true);
   expect(world.active('reader')).toBe(true);
   expect(world.active('exit')).toBe(true);
 });
@@ -99,7 +100,7 @@ it('le digicode ouvre le coffre, la carte va au lecteur et ouvre la porte ouest'
 it('la chatière s’ouvre six secondes au bouton et laisse passer R-01 dans le réduit', () => {
   const world = new World(room);
   at(world, 1.8, -0.75);
-  expect(world.interact('robot-flap-1-outer-button')).toBe(true);
+  expect(use(world, 'robot-flap-1-outer-button')).toBe(true);
   expect(world.active('robot-flap-1-flap')).toBe(true);
   settle(world, 1);
   // The opening is 62 × 46 cm: R-01 drives through and reaches the plate of the closet.
@@ -115,13 +116,13 @@ it('les prefabs du lot 22 fonctionnent seuls', () => {
   const shell = () => ({ ...createClosedRoom('p', 'Prefab', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 1.2] as Entity['position'] });
   const vent = new World(insertPrefab(shell(), 'vent-passage', [0, 0, 0]));
   vent.player.splice(0, 3, 0, 0, 0.45);
-  expect(vent.interact('vent-passage-1-tool')).toBe(true);
+  expect(use(vent, 'vent-passage-1-tool')).toBe(true);
   vent.player.splice(0, 3, 0.5, 0, 0.45);
-  expect(vent.interact('vent-passage-1-screw')).toBe(true);
+  expect(use(vent, 'vent-passage-1-screw')).toBe(true);
   expect(vent.active('vent-passage-1-cover')).toBe(true);
   const flap = new World(insertPrefab(shell(), 'robot-flap', [0, 0, 0]));
   flap.player.splice(0, 3, -0.5, 0, -0.5);
   flap.heading = Math.PI;
-  expect(flap.interact('robot-flap-1-inner-button')).toBe(true);
+  expect(use(flap, 'robot-flap-1-inner-button')).toBe(true);
   expect(flap.active('robot-flap-1-flap')).toBe(true);
 });

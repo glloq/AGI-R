@@ -211,7 +211,7 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   if (ramps) section.append(ramps);
   const path = platformPathGroup(entity, room, edit);
   if (path) section.append(path);
-  section.append(movementSection(entity, update, room, redraw, animate, true), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
+  section.append(movementSection(entity, update, room, redraw, animate, true), trapSection(entity, update, room, redraw), springSection(entity, update, redraw), ...(choice.kind === 'round' ? [spinSection(entity, update, redraw)] : []));
   return section;
 }
 
@@ -504,6 +504,47 @@ export function springSection(entity: Entity, update: Update, redraw?: (next: En
   box.append(row, el('p', { className: 'hint' }, entity.spring
     ? 'R-01 qui monte dessus est lancé en l’air ; en roulant pendant le saut, il retombe plus loin.'
     : 'Choisissez une hauteur pour qu’il lance R-01 en l’air.'));
+  return box;
+}
+
+/** Turntable speeds (degrees a second): a full turn in 24, 12 or 6 seconds. */
+const SPINS = [['Lent', 15], ['Moyen', 30], ['Rapide', 60]] as const;
+
+/** « Plateau tournant » of a round platform: it turns on itself and takes R-01 round. */
+function spinSection(entity: Entity, update: Update, redraw: (next: Entity) => void): HTMLElement {
+  const box = platformFold('platform-movement platform-spin', 'Plateau tournant', Boolean(entity.spin));
+  box.dataset.platformSpin = String(entity.spin ?? 0);
+  if (entity.route || entity.trap || entity.spring) {
+    box.append(el('p', { className: 'hint' }, 'Un plateau tournant reste sur place : ni trajet, ni piège, ni tremplin.'));
+    return box;
+  }
+  const write = (spin: number) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const { spin: _old, ...rest } = item;
+      void _old;
+      return (next = spin ? { ...rest, spin } : rest);
+    });
+    if (next) redraw(next);
+  };
+  const way = (entity.spin ?? 1) < 0 ? -1 : 1;
+  const button = (label: string, spin: number, pressed: boolean) => {
+    const b = el('button', { type: 'button', className: 'platform-choice' }, label);
+    b.dataset.spin = String(spin);
+    b.setAttribute('aria-pressed', String(pressed));
+    b.onclick = () => write(spin);
+    return b;
+  };
+  const speeds = el('div', { className: 'platform-choices', role: 'group' }, button('Fixe', 0, !entity.spin), ...SPINS.map(([label, speed]) => button(label, speed * way, Math.abs(entity.spin ?? 0) === speed)));
+  speeds.setAttribute('aria-label', 'Vitesse du plateau');
+  box.append(speeds);
+  if (entity.spin) {
+    const speed = Math.abs(entity.spin);
+    const ways = el('div', { className: 'platform-choices', role: 'group' }, button('Vers la gauche', speed, way > 0), button('Vers la droite', -speed, way < 0));
+    ways.setAttribute('aria-label', 'Sens du plateau');
+    box.append(ways);
+  }
+  box.append(el('p', { className: 'hint' }, entity.spin ? `Un tour en ${Math.round(360 / Math.abs(entity.spin))} s ; R-01 posé dessus tourne avec lui.` : 'Choisissez une vitesse : R-01 posé dessus tournera avec le plateau.'));
   return box;
 }
 

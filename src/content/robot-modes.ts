@@ -77,7 +77,44 @@ export function startRobotMode(settings?: RobotModes): RobotModeId {
 }
 
 /** Why the robot did not take `mode`, as the status line says it. */
-export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'battery') {
+export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'battery' | 'load') {
+  if (why === 'load') return `${robotModeLabels[mode]} : trop faible pour ce que R-01 porte, posez-le d’abord (G)`;
   if (why === 'battery') return `${robotModeLabels[mode]} : batterie trop faible, R-01 reste replié`;
   return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
+}
+
+/** A thing wider than this (m) is taken with both hands. */
+export const BOTH_HANDS_WIDTH = 0.12;
+/** The largest side (m) of a thing one hand of R-01 takes, and of a thing both take (lot MAINS-3). */
+export const HOLD_MAX = { one: 0.24, both: 0.45 } as const;
+
+/**
+ * What each mode lifts (kg, lot MAINS-4, the study of the hands): with one hand, with both, then
+ * `heavy`, just off the floor, where only `pace` of the top speed is left. The humanoid lifts more,
+ * the tall tank stays faster. The compact tank takes nothing: it keeps the light things it held.
+ */
+export const LIFT: Readonly<Record<RobotModeId, { readonly one: number; readonly both: number; readonly heavy: number; readonly pace: number }>> = {
+  compact: { one: 2, both: 6, heavy: 0, pace: 1 },
+  tall: { one: 2, both: 6, heavy: 12, pace: 0.6 },
+  humanoid: { one: 3, both: 10, heavy: 20, pace: 0.35 },
+};
+
+/** A thing as its lift reads it: its mass (kg; none: light) and how its author wants it taken. */
+interface Lifted { readonly hold?: { readonly how?: string | undefined } | undefined; readonly physics?: { readonly mass?: number | undefined } | undefined }
+/** How `mode` lifts a thing, by its mass alone; nothing: too heavy for it. */
+export function liftOf(entity: Lifted, mode: RobotModeId): 'one' | 'both' | 'heavy' | undefined {
+  const mass = entity.physics?.mass ?? 0;
+  const { one, both, heavy } = LIFT[mode];
+  if (entity.hold?.how === 'heavy' || mass > both) return heavy > 0 && mass <= heavy ? 'heavy' : undefined;
+  return mass > one ? 'both' : 'one';
+}
+
+/** Who lifts a thing and how, as the Lab says it under its « Prise ». */
+export function holdSummary(entity: Lifted & { readonly size: readonly [number, number, number] }) {
+  const wide = entity.hold?.how ? entity.hold.how === 'both' : Math.max(entity.size[0], entity.size[2]) > BOTH_HANDS_WIDTH;
+  const how = { one: 'une main', both: 'deux mains', heavy: 'lourd, lent et au ras du sol' };
+  return (['tall', 'humanoid'] as const).map(mode => {
+    const lift = liftOf(entity, mode);
+    return `${robotModeLabels[mode]} : ${lift === 'one' && wide ? how.both : lift ? how[lift] : 'trop lourd'}`;
+  }).join(' · ');
 }

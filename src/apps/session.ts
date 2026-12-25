@@ -14,7 +14,7 @@ import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
-import { jumpPower } from '../runtime/terrain';
+import { jumpPower, throwPower } from '../runtime/terrain';
 import { hasRoomSight } from '../content/room-sight-rule';
 import { visuals } from '../rendering/visuals';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
@@ -66,6 +66,7 @@ import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
+import { manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -243,6 +244,8 @@ export function startSession(
   let aimMode: RobotModeId | undefined;
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
+  /** MAINS-8: G (or « Lancer », `button`) held on a thing in hand: let go, it is thrown; a tap of G puts it down. */
+  let tossing: { readonly entity: string; readonly button: boolean; ticks: number; /** Set by the wheel: it no longer comes and goes. */ power?: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
   /**
@@ -707,11 +710,54 @@ export function startSession(
   function direct(entity: Entity) {
     if (entity.mechanism?.type === 'exit') {
       if (world.canExit(entity)) leave(entity.id);
-    } else queue.push({ type: 'interact', entity: entity.id });
+    } else reachFor(entity, { type: 'interact', entity: entity.id });
+  }
+  /** The control R-01's hand goes to (MAINS-6): its action, and the steps left before the hand touches it. */
+  let using: { action: WorldAction; ticks: number; gesture?: () => void } | undefined;
+  /** E: the hand goes to the control, which acts once touched, half a second later. World says then whether R-01 is still there. */
+  function reachFor(entity: Entity, action: WorldAction) {
+    if (using) return;
+    const hand = world.handFor(entity);
+    // The head taps at once (ACTIONS-1).
+    if (!hand || options.autopilot || (!hand.stand && (hand.head || world.body.mode === 'compact'))) {
+      queue.push(action);
+      return;
+    }
+    if (hand.stand) {
+      queue.push({ type: 'mode', mode: hand.stand });
+      using = hand.head ? { action, ticks: STAND_TICKS } : { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
+    } else {
+      using = { action, ticks: USE_TICKS };
+      view.operate(world, entity, hand.gesture);
+    }
+  }
+  /** The crank of several turns held (MAINS-7): E, T or its button keep it turning until let go. */
+  let winds: { entity: string; held: boolean } | undefined;
+  function wind(entity?: Entity, back = false) {
+    if (entity) {
+      if (winds || using) return;
+      winds = { entity: entity.id, held: true };
+      reachFor(entity, { type: 'operate', entity: entity.id, on: true, ...(back ? { back } : {}) });
+    } else if (winds) {
+      winds.held = false;
+      // Let go before the hand was there: one step all the same.
+      if (!using) letWind();
+    }
+  }
+  function letWind() {
+    queue.push({ type: 'operate', entity: winds!.entity, on: false });
+    winds = undefined;
   }
   const focusPanel = mountInteractionFocus(host, canvas, {
     world,
-    emit: action => queue.push(action),
+    emit: action => {
+      // The panel's own action is at once; the hand shows it (MAINS-6). Folded, R-01 stands up for it.
+      const entity = action.type === 'set-step' || action.type === 'enter-number' ? entityById.get(action.entity) : undefined;
+      const hand = entity && world.handFor(entity);
+      if (hand?.stand) queue.push({ type: 'mode', mode: hand.stand });
+      queue.push(action);
+      if (hand && !hand.head) view.operate(world, entity, hand.gesture);
+    },
     answer: action => {
       applied.push(action);
       const result = world.apply(action);
@@ -884,7 +930,8 @@ export function startSession(
       void terminalUiReady.then(ui => ui?.activate(target));
       return;
     }
-    focusPanel.activate(target);
+    if (manyTurns(target)) wind(target);
+    else focusPanel.activate(target);
   }
   function loadActionSpots() {
     if (options.autopilot || actionSpotsHud) return;
@@ -902,10 +949,12 @@ export function startSession(
         })(),
         // « Saisir » brings the arms out first (greg's mock-up): the thing waits for them.
         grip: entity => ready(() => {
-          if (!world.heldObject && !world.arms) queue.push({ type: 'arms' });
+          if (!world.heldObject && !world.dragged && !world.arms) queue.push({ type: 'arms' });
           queue.push({ type: 'grip', entity: entity.id });
         })(),
+        toss: entity => (entity ? ready(() => { tossing ??= { entity: entity.id, button: true, ticks: 0 }; })() : releaseGrip()),
         turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
+        wind: (entity, back) => ready(() => wind(entity, back))(),
         fold: ready(() => queue.push({ type: 'fold' })),
       });
       spotsKey = '-';
@@ -1382,7 +1431,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1424,6 +1473,21 @@ export function startSession(
     const power = jumpPower(chargeSeconds());
     charging = undefined;
     queue.push(power > 0 ? { type: 'jump', power } : { type: 'jump' });
+  }
+
+  /** G pressed: takes or lets go at once; with only a thing to put down, it may charge a throw first (MAINS-8). */
+  function pressGrip() {
+    const held = world.throwable;
+    if (held && !world.gripTarget && !world.dragged && cinematicLock() === 'none') tossing ??= { entity: held.id, button: false, ticks: 0 };
+    else queue.push({ type: 'grip' });
+  }
+  const tossPower = () => tossing && (tossing.power ?? throwPower(tossing.ticks / 30) ?? (tossing.button ? 0 : undefined));
+  function releaseGrip() {
+    if (!tossing) return;
+    const { entity } = tossing, power = tossPower();
+    tossing = undefined;
+    queue.push(power === undefined ? { type: 'grip', entity } : { type: 'throw', entity, power });
+    wake();
   }
 
   function photoTarget() {
@@ -1508,6 +1572,8 @@ export function startSession(
     const throttle = clamp(touchDrive[0] - z, -1, 1);
     const steering = clamp(touchDrive[1] + x, -1, 1);
     if (charging) charging.ticks++;
+    if (tossing && world.heldObjects.some(thing => thing.id === tossing!.entity)) tossing.ticks++;
+    else tossing = undefined;
     const actions = queue.splice(0);
     // At a terminal the head looks at its screen; otherwise, in third person, where the camera
     // looks (yaw; up when the camera looks up).
@@ -1552,6 +1618,18 @@ export function startSession(
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    if (using) {
+      if (using.ticks === USE_TICKS) using.gesture?.();
+      if (--using.ticks <= 0) {
+        actions.push(using.action);
+        using = undefined;
+        if (winds && !winds.held) letWind();
+      }
+    }
+    // The hand goes round as long as the crank does.
+    const wound = world.wound && entityById.get(world.wound);
+    if (wound) view.operate(world, wound, 'wind');
+    const hauled = world.dragged, strayed = world.strayed;
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
@@ -1559,8 +1637,9 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
+      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
-        const why = result === false && (action.type === 'arms' || world.heldObject) ? world.armsRefusal() : undefined;
+        const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
         gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
           : why === 'space' ? ' · Bras : pas la place de se redresser ici'
             : why === 'battery' ? ' · Bras : batterie trop faible, R-01 reste replié' : '';
@@ -1591,20 +1670,25 @@ export function startSession(
             : action.type === 'projector' ? (!world.can('projector') ? 'projector' : action.slot === 'memory' || action.disk ? 'photoMemory' : undefined)
               : undefined;
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
-      else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
+      else if (result === true || result === 'picked' || result === 'placed' || result === 'thrown' || result === 'accepted') capabilityNotice = '';
       if (action.type === 'lamp-power' && result === true) {
         capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
+      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${action.back ? 'E' : 'T'} dans l’autre sens`;
       if (action.type === 'laser' && result === 'behind') capabilityNotice = ' · Tir laser : la cible est dans le dos de R-01';
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'stowed' ? ' · Bras rangés : R pour les sortir'
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
+          : result === 'heavy' ? ` · Pince : trop lourd ${world.body.mode === 'humanoid' ? 'pour R-01' : 'dans cette forme'}`
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
-            : result === 'placed' ? ' · Objet posé' : '';
+            : result === 'placed' ? (hauled && !world.dragged ? ' · Objet lâché' : ' · Objet posé') : '';
+      } else if (action.type === 'throw') {
+        gripNotice = result === 'thrown' ? '' : result === 'heavy' ? ' · Lancer : trop lourd pour R-01' : ' · Lancer : pas la place devant R-01';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
     });
+    if (world.strayed && world.strayed !== strayed) gripNotice = ` · ${world.strayed.label} : hors d’atteinte, l’objet est revenu où il était`;
     trailSpin(seconds);
     const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
     if (poseSound) playRobotMechanic(poseSound);
@@ -1953,7 +2037,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.power ?? tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -2083,8 +2167,10 @@ export function startSession(
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
       exposeNumbers('headAim', () => fixed(2, world.body.aim), ...world.body.aim);
-      const power = charging ? jumpPower(chargeSeconds()) : -1;
-      expose('jumpCharge', power < 0 ? 'off' : power.toFixed(2));
+      const thrown = tossPower() ?? -1;
+      const power = charging ? jumpPower(chargeSeconds()) : thrown;
+      expose('jumpCharge', !charging ? 'off' : power.toFixed(2));
+      expose('throwCharge', thrown < 0 ? 'off' : thrown.toFixed(2));
       if (gaugeHidden !== power < 0) chargeGauge.hidden = gaugeHidden = power < 0;
       if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
       const renderMs = performance.now() - begin;
@@ -2131,7 +2217,7 @@ export function startSession(
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
-        arms: world.arms, holding: Boolean(world.heldObject),
+        arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
       const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
@@ -2241,11 +2327,13 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
-  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); laser?.cancel(); }, { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = tossing = undefined; lampRelease(); laser?.cancel(); wind(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
     pressed.delete(key);
     if (key === ' ') releaseJump();
+    if (key === 'e' || key === 't') wind();
+    if (key === 'g') releaseGrip();
     if (key === 'f') lampRelease();
     if (key === 'x') laser?.release();
   }, { signal });
@@ -2331,9 +2419,10 @@ export function startSession(
       event.preventDefault();
       queue.push({ type: 'projector', throwStep: key === 'pageup' ? -1 : 1 });
     }
-    if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
+    if (key === 'g' && !event.repeat) pressGrip();
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
-    if (key === 'r' && !event.repeat && !world.heldObject) queue.push({ type: 'arms' });
+    if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
+    else if (key === 't' && !event.repeat && !world.heldObject && targets().list.some(manyTurns)) wind(targets().list.find(manyTurns), true);
     else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
@@ -2348,8 +2437,12 @@ export function startSession(
         if (target) activate(target);
         // ES-4: in front of a duct or a stairwell, E folds R-01 up (and stands it up again after).
         else if (world.foldOffer()) queue.push({ type: 'fold' });
-        // E5: nothing within reach.
-        else react('reach');
+        else {
+          const why = world.handRefusal();
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          // E5: nothing within reach.
+          react('reach');
+        }
       }
     }
     // F: a tap switches the lamp; held, the boost lights while it is held (HJ-3).
@@ -2485,6 +2578,12 @@ export function startSession(
   }, { signal, capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
+    if (tossing) {
+      // A throw in hand: the wheel sets its strength, and keeps it there.
+      event.preventDefault();
+      tossing.power = clamp(Math.round((tossPower() ?? 0) * 20 - Math.sign(event.deltaY)) / 20, 0, 1);
+      return;
+    }
     if (firstPerson) {
       // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
       event.preventDefault();
@@ -2766,7 +2865,7 @@ export function startSession(
       if (value) focusPanel.close();
       clock.resetSimulation();
       pressed.clear();
-      charging = undefined;
+      charging = tossing = undefined;
       presentActivity();
     },
     step() {

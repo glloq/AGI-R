@@ -7,6 +7,7 @@ import type { Entity } from '../src/content/room';
 import { speakerPrefabs } from '../src/content/speaker-prefabs';
 import { speakerRoom } from '../src/content/speaker-lab';
 import { World } from '../src/runtime/world';
+import { act, use } from './hands-kit';
 
 const room = speakerRoom();
 const entity = (id: string) => room.entities.find(item => item.id === id)!;
@@ -28,7 +29,7 @@ const press = (world: World, id: string, gap = 0.62) => {
   const [x, , z] = entity(id).position;
   world.player.splice(0, 3, x, 0, z + gap);
   world.heading = 0;
-  return world.interact(id);
+  return use(world, id);
 };
 const through = (world: World, x: number) => {
   world.player.splice(0, 3, x, 0, 0.3);
@@ -78,10 +79,10 @@ it('pavillon : en approchant, la mélodie est annoncée ; ses chiffres tapés au
   const [kx, , kz] = entity('pa-tune-1-keypad').position;
   world.player.splice(0, 3, kx, 0, kz + 0.6);
   world.heading = 0;
-  expect(world.apply({ type: 'enter-number', entity: 'pa-tune-1-keypad', value: 1234 })).toBe(true);
+  expect(act(world, { type: 'enter-number', entity: 'pa-tune-1-keypad', value: 1234 })).toBe(true);
   settle(world, 0.1);
   expect(world.active('pa-tune-1-door')).toBe(false);
-  expect(world.apply({ type: 'enter-number', entity: 'pa-tune-1-keypad', value: 3142 })).toBe(true);
+  expect(act(world, { type: 'enter-number', entity: 'pa-tune-1-keypad', value: 3142 })).toBe(true);
   settle(world, 0.1);
   expect(world.active('pa-tune-1-door')).toBe(true);
   expect(through(world, 0)).toBe(true);

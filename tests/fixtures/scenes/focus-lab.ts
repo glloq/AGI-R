@@ -11,7 +11,7 @@ export function focusRoom(): Room {
   const shell = createClosedRoom('focus-lab', 'Interactions focalisées', { width: 5, depth: 5, height: 2.5 });
   return roomSchema.parse({
     ...shell,
-    spawn: [0, 0, 1.6],
+    spawn: [0, 0, 1.45],
     lighting: { ambient: 1.2, sun: false },
     entities: [
       ...shell.entities,

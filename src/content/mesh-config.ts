@@ -1,7 +1,8 @@
+import { HOLD_MAX } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
-import { pushPreset } from './push-presets';
+import { DRAG_PRESET, pushPreset } from './push-presets';
 import type { Entity, Room } from './room';
 import { walkSteps } from './reactions';
 
@@ -54,7 +55,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring' | 'slime'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spin' | 'spring' | 'slime'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -106,7 +107,7 @@ export function physicsMode(entity: MeshEntity, room?: MovingRoom): PhysicsMode 
   const type = entity.mechanism?.type;
   if (type === 'push-block') return 'dynamic';
   if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
-  if (animated(entity, room) || entity.route || entity.trap || entity.slime) return 'kinematic';
+  if (animated(entity, room) || entity.route || entity.trap || entity.spin || entity.slime) return 'kinematic';
   return 'static';
 }
 
@@ -175,8 +176,8 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
-    /** The gripper takes small light props (validation decides which). */
-    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= 0.24,
+    /** R-01 takes light props (validation decides which). */
+    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= HOLD_MAX.both,
     shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
     visibility: kind !== 'trigger' && !entity.backstage,
   };
@@ -293,11 +294,14 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
     const preset = entity.physics ? undefined : pushPreset(entity.model);
     const mass = preset?.mass;
     const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
-    return fitted(withMesh(preset ? { ...pushed, physics: preset } : pushed, { geometric: undefined, lod: undefined }));
+    // A light one is dragged too (MAINS-5): a cone, a chair, a bin.
+    const handy = mass !== undefined && mass <= DRAG_PRESET ? { hold: { how: 'drag' as const } } : {};
+    return fitted(withMesh(preset ? { ...pushed, physics: preset, ...handy } : pushed, { geometric: undefined, lod: undefined }));
   }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };
   delete next.mechanism;
+  delete (next as { hold?: unknown }).hold;
   return fitted(next);
 }
 
