@@ -21,6 +21,7 @@ export function barrierPicture(kind: Barrier['kind'], style: Barrier['style'], c
     return svg(`${WALL}${band}`);
   }
   if (kind === 'plinth') return svg(`${WALL}${GROUND}<rect x="4" y="26" width="48" height="4" fill="${c}"/>`);
+  if (kind === 'low-wall') return svg(`${GROUND}<path d="M4 12l6-4h42l-6 4z" fill="${c}" opacity=".7"/><rect x="4" y="12" width="42" height="18" fill="${c}"/><path d="M46 12l6-4v18l-6 4z" fill="${c}" opacity=".45"/>`);
   if (kind === 'handrail') {
     const square = style === 'square';
     const one = (y: number) => square ? `<rect x="4" y="${y - 2}" width="48" height="4" fill="${c}"/>` : rail(c, y, 3);
