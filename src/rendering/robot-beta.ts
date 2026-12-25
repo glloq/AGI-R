@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
@@ -12,7 +12,8 @@ import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
-import type { GripEvent, RobotRig, UseEvent } from './robot-rig';
+import type { GripEvent, JacketDrawn, RobotRig, UseEvent } from './robot-rig';
+import type { RobotJacket } from './robot-jacket';
 import { THROW_AT, THROW_SECONDS, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, USE_SECONDS, useSteps, type GripKey } from './robot-grip';
 import { BodyLife, type BodyOffsets } from './robot-body-life';
 import { newStairPose, stairWalk, type StairFlight, type StairPose } from './robot-stair-walk';
@@ -24,9 +25,6 @@ export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
 export const BETA_VEST_FILE = 'robot/r01-vest.glb';
 /** How long the straitjacket takes to fly off R-01 when other robots free its arms (lot SORTIE-1), ms. */
 export const DOFF_MS = 900;
-/** Lot SORTIE-3: the straitjacket pulled in vain (stretch, beat, snap back), and falling once let go (s). */
-export const TUG_SECONDS = 0.9;
-export const DROP_SECONDS = 0.6;
 /** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
 export const BETA_ROBOT_BUDGET = 3000;
 
@@ -240,12 +238,6 @@ const kneesFor = (height: number) => Math.max(0, Math.min(1, (0.36 - height) / 0
 const SHOULDER_AIM: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [0, 75], humanoid: [140, 180] };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
-/** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
-const VEST_CLOTH = '#e6e0cf';
-const VEST_INK = '#26292c';
-/** The print on the flat back panel of the jacket (hull's frame, m: +Z is the back). */
-const VEST_PRINT = { x: 0.086, low: -0.016, high: 0.13, z: 0.2435 };
-
 export class BetaRobot implements RobotRig {
   readonly group = new Group();
   readonly triangles: number;
@@ -386,7 +378,7 @@ export class BetaRobot implements RobotRig {
   /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
   private hullCount = 0;
   /** The trainee's straitjacket over the arms (lot ROBOT-3b), fetched the first time. */
-  private vest: Mesh | undefined;
+  private vest: RobotJacket | undefined;
   private vestLoading = false;
   private trainee_ = false;
   /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
@@ -576,7 +568,7 @@ export class BetaRobot implements RobotRig {
     let eyes: Mesh | undefined;
     const parts: RobotPart[] = [], belts: RobotPart[] = [];
     for (const bin of bins.values()) {
-      const geometry = merge(bin.geometries);
+      const geometry = mergeParts(bin.geometries);
       this.geometries.add(geometry);
       triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
       if (!bin.glow) {
@@ -872,9 +864,7 @@ export class BetaRobot implements RobotRig {
 
   settle() {
     this.snap();
-    if (this.doffing === undefined) return;
-    this.doffing = -Infinity;
-    this.trainee(false);
+    this.vest?.settle();
   }
 
   get moving() {
@@ -2299,14 +2289,17 @@ export class BetaRobot implements RobotRig {
     this.trainee_ = on;
     if (on && !this.vest && !this.vestLoading && this.vestBytes) {
       this.vestLoading = true;
-      void this.vestBytes()
-        .then(async bytes => {
+      void Promise.all([this.vestBytes(), import('./robot-jacket')])
+        .then(async ([bytes, { RobotJacket }]) => {
           if (!bytes) return;
           const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
           const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
           let source: Mesh | undefined;
           gltf.scene.traverse(child => { if (child instanceof Mesh && !source) source = child; });
-          if (source) this.wearVest(source.geometry as BufferGeometry);
+          if (source) this.vest = new RobotJacket(source.geometry as BufferGeometry, this.chassis);
+          this.trainee(this.trainee_);
+          // Taken off while it was on its way: never seen.
+          this.vest?.settle();
           gltf.scene.traverse(child => { if (child instanceof Mesh) child.geometry.dispose(); });
         })
         .catch(() => undefined)
@@ -2314,139 +2307,13 @@ export class BetaRobot implements RobotRig {
     }
     const worn = on && !!this.vest;
     if (this.hullMesh && this.hullCount) for (const skin of this.skins) skin.cut(this.hullMesh, worn ? this.hullCount : Infinity);
-    if (!this.vest) return;
-    // Lot SORTIE-1: taken off while worn, the jacket flies up off the robot and shrinks away in
-    // DOFF_MS (the arms are drawn at once, under it). Presentation only: the World freed them already.
-    if (on) {
-      this.doffing = undefined;
-      this.vest.position.set(0, 0, 0);
-      this.vest.scale.setScalar(1);
-      this.vest.rotation.set(0, 0, 0);
-      this.vest.visible = true;
-      return;
-    }
-    if (!this.vest.visible || this.gripped) return;
-    const now = performance.now();
-    this.doffing ??= now;
-    const t = Math.min(1, (now - this.doffing) / DOFF_MS);
-    if (t >= 1) {
-      this.doffing = undefined;
-      this.vest.visible = false;
-      this.vest.position.set(0, 0, 0);
-      this.vest.scale.setScalar(1);
-      this.vest.rotation.set(0, 0, 0);
-      return;
-    }
-    // Pulled up (eased in), a quarter turn, smaller as it goes.
-    this.vest.position.set(0, 0.55 * t * t, -0.05 * t);
-    this.vest.rotation.set(0, t * Math.PI / 2, 0.2 * t);
-    this.vest.scale.setScalar(1 - 0.6 * t);
+    // Taken off, its arms are drawn at once; the jacket goes its own way (SORTIE-1, robot-jacket.ts).
+    this.vest?.wear(on);
   }
 
-  /** Start of the jacket's flight off the robot (ms, `performance.now`), while it flies. */
-  private doffing: number | undefined;
-  /** Lot SORTIE-3: the straitjacket's gesture being drawn, when it started (ms), and its hold. */
-  private gestureKey: string | undefined;
-  private gestureStart = 0;
-  private gripped: { readonly offset: Matrix4; readonly world: Matrix4 } | undefined;
-  private dropping = false;
-  private readonly scratch = new Matrix4();
-
-  /**
-   * Lot SORTIE-3 (greg's unboxing scene): a gesture of the straitjacket. `tug`: pulled backwards in
-   * vain, it stretches and snaps back (the gag of the first try; the only time it bends). `take`:
-   * held by `holder` (a part of another model), it follows it rigidly as it was when taken. `drop`:
-   * let go, it falls and is gone. Presentation only, on its own clock (TUG_MS, DROP_MS).
-   */
-  jacketGesture(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined) {
-    const vest = this.vest;
-    if (!vest) return;
-    const now = performance.now();
-    if (gesture?.key !== this.gestureKey) {
-      this.gestureKey = gesture?.key;
-      this.gestureStart = now;
-      if (gesture?.mode === 'take') {
-        // Held where it is now: its world place against the holder's, kept as long as it holds.
-        this.doffing = undefined;
-        vest.visible = true;
-        this.chassis.updateWorldMatrix(true, true);
-        holder?.updateWorldMatrix(true, false);
-        const world = vest.matrixWorld.clone();
-        const offset = holder ? holder.matrixWorld.clone().invert().multiply(world) : new Matrix4();
-        this.gripped = { offset, world };
-      }
-      this.dropping = gesture?.mode === 'drop' && this.gripped !== undefined;
-      if (!gesture) this.gripped = undefined;
-    }
-    const t = (now - this.gestureStart) / 1000;
-    if (gesture?.mode === 'tug' && this.trainee_) {
-      // Stretched backwards (+z, the back), held a beat, then snapped back with a small wobble.
-      const pull = t < TUG_SECONDS * 0.45 ? Math.sin((t / (TUG_SECONDS * 0.45)) * Math.PI / 2)
-        : t < TUG_SECONDS ? Math.cos(((t - TUG_SECONDS * 0.45) / (TUG_SECONDS * 0.55)) * Math.PI * 2.5) * Math.exp(-4 * (t - TUG_SECONDS * 0.45)) : 0;
-      vest.position.set(0, 0.025 * pull, 0.07 * pull);
-      vest.rotation.set(-0.12 * pull, 0, 0);
-      vest.scale.set(1 - 0.04 * pull, 1 + 0.05 * pull, 1 + 0.3 * pull);
-      this.tugging = t < TUG_SECONDS;
-      return;
-    }
-    this.tugging = false;
-    if (!this.gripped) return;
-    const place = this.gripped.world;
-    if (gesture?.mode === 'take' && holder) {
-      holder.updateWorldMatrix(true, false);
-      place.multiplyMatrices(holder.matrixWorld, this.gripped.offset);
-    }
-    if (this.dropping) {
-      const fall = Math.min(t, DROP_SECONDS);
-      // Straight down from where it was let go, a little turn as it falls; gone at the end.
-      this.scratch.makeTranslation(0, -4.9 * fall * fall, 0).multiply(place);
-      if (t >= DROP_SECONDS) {
-        vest.visible = false;
-        this.gripped = undefined;
-        this.dropping = false;
-        return;
-      }
-    } else this.scratch.copy(place);
-    vest.visible = true;
-    // Back into the chassis' frame, which carries the vest.
-    this.chassis.updateWorldMatrix(true, false);
-    this.scratch.premultiply(this.chassis.matrixWorld.clone().invert());
-    this.scratch.decompose(vest.position, vest.quaternion, vest.scale);
-  }
-
-  private tugging = false;
-
-  /** Builds the straitjacket's mesh: the jacket and its print, one geometry, one draw call. */
-  wearVest(source: BufferGeometry) {
-    if (this.vest) return;
-    const jacket = toFloat(source.clone());
-    jacket.deleteAttribute('uv');
-    const count = jacket.getAttribute('position').count;
-    // The cloth reads a plain corner of the canvas; the print quad maps the whole canvas.
-    const uvs = new Float32Array(count * 2).fill(0.01);
-    jacket.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-    const { x, low, high, z } = VEST_PRINT;
-    const print = new BufferGeometry();
-    print.setAttribute('position', new Float32BufferAttribute([-x, low, z, x, low, z, x, high, z, -x, high, z], 3));
-    print.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    print.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    print.setIndex([0, 1, 2, 0, 2, 3]);
-    const geometry = merge([jacket, print]);
-    this.geometries.add(geometry);
-    const material = new MeshStandardMaterial({ color: VEST_CLOTH, roughness: 0.95, metalness: 0 });
-    const texture = vestPrint((high - low) / (2 * x));
-    if (texture) {
-      material.color.set(0xffffff);
-      material.map = texture;
-    }
-    patchTones(material);
-    this.materials.push(material);
-    this.vest = new Mesh(geometry, material);
-    this.vest.name = 'trainee_vest';
-    this.vest.castShadow = true;
-    this.vest.receiveShadow = true;
-    this.chassis.add(this.vest);
-    this.trainee(this.trainee_);
+  /** Lots SORTIE-3 and 4: the straitjacket pulled in vain, held by `holder` (a part of another model), or let go. */
+  jacketGesture(gesture: JacketDrawn | undefined, holder: Object3D | undefined) {
+    this.vest?.play(gesture, holder);
   }
 
   get isTrainee() {
@@ -2454,7 +2321,7 @@ export class BetaRobot implements RobotRig {
   }
 
   get vestFlying() {
-    return this.doffing !== undefined || this.tugging || this.gripped !== undefined;
+    return this.vest?.busy === true;
   }
 
   get vestWorn() {
@@ -2464,6 +2331,7 @@ export class BetaRobot implements RobotRig {
   dispose() {
     if (this.led) disposeLed(this.led);
     this.cells?.dispose();
+    this.vest?.dispose();
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const skin of this.skins) skin.dispose();
@@ -2475,43 +2343,8 @@ export class BetaRobot implements RobotRig {
   }
 }
 
-/**
- * The straitjacket's canvas: cloth all over, TRAINEE in large stencil letters and SUPERVISED
- * TRAINING under it, as printed on the back of a work jacket. `aspect`: height / width of the
- * back panel. Undefined without a DOM (unit tests): the jacket is then plain cloth.
- */
-function vestPrint(aspect: number) {
-  if (typeof document === 'undefined') return undefined;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = Math.round(256 * aspect);
-  const context = canvas.getContext('2d');
-  if (!context) return undefined;
-  const { width, height } = canvas;
-  context.fillStyle = VEST_CLOTH;
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = VEST_INK;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const fit = (text: string, size: number, y: number, weight: string) => {
-    context.font = `${weight} ${size}px Impact, 'Arial Black', sans-serif`;
-    const scale = Math.min(1, (width * 0.9) / context.measureText(text).width);
-    context.save();
-    context.translate(width / 2, y);
-    context.scale(scale, 1);
-    context.fillText(text, 0, 0);
-    context.restore();
-  };
-  fit('TRAINEE', Math.round(height * 0.36), height * 0.4, '900');
-  context.fillRect(width * 0.08, height * 0.63, width * 0.84, Math.max(2, height * 0.025));
-  fit('SUPERVISED TRAINING', Math.round(height * 0.13), height * 0.77, '700');
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
 /** Plain float positions and normals (the quantized ones merge badly and patch no shader). */
-function toFloat(geometry: BufferGeometry) {
+export function toFloat(geometry: BufferGeometry) {
   for (const name of ['position', 'normal', 'color'] as const) {
     const attribute = geometry.getAttribute(name);
     if (!attribute) continue;
@@ -2538,7 +2371,7 @@ function toFloat(geometry: BufferGeometry) {
 }
 
 /** One indexed geometry from several with the same attributes (no addon import for a dozen meshes). */
-function merge(geometries: BufferGeometry[]) {
+export function mergeParts(geometries: BufferGeometry[]) {
   if (geometries.length === 1) return geometries[0]!;
   const first = geometries[0]!;
   const names = Object.keys(first.attributes);

@@ -382,7 +382,7 @@ function shotFields(context: FieldsContext, step: Shot) {
   return { inline, below };
 }
 
-export const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture', 'straitjacket', 'jacket-tug', 'jacket-take', 'jacket-drop', 'carried'] as const;
+export const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture', 'straitjacket', 'jacket-tug', 'jacket-take', 'jacket-drop', 'arms', 'carried'] as const;
 export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotCommand {
   switch (verb) {
     case 'goto': return { do: 'goto', to: [room.spawn[0], room.spawn[2]], timeout: 12, otherwise: 'continue' };
@@ -401,8 +401,9 @@ export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): Rob
     // Lot SORTIE-3 (greg's unboxing scene): the straitjacket pulled in vain, taken by a part, let go.
     case 'jacket-tug': return { do: 'jacket-tug' };
     case 'jacket-take': return { do: 'jacket-take', entity: room.entities.find(item => item.importedModel)?.id ?? 'modele', part: 'pince' };
-    case 'jacket-drop': return { do: 'jacket-drop' };
-    case 'carried': return { do: 'carried', heading: 180, seconds: 2, ease: 'ease-in-out', about: [room.spawn[0], room.spawn[2]] };
+    case 'jacket-drop': return { do: 'jacket-drop', rest: 0 };
+    case 'arms': return { do: 'arms', out: true };
+    case 'carried': return { do: 'carried', heading: 180, seconds: 2, ease: 'ease-in-out', about: [room.spawn[0], room.spawn[2]], centre: false };
   }
 }
 function robotFields(context: FieldsContext, step: Robot) {
@@ -425,7 +426,9 @@ function robotFields(context: FieldsContext, step: Robot) {
     case 'jump': inline.push(' force ', numberField(`${key}.power`, action.power, power => set({ ...action, power: Math.max(0, Math.min(1, power)) }), { min: 0, max: 1, step: 0.1, label: 'Force (0 à 1)' })); break;
     case 'lamp': inline.push(select(`${key}.on`, [['on', 'allumer'], ['off', 'éteindre']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Lampe')); break;
     case 'straitjacket': inline.push(select(`${key}.on`, [['off', 'retirée (bras et pince rendus)'], ['on', 'remise']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Camisole')); break;
-    case 'jacket-tug': case 'jacket-drop': break;
+    case 'jacket-tug': break;
+    case 'jacket-drop': inline.push(' posée à ', numberField(`${key}.rest`, action.rest, rest => set({ ...action, rest: Math.max(0, rest) }), { min: 0, max: 50, step: 0.05, label: 'Hauteur où elle se pose (0 : elle disparaît)' }), ' m'); break;
+    case 'arms': inline.push(select(`${key}.out`, [['on', 'sortir'], ['off', 'ranger']], action.out ? 'on' : 'off', value => set({ ...action, out: value === 'on' }), 'Bras')); break;
     case 'jacket-take':
       inline.push(' par ', ...targetField(context, 'entity', action.entity, room.entities.filter(item => item.importedModel), target => set({ ...action, entity: target.id }), target => (target.importedModel ? undefined : 'pas un modèle articulé')),
         ' pièce ', textField(`${key}.part`, action.part, part => { if (part) set({ ...action, part }); }, { label: 'Pièce du modèle (Meshs › liaisons)', max: 64 }));
@@ -434,7 +437,8 @@ function robotFields(context: FieldsContext, step: Robot) {
       inline.push(' jusqu’au cap ', numberField(`${key}.heading`, action.heading, heading => set({ ...action, heading }), { min: -360, max: 360, step: 15, label: 'Cap (°)' }), '° en ',
         numberField(`${key}.seconds`, action.seconds, seconds => set({ ...action, seconds: Math.max(0.1, seconds) }), { min: 0.1, max: 30, step: 0.1, label: 'Durée (s)' }), ' s autour de x ',
         numberField(`${key}.ax`, action.about[0], x => set({ ...action, about: [x, action.about[1]] }), { min: -100, max: 100, step: 0.05, label: 'X (m)' }), ' z ',
-        numberField(`${key}.az`, action.about[1], z => set({ ...action, about: [action.about[0], z] }), { min: -100, max: 100, step: 0.05, label: 'Z (m)' }));
+        numberField(`${key}.az`, action.about[1], z => set({ ...action, about: [action.about[0], z] }), { min: -100, max: 100, step: 0.05, label: 'Z (m)' }),
+        select(`${key}.centre`, [['off', 'sans le recentrer'], ['on', 'en le recentrant sur ce point']], action.centre ? 'on' : 'off', value => set({ ...action, centre: value === 'on' }), 'Recentrer'));
       break;
     case 'interact':
       inline.push(...targetField(context, 'entity', action.entity, room.entities.filter(item => item.mechanism), target => set({ ...action, entity: target.id }), target => (target.mechanism ? undefined : 'rien à actionner')));

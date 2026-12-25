@@ -21,6 +21,9 @@ export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple
 /** A hand on a control (MAINS-6): where it touches it, in the world. */
 export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple; /** Both hands (MAINS-7), this far apart (m). */ readonly apart?: number }
 
+/** A gesture of the straitjacket to draw; `rest`: how high it comes to lie once let go (m), 0: it falls and is gone. */
+export interface JacketDrawn { readonly mode: 'tug' | 'take' | 'drop'; readonly key: string; readonly rest?: number }
+
 export interface RobotRig {
   readonly group: Group;
   readonly triangles: number;
@@ -68,7 +71,7 @@ export interface RobotRig {
   /** The straitjacket is flying off (lot SORTIE-1): every frame is drawn until it is gone. */
   readonly vestFlying?: boolean;
   /** Lot SORTIE-3: the straitjacket's gesture (pulled in vain, held by `holder`, let go); `key` changes with each gesture. */
-  jacketGesture?(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined): void;
+  jacketGesture?(gesture: JacketDrawn | undefined, holder: Object3D | undefined): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

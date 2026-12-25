@@ -13,11 +13,11 @@ const part = (entity: Record<string, unknown>) => entity as unknown as Entity;
  * The entity of the robot arm whose base stands at `base` (the model is fitted to the entity box,
  * so the box is the arm's bounds at rest scaled by `scale`, shifted by its centre).
  */
-export function robotArmEntity(id: string, base: Entity['position'], scale = ROBOT_ARM_SCALE): Entity {
-  const { size, center } = bundledModel(ROBOT_ARM_MODEL)!.manifest;
+export function robotArmEntity(id: string, base: Entity['position'], scale = ROBOT_ARM_SCALE, model = ROBOT_ARM_MODEL): Entity {
+  const { size, center } = bundledModel(model)!.manifest;
   const fitted = size.map(value => Number((value * scale).toFixed(4))) as Entity['position'];
   return part({
-    id, label: 'Bras robotique', importedModel: ROBOT_ARM_MODEL, color: '#e0a030', solid: true,
+    id, label: 'Bras robotique', importedModel: model, color: '#e0a030', solid: true,
     position: [Number((base[0] + center[0] * scale).toFixed(4)), Number((base[1] + center[1] * scale).toFixed(4)), Number((base[2] + center[2] * scale).toFixed(4))],
     size: fitted, mechanism: { type: 'articulated' },
   });

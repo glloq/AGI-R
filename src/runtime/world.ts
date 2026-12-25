@@ -300,6 +300,8 @@ export interface JacketGesture {
   /** `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
+  /** `drop`: how high it comes to lie (world y, m); absent, it falls and is gone. */
+  readonly rest?: number;
 }
 
 type SafePlace = { position: Position; heading: number };
@@ -414,7 +416,7 @@ export class World {
   /** The straitjacket's last gesture (lot SORTIE-3): pulled in vain, taken by a part, dropped; the view draws it. */
   private gesture: JacketGesture | undefined;
   /** R-01 turned by what carries it (a turntable, lot SORTIE-3): heading and place turn over time. */
-  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
+  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number]; slide: number | undefined } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   body: RobotBody;
@@ -1558,9 +1560,9 @@ export class World {
   }
 
   /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
-  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string) {
+  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string, rest?: number) {
     if (mode === 'take') this.wearJacket(false);
-    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}) };
+    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}), ...(rest ? { rest } : {}) };
     this.changes++;
     return true;
   }
@@ -1568,12 +1570,13 @@ export class World {
   /**
    * R-01 turned by what carries it (lot SORTIE-3: the turntable of the unboxing station): its
    * heading turns to `heading` degrees (the shortest way) in `seconds`, and its place turns around
-   * `about` (x, z) with it, as the turntable's visual turns. It drives nothing; it never holds a clip.
+   * `about` (x, z) with it, as the turntable's visual turns. `centre`: it also ends right on `about`
+   * (chocks that push it into place). It drives nothing; it never holds a clip.
    */
-  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number]) {
+  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number], centre: boolean) {
     const wanted = heading * Math.PI / 180 - this.heading;
     const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
-    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about };
+    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about, slide: centre ? 0 : undefined };
     return true;
   }
 
@@ -1585,8 +1588,11 @@ export class World {
     spin.done += delta;
     // Heading 0 faces −Z and grows to the left (atan2(−x, −z)): a turn of +delta turns the place the same way.
     const [cx, cz] = spin.about;
-    const dx = this.player[0] - cx;
-    const dz = this.player[2] - cz;
+    // Recentred as it turns (SORTIE-4): what is left of its way to `about` shrinks with the share done.
+    const left = spin.slide === undefined ? 1 : share >= 1 ? 0 : (1 - share) / (1 - spin.slide);
+    if (spin.slide !== undefined) spin.slide = share;
+    const dx = (this.player[0] - cx) * left;
+    const dz = (this.player[2] - cz) * left;
     const cos = Math.cos(delta);
     const sin = Math.sin(delta);
     this.player[0] = cx + dx * cos + dz * sin;
@@ -2955,8 +2961,9 @@ export class World {
           case 'straitjacket': this.wearJacket(action.on); return true;
           case 'jacket-tug': return this.jacketMove('tug');
           case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
-          case 'jacket-drop': return this.jacketMove('drop');
-          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about);
+          case 'jacket-drop': return this.jacketMove('drop', undefined, undefined, action.rest);
+          case 'arms': return this.setArms(action.out);
+          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about, action.centre);
           default: return false;
         }
       },
