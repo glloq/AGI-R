@@ -105,3 +105,20 @@ test('un texte peint se lit de gauche à droite pour qui regarde la face', () =>
     expect(right[0]! * expected[0]! + right[2]! * expected[2]!).toBeGreaterThan(0);
   }
 });
+
+test('au sol, un texte ou une flèche tourne avec son objet', () => {
+  const arrow = (yaw: number, size: [number, number, number]) => ({
+    id: 'fleche', label: 'Flèche', position: [0, 0, 0], size, color: '#ffffff', solid: false, yaw,
+    mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', clue: false, reveal: 'always', frame: 'none' },
+  }) as unknown as Parameters<typeof buildDecal>[0];
+  // A quarter turn swaps the sides of the picture, as it does those of its box.
+  expect(decalExtent(arrow(0, [0.4, 0.01, 1.2]), '+y')).toEqual([0.4, 1.2]);
+  expect(decalExtent(arrow(1, [1.2, 0.01, 0.4]), '+y')).toEqual([0.4, 1.2]);
+  // Three quarters: the top of the picture (first two corners of its plane) points east, for who rolls that way.
+  const painted = arrow(3, [1.2, 0.01, 0.4]);
+  const { mesh } = buildDecal({ ...painted, mechanism: { type: 'decal', facing: '+y', content: 'texture', texture: 'tex-0123456789abcdef', clue: true, reveal: 'always', frame: 'none' } }, () => new Texture());
+  const corners = mesh.geometry.getAttribute('position');
+  expect([corners.getX(0), corners.getX(1), corners.getX(2), corners.getX(3)].map(x => Number(x.toFixed(2)))).toEqual([0.6, 0.6, -0.6, -0.6]);
+  // On a wall, `facing` says it all: the turn changes nothing.
+  expect(decalExtent(arrow(1, [0.01, 1, 0.4]), '+x')).toEqual([0.4, 1]);
+});

@@ -2,11 +2,12 @@
 // its end wall, the garlands still up, the shelves all round; cut off in the middle. Then a cupboard with one sheet
 // of paper and the hatch to level 02 (docs/183). Who came quickly is congratulated for it.
 import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
-import { createFormPiece, withFormChange } from '../../forms';
+import { dressedEntities } from '../../dressed-prefabs';
 import type { Entity } from '../../room';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Music } from '../../music';
 import { box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, when, zia, type NiveauPart, type Step } from './commun';
+import { form } from './surfaces';
 
 /** How long the ceremony lasts before it is cut (s). */
 const PARTY = 24;
@@ -39,12 +40,6 @@ const CANNONS = [[1.5, 12.4], [6.5, 12.4], [1.5, 17.6], [6.5, 17.6]] as const;
 /** One turn of the light show: two by two. */
 const flash: Step[] = [turnOn('gyro-1'), turnOn('gyro-4'), turnOff('gyro-2'), turnOff('gyro-3'), wait(0.5), turnOff('gyro-1'), turnOff('gyro-4'), turnOn('gyro-2'), turnOn('gyro-3'), wait(0.5)];
 
-/** A form of the library, painted. */
-function form(id: string, label: string, shape: Parameters<typeof createFormPiece>[1], params: Record<string, number>, at: readonly [number, number, number], tint: string, extra: Partial<Entity> = {}): Entity {
-  let made = createFormPiece({ entities: [] }, shape, at[0], at[2]);
-  for (const [key, value] of Object.entries(params)) made = withFormChange(made, { param: [key, value] });
-  return { ...made, id, label, position: [...at], color: tint, solid: false, surface: { material: 'plaster', tint }, ...extra } as Entity;
-}
 /** A balloon and its string, tied to the floor. */
 const balloon = (rank: number, x: number, y: number, z: number, tint: string): Entity[] => [
   form(`ballon-${rank}`, 'Ballon (dégonflé depuis)', 'sphere', { r: 0.16 }, [x, y, z], tint),
@@ -77,7 +72,7 @@ export default {
     for (const [index, [x, z, turns, label]] of ([
       [8.9, 10.42, 0, 'Rayonnage · guirlandes, 1998 à 2011'], [6.9, 10.42, 0, 'Rayonnage · pièces détachées'], [4.9, 10.42, 0, 'Rayonnage · gobelets'],
       [5.3, 19.58, 2, 'Rayonnage · discours non lus'], [-1.6, 19.58, 2, 'Rayonnage · câbles emmêlés'],
-    ] as const).entries()) put('kit:storage-rack', `rayon-fete-${index + 1}`, label, [x, z], {}, turns);
+    ] as const).entries()) add(...dressedEntities('dressed-storage-rack', { prefix: `rayon-fete-${index + 1}`, baseId: `rayon-fete-${index + 1}`, label, position: [x, 1, z], yaw: turns, garnish: (['tidy', 'sparse', 'none', 'sparse', 'tidy'] as const)[index]! }));
     for (const [index, [x, z, tag, tint]] of ([
       [3.1, 11, 'CONFETTIS', '#d8452e'], [7.4, 12.6, 'NAPPES', '#2f7fd0'], [3.9, 17.6, 'BOUGIES', '#3f9a4a'], [7.1, 17.7, 'FRAGILE', '#c9992e'],
     ] as const).entries()) {

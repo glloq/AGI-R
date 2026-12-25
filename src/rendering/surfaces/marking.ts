@@ -13,10 +13,11 @@ export const SCREEN_GREY = 0x707070;
 type Symbol = (typeof markingSymbols)[number];
 
 /** Painted size of a marking: the two box axes across its facing direction (width, height). */
-export function decalExtent(entity: Pick<Entity, 'size'>, facing: Decal['facing']): [number, number] {
+export function decalExtent(entity: Pick<Entity, 'size' | 'yaw'>, facing: Decal['facing']): [number, number] {
   const [w, h, d] = entity.size;
   if (facing[1] === 'x') return [d, h];
-  if (facing[1] === 'y') return [w, d];
+  // On a floor or a ceiling the picture turns with its object: a quarter turn swaps its sides.
+  if (facing[1] === 'y') return (entity.yaw ?? 0) % 2 ? [d, w] : [w, d];
   return [w, h];
 }
 

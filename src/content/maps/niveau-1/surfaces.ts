@@ -1,0 +1,66 @@
+// Level 1: how a room is given its own look on its walls, floor and ceiling (docs/183, « L'habillage »).
+// Panels are thin boxes that nothing bumps into; lines, bands and lights are routes, drawn together.
+import { createFormPiece, withFormChange } from '../../forms';
+import type { Entity } from '../../room';
+import type { ProceduralMaterialId } from '../../surface-materials';
+import { box, flat, picture, RECTS, WALL, type Place, type Way } from './commun';
+
+type Finish = readonly [material: ProceduralMaterialId, tint: string];
+type Side = 'north' | 'south' | 'east' | 'west';
+/** Side of a point of a route: the normal of the surface it lies on. */
+const NORMAL = { west: 1, east: 2, floor: 3, ceiling: 4, north: 5, south: 6 } as const;
+
+/** Where the inner face of a wall of a room stands, along its own axis. */
+export function face(place: Place, side: Side): number {
+  const [x, z, width, depth] = RECTS[place];
+  return { west: x + WALL / 2, east: x + width - WALL / 2, north: z + WALL / 2, south: z + depth - WALL / 2 }[side];
+}
+const inward = (side: Side) => (side === 'west' || side === 'north' ? 1 : -1);
+
+/** Cladding on a wall, from `from` to `to` along it and from `low` to `high`: under the signs, nothing bumps into it. */
+export function cladding(id: string, label: string, place: Place, side: Side, [from, to]: readonly [number, number], [low, high]: readonly [number, number], [material, tint]: Finish, thick = 0.01): Entity {
+  const at = face(place, side) + inward(side) * (thick / 2 - 0.004), along = (from + to) / 2, y = (low + high) / 2;
+  const long = side === 'north' || side === 'south';
+  return box(id, label, long ? [along, y, at] : [at, y, along], long ? [to - from, high - low, thick] : [thick, high - low, to - from], tint, { solid: false, surface: { material, tint } });
+}
+/** A covering laid on the floor. */
+export const covering = (id: string, label: string, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [material, tint]: Finish, y = 0.004): Entity =>
+  box(id, label, [(x0 + x1) / 2, y / 2, (z0 + z1) / 2], [x1 - x0, y, z1 - z0], tint, { solid: false, surface: { material, tint } });
+
+type Points = readonly (readonly [x: number, y: number, z: number, on?: number])[];
+/** Points along a wall at one height. */
+export function along(place: Place, side: Side, [from, to]: readonly [number, number], y: number): Points {
+  const at = face(place, side);
+  return side === 'north' || side === 'south' ? [[from, y, at], [to, y, at]] : [[at, y, from], [at, y, to]];
+}
+/** The same round the corners of a room: one run a wall, each from its first bound to its second. */
+export const round = (place: Place, y: number, runs: readonly (readonly [side: Side, from: number, to: number])[]): Points =>
+  runs.flatMap(([side, from, to]) => along(place, side, [from, to], y).map(([x, height, z]) => [x, height, z, NORMAL[side]] as const));
+const laid = (points: Points, on: keyof typeof NORMAL) => points.map(([x, y, z, own]) => [x, y, z, own ?? NORMAL[on]]);
+/** A band painted on a wall. */
+export const band = (id: string, on: Side, points: Points, color: string, radius = 0.03, style?: 'dashes' | 'hazard' | 'arrows') =>
+  ({ id, profile: 'barrier', kind: 'paint', color, radius, height: 0.03, solid: false, ...(style ? { style } : {}), points: laid(points, on) });
+/** A strip of LEDs, or night lights every `spacing` metres: they glow and light nothing, so they cost no lamp. */
+export const glow = (id: string, on: keyof typeof NORMAL, points: Points, color: 'white' | 'warm' | 'blue' | 'green' | 'red' | 'amber', radius = 0.012, spacing?: number) =>
+  ({ id, profile: 'glow', kind: spacing ? 'dots' : 'strip', color, radius, ...(spacing ? { spacing } : {}), points: laid(points, on) });
+/** A rail held off a wall. */
+export const rail = (id: string, on: Side, points: Points, color: string) => ({ id, profile: 'barrier', kind: 'handrail', color, radius: 0.02, height: 1, solid: false, points: laid(points, on) });
+
+/** A sign of the library on a wall or a thing: a shape, a bolt, a star. */
+export const symbol = (id: string, label: string, name: string, at: readonly [number, number, number], way: Way, size: number, tint: string): Entity =>
+  flat(id, label, at, way, [size, size], { content: 'symbol', symbol: name }, { color: tint });
+/** The same on the floor. */
+export const floorSymbol = (id: string, label: string, name: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, yaw = 0): Entity =>
+  ({ id, label, position: [x, y, z], size: [size, 0.01, size], color: tint, solid: false, ...(yaw ? { yaw } : {}),
+    mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: name, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+/** A framed picture. */
+export const framed = (id: string, label: string, artwork: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], frame: 'wood' | 'metal' | 'thin' = 'wood'): Entity => {
+  const made = picture(id, label, artwork, at, way, size);
+  return { ...made, mechanism: { ...made.mechanism, frame } } as Entity;
+};
+/** A form of the library, painted smooth. */
+export function form(id: string, label: string, shape: Parameters<typeof createFormPiece>[1], params: Record<string, number>, at: readonly [number, number, number], tint: string, extra: Partial<Entity> = {}): Entity {
+  let made = createFormPiece({ entities: [] }, shape, at[0], at[2]);
+  for (const [key, value] of Object.entries(params)) made = withFormChange(made, { param: [key, value] });
+  return { ...made, id, label, position: [...at], color: tint, solid: false, surface: { material: 'plaster', tint }, ...extra } as Entity;
+}

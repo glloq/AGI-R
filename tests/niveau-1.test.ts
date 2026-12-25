@@ -70,7 +70,8 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(checkFloorPlan(floorPlanSchema.parse(niveau1Plan()))).toEqual([]);
     for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
     expect(hasRoomSight(room)).toBe(true);
-    expect(room.entities.length).toBeLessThan(650);
+    // Dressed (06-habillage.ts), it nears the 800 objects a level may hold.
+    expect(room.entities.length).toBeLessThan(790);
   });
 
   it('garde la camisole, et ne fait parler que ZIA et Rouge', () => {

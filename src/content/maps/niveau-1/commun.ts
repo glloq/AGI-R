@@ -43,9 +43,9 @@ export function niveau1Plan(): FloorPlanInput {
     rooms: [
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
-      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' } }),
-      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, walls: { material: 'panels', tint: '#b9c1c5' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { light: 'dim', fixtures: { kind: 'none' } }),
+      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
+      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.4, light: 'dim' }),
     ],
@@ -56,7 +56,7 @@ export function niveau1Plan(): FloorPlanInput {
       { id: 'porte-mobilite', x: 25, z: 10, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
       // Test 2's way out: two swinging leaves, never locked before test 3, that R-01 pushes away from it.
       { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1.1, auto: false, look: 'office', motion: 'swing2', flip: true, frame: 'metal' },
-      { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'glass', frame: 'metal' },
+      { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'wood', motion: 'slide', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
     ],
     lamps: [
@@ -100,7 +100,7 @@ const textStyle = ({ font = 'condensed', background, align = 'center', size }: T
 /** Words on a wall. */
 export const sign = (id: string, text: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], look: TextLook = {}): Entity =>
   flat(id, `Panneau · ${text.replaceAll('\n', ' ')}`.slice(0, 80), at, way, size, { content: 'text', text, textStyle: textStyle({ background: '#1f4f6f', ...look }) }, { color: look.color ?? '#ffffff' });
-/** Words painted on the floor, read by someone who looks north. */
+/** Words painted on the floor, read by someone who looks north (`yaw` turns them). */
 export const painted = (id: string, text: string, [x, z]: readonly [number, number], size: readonly [number, number], color = '#e9e4d4'): Entity => ({
   id, label: `Marquage · ${text}`.slice(0, 80), position: [x, 0.006, z], size: [size[0], 0.01, size[1]], color, solid: false,
   mechanism: { type: 'decal', facing: '+y', content: 'text', text, textStyle: textStyle({}), frame: 'none', clue: false, reveal: 'always' },
