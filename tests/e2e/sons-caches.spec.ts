@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 test('Sons : les tapis roulants et les sons des animations apparaissent et se règlent (SONS-CACHES)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  await openTestRoom(page, fixtureRoom('salles/sortie-de-boite'), { atelier: 'sons' });
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const right = page.locator('[data-panel="right"] .sound-right');
-  // A conveyor of the hall: listed, « continu », its default rub said and tunable.
+  // A conveyor: listed, « continu », its default rub said and tunable.
   const left = page.locator('[data-panel="left"] .sound-left');
   const belt = left.locator('.sound-source-list button[data-sound-source="convoyeur-standard"]');
   await expect(belt).toHaveAttribute('data-kind', 'continuous');

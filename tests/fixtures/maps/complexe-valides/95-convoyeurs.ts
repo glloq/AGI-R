@@ -4,7 +4,7 @@
 // slide its length, width, height; the model follows (legs every 1,6 m at most, the belt scrolling
 // on top, nothing under it). In play, jump on one: it carries R-01 towards the side rooms.
 // Lot TAPIS-2: the small one wears steel slats, the standard one rollers; the line beside, chevrons.
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const SMALL_CONVEYOR = 'convoyeur-petit';
 export const STANDARD_CONVEYOR = 'convoyeur-standard';

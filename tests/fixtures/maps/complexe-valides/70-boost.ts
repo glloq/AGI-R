@@ -2,7 +2,7 @@
 // and its drift. Taken at full boost from the hall through its door, a tight turn on it spins the
 // tank out; the humanoid stumbles. Nothing drawn more: the hall is at its « PC modeste » budget of
 // objects, so the floor of the room carries the material (its own draw call, unchanged).
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const FLOOR_OIL = 'plan-floor-sombre';
 

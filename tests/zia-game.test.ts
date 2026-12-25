@@ -113,7 +113,7 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     void _trainee;
     const world = new World({ ...complexeRoom(), settings });
     settle(world, 3.5);
-    expect(world.zia.state.posts[0]).toMatchObject({ mood: 'happy', via: 'network' });
+    expect(world.zia.state.posts[0]).toMatchObject({ mood: 'happy', via: 'speaker', speaker: 'zia-haut-parleur-accueil' });
     expect(world.zia.state.posts[0]!.text?.length).toBeGreaterThan(3);
     at(world, 4.6, 0.75, up);
     world.heading = 0;

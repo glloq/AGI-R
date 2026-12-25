@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { levelLogic } from '../src/content/level-logic';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 
 test('logique intégrée (docs/97, AUTO-1) : les objets posés de Complexe disent ce qu’ils font seuls', () => {
-  const room = roomSchema.parse(complexeRoom());
+  const room = roomSchema.parse(complexeValidesRoom());
   const logic = levelLogic(room);
   const builtin = logic.sections.find(section => section.system === 'builtin')!;
   expect(builtin.title).toBe('Intégré aux objets');

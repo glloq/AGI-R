@@ -1,16 +1,12 @@
 // Complexe, the cast of AIs (lot IA-1, docs/96): on ZIA's storey, each screen shows one of the five
-// personalities. The green monitor stays ZIA's; the big screen is Bleu, the screen on
-// its stand Roux, and two small monitors on her desk Rouge (id noir) and Gris.
+// personalities. ZIA and Bleu are in the map (parties/40-etage-zia); here are the three greg took out
+// on 2026-12-24 (docs/178): Roux on her stand, Rouge (id noir) and Gris on two small monitors.
 // Lot IA-3: the others write too, in their own colours and moods (Rouge after ZIA's welcome,
 // Roux once R-01 says yes to ZIA); their screens take their mood.
-import { piece } from '../../../demos/demo-kit';
-import { up, type ComplexePart } from '../commun';
-import type { AiCastId } from '../../../ai-cast';
-import type { Entity, Room } from '../../../room';
-import type { Dialogue } from '../../../dialogues';
-
-/** Screens already in the level and who they show now. */
-const SHOWN: Readonly<Record<string, AiCastId>> = { 'zia-ecran-bleu': 'bleu', 'zia-ecran-ambre': 'roux' };
+import { piece } from '../../../../src/content/demos/demo-kit';
+import { up, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
+import type { Entity } from '../../../../src/content/room';
+import type { Dialogue } from '../../../../src/content/dialogues';
 
 /** Lot DG-1 (docs/98): Roux's dialogue, started by Orchestrer after a « oui » to ZIA. */
 const CHAT_ROUX: Dialogue = {
@@ -37,6 +33,10 @@ const CHAT_ROUX: Dialogue = {
 
 export default {
   entities: ({ structure, add }) => {
+    // Lot EC-1: the amber screen plays a short video (three images in turn, 2 s each) until ZIA comes on it.
+    add(up(piece(structure, 'zia:tv-stand', 'zia-ecran-ambre', 'Écran sur pied (petite vidéo)', [8.6, 2.2], {
+      zia: { tint: 'amber', gaze: true, react: true, who: 'roux' }, screen: { show: 'slides', images: ['blueprint', 'machine-photo', 'robot-poster'], seconds: 2 },
+    }, 3)));
     for (const [id, label, x, who] of [['ia-ecran-chef', 'Écran de Rouge', 5.5, 'noir'], ['ia-ecran-chat-gris', 'Écran de Gris', 6.5, 'gris']] as const) {
       add(up(piece(structure, 'zia:monitor', id, label, [x, 0.5], { size: [0.4, 0.32, 0.18], zia: { tint: 'green', gaze: true, react: true, who } } as Partial<Entity>), 0.75));
     }
@@ -52,10 +52,4 @@ export default {
       do: [{ do: 'wait', seconds: 6 }, { do: 'zia', who: 'noir', text: 'Une caisse pour Roux ? Pas pendant le service, R-01.', mood: 'concerned' }] },
   ],
   dialogues: [CHAT_ROUX],
-  finish: (room: Room) => ({
-    ...room,
-    entities: room.entities.map(entity => SHOWN[entity.id] && entity.zia ? { ...entity, zia: { ...entity.zia, who: SHOWN[entity.id] } }
-      // Lot IA-4: ZIA's own screen shows her digital eyes (the terminal keeps her round ones).
-      : entity.id === 'zia-ecran-vert' && entity.zia ? { ...entity, zia: { ...entity.zia, eyes: 'digital' as const } } : entity),
-  }),
 } satisfies ComplexePart;

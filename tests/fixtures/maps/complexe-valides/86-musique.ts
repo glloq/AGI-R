@@ -1,8 +1,8 @@
 // Complexe, the music of the hall (MUSIQUE-1, docs/136): a speaker high between the two doors plays
 // « La ronde de nuit » in a loop while the switch under it is on; muffled behind the walls.
-import { piece } from '../../../demos/demo-kit';
-import { RONDE_DE_NUIT } from '../../../ronde-de-nuit';
-import type { ComplexePart } from '../commun';
+import { piece } from '../../../../src/content/demos/demo-kit';
+import { RONDE_DE_NUIT } from '../../../../src/content/ronde-de-nuit';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   entities: ({ structure, add, put }) => {

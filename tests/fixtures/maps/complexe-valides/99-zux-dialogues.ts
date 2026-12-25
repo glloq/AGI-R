@@ -4,8 +4,8 @@
 // follow-up (the kind of branch ⧉ « Dupliquer » makes in one gesture). « Oui » hands over to Gris,
 // who asks the player to type a clue; « Non » lets Rouge grumble. Bleu's graph has no places: it
 // opens laid out by depth, readable at 85 %.
-import type { Dialogue } from '../../../dialogues';
-import type { ComplexePart } from '../commun';
+import type { Dialogue } from '../../../../src/content/dialogues';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 const BLEU: Dialogue = {
   id: 'bleu-apaise', label: 'Bleu apaise tout le monde', who: 'bleu',

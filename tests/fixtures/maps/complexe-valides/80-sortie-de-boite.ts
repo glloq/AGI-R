@@ -12,11 +12,11 @@
 // SORTIE-1: an AGV and a drone; SORTIE-2, two arms of the kit leaning in: both withdrawn.)
 // Budget: the arm is an imported articulated model (≈ 28 objects to draw); greg lets the hall go
 // over its « PC modeste » budget for it (2026-12-20: up to 200-300 % while testing).
-import type { AnimationCamera, AnimationClip } from '../../../animation/schema';
-import type { Entity, Room } from '../../../room';
-import { robotArmEntity } from '../../../robot-arm-prefabs';
-import { createFormPiece, withFormChange } from '../../../forms';
-import type { ComplexePart } from '../commun';
+import type { AnimationCamera, AnimationClip } from '../../../../src/content/animation/schema';
+import type { Entity, Room } from '../../../../src/content/room';
+import { robotArmEntity } from '../../../../src/content/robot-arm-prefabs';
+import { createFormPiece, withFormChange } from '../../../../src/content/forms';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const CALL_ZONE = 'zone-atelier';
 export const TURNTABLE = 'atelier-plateau';

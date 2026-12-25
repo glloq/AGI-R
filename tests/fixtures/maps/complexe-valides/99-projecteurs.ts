@@ -3,10 +3,10 @@
 // enough for R-01 to throw its shadow on the canvas when it stops in front of it (PROJ-2). In the dark room a
 // film projector stands on the duct and throws its countdown over the barrels; it waits for the switch
 // beside the door (the link shows in Orchestrer, like any other).
-import { createPiece } from '../../../pieces';
-import { rotateEntity } from '../../../room-edit';
-import type { Entity } from '../../../room';
-import { WALL, type ComplexePart } from '../commun';
+import { createPiece } from '../../../../src/content/pieces';
+import { rotateEntity } from '../../../../src/content/room-edit';
+import type { Entity } from '../../../../src/content/room';
+import { WALL, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const PROJECTION = { hall: 'projecteur-hall', canvas: 'projecteur-toile', film: 'projecteur-bobines', button: 'projecteur-bouton' } as const;
 

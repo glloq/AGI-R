@@ -1,23 +1,20 @@
-// Complexe, the red room (emergency light): the crate to push onto the plate, its pipes and its alert poster.
-import { cue, say } from '../../../demos/demo-kit';
+// Complexe, the red room (emergency light): emptied of what greg validated (docs/178: the crate and its
+// plate, the components table, the waving arm), it keeps its light and its pipes. R-01 coming in is
+// what ZIA, Bleu and Orchestrer's sheets listen to, a detection zone in place of the plate.
+import { say } from '../../../demos/demo-kit';
 import { HEIGHT, on, type ComplexePart } from '../commun';
-import type { Entity } from '../../../room';
+
+export const RED_ROOM = 'rouge-presence';
 
 export default {
-  entities: ({ add, put }) => {
-    // Red room (emergency light): the crate and its plate.
-    put('push-block', 'caisse', 'Caisse à pousser', [10, 1.4]);
-    put('weight-plate', 'plaque-rouge', 'Plaque de la salle rouge', [12.2, 2.2]);
-    add({ id: 'alerte-rouge', label: 'Affiche d’alerte', position: [11, 1.5, 3.419], size: [0.42, 0.3, 0.005], color: '#1f2328', solid: false,
-      mechanism: { type: 'decal', facing: '-z', content: 'document', document: { title: 'ATTENTION', lines: ['Plaque de charge', 'Caisse seulement'], style: 'alert' }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+  entities: ({ put }) => {
+    put('zone', RED_ROOM, 'R-01 dans la salle rouge', [11, 1.75], { position: [11, 0.5, 1.75], size: [2.6, 1, 2.6] });
   },
   reactions: [
-    { id: 'rouge', label: 'Plaque de la salle rouge', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }], do: [cue('success'), say('Plaque chargée : le terminal de l’étage attend le code.')] },
+    { id: 'rouge', label: 'R-01 entre dans la salle rouge', once: true, when: [{ on: 'turns-on', entity: RED_ROOM }], do: [say('Rien ici. Le code de sortie est dans la pièce sombre, juste à côté.')] },
   ],
   routes: [
-    // The hazard line in front of the plate.
-    { id: 'ligne-rouge', profile: 'floor-line', color: 'yellow', style: 'hazard', width: 0.12, points: [[11.2, 0.4], [11.2, 3.1]] },
-    // Pipes of the red room along its north wall with clamps; one solid on the floor (12 cm): R-01 and the crate go round it.
+    // Pipes of the red room along its north wall with clamps; one solid on the floor (12 cm): R-01 goes round it.
     { id: 'rouge-1', profile: 'pipe', color: 'red', radius: 0.04, clamps: true, points: [on.north(9.4, 0.7, 0, 0.04), on.north(12.6, 0.7, 0, 0.04), on.north(12.6, HEIGHT - 0.3, 0, 0.04)] },
     { id: 'tuyau-sol', profile: 'pipe', color: 'yellow', radius: 0.06, clamps: true, solid: true, points: [on.floor(12.85 - 0.06, 3, 0.06), on.floor(10, 3, 0.06)] },
   ],
