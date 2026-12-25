@@ -25,6 +25,8 @@ convoyeurs iront dans tous les sens et angles possibles) ».
   poteaux), Grilles (deux lisses et des barreaux), Rebords (côtés pleins de 12 cm). Aux virages, le
   côté tourné vers l'autre tronçon reste ouvert (`mechanism.sidesOpen`). Le même choix existe sur un
   convoyeur seul du catalogue (fiche « Convoyeur »).
+- Collisions : la bande, et une boîte mince par paire de pieds (`conveyorLegBodies`, calculée, rien à
+  régler). R-01 passe sous la bande entre deux paires. Ni la caméra ni la lumière ne les testent.
 - Modèle `conveyor` du kit : le lit suit la pente, les pieds descendent sous la boîte de
   `legs` ; tout reste sous 450 triangles à 8 m (budget du kit : 600).
 - Outil (depuis TAPIS-3, docs/168) : Outils › Interactions › Plateformes › Tapis, « Tapis tracé par points » (`src/apps/conveyor-tool.ts`).
@@ -51,7 +53,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
   couleur), les mêmes pour les vignettes de l'inspecteur (`src/apps/belt-look-panel.ts`).
 - Les motifs pointent dans le sens porté, vitesse négative comprise. La bande s'enroule sur un tambour
   aux bouts. Châssis : rails latéraux, âme en retrait, traverses des pieds hauts
-  (`conveyor-frame.ts` : ce que châssis et bande partagent).
+  (`src/content/conveyor-frame.ts` : ce que châssis et bande partagent).
 - Virages : le tronçon qui s'arrête au milieu du coin n'y est plus dessiné (`conveyorTrim`, lu dans
   `sidesOpen`, désormais écrit même sans habillage) ; la physique ne change pas.
 - Se règle sur un convoyeur seul, une ligne tracée (`conveyorLines[].look`, `tint`), un tapis au sol

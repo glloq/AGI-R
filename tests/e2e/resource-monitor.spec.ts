@@ -129,6 +129,8 @@ test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’expo
   await page.locator('[data-resource-bar] [data-open-resources]').click();
   const dialog = page.getByRole('dialog', { name: /Ressources du niveau/ });
   await dialog.getByRole('tab', { name: 'Éléments' }).click();
+  // By triangles: the list opens on what limits the level, today its speakers, where no lamp counts.
+  await dialog.locator('[data-resource-metric]').selectOption('gpu.triangles');
   // A lamp of the level (only the lamps: other objects may cost more): « Ouvrir » closes the modal and selects it in the editor.
   await dialog.locator('.resource-more-filters summary').click();
   await dialog.getByLabel('Type d’objet').selectOption('light');
