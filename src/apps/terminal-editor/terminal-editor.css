@@ -530,3 +530,7 @@
 .dlg-sends li > .dlg-chips { flex: 1 1 100%; }
 .dlg-try { display: grid; gap: 4px; }
 .dlg-test-truths { display: grid; gap: 2px; }
+
+/* FINITION-1 (docs/190): the handles that fold the columns lay over the « Créer pour ZIA » buttons and the graph. */
+.term-columns.panel-columns > .term-main { padding-inline: 20px; }
+.term-columns.panel-columns > .term-main > .panel-columns-edge { width: 16px; min-width: 0; padding: 0; }

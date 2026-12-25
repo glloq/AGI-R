@@ -32,7 +32,7 @@ test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, re
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'stairs');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(side).toBeVisible();
   // Only the ways between storeys: no room drawing here, the catalogue's ramps and lifts below.
   await expect(side.locator('[data-room-mode="room"]')).toBeHidden();
@@ -82,7 +82,7 @@ test('Pièces : angles et lignes au sol de l’étage, accroche, mur fantôme pe
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await side.locator('[data-room-mode="room"]').click();
   // The two rooms' corners: 6 points at the floor.
   await expect(view).toHaveAttribute('data-room-corners', '6');
@@ -112,7 +112,7 @@ test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage d
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   // A storey over the technical room only.
   await side.locator('[data-room-item="local"]').click();
   await side.locator('[data-room-storey-add]').click();
@@ -144,7 +144,7 @@ test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’u
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await side.locator('[data-room-item="hall"]').click();
   await side.locator('[data-room-storey-add]').click();
   await openTool(left, 'stairs');
@@ -187,7 +187,7 @@ test('un clic dans la pièce pose l’ascenseur derrière le mur ; la pièce tra
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'stairs');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await side.locator('[data-room-core-preset="lift"]').click();
   const [inside] = await screen(view, [[2.6, 0, 3]]) as [[number, number]];
   await page.mouse.click(...inside);

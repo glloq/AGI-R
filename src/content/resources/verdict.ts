@@ -84,14 +84,14 @@ function verdictCore(report: ResourceReport): Verdict {
     }
   }
   if (state === 'optimal') {
-    const room = worst && report.hasPlan ? ` La salle la plus chargée, « ${worst.label} », est à ${formatPercent(worst.summary.percent)}.` : '';
+    const room = worst && report.hasPlan ? ` La pièce la plus chargée, « ${worst.label} », est à ${formatPercent(worst.summary.percent)}.` : '';
     return { ...say(state, `le niveau utilise ${formatPercent(level.summary.percent)} du budget « ${profile} ».${room}`),
       ...(worst && report.hasPlan ? { room: worst.id } : {}), ...(metric ? { metric: metric.id } : {}) };
   }
   // « Too many » only past the limit.
   const amount = (id: MetricId) => (state === 'over' ? `, ${metricDefinition(id).excess}` : ` en ${metricDefinition(id).plain.toLowerCase()}`);
   if (metric && busiest) {
-    return { ...say(state, `« ${busiest.room.label} » est la salle la plus chargée${amount(metric.id)} (${againstBudget(busiest.metric)}).`), room: busiest.room.id, metric: metric.id };
+    return { ...say(state, `« ${busiest.room.label} » est la pièce la plus chargée${amount(metric.id)} (${againstBudget(busiest.metric)}).`), room: busiest.room.id, metric: metric.id };
   }
   if (metric) return { ...say(state, `le niveau est chargé${amount(metric.id)} (${againstBudget(metric)}).`), metric: metric.id };
   return say(state, `${formatPercent(level.summary.percent)} du budget « ${profile} ».`);

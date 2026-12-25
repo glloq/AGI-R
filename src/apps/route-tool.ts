@@ -36,6 +36,8 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   opened?(): void;
   /** Objects hidden in the editor while a tool works (« Pièces »: the storeys above the one shaped); [] shows them again. */
   hideForTool?(ids: readonly string[]): void;
+  /** What the « Pièces » tool has chosen, set in the inspector (FINITION-1); nothing: the inspector is given back. */
+  inspectTool?(settings: HTMLElement | undefined): void;
   /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
   viewHeight?(y: number): void;
 }
@@ -322,7 +324,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       <section class="route-models" data-route-decor-box hidden><h4>Décor mural</h4><div class="route-presets" role="group" aria-label="Décor mural">${WALL_DECOR.map(([value, label]) =>
         `<button type="button" data-route-decor="${value}" title="${label} : décor seulement, ajouté au centre de la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
     </div></div>
-    <section class="route-list"><h4 data-route-list-title>Tracés de la salle</h4><ul data-route-list></ul></section>`;
+    <section class="route-list"><h4 data-route-list-title>Tracés du niveau</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
   sq<HTMLElement>('[data-route-panel-slot]').replaceWith(panel);
   /** The model last used of each tool, or its first. */
@@ -437,6 +439,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { roomBalls = list; balls(); } } : {}),
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
+    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => host.inspectTool!(settings) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
@@ -782,7 +785,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     };
     // The routes of the room: choose one, or remove it.
     const routes = routesOf(room?.routes);
-    listTitle.textContent = `Tracés de la salle (${routes.length})`;
+    listTitle.textContent = `Tracés du niveau (${routes.length})`;
     // Those of the family shown first (lot TR-11, greg: the open tool shows the examples already
     // in the room), then the others; a painted band is with « Marquage ».
     const familyOf = (route: typeof routes[number]) => (route.profile === 'barrier' && (route as { kind?: string }).kind === 'paint' ? 'marking' : assetOf(route.profile));
@@ -936,6 +939,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     select(id: string | undefined) {
       lines.select(id);
       tubes.select(id);
+      if (id === undefined) roomTool.unchoose();
     },
     roomChanged() {
       lines.roomChanged();

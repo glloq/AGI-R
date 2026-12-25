@@ -208,5 +208,5 @@ export const sandboxEditorMarkup = `
         </div>
         </details>
       </form>
-      <p data-edit-message role="status"></p>
+      <p class="visually-hidden" data-edit-message role="status"></p>
     </section>`;
