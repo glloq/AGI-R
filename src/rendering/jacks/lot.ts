@@ -29,7 +29,7 @@ export class JackLot {
   private readonly spin = new T.Quaternion();
   private readonly matrix = new T.Matrix4();
 
-  constructor(scene: T.Scene, material: T.Material) {
+  constructor(scene: T.Object3D, material: T.Material) {
     const geometry = new T.CylinderGeometry(1, 1, 1, 10).toNonIndexed();
     geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3));
     this.mesh = new T.InstancedMesh(geometry, material, MOST * 6 * PARTS);

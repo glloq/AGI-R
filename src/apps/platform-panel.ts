@@ -606,10 +606,10 @@ function jackSection(entity: Entity, update: Update, room: Room | undefined, red
       return b;
     }));
     row.setAttribute('aria-label', label);
-    box.append(row);
+    box.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, label), row));
     return row;
   };
-  choices<0 | 3 | 6>('Vérins', 'jackCount', [0, 3, 6], value => value ? `${value} vérins` : 'Aucun', jacks?.count ?? 0,
+  choices<0 | 3 | 6>('Nombre', 'jackCount', [0, 3, 6], value => value ? `${value} vérins` : 'Aucun', jacks?.count ?? 0,
     count => write(current => count ? { motion: count === 6 ? 'all' : 'waves', angle: 15, period: 5, mode: 'auto', ...current, count } : undefined));
   if (!jacks) {
     box.append(el('p', { className: 'hint' }, 'Des vérins la soulèvent et la penchent dans tous les sens : R-01 compense, glisse ou trébuche selon l’angle et sa forme.'));
