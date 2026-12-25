@@ -106,8 +106,10 @@ function ziaKeywordsOf(parts: readonly (ZiaKeywords | undefined)[]): ZiaKeywords
   const families = given.flatMap(item => item.families ?? []);
   const fallback = given.find(item => item.fallback !== undefined)?.fallback;
   const fallbacks = Object.assign({}, ...given.map(item => item.fallbacks ?? {})) as NonNullable<ZiaKeywords['fallbacks']>;
+  const talk = Object.assign({}, ...given.map(item => item.talk ?? {})) as NonNullable<ZiaKeywords['talk']>;
   return {
     entries: given.flatMap(item => item.entries),
+    ...(Object.keys(talk).length ? { talk } : {}),
     ...(families.length ? { families } : {}),
     ...(fallback !== undefined ? { fallback } : {}),
     ...(Object.keys(fallbacks).length ? { fallbacks } : {}),

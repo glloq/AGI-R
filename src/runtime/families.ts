@@ -5,6 +5,8 @@ import type { Reactions } from './reactions';
 import type * as PhotoKit from './photo-kit';
 import type * as MachineKit from './machine-kit';
 import type * as AiKit from './ai-kit';
+import type * as TalkKit from './talk-kit';
+import type { TalkVoice } from '../content/talk/base';
 import type { Slimes } from './slimes';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
@@ -23,6 +25,7 @@ import { Systems } from '../core/systems';
  *
  * Adding one: its code in this interface, its row in the table, and `families-all.ts` for the tests.
  */
+interface AiTalk { readonly talk: TalkVoice }
 export interface MechanismFamilies {
   /** Programmable terminals (docs/47): their engine, about 10 kB gz. */
   readonly terminals: typeof Terminals;
@@ -42,6 +45,14 @@ export interface MechanismFamilies {
   readonly machines: typeof MachineKit;
   /** What the AIs say (docs/72, 98; lots OPTIM-4 and OPTIM-5): messages, dialogues, keywords, ready-made lines. */
   readonly ai: typeof AiKit;
+  /** The player's own words on the phone (docs/192): the families of words, keywords and typed questions, about 3 kB gz. */
+  readonly talk: typeof TalkKit;
+  /** What each AI answers from her base of conversation (docs/192), about 3 kB gz each. */
+  readonly talk_zia: AiTalk;
+  readonly talk_noir: AiTalk;
+  readonly talk_bleu: AiTalk;
+  readonly talk_gris: AiTalk;
+  readonly talk_roux: AiTalk;
   /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
   readonly laser: typeof LaserKit;
   /** R-01's hands (lot MAINS-1): what it holds, with which hand, and where the things it put down are. */
@@ -65,6 +76,9 @@ export function givesLaser(capabilities: unknown) {
   const source = capabilities && typeof capabilities === 'object' ? (capabilities as { laser?: unknown }).laser : undefined;
   return source === 'start' || source === 'disk';
 }
+
+/** Whether a level lets `who` answer from her base of conversation. */
+const talks = (level: Readonly<Record<string, unknown>>, who: string) => part(part(level.ziaKeywords, 'talk'), who) !== undefined;
 
 export const families = new Systems<MechanismFamilies>({
   terminals: {
@@ -119,6 +133,36 @@ export const families = new Systems<MechanismFamilies>({
     load: () => import('./ai-kit'),
     // An AI that writes or answers (a reaction, a dialogue, a terminal's node), or its settings.
     needs: ({ level, text }) => listed(level.dialogues) || /"(do|type)":"(zia|zia-network|dialogue)"|"zia(Keywords|Replies|Network)":/.test(text),
+  },
+  talk: {
+    label: 'mots écrits par le joueur',
+    load: () => import('./talk-kit'),
+    needs: ({ text }) => /"ziaKeywords":|"kind":"typed"/.test(text),
+  },
+  talk_zia: {
+    label: 'conversation de ZIA',
+    load: () => import('../content/talk/zia'),
+    needs: ({ level }) => talks(level, 'zia'),
+  },
+  talk_noir: {
+    label: 'conversation de Rouge',
+    load: () => import('../content/talk/noir'),
+    needs: ({ level }) => talks(level, 'noir'),
+  },
+  talk_bleu: {
+    label: 'conversation de Bleu',
+    load: () => import('../content/talk/bleu'),
+    needs: ({ level }) => talks(level, 'bleu'),
+  },
+  talk_gris: {
+    label: 'conversation de Gris',
+    load: () => import('../content/talk/gris'),
+    needs: ({ level }) => talks(level, 'gris'),
+  },
+  talk_roux: {
+    label: 'conversation de Roux',
+    load: () => import('../content/talk/roux'),
+    needs: ({ level }) => talks(level, 'roux'),
   },
   hands: {
     label: 'mains de R-01',

@@ -2,7 +2,7 @@
 // drone, the arcade cabinets, the wear on the ground, the sealed store; the cameras, the conveyors, the
 // projectors, the quadruped and the drone, the unboxing station (straitjacket);
 // the platforms of ZIA's storey and the three other AIs (Rouge, Gris, Roux), taken out by greg;
-// the crate and its plate, the components table, the oily floor, the music, the waving arm, the human stairs, the vacuum
+// the flat score board, the crate and its plate, the components table, the oily floor, the music, the waving arm, the human stairs, the vacuum
 // cleaner, the slime, the laser and its target, the particles. They left the map he tests on;
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
@@ -22,6 +22,7 @@ import greeting from './complexe-valides/99-ecran-salue';
 import castLogic from './complexe-valides/99-orchestrer-ia';
 import castWords from './complexe-valides/99-zia-toutes';
 import castDialogues from './complexe-valides/99-zux-dialogues';
+import flatBoard from './complexe-valides/45-tableau-plat';
 import cratePlate from './complexe-valides/20-caisse-plaque';
 import logicTable from './complexe-valides/61-table-composants';
 import boost from './complexe-valides/70-boost';
@@ -39,4 +40,4 @@ import store from './complexe-valides/99-reserve';
 
 export const complexeValidesRoom = (): Room => complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
-  cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]);
+  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]);
