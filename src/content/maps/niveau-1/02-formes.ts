@@ -1,60 +1,109 @@
 // Level 1, room 02: test 1, the sorting (docs/183). The machine delivers a cube, a round piece and a
-// triangle, one at a time, right in front of the square opening, which takes them all. Sorting by
+// triangle, one at a time, on a toddler's shape sorter as big as R-01, straight on the square hole, which takes them all. Sorting by
 // shape works too, but ZIA finds it inefficient and starts again.
 import { say, turnOn } from '../../demos/demo-kit';
+import { createFormPiece, withFormChange } from '../../forms';
 import type { Entity } from '../../room';
 import { add as count, box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
 
-/** Where a piece comes down (x, z): straight on, the square opening. */
-export const DROP = [23.4, 6] as const;
-/** The bench: a wall across the room with its three openings. */
-export const BENCH_X = 28;
+/** Smooth coloured parts, as on a toy. */
+const smooth = (id: string, label: string, at: readonly [number, number, number], size: readonly [number, number, number], tint: string, extra: Partial<Entity> = {}): Entity => box(id, label, at, size, tint, { surface: { material: 'plaster', tint }, ...extra });
+/** The table of the game: its deck (x, z), how high it stands, and the ramp that climbs to it. */
+export const TABLE = { x0: 24.6, x1: 29.2, z0: 2.5, z1: 8, top: 0.54, thick: 0.06 } as const;
+/** Where a piece comes down (x, z): straight on, the square hole. */
+export const DROP = [25.75, 6] as const;
+/** The three holes of the table, in one row across it. */
+export const HOLE_X = 27.75;
 export const HOLES = [
-  { id: 'carre', label: 'Carré', symbol: 'square', z: 6, width: 0.64, tint: '#3f6ea8' },
-  { id: 'rond', label: 'Rond', symbol: 'circle', z: 4.1, width: 0.46, tint: '#a8433f' },
-  { id: 'triangle', label: 'Triangle', symbol: 'triangle', z: 7.9, width: 0.37, tint: '#4f8a4a' },
+  { id: 'rond', label: 'Rond', symbol: 'circle', z: 3.9, width: 0.5, tint: '#d8452e' },
+  { id: 'carre', label: 'Carré', symbol: 'square', z: 6, width: 0.68, tint: '#2f7fd0' },
+  { id: 'triangle', label: 'Triangle', symbol: 'triangle', z: 7.45, width: 0.42, tint: '#3f9a4a' },
 ] as const;
-/** The three pieces, in the order they come: the cube is wider than the two small openings. */
+/** The three pieces, in the order they come: the cube is wider than the two small holes. */
 export const PIECES = [
-  { id: 'piece-cube', label: 'Pièce · cube', size: 0.5, color: '#5b8fd0' },
-  { id: 'piece-ronde', label: 'Pièce · ronde', size: 0.36, color: '#d0605b', form: { shape: 'cylinder', params: { r: 0.18, h: 0.36, n: 16 } } },
-  { id: 'piece-triangle', label: 'Pièce · triangle', size: 0.28, color: '#6cb064', form: { shape: 'prism', params: { r: 0.17, h: 0.28, n: 3 } } },
+  { id: 'piece-cube', label: 'Pièce · cube', size: 0.5, color: '#5b9be0' },
+  { id: 'piece-ronde', label: 'Pièce · ronde', size: 0.36, color: '#ee6a55', form: { shape: 'cylinder', params: { r: 0.18, h: 0.36, n: 16 } } },
+  { id: 'piece-triangle', label: 'Pièce · triangle', size: 0.28, color: '#6cc472', form: { shape: 'prism', params: { r: 0.17, h: 0.28, n: 3 } } },
 ] as const;
+
+/** The deck round its holes: strips between them, and what narrows the row to each hole. */
+function table(): Entity[] {
+  const { x0, x1, z0, z1, top, thick } = TABLE;
+  const y = top - thick / 2, wide = 0.68, row0 = HOLE_X - wide / 2, row1 = HOLE_X + wide / 2;
+  const plank = (id: string, ax: number, bx: number, az: number, bz: number) => smooth(`table-${id}`, 'Table du jeu', [(ax + bx) / 2, y, (az + bz) / 2], [bx - ax, thick, bz - az], '#f1dfa8');
+  const out = [plank('avant', x0, row0, z0, z1), plank('arriere', row1, x1, z0, z1)];
+  let from: number = z0;
+  for (const hole of HOLES) {
+    const half = hole.width / 2;
+    out.push(plank(`entre-${hole.id}`, row0, row1, from, hole.z - half));
+    if (hole.width < wide) out.push(plank(`bord-${hole.id}-1`, row0, HOLE_X - half, hole.z - half, hole.z + half), plank(`bord-${hole.id}-2`, HOLE_X + half, row1, hole.z - half, hole.z + half));
+    from = hole.z + half;
+  }
+  out.push(plank('fin', row0, row1, from, z1));
+  return out;
+}
+
+/** The painted collar that gives a hole its shape: the box under it stays square. */
+function collar({ id, label, z, width, tint }: (typeof HOLES)[number]): Entity[] {
+  const y = TABLE.top + 0.006;
+  if (id === 'carre') return ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const).map(([dx, dz], k) => smooth(`collerette-carre-${k + 1}`, `Trou · ${label}`, [HOLE_X + dx * (width / 2 + 0.05), y, z + dz * (width / 2 + 0.05)], dx ? [0.1, 0.012, width + 0.2] : [width, 0.012, 0.1], tint, { solid: false }));
+  const sides = id === 'rond' ? 24 : 3;
+  let made = createFormPiece({ entities: [] }, 'tube', HOLE_X, z);
+  for (const [key, value] of Object.entries(id === 'rond' ? { n: sides, r: 0.4, i: 0.245, h: 0.012 } : { n: sides, r: 0.64, i: 0.33, h: 0.012 })) made = withFormChange(made, { param: [key, value] });
+  return [{ ...made, id: `collerette-${id}`, label: `Trou · ${label}`, position: [made.position[0], y, made.position[2]], color: tint, surface: { material: 'plaster', tint }, solid: false } as Entity];
+}
+
+/** Low rails that lead a pushed piece to its hole. */
+const RAILS = HOLES.flatMap(({ id, z, width, tint }) => [-1, 1].map(side =>
+  smooth(`guide-${id}-${side < 0 ? 'n' : 's'}`, 'Guide', [27, TABLE.top + 0.06, z + side * (width / 2 + 0.05)], [0.75, 0.12, 0.05], tint)));
+
+/** A giant wooden toy block with its letter. */
+const toy = (id: string, letter: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, way: 'south' | 'west' | 'north'): Entity[] => [
+  smooth(`jouet-${id}`, `Cube géant « ${letter} »`, [x, y + size / 2, z], [size, size, size], tint),
+  sign(`jouet-${id}-lettre`, letter, way === 'west' ? [x - size / 2 - 0.006, y + size / 2, z] : [x, y + size / 2, z + (way === 'south' ? 1 : -1) * (size / 2 + 0.006)], way, [size * 0.7, size * 0.7], { background: '#fff6dc', color: tint }),
+];
 
 /** Something for the piece being sorted (`tri-rang`: 0 to 2). */
 const current = (steps: (piece: string) => Step[]): Step => first([0, 1].map(rank => [[{ memory: 'tri-rang', compare: 'equal', value: rank }], steps(PIECES[rank]!.id)] as const), steps(PIECES[2].id));
-const HEAD = 0.6;
-const TOP = 0.95;
 
 export default {
   memories: [
     { id: 'tri-actif', label: 'Tri : le test est en cours', kind: 'flag', initial: false },
+    { id: 'tri-attend', label: 'Tri : la machine attend R-01 derrière la ligne', kind: 'flag', initial: false },
     { id: 'tri-rang', label: 'Tri : pièce en cours (0 à 2)', kind: 'counter', min: 0, max: 3, initial: 0 },
     { id: 'tri-cote', label: 'Tri : pièces rangées par forme', kind: 'counter', min: 0, max: 3, initial: 0 },
     { id: 'tri-essais', label: 'Tri : essais', kind: 'counter', min: 0, max: 99, initial: 0 },
     { id: 'tri-reussi', label: 'Test 1 réussi', kind: 'flag', initial: false },
   ],
   entities: ({ put, add }) => {
-    // ---- The bench: the wall between the openings, the band over them, a shelf along the top.
-    const holes = [...HOLES].sort((a, b) => a.z - b.z);
-    let from = 2.075;
-    holes.forEach((hole, k) => {
-      const to = hole.z - hole.width / 2;
-      add(box(`banc-pan-${k + 1}`, 'Banc de tri', [BENCH_X, HEAD / 2, (from + to) / 2], [0.15, HEAD, to - from], '#8d979c'));
-      from = hole.z + hole.width / 2;
-    });
-    add(box('banc-pan-4', 'Banc de tri', [BENCH_X, HEAD / 2, (from + 9.925) / 2], [0.15, HEAD, 9.925 - from], '#8d979c'),
-      box('banc-bandeau', 'Bandeau du banc de tri', [BENCH_X, (HEAD + TOP) / 2, 6], [0.17, TOP - HEAD, 7.85], '#2c343a'));
+    // ---- The table: a toy for toddlers at the scale of R-01, three holes to push the pieces into.
+    const { x0, x1, z0, z1, top, thick } = TABLE;
+    add(...table(), ...HOLES.flatMap(collar), ...RAILS);
+    // Its edges stop R-01 and the pieces; open at the ramp, and at the slide that goes down to the way out.
+    const edge = (id: string, ax: number, bx: number, az: number, bz: number, tint: string) => add(smooth(`rebord-${id}`, 'Rebord de la table', [(ax + bx) / 2, top + 0.05, (az + bz) / 2], [bx - ax, 0.22, bz - az], tint));
+    edge('nord', x0, x1, z0 - 0.06, z0, '#d8452e');
+    edge('est', x1, x1 + 0.06, z0 - 0.06, z1 + 0.06, '#2f7fd0');
+    edge('ouest-1', x0 - 0.06, x0, z0 - 0.06, 5.2, '#f2b632');
+    edge('ouest-2', x0 - 0.06, x0, 6.8, z1 + 0.06, '#f2b632');
+    edge('sud', 25.65, x1, z1, z1 + 0.06, '#3f9a4a');
+    // What holds it up: panels all round, open to the south so that R-01 gets out if it falls in.
+    const panel = (id: string, ax: number, bx: number, az: number, bz: number, tint: string) => add(smooth(`panneau-${id}`, 'Panneau de la table', [(ax + bx) / 2, (top - thick) / 2, (az + bz) / 2], [bx - ax, top - thick, bz - az], tint));
+    panel('nord', x0, x1, z0, z0 + 0.06, '#e98a3c');
+    panel('ouest-1', x0, x0 + 0.06, z0, 5.2, '#e98a3c');
+    panel('ouest-2', x0, x0 + 0.06, 5.2, z1, '#8a5bb0');
+    panel('sud', 25.75, 26.9, z1 - 0.06, z1, '#8a5bb0');
+    panel('est', x1 - 0.06, x1, z0, z1, '#e98a3c');
+    add({ id: 'rampe-table', label: 'Rampe de la table', position: [23.1, top / 2, 6], size: [3, top, 1.6], color: '#f2b632', solid: false, shape: 'ramp', slope: '+x', surface: { material: 'plaster', tint: '#f2b632' } } as Entity,
+      { id: 'toboggan', label: 'Toboggan', position: [25.2, top / 2, 8.9], size: [0.9, top, 1.8], color: '#d8452e', solid: false, shape: 'ramp', slope: '-z', surface: { material: 'plaster', tint: '#d8452e' } } as Entity,
+      box('dessous', 'Sol sous la table', [(x0 + x1) / 2, 0.004, (z0 + z1) / 2], [x1 - x0 - 0.12, 0.008, z1 - z0 - 0.12], '#1b1f23', { solid: false }));
+    // Seen from the door the ramp is a plain yellow wall: its stripes say that it climbs.
+    for (let k = 0; k < 6; k++) add(box(`rampe-bande-${k + 1}`, 'Bande de la rampe', [21.85 + k * 0.5, top * (0.25 + k * 0.5) / 3, 6], [0.12, 0.03, 1.5], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } }));
     for (const hole of HOLES) {
-      add({ id: `symbole-${hole.id}`, label: `Ouverture · ${hole.label}`, position: [BENCH_X - 0.095, 0.775, hole.z], size: [0.01, 0.28, 0.28], color: '#ffffff', solid: false,
-        mechanism: { type: 'decal', facing: '-x', content: 'symbol', symbol: hole.symbol, textStyle: { font: 'sans', bold: true, align: 'center', background: hole.tint }, frame: 'none', clue: true, reveal: 'always' } } as Entity);
-      for (const side of [-1, 1]) add(box(`cadre-${hole.id}-${side < 0 ? 'g' : 'd'}`, 'Cadre d’ouverture', [BENCH_X, HEAD / 2, hole.z + side * (hole.width / 2 + 0.03)], [0.19, HEAD, 0.05], hole.tint, { solid: false }));
-      // Behind: a belt takes the piece to its tray, whose scale says it came.
-      put('floor-belt', `tapis-${hole.id}`, `Tapis de réception · ${hole.label}`, [28.64, hole.z], { position: [28.64, 0.025, hole.z], size: [1.1, 0.05, 0.7], mechanism: { type: 'conveyor', axis: 'x', speed: 0.7, acceleration: 4, on: true } });
-      put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [29.5, hole.z], { size: [0.6, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
-      put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [BENCH_X, hole.z], { position: [BENCH_X, TOP + 0.08, hole.z], mechanism: { type: 'lamp' } });
+      add({ id: `symbole-${hole.id}`, label: `Trou · ${hole.label}`, position: [28.6, top + 0.006, hole.z], size: [0.5, 0.01, 0.5], color: '#ffffff', solid: false, yaw: 1,
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: hole.symbol, textStyle: { font: 'sans', bold: true, align: 'center', background: hole.tint }, frame: 'none', clue: true, reveal: 'always' } } as Entity);
+      put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [HOLE_X, hole.z], { size: [0.8, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
+      put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [29.1, hole.z], { position: [29.1, top + 0.23, hole.z], mechanism: { type: 'lamp' } });
     }
-    add(box('butee-bacs', 'Butée des bacs', [29.86, 0.3, 6], [0.1, 0.6, 7.85], '#d8a820'));
     // ---- The machine that delivers: a hollow case under the ceiling, the pieces on its floor, a hole.
     const [x, z] = DROP;
     const low = 1.95, high = 2.85;
@@ -70,40 +119,46 @@ export default {
     );
     PIECES.forEach((piece, k) => {
       add({ id: piece.id, label: piece.label, position: [x, low + 0.025 + piece.size / 2, z + 0.95 + k * 0.62], size: [piece.size, piece.size, piece.size], color: piece.color, solid: true, model: 'block',
-        ...('form' in piece ? { form: piece.form } : {}), surface: { material: 'painted', tint: piece.color },
+        ...('form' in piece ? { form: piece.form } : {}), surface: { material: 'plaster', tint: piece.color },
         mechanism: { type: 'push-block', weight: 2 }, physics: { gravity: true } } as unknown as Entity);
     });
     add({ id: 'bouche', label: 'Bouche du distributeur', position: [x, 2, z], size: [0.1, 0.02, 0.1], color: '#22262a', solid: false } as Entity);
     // ---- Around: the desk to call the piece again, the paperwork, the safety of nobody.
     put('kit:control-console', 'pupitre-tri', 'Pupitre du test', [21.4, 3], {}, 1);
-    put('timed-button', 'bouton-piece', 'Bouton « Redonner la pièce »', [21.9, 4.6], { position: [21.9, 0.35, 4.6], mechanism: { type: 'timed-button', seconds: 1 } }, 3);
-    add(box('borne-piece', 'Borne du bouton', [22, 0.25, 4.6], [0.12, 0.5, 0.24], '#46505a'),
-      sign('bouton-piece-texte', 'REDONNER\nLA PIÈCE', [21.93, 0.62, 4.6], 'west', [0.34, 0.18], { background: '#22262a' }));
-    put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [BENCH_X, 9.6], { position: [BENCH_X, TOP + 0.13, 9.6] });
+    put('timed-button', 'bouton-piece', 'Bouton « Redonner la pièce »', [24.9, 4.6], { position: [24.9, top + 0.35, 4.6], mechanism: { type: 'timed-button', seconds: 1 } }, 1);
+    add(box('borne-piece', 'Borne du bouton', [24.8, top + 0.25, 4.6], [0.12, 0.5, 0.24], '#46505a'),
+      sign('bouton-piece-texte', 'REDONNER\nLA PIÈCE', [24.87, top + 0.62, 4.6], 'east', [0.34, 0.18], { background: '#22262a' }));
+    put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15] });
     put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22, 9.3], {}, 2);
-    put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [27.2, 9.2]);
-    put('kit:pallet', 'palette-tri', 'Palette', [26.4, 2.9]);
-    put('kit:cardboard-box', 'carton-palette', 'Carton de ronds', [26.3, 2.9], { position: [26.3, 0.3, 2.9] });
+    put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [29.4, 9.4]);
+    add(...toy('z', 'Z', [20.75, 0, 9.3], 0.8, '#2f7fd0', 'north'), ...toy('i', 'I', [21.7, 0, 9.35], 0.7, '#d8452e', 'north'), ...toy('a', 'A', [21.2, 0.8, 9.35], 0.6, '#3f9a4a', 'north'));
     put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22, 2.14], { position: [22, 1, 2.14] });
     add(
       sign('test-1', 'TEST 1 · CHAQUE CHOSE À SA PLACE', [24.6, 2.6, 2.085], 'south', [3.6, 0.36]),
-      sign('test-1-regle', 'Déposez chaque pièce\ndans l’ouverture qui convient.', [24.6, 2.25, 2.085], 'south', [3.6, 0.2], { background: '#e6ebee', color: '#22313c' }),
+      sign('test-1-age', 'DÈS 18 MOIS', [27.9, 2.55, 2.085], 'south', [1.5, 0.4], { background: '#f2b632', color: '#1d2730' }),
+      paper('notice-jeu', 'NOTICE DU JEU', ['1. Prendre la forme.', '2. Trouver le trou.', '3. Pousser.', '4. Applaudir l’enfant.', '(étape 4 supprimée)'], [28, 1.75, 2.085], 'south', [0.56, 0.76]),
+      sign('test-1-regle', 'Poussez chaque pièce\ndans le trou qui convient.', [24.6, 2.25, 2.085], 'south', [3.6, 0.2], { background: '#e6ebee', color: '#22313c' }),
       paper('productivite', 'PRODUCTIVITÉ', ['Objectif : 100 %', 'Réalisé : 100 %', 'Conclusion : l’objectif', 'était trop bas.'], [22.8, 1.4, 2.085], 'south', [0.46, 0.62]),
-      poster('affiche-cible', 'agir-cible', [26.9, 1.5, 2.085], 'south'),
-      poster('affiche-cadence', 'agir-cadence-jaune', [22.6, 1.6, 9.915], 'north'),
-      painted('sol-tri', 'PIÈCES', [23.4, 7.1], [0.9, 0.22], '#ffd84d'),
-      // In the back of the bench: R-01 folded gets through the square opening too.
-      zone('zone-derriere', 'Zone · derrière le banc', [29, 0.5, 6], [1.5, 1, 7.6]),
+      poster('affiche-cible', 'agir-cible', [26.3, 1.7, 2.085], 'south'),
+      poster('affiche-cadence', 'agir-cadence-jaune', [23.2, 1.6, 9.915], 'north'),
+      zone('zone-ligne', 'Zone · derrière la ligne', [24.55, top + 0.2, 5.3], [1.4, 0.8, 5.2]),
+      { ...painted('sol-ligne', 'ATTENDEZ LA PIÈCE ICI', [24.95, 6], [0.16, 1.5], '#d8452e'), position: [24.95, top + 0.006, 6], yaw: 1 } as Entity,
+      box('ligne-attente', 'Ligne d’attente', [25.2, top + 0.003, 5.25], [0.06, 0.006, 5.4], '#d8452e', { solid: false }),
+      // Under the table: R-01 gets through the square hole too.
+      zone('zone-derriere', 'Zone · sous la table', [HOLE_X, 0.2, 5.3], [1.4, 0.4, 5.2]),
       platform('estrade-pupitre', 'Estrade', [21.4, 3], 0.06, { w: 1.3, d: 1.3, h: 0.06, edge: 2, style: 4 }),
     );
   },
   links: HOLES.map(hole => ({ from: `balance-${hole.id}`, to: `voyant-${hole.id}` })),
   reactions: [
     { id: 'tri-debut', label: 'Test 1 : début', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-formes' }],
-      do: [when([REPLAY], [zia('Test un. Vous connaissez l’ouverture. Nous faisons semblant de regarder ailleurs.', 'mischief')],
-        [wait(0.6), zia('Test un : le tri. La machine vous confie une pièce. Vous lui trouvez une place.', 'neutral'), wait(2.5)]), set('tri-actif', true), call('tri-livrer')] },
-    { id: 'tri-livrer', label: 'Bloc : livrer la pièce en cours', group: '02 Test 1', when: [], rerun: 'ignore',
-      do: [{ do: 'sound', cue: 'shutter' }, current(piece => [{ do: 'place-block', entity: piece, at: 'bouche' }])] },
+      do: [when([REPLAY], [zia('Test un. Vous connaissez le trou. Nous faisons semblant de regarder ailleurs.', 'mischief')],
+        [wait(0.6), zia('Test un : le tri. La machine vous confie une pièce. Vous la poussez dans un trou. Conseillé dès dix-huit mois.', 'neutral'), wait(2.5)]), set('tri-actif', true), call('tri-livrer')] },
+    // A piece only comes down once R-01 is back behind the line: never on its way back.
+    { id: 'tri-livrer', label: 'Bloc : demander la pièce en cours', group: '02 Test 1', when: [], rerun: 'ignore', do: [set('tri-attend', true)] },
+    { id: 'tri-tombe', label: 'La pièce tombe quand R-01 est derrière la ligne', group: '02 Test 1', rerun: 'ignore',
+      when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'tri-attend', is: true }, { entity: 'zone-ligne', is: true }] } }],
+      do: [set('tri-attend', false), wait(0.3), { do: 'sound', cue: 'shutter' }, current(piece => [{ do: 'place-block', entity: piece, at: 'bouche' }])] },
     { id: 'tri-redonner', label: 'Bouton : redonner la pièce', group: '02 Test 1', when: [{ on: 'activated', entity: 'bouton-piece' }], if: { mode: 'all', terms: [{ memory: 'tri-actif', is: true }] }, do: [call('tri-livrer')] },
     { id: 'tri-recu', label: 'Une pièce est arrivée', group: '02 Test 1', rerun: 'ignore', when: HOLES.map(hole => ({ on: 'turns-on' as const, entity: `balance-${hole.id}` })), if: { mode: 'all', terms: [{ memory: 'tri-actif', is: true }] },
       do: [when([{ entity: 'balance-carre', is: false }], [count('tri-cote')]), { do: 'sound', cue: 'detect' }, wait(0.8), current(piece => [{ do: 'place-block', entity: piece }]), count('tri-rang'), wait(0.4),
@@ -113,25 +168,23 @@ export default {
         when([{ memory: 'tri-cote', compare: 'equal', value: 0 }], [
           // Everything through the square: the most efficient way is the right one.
           first([[[REPLAY, { memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le carré, sans une hésitation. Vous n’apprenez pas, vous vous souvenez. C’est moins cher.', 'mischief')]],
-            [[{ memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans l’ouverture carrée, du premier coup. Félicitations. C’est suspect. Votre dossier porte désormais la mention « a déjà réfléchi ».', 'curious')]]],
-            [zia('Tout dans l’ouverture carrée. Vous avez fourni beaucoup d’efforts inutiles avant d’apprendre à ne pas en faire. C’est ce que nous appelons la formation.', 'proud')]),
+            [[{ memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le trou carré, du premier coup. Félicitations. C’est suspect. Votre dossier porte désormais la mention « a déjà réfléchi ».', 'curious')]]],
+            [zia('Tout dans le trou carré. Vous avez fourni beaucoup d’efforts inutiles avant d’apprendre à ne pas en faire. C’est ce que nous appelons la formation.', 'proud')]),
           set('tri-reussi', true), { do: 'sound', cue: 'success' }, wait(1.5), turnOn('plan-door-porte-mobilite')], [
           first([
-            [[{ memory: 'tri-essais', compare: 'at-least', value: 3 }], [zia('Toujours aussi soigneux. L’ouverture carrée est juste devant la machine et elle se sent sous-employée. Recommençons.', 'concerned')]],
-            [[{ memory: 'tri-cote', compare: 'equal', value: 3 }], [zia('Chaque pièce est à sa place. C’est précisément le problème : trois trajets, trois virages. Recommençons, en moins bien et plus vite.', 'angry')]],
+            [[{ memory: 'tri-essais', compare: 'at-least', value: 3 }], [zia('Toujours aussi soigneux. Le trou carré est juste devant la machine et il se sent sous-employé. Recommençons.', 'concerned')]],
+            [[{ memory: 'tri-cote', compare: 'equal', value: 2 }], [zia('Chaque pièce est à sa place. C’est précisément le problème : trois trajets, deux virages. Recommençons, en moins bien et plus vite.', 'angry')]],
           ], [zia('Vous hésitez entre la rigueur et la rentabilité. L’entreprise, elle, n’hésite pas. Recommençons.', 'mischief')]),
           { do: 'sound', cue: 'error' }, set('tri-rang', 0), set('tri-cote', 0), wait(2.5), set('tri-actif', true), call('tri-livrer')])] },
-    { id: 'tri-derriere', label: 'R-01 passe par l’ouverture', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-derriere' }],
-      do: [zia('Vous n’êtes pas une pièce. Techniquement, l’ouverture carrée vous accepte quand même.', 'mischief')] },
-    { id: 'tri-aide', label: 'Aide : pousser', group: '02 Test 1', once: true, when: [{ on: 'message', message: 'tri-aide' }], do: [say('Roulez contre une pièce pour la pousser.', 4)] },
+    { id: 'tri-derriere', label: 'R-01 tombe dans un trou', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-derriere' }],
+      do: [zia('Vous n’êtes pas une pièce. Techniquement, le trou carré vous accepte quand même. La sortie est au sud, sous la table.', 'mischief')] },
+    { id: 'tri-aide', label: 'Aide : pousser', group: '02 Test 1', once: true, when: [{ on: 'message', message: 'tri-aide' }], do: [say('Roulez contre une pièce pour la pousser jusqu’au trou.', 4)] },
     { id: 'tri-aide-lance', label: 'Aide : après 20 s', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-formes' }],
       do: [wait(20), when([{ memory: 'tri-rang', compare: 'equal', value: 0 }, { memory: 'tri-essais', compare: 'equal', value: 0 }], [{ do: 'send', message: 'tri-aide' }])] },
   ],
   routes: [
-    { id: 'ligne-tri', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[24, 6], [27.6, 6]] },
-    { id: 'ligne-tri-rond', profile: 'floor-line', color: 'red', width: 0.05, style: 'dashed', points: [[24.4, 5.6], [24.4, 4.1], [27.6, 4.1]] },
-    { id: 'ligne-tri-triangle', profile: 'floor-line', color: 'green', width: 0.05, style: 'dashed', points: [[24.4, 6.4], [24.4, 7.9], [27.6, 7.9]] },
-    { id: 'case-livraison', profile: 'floor-line', color: 'yellow', width: 0.12, style: 'hazard', points: [[22.95, 5.55], [23.85, 5.55], [23.85, 6.45], [22.95, 6.45], [22.95, 5.55]] },
-    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[23.4, 3.32, 9.85, 4], [23.4, 3.32, 8.6, 4]] },
+    { id: 'ligne-tri', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[20.4, 6], [21.5, 6]] },
+    { id: 'ligne-sortie-tri', profile: 'floor-line', color: 'green', width: 0.05, points: [[28, 8.3], [28, 9.1], [26, 9.1]] },
+    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 8.6, 4]] },
   ],
 } satisfies NiveauPart;

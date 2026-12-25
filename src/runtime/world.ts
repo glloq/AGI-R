@@ -37,6 +37,7 @@ import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
 import { SCORE_RANGE, scoreRows } from '../content/score-board';
 import { isZiaScreenModel } from '../content/zia-screens';
+import { isProjector } from '../content/projectors';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { families, family, familyLoaded } from './families';
@@ -337,6 +338,8 @@ export class World {
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
+  /** Round platforms that turn on themselves. */
+  private readonly turntables: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** The walls and roof of each lift's cabin (lot ASC-1): child → lift. */
@@ -722,6 +725,7 @@ export class World {
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
     const animations = made || routes.length
@@ -3000,6 +3004,24 @@ export class World {
     };
   }
 
+  /** R-01 on a turntable goes round with it, its heading too, unless something is in its way. */
+  private stepTurntables(seconds: number) {
+    const table = this.turntables.find(entity => this.ridesOn(entity));
+    if (!table) return;
+    const [cx, , cz] = this.position(table);
+    const [x, , z] = this.player;
+    // Off the disc by the corner of its box: nothing holds R-01 there.
+    if (Math.hypot(x - cx, z - cz) > table.size[0] / 2 + this.size.radius) return;
+    const turn = table.spin! * Math.PI / 180 * seconds;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const to = [cx + (x - cx) * cos + (z - cz) * sin, cz - (x - cx) * sin + (z - cz) * cos] as const;
+    if (!this.canStand(to[0], to[1])) return;
+    this.player[0] = to[0];
+    this.player[2] = to[1];
+    this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    this.moving = true;
+  }
+
   /**
    * Belts run after the lifts and before the robot drives: what stands on a belt (robot, pushed
    * blocks, objects put down) is carried one step, unless something is in its way.
@@ -4043,6 +4065,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.spin) this.spinOn(seconds);
@@ -4224,15 +4247,16 @@ export class World {
     }
   }
 
-  /** Lot Z-13: the score boards of the room (flat screens of the kit showing `scores`). */
+  /** Lot Z-13: the score boards of the room (flat screens and projectors of the kit showing `scores`). */
   private scoreBoardList?: readonly Entity[];
   get scoreBoards(): readonly Entity[] {
-    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && isZiaScreenModel(entity.model));
+    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && (isZiaScreenModel(entity.model) || isProjector(entity.model)));
   }
 
   private nearBoard(board: Entity) {
     const [x, y, z] = this.player;
-    return Math.abs(board.position[1] - y) < 2.5 && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
+    // A projector hangs from the ceiling, its picture is on the wall.
+    return Math.abs(board.position[1] - y) < (isProjector(board.model) ? 6 : 2.5) && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
   }
 
   /** Lot Z-13: a score board (absent: every one) comes on; again, its random lines change. */

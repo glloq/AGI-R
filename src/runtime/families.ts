@@ -81,7 +81,7 @@ export const families = new Systems<MechanismFamilies>({
     label: 'animations et réactions',
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
     // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
-    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap)":/.test(text),
+    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin)":/.test(text),
   },
   reactions: {
     label: 'réactions et mémoires',

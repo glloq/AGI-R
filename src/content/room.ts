@@ -1839,6 +1839,11 @@ export const roomDocumentSchema = z.strictObject({
      * thrown up `height` metres (0,5, 1 or 1,5 m in the sheet), whatever its own jump.
      */
     spring: z.optional(z.strictObject({ height: num(0.2, 2) })),
+    /**
+     * Turntable (NIVEAU-1B, docs/183, optional, no schema bump): a round platform turns on itself at
+     * this many degrees a second (positive: to the left seen from above) and takes R-01 round with it.
+     */
+    spin: z.optional(num(-90, 90)),
     trap: z.optional(z.strictObject({
       /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
       kind: z.enum(['collapse', 'signal', 'appear']),
@@ -2096,7 +2101,6 @@ export const roomDocumentSchema = z.strictObject({
     if (entity.screen && !isZiaScreenModel(entity.model) && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
     if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && entity.screen.show !== 'clip' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
     if (entity.screen?.show === 'clip' && !entity.screen.clip) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'clip'], message: 'Choisissez une animation pour cet écran.' });
-    if (entity.screen?.show === 'scores' && isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'show'], message: 'Le tableau des scores s’affiche sur un écran plat, pas par un projecteur.' });
     if (entity.projection && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'projection'], message: 'Seul un projecteur du kit projette une image.' });
   });
   // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
@@ -2212,6 +2216,12 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: where, message: 'Seul un objet solide sans mécanisme, ni rampe, ni escalier, ni porté par un chariot, peut être un tremplin.' });
       }
       if (route || room.entities[index]!.trap) context.addIssue({ code: 'custom', path: where, message: 'Un tremplin ne bouge pas : ni plateforme mobile, ni piège.' });
+    }
+    if (room.entities[index]!.spin) {
+      const { form, trap, spring, tilt } = room.entities[index]!;
+      if (!solid || mechanism || grippable || mount || route || trap || spring || tilt || form?.shape !== 'platform' || Math.round(form.params.kind ?? 0) !== 1) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'spin'], message: 'Seule une plateforme ronde et fixe, sans piège ni tremplin, tourne sur elle-même.' });
+      }
     }
     room.entities[index]!.particles?.forEach((jet, rank) => {
       if (jet.when === 'signal' && (jet.on === undefined || !entities.has(jet.on))) {
