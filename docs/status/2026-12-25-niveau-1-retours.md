@@ -7,3 +7,9 @@ greg a joué le niveau et l'a annoté pièce par pièce. Détail : [docs/183](..
 - **Plateformes rondes** : R-01 ne bascule plus avant le bord dans les diagonales.
 - **Vidéoprojecteur** : peut projeter le tableau des scores.
 - **Reste ailleurs** : le menu des contacts du téléphone, dans son propre fil. Le formulaire de Big Z est hors du jeu.
+
+## Bouton de la tête levée
+
+Un mode du robot débloqué en cours de partie n'affichait son bouton qu'au changement de forme suivant :
+au téléphone, sans la touche 2, R-01 restait bloqué en tank compact après la disquette. Le sélecteur de
+modes suit désormais aussi les modes ouverts ou fermés par une réaction. Essai : `tests/e2e/robot-modes.spec.ts`.

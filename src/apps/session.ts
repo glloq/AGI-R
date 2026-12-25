@@ -1078,7 +1078,7 @@ export function startSession(
   overheatLed.setAttribute('aria-label', 'Voyant de surchauffe de la lampe');
   host.append(overheatLed);
   const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }), () => queue.push({ type: 'arms' }));
-  /** Writes the mode selector when the mode changed (after a tick, never per frame). */
+  /** Asked after each tick; writes the mode selector when the mode or the modes open to R-01 changed. */
   function presentMode() {
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
@@ -1733,7 +1733,6 @@ export function startSession(
       const range = aimRange(aimMode);
       aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
       if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
-      presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
     for (const cue of world.reactionCues) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
@@ -1744,6 +1743,8 @@ export function startSession(
       else logTruncated = true;
     }
     presentLift();
+    // A reaction may unlock or lock a mode while R-01 keeps its own (ADR 0255).
+    presentMode();
     presentArms();
     tickIndex++;
   }

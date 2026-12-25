@@ -149,7 +149,7 @@ export default {
     { id: 'disquette-aide', label: 'Aide : où est la disquette', group: '01 Accueil', once: true, when: [{ on: 'message', message: 'entretien-fini' }],
       do: [wait(45), { do: 'if', if: { mode: 'all', terms: [{ memory: 'tank-debout', is: false }] }, then: [zia('La disquette est côté humain, près de la corbeille. Nous l’avions presque jetée.', 'mischief')] }] },
     { id: 'disquette-prise', label: 'Disquette : le tank debout', group: '01 Accueil', once: true, when: [{ on: 'activated', entity: 'disquette-tete' }],
-      do: [set('tank-debout', true), { do: 'sound', cue: 'insert' }, { do: 'robot-mode', mode: 'tall', op: 'unlock' }, say('Amélioration installée : [2] ou le bouton en haut à gauche relève la tête.', 7),
+      do: [set('tank-debout', true), { do: 'sound', cue: 'insert' }, { do: 'robot-mode', mode: 'tall', op: 'unlock' }, say('Amélioration installée : le bouton en haut à gauche, ou [2], relève la tête.', 7),
         { do: 'if', if: { mode: 'all', terms: [{ memory: 'connecte', is: true }] }, then: [wait(1.5), zia('Nous recherchons des employés avec une certaine hauteur de vue.', 'proud')], else: [wait(4), say('Présentez-vous à l’écran d’accueil.', 4)] }] },
     // The way to the tests opens for a robot that stands up and has had its interview.
     { id: 'ouvre-tests', label: 'Accès aux tests', group: '01 Accueil', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ robot: 'tall', is: true }, { memory: 'entretien-ok', is: true }] } }],

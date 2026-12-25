@@ -132,7 +132,7 @@ export default {
   reactions: [
     { id: 'mobilite-debut', label: 'Test 2 : le saut est installé', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-mobilite' }],
       do: [wait(0.8), zia('Test deux : la mobilité. Voici une disquette de saut. Elle s’installe toute seule, comme la plupart de nos décisions.', 'happy', { image: 'floppy' }), wait(1),
-        { do: 'capability', capability: 'jump', op: 'grant' }, set('saut-installe', true), { do: 'sound', cue: 'insert' }, say('[Espace] : saut. Gardez la touche appuyée pour sauter plus haut.', 7), wait(5),
+        { do: 'capability', capability: 'jump', op: 'grant' }, set('saut-installe', true), { do: 'sound', cue: 'insert' }, say('Bouton « Saut » ou [Espace]. Restez appuyé pour sauter plus haut.', 7), wait(5),
         zia('La consigne est simple : rejoignez la sortie. Nous n’avons pas précisé laquelle est la plus longue.', 'neutral')] },
     { id: 'battants-poussee', label: 'Porte battante : R-01 la pousse', group: '03 Test 2', rerun: 'restart', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-battants', is: true }, { memory: 'passage-libre', is: true }] } }],
       do: [turnOn('plan-door-passage-direct'), { do: 'sound', cue: 'door-open' }] },
