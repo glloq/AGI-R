@@ -57,7 +57,7 @@ test('du Lab vide au fichier rejoué : nommer, poser, relier, tester, annuler, e
 
   // Opened again, it is that level: its name, its exit locked until the switch is pressed.
   await page.locator('[data-room-file]').setInputFiles(file);
-  await expect(page.locator('[data-edit-status]')).toContainText('« Mon premier niveau » ouverte', { timeout: 60_000 });
+  await expect(page.locator('[data-edit-status]')).toContainText('« Mon premier niveau » ouvert', { timeout: 60_000 });
   await expect(title).toHaveText('Mon premier niveau');
   await mode.click();
   await expect(mode).toHaveAttribute('aria-pressed', 'false', { timeout: 60_000 });

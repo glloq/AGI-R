@@ -1,8 +1,13 @@
-// Complexe, lot MAINS-5 (greg 2026-12-24): the cones of the hall (75-cones.ts) are dragged as well as
-// pushed: arms out (R), G in front of one holds it with one hand; R-01 pulls it, turns it, G lets go.
+// Complexe, lot MAINS-5 (greg 2026-12-24): what is too large for the hands is dragged as well as pushed:
+// arms out (R), G in front of the suitcases holds them; R-01 pulls them, turns them, G lets go. (The cones,
+// dragged before, are carried since MAINS-9: 99-mains-porter.ts.)
 import type { ComplexePart } from '../commun';
-import { CONES } from './75-cones';
+import { pushPreset } from '../../../push-presets';
+
+export const DRAGGED = 'trainer-valises';
 
 export default {
-  finish: room => ({ ...room, entities: room.entities.map(entity => ((CONES as readonly string[]).includes(entity.id) ? { ...entity, hold: { how: 'drag' as const } } : entity)) }),
+  entities: ({ put }) => {
+    put('kit:suitcases', DRAGGED, 'Valises à traîner', [6.8, 2.4], { solid: true, mechanism: { type: 'push-block', weight: 12 }, physics: pushPreset('suitcases'), hold: { how: 'drag' } });
+  },
 } satisfies ComplexePart;

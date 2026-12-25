@@ -35,7 +35,7 @@ export const throwReach = (mode: RobotModeId, both: boolean, power: number, shar
 export interface Air {
   clear(from: Position, to: Position, margin: number): number;
   /** `rests`: a thing put there stays there (not a lift, nor the edge of a thin wall). */
-  under(x: number, z: number, below: number): { readonly height: number; readonly rests: boolean };
+  under(x: number, z: number, below: number, entity: Entity): { readonly height: number; readonly rests: boolean };
 }
 
 /** One tick of a flight: level first, then up or down. It bounces once, softly; `landed`: at rest where it is, `lost`: it never will be. */
@@ -62,7 +62,7 @@ export function fly(flight: Flight, seconds: number, air: Air): { readonly fligh
     if (air.clear([x, y, z], [x, y + vy * seconds, z], margin) < 1) vy = 0;
     else y += vy * seconds;
   } else {
-    const { height, rests } = air.under(x, z, y - half);
+    const { height, rests } = air.under(x, z, y - half, entity);
     const next = y + vy * seconds;
     if (next - half > height) y = next;
     else {

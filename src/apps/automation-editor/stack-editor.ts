@@ -31,7 +31,7 @@ const markup = `
     </select></label>
     <label class="auto-field auto-amount" data-auto-stack-turns hidden><input type="number" data-auto-stack-count min="2" max="${STACK.maxRepeat}" step="1" value="3" aria-label="Nombre de tours"> fois</label>
     <span class="auto-spring"></span>
-    <button type="button" class="primary" data-auto-stack-save hidden title="Réécrit la suite dans la salle : la même séquence, la même règle qui la lance">Enregistrer la suite</button>
+    <button type="button" class="primary" data-auto-stack-save hidden title="Réécrit la suite dans le niveau : la même séquence, la même règle qui la lance">Enregistrer la suite</button>
   </div>
   <small data-auto-stack-hint></small>`;
 

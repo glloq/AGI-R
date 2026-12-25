@@ -57,13 +57,13 @@ export const LAYERS: readonly { readonly id: Layer; readonly label: string; read
   { id: 'pipes', label: 'Tuyaux', help: 'Les tuyaux posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
   { id: 'cables', label: 'Câbles', help: 'Les câbles posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
   { id: 'markings', label: 'Marquage au sol', help: 'Les bandes et flèches peintes au sol' },
-  { id: 'objects', label: 'Objets', help: 'Les objets posés dans la salle, chacun par son emprise au sol' },
+  { id: 'objects', label: 'Objets', help: 'Les objets posés dans le niveau, chacun par son emprise au sol' },
 ];
 export const LIGHT_STYLES = { ceiling: 'plafonniers', bulb: 'ampoules', strip: 'réglettes' } as const;
 export const floorPlanMarkup = `
   <dialog class="studio-modal floor-plan" data-floor-plan aria-label="Plan d’étage">
     <header class="floor-plan-head">
-      <label class="floor-plan-name" title="Nom de la salle (son titre dans le Lab et le jeu)"><span class="visually-hidden">Nom</span><input data-plan-title maxlength="60" value="Plan d’étage" aria-label="Nom de la salle"></label>
+      <label class="floor-plan-name" title="Nom du niveau (son titre dans le Lab et le jeu)"><span class="visually-hidden">Nom</span><input data-plan-title maxlength="60" value="Plan d’étage" aria-label="Nom du niveau"></label>
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
         ${TOOL_GROUPS.map(group => `<div class="floor-plan-group" role="group" aria-label="${group.label ?? 'Choisir'}" title="${group.label ?? 'Choisir'}"><div class="floor-plan-group-tools">${group.tools.map(toolButton).join('')}${group.label === 'Ambiance' ? stylesButton : ''}</div></div>`).join('')}
       </div>
@@ -137,8 +137,8 @@ export const floorPlanMarkup = `
       <span class="floor-plan-actions">
         <span class="floor-plan-read-only" data-plan-read-only-note hidden>Le plan d’un niveau se consulte ici ; il se modifie dans la vue 3D.
           <button type="button" data-plan-open-rooms title="Ferme le plan et ouvre Outils › Architecture › Pièces, où pièces, murs, portes et étages se modifient en direct">Modifier dans l’outil Pièces</button>
-          <button type="button" data-plan-fork title="Repart de ce plan pour un nouveau niveau : le plan redevient modifiable, « Créer la salle » le construit">Nouveau niveau depuis ce plan</button></span>
-        <button type="button" data-plan-create>Créer la salle</button>
+          <button type="button" data-plan-fork title="Repart de ce plan pour un nouveau niveau : le plan redevient modifiable, « Créer le niveau » le construit">Nouveau niveau depuis ce plan</button></span>
+        <button type="button" data-plan-create>Créer le niveau</button>
       </span>
     </footer>
   </dialog>`;

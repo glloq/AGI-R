@@ -278,7 +278,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     b.setAttribute('aria-pressed', String((route?.mode ?? 'none') === move));
     if (move === 'signal' && !sources.length) {
       b.disabled = true;
-      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans le niveau';
     }
     b.onclick = () => write(current => move === 'none' ? undefined : {
       points: current?.points ?? (robot ? firstPoints(entity, robot) : [[2, 0, 0]]), speed: current?.speed ?? robot?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
@@ -574,7 +574,7 @@ function trapSection(entity: Entity, update: Update, room: Room | undefined, red
     b.setAttribute('aria-pressed', String((trap?.kind ?? 'none') === kind));
     if (kind !== 'none' && kind !== 'collapse' && !sources.length) {
       b.disabled = true;
-      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+      b.title = 'Posez d’abord un bouton, un levier ou une plaque dans le niveau';
     }
     b.onclick = () => write(current => kind === 'none' ? undefined : {
       kind, after: current?.after ?? 1, back: current?.back ?? 4,

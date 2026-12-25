@@ -34,7 +34,7 @@ export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signa
   }
   grow(false);
   const frame = preview.querySelector<HTMLButtonElement>('[data-frame]')!;
-  frame.title = 'Cadrer la sélection ou recentrer la salle';
+  frame.title = 'Cadrer la sélection ou recentrer le niveau';
   frame.onclick = () => lab.editor.frame();
   let active = false;
   const { editor } = lab;

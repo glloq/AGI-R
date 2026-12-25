@@ -1250,7 +1250,8 @@ export class View {
       }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
       if (!this.editable && mechanism?.type === 'push-block') {
-        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+        // Its authored angle is in the model's own turn as well as in the block's.
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y - (entity.angle ?? 0) * Math.PI / 180) as number;
         const yaw = base + world.blockAngle(entity);
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
@@ -1258,9 +1259,10 @@ export class View {
         }
       }
       // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
-      if (!this.editable && entity.grippable && !mechanism) {
+      // So does the decor on something R-01 moves (PORTER-1).
+      if (!this.editable && !mechanism && (entity.grippable || (entity.parent !== undefined && this.animated.has(entity.id)))) {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
-        const yaw = base + world.angle(entity.id);
+        const yaw = base + (entity.grippable ? world.angle(entity.id) : world.riderAngle(entity.id));
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
           this.shadowMoved(entity, object);
@@ -3699,6 +3701,11 @@ export class View {
         item.object.position.copy(this.heldAt);
         this.shadowsDirty ||= castsShadow(item.entity);
         this.changes++;
+      }
+      // What stands on it stays on it (PORTER-1): the hand is a little off the place the game gives.
+      if (world.carriesDecor) for (const rider of this.dynamic) if (world.riderOn(rider.entity.id) === id) {
+        const [x, y, z] = world.position(rider.entity), [hx, hy, hz] = world.position(item.entity);
+        rider.object.position.set(point[0] + x - hx, point[1] + y - hy, point[2] + z - hz);
       }
     }
   }

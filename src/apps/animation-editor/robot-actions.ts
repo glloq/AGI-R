@@ -50,7 +50,7 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'head': return { t, do: 'head', direction: 'up', steps: 1 };
     case 'jump': return { t, do: 'jump', power: 0 };
     case 'lamp': return { t, do: 'lamp', on: true };
-    case 'interact': { const usable = interactive(bench); const target = bench.selected().find(entity => usable.includes(entity)) ?? usable[0]; return target ? { t, do: 'interact', entity: target.id } : 'Aucun objet de la salle ne s’actionne.'; }
+    case 'interact': { const usable = interactive(bench); const target = bench.selected().find(entity => usable.includes(entity)) ?? usable[0]; return target ? { t, do: 'interact', entity: target.id } : 'Aucun objet du niveau ne s’actionne.'; }
     case 'grip': return { t, do: 'grip' };
     case 'react': return { t, do: 'react', mood: 'yes' };
     case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }

@@ -108,8 +108,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     peek.setAttribute('aria-pressed', String(on));
     peek.textContent = on ? 'Agrandir les réglages' : 'Aperçu dans la vue';
   };
-  const test = button('Tester le niveau', () => { dialog.close(); actions.test(); }, 'Ferme les réglages et joue la salle éditée');
-  const exporter = button('Exporter…', () => { dialog.close(); actions.export(); }, 'Salle JSON, ou avec ses images');
+  const test = button('Tester le niveau', () => { dialog.close(); actions.test(); }, 'Ferme les réglages et joue le niveau édité');
+  const exporter = button('Exporter…', () => { dialog.close(); actions.export(); }, 'Niveau en JSON, ou avec ses images');
   test.dataset.levelTest = '';
   exporter.dataset.levelExport = '';
   dialog.append(
@@ -290,7 +290,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     nodes.push(el('h3', {}, 'Structure'), hint(room.floorPlan
       ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s), ${room.floorPlan.doors.length} porte(s). Murs, sols et plafonds se modifient dans le plan.`
-      : 'Construire ou reconstruire la salle avec un plan d’étage (pièces, murs, portes).'),
+      : 'Construire ou reconstruire le niveau avec un plan d’étage (pièces, murs, portes).'),
     button('Ouvrir le plan d’étage…', () => { dialog.close(); actions.openPlan(); }));
     const style = el('select');
     for (const [id, preset] of Object.entries(roomStyles)) style.add(new Option(preset.label, id));
@@ -301,7 +301,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         editor.report(describeError(error));
       }
     }, 'Sol, murs, plafond, lumière et couleur des lampes ; mécanismes, marquages et images conservés');
-    nodes.push(el('h3', {}, 'Style de salle'), field('Style de la salle', style), dress);
+    nodes.push(el('h3', {}, 'Style du niveau'), field('Style du niveau', style), dress);
     const textures = new Set(JSON.stringify(room.entities).match(/"tex-[a-z0-9-]+"/g) ?? []);
     const lights = room.entities.filter(entity => entity.mechanism?.type === 'light').length;
     const mechanisms = room.entities.filter(entity => entity.mechanism && entity.mechanism.type !== 'light').length;
@@ -318,7 +318,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   // ---- Ambiance ----
   function ambience(room: Room): Node[] {
     const mode = el('select', {},
-      el('option', { value: 'work' }, 'Lumière de travail (salle lisible)'),
+      el('option', { value: 'work' }, 'Lumière de travail (niveau lisible)'),
       el('option', { value: 'lit' }, 'Éclairage du jeu, toutes les lampes allumées'),
       el('option', { value: 'start' }, 'Éclairage du jeu, comme au départ'));
     mode.value = actions.view.get();
@@ -334,12 +334,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         el('div', {}, hint('Base de toutes les pièces : une pièce sans réglage propre la copie. Couleur et force de chaque pièce : arborescence › une pièce › « Lumière de la pièce ».'), ...ambienceControls(room, editor)),
         el('div', {},
           el('h3', {}, 'Vue en édition'), field('Vue en édition', mode),
-          hint('Outil de l’éditeur seulement : le jeu garde l’éclairage de la salle.'),
+          hint('Outil de l’éditeur seulement : le jeu garde l’éclairage du niveau.'),
           el('h3', {}, 'Ombres portées par profil'), summary,
           hint('L’ombre du spot fonctionnel est un indice : elle reste dans tous les profils.'),
           el('h3', {}, 'Sources lumineuses'),
-          hint(`${lights} lumière(s) dans la salle : intensité, portée, couleur et ombre de chacune.`),
-          button('Sources lumineuses de la salle…', () => { dialog.close(); actions.openLights(); }),
+          hint(`${lights} lumière(s) dans le niveau : intensité, portée, couleur et ombre de chacune.`),
+          button('Sources lumineuses du niveau…', () => { dialog.close(); actions.openLights(); }),
           languageBlock(room))),
     ];
   }
@@ -376,7 +376,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       field('Veilleuse des commandes', el('span', { className: 'inline' }, glow, ' ', shown)),
       hint(dark
         ? 'Lueur du témoin éteint des commandes que le robot actionne (interrupteurs, boutons, terminaux, serrures) : on les trouve dans le noir. 0 : aucune. Les marquages et les indices ne luisent jamais.'
-        : 'Sans effet ici : la veilleuse ne s’allume que dans une salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total).'),
+        : 'Sans effet ici : la veilleuse ne s’allume que dans un niveau sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total).'),
       el('label', { className: 'inline' }, blink, ' Un bouton temporisé clignote tant que son délai court'),
       hint('Une fois par seconde, tous ensemble. Fixe avec « animations réduites ».'),
       swatches);
@@ -421,7 +421,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         : 'Aucun terminal n’a d’ancien code : réglez-les dans l’inspecteur d’un terminal.'));
     const nodes: Node[] = [block];
     if (terminals.length) {
-      nodes.push(el('h3', {}, 'Terminaux de la salle'), el('table', { className: 'level-table' },
+      nodes.push(el('h3', {}, 'Terminaux du niveau'), el('table', { className: 'level-table' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Terminal'), el('th', {}, 'Réponses'), el('th', {}, 'Anciens codes'), el('th', {}, 'Message'))),
         el('tbody', {}, ...rows)));
       // Preview: the same normalisation as World.submitAnswer, no game state touched.
@@ -466,7 +466,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     };
     const trigger = (item: BrowserMessage | BrowserCookie, change: (on: BrowserMessage['on']) => void) => {
       const select = el('select');
-      select.add(new Option('À l’entrée dans la salle (salle jouable)', 'enter'));
+      select.add(new Option('À l’entrée dans le niveau (niveau jouable)', 'enter'));
       for (const entity of sources) {
         select.add(new Option(`Quand « ${entity.label} » s’active`, `on:${entity.id}`));
         select.add(new Option(`Quand « ${entity.label} » se désactive`, `off:${entity.id}`));
@@ -541,7 +541,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       editor.report(`${removed} cookie(s) du jeu effacé(s).`);
     });
     return [
-      hint('Journaux fictifs dans la console du navigateur (F12) et cookies de jeu « agi-r-… », écrits quand la salle devient jouable ou quand un mécanisme change. Le jeu ne les relit jamais : jamais nécessaires pour finir un niveau, sans requête ni suivi. Rien n’est écrit pendant l’édition.'),
+      hint('Journaux fictifs dans la console du navigateur (F12) et cookies de jeu « agi-r-… », écrits quand le niveau devient jouable ou quand un mécanisme change. Le jeu ne les relit jamais : jamais nécessaires pour finir un niveau, sans requête ni suivi. Rien n’est écrit pendant l’édition.'),
       el('div', { className: 'level-columns' },
         el('div', {}, el('h3', {}, `Messages console (${protocol.console.length}/12)`), ...messages, addMessage),
         el('div', {}, el('h3', {}, `Cookies (${protocol.cookies.length}/4)`), ...cookies, addCookie,
@@ -665,7 +665,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       }
       return item;
     }));
-    return [list, hint('Erreur : le niveau ne se joue pas tel quel. Avertissement : erreur probable, à vous de juger (une autre salle de la campagne peut la régler). À finir : rien de cassé, le niveau n’est pas terminé.')];
+    return [list, hint('Erreur : le niveau ne se joue pas tel quel. Avertissement : erreur probable, à vous de juger (un autre niveau de la campagne peut la régler). À finir : rien de cassé, le niveau n’est pas terminé.')];
   }
 
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });

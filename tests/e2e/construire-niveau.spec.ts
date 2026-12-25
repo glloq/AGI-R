@@ -10,7 +10,7 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
   const level = tree.locator(':scope > [data-tree-item="level"]');
   await expect(level).toHaveAttribute('aria-expanded', 'true');
   await expect(level.locator(':scope > .scene-tree-row')).toContainText('Niveau « ');
@@ -55,7 +55,7 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
 test('clic droit dans l’arborescence : renommer un objet et le niveau (CONSTRUIRE-3, note 17)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
   await page.getByLabel('Rechercher dans le niveau').fill('crate-east');
   const crate = tree.locator('[data-tree-item="crate-east"] > .scene-tree-row');
   await crate.click({ button: 'right' });

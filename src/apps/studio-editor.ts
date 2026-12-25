@@ -17,7 +17,7 @@ export const editorMarkup = `
         <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="4" required></label>
         <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="4" required></label>
         <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.4" required></label>
-        <button type="submit">Créer la salle fermée</button>
+        <button type="submit">Créer le niveau fermé</button>
       </form>
       <div class="actions">
         <label for="plan-piece">Élément</label><select id="plan-piece" data-piece>
@@ -52,7 +52,7 @@ export const editorMarkup = `
     </aside>
     <section class="panel studio-map" data-plan-panel>
       <div class="studio-plan-heading">
-        <h2>Plan de la salle</h2>
+        <h2>Plan du niveau</h2>
         <label for="plan-snap">Accrochage</label>
         <select id="plan-snap" data-snap>
           <option value="0.25">25 cm</option>
@@ -60,7 +60,7 @@ export const editorMarkup = `
           <option value="0">Libre</option>
         </select>
       </div>
-      <canvas data-plan width="640" height="320" tabindex="0" aria-label="Plan du dessus de la salle. Glisser un objet ou utiliser les flèches pour le déplacer."></canvas>
+      <canvas data-plan width="640" height="320" tabindex="0" aria-label="Plan du dessus du niveau. Glisser un objet ou utiliser les flèches pour le déplacer."></canvas>
     </section>
     <aside class="panel studio-properties">
       <h2>Inspecteur</h2>

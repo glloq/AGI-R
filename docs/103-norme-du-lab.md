@@ -32,6 +32,7 @@ du titre (`.summary-detail`). Un bloc sans objet pour la sélection est caché. 
 | --- | --- | --- | --- |
 | 0 | En-tête | Nom, sorte, « Ouvrir dans Meshs › », réglages du plan ou de la forme, coût | Toujours visible |
 | 1 | Réglages de l'objet (« Fonctionnement ») | Ce qui fait l'objet : écran, interrupteur, lampe, porte… | Ouvert |
+| 1 ter | Porter, traîner, pousser | Ce que R-01 fait de l'objet : fixe, poussé, traîné, porté ; sa masse, sa prise (docs/193) | Ouvert, caché si la question ne se pose pas |
 | 2 | Contenu | Texte, image, qui s'affiche, score | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
 | 3 | Liens | Connexions, récompense, « Pourquoi ? » | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
 | 4 | Apparence | Couleur, matériau, finition | Ouvert |

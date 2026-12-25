@@ -845,7 +845,7 @@
 
 /* ORCHESTRER-1 (docs/103) : à droite, l'objet choisi par son nom, ce qu'il fait et ses liens ;
    son apparence, sa physique, sa place et son coût restent dans « Construire ». */
-.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-sounds], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
+.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-sounds], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-handling-group], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
 
 /* ORCH-3/4 (docs/125): named columns, one band per piece, the colour of the atelier that writes each node. */
 .logic-graph .logic-columns { position: sticky; top: -4px; z-index: 3; height: 24px; background: #111d25; }

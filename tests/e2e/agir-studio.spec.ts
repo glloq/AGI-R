@@ -20,7 +20,7 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.getByLabel('Largeur (m)').fill('4');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
@@ -66,7 +66,7 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('optics-lab');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   const before = await downloadRoom(page);
@@ -124,7 +124,7 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
   await expect(page.locator('[data-catalog-item="kit:table"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
@@ -158,7 +158,7 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
   // Plan view: the screen maps the floor, whatever the editor camera was.
@@ -236,7 +236,7 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
   // Every room model has a 3D thumbnail; clicking it selects the model.
   await expect(page.locator('.image-picker-large img')).toHaveCount(8, { timeout: 30_000 });
   await page.locator('.image-picker-large button[data-value="office"]').click();
-  await expect(page.getByLabel(/^Modèle de salle/)).toHaveValue('office');
+  await expect(page.getByLabel(/^Modèle de niveau/)).toHaveValue('office');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bureau');
   await selectEntity(page, 'floor');
@@ -256,7 +256,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('optics-lab');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   const panel = page.locator('[data-sandbox-editor]');
@@ -473,7 +473,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   // An empty room: in front view the north wall fills the middle of the view.
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator('[data-view="front"]').click();
@@ -618,7 +618,7 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
   // Collapsed by default: office 2 of the plan holds its furniture but its branch is closed.
   const office = tree.locator('[data-tree-item="room:bureau-2"]');
   await expect(office).toHaveAttribute('aria-expanded', 'false');
@@ -661,13 +661,13 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
   await level.locator(hooks.levelTab.general).click();
-  await level.getByLabel('Style de la salle').selectOption('boiler-room');
+  await level.getByLabel('Style du niveau').selectOption('boiler-room');
   await level.getByRole('button', { name: 'Appliquer le style' }).click();
   // The editor's message shows in the modal's footer too.
   await expect(level.locator('.level-message')).toContainText('Style « Chaufferie » appliqué');
@@ -692,7 +692,7 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   // Two imported textures (« Ressources »), painted on the floor and on the north wall: the room uses them.
@@ -785,10 +785,10 @@ test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un p
   await page.locator('[data-export-blender] > summary').click();
   const status = page.locator('[data-studio-kit-status]');
   const room = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter la salle GLB (Blender)' }).click();
+  await page.getByRole('button', { name: 'Exporter le niveau en GLB (Blender)' }).click();
   const roomDownload = await room;
   expect(roomDownload.suggestedFilename()).toBe('presentation-doors.glb');
-  await expect(status).toContainText('Salle exportée en GLB');
+  await expect(status).toContainText('Niveau exporté en GLB');
   // The room GLB, remodelled in Blender when available, dresses the room again.
   let roomGlb = (await roomDownload.path())!;
   const blender = process.env.AGI_R_BLENDER;
@@ -799,7 +799,7 @@ test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un p
     roomGlb = edited;
   }
   const { readFileSync: readRoom } = await import('node:fs');
-  await page.getByLabel('Importer le GLB de la salle').setInputFiles({ name: 'salle.glb', mimeType: 'model/gltf-binary', buffer: readRoom(roomGlb) });
+  await page.getByLabel('Importer le GLB du niveau').setInputFiles({ name: 'salle.glb', mimeType: 'model/gltf-binary', buffer: readRoom(roomGlb) });
   await expect(status).toContainText('racines identifiées');
   await expect(canvas).toHaveAttribute('data-room-model', /^[1-9]\d*$/);
   await page.getByRole('button', { name: 'Retirer le GLB importé' }).click();
@@ -1175,7 +1175,7 @@ test('lampe sans ombre : éclairée au sommet dans tous les profils, allumée sa
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
   await level.locator(hooks.levelTab.ambiance).click();
-  await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
+  await level.getByRole('button', { name: 'Sources lumineuses du niveau…' }).click();
   const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
   await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();
@@ -1225,7 +1225,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   const level = page.locator(hooks.dialog.reglagesNiveau);
   await level.locator(hooks.levelTab.ambiance).click();
   await expect(level.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale, lampe du robot');
-  await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
+  await level.getByRole('button', { name: 'Sources lumineuses du niveau…' }).click();
   await expect(level).toBeHidden();
   const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
   await expect(panel).toBeVisible();
@@ -1266,7 +1266,7 @@ test('lumière du niveau : trois soleils d’ambiance sans ombre, visibles dans 
   await expect(canvas).toHaveAttribute('data-fill-light', 'off');
   await page.locator(hooks.editer).click();
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
   // One row for the light of the level, then every lamp of the level under it (LUMIERE-1).
   const globalRow = tree.locator('[data-tree-item="global-light"] > .scene-tree-row');
   await expect(globalRow).toContainText('Lumière du niveau');
@@ -1347,7 +1347,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   const left = page.locator('[data-panel="left"]');
   const right = page.locator('[data-panel="right"]');
@@ -1470,7 +1470,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-summary]')).toContainText('/450 éléments');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-dialog.png` });
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étage de bureau');
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   const room = await downloadRoom(page);
@@ -1601,7 +1601,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.mouse.move(at(0, 0).x, at(0, 0).y);
   await page.mouse.wheel(0, -200);
   await expect.poll(async () => Number(await plan.getAttribute('data-plan-scale'))).toBeGreaterThan(zoom);
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const rebuilt = await downloadRoom(page);
   expect(rebuilt.floorPlan.rooms).toHaveLength(10);
@@ -1679,7 +1679,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await dialog.locator('[data-plan-height]').fill('3.4');
   await dialog.locator('[data-plan-height]').press('Enter');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-tools.png` });
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hall à piliers');
   const room = await downloadRoom(page);
   expect(room.floorPlan.height).toBe(3.4);
@@ -1762,7 +1762,7 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
   await page.locator('[data-catalog-item="decal"]').click();
@@ -1842,7 +1842,7 @@ test('surface : une seule couleur, motif répété ou image ajustée à la face 
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await page.getByLabel('Rechercher', { exact: true }).fill('Bloc');
   await page.locator('[data-catalog-item="block"]').click();
@@ -1944,7 +1944,7 @@ test('catalogue compact : une porte du kit fonctionne dès l’ajout, son modèl
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   const right = page.locator('[data-panel="right"]');
   await page.getByLabel('Rechercher', { exact: true }).fill('porte battante');

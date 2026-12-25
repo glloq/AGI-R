@@ -2152,7 +2152,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // docs/140): the button that made the change, a tab, a node, a box to tick. Dialogs keep their own.
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
       && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
-    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
+    // The tile just clicked keeps the focus: Échap lets go of the object it placed (FINITION-2).
+    const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item]');
+    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history && !letGo)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // Dialogs and « Jouer ici » own their keys. Arrows must not move the selected cabinet.
@@ -2514,7 +2516,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       hidden.add(item.id);
       byHand.add(item.id);
     }
-    message.textContent = 'Seule la sélection est affichée. « Tout montrer » (Alt+H) rétablit la salle.';
+    message.textContent = 'Seule la sélection est affichée. « Tout montrer » (Alt+H) rétablit le niveau.';
     applyVisibility();
   }
 

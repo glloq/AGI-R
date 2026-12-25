@@ -179,7 +179,7 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor) {
     const shadows = el('input', { type: 'checkbox', checked: mechanism.shadows, ariaLabel: `${entity.label} : ombre portée` });
     shadows.onchange = () => update(entity.id, { shadows: shadows.checked });
     const shadowHint = mechanism.kind === 'spot'
-      ? ' Ombre portée (spot : indice garanti dans tous les profils, un par salle)'
+      ? ' Ombre portée (spot : indice garanti dans tous les profils, un par niveau)'
       : ' Ombre portée (selon le budget du profil, recalculée quand un objet bouge)';
     row.append(
       el('div', { className: 'lighting-head' }, name, el('label', { className: 'inline' }, on, ' Allumée au départ')),
@@ -203,7 +203,7 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor) {
   function render() {
     const room = editor.document;
     if (!room) {
-      body.replaceChildren(el('p', { className: 'hint' }, 'Ouvrez une salle en édition pour régler ses lumières.'));
+      body.replaceChildren(el('p', { className: 'hint' }, 'Ouvrez un niveau en édition pour régler ses lumières.'));
       shown = '';
       return;
     }
@@ -218,9 +218,9 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor) {
       return item;
     }));
     body.replaceChildren(
-      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans la salle. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z. L’ambiance et la vue en édition sont dans « Réglages du niveau ».`),
+      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans le niveau. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z. L’ambiance et la vue en édition sont dans « Réglages du niveau ».`),
       el('h3', {}, 'Ombres portées par profil'), summary,
-      el('h3', {}, 'Lumières de la salle'),
+      el('h3', {}, 'Lumières du niveau'),
       ...(lights.length ? lights.map(entity => lightRow(entity, entity.mechanism as LightMechanism))
         : [el('p', { className: 'hint' }, 'Aucune lumière : ajoutez-en une depuis le catalogue (Éclairage).')]),
     );

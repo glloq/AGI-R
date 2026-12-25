@@ -356,7 +356,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     try {
       const { replaced } = await storeGesture(gesture);
       keptChoice = gesture.id;
-      bench.report(replaced ? `« ${gesture.label} » mis à jour dans Mes gestes.` : `« ${gesture.label} » gardé dans Mes gestes : « Mettre dans la salle » le reprend dans une autre salle.`);
+      bench.report(replaced ? `« ${gesture.label} » mis à jour dans Mes gestes.` : `« ${gesture.label} » gardé dans Mes gestes : « Mettre dans le niveau » le reprend dans un autre niveau.`);
     } catch (error) {
       bench.report(error instanceof Error ? error.message : String(error));
     }
@@ -365,7 +365,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   function putInRoom(record: GestureRecord) {
     const made = gestureFromLibrary(gestures(), record.gesture);
     if (typeof made === 'string') return void bench.report(made);
-    if (save(made.gestures, `« ${record.gesture.label} » mis dans la salle${made.id === record.gesture.id ? '' : ` (nom déjà pris : ${made.id})`}.`)) {
+    if (save(made.gestures, `« ${record.gesture.label} » mis dans le niveau${made.id === record.gesture.id ? '' : ` (nom déjà pris : ${made.id})`}.`)) {
       stop();
       chosen = made.id;
       key = 0;
@@ -375,7 +375,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   async function forget(record: GestureRecord) {
     try {
       await deleteKeptGesture(record.gesture.id);
-      bench.report(`« ${record.gesture.label} » retiré de Mes gestes (les salles qui l’ont le gardent).`);
+      bench.report(`« ${record.gesture.label} » retiré de Mes gestes (les niveaux qui l’ont le gardent).`);
     } catch (error) {
       bench.report(error instanceof Error ? error.message : String(error));
     }
@@ -385,7 +385,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   function libraryRow(list: readonly RobotGesture[], gesture: RobotGesture | undefined) {
     const row = el('div', { className: 'anim-row anim-gesture-library' });
     row.dataset.animGestureLibrary = kept ? String(kept.records.length) : 'loading';
-    const keepButton = button('Garder', () => { if (gesture) void keep(gesture); }, gesture ? `Garder « ${gesture.label} » dans Mes gestes (ce navigateur), pour le mettre dans une autre salle` : 'Choisissez d’abord un geste');
+    const keepButton = button('Garder', () => { if (gesture) void keep(gesture); }, gesture ? `Garder « ${gesture.label} » dans Mes gestes (ce navigateur), pour le mettre dans un autre niveau` : 'Choisissez d’abord un geste');
     keepButton.dataset.animGestureKeep = '';
     keepButton.disabled = !gesture;
     if (!kept) {
@@ -396,13 +396,13 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const records = kept.records;
     if (!records.some(record => record.gesture.id === keptChoice)) keptChoice = records[0]?.gesture.id;
     const choice = selectInput('gesture.kept', keptChoice ?? '', records.length ? records.map(record => [record.gesture.id, `Mes gestes : ${record.gesture.label}`] as const) : [['', 'Mes gestes : aucun'] as const], value => { keptChoice = value; });
-    choice.title = kept.broken ? `Gestes gardés dans ce navigateur (${kept.broken} abîmé(s) écarté(s))` : 'Gestes gardés dans ce navigateur, pour toutes les salles';
+    choice.title = kept.broken ? `Gestes gardés dans ce navigateur (${kept.broken} abîmé(s) écarté(s))` : 'Gestes gardés dans ce navigateur, pour tous les niveaux';
     choice.disabled = !records.length;
     const chosenRecord = () => records.find(record => record.gesture.id === keptChoice);
-    const put = button('Mettre dans la salle', () => { const record = chosenRecord(); if (record) putInRoom(record); }, 'Ajoute ce geste gardé aux gestes de la salle (un nom déjà pris est renommé)');
+    const put = button('Mettre dans le niveau', () => { const record = chosenRecord(); if (record) putInRoom(record); }, 'Ajoute ce geste gardé aux gestes du niveau (un nom déjà pris est renommé)');
     put.dataset.animGestureKeptPut = '';
     put.disabled = !records.length || list.length >= GESTURE_LIMITS.gestures;
-    const drop = button('Retirer', () => { const record = chosenRecord(); if (record) void forget(record); }, 'Retire ce geste de Mes gestes (les salles qui l’ont le gardent)');
+    const drop = button('Retirer', () => { const record = chosenRecord(); if (record) void forget(record); }, 'Retire ce geste de Mes gestes (les niveaux qui l’ont le gardent)');
     drop.dataset.animGestureKeptDelete = '';
     drop.disabled = !records.length;
     row.append(choice, put, drop, keepButton);
@@ -411,7 +411,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
 
   function exportGesture(gesture: RobotGesture) {
     download(`${gesture.id}.geste.json`, JSON.stringify(exportLibrary(bench.animations(), [], [gesture.id]), null, 2), 'application/json');
-    bench.report(`Geste « ${gesture.label} » exporté : « Importer… » le reprend dans une autre salle.`);
+    bench.report(`Geste « ${gesture.label} » exporté : « Importer… » le reprend dans un autre niveau.`);
   }
   let ghosted: { session: ReturnType<Workbench['session']>; signature: string } | undefined;
   function ghosts(gesture: RobotGesture | undefined, index: number) {
@@ -780,7 +780,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
       const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
-      const exportButton = iconButton(icon('download'), 'Exporter ce geste dans un fichier, pour le reprendre dans une autre salle', () => exportGesture(gesture), { data: 'data-anim-gesture-export' });
+      const exportButton = iconButton(icon('download'), 'Exporter ce geste dans un fichier, pour le reprendre dans un autre niveau', () => exportGesture(gesture), { data: 'data-anim-gesture-export' });
       const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
       const onionButton = button('Pelure', () => { onion = !onion; prefs.set('onion', onion); bench.report(onion ? 'Pelure d’oignon : R-01 est dessiné en traits aux clés voisines de la clé choisie.' : 'Pelure d’oignon : retirée.'); bench.refresh(); }, 'Pelure d’oignon : dessiner R-01 en traits à la clé d’avant et à celle d’après, pour régler la pose entre les deux');
       onionButton.dataset.animGestureOnion = '';

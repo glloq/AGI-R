@@ -214,7 +214,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
   });
   const grid = iconToggle('grid', 'Grille', 'Grille au sol (1 case = 10 cm à l’échelle 1)', 'meshGrid', true, on => viewport.grid(on));
-  const pivot = iconToggle('pivot', 'Repère de la caméra', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les salles)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
+  const pivot = iconToggle('pivot', 'Repère de la caméra', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les niveaux)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
   const frame = iconButton('fit', 'Cadrer', 'Cadrer la vue sur la sélection, ou sur l’asset si rien n’est choisi (F)', () => viewport.frame());
   frame.dataset.meshFrame = '';
 
@@ -533,8 +533,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         add(3, fixed
           ? group(act('+ Couleur', () => model.editPalette('add'), 'Ajouter la couleur du pinceau à la palette fixée du niveau (16 au plus ; pas une couleur de signal ni une nuance déjà là)', 'palette-add'),
             act('− Couleur', () => model.editPalette('remove'), 'Retirer la couleur du pinceau de la palette fixée du niveau', 'palette-remove'),
-            act('Libérer', () => model.editPalette('release'), 'Libérer la palette : elle suit de nouveau les couleurs que la salle utilise', 'palette-release'))
-          : group(act('Fixer la palette', () => model.editPalette('fix'), 'Fixer la palette du niveau : ces couleurs, gardées avec la salle, deviennent la palette stricte du niveau (« Palette du niveau » n’accepte plus qu’elles)', 'palette-fix'),
+            act('Libérer', () => model.editPalette('release'), 'Libérer la palette : elle suit de nouveau les couleurs que le niveau utilise', 'palette-release'))
+          : group(act('Fixer la palette', () => model.editPalette('fix'), 'Fixer la palette du niveau : ces couleurs, gardées avec le niveau, deviennent la palette stricte du niveau (« Palette du niveau » n’accepte plus qu’elles)', 'palette-fix'),
             act('+ Couleur', () => model.editPalette('add'), 'Fixer la palette avec la couleur du pinceau en plus', 'palette-add')));
         add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
         // A fixed palette, strict, leaves the industrial base aside.

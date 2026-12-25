@@ -157,7 +157,7 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       try { localStorage.setItem(PLAN_KEY, on ? 'on' : 'off'); } catch { /* Kept for this visit only. */ }
       sync();
       if (on) plan.fit();
-      editor.report(on ? 'Plan : glisser un objet le déplace au sol, R le tourne ; la vue 3D est en pause. Le même bouton la rend.' : 'Vue 3D : la salle telle qu’elle est.');
+      editor.report(on ? 'Plan : glisser un objet le déplace au sol, R le tourne ; la vue 3D est en pause. Le même bouton la rend.' : 'Vue 3D : le niveau tel qu’il est.');
       onToggle();
     },
     sync,

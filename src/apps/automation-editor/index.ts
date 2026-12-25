@@ -82,7 +82,7 @@ const markup = `
     <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
       <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Graphe de toute la logique du niveau : objets, réactions, fils, mémoires, messages">Graphe</button>
-      <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" hidden title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
+      <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" hidden title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires du niveau">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" hidden title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
@@ -116,12 +116,12 @@ const markup = `
   </div>
   <div class="auto-body"><section data-auto-mixed aria-label="Synthèse du niveau"></section><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. Port rond pour oui ou non, carré pour un nombre. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-wiring-only data-auto-empty hidden></p>
-    <div class="auto-rules" data-wiring-only data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
+    <div class="auto-rules" data-wiring-only data-auto-rules aria-label="Règles du niveau, en phrases" hidden></div>
     <div class="auto-stack" data-wiring-only data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
     <div class="auto-why" data-wiring-only data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
   <p class="auto-status"><span data-auto-message role="status"></span>
     <span class="auto-tools" data-wiring-only data-auto-tools role="group" aria-label="Chercher un nœud et zoomer"> <input type="search" data-auto-find placeholder="Chercher…" aria-label="Chercher un nœud (Ctrl+F)" title="Chercher un nœud par son nom, son réglage ou son type (Ctrl+F). Entrée : le suivant ; Maj+Entrée : le précédent ; Échap : effacer"> <span data-auto-found role="status"></span> <button type="button" data-auto-zoom="out" aria-label="Dézoomer" title="Dézoomer (Ctrl + molette, ou touche − sur le graphe)">−</button> <button type="button" data-auto-zoom="reset" title="Taille du dessin. Un clic revient à 100 % (touche 0 sur le graphe)">100 %</button> <button type="button" data-auto-zoom="in" aria-label="Zoomer" title="Zoomer (Ctrl + molette, ou touche + sur le graphe)">+</button> </span>
-    <span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
+    <span class="auto-count" data-auto-count title="Un niveau contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
 
 function loadPrefs(): Prefs {
   const prefs: Prefs = { share: SHARE.fallback, rxShare: SHARE.reactions, collapsed: false, wide: false, fit: false, all: false, big: false, zoom: 1 };
@@ -287,7 +287,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       tellPicked();
     },
     connect(from, to, input) { wire(from, to, input); },
-    refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucune salle.'; },
+    refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucun niveau.'; },
     hint: report,
     scaled(scale, fit) {
       zoomLabel.textContent = `${Math.round(scale * 100)} %`;
@@ -304,7 +304,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** Commits a change of the room; a change the validation refuses says why here, where the author looks. */
   function commit(candidate: Room, select?: string) {
     if (select === undefined ? editor.commit(candidate) : editor.commit(candidate, select)) return true;
-    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'la salle ne serait plus valide.'}`);
+    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'le niveau ne serait plus valide.'}`);
     return false;
   }
   /** Writes a rule: the links and the backstage blocks it needs, as one undo step. */
@@ -340,7 +340,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const why = refusal(current, from, to, input);
     if (why) return report(why);
     const apply = () => {
-      if (!on || !editor.editing || room() !== current) return report('La salle a changé. Recommencez le câblage.');
+      if (!on || !editor.editing || room() !== current) return report('Le niveau a changé. Recommencez le câblage.');
       write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
     };
     const before = current.links.find(link => link.to === to && link.input === input);
@@ -359,7 +359,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     cutButton.disabled = !editor.editing || (!view.wire && !block && !several);
     cutButton.dataset.autoCut = block || several ? 'block' : 'wire';
     cutLabel.textContent = several > 1 ? `Retirer ${several} blocs` : block || several ? 'Retirer le bloc' : 'Couper le fil';
-    cutButton.title = several ? 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets de la salle restent'
+    cutButton.title = several ? 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets du niveau restent'
       : block ? `Retirer « ${block.label} » du câblage (Suppr) : si une seule source y entrait, elle commande de nouveau ce qu’il commandait` : 'Couper le fil sélectionné (Suppr)';
   }
   /** Removes the logic blocks of a multiple selection, each one as alone; objects of the room are left to « Construire ». */
@@ -388,7 +388,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const session = editor.documentSession;
     reviewCopy(host, result, candidate => {
       if (!editor.editing || current !== room() || session !== editor.documentSession) {
-        return report('La salle a changé. Relancez l’aperçu de la copie.');
+        return report('Le niveau a changé. Relancez l’aperçu de la copie.');
       }
       applyCopy(candidate, ids);
     });
@@ -661,7 +661,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       report(`« ${label(id)} » relâché : il suit de nouveau le jeu.`);
     } else if (typeof value === 'boolean') {
       world.force(id, !value);
-      report(`« ${label(id)} » forcé à ${!value ? 'oui' : 'non'} (⚑) : un second clic le relâche. Rien n’est enregistré dans la salle.`);
+      report(`« ${label(id)} » forcé à ${!value ? 'oui' : 'non'} (⚑) : un second clic le relâche. Rien n’est enregistré dans le niveau.`);
     } else report(value === undefined ? `« ${label(id)} » n’émet pas de signal : il reçoit.` : `« ${label(id)} » émet un nombre : entrez la valeur à tenir dans la barre, puis « Tenir ».`);
     watch();
     tools.refresh();
@@ -804,7 +804,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     pick: (id, quiet = false) => (editor.editing ? pickNode(id) : press(id, !quiet)),
     pickAll(ids) { view.selectWire(undefined); editor.selectGroup(ids); syncCut(); },
     pickWire,
-    refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucune salle.'; },
+    refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucun niveau.'; },
     connect: wire,
     rename(id, name) {
       const current = room();
@@ -1242,12 +1242,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       // The budget of the format, to see the ceiling come (backstage blocks count as objects).
       // (Its first half leaves the line in a narrow panel: the message and the search need the room.)
       const sizes = document.createElement('span');
-      sizes.textContent = currentView() === 'reactions' ? `${plural(current.reactions?.length ?? 0, 'réaction')} · ${plural(current.memories?.length ?? 0, 'mémoire')} · salle `
-        : `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · salle `;
+      sizes.textContent = currentView() === 'reactions' ? `${plural(current.reactions?.length ?? 0, 'réaction')} · ${plural(current.memories?.length ?? 0, 'mémoire')} · niveau `
+        : `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · niveau `;
       count.replaceChildren(sizes, `${current.entities.length}/${ROOM_LIMITS.entities} objets, ${current.links.length}/${ROOM_LIMITS.links} fils`);
       count.toggleAttribute('data-near', current.entities.length >= ROOM_LIMITS.entities * 0.9 || current.links.length >= ROOM_LIMITS.links * 0.9);
       empty.hidden = full.nodes.length > 0;
-      empty.textContent = full.nodes.length ? '' : 'Cette salle n’a encore ni capteur ni actionneur. Posez-en depuis « Construire » (interrupteur, plaque, porte, lampe…) : ils apparaîtront ici, prêts à être reliés.';
+      empty.textContent = full.nodes.length ? '' : 'Ce niveau n’a encore ni capteur ni actionneur. Posez-en depuis « Construire » (interrupteur, plaque, porte, lampe…) : ils apparaîtront ici, prêts à être reliés.';
       shownRoom = current;
       shownChoice = choice;
       wasEditing = editing;
@@ -1680,7 +1680,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       applyLayout();
       const links = full.edges.length;
       if (currentView() === 'reactions') {
-        report(room()?.reactions?.length ? 'Atelier « Orchestrer » : les réactions de la salle sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
+        report(room()?.reactions?.length ? 'Atelier « Orchestrer » : les réactions du niveau sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
           : 'Atelier « Orchestrer » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
         return;
       }
