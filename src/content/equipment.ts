@@ -7,7 +7,7 @@ import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
-import { puzzleWords } from './puzzles';
+import { puzzleWords, tableKey } from './puzzles';
 import { catalogue, MINI_GAMES } from './mini-games';
 import { cabinetKey, GENERATIONS, PROFILES } from './mini-game-generations';
 import { TABLE_KINDS } from './tables/kinds';
@@ -303,16 +303,16 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    short: 'Une borne d’arcade ou une table d’énigme ; le jeu se règle dans l’inspecteur.',
-    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur. La table à composants demande de câbler des portes logiques ; les autres tables d’énigme (optique, ombres, relais, engrenages…) se montent avec les pièces de leur tiroir. Une réussite active son signal.',
+    short: 'Une borne d’arcade ou une table d’énigme ; son niveau se règle dans l’inspecteur.',
+    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur. Chaque table d’énigme est un jeu de logique : portes logiques, optique, ombres, relais, engrenages… ; elle se monte avec les pièces de son tiroir. Une réussite active son signal.',
     types: [],
     // BORNES-1 (greg 2026-12-22): the cabinet, so its generation, is chosen here; its game in the inspector.
     models: [...GENERATIONS.map(id => {
       const games = catalogue(id).map(game => MINI_GAMES[game].label);
       return { value: `prefab:${cabinetKey(id)}`, label: PROFILES[id].label, group: 'Bornes', detail: `${games.length} jeux`, hint: games.join(', ') };
-    }), { value: 'prefab:logic-table', label: 'Table à composants', group: 'Énigmes', detail: 'ET, OU, NON…', hint: 'Le joueur pose des portes logiques et tire les fils pour obtenir le résultat demandé' },
-    // TABLES-1: the other tables of the family on one card (as a cabinet, MJ-12); the table is chosen in the inspector.
-    { value: 'prefab:table-puzzle', label: 'Table d’énigme', group: 'Énigmes', detail: `${TABLE_KINDS.length} tables`, hint: TABLE_KINDS.map(kind => TABLE_WORDS[kind].label).join(', ') }],
+    }), { value: 'prefab:logic-table', label: 'Table à composants', group: 'Tables d’énigme', detail: 'ET, OU, NON…', hint: 'Le joueur pose des portes logiques et tire les fils pour obtenir le résultat demandé' },
+    // TABLES-3 (greg 2026-12-25): one card a table, each its own game.
+    ...TABLE_KINDS.map(kind => ({ value: `prefab:${tableKey(kind)}`, label: TABLE_WORDS[kind].label, group: 'Tables d’énigme', detail: TABLE_WORDS[kind].detail, hint: TABLE_WORDS[kind].hint }))],
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },

@@ -14,6 +14,7 @@ import { fixtureRoom, openTestRoom, openTool, openFiles, frameSelection } from '
 import { hooks } from './ui';
 import { catalogue, defaultGame, MINI_GAMES, type MiniGameId } from '../../src/content/mini-games';
 import { cabinetKey, GENERATIONS, type Generation } from '../../src/content/mini-game-generations';
+import { TABLE_KINDS } from '../../src/content/tables/kinds';
 
 /** BORNES-1: poses a generation's cabinet from « Mini-jeux »; its sheet opens on its first game. */
 async function placeCabinet(page: import('@playwright/test').Page, id: Generation) {
@@ -185,9 +186,9 @@ test('BORNES-1 · quatre bornes en images, chacune avec ses jeux et sa coque, un
   await openTool(left, 'Mini-jeux');
   const tiles = left.locator('[data-equipment-model^="prefab:arcade-cabinet"]');
   await expect(tiles).toHaveCount(4);
-  // The other cards are the logic table (LOGIQUE-1) and the puzzle table (TABLES-1): puzzles, not cabinets.
-  await expect(left.locator('[data-equipment-model]')).toHaveCount(6);
-  await expect(left.locator('[data-equipment-model="prefab:table-puzzle"]')).toBeVisible();
+  // The other cards are the logic table (LOGIQUE-1) and one for each puzzle table (TABLES-3): puzzles, not cabinets.
+  await expect(left.locator('[data-equipment-model]')).toHaveCount(5 + TABLE_KINDS.length);
+  await expect(left.locator('[data-equipment-model^="prefab:table-"]')).toHaveCount(TABLE_KINDS.length);
   await expect(left.locator('[data-equipment-model="prefab:logic-table"]')).toBeVisible();
   await expect(tiles.locator('small')).toHaveText(['6 jeux', '8 jeux', '11 jeux', '2 jeux']);
   for (const id of GENERATIONS) await expect(left.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"] img`)).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });

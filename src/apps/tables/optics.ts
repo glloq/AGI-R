@@ -71,5 +71,6 @@ export const view: TableView<OpticsPuzzle> = {
     }
   },
   words: (puzzle, tile) => OPTICS_WORDS[puzzle.tiles[tile]!] ?? `Filtre ${FILTERS[Number(puzzle.tiles[tile]!.slice(7))]} : ne garde que ses couleurs.`,
-  color: (puzzle, tile) => puzzle.tiles[tile]!.startsWith('filter') ? COLOR_HEX[Number(puzzle.tiles[tile]!.slice(7))]! : puzzle.tiles[tile] === 'prism' ? '#d8e6f2' : '#b9c8d2',
+  form: (puzzle, tile, turn) => ['mirror', 'splitter'].includes(puzzle.tiles[tile]!) ? turn ? 'back' : 'slash' : undefined,
+  color: (puzzle, tile) => puzzle.tiles[tile]!.startsWith('filter') ? COLOR_HEX[Number(puzzle.tiles[tile]!.slice(7))]! : puzzle.tiles[tile] === 'prism' ? '#d8e6f2' : puzzle.tiles[tile] === 'splitter' ? '#7fc4e8' : '#e8f1f7',
 };

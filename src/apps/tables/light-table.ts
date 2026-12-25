@@ -49,5 +49,6 @@ export const view: TableView<LightTablePuzzle> = {
     g.fillStyle = '#ff8f7a'; g.fillRect(cx - 3, cy - 3, 6, 6);
   },
   words: (puzzle, tile) => `Plaque ${puzzle.tiles[tile]!.slice(6)} : la lumière ne passe que par ses trous. Reposée sur sa place, elle tourne d’un quart de tour.`,
+  form: () => 'pane',
   color: () => '#5d5a6e',
 };

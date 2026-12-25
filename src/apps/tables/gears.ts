@@ -85,5 +85,11 @@ export const view: TableView<GearsPuzzle> = {
     text(g, String(teeth), x, y + size * 0.46, INK, 'bold 11px sans-serif');
   },
   words: (puzzle, tile) => `Roue de ${puzzle.tiles[tile]!.slice(5)} dents.`,
+  form: () => 'gear',
+  // On the 3D table the gear is on its shaft, at its real size, and not on its place under the train.
+  stand(puzzle, tile, slot): Box {
+    const size = Number(puzzle.tiles[tile]!.slice(5)) * scale(puzzle) * 2;
+    return { x: shaftX(puzzle, Math.floor(slot / puzzle.layers)), y: TRAIN, w: size, h: size };
+  },
   color: () => BRASS[0]!,
 };

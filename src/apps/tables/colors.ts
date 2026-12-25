@@ -55,5 +55,6 @@ export const view: TableView<ColorsPuzzle> = {
   },
   words: (puzzle, tile) => puzzle.tiles[tile] === 'mix' ? 'Mélangeur : sa ligne et celle du dessous portent toutes deux la somme de leurs lumières.'
     : `Filtre ${COLOR_WORDS[Number(puzzle.tiles[tile]!.slice(7))]} : ne garde que ses couleurs.`,
+  form: (puzzle, tile) => puzzle.tiles[tile] === 'mix' ? 'round' : undefined,
   color: (puzzle, tile) => puzzle.tiles[tile] === 'mix' ? '#c9d3da' : COLOR_HEX[Number(puzzle.tiles[tile]!.slice(7))]!,
 };

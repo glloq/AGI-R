@@ -6,7 +6,7 @@
  * Drawn only when something changes: no loop, no timer. Loaded when a table is opened.
  */
 import { emptyBench, kindsOf, put, spare, takeOff, tilesAt, topAt, turned, whyNot, type Bench, type Puzzle, type Reading, type TableRules } from '../../content/tables/bench';
-import { MAX_BLOCKS, MAX_TRAY, TABLE_COLORS, type TableBlock, type TableBoard, type CycleMachine, type TableKind } from '../../content/tables/kinds';
+import { MAX_BLOCKS, MAX_PLACES, MAX_TRAY, TABLE_COLORS, type BlockForm, type TableBlock, type TableBoard, type TablePlace, type CycleMachine, type TableKind } from '../../content/tables/kinds';
 import { soundEnabled } from '../layout';
 import { beep } from '../mini-games/beeps';
 import { canvasPoint, mix, stageCanvas, type MiniGame, type MiniGameContext } from '../mini-games/stage';
@@ -44,6 +44,10 @@ export interface TableView<P extends Puzzle> {
   words(puzzle: P, tile: number): string;
   /** Its colour on the 3D table. */
   color(puzzle: P, tile: number): string;
+  /** How it stands there, a plain block when absent (lot TABLES-3). */
+  form?(puzzle: P, tile: number, turn: number): BlockForm | undefined;
+  /** Where it stands there, when it is not on its place of the window (the gears, on their shaft). */
+  stand?(puzzle: P, tile: number, slot: number): Box;
   /** The pieces are drawn by `board` itself (stacks, gears of every size). */
   readonly ownTiles?: true;
 }
@@ -220,16 +224,19 @@ export function draw<P extends Puzzle>(canvas: HTMLCanvasElement, view: TableVie
 
 /** What the 3D table shows of a bench: the pieces on their places, those left in the tray. */
 export function boardOf<P extends Puzzle>(view: TableView<P>, puzzle: P, bench: Bench): TableBoard {
-  const blocks: TableBlock[] = [];
-  for (let slot = 0; slot < view.rules.slots(puzzle) && blocks.length < MAX_BLOCKS; slot++) {
-    const tiles = tilesAt(bench, slot);
-    if (!tiles.length) continue;
-    const { x, y, w, h } = view.slot(puzzle, slot);
-    const side = (size: number, most: number) => Math.round(Math.min(0.16, Math.max(0.035, size / most * 0.9)) * 1000) / 1000;
-    const block = [Math.round((x - BOARD.x) / BOARD.w * 1000) / 1000, Math.round((1 - (y - BOARD.y) / BOARD.h) * 1000) / 1000, side(w, BOARD.w), side(h, BOARD.h), view.color(puzzle, tiles.at(-1)!)] as const;
-    blocks.push(tiles.length > 1 ? [...block, tiles.length] : block);
+  const blocks: TableBlock[] = [], places: TablePlace[] = [];
+  const side = (size: number, most: number, widest = 0.18) => Math.round(Math.min(widest, Math.max(0.035, size / most * 0.9)) * 1000) / 1000;
+  const spot = ({ x, y, w, h }: Box, widest?: number): TablePlace =>
+    [Math.round((x - BOARD.x) / BOARD.w * 1000) / 1000, Math.round((1 - (y - BOARD.y) / BOARD.h) * 1000) / 1000, side(w, BOARD.w, widest), side(h, BOARD.h, widest)];
+  for (let slot = 0; slot < view.rules.slots(puzzle); slot++) {
+    const tiles = tilesAt(bench, slot), top = tiles.at(-1);
+    if (top === undefined || view.stand) { if (places.length < MAX_PLACES) places.push(spot(view.slot(puzzle, slot))); }
+    if (top === undefined || blocks.length === MAX_BLOCKS) continue;
+    const form = view.form?.(puzzle, top, bench.turn[top]!);
+    const block = [...spot(view.stand?.(puzzle, top, slot) ?? view.slot(puzzle, slot), view.stand ? 0.6 : undefined), view.color(puzzle, top), tiles.length] as const;
+    blocks.push(form ? [...block, form] : block);
   }
-  return { laid: blocks, tray: bench.at.flatMap((slot, tile) => slot < 0 ? [view.color(puzzle, tile)] : []).slice(0, MAX_TRAY) };
+  return { laid: blocks, places, tray: bench.at.flatMap((slot, tile) => slot < 0 ? [view.color(puzzle, tile)] : []).slice(0, MAX_TRAY) };
 }
 
 /** The benches being built, kept when the window closes unless the author resets them. */

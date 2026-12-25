@@ -13,14 +13,20 @@ export const TABLE_KIND_LEVELS = 6;
 export const CYCLE_MACHINES = ['part-drill', 'dice-stamper', 'cube-press', 'cube-molder', 'carton-packer'] as const;
 export type CycleMachine = typeof CYCLE_MACHINES[number];
 
-/** A piece seen from above on the 3D table: its centre and size in board units (0 … 1 across, 0 … 1 up the slope), its colour, how many are stacked there. */
-export type TableBlock = readonly [x: number, y: number, w: number, h: number, color: string, stack?: number];
+/** How a piece stands on the 3D table (lot TABLES-3): a mirror « / » or « \\ », a gear, a round lamp or knob, a pane with a lit hole; a plain block otherwise. */
+export type BlockForm = 'slash' | 'back' | 'gear' | 'round' | 'pane';
+/** A piece seen from above on the 3D table: its centre and size in board units (0 … 1 across, 0 … 1 up the slope), its colour, how many are stacked there, its form. */
+export type TableBlock = readonly [x: number, y: number, w: number, h: number, color: string, stack?: number, form?: BlockForm];
+/** An empty place of the board, marked on its lacquer: its centre and size, as a block. */
+export type TablePlace = readonly [x: number, y: number, w: number, h: number];
 /** What a puzzle table shows once played: the pieces laid ({@link MAX_BLOCKS} at most), those left in the tray ({@link MAX_TRAY}): the table stays within the kit's triangles. */
 export interface TableBoard {
   readonly laid: readonly TableBlock[];
   readonly tray: readonly string[];
+  /** The places still empty ({@link MAX_PLACES} at most). */
+  readonly places?: readonly TablePlace[];
 }
-export const MAX_BLOCKS = 28, MAX_TRAY = 8;
+export const MAX_BLOCKS = 16, MAX_TRAY = 8, MAX_PLACES = 30;
 /** What the player laid on a table of the family: the wiring of a components table (CIRCUIT-3), or the board of a puzzle table. */
 export type LaidBoard = Wiring | TableBoard;
 /** The lacquer of each table's board, in the game window and on the 3D table. */

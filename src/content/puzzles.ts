@@ -6,7 +6,7 @@ import { compactCabinets } from './arcade-variants';
 import { cabinetKey, GENERATIONS, type Generation } from './mini-game-generations';
 import { LEVEL_WORDS, CABINET_COLORS, defaultGame, MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
 import type { Entity, Room } from './room';
-import type { TableKind } from './tables/kinds';
+import { TABLE_KINDS, type TableKind } from './tables/kinds';
 import { TABLE_WORDS } from './tables/words';
 
 /**
@@ -99,11 +99,11 @@ export const logicTablePrefab: MiniGamePrefab = {
 
 /**
  * TABLES-1 (docs/194): the other puzzle tables, on the same bench as the components
- * table. One card, as for a cabinet (greg, MJ-12): the table is chosen in the inspector. Solved, it
+ * table. One card each in the tools (greg 2026-12-25: « une table = un jeu logique »). Solved, it
  * gives its signal to whatever is linked to it.
  */
 export const puzzleTablePrefab = (kind: TableKind = 'optics'): MiniGamePrefab => ({
-  label: 'Table d’énigme',
+  label: TABLE_WORDS[kind].label,
   entities: [
     { id: 'table', label: TABLE_WORDS[kind].label, position: [0, 0.25, 0], size: [0.8, 0.5, 0.56], color: '#4a6472', solid: true, model: 'logic-table',
       mechanism: { type: 'terminal', prompt: TABLE_WORDS[kind].prompt, answers: ['table'], table: { kind, level: 1, seed: 1 } } } as Entity,
@@ -111,6 +111,10 @@ export const puzzleTablePrefab = (kind: TableKind = 'optics'): MiniGamePrefab =>
   ],
   links: [{ from: 'table', to: 'lamp' }],
 });
+
+/** The prefab of each puzzle table (lot TABLES-3). */
+export const tableKey = (kind: TableKind) => `table-${kind}`;
+export const tablePrefabs = Object.fromEntries(TABLE_KINDS.map(kind => [tableKey(kind), puzzleTablePrefab(kind)]));
 
 /** `arcade-cabinet` stays the G1 one: levels and tools already name it. */
 export const cabinetPrefabs = Object.fromEntries(GENERATIONS.map(id => [cabinetKey(id), cabinetPrefab(id)]));

@@ -74,7 +74,7 @@ La récompense se relie comme pour toute énigme (voyant, porte, réaction).
 - `src/content/tables/` : `kinds.ts` (ce que lisent le schéma et la table 3D), `bench.ts` (le modèle commun : tuiles, emplacements, poser, échanger, tourner), `light.ts` (couleurs et miroirs), puis **un fichier de règles pures par table**. `labels.ts` pour la fenêtre du jeu, `words.ts` pour le Lab.
 - `src/apps/tables/bench-game.ts` : la fenêtre commune (plaque, résultat, tiroir, gestes, clavier). Un fichier de dessin par table, chargé avec la première table de ce genre ouverte (`views.ts`).
 - `src/apps/table-sheet.ts` : la fiche du Lab.
-- Table 3D : le modèle `logic-table` existant. Pas de nouvel objet du kit ; la plaque prend la laque de sa table et montre les pièces en blocs plats.
+- Table 3D : le modèle `logic-table` ; son dessin est dans `src/rendering/kit/puzzle-tables.ts` depuis TABLES-3 (§ 11).
 - Tests : `tests/tables.test.ts`, `tests/tables-board.test.ts`, `tests/complexe-tables-enigme.test.ts`, `tests/e2e/tables-enigme.spec.ts`.
 
 ## 5. Coût mesuré
@@ -91,7 +91,7 @@ Mesures sur le conteneur de travail (Node 22, build du dépôt), main f79a268 pu
 - Un niveau sans table ne charge rien de plus. Un niveau avec une table charge, à sa première ouverture, la fenêtre commune et le fichier de cette table seulement : 8 à 9 ko gz.
 - **Aucune image dessinée tant que rien ne change** : ni boucle, ni minuterie. Le temps (relais, Grafcet, programme) est calculé d'un coup et dessiné en chronogramme.
 - Tirer une table : 0,02 à 9 ms en moyenne selon la table et le niveau, 47 ms au pire mesuré (neuronale, Maître), une fois à l'ouverture. Les tirages sont gardés.
-- Table 3D : même objet, géométrie refaite à la fermeture de la fenêtre, au plus 28 pièces posées et 8 dans le bac, sous les 600 triangles du kit (test).
+- Table 3D : même objet, géométrie refaite à la fermeture de la fenêtre, au plus 16 pièces posées et 8 dans le bac, sous les 600 triangles du kit (test).
 
 ## 6. Ce qui existait déjà
 
@@ -103,7 +103,7 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 - Pas de résultat écrit par l'auteur (l'équivalent de CIRCUIT-2) : tirage seulement.
 - Programmation : avancer, tourner, foncer, répéter. Pas de « saisir ».
 - Table lumineuse : l'ordre des plaques ne compte pas (la lumière passe ou ne passe pas), seuls le choix et le sens comptent.
-- Table 3D : pièces en blocs plats de la couleur de la pièce, pas de vraie roue dentée ni de rayon. Partie reprise d'une sauvegarde : la table 3D ne montre que son tiroir jusqu'à la prochaine ouverture, comme la table à composants.
+- Table 3D : pas de rayon ni de fils sur la plaque. Partie reprise d'une sauvegarde : la table 3D ne montre que son tiroir jusqu'à la prochaine ouverture, comme la table à composants.
 - Aux niveaux bas, peu de tirages différents (3 à 25 selon la table en Découverte) : les plaques sont petites.
 - Quand aucun tirage ne passe les contrôles, la table joue un classique du niveau (relais : moins de 1 % des graines essayées) ou un tirage du niveau d'en dessous (optique Maître : 7 % des graines essayées).
 - Vérifié dans Chromium, à la souris et au clavier. Pas sur un vrai téléphone, pas sur le vieux PC.
@@ -113,7 +113,6 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 1. Entrées et sorties réelles : la table de programmation commande un robot mobile, la table optique un vrai rayon (la table Grafcet commande une machine depuis TABLES-2, § 10).
 2. Résultat écrit par l'auteur, table par table, avec un solveur comme `logic-solver.ts`.
 3. Pièces à ramasser dans le niveau pour remplir le tiroir (comme CIRCUIT-4).
-4. Une vraie roue du générateur sur la table 3D des engrenages, si le budget de triangles le permet.
 
 ## 9. Où les essayer
 
@@ -142,3 +141,14 @@ La table demande le **cycle de la machine elle-même**, et la met en marche quan
 - **Récompense** : la liste « Récompense » de toute énigme propose aussi « Mettre en marche » une machine, une arrivée ou un bras de la ligne.
 - Dans le code : champ facultatif `terminal.table.cycle`, `content/tables/machine-cycles.ts` (les cycles), `content/line-table.ts` (la pose). `tests/table-machine.test.ts` compare chaque cycle aux mouvements du modèle 3D : une animation changée sans son cycle fait échouer le test.
 - Dans Complexe : étage de ZIA, côté ouest (`parties/63-table-machine.ts`).
+
+## 11. Une silhouette par table (TABLES-3)
+
+Demandes de greg (2026-12-25) : « reprendre apparence tables sur monde 3d en premier », puis « séparer les tables d'énigme dans les outils, une table = un jeu logique ».
+
+- **Même établi, onze appareils.** Derrière la plaque se dresse l'appareil du jeu, dans la couleur de la table : lampe, prisme et rayons (optique), boîte ouverte et rayon qui rebondit (miroirs), murs blancs, ombres et cubes (ombres), trois lumières qui font du blanc (couleurs), vitre éclairée (lumineuse), ampoules et pile (électrique), relais et chronogramme (relais), vérin et étapes (Grafcet), labyrinthe et robot (programmation), train de roues et cadran (engrenages), réseau (neuronale).
+- **Plaque plus basse**, pour bien la voir derrière R-01 ; les emplacements y sont marqués en creux, ceux du tirage en cours après une première ouverture.
+- **Pièces posées en forme** : miroirs debout dans leur sens, roues dentées sur leur axe et à leur taille, lampes et boutons ronds, plaques percées, cubes empilés. `TableView.form` et `TableView.stand` le disent, table par table.
+- **Réussie** : le voyant de l'appareil et un liseré le long du bac s'allument.
+- **Outils et catalogue** : une carte par table (`prefab:table-optics`…), avec son image, dans « Tables d'énigme ». `prefab:table-puzzle` reste lu pour les niveaux déjà faits. La fiche garde le choix de la table, pour en changer sans la reposer.
+- **Coût** : toujours un corps et un voyant par table, 238 à 460 triangles au repos (144 à 164 avant), moins de 600 avec toutes les pièces posées, à tous les niveaux (test). Rien ne bouge, rien n'est calculé de plus en jeu. Les tables posées avant ce lot prennent la nouvelle apparence sans rien changer.

@@ -53,5 +53,6 @@ export const view: TableView<MirrorBoxPuzzle> = {
     line(g, [[x - r, y - s * r], [x + r, y + s * r]], '#e8f1f7', 5);
   },
   words: () => 'Miroir : renvoie le rayon à angle droit. Reposé sur sa case, il se retourne.',
-  color: () => '#b9c8d2',
+  form: (_puzzle, _tile, turn) => turn ? 'back' : 'slash',
+  color: () => '#e8f1f7',
 };

@@ -174,8 +174,8 @@
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }
 .route-model-tiles img { width: 40px; height: 40px; border-radius: 3px; background: #20262b; object-fit: contain; }
 /* BORNES-1: the four cabinets, large enough to tell their bodies apart. */
-[data-equipment-group="Bornes"] .route-model-tiles { grid-template-columns: 1fr 1fr; }
-[data-equipment-group="Bornes"] img { width: 84px; height: 84px; }
+:is([data-equipment-group="Bornes"], [data-equipment-group="Tables d’énigme"]) .route-model-tiles { grid-template-columns: 1fr 1fr; }
+:is([data-equipment-group="Bornes"], [data-equipment-group="Tables d’énigme"]) img { width: 84px; height: 84px; }
 .route-model-tiles small { display: block; margin-top: 1px; opacity: .75; }
 /* CONDUITS-1: the draw button is the step to take, shown first. */
 /* Lot CD-7: how to lay a duct, first; the next duct's settings folded under its kind. */

@@ -74,5 +74,6 @@ export const view: TableView<NeuralPuzzle> = {
     const kind = puzzle.tiles[tile]!, value = numberOf(kind);
     return kind[0] === 's' ? `Seuil ${value} : le neurone donne 1 quand sa somme atteint ${value}.` : `Poids ${value > 0 ? '+' : '−'}${Math.abs(value)} : ce que la liaison ajoute à la somme quand elle porte un 1.`;
   },
+  form: (puzzle, tile) => puzzle.tiles[tile]![0] === 's' ? 'round' : undefined,
   color: (puzzle, tile) => puzzle.tiles[tile]![0] === 's' ? THRESHOLD : numberOf(puzzle.tiles[tile]!) > 0 ? POSITIVE : NEGATIVE,
 };

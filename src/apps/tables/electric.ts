@@ -105,5 +105,6 @@ export const view: TableView<ElectricPuzzle> = {
     return kind === 'wire' ? 'Fil : laisse passer tout le courant.' : kind.startsWith('lamp') ? `Lampe L${kind.slice(5)} : brille fort seule, faiblement si elle partage le courant.`
       : `Interrupteur ${SWITCH_NAMES[kind.charCodeAt(7) - 97]} : ${kind.endsWith('not') ? 'ouvert quand sa lettre vaut 1, fermé à 0.' : 'fermé quand sa lettre vaut 1.'}`;
   },
+  form: (puzzle, tile) => puzzle.tiles[tile]!.startsWith('lamp') ? 'round' : undefined,
   color: (puzzle, tile) => puzzle.tiles[tile]!.startsWith('lamp') ? '#fff3c4' : puzzle.tiles[tile] === 'wire' ? COPPER : '#c9d3da',
 };
