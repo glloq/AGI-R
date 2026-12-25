@@ -1,16 +1,14 @@
 import { isAmbiencePoint } from '../content/pieces';
-import type { Entity, Room } from '../content/room';
+import type { Entity } from '../content/room';
 import {
   allowedKinds, allowedLods, chosenLod, effectiveLod, lodLabels, meshKind, meshKindLabels, meshSettings, physicsLabels, physicsMode,
-  outlinable, toKind, toLod, toPhysics, withMesh, type CollisionLod, type MeshKind,
+  outlinable, toKind, toLod, withMesh, type CollisionLod, type MeshKind,
 } from '../content/mesh-config';
 import { compoundBoxes, hasBakeGeometry, lodBoxes } from './collision-geometry';
 import { el, hint } from './dom';
 import { physicsSection } from './physics-panel';
-import { PHYSICS_RANGES } from '../content/physics-materials';
-import { withPhysics } from '../content/physics-authoring';
-import { canThrow, handGesture } from '../content/hand-traits';
-import { holdSummary, LIFT } from '../content/robot-modes';
+import { handGesture } from '../content/hand-traits';
+import { selectionFields } from './selection-fields';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 
@@ -41,7 +39,6 @@ export function meshKindMark(kind: MeshKind) {
 }
 
 const MECHANISM_USE: Partial<Record<string, string>> = {
-  'push-block': 'Le robot le pousse en roulant contre lui.',
   item: 'Le robot le ramasse (G) et l’emporte.',
 };
 
@@ -57,70 +54,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
   const summary = section.querySelector<HTMLElement>('[data-mesh-summary]')!;
   let shown = '';
 
-  /** The selected entities, the active one first. */
-  const selection = (): Entity[] => {
-    const room = editor.document;
-    if (!room) return [];
-    return editor.selectedIds.flatMap(id => room.entities.find(entity => entity.id === id) ?? []);
-  };
-
-  /**
-   * Applies `change` to every selected entity it suits (`undefined`: left as it is), as one change
-   * of the room. Reports how many were left out (locked or of another kind).
-   */
-  function apply(change: (entity: Entity, room: Room) => Entity | undefined, what: string) {
-    const room = editor.document;
-    if (!room) return;
-    const ids = new Set(editor.selectedIds);
-    let changed = 0;
-    let skipped = 0;
-    let failure = '';
-    const entities = room.entities.map(entity => {
-      if (!ids.has(entity.id)) return entity;
-      try {
-        const next = change(entity, room);
-        if (!next || next === entity) {
-          skipped++;
-          return entity;
-        }
-        changed++;
-        return next;
-      } catch (error) {
-        skipped++;
-        failure = error instanceof Error ? error.message : String(error);
-        return entity;
-      }
-    });
-    if (!changed) {
-      editor.report(failure || `${what} : aucun objet de la sélection ne l’accepte.`);
-      render(true);
-      return;
-    }
-    if (editor.commit({ ...room, entities }) && (skipped || failure)) {
-      editor.report(`${what} : ${changed} objet(s) modifié(s), ${skipped} laissé(s) tel(s) quel(s)${failure ? ` (${failure})` : ''}.`);
-    }
-  }
-
-  const select = (label: string, options: readonly [string, string][], value: string, change: (value: string) => void, mixed = false) => {
-    const control = el('select', {});
-    if (mixed) control.add(new Option('— valeurs mixtes —', ''));
-    for (const [id, text] of options) control.add(new Option(text, id));
-    control.value = mixed ? '' : value;
-    control.onchange = () => { if (control.value) change(control.value); };
-    return el('label', {}, label, control);
-  };
-
-  /** A checkbox over the selection: ticked when all are, mixed when some are. */
-  const check = (label: string, title: string, entities: readonly Entity[], read: (entity: Entity) => boolean, change: (on: boolean) => void, key: string) => {
-    const box = el('input', { type: 'checkbox' });
-    const values = entities.map(read);
-    box.checked = values.every(Boolean);
-    box.indeterminate = !box.checked && values.some(Boolean);
-    box.dataset.meshSetting = key;
-    box.onchange = () => change(box.checked);
-    const line = el('label', { className: 'inline', title }, box, ` ${label}`);
-    return line;
-  };
+  const { selection, apply, select, check } = selectionFields(editor, () => render(true));
 
   function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
@@ -189,8 +123,8 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       nodes.push(hint(resolved === 'primitive' ? 'Collision : la boîte de l’objet.' : `Collision : ${boxes} boîte(s)${kind === 'geometric' ? ' calculée(s) depuis le maillage' : ' du modèle'}.${kind === 'geometric' && !geometry ? ' Pas de maillage du kit : recalcul impossible.' : ''}`));
     }
 
-    // A pushed block is chosen with « Poussable par R-01 » (Interaction, POUSSE-1); else its mode is read.
-    if (settings.physics && !settings.pushChoice) {
+    // Whether R-01 moves it is chosen in « Porter, traîner, pousser » (handling-panel.ts); its mode is read here.
+    if (settings.physics) {
       const mode = physicsMode(active, room);
       nodes.push(el('p', { className: 'mesh-readout' }, `Comportement physique : ${physicsLabels[mode]}${mode === 'kinematic' ? ' (déplacé par son mécanisme ou une animation)' : ''}`));
     }
@@ -210,54 +144,6 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
 
     // Interaction and handling by the robot.
     const handling: HTMLElement[] = [];
-    if (settings.grip) {
-      // MAINS-3: whether R-01 takes it (G), and with one hand or both; « Auto » leaves it to the size.
-      const how = (entity: Entity) => (entity.grippable ? entity.hold?.how ?? 'auto' : 'none');
-      const line = select('Prise par R-01 (G)', [['none', 'Aucune'], ['auto', 'Auto, selon la taille'], ['one', 'Une main'], ['both', 'Deux mains'], ['heavy', 'Lourd, au ras du sol']], how(active),
-        value => apply(entity => {
-          if (!meshSettings(entity, room).grip) return undefined;
-          const { grippable: _grippable, hold: _hold, ...next } = entity;
-          void _grippable; void _hold;
-          // What R-01 pushes keeps its mass: it has more to do than be lifted.
-          if (value === 'none') return entity.mechanism ? next as Entity : withPhysics(next as Entity, { mass: undefined });
-          const hold = { ...(value !== 'auto' ? { how: value } : {}), ...(entity.grippable && entity.hold?.throw !== undefined ? { throw: entity.hold.throw } : {}) };
-          return { ...next, grippable: true, ...(Object.keys(hold).length ? { hold } : {}) } as Entity;
-        }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
-      line.title = active.mechanism ? 'R-01 le pousse au sol, et le prend dans ses mains pour le poser, le lancer ou l’empiler : 60 cm de large et 90 cm de haut au plus.' : 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
-      line.querySelector('select')!.dataset.meshSetting = 'grip';
-      handling.push(line);
-      if (active.grippable) {
-        // MAINS-4: its mass, and what each mode of R-01 makes of it (what it pushes has its own among its physical properties).
-        const [least, most] = [PHYSICS_RANGES.mass[0], Math.max(...Object.values(LIFT).map(({ heavy }) => heavy))];
-        const mass = el('input', { type: 'number', min: String(least), max: String(PHYSICS_RANGES.mass[1]), step: 'any', placeholder: 'léger' });
-        mass.value = entities.some(entity => entity.physics?.mass !== active.physics?.mass) ? '' : String(active.physics?.mass ?? '');
-        mass.dataset.meshSetting = 'grip-mass';
-        mass.onchange = () => {
-          const typed = mass.value.trim() === '' ? undefined : Number(mass.value);
-          if (typed !== undefined && !Number.isFinite(typed)) return;
-          apply(entity => (entity.grippable ? withPhysics(entity, { mass: typed === undefined ? undefined : Math.max(least, Math.min(PHYSICS_RANGES.mass[1], typed)) }) : undefined), 'Masse');
-        };
-        if (active.mechanism) handling.push(hint(holdSummary(active)));
-        else handling.push(el('label', { title: `Vide : un objet léger. Au-delà de ${most} kg, R-01 ne le lève pas.` }, 'Masse (kg)', mass), hint(holdSummary(active)));
-        // MAINS-8: all but the optical parts, unless the author says otherwise.
-        handling.push(check('Se lance (G maintenu)', 'R-01 le lance là où regarde sa tête : 2 m au plus en tank debout, 3,5 m en humanoïde, moins à deux mains ou s’il est lourd. Tombé dans une fosse, il revient où il était.',
-          entities, canThrow,
-          on => apply(entity => {
-            if (!entity.grippable) return undefined;
-            const { hold, ...next } = entity;
-            const { throw: _throw, ...rest } = hold ?? {};
-            void _throw;
-            const kept = { ...rest, ...(on === canThrow(next) ? {} : { throw: on }) };
-            return (Object.keys(kept).length ? { ...next, hold: kept } : next) as Entity;
-          }, 'Se lance'), 'throw'));
-      }
-    }
-    if (settings.pushChoice) handling.push(check('Poussable par R-01', 'Le robot le pousse en roulant contre lui ; il tombe d’un rebord. Masse et matière se règlent dans « Propriétés physiques ». Au plus 15 par pièce sur un PC modeste.',
-      entities, entity => entity.mechanism?.type === 'push-block',
-      on => apply((entity, current) => {
-        if (!meshSettings(entity, current).pushChoice || entity.mesh?.lock) return undefined;
-        return toPhysics(entity, on ? 'dynamic' : 'static');
-      }, 'Poussable par R-01'), 'push'));
     // MAINS-7: a control both hands work.
     if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (Réglages du niveau › Robot), il doit d’abord poser ce qu’il tient.',
       entities, entity => entity.hold?.hands === 2,
@@ -267,16 +153,6 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
         void _hold;
         return (on ? { ...next, hold: { hands: 2 } } : next) as Entity;
       }, 'Deux mains'), 'hands'));
-    // MAINS-5: a pushed block may be held too, to pull it or turn it.
-    if (active.mechanism?.type === 'push-block') handling.push(check('Se traîne aussi (G)', 'R-01 le tient par les mains : il le pousse, le tire et le tourne avec lui. Une main jusqu’à 10 kg, deux au-delà ; 40 kg au plus en tank debout, 25 kg en humanoïde.',
-      entities, entity => entity.hold?.how === 'drag',
-      on => apply(entity => {
-        if (entity.mechanism?.type !== 'push-block' || entity.mesh?.lock) return undefined;
-        // Carried or dragged: G does one of them.
-        const { hold: _hold, grippable: _grippable, ...next } = entity;
-        void _hold; void _grippable;
-        return (on ? { ...next, hold: { how: 'drag' } } : next) as Entity;
-      }, 'Se traîne'), 'drag'));
     const use = active.mechanism ? MECHANISM_USE[active.mechanism.type] : undefined;
     if (use) handling.push(hint(use));
     if (handling.length) nodes.push(el('fieldset', { className: 'mesh-group' }, el('legend', {}, 'Interaction'), ...handling));

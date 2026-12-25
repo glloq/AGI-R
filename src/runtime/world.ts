@@ -68,6 +68,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
+import { homeYaw, ridersOf } from '../content/riders';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
@@ -340,6 +341,8 @@ export class World {
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** The walls and roof of each lift's cabin (lot ASC-1): child → lift. */
   private readonly liftRiders: ReadonlyMap<string, string>;
+  /** Decor that goes along with something R-01 moves (PORTER-1): what it is on. */
+  private readonly riders: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
   /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
@@ -736,6 +739,7 @@ export class World {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
     }
     this.liftRiders = liftRiders(this.room.entities);
+    this.riders = ridersOf(this.room.entities);
     // Lot ASC-1: the doors and lamps of the floor where the cabin waits start open and lit.
     for (const [id, here] of this.elevators.landings()) this.outputs.set(id, here);
     for (const link of links) {
@@ -2147,6 +2151,22 @@ export class World {
     return this.gripper.out(entity) ? this.gripper.angle(entity.id, this.heading) : this.blocks.angle(entity);
   }
 
+  /** Whether some decor goes along with what R-01 moves, and with which thing one does (PORTER-1). */
+  get carriesDecor() {
+    return this.riders.size > 0;
+  }
+
+  riderOn(id: string) {
+    return this.riders.get(id);
+  }
+
+  /** How far what a decor stands on has turned since the start of the level (PORTER-1); 0 for all the rest. */
+  riderAngle(id: string): number {
+    const under = this.riders.size ? this.riders.get(id) : undefined;
+    const base = under === undefined ? undefined : this.entities.get(under);
+    return base ? this.turned(base) - homeYaw(base) : 0;
+  }
+
   angle(id: string): number {
     const offset = this.gripper.angle(id, this.heading);
     const value = this.signal(id);
@@ -2301,6 +2321,14 @@ export class World {
         const moved = this.position(carrier, values);
         return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
+    }
+    const under = this.riders.size ? this.riders.get(entity.id) : undefined;
+    if (under !== undefined) {
+      const base = this.entities.get(under)!;
+      const at = this.position(base, values);
+      const turn = this.riderAngle(entity.id), cos = Math.cos(turn), sin = Math.sin(turn);
+      const dx = entity.position[0] - base.position[0], dz = entity.position[2] - base.position[2];
+      return place(out, at[0] + dx * cos + dz * sin, at[1] + entity.position[1] - base.position[1], at[2] - dx * sin + dz * cos);
     }
     const chasing = entity.slime && this.slimes?.place(entity.id);
     if (chasing) return place(out, chasing[0], chasing[1], chasing[2]);

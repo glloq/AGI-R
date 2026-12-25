@@ -4,6 +4,7 @@ import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
+import { mountHandlingPanel } from './handling-panel';
 import { mountFloorPlan } from './floor-plan-dialog';
 import { floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
@@ -367,6 +368,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => { (await soundsMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
+  const handlingPanel = mountHandlingPanel(host.querySelector<HTMLDetailsElement>('[data-handling-group]')!, editor);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -609,6 +611,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       stopLight();
       settings.dispose();
       meshPanel.dispose();
+      handlingPanel.dispose();
       sceneTreePanel.dispose();
       catalog.dispose();
       editor.dispose();

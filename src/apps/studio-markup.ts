@@ -163,6 +163,9 @@ export const sandboxEditorMarkup = `
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
         </details>
+        <details class="edit-group" open data-handling-group data-remember="handling" hidden><summary>Porter, traîner, pousser <span class="summary-detail" data-handling-summary></span></summary>
+        <div data-handling-body></div>
+        </details>
         <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens <span class="summary-detail" data-links-summary></span></summary>
         <div class="sandbox-links" data-signal-fields>
           <div data-connections></div>

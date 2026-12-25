@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { selectEntity } from './helpers';
 
 /** The blocks of the norm, top to bottom (docs/103 § 2). */
-const ORDER = ['interactions', 'links', 'appearance', 'object-particles', 'object-sounds', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
+const ORDER = ['interactions', 'handling-group', 'links', 'appearance', 'object-particles', 'object-sounds', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
 
 async function shownBlocks(page: Page) {
   return page.locator('[data-panel="right"] [data-edit-form]').evaluate((form, order) => {

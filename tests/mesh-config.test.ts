@@ -94,9 +94,9 @@ test('la validation refuse les réglages sans objet', () => {
 test('le panneau n’offre que les réglages du type', () => {
   const prop: Entity = { id: 'p', label: 'P', position: [0, 0.2, 0], size: [0.2, 0.2, 0.2], color: '#888888', solid: false };
   const visual = meshSettings(prop);
-  expect([visual.lod, visual.robot, visual.optics, visual.grip, visual.shadows, visual.visibility]).toEqual([false, false, false, true, true, true]);
+  expect([visual.lod, visual.robot, visual.optics, visual.shadows, visual.visibility]).toEqual([false, false, false, true, true]);
   const zone = meshSettings({ ...prop, mechanism: { type: 'zone' } });
-  expect([zone.lod, zone.shadows, zone.visibility, zone.grip]).toEqual([false, false, false, false]);
+  expect([zone.lod, zone.shadows, zone.visibility]).toEqual([false, false, false]);
   const solid = meshSettings({ ...prop, solid: true });
   expect([solid.lod, solid.lock, solid.robot, solid.camera, solid.optics, solid.physicsChoice]).toEqual([true, true, true, true, true, true]);
 });

@@ -103,6 +103,9 @@ export const LIFT: Readonly<Record<RobotModeId, { readonly one: number; readonly
   humanoid: { one: 3, both: 10, heavy: 20, pace: 0.35 },
 };
 
+/** What each mode pushes or drags on a floor of the reference material (kg, ADR 0132). */
+export const PUSH_CAPACITY: Readonly<Record<RobotModeId, number>> = { compact: 60, tall: 40, humanoid: 25 };
+
 /** A thing as its lift reads it: its mass (kg; none: light) and how its author wants it taken. */
 interface Lifted { readonly hold?: { readonly how?: string | undefined } | undefined; readonly physics?: { readonly mass?: number | undefined } | undefined }
 /** How `mode` lifts a thing, by its mass alone; nothing: too heavy for it. */

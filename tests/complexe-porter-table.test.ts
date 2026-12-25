@@ -1,0 +1,29 @@
+// Complexe, lot PORTER-1 (docs/193): the dressed table of the hall is dragged with what is laid on it.
+import { describe, expect, it } from 'vitest';
+import { handlingOf, pushes } from '../src/content/handling';
+import { levelIssues } from '../src/content/level-checks';
+import { complexeRoom } from '../src/content/maps/complexe';
+import { DRAGGED_TABLE } from '../src/content/maps/complexe/parties/99-porter-table';
+import { ridersOf } from '../src/content/riders';
+import { roomSchema } from '../src/content/room-migrations';
+
+const room = complexeRoom();
+const table = room.entities.find(entity => entity.id === DRAGGED_TABLE)!;
+
+describe('la table à traîner de Complexe', () => {
+  it('se traîne avec le tank levé et l’humanoïde, et emporte ce qui est posé dessus', () => {
+    expect(() => roomSchema.parse(room)).not.toThrow();
+    expect(handlingOf(table)).toBe('drag');
+    expect(pushes(table, 'tall') && pushes(table, 'humanoid')).toBe(true);
+    const laid = room.entities.filter(entity => entity.parent === DRAGGED_TABLE);
+    expect(laid.length).toBeGreaterThan(1);
+    for (const item of laid) expect(ridersOf(room.entities).get(item.id)).toBe(DRAGGED_TABLE);
+    expect(levelIssues(room).filter(issue => JSON.stringify(issue).includes(DRAGGED_TABLE))).toEqual([]);
+  });
+
+  it('a sa place : rien de solide ne la touche', () => {
+    const near = room.entities.filter(entity => entity.id !== DRAGGED_TABLE && entity.solid && !entity.structure && [0, 1, 2].every(axis =>
+      Math.abs(entity.position[axis]! - table.position[axis]!) < (entity.size[axis]! + table.size[axis]!) / 2 + (axis === 1 ? -0.02 : 0.5)));
+    expect(near.map(entity => entity.id)).toEqual([]);
+  });
+});

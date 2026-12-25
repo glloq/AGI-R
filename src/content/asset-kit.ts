@@ -876,7 +876,8 @@ export function kitAssetFor(entity: VisualEntity): KitAssetId {
 /** Whether `asset` may represent an entity with this mechanism (undefined = static prop). */
 export function kitAssetFits(asset: KitAssetId, mechanism?: MechanismType) {
   const info: KitAssetRule = kitAssetRules[asset];
-  return mechanism === undefined ? info.decor === true : info.mechanisms.includes(mechanism);
+  // Any decor may be pushed and keep its look (PORTER-1); the rules name the ones offered as a block's look.
+  return mechanism === undefined || (mechanism === 'push-block' && info.decor === true) ? info.decor === true : info.mechanisms.includes(mechanism);
 }
 
 type Collider = { min: [number, number, number]; max: [number, number, number] };

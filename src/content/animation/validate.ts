@@ -1,4 +1,5 @@
 import { liftRiders } from '../lift-cabin';
+import { ridersOf } from '../riders';
 import { behaviour as findBehaviour, validParam } from './behaviours';
 import { properties, validValue, type AnimationTarget } from './properties';
 import { ANIMATION_LIMITS, type AnimationClip, type Animations, type AnimationTrack, type CameraView } from './schema';
@@ -288,6 +289,8 @@ export function animatedEntities(room: RoomLike): Set<string> {
   for (const entity of room.entities) if ((entity as { route?: unknown }).route || (entity as { trap?: unknown }).trap) found.add(entity.id);
   // The walls and roof of a lift's cabin ride it (lot ASC-1).
   for (const id of liftRiders(room.entities as Parameters<typeof liftRiders>[0]).keys()) found.add(id);
+  // The decor on something R-01 moves goes along with it (PORTER-1).
+  for (const id of ridersOf(room.entities as Parameters<typeof ridersOf>[0]).keys()) found.add(id);
   if (!found.size) return found;
   for (let grown = true; grown;) {
     grown = false;

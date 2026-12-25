@@ -1,5 +1,6 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
+import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 import { boxesMeet, extentX, extentZ } from './boxes2d';
 
@@ -106,6 +107,7 @@ export class PushBlocks {
     this.slopes = entities.filter(isSlope);
     this.belts = this.slopes.some(slope => slope.mechanism?.type === 'conveyor');
     for (const block of this.blocks) {
+      if (block.angle) this.setYaw(block, homeYaw(block));
       const physics = resolveBlock(block.physics);
       if (!physics) continue;
       this.dynamics.set(block, { physics, contact: resolveSurface(block.physics), on: null, combined: NEUTRAL_SURFACE });
@@ -131,7 +133,7 @@ export class PushBlocks {
     return this.yaws.size > 0;
   }
 
-  /** Turn of a block about the vertical (radians, 0: as authored). */
+  /** Turn of a block about the vertical (radians), its authored angle included. */
   angle(entity: Entity) {
     return this.yaws.size ? this.yaws.get(entity.id) ?? 0 : 0;
   }
@@ -594,7 +596,7 @@ export class PushBlocks {
     if (!free(at, block.size)) return false;
     const yaw = this.angle(block);
     const cargo = this.cargo(block, locate);
-    this.setYaw(block, 0);
+    this.setYaw(block, homeYaw(block));
     if (this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
       this.setYaw(block, yaw);
       return false;

@@ -1683,7 +1683,7 @@ export const roomDocumentSchema = z.strictObject({
     shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)) })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
-     * before this angle). Only for props without a mechanism, standing upright, not ramps or
+     * before this angle). Only for props without a mechanism (or that R-01 pushes, PORTER-1), standing upright, not ramps or
      * stairs: their collisions are cut into a few axis-aligned slices that follow the turned
      * footprint (`content/collision-bodies.ts`).
      */
@@ -2253,7 +2253,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
       }
     }
-    if (room.entities[index]!.angle && ((mechanism && !(mechanism.type === 'lamp' && isProjector(room.entities[index]!.model))) || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
+    if (room.entities[index]!.angle && ((mechanism && mechanism.type !== 'push-block' && !(mechanism.type === 'lamp' && isProjector(room.entities[index]!.model))) || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
     }
     const shear = room.entities[index]!.shear;
