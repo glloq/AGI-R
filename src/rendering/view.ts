@@ -901,29 +901,6 @@ export class View {
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
-  private readonly deckTurn = new T.Quaternion();
-  private readonly deckUp = new T.Vector3();
-  /**
-   * On a deck on jacks (docs/195), R-01's picture lies along it, in the frame of its heading; its
-   * body and its head lean back towards the vertical (`balance`). Off it, it comes back upright.
-   */
-  private leanWith(world: World) {
-    const normal = this.editable ? undefined : world.deckNormal;
-    const body = this.placeholder.quaternion;
-    if (!normal && body.w === 1) return;
-    this.deckUp.set(...(normal ?? [0, 1, 0])).applyQuaternion(this.turnBack.copy(this.heading).invert());
-    this.deckTurn.setFromUnitVectors(this.up, this.deckUp);
-    // Four pictures to take the deck's lean, then it carries its tracks exactly; leaving it, a tenth of a second.
-    this.onDeck = normal ? Math.min(1, this.onDeck + 0.25) : 0;
-    body.slerp(this.deckTurn, this.onDeck || 0.35);
-    if (!normal && body.angleTo(this.deckTurn) < 0.02) body.identity();
-    // Nose up and right side up, as the suspension counts them.
-    this.rig.balance?.(Math.atan2(this.deckUp.z, this.deckUp.y), Math.atan2(-this.deckUp.x, this.deckUp.y));
-    this.changes++;
-  }
-  private onDeck = 0;
-  private readonly turnBack = new T.Quaternion();
-
   private placeLamp(aim: readonly number[], head: number, ahead = 0) {
     const lamp = robotLampEmitter([0, 0, 0], 0, head, aim, ahead);
     this.lamp.position.set(...lamp.origin);
@@ -1451,7 +1428,7 @@ export class View {
       this.stairFlight.steps = flight.steps;
       this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
-    this.leanWith(world);
+    if (this.jacks?.lean(this.placeholder.quaternion, this.editable ? undefined : world.deckNormal, this.heading, world.room.settings?.deckBalance === false ? undefined : this.rig)) this.changes++;
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Entity } from '../../content/room';
 import type { JackPose } from '../../runtime/jacks';
+import type { RobotRig } from '../robot-rig';
 
 /** Parts of one jack: its foot, its cylinder, its rod, its joint under the deck. */
 const PARTS = 4;
@@ -38,6 +39,27 @@ export class JackLot {
     scene.add(this.mesh);
   }
 
+  private readonly level = new T.Quaternion();
+  /** Share of the deck's lean R-01's picture takes: a few pictures to get to all of it. */
+  private hold = 0;
+  /**
+   * On a deck, R-01's picture (`body`) lies along it, in the frame of its heading; its body and its
+   * head lean back towards the vertical (`rig.balance`; no rig: it does not react). Off it, it
+   * comes back upright. Returns whether the picture changes.
+   */
+  lean(body: T.Quaternion, normal: readonly [number, number, number] | undefined, heading: T.Quaternion, rig: RobotRig | undefined) {
+    if (!normal && body.w === 1) return false;
+    this.along.set(...(normal ?? [0, 1, 0])).applyQuaternion(this.level.copy(heading).invert());
+    this.level.setFromUnitVectors(UP, this.along);
+    // Four pictures to take the lean, then it carries its tracks exactly; leaving it, a tenth of a second.
+    this.hold = normal ? Math.min(1, this.hold + 0.25) : 0;
+    body.slerp(this.level, this.hold || 0.35);
+    if (!normal && body.angleTo(this.level) < 0.02) body.identity();
+    // Nose up and right side up, as the suspension counts them.
+    rig?.balance?.(Math.atan2(this.along.z, this.along.y), Math.atan2(-this.along.x, this.along.y));
+    return true;
+  }
+
   begin() {
     this.count = 0;
   }
@@ -63,7 +85,10 @@ export class JackLot {
       for (const side of entity.jacks.count === 6 ? [-1, 1] : [0]) {
         // Feet close together below, wide apart above: two neighbours meet under the deck.
         this.around(this.from, middle + side * 0.16, w / 2 + 0.14, d / 2 + 0.14, 0).add(this.spot.set(entity.position[0], floor + thin, entity.position[2]));
-        if (!pose) this.from.x += object.position.x - entity.position[0], this.from.z += object.position.z - entity.position[2];
+        if (!pose) {
+          this.from.x += object.position.x - entity.position[0];
+          this.from.z += object.position.z - entity.position[2];
+        }
         this.around(this.to, middle + side * 0.62, w / 2 - thin * 2, d / 2 - thin * 2, -thick - thin * 0.4).applyQuaternion(this.quaternion).add(this.spot.set(x, y, z));
         this.jack(thin);
       }

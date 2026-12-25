@@ -403,9 +403,8 @@ export class ContactShadows {
    * The robot's shadow: a patch under the chassis turned with it and, when a key light shines
    * (`light` points towards it), a softer patch stretched away from it, longer when the light
    * is low. Cheaper than refreshing a shadow map whenever the robot moves.
-   * `scale`: R-01's size in the level.
+   * `scale`: R-01's size in the level. `lean`: on a leaning deck (docs/195), the shadow lies along it.
    */
-  /** `lean`: on a leaning deck (docs/195), the shadow lies along it. */
   follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }, scale = 1, lean?: T.Quaternion) {
     this.robot.scale.set(scale, 1, scale);
     this.robot.position.set(position[0]!, position[1]! + LIFT, position[2]!);
