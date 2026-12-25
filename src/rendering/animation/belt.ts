@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Entity } from '../../content/room';
 import type { BeltDesign } from '../../content/conveyor-look';
 import { BELT_PERIOD, BELT_PIXELS, BELT_ROW, ROLLER_RADIUS, beltPixels } from './belt-patterns';
-import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from './conveyor-frame';
+import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../../content/conveyor-frame';
 
 /**
  * Moving surface of a functional conveyor: one small geometry on top of the bed whose picture

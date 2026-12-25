@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
 import { motors } from './fittings';
-import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../animation/conveyor-frame';
+import { CONVEYOR_RAIL, conveyorBed, conveyorStations, conveyorTrim } from '../../content/conveyor-frame';
 import {
   alarm, black, darkSteel, fitted, glass, hazard, paper, shades, skin, steel, white, type Builder,
 } from './parts';
@@ -79,7 +79,6 @@ const drillPress: Builder = ({ body }, { size, color }) => {
  * part is a box or a convex block: under 500 triangles at 8 m (the kit's budget is 600).
  * Lot TAPIS-2: side rails, a core set back from the drums, cross-bars between tall legs.
  */
-const CONVEYOR_LEG_SPAN = 1.6;
 const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope, fittings }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -130,10 +129,7 @@ const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, sl
   const back = block || !belt ? 0 : Math.min(bed / 2, (to - from) / 4);
   const deep = rollers ? Math.min(0.04, bed * 0.7) : 0;
   strip(from + back, to - back, rail - across / 2, across / 2 - rail, -bed, -deep, belt ? darkSteel : c.dark);
-  const leg = Math.min(0.05, 0.15 * across, 0.15 * run);
-  const inset = leg / 2 + Math.min(0.04, 0.05 * run);
-  const pairs = Math.max(2, Math.ceil((to - from - 2 * inset) / CONVEYOR_LEG_SPAN) + 1);
-  const stations = Array.from({ length: pairs }, (_, i) => from + inset + i * (to - from - 2 * inset) / (pairs - 1));
+  const { leg, inset, stations } = conveyorStations(run, across, belt?.sidesOpen);
   for (const t of stations) {
     const top = surface(t) - bed;
     if (top - floor < 0.01) continue;

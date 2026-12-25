@@ -2992,7 +2992,8 @@ export class World {
         const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
           ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
           // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
-          : this.player[1] > top - 0.02 && this.player[1] < top + 0.07;
+          // On that foot already, by as much as the steepest line (60 cm a metre) lifts its front.
+          : this.player[1] > top - 0.02 && this.player[1] < top + (this.sloped ? Math.max(0.07, 0.6 * this.size.radius + 0.02) : 0.07);
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
           if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; carriedX += dx; }
@@ -3032,6 +3033,12 @@ export class World {
     if (ran) this.changes++;
     this.turnWithBelt(carriedX, carriedZ);
   }
+
+  /**
+   * How far what carries R-01 (a belt, a platform, a lift) took it this tick (x, z), apart from its
+   * own way: counted in its slide, a belt pushed it a little faster at every tick (greg 2026-12-24).
+   */
+  private readonly borne: [number, number] = [0, 0];
 
   /** Way R-01 was carried the tick before (radians, as the heading), while a belt carries it. */
   private carriedWay: number | undefined;
@@ -3956,13 +3963,13 @@ export class World {
       const vx = this.traction.velocityX;
       const vz = this.traction.velocityZ;
       this.step(vx, vz, seconds, false, Math.hypot(vx, vz));
-      this.traction.covered((this.player[0] - x) / seconds, (this.player[2] - z) / seconds);
+      this.traction.covered((this.player[0] - x - this.borne[0]) / seconds, (this.player[2] - z - this.borne[1]) / seconds);
     }
     if (this.bumps !== bumps) this.bumpedBackward = sign < 0;
     // What the hull, the tracks and the diagnostics show of it (presentation).
     const motion = this.motion;
-    const dx = (this.player[0] - x) / seconds;
-    const dz = (this.player[2] - z) / seconds;
+    const dx = (this.player[0] - x - this.borne[0]) / seconds;
+    const dz = (this.player[2] - z - this.borne[1]) / seconds;
     motion.wheel = speed;
     motion.forward = dx * fx + dz * fz;
     motion.lateral = dx * -fz + dz * fx;
@@ -4012,6 +4019,8 @@ export class World {
     }
     if (this.slimes?.step(seconds)) this.changes++;
     if (this.lasers) this.stepLasers(this.lasers);
+    this.borne[0] = this.player[0] - startX;
+    this.borne[1] = this.player[2] - startZ;
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);
