@@ -89,6 +89,22 @@ async function build(value: string, kit: KitLibrary, shells: { dispose(): void }
       group.add(shell.scene);
       continue;
     }
+    // A platform on jacks (docs/195): as it looks at work, leaning.
+    const deck = entity.jacks && buildFormTemplate(formKey(entity)!);
+    if (deck) {
+      const { JackLot } = await import('./jacks/lot');
+      const metal = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+      const lot = new JackLot(group, metal), body = new Group();
+      deck.scene.position.set(...deck.box.center.map(value => -value) as [number, number, number]);
+      body.add(deck.scene);
+      group.add(body);
+      lot.begin();
+      lot.pose(entity, body, { y: entity.position[1] + entity.size[1] / 2, gx: -0.3, gz: 0.2, sx: 0, sz: 0, yaw: 0 });
+      lot.end();
+      lot.mesh.computeBoundingBox();
+      shells.push({ dispose: () => { lot.mesh.geometry.dispose(); lot.mesh.dispose(); metal.dispose(); } });
+      continue;
+    }
     const { object } = kit.instantiate(entity);
     object.position.set(...entity.position);
     group.add(object);

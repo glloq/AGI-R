@@ -22,6 +22,8 @@ export interface Visuals {
   readonly capsule: typeof import('./capsule-visual');
   /** Slimes (docs/147). */
   readonly slimes: typeof import('./slime/lot');
+  /** The jacks of the platforms that lean (docs/195). */
+  readonly jacks: typeof import('./jacks/lot');
   /** The pieces of the production lines (docs/161). */
   readonly parts: typeof import('./parts/lot');
   /** Steam, sparks, drops… of any object (docs/175). */
@@ -59,6 +61,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./slime/lot'),
     needs: ({ text }) => /"slime":/.test(text),
+  },
+  jacks: {
+    label: 'dessin des plateformes à vérins',
+    load: () => import('./jacks/lot'),
+    needs: ({ text }) => /"jacks":/.test(text),
   },
   parts: {
     label: 'dessin des pièces de la chaîne de production',

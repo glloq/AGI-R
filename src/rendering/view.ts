@@ -28,6 +28,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
+import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
@@ -1146,6 +1147,7 @@ export class View {
     }
     for (const lot of this.beltLots) if (lot.update(id => world.beltTravel(id), entity => world.visible(entity))) this.changes++;
     this.slimes?.begin();
+    this.jacks?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -1315,6 +1317,10 @@ export class View {
           this.changes++;
         }
       }
+      if (entity.jacks && this.jacks?.pose(entity, object, this.editable ? undefined : world.jacks?.pose(entity.id))) {
+        this.shadowMoved(entity, object);
+        this.changes++;
+      }
       if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
@@ -1370,6 +1376,7 @@ export class View {
       }
     }
     this.slimes?.end(this.comic);
+    this.jacks?.end();
     this.drawPieces(world);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
@@ -1446,6 +1453,7 @@ export class View {
       this.stairFlight.steps = flight.steps;
       this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
+    if (this.jacks?.lean(this.placeholder.quaternion, this.editable ? undefined : world.deckNormal, this.heading, world.room.settings?.deckBalance === false ? undefined : this.rig)) this.changes++;
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
@@ -1517,7 +1525,7 @@ export class View {
     const { scale: size } = world.size;
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player), size);
+      : this.roomLights.towardsNearestLit(world.player), size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -2214,6 +2222,21 @@ export class View {
     else void visuals.loadOne('slimes').then(build, () => undefined);
   }
 
+  /** The jacks under the platforms that lean (docs/195), drawn together. */
+  private jacks?: JackLot;
+  private drawJacks() {
+    if (this.jacks) return;
+    const build = () => {
+      if (this.disposed || this.jacks) return;
+      this.jacks = new (visuals.get('jacks').JackLot)(this.scene, this.kit.body('metal'));
+      this.zoneResources.push(this.jacks);
+      this.rewarm();
+      this.changes++;
+    };
+    if (visuals.loaded('jacks')) build();
+    else void visuals.loadOne('jacks').then(build, () => undefined);
+  }
+
   /** The pieces of the production lines (docs/161), drawn together; their module comes with the first ones. */
   private pieces?: PartsLot | undefined;
   private piecesAsked = false;
@@ -2337,6 +2360,7 @@ export class View {
       this.scene.add(object);
       return true;
     }
+    if (entity.jacks) this.drawJacks();
     if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
     const compact = source ? undefined : compactModel(entity);
     let object: T.Object3D;

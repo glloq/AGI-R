@@ -149,6 +149,14 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** The platforms on jacks (docs/195), and R-01's footing on them: seconds out of balance, speed of the deck under it. */
+  jacks: z.optional(z.strictObject({
+    decks: z.record(id, z.strictObject({
+      pose: z.array(z.number()).check(z.length(6)), before: z.array(z.number()).check(z.length(6)),
+      phase: z.number().check(z.gte(0)), clock: z.number().check(z.gte(0)), up: z.boolean(),
+    })),
+    unsteady: z.number(), lift: z.number(),
+  })),
   /** The slimes (docs/147): their clock, whose turn it is to decide, and where each one is and what it is after. */
   slimes: z.optional(z.strictObject({
     tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
