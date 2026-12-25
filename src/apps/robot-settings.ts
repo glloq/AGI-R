@@ -1,4 +1,5 @@
 import './robot-settings.css';
+import { autonomyText } from './battery-autonomy';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, offeredCapabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import type { GivenCapability } from '../content/level-checks';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
@@ -515,7 +516,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     };
     enabled.onchange = change;
     for (const input of [...Object.values(numbers), compact, start, ...postureInputs]) input.onchange = change;
-    const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite (${Math.round(battery.capacity / battery.perMetre / ((battery.compactFactor ?? COMPACT_BATTERY_FACTOR) || 1))} m replié), sans action ni lampe.` : '';
+    const reach = battery ? autonomyText(battery) : '';
     return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
       'Le tank debout paie 100 % de chaque coût (rouler, lampe, repos, actions) ; les autres formes paient leur pourcentage, les bras sortis et un objet porté s’y ajoutent. Lampe en boost : ×6. Le joueur voit sa consommation sous l’icône de batterie. « Par seconde au repos » à 0 : rester immobile sans lampe ne coûte rien dans aucune forme. Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.',
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
