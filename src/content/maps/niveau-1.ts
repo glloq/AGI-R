@@ -1,3 +1,4 @@
+import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
 import accueil from './niveau-1/01-accueil';
@@ -22,7 +23,7 @@ export function niveau1Room(): Room {
     spawn: [1.7, 0, 4.5],
     spawnHeading: -90,
     // Starts nearly flat: the first thing the player sees is the battery filling up in the capsule.
-    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06, startPercent: 20 },
+    battery: { ...CAPSULE_BATTERY, startPercent: 20 },
     settings: {
       // A trainee until level 3 at least (greg, 2026-12-24): the arms stay under the straitjacket, so
       // everything here is done by rolling, pushing, pressing with the head, or on the screen.
