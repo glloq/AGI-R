@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { emptyWiring, gateAt, lampPin, tableOf, type Gate } from '../../content/logic-table';
+import { MAX_BLOCKS, MAX_TRAY, TABLE_COLORS } from '../../content/tables/kinds';
 import { logicTableLayout } from '../../content/terminal-screen';
 import { rgb, type Vec3 } from './mesher';
 import { darkSteel, fitted, shades, steel, type Builder } from './parts';
@@ -38,11 +39,27 @@ const logicTable: Builder = ({ body, light }, { size, color, mechanism, board })
       [(x[1] - x[0]) / 2 * w, (y[1] - y[0]) / 2 * height, (z[1] - z[0]) / 2 * h], paint);
   };
   on(body, [-0.48, 0.48], [-0.48, 0.48], [-0.09, -0.03], c.base);
+  const puzzle = mechanism?.type === 'terminal' ? mechanism.table : undefined;
+  if (puzzle) {
+    // TABLES-1: a puzzle table on the same bench. Its board in the lacquer of its kind, the pieces
+    // the player laid as flat blocks where they are in the game, those left in the tray at the front.
+    on(body, [-0.45, 0.45], [-0.44, 0.44], [-0.03, 0], rgb(TABLE_COLORS[puzzle.kind]));
+    on(body, [-0.45, 0.45], [-0.44, -0.27], [-0.02, 0.004], darkSteel);
+    const played = board && 'laid' in board ? board : undefined;
+    for (const [x, y, wide, high, tone, stack = 1] of played?.laid.slice(0, MAX_BLOCKS) ?? []) {
+      on(body, [-0.43 + (x - wide / 2) * 0.86, -0.43 + (x + wide / 2) * 0.86], [-0.24 + (y - high / 2) * 0.66, -0.24 + (y + high / 2) * 0.66], [-0.005, 0.03 + 0.035 * Math.min(4, stack)], rgb(tone));
+    }
+    (played?.tray.slice(0, MAX_TRAY) ?? []).forEach((tone, at, tray) => on(body, [(at - (tray.length - 1) / 2) * 0.068 - 0.026, (at - (tray.length - 1) / 2) * 0.068 + 0.026], [-0.4, -0.31], [-0.005, 0.045], rgb(tone)));
+    // Its lamp, in a corner: on once the board is right.
+    on(body, [0.36, 0.44], [0.3, 0.42], [-0.005, 0.03], darkSteel);
+    on(light, [0.375, 0.425], [0.32, 0.4], [0.03, 0.09], c.light);
+    return;
+  }
   on(body, [-0.45, 0.45], [-0.44, 0.44], [-0.03, 0], lacquer);
   // CIRCUIT-3: the player's board. Components not laid yet wait in the tray at the front, the others
   // are on their socket, and every wire is a golden track.
   const table = tableOf((mechanism?.type === 'terminal' ? mechanism.circuit : undefined) ?? { level: 1, seed: 1 });
-  const wiring = board ?? emptyWiring(table);
+  const wiring = board && 'chips' in board ? board : emptyWiring(table);
   const rows = table.sockets > 2 ? 2 : 1, columns = Math.ceil(table.sockets / rows);
   const socketAt = (socket: number): readonly [number, number] => {
     const alone = rows === 2 && socket === table.sockets - 1 && table.sockets % 2 === 1;

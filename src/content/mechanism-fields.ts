@@ -70,7 +70,7 @@ export const mechanismFields: MechanismFields = {
     positions: custom('Positions'),
     blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
   },
-  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu'), circuit: custom('Table à composants') },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu'), circuit: custom('Table à composants'), table: custom('Table d’énigme') },
   'boolean-select': {},
   'number-select': {},
   'to-number': {

@@ -80,7 +80,7 @@ async function build(value: string, kit: KitLibrary, shells: { dispose(): void }
     ? insertPrefab(empty, value.slice(7), [0, 0, 0]).entities
     : [stillPiece(value)];
   // BORNES-1: an arcade cabinet is pictured alone, without its light, so its body fills the picture.
-  const cabinet = value === 'prefab:logic-table' ? entities[0] : value.startsWith('prefab:arcade-cabinet') && entities.find(entity => entity.model === 'arcade-cabinet');
+  const cabinet = value === 'prefab:logic-table' || value === 'prefab:table-puzzle' ? entities[0] : value.startsWith('prefab:arcade-cabinet') && entities.find(entity => entity.model === 'arcade-cabinet');
   for (const entity of cabinet ? [cabinet] : entities) {
     const compact = compactModel(entity);
     if (compact) {

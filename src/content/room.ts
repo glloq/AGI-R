@@ -17,6 +17,7 @@ import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { TABLE_KINDS } from './tables/kinds';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -193,6 +194,18 @@ const mechanisms = z.discriminatedUnion('type', [
         result: z.string().check(z.regex(/^(?:[01]{4}|[01]{8}|[01]{16})$/)),
         drawer: list(z.enum(['and', 'or', 'xor', 'not']), 1, 7),
       })),
+      reset: z.optional(z.literal(true)),
+      live: z.optional(z.literal(true)),
+    })),
+    /**
+     * TABLES-1 (docs/tables-d-enigme.md): a puzzle table of the same family. E opens its board: pieces
+     * of a drawer to lay until the board gives the result asked; done, it gives the terminal's answer.
+     * `kind`: which table; `level` 0 (Découverte) to 5 (Maître); `seed` draws it (always solvable).
+     */
+    table: z.optional(z.strictObject({
+      kind: z.enum(TABLE_KINDS),
+      level: int(0, 5),
+      seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
       live: z.optional(z.literal(true)),
     })),

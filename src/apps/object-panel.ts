@@ -3,6 +3,7 @@ import { clueUpdates } from '../content/puzzles';
 import { levelLightSettings, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
 import { logicTableSheet } from './logic-table-sheet';
+import { tableSheet } from './table-sheet';
 import { miniGameSheet } from './mini-game-sheet';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -732,7 +733,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     // The mini-game sheet (docs/86, JEUX-1/2 docs/115) lives in its own module.
-    if (mechanism.grid ?? mechanism.circuit) return (mechanism.grid ? miniGameSheet : logicTableSheet)({
+    if (mechanism.grid ?? mechanism.circuit ?? mechanism.table) return (mechanism.grid ? miniGameSheet : mechanism.circuit ? logicTableSheet : tableSheet)({
       document: () => editor.document,
       update(id, change) {
         // The sheet redraws itself in place. Remember the resulting entity, otherwise
@@ -2109,7 +2110,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
     if ((entity?.model === 'arcade-cabinet' || entity?.model === 'logic-table') && previous.split('|')[0] !== key.split('|')[0]) {
-      body.querySelector<HTMLElement>('[data-grid-settings]')?.scrollIntoView({ block: 'start' });
+      body.querySelector<HTMLElement>('[data-grid-settings], [data-table-settings]')?.scrollIntoView({ block: 'start' });
     }
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));
