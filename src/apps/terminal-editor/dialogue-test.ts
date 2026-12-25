@@ -7,7 +7,7 @@ import type { Condition } from '../../content/reactions';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
 import { answerTyped, remember, type KeywordMemory } from '../../content/zia-answers';
-import { voiceOf } from './talk-panel';
+import { mendOf, voiceOf } from './talk-panel';
 import { button, h } from './dom';
 import { playerPreview } from './player-preview';
 
@@ -128,7 +128,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
         // docs/192: off the subject, her base answers and the question still waits.
         if (!runner.typed(box.value.trim(), time, host)) {
           const who = speakerOf(dialogue, node);
-          const answer = answerTyped(keywords, box.value.trim(), memory, undefined, who, voiceOf(who));
+          const answer = answerTyped(keywords, box.value.trim(), memory, undefined, who, voiceOf(who), mendOf(keywords));
           memory = remember(memory, answer);
           host.post({ do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), who, ...(answer.mood ? { mood: answer.mood } : {}) }, 'phone');
           box.value = '';

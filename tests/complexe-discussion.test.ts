@@ -22,12 +22,13 @@ test('Complexe : ZIA et Bleu répondent à des sujets variés, chacune dans sa v
     expect(post.who).toBe('bleu');
     expect(spoken(bleu.lines[theme]), `Bleu, ${theme}`).toContain(post.text);
   }
-  // The level's own words go first.
+  // The level's own words go first, a slip or not (REPLIQUES-2).
   expect(ask('Quel est le code ?').text).toContain('pièce sombre');
+  expect(spoken(bleu.lines.blague)).toContain(ask('une balgue', 'bleu').text);
 });
 
 test('Complexe : seules les bases de ZIA et de Bleu sont demandées par le niveau', () => {
   const room = complexeRoom();
   expect(Object.keys(room.ziaKeywords?.talk ?? {}).sort()).toEqual(['bleu', 'zia']);
-  expect(familiesOf(room).filter(id => id.startsWith('talk')).sort()).toEqual(['talk', 'talk_bleu', 'talk_zia']);
+  expect(familiesOf(room).filter(id => id.startsWith('talk')).sort()).toEqual(['talk', 'talk_bleu', 'talk_typos', 'talk_zia']);
 });
