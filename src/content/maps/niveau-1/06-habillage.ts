@@ -1,6 +1,7 @@
 // Level 1, how the rooms are dressed (greg, 2026-12-25; docs/183, « L'habillage »): one identity a
 // room, on its walls, its floor and its ceiling. Nothing here is played, and the path of R-01 stays free: what is solid
 // stands along the walls or beside what already stopped it.
+import { LANDING } from './03-mobilite';
 import { box, painted, picture, sign, type NiveauPart } from './commun';
 import { along, band, cladding, covering, floorSymbol, form, framed, glow, rail, round, symbol } from './surfaces';
 
@@ -110,7 +111,9 @@ function mobilite({ add }: Kit) {
     cladding('rembourrage-sud', 'Mur rembourré', 'mobilite', 'south', [20.09, 31.91], [0, 1.2], pad),
     cladding('rembourrage-ouest-1', 'Mur rembourré', 'mobilite', 'west', [10.09, 14.38], [0, 1.2], pad),
     cladding('rembourrage-ouest-2', 'Mur rembourré', 'mobilite', 'west', [15.62, 21.91], [0, 1.2], pad),
-    ...([[28.4, 19.7, 2.9, 2.6], [30.7, 16.9, 1.8, 2.6], [21.6, 18.9, 1.7, 3.4]] as const).map(([x, z, w, d], k) => covering(`tapis-chute-${k + 1}`, 'Tapis de réception', [x - w / 2, x + w / 2], [z - d / 2, z + d / 2], ['plaster', '#b8574a'], 0.012)),
+    ...([[28.4, 19.7, 2.9, 2.6], [30.7, 16.9, 1.8, 2.6]] as const).map(([x, z, w, d], k) => covering(`tapis-chute-${k + 1}`, 'Tapis de réception', [x - w / 2, x + w / 2], [z - d / 2, z + d / 2], ['plaster', '#b8574a'], 0.012)),
+    // Under every slab that gives way: one mat, in two pieces round the foot of the tower.
+    ...LANDING.map(([x0, x1, z0, z1], k) => covering(`tapis-dalles-${k + 1}`, 'Tapis de réception des dalles', [x0, x1], [z0, z1], ['plaster', '#b8574a'], 0.012)),
     ...[2, 3, 4].flatMap(y => [
       sign(`hauteur-est-${y}`, `${y} m`, [31.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
       sign(`hauteur-sud-${y}`, `${y} m`, [23, y + 0.17, 21.915], 'north', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
@@ -129,7 +132,7 @@ function mobilite({ add }: Kit) {
     ...[23.2, 24.2, 25.2].map((x, k) => box(`espalier-montant-${k + 1}`, 'Espalier', [x, 1.25, 21.87], [0.06, 2.5, 0.1], '#c79a62', { solid: false, surface: { material: 'wood', tint: '#c79a62' } })),
     box('banc-assise', 'Banc des remplaçants', [20.42, 0.4, 12.2], [0.34, 0.05, 2], '#c79a62', { surface: { material: 'wood', tint: '#c79a62' } }),
     ...[11.4, 13].map((z, k) => box(`banc-pied-${k + 1}`, 'Pied du banc', [20.42, 0.19, z], [0.28, 0.37, 0.06], '#5d666e')),
-    symbol('mire-cible', 'Cible de réception', 'circle', [26.9, 1.05, 21.03], 'north', 0.42, '#d8452e'),
+    symbol('mire-cible', 'Cible de réception', 'circle', [27.8, 1.05, 21.03], 'north', 0.42, '#d8452e'),
   );
 }
 

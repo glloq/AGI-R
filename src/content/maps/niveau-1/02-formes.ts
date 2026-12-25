@@ -100,7 +100,7 @@ export default {
     for (let k = 0; k < 6; k++) add(box(`rampe-bande-${k + 1}`, 'Bande de la rampe', [21.85 + k * 0.5, top * (0.25 + k * 0.5) / 3, 6], [0.12, 0.03, 1.5], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } }));
     for (const hole of HOLES) {
       add({ id: `symbole-${hole.id}`, label: `Trou · ${hole.label}`, position: [28.6, top + 0.006, hole.z], size: [0.5, 0.01, 0.5], color: '#ffffff', solid: false, yaw: 3,
-        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: hole.symbol, textStyle: { font: 'sans', bold: true, align: 'center', background: hole.tint }, frame: 'none', clue: true, reveal: 'always' } } as Entity);
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: hole.symbol, textStyle: { font: 'sans', bold: true, align: 'center', background: hole.tint }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [HOLE_X, hole.z], { size: [0.8, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
       put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [29.1, hole.z], { position: [29.1, top + 0.23, hole.z], mechanism: { type: 'lamp' } });
     }

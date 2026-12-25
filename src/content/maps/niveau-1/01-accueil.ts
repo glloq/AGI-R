@@ -84,9 +84,7 @@ export default {
       // From the lane it is seen at once; nothing says it will count (greg, 2026-12-24).
       ...employeeOfTheMonth(),
       paper('note-accueil', 'ACCUEIL', ['Prenez un ticket.', 'Asseyez-vous.', 'On vous appellera.', '', '(note du 3 mars, reconduite)'], [6.085, 1.5, 1.5], 'east', [0.42, 0.58]),
-      // The magazines can be read.
-      { ...paper('magazine', 'Z MAG n° 214', ['« Automatiser l’accueil :', 'nos hôtesses témoignent »', '', 'Lire la suite : page', 'supprimée.'], [13.25, 0.6, 1.35], 'south', [0.2, 0.28], { support: 'tilted' }), size: [0.2, 0.28, 0.1],
-        inspect: { title: 'Z MAG n° 214', text: '« Automatiser l’accueil : nos hôtesses témoignent. » L’article fait une demi-page. La seconde moitié a été automatisée.' } },
+      { ...paper('magazine', 'Z MAG n° 214', ['« Automatiser l’accueil :', 'nos hôtesses témoignent »', '', 'Lire la suite : page', 'supprimée.'], [13.25, 0.6, 1.35], 'south', [0.2, 0.28], { support: 'tilted' }), size: [0.2, 0.28, 0.1] },
     );
     // ---- The robots' side, south: a trade stand for the robot workforce. One charger fits all.
     for (const [index, x] of BAYS.entries()) {

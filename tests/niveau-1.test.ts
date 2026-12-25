@@ -3,7 +3,7 @@ import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan } from '../src/content/maps/niveau-1/commun';
-import { COURSE } from '../src/content/maps/niveau-1/03-mobilite';
+import { COURSE, LANDING } from '../src/content/maps/niveau-1/03-mobilite';
 import { SHUT } from '../src/content/maps/niveau-1/04-observation';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema } from '../src/content/room';
@@ -11,6 +11,8 @@ import { roomSchema } from '../src/content/room-migrations';
 import { hasRoomSight } from '../src/content/room-sight-rule';
 import { routeSchema } from '../src/content/route-schema';
 import { withRobotStart } from '../src/apps/robot-settings';
+import { robotTarget } from '../src/runtime/action-spots';
+import { inspectable } from '../src/runtime/affordance';
 import type { WorldAction } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
@@ -72,6 +74,30 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(hasRoomSight(room)).toBe(true);
     // Dressed (06-habillage.ts), it nears the 800 objects a level may hold.
     expect(room.entities.length).toBeLessThan(790);
+  });
+
+  it('affiches, panneaux et flèches ne proposent aucune lecture (greg, 2026-12-25)', () => {
+    expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
+  });
+
+  it('replié, en vue du robot, E prend la disquette', () => {
+    const world = new World(direct);
+    interview(world); talk(world, 45);
+    goes(world, [17.5, 1.2]);
+    expect(world.body.mode).toBe('compact');
+    expect(world.can('camera')).toBe(false);
+    expect(robotTarget(world, world.interactables())?.id).toBe('disquette-tete');
+    expect(world.apply({ type: 'interact', entity: 'disquette-tete' })).toBe(true);
+  });
+
+  it('la zone de chute couvre le sol sous chaque dalle à temps limité, et rien de solide n’y est posé', () => {
+    const inside = (x: number, z: number) => LANDING.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    const slabs = COURSE.filter(({ id }) => id.startsWith('dalle-') || id === 'dernier-palier');
+    expect(slabs).toHaveLength(5);
+    for (const { id, at: [x, z], w, d } of slabs) for (const dx of [-w / 2, w / 2]) for (const dz of [-d / 2, d / 2]) expect(inside(x + dx, z + dz), id).toBe(true);
+    const low = room.entities.filter(({ id, solid, position: [x, y, z], size: [w, h, d], mechanism }) => solid && !mechanism && id !== 'plan-floor-mobilite' && y - h / 2 < 0.5 &&
+      LANDING.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1));
+    expect(low.map(entity => entity.id)).toEqual([]);
   });
 
   it('garde la camisole, et ne fait parler que ZIA et Rouge', () => {

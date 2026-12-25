@@ -113,7 +113,7 @@ export default {
       // What the player must send to be let through: the form of Big Z is outside the game.
       sign('bigz-consigne', 'À ÉCRIRE DANS LE FORMULAIRE DE BIG Z', [2.08, 1.18, 22.315], 'north', [1.6, 0.16], { background: '#1d2730' }),
       sign('bigz-mot', 'NIVEAU SUIVANT', [2.08, 0.82, 22.315], 'north', [1.6, 0.46], { background: '#f2b632', color: '#1d2730' }),
-      paper('fiche', 'ENTRETIEN · ÉTAPE 2', ['Candidat : stagiaire R-01', 'Étape 1 : validée', '', 'Pour valider l’étape 2,', 'envoyer à Big Z :', '« niveau suivant »'], [0.86, 0.82, 22.315], 'north', [0.72, 0.9], { clue: true }),
+      paper('fiche', 'ENTRETIEN · ÉTAPE 2', ['Candidat : stagiaire R-01', 'Étape 1 : validée', '', 'Pour valider l’étape 2,', 'envoyer à Big Z :', '« niveau suivant »'], [0.86, 0.82, 22.315], 'north', [0.72, 0.9]),
       { id: 'lumiere-cagibi', label: 'Ampoule du cagibi', position: [1.5, 2.2, 21.3], size: [0.08, 0.08, 0.08], color: '#ffe2a8', solid: false,
         mechanism: { type: 'light', kind: 'point', style: 'bulb', intensity: 2, range: 3, angle: 0.6, yaw: 0, pitch: -1.5, on: true, shadows: false } } as unknown as Entity,
     );
