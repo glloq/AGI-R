@@ -91,7 +91,7 @@ export function mount(host: HTMLElement) {
   const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
   function fillStations(selected: LabScene | undefined) {
     stationWrap.hidden = !selected?.stations;
-    stationSelect.replaceChildren(new Option('Entrée de la salle', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
+    stationSelect.replaceChildren(new Option('Entrée du niveau', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
     stationSelect.value = currentStation ?? '';
   }
   fillStations(initial);
@@ -394,7 +394,7 @@ export function mount(host: HTMLElement) {
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
-          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
+          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir ce niveau.`);
         }
         for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
         await textures.refresh();
@@ -414,7 +414,7 @@ export function mount(host: HTMLElement) {
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
-      editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
+      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -616,7 +616,7 @@ export function mount(host: HTMLElement) {
       // Changed before the trip to the plan, never exported: kept as a draft from the start.
       recovery.unsaved(room.id);
       await tools.edit(room);
-      tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+      tools.editor.report('Niveau rapporté du plan 2D : vous éditez le même monde.');
       return true;
     } catch (error) {
       editStatus.textContent = describeError(error);

@@ -1061,7 +1061,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (!duct) return;
     const key = value === 'key' ? (item || duct.hatchKey?.[end] || keyItems()[0]?.id || '') : '';
     if (value === 'key' && !key) {
-      say('Posez d’abord une clé ou une disquette dans la salle (Catalogue › Objets) : le lecteur de la trappe la prendra.', 'error');
+      say('Posez d’abord une clé ou une disquette dans le niveau (Catalogue › Objets) : le lecteur de la trappe la prendra.', 'error');
       render();
       return;
     }

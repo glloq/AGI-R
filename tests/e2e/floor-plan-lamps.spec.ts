@@ -96,7 +96,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-selection', 'lamp:plan-lamp-lampe-2');
 
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   expect(room.floorPlan.lamps).toHaveLength(4);

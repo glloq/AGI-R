@@ -204,7 +204,7 @@ export function mountTestTools(root: HTMLElement, host: TestToolsHost) {
       const engine = () => world().animation;
       strip.append(
         button('Lancer', 'Fait partir l’animation tout de suite, comme si son déclencheur venait d’arriver', () => void start(target), 'play'),
-        button('Arrêter', 'Arrête l’animation, rend l’état de la salle et relâche les signaux tenus pour la lancer', () => stop(target), 'stop'),
+        button('Arrêter', 'Arrête l’animation, rend l’état du niveau et relâche les signaux tenus pour la lancer', () => stop(target), 'stop'),
         button('Pause', 'Fige ou reprend cette animation seule', () => {
           const paused = clipState(target.id)?.status === 'paused';
           engine()?.pause(target.id, !paused);
@@ -219,7 +219,7 @@ export function mountTestTools(root: HTMLElement, host: TestToolsHost) {
     if (kind === 'boolean') {
       const force = (value: boolean) => () => {
         world().force(item.id, value);
-        host.report(`« ${item.label} » forcé à ${value ? 'actif' : 'inactif'} (⚑). Rien n’est enregistré dans la salle.`);
+        host.report(`« ${item.label} » forcé à ${value ? 'actif' : 'inactif'} (⚑). Rien n’est enregistré dans le niveau.`);
       };
       strip.append(button('Actif', 'Tient cet objet actif, quoi que disent ses entrées', force(true), 'on'), button('Inactif', 'Tient cet objet inactif, quoi que disent ses entrées', force(false), 'off'), release);
     } else if (kind === 'number') {
@@ -235,7 +235,7 @@ export function mountTestTools(root: HTMLElement, host: TestToolsHost) {
         const value = Number(input.value);
         if (!Number.isFinite(value)) return host.report('Entrez un nombre.');
         world().force(item.id, value);
-        host.report(`« ${item.label} » tenu à ${signalText(item, value)} (⚑). Rien n’est enregistré dans la salle.`);
+        host.report(`« ${item.label} » tenu à ${signalText(item, value)} (⚑). Rien n’est enregistré dans le niveau.`);
       };
       input.addEventListener('keydown', event => {
         // The keys typed here belong to the field, not to the robot.

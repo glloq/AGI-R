@@ -1,4 +1,4 @@
-# 190 — Finition des onglets du Lab (FINITION-1)
+# 190 — Finition des onglets du Lab (FINITION-1 et 2)
 
 Demande de greg (2026-12-25) : chaque onglet du Lab est-il fini, simple, et montre-t-il l'important au bon moment ? Questions 2860-2879.
 
@@ -24,12 +24,16 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - Animer, Orchestrer et ZIA ont leur propre ligne de message : l'avis de la vue ne s'y montre pas.
 - Ajouter une vignette dont le nom diffère de celui de l'objet n'oblige à rien : l'objet posé prend le nom de la vignette.
 
+## FINITION-2
+
+- Les écrans du Lab parlent de **niveau** (tout le fichier) et de **pièce** (une partie du plan) ; « salle » n'y reste que dans des noms propres. Le jeu du joueur et les messages venus de `src/content` ne changent pas.
+- Échap lâche aussi l'objet qu'on vient de poser d'une vignette (la vignette gardait le clavier).
+- Publier depuis Meshs ouvre le Catalogue sur « Mes modèles ».
+- La fenêtre des formes de Meshs s'ouvre sous la barre d'outils (une place déjà choisie par l'auteur est gardée).
+
 ## Reste
 
-- Le mot « salle » est encore présent dans une centaine d'aides et de messages du Lab (norme docs/103 : Niveau, Pièce, Objet).
+- « salle » dans les messages de `src/content` (vérifications, refus de câblage).
 - L'onglet « Toute la pièce » (face choisie) n'a ni taille, ni position, ni lumière.
-- La fenêtre des formes de Meshs couvre la barre d'outils à 1366 px.
-- Un objet publié depuis Meshs ouvre le Catalogue sur « Construction », pas sur « Mes modèles ».
-- Conduits et tracés choisis se règlent encore à gauche ; Échap ne quitte pas le choix.
-- Pas encore essayés en détail : tapis et conduits tracés point par point, timeline d'Animer, écoute des sons, relecture du fichier exporté.
-- Chantiers d'autres lots : points 3D des tracés, base de réactions des IA, objets portables ou poussables.
+- Conduits et tracés choisis se règlent encore à gauche.
+- Pas encore essayés en détail : timeline d'Animer, écoute des sons, relecture du fichier exporté.

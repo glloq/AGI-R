@@ -35,7 +35,7 @@ test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’
   await ceiling.press('Tab');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/room-height-plan.png` });
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   let room = await downloadRoom(page);
   const id = room.floorPlan.rooms[0].id as string;

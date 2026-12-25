@@ -132,7 +132,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
     restart.dataset.animTestRestart = '';
     // An animation started by a signal, tested from where it supposes R-01 is (docs/39 § 10.3).
     const from = button('Depuis le départ supposé', () => bench.report(tools.restartFrom()),
-      tools.assumedStart() ? 'Relance le niveau avec R-01 au départ supposé de l’animation ouverte, à son cap (test seulement : le jeu part du départ de la salle).'
+      tools.assumedStart() ? 'Relance le niveau avec R-01 au départ supposé de l’animation ouverte, à son cap (test seulement : le jeu part du départ du niveau).'
         : 'L’animation ouverte n’a pas de départ supposé (volet Robot).');
     from.dataset.animTestFrom = '';
     from.disabled = !tools.assumedStart();
@@ -216,7 +216,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
         const robotFrom = frontOf(object, room.spawn);
         bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === remark.clip ? { ...item, robotFrom } : item)) },
           `Départ supposé : devant « ${names.entity(remark.entity!)} », tourné vers lui (Ctrl+Z pour revenir).`);
-      }, 'Pose le départ supposé devant l’objet, du côté du départ de la salle, tourné vers lui.');
+      }, 'Pose le départ supposé devant l’objet, du côté du départ du niveau, tourné vers lui.');
       front.dataset.adviceFix = 'front';
       return [front, show];
     }

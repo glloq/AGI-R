@@ -4,6 +4,7 @@ import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
+import { mountHandlingPanel } from './handling-panel';
 import { mountFloorPlan } from './floor-plan-dialog';
 import { floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
@@ -327,7 +328,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   let meshes: MeshEditor | undefined;
   const meshesLoading = lazyPart('Atelier Meshs', () => import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
     host, editor, session: lab.session,
-    published: async id => { await lab.modelPublished?.(id); },
+    published: async id => { await lab.modelPublished?.(id); catalog.showModels(); },
     place: id => {
       host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
       // The view takes back its place first: the object goes at its centre.
@@ -367,6 +368,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => { (await soundsMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
+  const handlingPanel = mountHandlingPanel(host.querySelector<HTMLDetailsElement>('[data-handling-group]')!, editor);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -483,8 +485,8 @@ export function mountLabEditing(lab: LabEditingHost) {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       }));
       newRoomDialog.close();
-      guide.textContent = 'Nouvelle salle : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : salle créée dans le Studio.` });
+      guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
+      lab.authored({ id: room.id, guide: `${room.title} : niveau créé dans le Studio.` });
       await edit(newHands(room));
     } catch (error) {
       host.querySelector('[data-edit-status]')!.textContent = describeError(error);
@@ -499,7 +501,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     create: async made => {
       const room = asNewLevel(made);
       guide.textContent = 'Plan d’étage : cliquez ou glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` });
+      lab.authored({ id: room.id, guide: `${room.title} : niveau construit depuis le plan d’étage.` });
       await edit(newHands(room));
     },
     // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
@@ -547,8 +549,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     try {
       const room = asNewLevel(floorPlanRoom(stylePlan, `salle-${style.id}`, style.label));
       newRoomDialog.close();
-      guide.textContent = 'Nouvelle salle : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
-      lab.authored({ id: room.id, guide: `${room.title} : salle créée depuis un style de départ.` });
+      guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
+      lab.authored({ id: room.id, guide: `${room.title} : niveau créé depuis un style de départ.` });
       await edit(room);
     } catch (error) {
       summary.textContent = describeError(error);
@@ -613,6 +615,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       stopLight();
       settings.dispose();
       meshPanel.dispose();
+      handlingPanel.dispose();
       sceneTreePanel.dispose();
       catalog.dispose();
       editor.dispose();

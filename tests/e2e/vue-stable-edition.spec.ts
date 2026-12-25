@@ -9,7 +9,7 @@ test('déplacer le départ du robot garde la même vue et la caméra', async ({ 
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('optics-lab');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   // Plan view: the screen maps the floor.

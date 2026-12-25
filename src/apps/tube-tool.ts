@@ -134,7 +134,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
     <span class="tube-sprinklers" data-tube-sprinklers-box hidden><button type="button" data-tube-sprinklers title="Une branche sous le plafond de chaque pièce voisine du même niveau, une tête de sprinkler pour environ 9 m² (générer à nouveau remplace les branches)">Générer les sprinklers</button><button type="button" data-tube-sprinklers-off title="Retirer les branches générées depuis ce tuyau">Retirer</button></span>
-    <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par salle)"></select>
+    <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par niveau)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>
@@ -558,7 +558,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const room = host.room();
     const main = chosen();
     if (!room || !main || main.profile !== 'pipe') return;
-    if (generate && !room.floorPlan) notice = 'Sprinklers : la salle n’a pas de plan d’étage (ses pièces donnent où mettre les branches).';
+    if (generate && !room.floorPlan) notice = 'Sprinklers : le niveau n’a pas de plan d’étage (ses pièces donnent où mettre les branches).';
     else {
       const routes = withSprinklers(room.routes ?? [], main, room.floorPlan, generate);
       const count = branchesOf(routes, main.id).length;
@@ -593,7 +593,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const tube = draftTube();
     const problem = !tube
       ? (draft.points.length < 2 ? 'Un tube demande au moins deux points : cliquez sur une surface pour en poser.' : 'Ce tube ne tient pas : deux points sont trop proches, ou il y en a trop.')
-      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
+      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Un niveau a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
     if (problem || !tube) {
       notice = problem;
       refresh();

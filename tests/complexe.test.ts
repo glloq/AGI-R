@@ -31,9 +31,9 @@ describe('Complexe, carte légère (CX-1)', () => {
       expect(room.links).toContainEqual(expect.objectContaining({ from: button, to: `plan-door-${door}` }));
       expect(room.entities.some(entity => entity.id === `plan-zone-${door}`)).toBe(false);
     }
-    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, eleven more with the puzzle tables (docs/194). A new part adds its
+    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193). A new part adds its
     // few objects under this limit; a validated one goes to tests/fixtures/maps/complexe-valides/.
-    expect(room.entities.length).toBeLessThanOrEqual(145);
+    expect(room.entities.length).toBeLessThanOrEqual(155);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.

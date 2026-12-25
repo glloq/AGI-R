@@ -36,7 +36,7 @@ test('plan : une porte posée a un encadrement, choisi en bois dans sa barre', a
   await frame.selectOption('wood');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-context] [data-plan-door-frame]')).toHaveValue('wood');
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   expect(room.floorPlan.doors[0]).toMatchObject({ id: 'porte-1', kind: 'door', frame: 'wood' });

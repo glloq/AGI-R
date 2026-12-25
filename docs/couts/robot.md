@@ -16,6 +16,7 @@
 - **MAINS-6** (2026-12-24) : portée des bras et geste sur les commandes ; une recherche de pose par geste nouveau (8 à 29 ms dans le conteneur), gardée en mémoire (64), 0 appel de dessin ; démarrage 431,9 → 433,2 ko gz.
 - **MAINS-7** (2026-12-24) : vanne tournée tant que E est tenu, un compteur par pas pendant ce temps seulement ; démarrage 433,2 → 434,0 ko gz.
 - **MAINS-8** (2026-12-24) : lancer ; par pas et par objet en l'air, un test de trajet et un de sol, rien une fois posé ; 0 appel de dessin ; famille `hands` 3,6 ko gz, démarrage 434,0 → 435,1 ko gz.
+- **MAINS-9** (2026-12-25) : objet tenu qui tourne, piles, blocs portés ; par pas, une comparaison de place par objet léger empilé, rien sans pile ; 0 appel de dessin ; famille `hands` 4,4 ko gz.
 - **MAINS-10** (2026-12-25) : visée du lancer ; seulement G tenu, un vol rejoué quand la visée ou la force change (150 pas au plus) et 2 appels de dessin ; rien le reste du temps, dessin chargé à la demande. Jeu 419,4 ko gz.
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.

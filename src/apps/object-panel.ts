@@ -216,7 +216,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
+    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par niveau, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -1428,7 +1428,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
-      el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
+      el('p', { className: 'hint' }, 'Le robot quitte le niveau en la franchissant ; dans une campagne, elle mène au niveau suivant.'));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
   function ambienceSection(entity: Entity) {
@@ -1462,13 +1462,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
   /** Travelling object (`carry`), shared by objects to collect and floppies. */
   function carryFields(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
-    const fields: HTMLElement[] = [checkbox('Emporté d’une salle à l’autre (campagne)', Boolean(mechanism.carry),
+    const fields: HTMLElement[] = [checkbox('Emporté d’un niveau à l’autre (campagne)', Boolean(mechanism.carry),
       on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined }))];
     if (mechanism.carry) {
       const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
       key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
-      fields.push(field('Identifiant partagé entre les salles', key),
-        checkbox('Présent dans cette salle au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
+      fields.push(field('Identifiant partagé entre les niveaux', key),
+        checkbox('Présent dans ce niveau au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
     }
     return fields;
   }
@@ -1476,14 +1476,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
       el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'), ...carryFields(entity, mechanism));
     const sockets = editor.document?.entities.filter(item => item.mechanism?.type === 'socket' && item.mechanism.item === entity.id).map(item => item.label) ?? [];
-    section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans cette salle.'));
+    section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans ce niveau.'));
     return section;
   }
   function socketSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'socket' }>) {
     const items = editor.document?.entities.filter(item => item.mechanism?.type === 'item') ?? [];
     const select = el('select', {});
     for (const item of items) select.add(new Option(item.label, item.id));
-    if (!items.some(item => item.id === mechanism.item)) select.add(new Option(`Absent de la salle · ${mechanism.item}`, mechanism.item));
+    if (!items.some(item => item.id === mechanism.item)) select.add(new Option(`Absent du niveau · ${mechanism.item}`, mechanism.item));
     select.value = mechanism.item;
     select.onchange = () => withMechanism<typeof mechanism>(entity, { item: select.value });
     return el('section', {}, el('h3', {}, 'Socle'), field('Objet attendu', select),
@@ -1559,10 +1559,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return next;
       }), 'section[data-backstage] input')),
       el('p', { className: 'hint' }, entity.backstage
-        ? 'Ce bloc n’existe que pour la logique : le joueur ne le voit pas. L’éditeur le cache à l’ouverture de la salle ; l’œil de l’arborescence le montre.'
+        ? 'Ce bloc n’existe que pour la logique : le joueur ne le voit pas. L’éditeur le cache à l’ouverture du niveau ; l’œil de l’arborescence le montre.'
         : mechanismTraits[entity.mechanism!.type].showsState
-          ? 'Ce bloc est un module visible de la salle : son voyant s’allume quand sa sortie est vraie, le joueur peut le lire. Cochez pour le retirer de l’image.'
-          : 'Ce bloc est un module visible de la salle, sans voyant d’état (reliez-lui un « Voyant » pour montrer sa sortie). Cochez pour le retirer de l’image.'));
+          ? 'Ce bloc est un module visible du niveau : son voyant s’allume quand sa sortie est vraie, le joueur peut le lire. Cochez pour le retirer de l’image.'
+          : 'Ce bloc est un module visible du niveau, sans voyant d’état (reliez-lui un « Voyant » pour montrer sa sortie). Cochez pour le retirer de l’image.'));
     section.dataset.backstage = String(Boolean(entity.backstage));
     return section;
   }

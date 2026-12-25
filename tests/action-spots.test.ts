@@ -35,9 +35,9 @@ describe('boutons sur les objets (TACTILE-1)', () => {
     expect(world.heldObject?.id).toBe(SMALL_BOX);
     const held = spots(world).buttons;
     expect(held).toContain(`drop:${SMALL_BOX}:Poser`);
-    // A plain box does not turn in the gripper: no turn button that would do nothing.
-    expect(world.turning).toBeUndefined();
-    expect(held.some(text => text.startsWith('turn-'))).toBe(false);
+    // MAINS-9: whatever is held turns, with a button each way.
+    expect(world.turning?.id).toBe(SMALL_BOX);
+    expect(held).toEqual(expect.arrayContaining([`turn-left:${SMALL_BOX}:Tourner à gauche`, `turn-right:${SMALL_BOX}:Tourner à droite`]));
   });
 
   it('« Appuyer » sur le bouton de la porte rouge à portée, un point quand R-01 en est encore un peu loin, rien plus loin', () => {

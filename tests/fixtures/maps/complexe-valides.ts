@@ -6,6 +6,9 @@
 // cleaner, the slime, the laser and its target, the particles. They left the map he tests on;
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
+import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
+import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
+import { DRAGGED_TABLE } from '../../../src/content/maps/complexe/parties/99-porter-table';
 import type { Room } from '../../../src/content/room';
 import { complexeValidesPlan } from './complexe-valides-plan';
 import arcade from './complexe-valides/60-mini-jeux';
@@ -38,9 +41,13 @@ import wear from './complexe-valides/76-usure';
 import film from './complexe-valides/99-camera-mobile';
 import store from './complexe-valides/99-reserve';
 
-/** Without the puzzle tables still to judge: they stand in the red room where the crate, the arm and the components table were. */
-const withoutPuzzleTables = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !entity.id.startsWith('table-puzzle-')) });
+/**
+ * Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects.
+ * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
+ * they stand in the red room, where the crate, the arm and the components table are here.
+ */
+const withoutPropsToJudge = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED, DRAGGED_TABLE] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
-export const complexeValidesRoom = (): Room => withoutPuzzleTables(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
   flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));

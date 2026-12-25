@@ -25,7 +25,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
     <section class="workspace studio-shell" data-studio>
       <div class="toolbar studio-top">
         <p class="studio-brand">AGI-R Lab</p>
-        <div class="studio-file" role="group" aria-label="Fichier de la salle">
+        <div class="studio-file" role="group" aria-label="Fichier du niveau">
           <div class="studio-title"><h1></h1>
             <span class="studio-history">
               <button type="button" class="icon-button has-icon" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
@@ -33,21 +33,21 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             </span></div>
           <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : un niveau ou une démo, ou un fichier de niveau AGI-R">${icon('folder')}</button>
           <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger le niveau en cours, échanges avec Blender">${icon('download')}</button>
-          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
+          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : niveau depuis un modèle ou un plan d’étage">${icon('plus')}</button>
           <span class="studio-rule" aria-hidden="true"></span>
           <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
         </div>
         <div class="studio-ateliers" role="group" aria-label="Ateliers" data-ateliers data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
-          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
+          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation du niveau (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
           <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Orchestrer : toute la logique du niveau en un graphe, ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Orchestrer</span></button>
-          <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la salle 3D">${icon('terminal')}<span>ZIA</span></button>
+          <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la vue 3D">${icon('terminal')}<span>ZIA</span></button>
           <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
           <button class="has-icon" type="button" data-sounds-mode aria-pressed="false" title="Sons : les sons des objets, des actions du robot, des haut-parleurs et des ambiances sur un plan sonore ; portée, murs, variantes">${icon('sound')}<span>Sons</span></button>
         </div>
         <div class="studio-actions">
-          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
+          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes du niveau">${icon('plan')}</button>
           <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('flag')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
@@ -69,7 +69,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <label for="studio-room-file">Ouvrir un fichier de niveau</label>
           <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
           <p class="hint">Un seul fichier : il contient le niveau et ses textures et modèles importés.</p>
-          <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+          <p><button type="button" data-edit-scene title="Le niveau en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
         </details>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
@@ -87,8 +87,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="export-reach" data-export-reach></div>
         <ul class="export-choices">
           <li><button type="button" data-room-export>Exporter le niveau</button> <span>Pour le garder ou le continuer plus tard, dans le Lab.</span></li>
-          <li><button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button> <span>Plus léger, sans ce qui ne sert qu’à l’édition.</span></li>
-          <li><button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button> <span>Un ou plusieurs niveaux, prêts à publier sur un site (.zip).</span></li>
+          <li><button type="button" data-room-game-export title="Le niveau sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button> <span>Plus léger, sans ce qui ne sert qu’à l’édition.</span></li>
+          <li><button type="button" data-open-campaign title="Les niveaux du jeu, le niveau de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button> <span>Un ou plusieurs niveaux, prêts à publier sur un site (.zip).</span></li>
         </ul>
         <p class="hint">Pour jouer un fichier exporté : « Charger », « Fichier ou plan 2D… », puis « Tester ».</p>
         <details data-export-blender><summary>Échanges avec Blender…</summary>
@@ -105,9 +105,9 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
           <button type="button" data-new-room-close data-close>Fermer</button></p>
         <details class="new-template" data-new-template>
-          <summary>Depuis un modèle de salle 3D…</summary>
+          <summary>Depuis un modèle de niveau 3D…</summary>
           <form data-new-room-form>
-            <label>Modèle de salle <select name="template">${templates}</select></label>
+            <label>Modèle de niveau <select name="template">${templates}</select></label>
             <div class="studio-dimensions">
               <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
               <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>

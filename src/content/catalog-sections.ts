@@ -1,4 +1,4 @@
-import { kitAssetFits, type KitAssetId } from './asset-kit';
+import { kitAssetFits, kitAssetRules, type KitAssetId, type KitAssetRule } from './asset-kit';
 import { kitAssets } from './kit-catalog';
 import type { Mechanism } from './room';
 import { dressings } from './dressed-prefabs';
@@ -357,7 +357,7 @@ export function appearanceChoices(model: KitAssetId, mechanism?: MechanismType):
   const siblings = (item ? itemValues(item) : []).filter(value => value.startsWith('kit:')).map(value => value.slice(4) as KitAssetId);
   const family = [...new Set([model, ...siblings])].filter(asset => asset === model || kitAssetFits(asset, mechanism));
   const others = mechanism === undefined ? [] : (Object.keys(kitAssets) as KitAssetId[])
-    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism))
+    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism) && (mechanism !== 'push-block' || (kitAssetRules[asset] as KitAssetRule).mechanisms.includes('push-block')))
     .sort((a, b) => kitAssets[a].label.localeCompare(kitAssets[b].label, 'fr'));
   return { family, others };
 }

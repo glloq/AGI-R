@@ -83,3 +83,27 @@ test('Animer, Orchestrer, ZIA : un réglage à un seul endroit, un dialogue ouve
   // Placed in the middle of the graph, not left at its corner.
   await expect(graph.locator('> g')).not.toHaveAttribute('transform', 'translate(30 30) scale(1)');
 });
+
+test('Échap lâche l’objet posé d’une vignette ; un modèle publié depuis Meshs s’ouvre dans « Mes modèles » (FINITION-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'actuator');
+  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Bouton mural');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-edit-label]')).toBeHidden();
+
+  await page.locator(hooks.atelier.meshs).click();
+  await page.locator('[data-mesh-primitive="box"]').click();
+  // The shape's window leaves the toolbar of the view free.
+  const [shape, bar] = await Promise.all(['.mesh-shape-window', '.mesh-topbar'].map(hook => page.locator(hook).first().boundingBox()));
+  expect(shape!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
+  await page.locator('[data-mesh-publish]').first().click();
+  await expect(page.locator('.mesh-dock')).toContainText('Publié', { timeout: 30_000 });
+  await page.locator(hooks.atelier.construire).click();
+  await left.locator('[data-left-tab="catalog"]').click();
+  await expect(left.locator('[data-catalog-family="models"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-catalog-item^="model:"]').first()).toBeVisible();
+});

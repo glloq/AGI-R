@@ -176,7 +176,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     all.dataset.treeSelectAll = id;
     all.innerHTML = icon('pointer');
     all.setAttribute('aria-label', `Tout sélectionner dans « ${name} »`);
-    all.title = 'Sélectionner tout ce que contient la salle (réglages « Physique et collisions » du groupe en une fois)';
+    all.title = 'Sélectionner tout ce que contient le niveau (réglages « Physique et collisions » du groupe en une fois)';
     all.onclick = event => {
       event.stopPropagation();
       editor.selectGroup(everything());

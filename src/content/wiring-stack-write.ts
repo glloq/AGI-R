@@ -20,7 +20,7 @@ export const STACK_KEY = '@stack';
 export const stackAction: RuleAction = { key: STACK_KEY, label: 'une suite d’actions…', group: 'animation', type: 'boolean', input: 'start' };
 
 export type StackOptionGroup = 'wait' | 'object' | 'logic' | 'animation' | 'sound';
-export const stackGroupLabels: Readonly<Record<StackOptionGroup, string>> = { wait: 'Attendre', object: 'Objets de la salle', logic: 'Mémoires et compteurs', animation: 'Animations', sound: 'Sons' };
+export const stackGroupLabels: Readonly<Record<StackOptionGroup, string>> = { wait: 'Attendre', object: 'Objets du niveau', logic: 'Mémoires et compteurs', animation: 'Animations', sound: 'Sons' };
 /** One thing a step can be, as the list of the stack editor offers it. */
 export interface StackOption {
   readonly key: string;

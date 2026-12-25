@@ -166,7 +166,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   const fast = await canvas.screenshot();
   await page.locator(hooks.open.reglagesNiveau).click();
   await dialog.locator(hooks.levelTab.moteur).click();
-  await expect(dialog.getByText('Cette salle a un spot d’indice')).toBeVisible();
+  await expect(dialog.getByText('Ce niveau a un spot d’indice')).toBeVisible();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'soft');
   await dialog.locator(hooks.fermer).click();

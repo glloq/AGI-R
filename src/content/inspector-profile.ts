@@ -114,13 +114,14 @@ export function isConstruction(entity: Entity): boolean {
 
 /**
  * The kind under which the inspector remembers its folds (docs/103) : every wall shares its folds,
- * every screen its own, and nothing selected (the level) its own as well.
+ * every screen its own, and nothing selected (the level) its own as well. A chair stays a chair
+ * once R-01 may carry it (PORTER-1): the folds do not jump when the author chooses.
  */
 export function foldKind(entity: Entity | undefined): string {
   if (!entity) return 'level';
   if (entity.structure) return `structure-${entity.structure}`;
   if (entity.form) return `form-${entity.form.shape}`;
-  if (entity.mechanism) return `mechanism-${entity.mechanism.type}`;
+  if (entity.mechanism && !(entity.mechanism.type === 'push-block' && (entity.model || entity.importedModel))) return `mechanism-${entity.mechanism.type}`;
   if (entity.importedModel) return 'imported';
   if (entity.model) return 'decor';
   if (entity.slime) return 'slime';

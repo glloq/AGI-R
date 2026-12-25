@@ -122,7 +122,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const all = button('Exporter la bibliothèque…', () => {
       const room = bench.room();
       if (room) download(`${room.id}.animations.json`, JSON.stringify(exportLibrary(room.animations), null, 2), 'application/json');
-    }, 'Toutes les animations, caméras et gestes de R-01 de la salle, dans un fichier réutilisable dans une autre salle.');
+    }, 'Toutes les animations, caméras et gestes de R-01 du niveau, dans un fichier réutilisable dans un autre niveau.');
     all.dataset.animExportAll = '';
     all.disabled = !bench.animations().clips.length && !bench.animations().gestures?.length;
     const one = button('Exporter cette animation…', () => {
@@ -154,7 +154,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const size = room ? roomSize(room) : undefined;
     const [x, y, z] = camera.position;
     const outside = size !== undefined && (Math.abs(x) > size.width / 2 || Math.abs(z) > size.depth / 2 || y > size.height || y < 0);
-    const warning = el('p', { className: 'hint anim-warning' }, 'Hors de la salle : un mur ou le plafond peut cacher la scène. Vérifiez le plan avec « Vue caméra », ou rapprochez la vue puis « Reprendre la vue actuelle ».');
+    const warning = el('p', { className: 'hint anim-warning' }, 'Hors du niveau : un mur ou le plafond peut cacher la scène. Vérifiez le plan avec « Vue caméra », ou rapprochez la vue puis « Reprendre la vue actuelle ».');
     warning.dataset.animCameraOutside = '';
     const removeButton = button('Supprimer', () => {
       const used = bench.animations().clips.filter(clip => clip.tracks.some(track => track.type === 'camera' && track.shots.some(shot => shot.camera === camera.id)));
@@ -279,7 +279,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     // A lamp that an animation dims or tints shows nothing under the work light.
     box.append(selectField<EditLight>('view.light', 'Éclairage de la vue', bench.editLight(),
       [['work', 'Lumière de travail'], ['lit', 'Lampes allumées'], ['start', 'Comme au départ']], mode => bench.setEditLight(mode),
-      'Lumière de travail : salle lisible, lampes telles que le câblage les laisse. Lampes allumées : éclairage du jeu, toutes les lampes allumées, pour régler une animation de lumière. Comme au départ : éclairage du jeu au début du niveau.'));
+      'Lumière de travail : niveau lisible, lampes telles que le câblage les laisse. Lampes allumées : éclairage du jeu, toutes les lampes allumées, pour régler une animation de lumière. Comme au départ : éclairage du jeu au début du niveau.'));
     return box;
   }
 

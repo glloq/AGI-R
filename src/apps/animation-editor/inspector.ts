@@ -196,7 +196,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(optionalNumber('clip.repeat', 'Répétitions (vide : sans fin)', clip.repeat, { min: 1, max: 9999, step: 1 }, repeat => bench.changeClip(current => (repeat === undefined ? without(current, 'repeat') : { ...current, repeat: Math.round(repeat) }))));
     }
     box.append(
-      selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état de la salle']], end => change({ end })),
+      selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état du niveau']], end => change({ end })),
       checkField('clip.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => change({ autoplay })),
       more,
     );
@@ -511,7 +511,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       case 'react': return { t, do: 'react', mood: 'yes' };
       case 'wait': {
         const source = bench.selected().find(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean') ?? booleanSources()[0];
-        return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet de la salle n’émet de signal oui/non à attendre.';
+        return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet du niveau n’émet de signal oui/non à attendre.';
       }
       case 'wait-clip': return other ? { t, do: 'wait-clip', clip: other.id, otherwise: 'continue' } : 'Il faut une autre animation à attendre.';
       default: return other ? { t, do: kind, clip: other.id } : 'Il faut une autre animation à commander.';
@@ -615,7 +615,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(
         selectField('item.camera', 'Place de la caméra', shot.view ? '' : shot.camera, [
           ...(shot.view ? [['', 'Réglée à cette clé'] as const] : []), ...bench.animations().cameras.map(camera => [camera.id, `Celle de « ${camera.label} »`] as const),
-        ], camera => { if (camera) set({ t: shot.t, camera, ...(shot.ease ? { ease: shot.ease } : {}) }); }, 'Une caméra de la salle prête sa place à cette clé. La déplacer ensuite ne change que cette clé.', locked),
+        ], camera => { if (camera) set({ t: shot.t, camera, ...(shot.ease ? { ease: shot.ease } : {}) }); }, 'Une caméra du niveau prête sa place à cette clé. La déplacer ensuite ne change que cette clé.', locked),
         // Going through the keys without stopping leaves one choice: the move, or a cut.
         track.path === 'flow'
           ? checkField('item.cut', 'Coupe franche', shot.ease === 'step', cut => { const { ease: _ease, ...rest } = shot; void _ease; set(cut ? { ...rest, ease: 'step' } : rest); }, 'L’image saute à cette clé au lieu d’y aller.', locked || index === 0)

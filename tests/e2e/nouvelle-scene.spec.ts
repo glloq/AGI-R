@@ -8,7 +8,7 @@ test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’o
   await page.locator(hooks.open.nouvelleScene).click();
   const dialog = page.locator(hooks.dialog.nouvelleScene);
   // Compact: the room models stay folded; the first style is drawn.
-  await expect(dialog.getByLabel(/^Modèle de salle/)).toBeHidden();
+  await expect(dialog.getByLabel(/^Modèle de niveau/)).toBeHidden();
   await expect(dialog.locator('[data-plan-preview-rooms]')).toHaveAttribute('data-plan-preview-rooms', '1');
   await expect(dialog.locator('[data-new-style="small"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -30,6 +30,6 @@ test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’o
   const plan = page.locator(hooks.dialog.plan);
   await expect(plan).toBeVisible();
   await expect(plan.locator('[data-plan-title]')).toHaveValue('Deux pièces et une porte');
-  await plan.getByRole('button', { name: 'Créer la salle' }).click();
+  await plan.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deux pièces et une porte');
 });

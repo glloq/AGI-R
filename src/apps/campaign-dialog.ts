@@ -85,15 +85,15 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
 
   dialog.append(
     el('h2', {}, 'Assembler le jeu'),
-    el('p', { className: 'hint' }, 'Les niveaux du jeu, la salle de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip complet, à mettre dans n’importe quel dossier de votre site.'),
+    el('p', { className: 'hint' }, 'Les niveaux du jeu, le niveau de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip complet, à mettre dans n’importe quel dossier de votre site.'),
     el('div', { className: 'level-columns' },
       el('label', {}, 'Titre du jeu ', title),
       el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText),
       el('label', {}, 'Reprend les sauvegardes de ', migrates)),
     el('p', { className: 'actions' },
-      action('Ajouter la salle en cours', 'campaignAddCurrent', async () => {
+      action('Ajouter le niveau en cours', 'campaignAddCurrent', async () => {
         const level = await context.currentLevel();
-        if (!level) throw new Error('Aucune salle ouverte.');
+        if (!level) throw new Error('Aucun niveau ouvert.');
         update(addLevel(draft, level), `« ${level.room.title} » ajoutée.`);
       }),
       action('Ajouter des fichiers de niveau…', 'campaignAddFiles', () => files.click(), 'Niveaux exportés (.agir ou .json), lus et vérifiés comme « Charger »'),
@@ -256,7 +256,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
           target.dataset.campaignRoute = `${room.id}/${exit.id}`;
           target.setAttribute('aria-label', `Destination de « ${exit.label} » (${room.id})`);
           target.onchange = () => update(setRoute(draft, room.id, exit.id, target.value), target.value ? `« ${exit.label} » mène à ${target.value}.` : `« ${exit.label} » ne mène nulle part.`);
-          const spawn = el('input', { type: 'text', size: 10, value: route ? route.spawn.join(', ') : '', disabled: !route, title: 'Point d’arrivée x, y, z dans la salle de destination' });
+          const spawn = el('input', { type: 'text', size: 10, value: route ? route.spawn.join(', ') : '', disabled: !route, title: 'Point d’arrivée x, y, z dans le niveau de destination' });
           spawn.dataset.campaignSpawn = `${room.id}/${exit.id}`;
           spawn.setAttribute('aria-label', `Arrivée de « ${exit.label} » (${room.id})`);
           spawn.onchange = () => {
@@ -279,7 +279,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
         row.querySelector<HTMLButtonElement>('[data-campaign-up]')!.disabled = index === 0;
         row.querySelector<HTMLButtonElement>('[data-campaign-down]')!.disabled = index === draft.levels.length - 1;
         return row;
-      }))) : el('p', { className: 'hint' }, 'Aucun niveau : ajoutez la salle en cours, des fichiers de niveau, ou ouvrez un jeu.'));
+      }))) : el('p', { className: 'hint' }, 'Aucun niveau : ajoutez le niveau en cours, des fichiers de niveau, ou ouvrez un jeu.'));
 
     // The goal: an object of a room whose active signal ends the game, and the message then shown.
     const goalRoom = el('select', {}, el('option', { value: '' }, '— pas d’objectif —'), ...ids.map(id => roomOption(id, draft.goal?.room ?? '')));
@@ -298,7 +298,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     goalEntity.onchange = () => setGoal(goalRoom.value, goalEntity.value, message.value);
     message.onchange = () => setGoal(goalRoom.value, goalEntity.value, message.value);
     goal.replaceChildren(el('h3', {}, 'Fin du jeu'), el('div', { className: 'level-columns' },
-      el('label', {}, 'Salle ', goalRoom), el('label', {}, 'Objet actif ', goalEntity), el('label', {}, 'Message ', message)));
+      el('label', {}, 'Niveau ', goalRoom), el('label', {}, 'Objet actif ', goalEntity), el('label', {}, 'Message ', message)));
 
     const problem = verify();
     check.textContent = problem ? `À corriger : ${problem}` : `✓ Jeu prêt : ${draft.levels.length} niveau(x), ${draftManifest(draft).routes.length} liaison(s), départ « ${draft.entry} ».`;

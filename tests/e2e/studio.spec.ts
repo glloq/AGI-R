@@ -178,7 +178,7 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   const editor = page.getByLabel('Salle JSON v4');
   await expect(editor).toHaveValue(/"ceiling"/);
   const piece = page.getByLabel('Élément', { exact: true });
@@ -209,7 +209,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
 test('insère une porte avec console imbriquée et teste son câblage sans édition JSON', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
   const editor = page.getByLabel('Salle JSON v4');
@@ -228,7 +228,7 @@ test('insère une porte avec console imbriquée et teste son câblage sans édit
 test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('weighted-gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
   await page.getByLabel('Entité', { exact: true }).selectOption('weighted-gate-1-plate');
@@ -244,7 +244,7 @@ test('édite le matériau, duplique et supprime un élément depuis l’atelier 
   await expect(page.locator('.studio-map canvas[data-plan]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
   await expect(page.locator('[data-studio-advanced]')).not.toHaveAttribute('open');
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByLabel('Entité', { exact: true }).selectOption('west');
   await expect(page.getByLabel('Finition')).toHaveValue('industrial-wall');
   await page.getByRole('button', { name: 'Ajouter un élément' }).click();
@@ -262,7 +262,7 @@ test('édite le matériau, duplique et supprime un élément depuis l’atelier 
 
 test('déplace un objet sur le plan avec la grille, annule le glissé et déplace au clavier', async ({ page }) => {
   await page.goto('./?page=atelier');
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByRole('button', { name: 'Ajouter un élément' }).click();
   const plan = page.locator('canvas[data-plan]');
   await plan.scrollIntoViewIfNeeded();
@@ -306,7 +306,7 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
 
 test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {
   await page.goto('./?page=atelier');
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const editor = page.getByLabel('Salle JSON v4');
   await page.getByLabel('Entité', { exact: true }).selectOption('north');
@@ -331,7 +331,7 @@ test('habille la face intérieure d’un mur et tourne un bloc d’un quart de t
 
 test('importe une texture, l’applique à un mur, exporte puis réimporte le pack et joue la salle texturée', async ({ page }, testInfo) => {
   await page.goto('./?page=atelier');
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
