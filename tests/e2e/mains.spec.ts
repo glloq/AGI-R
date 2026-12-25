@@ -57,3 +57,23 @@ test('une chaise se prend, se tourne par ses boutons, R et T, et se repose', asy
   await page.keyboard.press('g');
   await expect(page.locator('[data-spot="grip:chaise"]')).toBeVisible();
 });
+
+test('la molette règle la force du lancer pendant que G est tenu', async ({ page }) => {
+  await openTestRoom(page, room([{ id: 'balle', label: 'Balle', color: '#cc9933', solid: false, grippable: true, position: [0, 0.04, 1.7], size: [0.08, 0.08, 0.08] }]));
+  const canvas = page.locator('canvas[data-robot-model]');
+  await page.locator('[data-spot="grip:balle"]').click();
+  await expect(page.locator('[data-spot="drop:balle"]')).toBeVisible();
+  await canvas.hover({ position: { x: 40, y: 300 } });
+  await page.keyboard.down('g');
+  await expect(canvas).toHaveAttribute('data-throw-charge', '1.00');
+  for (let i = 0; i < 21; i++) await page.mouse.wheel(0, -100);
+  await expect(canvas).toHaveAttribute('data-throw-charge', '1.00');
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 100);
+  // It stays there: no more coming and going.
+  await expect(canvas).toHaveAttribute('data-throw-charge', '0.80');
+  await page.waitForTimeout(1500);
+  await expect(canvas).toHaveAttribute('data-throw-charge', '0.80');
+  await page.keyboard.up('g');
+  await expect(canvas).toHaveAttribute('data-throw-charge', 'off');
+  await expect(page.locator('[data-spot="grip:balle"]')).toHaveCount(0);
+});
