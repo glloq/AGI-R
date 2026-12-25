@@ -55,7 +55,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring' | 'slime'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spin' | 'spring' | 'slime'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -107,7 +107,7 @@ export function physicsMode(entity: MeshEntity, room?: MovingRoom): PhysicsMode 
   const type = entity.mechanism?.type;
   if (type === 'push-block') return 'dynamic';
   if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
-  if (animated(entity, room) || entity.route || entity.trap || entity.slime) return 'kinematic';
+  if (animated(entity, room) || entity.route || entity.trap || entity.spin || entity.slime) return 'kinematic';
   return 'static';
 }
 

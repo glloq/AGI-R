@@ -285,7 +285,7 @@ export function animatedEntities(room: RoomLike): Set<string> {
     }
   }
   // Moving platforms (v93, lot P-2) are played as clips too.
-  for (const entity of room.entities) if ((entity as { route?: unknown }).route || (entity as { trap?: unknown }).trap) found.add(entity.id);
+  for (const entity of room.entities) if ((entity as { route?: unknown }).route || (entity as { trap?: unknown }).trap || (entity as { spin?: unknown }).spin) found.add(entity.id);
   // The walls and roof of a lift's cabin ride it (lot ASC-1).
   for (const id of liftRiders(room.entities as Parameters<typeof liftRiders>[0]).keys()) found.add(id);
   if (!found.size) return found;

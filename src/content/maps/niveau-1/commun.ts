@@ -45,8 +45,8 @@ export function niveau1Plan(): FloorPlanInput {
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' } }),
       room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, walls: { material: 'panels', tint: '#b9c1c5' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { fixtures: { kind: 'glow' } }),
-      room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'warm', fixtures: { kind: 'ceiling', density: 25 } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { light: 'dim', fixtures: { kind: 'none' } }),
+      room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.4, light: 'dim' }),
     ],
     doors: [
@@ -54,8 +54,8 @@ export function niveau1Plan(): FloorPlanInput {
       { id: 'passage-bas', x: 6, z: 4.5, kind: 'crawl', width: 0.8, height: 0.55, frame: 'dark' },
       { id: 'porte-tri', x: 20, z: 6, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
       { id: 'porte-mobilite', x: 25, z: 10, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
-      // Test 2's way out: open since the start of the level, behind the tower.
-      { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
+      // Test 2's way out: two swinging leaves, never locked before test 3, that R-01 pushes away from it.
+      { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1.1, auto: false, look: 'office', motion: 'swing2', flip: true, frame: 'metal' },
       { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'glass', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
     ],
@@ -114,6 +114,21 @@ export const poster = (id: string, name: string, at: readonly [number, number, n
 /** A plain box of the decor, painted. */
 export const box = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], color: string, extra: Partial<Entity> = {}): Entity =>
   ({ id, label, position: [...position], size: [...size], color, solid: true, surface: { material: 'painted', tint: color }, ...extra } as Entity);
+
+/** A picture of the game's own painters on a wall (`surface-materials.ts`). */
+export const picture = (id: string, label: string, artwork: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], extra: Partial<Entity> = {}): Entity =>
+  flat(id, label, at, way, size, { content: 'artwork', artwork }, extra);
+
+/** An open, empty cardboard box: its bottom, its four sides, two flaps folded back. */
+export function openBox(id: string, label: string, [x, y, z]: readonly [number, number, number], [w, h, d]: readonly [number, number, number], tint = '#b98d57'): Entity[] {
+  const side = (name: string, dx: number, dy: number, dz: number, size: readonly [number, number, number], color = tint) => box(`${id}-${name}`, label, [x + dx, y + dy, z + dz], size, color);
+  return [
+    side('fond', 0, 0.01, 0, [w, 0.02, d], '#8f6a3e'),
+    side('gauche', -w / 2 + 0.01, h / 2, 0, [0.02, h, d]), side('droite', w / 2 - 0.01, h / 2, 0, [0.02, h, d]),
+    side('arriere', 0, h / 2, -d / 2 + 0.01, [w - 0.04, h, 0.02]), side('avant', 0, h / 2, d / 2 - 0.01, [w - 0.04, h, 0.02]),
+    side('rabat-g', -w / 2 - 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'), side('rabat-d', w / 2 + 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'),
+  ];
+}
 
 /** A parametric platform whose deck is `top` metres high, centred on (x, z). */
 export function platform(id: string, label: string, [x, z]: readonly [number, number], top: number, params: Record<string, number>, extra: Partial<Entity> = {}): Entity {
