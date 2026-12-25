@@ -242,6 +242,8 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   };
   const cdp = await page.context().newCDPSession(page);
   const measure = async () => {
+    // The imported robot first: its arrival starts the warm-up again after a first « done ».
+    await expect(canvas).toHaveAttribute('data-robot-skin', 'beta', { timeout: 60_000 });
     // The warm-up draws what the room may need later (the lamp's shadow map, LAMPE-1): same state both times.
     await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });

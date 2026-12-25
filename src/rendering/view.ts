@@ -307,7 +307,7 @@ export class View {
   private glowing: readonly Parameters<typeof indicatorGlow>[0][] = [];
   /** The visible beam of the head lamp, seen from outside (GR-14): one draw call, loaded when the lamp is first lit. */
   private lampBeam?: LampBeam;
-  private beamLoading = false;
+  private beamLoading?: Promise<void>;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
   /** The plane under the storey above the robot (lot GR-12): kept below it, far up on the top storey. */
@@ -3312,10 +3312,16 @@ export class View {
     this.changes++;
   }
 
-  /** The beam's module: comes with the warm-up when the level has the lamp, else with the first lit lamp. */
-  private async loadBeam() {
-    if (this.beamLoading) return;
-    this.beamLoading = true;
+  /**
+   * The beam's module: comes with the warm-up when the level has the lamp, else with the first lit
+   * lamp. One load, awaited by all: a warm-up started again meanwhile (the robot model arrived)
+   * would otherwise end without the beam, left to the frame that lights the lamp.
+   */
+  private loadBeam() {
+    return this.beamLoading ??= this.addBeam();
+  }
+
+  private async addBeam() {
     const { LampBeam } = await import('./lamp-beam');
     if (this.disposed) return;
     this.lampBeam = new LampBeam(ROBOT_LAMP.angle);
@@ -3516,6 +3522,8 @@ export class View {
         }
         this.outlines.forget(this.lowPoly.group);
         this.lowPoly.group.removeFromParent();
+        // Drawn or not before this moment (a slow PC draws it), it leaves nothing behind.
+        this.lowPoly.freeShapes();
         this.placeholder.add(robot.group);
         this.noCachedShadow(robot.group);
         this.outlines.add(robot.group, ROBOT_INK);
