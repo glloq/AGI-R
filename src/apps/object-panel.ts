@@ -1266,6 +1266,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       light.append(roomAmbiencePicker(target, room.lighting.ambientColor ?? '#e8f8ff', (patch, done) => {
         roomLightOpen = true;
         commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? patched(item, patch) : item) }), done.replace(/\.$/, ''));
+        // The focus stays on the chip pressed: without this the panel kept the former choice.
+        void render(true);
       }));
       const lamps = el('button', { type: 'button', className: 'link-button', title: 'Couleur, force, lampes du plafond et lampes posées de cette pièce' }, 'Lampes de la pièce ›');
       lamps.dataset.planRoomLamps = roomId;
