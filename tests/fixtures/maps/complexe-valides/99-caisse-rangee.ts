@@ -1,8 +1,8 @@
 // Complexe, level 1's lot (docs/183, ADR 0255): a button of the red room puts the crate back where it
 // started (« Remettre à sa place »), even stuck in a corner, with the message « en fête » and its
 // paper confetti in front of the camera.
-import { cue } from '../../../demos/demo-kit';
-import type { ComplexePart } from '../commun';
+import { cue } from '../../../../src/content/demos/demo-kit';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   entities: ({ put }) => {

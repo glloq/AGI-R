@@ -72,7 +72,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
   « Commande : Toute la ligne / Chaque tronçon » dans la fiche (`conveyorLines[].apart`). Vaut aussi pour
   les tapis au sol prolongés ; ceux posés avant ce lot se regroupent par ce même choix.
 - Code : `src/content/belt-lead.ts` (qui commande), `src/runtime/animation/conveyors.ts` (jeu).
-- Complexe : l'interrupteur `bouton-convoyeur`, mur nord de l'accueil, arrête et relance la ligne du hall.
+- Carte de test `complexe-valides` (docs/178) : l'interrupteur `bouton-convoyeur`, mur nord de l'accueil, arrête et relance la ligne du hall.
 
 ## Limites connues, pistes
 

@@ -5,7 +5,9 @@ import { storeyElevation } from '../src/content/floor-plan-storeys';
 import { planRoomGroups } from '../src/content/room-groups';
 import { jumpLinks, mainTop } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
-import { direct } from './complexe-kit';
+import { castOf } from '../src/content/ai-cast';
+import { direct, directValides, settle } from './complexe-kit';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { platformChoice } from '../src/geometry/platform';
 import { use } from './hands-kit';
 
@@ -13,18 +15,37 @@ import { use } from './hands-kit';
 describe('Complexe, l’étage de ZIA', () => {
   const up = storeyElevation(floorPlanSchema.parse(complexePlan()), 1);
 
-  it('montre ZIA en trois teintes à l’étage, ses objets comptent pour l’étage, pas pour l’accueil dessous', () => {
+  it('ne montre que ZIA (verte) et Bleu à l’étage, sans plateforme (COMPLEXE-5) ; ses objets comptent pour l’étage, pas pour l’accueil dessous', () => {
     const room = complexeRoom();
     const screens = room.entities.filter(entity => entity.zia);
-    // Lot IA-1: two more screens show other AIs of the cast (parties/94-distribution).
-    expect(screens.filter(entity => entity.id.startsWith('zia-')).map(entity => entity.zia!.tint).sort()).toEqual(['amber', 'blue', 'green']);
+    expect(screens.map(entity => [entity.id, entity.zia!.tint, castOf(entity.zia)])).toEqual([['zia-ecran-vert', 'green', 'zia'], ['zia-ecran-bleu', 'blue', 'bleu']]);
+    const voices = new Set(JSON.stringify([room.reactions, room.dialogues, room.ziaKeywords]).match(/"who":"[a-z]+"/g));
+    expect([...voices]).toEqual(['"who":"bleu"']);
+    expect(room.entities.some(entity => entity.position[1] > up && (entity.spring || entity.trap || entity.route || (entity.mechanism?.type === 'zone' && entity.mechanism.pit)))).toBe(false);
     for (const entity of screens) expect(entity.position[1]).toBeGreaterThan(up);
     const zia = planRoomGroups(room)!.groups.find(group => group.id === 'zia')!;
-    for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-ecran-ambre', 'terminal', 'zia-tremplin']) expect(zia.members).toContain(id);
+    for (const id of ['zia-ecran-vert', 'zia-ecran-bleu', 'zia-haut-parleur', 'terminal']) expect(zia.members).toContain(id);
+  });
+
+  it('joué : ZIA parle par le haut-parleur de la pièce, ses questions vont au téléphone, Bleu écrit (COMPLEXE-5)', () => {
+    const world = new World(direct());
+    settle(world, 24);
+    const [hello, question] = world.zia.state.posts;
+    expect(hello).toMatchObject({ via: 'speaker', speaker: 'zia-haut-parleur-accueil' });
+    expect(question).toMatchObject({ via: 'network', choices: expect.any(Array) });
+    expect(world.zia.state.posts.find(post => post.who === 'bleu')).toMatchObject({ via: 'network' });
+    // « Oui » : ZIA montre une photo (au téléphone), puis Bleu demande un coup de main.
+    expect(world.apply({ type: 'zia-answer', seq: question!.seq, choice: 0 })).toBe(true);
+    settle(world, 7);
+    const service = world.zia.state.posts.find(post => post.text?.includes('vérifier les commandes'))!;
+    expect(service).toMatchObject({ who: 'bleu', via: 'network' });
+    expect(world.apply({ type: 'zia-answer', seq: service.seq, choice: 0 })).toBe(true);
+    settle(world, 1);
+    expect(world.zia.state.posts.at(-1)).toMatchObject({ who: 'bleu', text: expect.stringContaining('levier') });
   });
 
   it('a trois plateformes de saut à l’étage, que l’aide au saut classe (P-1, P-0)', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const block = (id: string) => room.entities.find(entity => entity.id === id)!;
     const links = jumpLinks(mainTop(block('saut-marche'))!, room.entities);
     expect(links.find(link => link.to === 'saut-caisse')!.up).toBe('charged');
@@ -35,7 +56,7 @@ describe('Complexe, l’étage de ZIA', () => {
   });
 
   it('joué : R-01 saute de bloc en bloc jusqu’au palier de 48 cm (P-1, P-0)', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     world.placeRobot(3.5, 2.9, Math.PI / 2);
     world.player[1] = up;
     let last = -Infinity;
@@ -51,7 +72,7 @@ describe('Complexe, l’étage de ZIA', () => {
   });
 
   it('joué : la dalle piégée s’effondre, R-01 tombe dans le trou noir et repart du point de reprise ; les autres suivent l’interrupteur (P-3, P-3b)', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     const tile = (id: string) => world.position(world.room.entities.find(entity => entity.id === id)!);
     const pit = world.room.entities.find(entity => entity.id === 'zia-trou-noir')!;
     const rest = tile('zia-piege-effondre')[1];
@@ -81,7 +102,7 @@ describe('Complexe, l’étage de ZIA', () => {
   });
 
   it('joué : le tremplin de l’étage lance R-01 à 1 m (P-4)', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     expect(world.room.entities.find(entity => entity.id === 'zia-tremplin')!.spring?.height).toBe(1);
     world.placeRobot(5, 5.6, Math.PI / 2);
     world.player[1] = up;
@@ -93,7 +114,7 @@ describe('Complexe, l’étage de ZIA', () => {
   });
 
   it('joué : la plateforme mobile emmène R-01 par ses deux points, puis revient (P-2)', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     const platform = world.room.entities.find(entity => entity.id === 'zia-plateforme-mobile')!;
     expect(platform.route?.mode).toBe('auto');
     world.placeRobot(0.3, 3, Math.PI / 2);
@@ -118,13 +139,13 @@ describe('Complexe, l’étage de ZIA', () => {
 describe('Complexe, écran sur pied (EC-1)', () => {
   it('l’écran sur pied de la salle de ZIA passe trois images, deux secondes chacune (EC-1)', async () => {
     const { flatScreenView } = await import('../src/runtime/zia-screen');
-    const screen = complexeRoom().entities.find(entity => entity.id === 'zia-ecran-ambre')!;
+    const screen = complexeValidesRoom().entities.find(entity => entity.id === 'zia-ecran-ambre')!;
     expect(screen.screen?.show).toBe('slides');
     expect([0, 2, 4, 6].map(t => flatScreenView(screen, [0, 0, 0], t).image)).toEqual(['blueprint', 'machine-photo', 'robot-poster', 'blueprint']);
   });
 
   it('le palier de 48 cm est sur pieds, bleu (lot PF-1, docs/92)', () => {
-    const landing = complexeRoom().entities.find(entity => entity.id === 'saut-palier')!;
+    const landing = complexeValidesRoom().entities.find(entity => entity.id === 'saut-palier')!;
     expect(platformChoice(landing.form!.params)).toMatchObject({ mount: 'legs', tint: 2 });
   });
 });

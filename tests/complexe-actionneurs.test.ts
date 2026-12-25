@@ -18,9 +18,6 @@ describe('Complexe : le mur des actionneurs de l’accueil (lots ACT-1, ACT-2)',
     expect(kitAssetFor(of(ACTUATOR_WALL.reader))).toBe('card-reader');
     expect(kitAssetFor(of(ACTUATOR_WALL.card))).toBe('access-card');
     expect(kitAssetFor(of(ACTUATOR_WALL.pedal))).toBe('foot-pedal');
-    // The switch of ZIA's storey and the red room's plate wear the new look too.
-    expect(kitAssetFor(of('zia-interrupteur-piege'))).toBe('switch-box');
-    expect(kitAssetFor(of('plaque-rouge'))).toBe('scale-plate');
     for (const id of Object.values(ACTUATOR_WALL)) expect(overlapping(room, of(id)), id).toBeUndefined();
     expect(room.entities.length).toBeLessThanOrEqual(242);
     if (room.floorPlan) expect(checkFloorPlan(room.floorPlan)).toEqual([]);

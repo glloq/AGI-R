@@ -70,8 +70,8 @@ describe('styles de caméra (CAMERAS-2)', () => {
   });
 
   it('montre les trois styles dans l’accueil de Complexe', async () => {
-    const { complexeRoom } = await import('../src/content/maps/complexe');
-    const cameras = complexeRoom().entities.filter(entity => entity.mechanism?.type === 'security-camera');
+    const { complexeValidesRoom } = await import('./fixtures/maps/complexe-valides');
+    const cameras = complexeValidesRoom().entities.filter(entity => entity.mechanism?.type === 'security-camera');
     expect(cameras.map(entity => entity.model).sort()).toEqual(['ball-camera', 'ptz-dome', 'security-camera']);
   });
 });

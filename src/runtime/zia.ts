@@ -17,6 +17,10 @@ import type { AiCastId } from '../content/ai-cast';
  * Without it, she speaks through the nearest speaker of the room within `SPEAKER_REACH`
  * (`via: 'speaker'`), shown in the 3D view without any answer; with no speaker either, the
  * message waits and comes once the network is back.
+ *
+ * COMPLEXE-5 (docs/178): an AI set to speak by the speakers (`settings.voices[who].speaker`) uses
+ * the one near R-01 even with her network; with none near, a question, a picture or an answer to
+ * what the player wrote, her words go the usual way.
  */
 
 /** How far a speaker carries her voice when the network is cut (m, same room). */
@@ -25,7 +29,8 @@ export const SPEAKER_REACH = 8;
 export class Zia extends ZiaMemory {
   private readonly speakers: readonly Pick<Entity, 'id' | 'position'>[];
 
-  constructor(plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[]) {
+  constructor(plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[],
+    private readonly voices?: Partial<Record<AiCastId, { readonly speaker?: boolean | undefined }>>) {
     super(plan);
     this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
   }
@@ -75,8 +80,9 @@ export class Zia extends ZiaMemory {
       const near = this.speakerFor(robot);
       return near ? this.keep({ ...message, at: time, via: 'speaker', speaker: near }) : false;
     }
-    if (this.network(robot) > 0) return this.keep({ ...message, at: time, via: 'network' });
     const speaker = channel === 'phone' ? undefined : this.speakerFor(robot);
+    const aloud = speaker !== undefined && !step.choices && !step.image && !asked && this.voices?.[who ?? 'zia']?.speaker === true;
+    if (this.network(robot) > 0 && !aloud) return this.keep({ ...message, at: time, via: 'network' });
     // A question needs her network: without it, it waits (the speaker only says plain words).
     if (speaker && !step.choices) return this.keep({ ...message, at: time, via: 'speaker', speaker });
     this.state.pending.push(message);

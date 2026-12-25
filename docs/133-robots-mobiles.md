@@ -51,7 +51,8 @@ Un robot reste un seul objet dessiné, plus son contour.
 
 `parties/99-robots-mobiles.ts`, dans l'accueil : l'aspirateur tourne en rond devant les actionneurs, le
 quadrupède patrouille entre le passage vers les portes et la piste d'élan, le drone décolle du coin nord-est et revient se poser, l'AGV attend au
-mur sud qu'on monte dessus.
+mur sud qu'on monte dessus. (Depuis docs/178 : l'AGV est à l'étage ; le quadrupède et le drone, validés,
+jouent sur la carte de test `complexe-valides`.)
 
 ## 5. Limites, suites possibles
 

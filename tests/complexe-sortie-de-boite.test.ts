@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { ARM, BIN, CALL_ZONE, DROP_AT, TAKE_AT, TUG_AT, TURNTABLE, UNBOX_CLIP, UNBOX_HEADING, UNBOX_SPOT } from '../src/content/maps/complexe/parties/80-sortie-de-boite';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
+import { ARM, BIN, CALL_ZONE, DROP_AT, TAKE_AT, TUG_AT, TURNTABLE, UNBOX_CLIP, UNBOX_HEADING, UNBOX_SPOT } from './fixtures/maps/complexe-valides/80-sortie-de-boite';
 import { reactionSentence } from '../src/content/reaction-words';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { consoleRoom } from './fixtures/scenes/console-lab';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 
 // Complexe, lots SORTIE-1/3 (greg's note 44 and his scene, docs/123): R-01 starts a trainee; on the
 // turntable of the unboxing station, the workshop arm takes its straitjacket off in a cinematic, a
 // clip of « Animer » played by a reaction of « Orchestrer ».
 describe('Complexe, la sortie de boîte (SORTIE-3)', () => {
   it('R-01 démarre stagiaire, la pince refusée ; la réaction et son clip sont visibles dans Orchestrer', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     expect(room.settings?.trainee).toBe(true);
     expect(room.settings?.capabilities?.gripper).toBe('start');
     const clip = room.animations!.clips.find(item => item.id === UNBOX_CLIP)!;
@@ -35,7 +35,7 @@ describe('Complexe, la sortie de boîte (SORTIE-3)', () => {
   });
 
   it('joué : sur le plateau, R-01 est levé et tourné dos au bras, le 1er essai rate, le 2e prend la camisole, elle est jetée', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     expect(world.straitjacket).toBe(true);
     expect(world.can('gripper')).toBe(false);
     at(world, UNBOX_SPOT[0], UNBOX_SPOT[1]);
@@ -60,7 +60,7 @@ describe('Complexe, la sortie de boîte (SORTIE-3)', () => {
     // A game saved now finds R-01 freed again.
     const saved = world.snapshot();
     expect(saved.straitjacket).toBe(false);
-    const again = World.restore(direct(), JSON.parse(JSON.stringify(saved)))!;
+    const again = World.restore(directValides(), JSON.parse(JSON.stringify(saved)))!;
     expect(again).toBeDefined();
     expect(again.straitjacket).toBe(false);
     expect(again.can('gripper')).toBe(true);

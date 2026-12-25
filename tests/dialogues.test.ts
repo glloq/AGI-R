@@ -4,7 +4,7 @@ import { reactionsSchema } from '../src/content/reactions';
 import { stepText } from '../src/content/reaction-words';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../src/runtime/dialogues';
-import { at, direct, settle } from './complexe-kit';
+import { at, direct, directValides, settle } from './complexe-kit';
 
 /** A host that keeps what the runner asks, answers by hand. */
 function host() {
@@ -92,7 +92,7 @@ test('DG-1 : Orchestrer lit les messages que les dialogues envoient (dialogueLin
 
 test('Complexe DG-1 : Roux mène son dialogue au téléphone, se souvient où il en est, et écoute les mots écrits', () => {
   return import('../src/runtime/world').then(({ World }) => {
-    const room = direct();
+    const room = directValides();
     expect(room.reactions?.find(item => item.id === 'ia-roux-oui')?.do).toContainEqual({ do: 'dialogue', dialogue: 'chat-roux-caisse' });
     expect(dialogueLinks(room).find(item => item.id === 'chat-roux-caisse')?.sends).toEqual([{ message: 'roux-caisse-oui', from: expect.any(String) }]);
     const world = new World(room);
@@ -139,7 +139,7 @@ test('DG-1, réponse 942 : sans réseau, une notification flotte près d’un ha
 });
 
 test('Complexe DG-1 : ce que Roux envoie (« roux-caisse-oui ») est attendu par une réaction', () => {
-  const room = direct();
+  const room = directValides();
   const sent = dialogueLinks(room).flatMap(item => item.sends.map(send => send.message));
   for (const message of sent) expect(room.reactions?.some(reaction => reaction.when.some(when => when.on === 'message' && when.message === message))).toBe(true);
 });
