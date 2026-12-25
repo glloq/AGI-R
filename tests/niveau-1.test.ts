@@ -46,25 +46,31 @@ const standUp = (world: World) => {
   expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(true);
   talk(world, 1);
 };
-/** Pushes the piece of the day straight on, `z` the opening aimed at, and comes back round. */
-const push = (world: World, aim = 6) => {
-  if (aim === 6) goes(world, [22.4, 6], [28.1, 6], [27, 6]);
-  goes(world, [26, 7.3], [22.4, 7.3], [22.4, 6]);
-  talk(world, 1);
+/** Waits for the piece behind the line, then pushes it straight on into the middle hole. */
+const push = (world: World) => {
+  goes(world, [24.8, 6]);
+  talk(world, 1.5);
+  goes(world, [27.15, 6], [26.4, 6]);
 };
 const sort = (world: World) => {
   expect(goes(world, [18.6, 4.5], [18.8, 6], [22, 6])).toBe(true);
   talk(world, 5);
   for (let piece = 0; piece < 3; piece++) push(world);
-  talk(world, 5);
+  talk(world, 6);
 };
+/** Down the slide, through the jump room by its floor and out by leaning on the swing doors. */
+const leave = (world: World) => { expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true); };
+/** Up the ramp, to the middle of the stand. */
+const stand = (world: World) => { expect(goes(world, [17.6, 15.2], [15, 15.2])).toBe(true); };
+/** Off the stand, by the west side, to the ceremony. */
+const party = (world: World) => goes(world, [13.4, 15], [11, 15], [6, 15]);
 
 describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
   it('a un plan sans défaut, des tracés valides et des pièces dessinées à la demande', () => {
     expect(checkFloorPlan(floorPlanSchema.parse(niveau1Plan()))).toEqual([]);
     for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
     expect(hasRoomSight(room)).toBe(true);
-    expect(room.entities.length).toBeLessThan(500);
+    expect(room.entities.length).toBeLessThan(650);
   });
 
   it('garde la camisole, et ne fait parler que ZIA et Rouge', () => {
@@ -89,14 +95,24 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     standUp(world);
     sort(world);
     expect(said(world)).toContain('C’est suspect');
-    expect(goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15])).toBe(true);
-    talk(world, 16);
-    expect(said(world)).toContain('Vous avez pris la porte ouverte');
-    // Shut in: neither way opens.
-    expect(goes(world, [19, 15], [21, 15])).toBe(false);
-    goes(world, [16, 15]);
+    leave(world);
+    // Nothing starts before R-01 is on the stand.
+    talk(world, 20);
+    expect(said(world)).toContain('Sur l’estrade');
+    expect(said(world)).toContain('Sans monter');
+    expect(world.active('projecteur-3')).toBe(false);
+    stand(world);
+    talk(world, 14);
+    expect(['projecteur-1', 'projecteur-2', 'projecteur-3'].every(id => world.active(id))).toBe(true);
+    expect(world.musicOn('tension')).toBe(true);
+    expect(said(world)).toContain('Votre contrat dépend de ce que vous allez écrire');
+    // Shut in: the swing doors no longer give way.
+    expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
     say(world, 'la plante verte');
-    expect(goes(world, [11, 15], [6, 15])).toBe(true);
+    expect(world.musicOn('tension')).toBe(false);
+    expect(party(world)).toBe(true);
+    talk(world, 1);
+    expect(world.scoreBoardRows(world.room.entities.find(entity => entity.id === 'videoprojecteur')!)?.length).toBeGreaterThan(5);
     talk(world, 40);
     expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
     talk(world, 3);
@@ -107,23 +123,21 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
   it('Rouge critique chaque mauvaise réponse, puis ZIA rend la salle des sauts, pas l’accueil', () => {
     const world = start();
     interview(world); talk(world, 45); standUp(world); sort(world);
-    goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
-    talk(world, 16);
+    leave(world); talk(world, 20); stand(world); talk(world, 14);
     for (const text of ['le grille-pain', 'robert']) say(world, text);
     expect(said(world)).toContain('Nous aurions dû vous donner plus de mémoire');
     expect(said(world)).toContain('64 Ko');
     say(world, 'ZIA');
     expect(said(world)).toContain('ZIA est une dépense');
-    expect(goes(world, [19, 15], [21, 15])).toBe(false);
-    goes(world, [16, 15]);
+    expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
     talk(world, SHUT + 15);
     expect(said(world)).toContain('Je me souviendrai de vous');
-    expect(goes(world, [19, 15], [21, 15], [22, 14.3], [25, 14.2], [25, 11])).toBe(true);
-    expect(goes(world, [25, 8.5])).toBe(false);
+    expect(goes(world, [18.5, 15], [21.4, 15], [23.6, 15], [23.6, 11.4], [25, 11.4])).toBe(true);
+    expect(goes(world, [25.2, 8.5])).toBe(false);
     // The answer still opens the way.
-    goes(world, [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
+    goes(world, [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15]);
     say(world, 'Une PLANTE !');
-    expect(goes(world, [11, 15], [6, 15])).toBe(true);
+    expect(party(world)).toBe(true);
   });
 
   it('recommencé, ZIA abrège et la rapidité est félicitée', () => {
@@ -133,18 +147,18 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(said(world)).toContain('Re-bonjour R-01');
     standUp(world);
     sort(world);
-    goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
-    talk(world, 6);
+    leave(world); stand(world); talk(world, 6);
     expect(said(world)).toContain('Vous. Encore.');
     say(world, 'plante');
-    expect(goes(world, [11, 15], [6, 15], [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
+    expect(party(world)).toBe(true);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
     expect(world.stats.state.values.time).toBeLessThan(200);
     expect(said(world)).toContain('Félicitations');
   });
 
   it('le parcours des sauts se monte en entier, et le dernier palier ne cède qu’une fois', () => {
     const world = start();
-    world.player[0] = 25; world.player[2] = 11.4;
+    world.player[0] = 25; world.player[2] = 11.2;
     talk(world, 3);
     const top = (id: string) => { const item = COURSE.find(deck => deck.id === id)!; const at = world.position(world.room.entities.find(entity => entity.id === id)!); return { ...item, at: [at[0], at[2]] as const }; };
     let last = '';
@@ -163,29 +177,38 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
       last = id;
       return world.player[1];
     };
-    const shuttle = (there: (x: number) => boolean) => { for (let i = 0; i < 600 && !there(top('navette').at[0]); i++) world.step(0, 0, 1 / 30); };
+    const until = (there: () => boolean) => { for (let i = 0; i < 900 && !there(); i++) world.step(0, 0, 1 / 30); };
+    const shuttle = () => top('navette').at[0];
     const climb = () => {
       last = '';
-      goes(world, [27.4, 11.4]);
+      goes(world, [24.2, 13]);
       expect(leap('marche-1', 0)).toBeCloseTo(0.12, 1);
       expect(leap('marche-2', 0.6)).toBeCloseTo(0.38, 1);
-      expect(leap('monte-charge', 0)).toBeGreaterThan(0.4);
+      expect(leap('marche-3', 0.6)).toBeCloseTo(0.66, 1);
+      expect(leap('monte-charge', 0)).toBeGreaterThan(0.7);
       settle(world, 2.6);
-      expect(leap('passerelle-1', 0)).toBeCloseTo(1.5, 1);
-      expect(leap('passerelle-2', 0.6)).toBeCloseTo(1.6, 1);
-      expect(leap('plot-1', 1, 0.05)).toBeCloseTo(1.85, 1);
-      shuttle(x => x < 28.8); shuttle(x => x > 29.15);
-      expect(leap('navette', 0.2)).toBeCloseTo(1.85, 1);
-      shuttle(x => x < 26.55);
-      expect(leap('plot-2', 1, 0.05)).toBeCloseTo(2, 1);
-      for (const id of ['dalle-1', 'dalle-2', 'dalle-3', 'dernier-palier']) expect(leap(id, 1, 0.15), id).toBeCloseTo(top(id).top, 1);
+      expect(leap('passerelle', 0)).toBeCloseTo(1.76, 1);
+      // The springboard throws R-01 up; it lands on the way by rolling on.
+      for (let i = 0; i < 150 && !(world.player[1] > 2.2 && world.player[2] > 18.2); i++) world.step(0, world.player[2] < 18.6 ? 1 : 0, 1 / 30);
+      settle(world, 0.6);
+      expect(world.player[1]).toBeCloseTo(2.3, 1);
+      last = 'palier-haut';
+      expect(leap('plateau', 0.8)).toBeCloseTo(2.36, 1);
+      // The turntable takes R-01 round; the shuttle leaves, then comes back: time for the slab.
+      until(() => shuttle() < 22.75); until(() => shuttle() > 23.1);
+      expect(leap('dalle-minute', 0.6, 0.1)).toBeCloseTo(2.5, 1);
+      until(() => shuttle() > 24.65);
+      expect(leap('navette', 0.8, 0.15)).toBeCloseTo(2.55, 1);
+      until(() => shuttle() < 22.75);
+      expect(leap('dalle-1', 0.6)).toBeCloseTo(2.7, 1);
+      for (const id of ['dalle-2', 'dalle-3', 'dernier-palier']) expect(leap(id, 0.8, 0.15), id).toBeCloseTo(top(id).top, 1);
     };
     climb();
     settle(world, 3);
     expect(world.player[1]).toBeLessThan(0.1);
     settle(world, 6);
-    goes(world, [24.4, 17.6], [24.4, 14.4], [25.5, 12]);
+    goes(world, [22.7, 14.6], [24.2, 13.2]);
     climb();
-    expect(leap('sommet', 1, 0.15)).toBeCloseTo(2.95, 1);
+    expect(leap('sommet', 1, 0.15)).toBeCloseTo(3.32, 1);
   });
 });

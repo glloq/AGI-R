@@ -104,11 +104,11 @@ describe('projecteurs du Lab et du jeu (PROJ-1)', () => {
     expect(items).toMatchObject([{ id: 'proj', tags: ['Animation : Radar'] }]);
   });
 
-  it('le schéma refuse une projection ailleurs que sur un projecteur, un tableau des scores projeté, une animation sans nom', () => {
+  it('le schéma refuse une projection ailleurs que sur un projecteur, une animation sans nom ; il accepte les scores projetés', () => {
     const parse = (entity: object) => roomSchema.safeParse(roomOf([entity as Entity])).success;
     expect(parse(projector('desk-projector', [0, 1, 0]))).toBe(true);
     expect(parse(box('x', [0, 1, 0], [0.2, 0.2, 0.2], { projection: { width: 1, pitch: 0 } }))).toBe(false);
-    expect(parse(projector('desk-projector', [0, 1, 0], { screen: { show: 'scores' } }))).toBe(false);
+    expect(parse(projector('desk-projector', [0, 1, 0], { screen: { show: 'scores' } }))).toBe(true);
     expect(parse(projector('desk-projector', [0, 1, 0], { screen: { show: 'clip' } }))).toBe(false);
     // Commanded, it keeps its free angle; another mechanism still turns by quarters.
     const turned = turnEntity(projector('desk-projector', [0, 1, 0], { mechanism: { type: 'lamp' } }), 20);
