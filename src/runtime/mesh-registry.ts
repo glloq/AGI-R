@@ -37,6 +37,12 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
   const camera: Entity[] = [];
   const opaque: Entity[] = [];
   for (const body of bodies) {
+    // A deck on jacks (docs/195): its edge stops R-01 while it is over a step, as the side of a ramp does.
+    if (body.jacks) {
+      slopes.push(body);
+      ground.push(body);
+      continue;
+    }
     if (isSlope(body)) {
       slopes.push(body);
       ground.push(body);

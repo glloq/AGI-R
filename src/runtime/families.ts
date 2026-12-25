@@ -8,6 +8,7 @@ import type * as AiKit from './ai-kit';
 import type * as TalkKit from './talk-kit';
 import type { TalkVoice } from '../content/talk/base';
 import type { Slimes } from './slimes';
+import type { JackDecks } from './jacks';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
 import { PART_MECHANISM } from '../content/parts';
@@ -39,6 +40,8 @@ export interface MechanismFamilies {
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  /** Platforms on jacks (docs/195), about 1.5 kB gz. */
+  readonly jacks: typeof JackDecks;
   /** Pieces of the production lines (docs/161). */
   readonly parts: typeof PartFlow;
   /** Lifts, conveyor belts, surveillance cameras and printers (lot OPTIM-5): small, so together. */
@@ -111,6 +114,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'slimes',
     load: () => import('./slimes').then(module => module.Slimes),
     needs: ({ text }) => /"slime":/.test(text),
+  },
+  jacks: {
+    label: 'plateformes à vérins',
+    load: () => import('./jacks').then(module => module.JackDecks),
+    needs: ({ text }) => /"jacks":/.test(text),
   },
   laser: {
     label: 'tir laser',

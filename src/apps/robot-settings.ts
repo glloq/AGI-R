@@ -308,6 +308,15 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       commit(withSettings(latest(), { trainee: trainee.checked ? true : undefined }));
       host.refresh();
     };
+    // VERINS-1 (greg 2026-12-25): what a leaning deck does to R-01, off for a level that wants it steady.
+    const balance = el('input', { type: 'checkbox', checked: room.settings?.deckBalance !== false });
+    balance.dataset.robotDeckBalance = '';
+    balance.onchange = () => {
+      commit(withSettings(latest(), { deckBalance: balance.checked ? undefined : false }));
+      host.refresh();
+    };
+    const leaning = el('label', { className: 'inline', title: 'Sur une plateforme à vérins. Coché : le corps se penche pour compenser, et R-01 trébuche si la pente ou la secousse est trop forte (l’humanoïde d’abord, puis le tank debout ; le tank compact tient). Décoché : il tient toujours, sans réagir.' },
+      balance, ' Réagit aux plateformes qui penchent');
     // MAINS-7: hands that hold something are not free for the controls.
     const busy = el('input', { type: 'checkbox', checked: room.settings?.hands?.busy === true });
     busy.dataset.robotHandsBusy = '';
@@ -321,7 +330,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       trainee, ' Robot stagiaire (sans pince)');
     return group('modes', 'Modes du robot',
       'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',
-      grid, folding, taken, apprentice);
+      grid, folding, leaning, taken, apprentice);
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start' | 'lock' | 'unlock') {
