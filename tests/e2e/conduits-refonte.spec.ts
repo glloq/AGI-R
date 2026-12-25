@@ -35,7 +35,7 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   await expect(side.locator('[data-duct-extend-hint]')).toBeVisible();
   const [[nx, ny]] = await screen(view, [[-1.5, 0, -3.4]]) as [[number, number]];
   await page.mouse.click(nx, ny);
-  await expect(side.locator('[data-duct-draw-level]')).toContainText('Prolonge « conduit-2 »');
+  await expect(side.locator('[data-duct-draw-level]')).toContainText('Prolonge le conduit 2');
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-points', '2.5 -3.4,-1.5 -3.4');
   // Still on its arrival: one more click goes on, around a corner.
@@ -78,10 +78,10 @@ test('Conduits : un tracé fini d’un clic sur un autre conduit s’y raccorde 
   await page.mouse.click(onDuct![0], onDuct![1]);
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-points', '-2 -1,0 -1');
-  await expect(side.locator('[data-duct-message]')).toContainText('Raccordé à « conduit-1 »');
+  await expect(side.locator('[data-duct-message]')).toContainText('Raccordé au conduit 1');
   // Its arrival says so, in place of the kinds of end.
   await side.locator('[data-duct-pick-end="1"]').click();
-  await expect(side.locator('[data-duct-joined]')).toContainText('conduit-1');
+  await expect(side.locator('[data-duct-joined]')).toContainText('conduit 1');
 });
 
 test('Conduits : un côté mis en pente en degrés, tout le conduit monté puis redescendu (CONDUITS-5)', async ({ page }) => {

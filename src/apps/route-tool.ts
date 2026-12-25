@@ -27,6 +27,8 @@ type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
 export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo'>> {
+  /** Says a refusal over the view too, where the author is clicking (docs/190). */
+  refused?(text: string): void;
   /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
   show3d?(): void;
   surfaces(): readonly Entity[];
@@ -359,8 +361,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     };
     platformTabs.append(tab);
   }
+  const refused = (text: string) => host.refused?.(text);
   // « Tapis tracé par points » (lot CONVOYEURS-1, docs/132), over the belts laid ready.
   const conveyorTool = mountConveyorTool({
+    refused,
     room: host.room,
     commit: room => host.commit(room),
     ray: host.ray,
@@ -397,6 +401,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   // « Conduits » (lot CD-1, docs/81): the ducts of the floor plan, their points in the view.
   let ductsOpen = false;
   const ductTool = mountDuctTool(stage, {
+    refused,
     room: host.room,
     commitPlan: room => (host.commitPlan ?? host.commit)(room),
     ray: host.ray,
@@ -413,6 +418,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   // « Portes et trappes » (lot AC-3, docs/93): an opening laid by a click on a wall of the view.
   let doorsOpen = false;
   const doorTool = mountDoorTool(stage, {
+    refused,
     room: host.room,
     commitPlan: room => (host.commitPlan ?? host.commit)(room),
     ray: host.ray,
@@ -430,6 +436,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let roomsOpen = false;
   let trapsOpen = false;
   const roomTool = mountRoomTool(stage, {
+    refused,
     room: host.room,
     commitPlan: room => (host.commitPlan ?? host.commit)(room),
     ray: host.ray,
@@ -454,6 +461,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   }).observe(roomTool.element);
   // « Pièges de téléportation » (lot TELEPORT-1).
   const teleportTool = mountTeleportTool(stage, {
+    refused,
     room: host.room,
     commit: room => host.commit(room),
     ray: host.ray,
@@ -975,6 +983,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
           messageKind = problem ? 'error' : 'info';
           if (!problem) first = target;
         }
+        if (message && messageKind === 'error') refused(message);
         render();
         guides();
         return true;

@@ -1714,7 +1714,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
-    // Way and speed of a drawn line belong to the line (« Convoyeur tracé »): set on one piece, they
+    // Way and speed of a drawn line belong to the line (« Tapis tracé »): set on one piece, they
     // would be lost at the next change of the line.
     const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {

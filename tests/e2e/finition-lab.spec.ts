@@ -107,3 +107,59 @@ test('Échap lâche l’objet posé d’une vignette ; un modèle publié depuis
   await expect(left.locator('[data-catalog-family="models"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(left.locator('[data-catalog-item^="model:"]').first()).toBeVisible();
 });
+
+test('Tapis et conduits : un tracé toujours posable, refus dit dans la vue, dernier point retiré (FINITION-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  const click = async (point: string) => {
+    const [x, y] = await shown(view, point);
+    await page.mouse.click(x!, y!);
+  };
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'platform');
+  await left.locator('[data-platform-tab="belt"]').click();
+  await left.locator('[data-conveyor-draw]').click();
+  await click('-1.5,0.4,0.5');
+  await click('0.5,0.4,0.5');
+  await click('0.6,0.4,0.5');
+  const notice = page.locator('[data-edit-notice]');
+  await expect(notice).toHaveAttribute('data-kind', 'refused');
+  await expect(notice).toBeVisible();
+  await click('0.5,0.4,2');
+  await page.keyboard.press('Enter');
+  await expect(left.locator('[data-conveyor-chosen]')).toContainText('Tapis 1');
+  // Its settings are the inspector's alone.
+  await expect(left.locator('[data-conveyor-settings]')).toHaveCount(0);
+  await expect(page.locator('[data-panel="right"] [data-conveyor-line-speed]')).toBeVisible();
+  await expect(page.locator('[data-model-choice-label]')).toBeHidden();
+  // Its last point taken off: the tool used to stop there.
+  await click('0.5,0.4,2');
+  await page.keyboard.press('Delete');
+  await expect(view).toHaveAttribute('data-conveyor-points', /^[^;]+;[^;]+$/);
+  await expect(left.locator('[data-conveyor-chosen]')).toContainText('Glissez une boule');
+
+  await openTool(left, 'ducts');
+  await click('-2,0,4');
+  await click('0.4,0,4');
+  await click('0.5,0,4.1');
+  await expect(left.locator('[data-duct-message]')).toContainText('Trop près du dernier point');
+  await expect(view).toHaveAttribute('data-duct-draft', '2');
+  await left.locator('[data-duct-undo-point]').click();
+  await expect(view).toHaveAttribute('data-duct-draft', '1');
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('Exporter répond dans sa fenêtre (FINITION-3)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true });
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await expect(dialog.locator('[data-export-done]')).toBeHidden();
+  const pending = page.waitForEvent('download');
+  await dialog.locator(hooks.exportJeu).click();
+  await expect(dialog.locator('[data-export-done]')).toContainText((await pending).suggestedFilename());
+});

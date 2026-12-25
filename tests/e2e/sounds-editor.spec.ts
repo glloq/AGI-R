@@ -153,7 +153,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // ACT : les 5 actionneurs du mur ouest ; SONS-CACHES : les trois volées de la cage, qui frottent en jeu ;
   // COMPLEXE-5 : un haut-parleur de ZIA ; TABLES-1 : trois tables d’énigme : 16 sources (ce qui est validé est parti, docs/178).
   await expect(hall.locator('summary small')).toHaveText('16');
-  expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
+  expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Haut-parleur de ZIA (accueil)',
     'Levier mural à deux mains (MAINS-7)', 'Manivelle murale, trois tours (MAINS-7)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)',
     'Théâtre d’ombres', 'Table à relais', 'Table neuronale']);
@@ -218,8 +218,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  // Les commandes, portes, trappes et terminaux ; ce qui est validé n’y est plus (docs/178) ; les onze tables d’énigme (docs/194).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*28$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
+  // Les commandes, portes, trappes et terminaux ; ce qui est validé n’y est plus (docs/178) ; les onze tables d’énigme (docs/194) ; les trois boutons de la plateforme à vérins (docs/195).
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*31$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.

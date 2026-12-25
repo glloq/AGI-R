@@ -37,7 +37,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.1');
-  await expect(side.getByRole('heading', { name: 'Conduit « conduit-2 »' })).toBeVisible();
+  await expect(side.getByRole('heading', { name: 'Conduit 2' })).toBeVisible();
 });
 
 test('Conduits : glisser au sol pose un conduit droit, jusque dans le vide (CD-7)', async ({ page }) => {
