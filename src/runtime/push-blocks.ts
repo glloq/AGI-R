@@ -2,7 +2,7 @@ import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
 import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
-import { boxesMeet, extentX, extentZ } from './boxes2d';
+import { boxesMeet, extentX, extentZ, type BoxContact } from './boxes2d';
 
 type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
@@ -35,6 +35,13 @@ const LIFTED = -100;
 export const CONTACT_FRICTION = 0.5;
 /** Steps of the search for the contact of a turned block (each halves the gap left: 1.5 cm → 0.1 mm). */
 const SEARCH = 8;
+/** A block up to this mass (kg) is shoved along by another one (PORTER-3): a cone, a chair, a carton; never a crate. */
+export const SMALL_MASS = 15;
+/** Most small blocks shoved along at once, and through how many of them. */
+const MOST_AHEAD = 6;
+const DEEPEST = 4;
+/** Hair left between two blocks that push each other (m). */
+const GAP = 1e-5;
 
 /** A block with `physics` (v60, ADR 0132): its dynamics, its underside, and what it last rested on. */
 interface Dynamic {
@@ -317,21 +324,79 @@ export class PushBlocks {
    * How a push of `capacity` (kg, the robot mode's) moves `block`: 0, it does not move; else the
    * share of the push speed it goes at. Starting it takes mass × adherence (+ its threshold),
    * keeping it going mass × friction (`moving`: it slid ahead of the robot at the last tick). A
-   * block without `physics` always moves at the full push speed, as before v60.
+   * block without `physics` always moves at the full push speed, as before v60. `extra`: what the
+   * small blocks it shoves along add to the load (kg).
    */
-  effort(block: Entity, capacity: number, moving: boolean, locate: Locate) {
+  effort(block: Entity, capacity: number, moving: boolean, locate: Locate, extra = 0) {
     const dynamic = this.dynamics.get(block);
-    if (!dynamic) return 1;
+    if (!dynamic) return extra === 0 ? 1 : extra > capacity ? 0 : Math.max(0.25, Math.min(1, 1.25 - extra / capacity));
     const { physics } = dynamic;
     this.supportUnder(block, locate(block), locate, 0, dynamic);
     const surface = this.contactOf(dynamic, this.under);
     let share = (1 - physics.resistance) * (1 - surface.drag);
     if (physics.mass !== undefined) {
-      const load = physics.mass * surface.friction / capacity;
-      if (load > 1 || (!moving && physics.mass * surface.grip + physics.threshold > capacity)) return 0;
+      const load = (physics.mass * surface.friction + extra) / capacity;
+      if (load > 1 || (!moving && physics.mass * surface.grip + physics.threshold + extra > capacity)) return 0;
       share *= Math.max(0.25, Math.min(1, 1.25 - load));
     }
     return share;
+  }
+
+  /** Whether another block may shove this one along (PORTER-3): light, by a mass its author gave it. */
+  small(block: Entity) {
+    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS;
+  }
+
+  /** The small blocks in the way of `blocks` moved by (dx, dz), and those in their way in turn. */
+  ahead(blocks: readonly Entity[], dx: number, dz: number, locate: Locate): Entity[] {
+    const found = [...blocks];
+    for (let i = 0; i < found.length && found.length < blocks.length + MOST_AHEAD; i++) {
+      for (const other of this.blocks) if (!found.includes(other) && this.small(other) && this.against(found[i]!, other, dx, dz, locate)) found.push(other);
+    }
+    return found.slice(blocks.length);
+  }
+
+  /** What the small blocks add to a push (kg). */
+  loadOf(blocks: readonly Entity[], locate: Locate) {
+    let load = 0;
+    for (const block of blocks) load += this.need(block, locate)?.keep ?? 0;
+    return load;
+  }
+
+  /** Whether `block`, moved by (dx, dz), would be in `other`; `out`: where they meet. */
+  private against(block: Entity, other: Entity, dx: number, dz: number, locate: Locate, out?: BoxContact) {
+    const at = locate(block), to = locate(other);
+    // Seen as `slide` does: a low lip is climbed, what stands on the block is not in its way.
+    if (Math.abs(to[1] - at[1] - BLOCK_STEP / 2) >= (block.size[1] - BLOCK_STEP + other.size[1]) / 2 - EPSILON) return false;
+    return boxesMeet(at[0] + dx, at[2] + dz, block.size[0] / 2, block.size[2] / 2, this.angle(block),
+      to[0], to[2], other.size[0] / 2, other.size[2] / 2, this.angle(other), out, EPSILON);
+  }
+
+  /**
+   * Before `block` moves by (dx, dz): the small blocks in its way go ahead of it, each as its own
+   * contact pushes it (it turns when met off its centre). What cannot go stays: `slide` then stops
+   * the block against it. Inside a batch (`begin`): `revert` puts them all back.
+   */
+  shove(block: Entity, dx: number, dz: number, locate: Locate, deep = 0) {
+    const touch: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
+    for (const other of this.blocks) {
+      if (other === block || !this.small(other)) continue;
+      if (!this.against(block, other, dx, dz, locate, touch)) continue;
+      const at = locate(other), out = touch.depth + GAP;
+      const tx = -touch.nz, tz = touch.nx;
+      const along = Math.min(touch.t1, Math.max(touch.t0, at[0] * tx + at[2] * tz));
+      const normal = touch.px * touch.nx + touch.pz * touch.nz;
+      const { vx, vz, w } = this.twist(other, locate, touch.nx * normal + tx * along, touch.nz * normal + tz * along, touch.nx * out, touch.nz * out, touch.nx, touch.nz);
+      if (deep < DEEPEST) this.shove(other, vx, vz, locate, deep + 1);
+      this.slide(other, 0, vx, locate, true);
+      this.slide(other, 2, vz, locate, true);
+      this.turn(other, -w, locate);
+      // Not quite out (it turned, or was held back): straight out of the way.
+      if (this.against(block, other, dx, dz, locate, touch)) {
+        this.slide(other, 0, touch.nx * (touch.depth + GAP), locate, true);
+        this.slide(other, 2, touch.nz * (touch.depth + GAP), locate, true);
+      }
+    }
   }
 
   /** What a push must overcome (Lab diagnostic, never called by the tick): kg to start it, kg to keep it going. */

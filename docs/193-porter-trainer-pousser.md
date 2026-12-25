@@ -60,3 +60,15 @@ Restent en place, et le volet les nomme (`leftBehind`) :
 
 Aucun nouveau champ ni changement de version : `mechanism: push-block`, `grippable`, `hold`, `physics.mass`. Une règle s'assouplit :
 `angle` est permis sur un `push-block`.
+
+## 6. Pousser plusieurs petits objets, et ne plus rester pris (PORTER-3)
+
+**Plusieurs à la fois.** Un bloc d'au plus 15 kg (`SMALL_MASS`, `push-blocks.ts`) dont l'auteur a donné la masse est « petit » : cône,
+chaise, carton. R-01 en pousse plusieurs côte à côte, ou en file (6 de plus au plus). Chacun part comme son contact le pousse (`shove`).
+Leur frottement s'ajoute à la charge : au-delà de ce que le mode pousse, rien ne bouge. Deux grosses caisses, ou une caisse sans
+masse, arrêtent R-01 comme avant : les énigmes de caisses ne changent pas.
+
+**Coque prise dans un bloc.** En descendant du bord d'une table basse, le sol cesse de porter R-01 quand sa boîte droite quitte la
+table ; tourné de biais, un coin de sa coque la dépasse encore de quelques centimètres. Il se posait donc dans la table et tout
+déplacement était refusé. `World.partHull` l'en fait sortir par le côté le plus proche (1,5 m/s) ; sans place de ce côté, c'est le
+bloc qui s'écarte ; sans aucune place, le bloc ne le retient pas. Vaut aussi pour une partie sauvegardée dans cet état.
