@@ -405,11 +405,13 @@ export class ContactShadows {
    * is low. Cheaper than refreshing a shadow map whenever the robot moves.
    * `scale`: R-01's size in the level.
    */
-  follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }, scale = 1) {
+  /** `lean`: on a leaning deck (docs/195), the shadow lies along it. */
+  follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }, scale = 1, lean?: T.Quaternion) {
     this.robot.scale.set(scale, 1, scale);
     this.robot.position.set(position[0]!, position[1]! + LIFT, position[2]!);
-    this.robot.rotation.y = heading;
-    const shadow = light ? robotCastShadow(light, scale) : undefined;
+    this.robot.rotation.set(0, heading, 0);
+    if (lean) this.robot.quaternion.multiply(lean);
+    const shadow = light && !lean ? robotCastShadow(light, scale) : undefined;
     this.cast.visible = shadow !== undefined;
     if (!shadow) return;
     this.cast.position.set(position[0]! + shadow.offset[0], position[1]! + LIFT * 1.5, position[2]! + shadow.offset[1]);

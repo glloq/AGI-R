@@ -913,18 +913,15 @@ export class View {
     if (!normal && body.w === 1) return;
     this.deckUp.set(...(normal ?? [0, 1, 0])).applyQuaternion(this.turnBack.copy(this.heading).invert());
     this.deckTurn.setFromUnitVectors(this.up, this.deckUp);
-    // The deck carries its tracks at once; leaving it, a tenth of a second.
-    if (normal && this.onDeck) body.copy(this.deckTurn);
-    else body.slerp(this.deckTurn, 0.35);
-    if (body.angleTo(this.deckTurn) < 0.02) {
-      this.onDeck = normal !== undefined;
-      if (!normal) body.identity();
-    }
+    // Four pictures to take the deck's lean, then it carries its tracks exactly; leaving it, a tenth of a second.
+    this.onDeck = normal ? Math.min(1, this.onDeck + 0.25) : 0;
+    body.slerp(this.deckTurn, this.onDeck || 0.35);
+    if (!normal && body.angleTo(this.deckTurn) < 0.02) body.identity();
     // Nose up and right side up, as the suspension counts them.
     this.rig.balance?.(Math.atan2(this.deckUp.z, this.deckUp.y), Math.atan2(-this.deckUp.x, this.deckUp.y));
     this.changes++;
   }
-  private onDeck = false;
+  private onDeck = 0;
   private readonly turnBack = new T.Quaternion();
 
   private placeLamp(aim: readonly number[], head: number, ahead = 0) {
@@ -1521,7 +1518,7 @@ export class View {
     const { scale: size } = world.size;
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player), size);
+      : this.roomLights.towardsNearestLit(world.player), size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
