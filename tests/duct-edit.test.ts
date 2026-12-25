@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampLevel, joinPoints, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedGroup, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
+import { clampLevel, joinPoints, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedGroup, movedPoints, snapTo, nextDuctPoints, squareCorner } from '../src/content/duct-edit';
 import { DUCT, junctionAt } from '../src/content/floor-plan-ducts';
 import { extendDuct, interpretDuct, moveDuctPoint } from '../src/content/floor-plan-ops';
 import { floorPlanSchema } from '../src/content/room';
@@ -131,5 +131,20 @@ describe('points déplacés ensemble (CONDUITS-6)', () => {
   it('le long de Z : un point pris tire ses voisins pour garder les angles droits', () => {
     const { points: moved } = movedGroup(points, levels, [2], 'z', 1);
     expect(moved).toEqual([[0, 0], [2, 0], [2, 3], [4, 3]]);
+  });
+});
+
+describe('nextDuctPoints : un tracé toujours posable (FINITION-3, docs/190)', () => {
+  it('un clic presque dans l’axe reste droit, sans coin trop court', () => {
+    expect(nextDuctPoints([[0, 0]], [3, 0.2], 0.6)).toEqual({ added: [[3, 0]] });
+    expect(nextDuctPoints([[0, 0]], [3, 1], 0.6)).toEqual({ added: [[3, 0], [3, 1]] });
+  });
+  it('refuse un point trop près, garde le dernier recliqué pour finir', () => {
+    expect(nextDuctPoints([[0, 0]], [0.3, 0.2], 0.6)).toEqual({ reason: 'Trop près du dernier point : 60 cm au moins par côté.' });
+    expect(nextDuctPoints([[0, 0], [2, 0]], [2, 0], 0.6)).toEqual({ added: [] });
+  });
+  it('ne revient jamais sur lui-même : le coin de l’autre côté, ou un refus', () => {
+    expect(nextDuctPoints([[0, 0], [3, 0]], [0, 2], 0.6)).toEqual({ added: [[3, 2], [0, 2]] });
+    expect(nextDuctPoints([[0, 0], [3, 0]], [1, 0], 0.6)).toHaveProperty('reason');
   });
 });

@@ -56,7 +56,9 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
   const migrates = el('input', { type: 'text', size: 30, placeholder: 'complexe-r01-v1, …', title: 'Identifiants des versions précédentes de ce jeu dont les sauvegardes sont reprises (séparés par des virgules)' });
   migrates.dataset.campaignMigrates = '';
   const levels = el('div', { className: 'campaign-levels' });
-  const goal = el('div', { className: 'campaign-goal' });
+  // Folded until a game has one: what every game needs, its levels and the export, stays in view.
+  const goalFields = el('div', { className: 'level-columns' });
+  const goal = el('details', { className: 'campaign-goal' }, el('summary', {}, 'Fin du jeu…'), goalFields);
   const files = el('input', { type: 'file', accept: '.agir,.json,application/json', multiple: true, hidden: true });
   files.dataset.campaignFiles = '';
   const archive = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true });
@@ -83,19 +85,35 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     return node;
   };
 
+  /** The level open in the Lab taken in this game from here: brought up to date each time the window opens. */
+  let current: string | undefined;
+  async function addCurrent() {
+    const level = await context.currentLevel();
+    if (!level) throw new Error('Aucun niveau ouvert.');
+    current = level.room.id;
+    update(addLevel(draft, level), `« ${level.room.title} », ouvert dans le Lab, est dans le jeu.`);
+  }
+  /** A game begins with the level open, and never exports an older state of it (docs/190). */
+  async function takeCurrent() {
+    const before = draft;
+    if (before.levels.length && !before.levels.some(level => level.room.id === current)) return;
+    const level = await context.currentLevel();
+    // Something else opened or chosen meanwhile: the author's choice stays.
+    if (!level || draft !== before || (before.levels.length && level.room.id !== current)) return;
+    current = level.room.id;
+    update(addLevel(before, level), `« ${level.room.title} », ouvert dans le Lab, est dans le jeu.`);
+  }
+
   dialog.append(
     el('h2', {}, 'Assembler le jeu'),
     el('p', { className: 'hint' }, 'Les niveaux du jeu, le niveau de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip complet, à mettre dans n’importe quel dossier de votre site.'),
     el('div', { className: 'level-columns' },
       el('label', {}, 'Titre du jeu ', title),
-      el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText),
-      el('label', {}, 'Reprend les sauvegardes de ', migrates)),
+      el('details', {}, el('summary', {}, 'Sauvegardes des joueurs'),
+        el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText),
+        el('label', {}, 'Reprend les sauvegardes de ', migrates))),
     el('p', { className: 'actions' },
-      action('Ajouter le niveau en cours', 'campaignAddCurrent', async () => {
-        const level = await context.currentLevel();
-        if (!level) throw new Error('Aucun niveau ouvert.');
-        update(addLevel(draft, level), `« ${level.room.title} » ajoutée.`);
-      }),
+      action('Ajouter le niveau en cours', 'campaignAddCurrent', addCurrent),
       action('Ajouter des fichiers de niveau…', 'campaignAddFiles', () => files.click(), 'Niveaux exportés (.agir ou .json), lus et vérifiés comme « Charger »'),
       action('Ouvrir un jeu (.zip)…', 'campaignOpenZip', () => archive.click(), 'Un jeu exporté ici, pour le modifier'),
       action('Ouvrir le jeu publié', 'campaignOpenPublished', openPublished, 'Le jeu servi par ce site (dossier game/)')),
@@ -273,7 +291,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
           el('td', {},
             action('↑', 'campaignUp', () => update(moveLevel(draft, room.id, -1), ''), 'Monter'),
             action('↓', 'campaignDown', () => update(moveLevel(draft, room.id, 1), ''), 'Descendre'),
-            action('Retirer', 'campaignRemove', () => update(removeLevel(draft, room.id), `« ${room.title} » retirée.`))),
+            action('Retirer', 'campaignRemove', () => update(removeLevel(draft, room.id), `« ${room.title} » retiré.`))),
         );
         row.dataset.campaignLevel = room.id;
         row.querySelector<HTMLButtonElement>('[data-campaign-up]')!.disabled = index === 0;
@@ -297,8 +315,8 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     goalRoom.onchange = () => setGoal(goalRoom.value, draft.goal?.entity ?? '', draft.goal?.message ?? '');
     goalEntity.onchange = () => setGoal(goalRoom.value, goalEntity.value, message.value);
     message.onchange = () => setGoal(goalRoom.value, goalEntity.value, message.value);
-    goal.replaceChildren(el('h3', {}, 'Fin du jeu'), el('div', { className: 'level-columns' },
-      el('label', {}, 'Niveau ', goalRoom), el('label', {}, 'Objet actif ', goalEntity), el('label', {}, 'Message ', message)));
+    if (draft.goal) goal.open = true;
+    goalFields.replaceChildren(el('label', {}, 'Niveau ', goalRoom), el('label', {}, 'Objet actif ', goalEntity), el('label', {}, 'Message ', message));
 
     const problem = verify();
     check.textContent = problem ? `À corriger : ${problem}` : `✓ Jeu prêt : ${draft.levels.length} niveau(x), ${draftManifest(draft).routes.length} liaison(s), départ « ${draft.entry} ».`;
@@ -312,6 +330,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     open() {
       render();
       dialog.showModal();
+      void takeCurrent().catch(error => { status.textContent = describeError(error); });
     },
   };
 }

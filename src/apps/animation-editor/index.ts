@@ -1496,6 +1496,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shell.dataset.animate = editing ? 'edit' : 'test';
       testOpen = false;
       applyLayout();
+      editor.refreshAids();
     }
     viewBar.hidden = !editing;
     if (current !== shownRoom || session !== attached || editing !== wasEditing) {
@@ -1806,6 +1807,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     inspectorRoot.hidden = true;
     viewBar.hidden = true;
     delete shell.dataset.animate;
+    editor.refreshAids();
     shell.removeAttribute('data-anim-posing');
     shell.removeAttribute('data-anim-wide');
     for (const name of ['--anim-dock', '--anim-view', '--anim-all']) shell.style.removeProperty(name);

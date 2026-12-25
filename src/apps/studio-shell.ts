@@ -79,8 +79,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         ${files.assets}
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-export aria-label="Exporter la scène">
-        <h2>Exporter la scène</h2>
+      <dialog class="studio-modal" data-export aria-label="Exporter">
+        <h2>Exporter</h2>
         <p class="hint">Le niveau tel qu’il est maintenant, en un seul fichier avec les images et modèles qu’il utilise.</p>
         <div class="resource-export" data-resource-export></div>
         <div class="export-reach" data-export-review></div>
@@ -90,6 +90,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <li><button type="button" data-room-game-export title="Le niveau sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button> <span>Plus léger, sans ce qui ne sert qu’à l’édition.</span></li>
           <li><button type="button" data-open-campaign title="Les niveaux du jeu, le niveau de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button> <span>Un ou plusieurs niveaux, prêts à publier sur un site (.zip).</span></li>
         </ul>
+        <p class="export-done" data-export-done role="status" hidden></p>
         <p class="hint">Pour jouer un fichier exporté : « Charger », « Fichier ou plan 2D… », puis « Tester ».</p>
         <details data-export-blender><summary>Échanges avec Blender…</summary>
         ${files.export}
