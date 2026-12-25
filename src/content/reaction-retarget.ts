@@ -43,13 +43,13 @@ function swapped<T>(value: T, swap: ReadonlyMap<string, string>): T {
  */
 export function retargetReaction(room: ReactionRoom, reaction: Reaction, swap: ReadonlyMap<string, string>):
   { readonly reaction: Reaction; readonly text: string } | { readonly refusal: string } {
-  if ((room.reactions ?? []).length >= REACTION_LIMITS.reactions) return { refusal: `une salle compte au plus ${REACTION_LIMITS.reactions} réactions` };
+  if ((room.reactions ?? []).length >= REACTION_LIMITS.reactions) return { refusal: `un niveau compte au plus ${REACTION_LIMITS.reactions} réactions` };
   const byId = new Map(room.entities.map(entity => [entity.id, entity]));
   const changes = [...swap].filter(([from, to]) => from !== to);
   if (!changes.length) return { refusal: 'choisissez au moins un autre objet' };
   for (const [from, to] of changes) {
     const a = byId.get(from), b = byId.get(to);
-    if (!a || !b) return { refusal: 'un objet choisi n’est plus dans la salle' };
+    if (!a || !b) return { refusal: 'un objet choisi n’est plus dans le niveau' };
     if (kindOf(a) !== kindOf(b)) return { refusal: `« ${b.label} » n’est pas du même genre que « ${a.label} »` };
   }
   let label = reaction.label;

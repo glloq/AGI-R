@@ -1,4 +1,4 @@
-import { checkFloorPlan, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
+import { checkFloorPlan, moveRoom, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
 import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
@@ -279,6 +279,16 @@ export function resizeRoom(plan: FloorPlan, roomId: string, size: { width?: numb
   }
   const before = new Set(checkFloorPlan(plan));
   const added = checkFloorPlan(next).find(problem => !before.has(problem));
+  return added ? { reason: added } : { plan: next };
+}
+
+/** A room put at `x`, `z` (its north-west corner) with its doors, pillars and lamps; refused as `resizeRoom` is. */
+export function placeRoom(plan: FloorPlan, roomId: string, at: { x?: number; z?: number }): { plan: FloorPlan } | { reason: string } {
+  const room = plan.rooms.find(item => item.id === roomId);
+  if (!room) return { reason: 'Cette pièce n’existe plus.' };
+  const next = moveRoom(plan, roomId, at.x ?? room.x, at.z ?? room.z);
+  const before = new Set(checkFloorPlan({ ...plan, stairs: [] }));
+  const added = checkFloorPlan({ ...next, stairs: [] }).find(problem => !before.has(problem));
   return added ? { reason: added } : { plan: next };
 }
 

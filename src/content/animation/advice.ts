@@ -227,7 +227,7 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
         const what = track.property === 'transform.rotation' ? 'tourne' : 'change de taille';
         advice.push({
           kind: 'solid-turn', clip: clip.id, track: track.id,
-          text: `${quoted(solids)} ${one ? `est solide et ${what}` : `sont solides et ${what === 'tourne' ? 'tournent' : 'changent de taille'}`} à l’image seulement dans ${name} : ${one ? 'son obstacle reste' : 'leurs obstacles restent'} où la salle ${one ? 'le' : 'les'} pose, le robot ${one ? 'le' : 'les'} heurtera au même endroit.`,
+          text: `${quoted(solids)} ${one ? `est solide et ${what}` : `sont solides et ${what === 'tourne' ? 'tournent' : 'changent de taille'}`} à l’image seulement dans ${name} : ${one ? 'son obstacle reste' : 'leurs obstacles restent'} où le niveau ${one ? 'le' : 'les'} pose, le robot ${one ? 'le' : 'les'} heurtera au même endroit.`,
           fix: `Sans gêne si ${one ? 'l’objet' : 'chaque objet'} ${what === 'tourne' ? 'tourne sur lui-même' : 'reste hors du passage'}. Pour ouvrir un passage, animez ${one ? 'son' : 'leur'} « ${properties['motion.offset'].label} » (simulé : l’obstacle suit), ou posez une porte du catalogue.`,
         });
       } else if (track.type === 'keys' && hides(track)) {

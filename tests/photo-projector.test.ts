@@ -197,7 +197,7 @@ it('schéma : au plus deux projecteurs à disquette par salle, rapport de projec
   expect(withProjectors(2).success).toBe(true);
   const three = withProjectors(3);
   expect(three.success).toBe(false);
-  expect(JSON.stringify(three.error?.issues)).toContain('Au plus 2 projecteurs à disquette par salle');
+  expect(JSON.stringify(three.error?.issues)).toContain('Au plus 2 projecteurs à disquette par niveau');
   expect(withProjectors(1, { throwRatio: 0.2 }).success).toBe(false);
   expect(withProjectors(1, { accepts: [] }).success).toBe(false);
 });
@@ -256,7 +256,7 @@ it('vérification d’auteur : projecteur sans disquette photo dans la salle, ou
   const base = createClosedRoom('checks', 'Vérifications', { width: 4, depth: 4, height: 2.4 });
   const room = (entities: Entity[]) => roomSchema.parse({ ...base, entities: [...base.entities, ...entities] });
   const texts = (entities: Entity[]) => levelIssues(room(entities)).map(issue => issue.text).filter(text => text.includes('slide'));
-  expect(texts([projector('slide', [0, EYE, 0])])).toEqual(['« slide » attend une disquette photo : la salle n’en contient aucune (elle peut venir d’une autre salle de la campagne).']);
+  expect(texts([projector('slide', [0, EYE, 0])])).toEqual(['« slide » attend une disquette photo : le niveau n’en contient aucune (elle peut venir d’un autre niveau de la campagne).']);
   expect(texts([projector('slide', [0, EYE, 0], 0, { controlled: true }), floppy('plan', [1, 0.01, 1])])).toEqual(['« slide » ne s’allume que par son entrée, et rien n’y est relié : il ne projettera jamais.']);
   expect(texts([projector('slide', [0, EYE, 0]), floppy('plan', [1, 0.01, 1])])).toEqual([]);
 });

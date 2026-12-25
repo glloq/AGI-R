@@ -234,7 +234,7 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
   let signals = 0;
   (routes ?? []).forEach((raw, index) => {
     if (index >= ROUTE_LIMITS.routes) {
-      issues.push({ index, path: ['routes', index], message: `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` });
+      issues.push({ index, path: ['routes', index], message: `Un niveau a au plus ${ROUTE_LIMITS.routes} tracés.` });
       return;
     }
     const parsed = routeSchema.safeParse(raw);
@@ -258,7 +258,7 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
       if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
     });
     if ((route.profile === 'cable' || route.profile === 'glow') && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
-      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles ou balisages de signal.` });
+      issues.push({ index, path: ['routes', index, 'signal'], message: `Un niveau a au plus ${ROUTE_LIMITS.signals} câbles ou balisages de signal.` });
     }
     if (isTube(route)) {
       const held = new Set<number>();

@@ -1,4 +1,4 @@
-# 190 — Finition des onglets du Lab (FINITION-1 et 2)
+# 190 — Finition des onglets du Lab (FINITION-1 à 4)
 
 Demande de greg (2026-12-25) : chaque onglet du Lab est-il fini, simple, et montre-t-il l'important au bon moment ? Questions 2860-2879.
 
@@ -40,9 +40,16 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - Animer : pas d'étiquette de saut sur l'objet qu'on anime ; le message du bas se lit en entier.
 - Exporter : la réponse est dans la fenêtre (`[data-export-done]`). « Assembler le jeu » commence avec le niveau ouvert et le remet à jour à chaque ouverture ; « Sauvegardes » et « Fin du jeu » repliées.
 
+## FINITION-4
+
+- Règle tenue par tous les outils de Construire : ce qui est choisi se règle dans l'inspecteur, l'outil à gauche garde ce qui crée (gestes, prochain style, liste).
+  - Conduits : `inspect` de `DuctHost` (`[data-duct-inspector]`), comme l'outil Pièces.
+  - Tracés (câble, tuyau, barrière, marquage, lumière) : le même panneau `[data-route-panel]` passe à droite pour le tracé choisi et revient à gauche pour le prochain (`placePanel`). « Ranger l'outil » reste à gauche.
+  - Un seul choix à la fois entre pièce, conduit, tracé et objet. `editor.releaseTool()` rend l'inspecteur quand l'arborescence demande autre chose (lumière du niveau, plan).
+- « Toute la pièce » : taille et position en chiffres (`resizeRoom`, `placeRoom`) et lumière repliée (`roomAmbiencePicker`), avec un lien vers les lampes de la pièce.
+- « salle » : retiré des vérifications, refus et aides de `src/content`. Restent les noms propres et les textes du jeu du joueur.
+- Sons : les 484 sons de la bibliothèque joués un par un, aucun muet. « Ajouter » et « Diagnostic » s'ouvrent par-dessus le plan (leur style manquait : la barre se déformait). « Préécoute » et « Arrêter » s'éteignent avec le son. Un point sonore montre d'abord son bruit de fond. Un son très court dit 0,03 s et non 0,0 s.
+
 ## Reste
 
-- « salle » dans les messages de `src/content` (vérifications, refus de câblage).
-- L'onglet « Toute la pièce » (face choisie) n'a ni taille, ni position, ni lumière.
-- Conduits et tracés choisis se règlent encore à gauche.
-- Pas encore essayé en détail : l'écoute des sons.
+- Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.

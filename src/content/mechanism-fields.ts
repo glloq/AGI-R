@@ -80,7 +80,7 @@ export const mechanismFields: MechanismFields = {
   lamp: {},
   articulated: {},
   'photo-clue': { code: { kind: 'text', label: 'Code de l’indice', maxLength: 64, identifier: true, help: 'Un lecteur photo qui attend ce code s’active quand la photo de cet objet y est projetée.' } },
-  'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo de la salle.' } },
+  'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo du niveau.' } },
   item: { carry: custom('Objet à collecter'), disk: custom('Disquette') },
   'ai-console': { power: custom('Terminal de ZIA'), faces: custom('Terminal de ZIA'), idle: custom('Terminal de ZIA'), accepts: custom('Terminal de ZIA'), greeting: custom('Terminal de ZIA') },
   socket: { item: custom('Socle') },
@@ -124,7 +124,7 @@ export const mechanismFields: MechanismFields = {
     cone: { kind: 'toggle', label: 'Le joueur voit son champ de vision', fallback: true, help: 'Cône translucide jusqu’au sol et aux murs, plus pâle au-delà de sa portée. Toujours visible dans le Lab ; décoché, le joueur ne le voit pas.' },
   },
   printer: {
-    sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) de la salle : caché jusqu’à l’impression.' },
+    sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) du niveau : caché jusqu’à l’impression.' },
     seconds: seconds('Durée de l’impression', 0.5, 30),
   },
   speaker: {
@@ -145,7 +145,7 @@ export const mechanismFields: MechanismFields = {
   },
   'game-state': {
     read: { kind: 'choice', label: 'Actif quand', options: [['started', 'Le niveau a commencé'], ['complete', 'Tous les objectifs sont atteints'], ['objective', 'Une étape des objectifs est atteinte']] },
-    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages du niveau › Objectifs) : la liste propose celles de la salle.' },
+    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages du niveau › Objectifs) : la liste propose celles du niveau.' },
   },
   latch: { initial: startsOn('Active au départ') },
   'tick-delay': { initial: startsOn('Active au départ') },
@@ -238,7 +238,7 @@ export const mechanismFields: MechanismFields = {
     match: custom('Écran de superposition'), clue: reveal, reveal, light: reveal,
   },
   animation: {
-    clip: { kind: 'text', label: 'Animation commandée', maxLength: 64, identifier: true, suggest: 'clips', help: 'Identifiant d’une animation de la salle (mode « Animer »).' },
+    clip: { kind: 'text', label: 'Animation commandée', maxLength: 64, identifier: true, suggest: 'clips', help: 'Identifiant d’une animation du niveau (mode « Animer »).' },
     mode: { kind: 'choice', label: 'Commande', fallback: 'trigger', options: [['trigger', 'Par impulsions (start, stop, reset)'], ['follow', 'Suit le signal start (aller tant que vrai, retour sinon)']] },
   },
   'animation-state': {

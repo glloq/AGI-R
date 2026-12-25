@@ -698,7 +698,7 @@ export function importLibrary(animations: Animations | undefined, library: Anima
   const gestures: RobotGesture[] = [];
   for (const gesture of library.gestures) {
     if ((current.gestures?.length ?? 0) + gestures.length >= GESTURE_LIMITS.gestures) {
-      dropped.push(`geste « ${gesture.label} » (la salle a déjà ${GESTURE_LIMITS.gestures} gestes)`);
+      dropped.push(`geste « ${gesture.label} » (le niveau a déjà ${GESTURE_LIMITS.gestures} gestes)`);
       continue;
     }
     const id = gestureIdOf(gesture.id, gestureIds);
@@ -718,7 +718,7 @@ export function importLibrary(animations: Animations | undefined, library: Anima
         const present = track.targets.filter(target => known.has(target));
         if (present.length === track.targets.length) return [track];
         if (present.length) return [{ ...track, targets: present }];
-        if (!substitutes.length) return drop('cible absente de la salle');
+        if (!substitutes.length) return drop('cible absente du niveau');
         retargeted++;
         return [{ ...track, targets: substitutes.slice(0, ANIMATION_LIMITS.targets) }];
       }

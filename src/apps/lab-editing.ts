@@ -199,12 +199,16 @@ export function mountLabEditing(lab: LabEditingHost) {
     showLight: target => {
       // The inspector itself shows the light: the level's settings docked in its place step aside.
       levelDialog?.close();
+      editor.releaseTool();
       settings.showLight(target);
     },
     lightShown: () => settings.lightShown,
     // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
     openTab: tab => void openLevel(tab, undefined, true),
-    openPlan: () => floorPlan.open(),
+    openPlan: () => {
+      editor.releaseTool();
+      floorPlan.open();
+    },
     selectRoute: id => editor.selectRoute(id),
     // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
     openOpening: id => {

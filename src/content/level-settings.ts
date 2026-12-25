@@ -155,7 +155,7 @@ export const capabilityLabels: Readonly<Record<CapabilityId, string>> = {
 /** Short reason shown when an action is refused for want of a capability. */
 export function capabilityRefusal(id: CapabilityId, status: CapabilityStatus): string {
   const label = capabilityLabels[id];
-  if (status === 'off') return `${label} : désactivé dans cette salle`;
+  if (status === 'off') return `${label} : désactivé dans ce niveau`;
   if (status === 'suspended') return `${label} : coupé pour le moment`;
   if (status === 'faulty') return `${label} : en panne`;
   return `${label} : module à installer (disquette)`;

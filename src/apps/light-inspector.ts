@@ -122,7 +122,8 @@ function editRoom(editor: Editor, id: string, patch: (room: PlanRoom) => PlanRoo
 }
 
 /** A room patched, the fields set to undefined taken away (the plan keeps only what differs). */
-function patched(room: PlanRoom, patch: Partial<PlanRoom>): PlanRoom {
+/** The room with these fields; an undefined one is taken away. */
+export function patched(room: PlanRoom, patch: Partial<PlanRoom>): PlanRoom {
   const next = { ...room, ...patch } as Record<string, unknown>;
   for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
   return next as PlanRoom;

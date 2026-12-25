@@ -59,6 +59,14 @@ export const VOICE_LIMITS = {
 } as const satisfies Record<string, readonly [number, number]>;
 export type VoiceKnob = keyof typeof VOICE_LIMITS;
 
+/**
+ * Débit de base plus lent (greg, 2026-12-25 : « réduire la vitesse de lecture des phonèmes » des 5 IA) :
+ * le débit des profils du testeur multiplié par ce facteur. Un débit réglé par l'auteur reste tel quel.
+ */
+export const BASE_RATE_SCALE = 0.6;
+/** Le débit de base d'une voix à partir de celui de son profil (×100, comme le testeur), au pas de 0,05 du curseur « Débit ». */
+export const baseRate = (profileRate: number) => Math.max(VOICE_LIMITS.rate[0], Math.round(profileRate * BASE_RATE_SCALE / 5) * 5 / 100);
+
 /** La voix d'une IA dans un niveau, base comprise. */
 export function voiceOf(voices: Partial<Record<AiCastId, AiVoice>> | undefined, who: AiCastId): AiVoice & { readonly base: VoiceBase } {
   const own = voices?.[who];
