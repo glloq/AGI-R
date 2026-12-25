@@ -7,6 +7,8 @@ type Decal = Extract<Mechanism, { type: 'decal' }>;
 export type MiniGameSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['grid']>;
 /** LOGIQUE-1 (docs/164): the settings of a components table. */
 export type CircuitSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['circuit']>;
+/** TABLES-1: the settings of a puzzle table (its kind, level and draw). */
+export type TableSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['table']>;
 
 /** Reading range of an entity that is only read (a poster, a plaque): sight, not the gripper's reach. */
 export const INSPECT_RANGE = 2.5;
@@ -36,7 +38,9 @@ export type Affordance =
     /** Lot E-7a: a mini-game seen from above instead of the question; solving it gives the answer. */
     readonly grid?: MiniGameSettings & { readonly answer: string };
     /** LOGIQUE-1: a components table instead of the question; its circuit found gives the answer. */
-    readonly circuit?: CircuitSettings & { readonly answer: string } }
+    readonly circuit?: CircuitSettings & { readonly answer: string };
+    /** TABLES-1: a puzzle table instead of the question; its board right gives the answer. */
+    readonly table?: TableSettings & { readonly answer: string } }
   /** v18: a rotary selector, its named positions and the current one (index from 0). */
   | { readonly kind: 'choices'; readonly labels: readonly string[]; readonly index: number }
   /** v18: a keypad, its number of digits and the number it sends now. */
@@ -113,7 +117,7 @@ export function describe(entity: Entity, state: {
     case 'keypad':
       return { kind: 'keypad', digits: mechanism.digits, value: typeof state.output === 'number' ? state.output : 0 };
     case 'terminal':
-      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved, ...(mechanism.grid ? { grid: { ...mechanism.grid, answer: mechanism.answers[0]! } } : {}), ...(mechanism.circuit ? { circuit: { ...mechanism.circuit, answer: mechanism.answers[0]! } } : {}) };
+      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved, ...(mechanism.grid ? { grid: { ...mechanism.grid, answer: mechanism.answers[0]! } } : {}), ...(mechanism.circuit ? { circuit: { ...mechanism.circuit, answer: mechanism.answers[0]! } } : {}), ...(mechanism.table ? { table: { ...mechanism.table, answer: mechanism.answers[0]! } } : {}) };
     case 'ai-console': {
       const inside = state.console?.disk ? state.entity(state.console.disk) : undefined;
       const info = diskInfo(inside);

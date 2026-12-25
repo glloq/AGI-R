@@ -1,6 +1,6 @@
 import type { Entity } from '../content/room';
 import { affordanceKey, opensPanel, reading } from '../runtime/affordance';
-import type { Wiring } from '../content/logic-table';
+import type { LaidBoard } from '../content/tables/kinds';
 import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -22,7 +22,7 @@ export interface FocusOptions {
   /** MJ-3 (greg answer 563): the world waits while a mini-game is played (unless the author keeps it running). */
   hold?(on: boolean): void;
   /** CIRCUIT-3: the player leaves a components table: what is on its board now. */
-  board?(id: string, board: Wiring): void;
+  board?(id: string, board: LaidBoard): void;
 }
 
 function framingPreference(value?: boolean) {
@@ -90,10 +90,10 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     }
     pending = ticket;
     // A mini-game (lots E-7, MJ-1): its own 2D window in the middle of the screen, not a side panel.
-    if (affordance.kind === 'answer' && (affordance.grid ?? affordance.circuit)) {
-      let openMiniGameWindow, circuitGame;
+    if (affordance.kind === 'answer' && (affordance.grid ?? affordance.circuit ?? affordance.table)) {
+      let openMiniGameWindow, circuitGame, tableGame;
       try {
-        ({ openMiniGameWindow, circuitGame } = await import('./mini-game-modal'));
+        ({ openMiniGameWindow, circuitGame, tableGame } = await import('./mini-game-modal'));
       } catch {
         if (pending === ticket) pending = undefined;
         return;
@@ -101,10 +101,10 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       if (pending !== ticket) return;
       pending = undefined;
       const now = world.affordance(entity.id);
-      const grid = now?.kind === 'answer' ? now.grid ?? now.circuit : undefined;
+      const grid = now?.kind === 'answer' ? now.grid ?? now.circuit ?? now.table : undefined;
       if (now?.kind !== 'answer' || !grid) return;
       const window = openMiniGameWindow({
-        session: world, id: entity.id, label: entity.label, title: now.prompt, settings: 'level' in grid ? circuitGame(grid, board => options.board?.(entity.id, board)) : grid, solved: now.solved, host,
+        session: world, id: entity.id, label: entity.label, title: now.prompt, settings: 'kind' in grid ? tableGame(grid, board => options.board?.(entity.id, board)) : 'level' in grid ? circuitGame(grid, board => options.board?.(entity.id, board)) : grid, solved: now.solved, host,
         win: () => options.answer({ type: 'answer', entity: entity.id, text: grid.answer }) === 'accepted',
         closed: () => { if (current?.dialog === window.dialog) close(); },
       });

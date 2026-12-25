@@ -1,5 +1,5 @@
 import { compactModel } from '../content/arcade-variants';
-import type { Wiring } from '../content/logic-table';
+import type { LaidBoard } from '../content/tables/kinds';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { ceilingsOf, shellOf } from './ink-feet';
@@ -1864,7 +1864,7 @@ export class View {
   }
 
   /** CIRCUIT-3 (docs/164): a components table with what the player laid on it: the same object rebuilt, nothing more to draw. */
-  setBoard(id: string, board: Wiring) {
+  setBoard(id: string, board: LaidBoard) {
     const item = this.dynamic.find(({ entity, imported, own }) => entity.id === id && entity.model === 'logic-table' && !imported && !own);
     if (!item) return;
     const old = item.object;
@@ -1879,7 +1879,7 @@ export class View {
     this.scene.add(object);
     if (outlinedEntity(item.entity)) this.outlines.add(object, this.inkKey(item.entity));
     this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
-    this.renderer.domElement.dataset.board = `${id}:${board.chips.join(',')}`;
+    this.renderer.domElement.dataset.board = `${id}:${'chips' in board ? board.chips.join(',') : `${board.laid.length} posées`}`;
     this.changes++;
   }
 

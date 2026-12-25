@@ -23,7 +23,7 @@ export { COMPLEXE_CODE, complexePlan };
  *
  * R-01 starts in its capsule open only at the front (the robot view held, a boot of its eyes),
  * drives out and raises its head. Two doors of the hall open by hand: E on the button beside each.
- * The red room: nothing left to do there (docs/178). The dark room: lamp on (F), the code on the floor.
+ * The red room: eight puzzle tables (docs/194), three more in the hall. The dark room: lamp on (F), the code on the floor.
  * Up the tank's stairwell (switchbacks on belts): the terminal wants the code, the hatch opens.
  *
  * What greg has validated leaves the map (docs/178): it only holds what is still his to judge.
