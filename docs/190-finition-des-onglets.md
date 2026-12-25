@@ -60,6 +60,19 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - Limites : aucun son pendant la marche ; ce qui attend une réaction du jeu (et non un fil) n'est pas déclenché. « Tester » reste le vrai essai.
 - Code : `animation-editor/live-run.ts` (`LiveRun`), `session.edit.live`, `View.setLive`.
 
+## FINITION-6 : un niveau refait en entier, onglet par onglet
+
+Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) monté, relié, joué jusqu'à la sortie et exporté. Corrigé :
+
+- Une commande posée d'un clic se met à la hauteur des mains de R-01 (`handGets`), aussi quand le milieu de la vue vise déjà plus haut. La suivante se met à côté, sur le même mur. Jamais sur un vantail de porte.
+- « À vérifier » voit aussi les commandes fixées à un mur (elles étaient sautées) et propose « Baisser » (`lower`, `withLowered`).
+- Viser à travers la zone d'approche d'une porte touche le mur ou le sol derrière (`surfaceHit` ignore les volumes invisibles).
+- Noms donnés par le plan : « Approche · Ouest / Est », « Ouverture · Ouest / Est », « Lumière 2 · Ouest » (`doorRooms`). Ils suivent une pièce renommée ; un nom écrit par l'auteur reste.
+- Fenêtre « + » : « Nouveau niveau », « Créer ce niveau » en bouton principal.
+- Une sortie ne propose plus « quand il est actionné » (R-01 a déjà quitté le niveau), seulement son verrou si elle en a un. Son texte dit qu'il faut E.
+- Un clic dans le vide de la vue ne choisit plus rien : le panneau du niveau et « À vérifier » reviennent.
+- Au retour de « Tester », les lampes de plafond restent masquées avec les plafonds. L'aide d'Animer ne reste plus en bas des autres onglets. Aucun message du Lab par-dessus celui de ZIA au début d'un essai.
+
 ## Reste
 
 - Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.

@@ -134,6 +134,12 @@ export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly
   return segments.some(item => item.door === door && (!item.before || !item.after));
 }
 
+/** An opening by the rooms it joins (FINITION-6): « Ouest / Est », never its id; one room when it leads nowhere. */
+export function doorRooms(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)): string {
+  const piece = segments.find(item => item.door === door);
+  return [piece?.before?.label, piece?.after?.label].filter(Boolean).join(' / ') || 'hors des pièces';
+}
+
 /**
  * Whether a duct runs through a low passage (PL-10d): on an outside wall the duct is what is
  * behind it, so no robot flap shuts it.
@@ -1091,7 +1097,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const { door, base, sill } = climb;
     if (sill) {
       entities.push({
-        id: `plan-sill-${door.id}`, label: `Seuil · porte ${door.id}`, structure: 'floor', solid: true,
+        id: `plan-sill-${door.id}`, label: `Seuil · ${doorRooms(plan, door, segments)}`, structure: 'floor', solid: true,
         position: [round(sill.rect.x + sill.rect.width / 2), round(base / 2), round(sill.rect.z + sill.rect.depth / 2)], size: [sill.rect.width, base, sill.rect.depth],
         color: colourOf(sill.room.floor, '#6f7a80'), surface: finishOf(sill.room.floor),
       } as Entity);
@@ -1099,7 +1105,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     for (const step of climb.steps) {
       const rise = round(base - step.bottom);
       entities.push({
-        id: `plan-step-${door.id}-${step.side + 1}`, label: `${step.stairs ? 'Marches' : 'Rampe'} · porte ${door.id} · ${step.room.label}`,
+        id: `plan-step-${door.id}-${step.side + 1}`, label: `${step.stairs ? 'Marches' : 'Rampe'} · ${doorRooms(plan, door, segments)} · côté ${step.room.label}`,
         structure: 'floor', solid: false, shape: step.stairs ? 'stairs' : 'ramp', slope: step.slope, color: colourOf(step.room.floor, '#8a9aa3'),
         position: [round(step.rect.x + step.rect.width / 2), round(step.bottom + rise / 2), round(step.rect.z + step.rect.depth / 2)], size: [step.rect.width, rise, step.rect.depth],
       } as Entity);
@@ -1122,7 +1128,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const position: Vec3 = place.axis === 'x' ? [middle, centre, place.line] : [place.line, centre, middle];
     const size: Vec3 = place.axis === 'x' ? [door.width, door.height, APPROACH * 2] : [APPROACH * 2, door.height, door.width];
     entities.push({
-      id: `plan-zone-${door.id}`, label: `Approche · porte ${door.id}`, structure: 'trigger', solid: false,
+      id: `plan-zone-${door.id}`, label: `Approche · ${doorRooms(plan, door, segments)}`, structure: 'trigger', solid: false,
       position, size, color: '#4cd9ff', mechanism: { type: 'zone' },
     } as Entity);
   }
@@ -1254,7 +1260,8 @@ export function planLamps(input: FloorPlanInput): PlanLamp[] {
 export function roomLights(input: FloorPlanInput): Entity[] {
   const plan = floorPlanSchema.parse(input);
   const lit = new Set<string>();
-  return planLamps(plan).map(lamp => {
+  const lamps = planLamps(plan), ranks = new Map<string, number>();
+  return lamps.map(lamp => {
     const room = plan.rooms.find(item => item.id === lamp.room)!;
     const theme = THEME_LIGHTS[room.theme ?? 'none'];
     const mode = room.light ? ROOM_LIGHT_MODES[room.light] : undefined;
@@ -1272,8 +1279,12 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     // One light per room carries shadows when the level asks for them (budgets per profile).
     const first = !lit.has(room.id);
     lit.add(room.id);
+    // FINITION-6: several lamps of one room had the same name, and lists could not tell them apart.
+    const rank = (ranks.get(room.id) ?? 0) + 1;
+    ranks.set(room.id, rank);
+    const named = lamps.some(other => other !== lamp && other.room === room.id) ? `Lumière ${rank}` : 'Lumière';
     return {
-      id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
+      id: lamp.entity, label: `${named} · ${room.label}`, structure: 'light', solid: false, castShadow: false,
       position: [lamp.x, round(y), lamp.z], size, color: own?.color ?? mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
       mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: own?.intensity ?? round((mode?.intensity ?? theme.intensity) * (room.lightLevel ?? 1)), range: own?.range ?? theme.range, on: own?.on ?? true, shadows: own?.shadows ?? (Boolean(plan.ambience?.shadows) && first) },
     } as Entity;
@@ -1519,6 +1530,9 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
+  // A name the plan gave follows it (a room renamed, a lamp added); one the author wrote stays.
+  let given: ReadonlyMap<string, string> | undefined;
+  const givenName = (id: string) => (given ??= new Map(room.floorPlan ? floorPlanEntities(room.floorPlan).map(entity => [entity.id, entity.label]) : [])).get(id);
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(generated => {
     const before = previous.get(generated.id);
@@ -1530,7 +1544,8 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
     const mechanism: Record<string, unknown> = { ...before.mechanism, ...entity.mechanism };
     // AC-1: how a leaf opens is the plan's (a door made to rise again loses its hinges).
     if (entity.mechanism.type === 'door' && !entity.mechanism.swing) delete mechanism.swing;
-    return { ...entity, label: before.label, mechanism } as Entity;
+    const label = before.label !== entity.label && before.label === givenName(entity.id) ? entity.label : before.label;
+    return { ...entity, label, mechanism } as Entity;
   }).filter(readerFor(room.entities.filter(entity => !entity.structure)));
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.

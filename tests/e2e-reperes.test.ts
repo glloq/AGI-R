@@ -10,8 +10,8 @@ import { expect, test } from 'vitest';
 const BY_NAME: readonly [RegExp, string][] = [
   [/getByRole\('group', \{ name: 'Ateliers'/, 'hooks.ateliers / hooks.atelier.<nom>'],
   [/getByRole\('button', \{ name: '(Éditer|Tester)'/, 'hooks.editer / hooks.tester'],
-  [/page\.getByRole\('button', \{ name: '(Charger|Exporter|Nouvelle scène|Plan|Réglages du niveau)'(, exact: true)? \}/, 'hooks.open.<nom>'],
-  [/getByRole\('dialog', \{ name: ('(Exporter|Plan d’étage|Charger une scène|Nouvelle scène)'|\/\^Réglages du niveau\/)/, 'hooks.dialog.<nom>'],
+  [/page\.getByRole\('button', \{ name: '(Charger|Exporter|Nouveau niveau|Plan|Réglages du niveau)'(, exact: true)? \}/, 'hooks.open.<nom>'],
+  [/getByRole\('dialog', \{ name: ('(Exporter|Plan d’étage|Charger un niveau|Nouveau niveau)'|\/\^Réglages du niveau\/)/, 'hooks.dialog.<nom>'],
   [/getByRole\('button', \{ name: '(Exporter le niveau|Exporter pour le jeu|Créer et éditer)'/, 'hooks.exportNiveau / exportJeu / creerEtEditer'],
   [/\bleft\.getByRole\('tab', \{ name: '(Outils|Catalogue|Arborescence)'/, 'hooks.leftTab.<nom>'],
   [/page\.getByRole\('tab', \{ name: 'Arborescence'/, 'hooks.leftTab.arborescence'],

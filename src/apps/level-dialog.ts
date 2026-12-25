@@ -1,7 +1,7 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import type { LevelIssue } from '../content/level-checks';
-import { levelReview, reviewCount, withHold } from '../content/level-review';
+import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import { snapToPalette } from '../content/palette-check';
 import { GIVEN, withCapability, withSettings } from './robot-settings';
@@ -646,6 +646,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         const { hold } = issue;
         const give = button(`Laisser ${hold.seconds} s`, () => { commit(withHold(editor.document!, hold)); });
         give.dataset.levelFix = 'hold';
+        item.append(give);
+      }
+      if (issue.lower) {
+        const { lower } = issue;
+        const give = button('Baisser', () => { commit(withLowered(editor.document!, lower)); }, 'À la hauteur des mains de R-01');
+        give.dataset.levelFix = 'lower';
         item.append(give);
       }
       if (issue.fix && issue.fix !== 'palette') {

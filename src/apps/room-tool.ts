@@ -424,7 +424,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const whole = plan();
     const room = host.room();
     if (!whole || !room) {
-      say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouvelle scène » ou le plan 2D.');
+      say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouveau niveau » ou le plan 2D.');
       return false;
     }
     let made: { plan: FloorPlan } | { reason: string };
@@ -1506,7 +1506,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey || event.ctrlKey) return false;
       const whole = plan();
       if (!whole) {
-        say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouvelle scène » ou le plan 2D.');
+        say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouveau niveau » ou le plan 2D.');
         refresh();
         return true;
       }

@@ -11,7 +11,7 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
   for (const [key, name] of Object.entries({ construire: 'Construire', animer: 'Animer', orchestrer: 'Orchestrer', zia: 'ZIA', meshs: 'Meshs', sons: 'Sons' })) {
     await expect(page.locator(hooks.atelier[key as keyof typeof hooks.atelier])).toContainText(name);
   }
-  for (const [key, name] of Object.entries({ charger: 'Charger', exporter: 'Exporter', nouvelleScene: 'Nouvelle scène', plan: 'Plan', reglagesNiveau: 'Réglages du niveau', aide: 'Aide', reglagesLab: 'Réglages du Lab' })) {
+  for (const [key, name] of Object.entries({ charger: 'Charger', exporter: 'Exporter', nouvelleScene: 'Nouveau niveau', plan: 'Plan', reglagesNiveau: 'Réglages du niveau', aide: 'Aide', reglagesLab: 'Réglages du Lab' })) {
     await expect(page.locator(hooks.open[key as keyof typeof hooks.open])).toHaveAccessibleName(name);
   }
   // In edit mode the toggle offers « Tester »; in play it offers « Éditer ».
@@ -30,7 +30,7 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
 
   await page.locator(hooks.open.nouvelleScene).click();
   const fresh = page.locator(hooks.dialog.nouvelleScene);
-  await expect(fresh).toHaveAccessibleName('Nouvelle scène');
+  await expect(fresh).toHaveAccessibleName('Nouveau niveau');
   await expect(fresh.locator(hooks.creerEtEditer)).toHaveText('Créer et éditer');
   await fresh.locator('[data-new-room-close]').click();
 

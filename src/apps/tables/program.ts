@@ -58,7 +58,7 @@ export const view: TableView<ProgramPuzzle> = {
   },
   tile(g, puzzle, tile, x, y, size) {
     const kind = puzzle.tiles[tile]!, repeat = kind[0] === 'x';
-    plate(g, x, y, Math.min(size * 1.5, 84), Math.min(size * 0.8, 42), repeat ? REPEAT : ORDER);
+    plate(g, x, y, Math.min(size * 1.5, size > 56 ? 62 : 84), Math.min(size * 0.8, 42), repeat ? REPEAT : ORDER);
     text(g, repeat ? `× ${kind[1]}` : symbols[kind as Op], x, y + 1, '#ffffff', `bold ${Math.round(Math.min(24, size * 0.44))}px sans-serif`);
   },
   words: (puzzle, tile) => `${TILE_WORDS[puzzle.tiles[tile]!]}.`,

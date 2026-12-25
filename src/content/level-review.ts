@@ -30,6 +30,10 @@ export interface ReviewItem extends Omit<LevelIssue, 'severity'> {
 export const withHold = (room: Room, { entity: id, seconds }: NonNullable<ReviewItem['hold']>): Room => ({ ...room,
   entities: room.entities.map(entity => entity.id === id && entity.mechanism?.type === 'timed-button' ? { ...entity, mechanism: { ...entity.mechanism, seconds } } : entity) });
 
+/** The level where this control is brought down to R-01's hands. */
+export const withLowered = (room: Room, { entity: id, height }: NonNullable<LevelIssue['lower']>): Room => ({ ...room,
+  entities: room.entities.map(entity => entity.id === id ? { ...entity, position: [entity.position[0], height, entity.position[2]] } : entity) });
+
 /** The last document read: the inspector and the settings ask for the same one, many times. */
 const reviews = new WeakMap<Room, readonly ReviewItem[]>();
 

@@ -335,7 +335,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'line';
   let tool: Tool = 'select';
   /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
-  let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
+  let pendingPick: { pointer: number; x: number; y: number; id: string | undefined; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
   // Tool modes, top right of the view, from top to bottom.
   const toolBar = document.createElement('div');
@@ -1843,7 +1843,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const boxDistance = boxHit && Math.hypot(...boxHit.point.map((value, axis) => value - origin[axis]!));
     const picked = glowEntity && (boxDistance === undefined || glow.distance < boxDistance) ? glowEntity : boxHit?.entity;
     const hit = picked && entity(picked.id);
-    if (!hit || !picked) return;
+    if (!hit || !picked) {
+      // A click beside everything chooses nothing: the level's own panel comes back (FINITION-6).
+      if (tool === 'select' && !event.shiftKey && selected !== undefined) pendingPick = { pointer: event.pointerId, x: event.clientX, y: event.clientY, id: undefined, face: undefined };
+      return;
+    }
     if (event.shiftKey) {
       event.stopPropagation();
       event.preventDefault();
@@ -2129,7 +2133,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const pick = pendingPick;
     pendingPick = undefined;
     if (!pick || pick.pointer !== event.pointerId || !editing() || tool !== 'select') return;
-    if (Math.hypot(event.clientX - pick.x, event.clientY - pick.y) > 5 || !entity(pick.id)) return;
+    if (Math.hypot(event.clientX - pick.x, event.clientY - pick.y) > 5) return;
+    if (pick.id === undefined) return select(undefined);
+    if (!entity(pick.id)) return;
     // A second click on the same object (a double-click) chooses that piece alone (lot OU-3).
     const now = performance.now();
     const again = lastPick?.id === pick.id && now - lastPick.time < 450;

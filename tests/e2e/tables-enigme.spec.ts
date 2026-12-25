@@ -58,7 +58,7 @@ test('Lab : poser une table d’énigme, choisir chacune des onze, la monter à 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'minigame');
-  await left.locator('[data-equipment-model="prefab:table-puzzle"]').click();
+  await left.locator('[data-equipment-model="prefab:table-optics"]').click();
   const sheet = page.locator('[data-table-settings]'), start = sheet.locator('[data-table-start]');
   await expect(start).toHaveText(/^Au départ : \d+ pièces au tiroir, \d+ suffi/);
   // The title follows the table chosen while the author has not written his own.
@@ -102,8 +102,8 @@ test('Lab : au clavier, prendre une pièce, la poser, la tourner, la retirer', a
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'minigame');
-  await left.locator('[data-equipment-model="prefab:table-puzzle"]').click();
-  await page.locator('[data-table-settings] [data-table-kind]').selectOption('mirror-box');
+  await left.locator('[data-equipment-model="prefab:table-mirror-box"]').click();
+  await expect(page.locator('[data-table-settings] [data-table-kind]')).toHaveValue('mirror-box');
   await page.locator('[data-table-settings] [data-mini-trial]').click();
   const board = page.locator('.mini-game-window canvas[data-mini-game="table-mirror-box"]');
   await expect(board).toHaveAttribute('data-table-at', '-1,-1,-1');

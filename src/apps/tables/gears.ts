@@ -1,6 +1,8 @@
 /* Lot TABLES-1: the gear table in the common window (rules: content/tables/gears.ts). */
 import { gearSlot, gears, speedWords, speeds, teethAt, type GearsPuzzle } from '../../content/tables/gears';
 import { gearOutline } from '../../geometry/primitives';
+import { hollow, shade } from './art';
+import { mix } from '../mini-games/stage';
 import { BOARD, INK, LIT, disc, line, pad, plate, text, type Box, type TableView } from './bench-game';
 
 /** Pixels a tooth: the radius of a gear is its teeth times this, the gap between two shafts their teeth together. */
@@ -22,9 +24,14 @@ function gear(g: CanvasRenderingContext2D, teeth: number, x: number, y: number, 
     g[at ? 'lineTo' : 'moveTo'](x + px * c - py * s, y + px * s + py * c);
   });
   g.closePath();
-  g.fillStyle = color; g.fill();
+  g.fillStyle = shade(g, y - radius, 2 * radius, mix(color, '#ffffff', 0.28), mix(color, '#000000', 0.3)); g.fill();
   g.strokeStyle = '#2a2118'; g.lineWidth = 1.5; g.stroke();
-  disc(g, x, y, Math.max(4, radius * 0.22), '#2a2118');
+  // The turned web of a big gear: a groove, and the holes that lighten it.
+  if (radius > 34) {
+    disc(g, x, y, radius * 0.64, mix(color, '#000000', 0.22), mix(color, '#000000', 0.5), 1.5);
+    for (let hole = 0; hole < 5; hole++) disc(g, x + Math.cos(phase + hole * Math.PI * 0.4) * radius * 0.42, y + Math.sin(phase + hole * Math.PI * 0.4) * radius * 0.42, radius * 0.13, '#2a2118');
+  }
+  disc(g, x, y, Math.max(4, radius * 0.2), '#2a2118', mix(color, '#ffffff', 0.3), radius > 34 ? 3 : 1);
 }
 
 export const view: TableView<GearsPuzzle> = {
@@ -72,7 +79,7 @@ export const view: TableView<GearsPuzzle> = {
       if (puzzle.layers > 1) { g.textAlign = 'right'; text(g, layer ? 'Derrière' : 'Devant', shaftX(puzzle, 0) - 44, placeY(puzzle, layer), BRASS[layer]!, 'bold 12px sans-serif'); g.textAlign = 'center'; }
       for (let shaft = 0; shaft < puzzle.shafts; shaft++) {
         const place = this.slot(puzzle, gearSlot(puzzle, shaft, layer)), teeth = teethAt(puzzle, bench, gearSlot(puzzle, shaft, layer));
-        g.fillStyle = '#2f261e'; g.fillRect(place.x - place.w / 2, place.y - place.h / 2, place.w, place.h);
+        hollow(g, place.x, place.y, place.w, place.h, '#9a846855');
         if (!teeth) { pad(g, place, look.held >= 0, '#9a8468'); continue; }
         gear(g, teeth, place.x - 9, place.y, 9 + teeth / 32 * 7, 0, BRASS[layer]!);
         text(g, String(teeth), place.x + 14, place.y + 1, INK, 'bold 12px sans-serif');
@@ -81,9 +88,15 @@ export const view: TableView<GearsPuzzle> = {
   },
   tile(g, puzzle, tile, x, y, size) {
     const teeth = Number(puzzle.tiles[tile]!.slice(5));
-    gear(g, teeth, x, y, size * (0.26 + teeth / 32 * 0.22), 0, BRASS[0]!);
-    text(g, String(teeth), x, y + size * 0.46, INK, 'bold 11px sans-serif');
+    gear(g, teeth, x, y - size * 0.03, size * (0.2 + teeth / 32 * 0.14), 0, BRASS[0]!);
+    text(g, String(teeth), x + size * 0.36, y - size * 0.4, INK, 'bold 11px sans-serif');
   },
   words: (puzzle, tile) => `Roue de ${puzzle.tiles[tile]!.slice(5)} dents.`,
+  form: () => 'gear',
+  // On the 3D table the gear is on its shaft, at its real size, and not on its place under the train.
+  stand(puzzle, tile, slot): Box {
+    const size = Number(puzzle.tiles[tile]!.slice(5)) * scale(puzzle) * 2;
+    return { x: shaftX(puzzle, Math.floor(slot / puzzle.layers)), y: TRAIN, w: size, h: size };
+  },
   color: () => BRASS[0]!,
 };
