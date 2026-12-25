@@ -4,6 +4,7 @@ import terminal from './fixtures/scenes/terminal-lab.json';
 import optics from './fixtures/legacy-v1/optics-lab.json';
 import { World } from '../src/runtime/world';
 import { roomSchema } from '../src/content/room-migrations';
+import { use } from './hands-kit';
 
 it('valide les réponses locales et respecte la portée', () => {
   const world = new World(terminal);
@@ -18,14 +19,14 @@ it('valide les réponses locales et respecte la portée', () => {
 it('déplace une coulisse proportionnellement, avec butée et retour commandé', () => {
   const world = new World(slider);
   const gate = world.room.entities.find(entity => entity.id === 'gate')!;
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.position(gate)[1]).toBeCloseTo(1.05);
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.position(gate)[1]).toBeCloseTo(1.6);
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.position(gate)[1]).toBeCloseTo(1.6);
   world.player[0] = -0.65;
-  expect(world.interact('selector')).toBe(true);
+  expect(use(world, 'selector')).toBe(true);
   expect(world.position(gate)[1]).toBeCloseTo(0.5);
 });
 
@@ -49,11 +50,11 @@ it('allume un projecteur et libère son faisceau avec un obstacle mobile', async
   const world = new World(room);
   expect(world.beams).toHaveLength(0);
   world.player[0] = -0.55;
-  expect(world.interact('power')).toBe(true);
+  expect(use(world, 'power')).toBe(true);
   expect(world.beams).toHaveLength(1);
   expect(world.active('receiver')).toBe(false);
   world.player[0] = 0.55;
-  expect(world.interact('crank')).toBe(true);
+  expect(use(world, 'crank')).toBe(true);
   expect(world.active('receiver')).toBe(true);
   expect(() => new World({ ...room, links: [
     { from: 'receiver', to: 'projector' }, room.links[1],
@@ -67,11 +68,11 @@ it('temporise un signal continu, mémorise sa sortie et privilégie la remise à
     for (let i = 0; i < ticks; i++) world.step(0, 0, 1 / 30);
   };
   world.player[0] = -0.425;
-  expect(world.interact('enable')).toBe(true);
+  expect(use(world, 'enable')).toBe(true);
   step(30);
-  expect(world.interact('enable')).toBe(true);
+  expect(use(world, 'enable')).toBe(true);
   step(1);
-  expect(world.interact('enable')).toBe(true);
+  expect(use(world, 'enable')).toBe(true);
   step(59);
   expect(world.active('timer')).toBe(false);
   step(1);
@@ -80,11 +81,11 @@ it('temporise un signal continu, mémorise sa sortie et privilégie la remise à
   step(1);
   expect(world.active('gate')).toBe(true);
   world.player[0] = 0.425;
-  expect(world.interact('reset')).toBe(true);
+  expect(use(world, 'reset')).toBe(true);
   step(1);
   expect(world.active('gate')).toBe(false);
   world.player[0] = -0.425;
-  expect(world.interact('enable')).toBe(true);
+  expect(use(world, 'enable')).toBe(true);
   step(30);
   expect(world.active('timer')).toBe(false);
   expect(world.active('gate')).toBe(false);
@@ -94,21 +95,21 @@ it('transporte simultanément deux modules et les affecte aux bons socles', asyn
   const { default: room } = await import('./fixtures/scenes/inventory-lab.json');
   const world = new World(room);
   world.player.splice(0, 3, -0.4, 0, 1.5);
-  expect(world.interact('amber')).toBe(true);
+  expect(use(world, 'amber')).toBe(true);
   world.player.splice(0, 3, 0.55, 0, 0.6);
-  expect(world.interact('blue-socket')).toBe(false);
+  expect(use(world, 'blue-socket')).toBe(false);
   world.player.splice(0, 3, 0.4, 0, 1.5);
-  expect(world.interact('blue')).toBe(true);
+  expect(use(world, 'blue')).toBe(true);
   expect(world.carriedCount).toBe(2);
   world.player.splice(0, 3, -0.55, 0, 0.6);
-  expect(world.interact('amber-socket')).toBe(true);
+  expect(use(world, 'amber-socket')).toBe(true);
   expect(world.carriedCount).toBe(1);
   expect(world.active('gate')).toBe(false);
   world.player.splice(0, 3, 0.55, 0, 0.6);
-  expect(world.interact('blue-socket')).toBe(true);
+  expect(use(world, 'blue-socket')).toBe(true);
   expect(world.carriedCount).toBe(0);
   expect(world.active('gate')).toBe(true);
-  expect(world.interact('blue-socket')).toBe(true);
+  expect(use(world, 'blue-socket')).toBe(true);
   expect(world.carriedCount).toBe(1);
   expect(world.active('gate')).toBe(false);
 });
@@ -122,10 +123,10 @@ it('refuse un cinquième module sans le consommer', async () => {
   const world = new World({ ...room, entities: items, links: [] });
   for (let i = 0; i < 4; i++) {
     world.player.splice(0, 3, i * 2, 0, 0);
-    expect(world.interact(`item-${i}`)).toBe(true);
+    expect(use(world, `item-${i}`)).toBe(true);
   }
   world.player.splice(0, 3, 8, 0, 0);
-  expect(world.interact('item-4')).toBe(false);
+  expect(use(world, 'item-4')).toBe(false);
   expect(world.carriedCount).toBe(4);
   expect(world.visible(world.room.entities[4]!)).toBe(true);
 });

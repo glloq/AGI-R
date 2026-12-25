@@ -22,6 +22,9 @@ export function jumpPower(seconds: number) {
   return Math.round(Math.min(1, Math.max(0, power)) * 100) / 100;
 }
 
+/** Power of a throw (0..1, two decimals) after G was held `seconds` (MAINS-8); nothing: a tap, which puts the thing down. */
+export const throwPower = (seconds: number) => seconds < 0.25 ? undefined : Math.round(Math.min(1, (seconds - 0.25) / 0.85) * 100) / 100;
+
 /** Height of a jump of that power (m): the hop, up to `JUMP_CHARGE.max`. */
 export const jumpHeight = (power = 0) => JUMP_HEIGHT + (JUMP_CHARGE.max - JUMP_HEIGHT) * Math.min(1, Math.max(0, power));
 /** Reference floor of every room: authored floors have their top at y = 0. */

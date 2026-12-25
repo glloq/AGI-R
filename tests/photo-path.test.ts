@@ -3,6 +3,7 @@ import type { Entity } from '../src/content/room';
 import { opticalScene } from '../src/runtime/optics/elements';
 import { clipPolygon, followRay, insidePolygon, lights, photoProjections, PHOTO_LIMITS, projectorFrame, slidePoint, slideRay, type PhotoScene } from '../src/runtime/optics/photo-path';
 import { dot } from '../src/runtime/optics/vec';
+import { act } from './hands-kit';
 
 const entity = (id: string, position: [number, number, number], size: [number, number, number], mechanism?: Entity['mechanism'], solid = false) =>
   ({ id, label: id, position, size, color: '#ffffff', solid, ...(mechanism ? { mechanism } : {}) }) as Entity;
@@ -104,7 +105,7 @@ it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis pa
   single.step(0, 0, 1 / 30);
   expect(single.active('door')).toBe(false);
   expect(single.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror']);
-  expect(single.apply({ type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
+  expect(act(single, { type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
   single.step(0, 0, 1 / 30);
   expect(single.active('door')).toBe(true);
   // Two mirrors: the sensor sees the projector only once mirror B is set.
@@ -113,7 +114,7 @@ it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis pa
   double.heading = 0;
   double.step(0, 0, 1 / 30);
   expect(double.active('sensor')).toBe(false);
-  double.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(double, { type: 'set-step', entity: 'lever', index: 1 });
   double.step(0, 0, 1 / 30);
   expect(double.active('sensor')).toBe(false);
   double.apply({ type: 'projector', on: true });
@@ -124,7 +125,7 @@ it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis pa
   // A wide projection also catches mirror B at its edge: the chain through A still wins.
   const wide = new World(photoDoubleMirrorRoom());
   wide.apply({ type: 'photo', content: { ...content(), throwRatio: 0.96 } });
-  wide.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(wide, { type: 'set-step', entity: 'lever', index: 1 });
   wide.apply({ type: 'projector', on: true });
   wide.heading = 0.06;
   wide.step(0, 0, 1 / 30);
@@ -141,7 +142,7 @@ it('combinaison : photo, miroir puis filtre rouge jusqu’au capteur rouge', asy
   world.heading = 0;
   world.step(0, 0, 1 / 30);
   expect(world.active('sensor')).toBe(false);
-  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  act(world, { type: 'set-step', entity: 'lever', index: 1 });
   world.step(0, 0, 1 / 30);
   expect(world.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror', 'mirror>filter']);
   expect(world.projections[2]!.tint).toEqual([1, 0, 0]);
@@ -164,7 +165,7 @@ it('salle « Photo : miroirs » : la chaîne A → B n’est pas détournée ver
     const world = new World(room);
     world.apply({ type: 'photo', content: { images: [], throwRatio: 0.96, aspect: 4 / 3 } });
     world.player.splice(0, 3, world.player[0] + 0.5, 0, world.player[2] - 0.6);
-    world.apply({ type: 'set-step', entity: 'photo-double-mirror-1-lever', index: 1 });
+    act(world, { type: 'set-step', entity: 'photo-double-mirror-1-lever', index: 1 });
     world.player.splice(0, 3, ...room.spawn);
     world.apply({ type: 'projector', on: true });
     world.heading = heading;

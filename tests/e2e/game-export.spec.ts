@@ -53,7 +53,7 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await goTo(page, 8.3, 2.65);
   await faceTowards(page, 8.9, 2.65, 'Bouton de la salle rouge');
   await page.keyboard.press('e');
-  await page.clock.runFor(500);
+  await page.clock.runFor(1200);
   // Its reaction (labels of reactions are not written: they never show) still speaks.
   // The clock is paused: each try runs it a little, so a late reaction still shows.
   await expect.poll(async () => {

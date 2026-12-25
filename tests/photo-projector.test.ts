@@ -9,6 +9,7 @@ import { PHOTO_LIMITS } from '../src/runtime/optics/photo-path';
 import { fixedProjectorFrame, shareProjections } from '../src/runtime/photo-projectors';
 import { World } from '../src/runtime/world';
 import { detectorLines } from '../src/apps/why';
+import { use } from './hands-kit';
 
 const EYE = 0.34;
 const part = (id: string, position: number[], size: number[], solid: boolean, mechanism?: object) =>
@@ -39,12 +40,12 @@ it('scène du Lab : la disquette insérée se projette sur le lecteur et ouvre l
   // Nothing to insert: the projector does not answer E.
   near(world, 'slide');
   expect(world.interactables().map(entity => entity.id)).not.toContain('slide');
-  expect(world.interact('slide')).toBe(false);
+  expect(use(world, 'slide')).toBe(false);
   near(world, 'archive');
-  expect(world.interact('archive')).toBe(true);
+  expect(use(world, 'archive')).toBe(true);
   near(world, 'slide');
   expect(world.interactables().map(entity => entity.id)).toContain('slide');
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   expect(world.slideDisk('slide')).toBe('archive');
   expect(world.carriedCount).toBe(0);
   expect(world.visible(world.room.entities.find(entity => entity.id === 'archive')!)).toBe(false);
@@ -59,7 +60,7 @@ it('scène du Lab : la disquette insérée se projette sur le lecteur et ouvre l
   // The robot's own projector played no part.
   expect(world.projector.on).toBe(false);
   // E again gives the floppy back; the reader is a memory, the projector is dark.
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   expect(world.slideDisk('slide')).toBeUndefined();
   expect(world.carriedCount).toBe(1);
   tick(world);
@@ -72,7 +73,7 @@ it('une disquette vierge ne projette rien, et le diagnostic le dit', () => {
   const room = photoProjectorRoom();
   const world = carrying(room, ['blank']);
   near(world, 'slide');
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   tick(world);
   expect(world.slideDisk('slide')).toBe('blank');
   expect(world.active('slide')).toBe(false);
@@ -144,7 +145,7 @@ it('« allumé par son entrée » : la disquette ne se projette que sous tension
   expect(world.sharedProjections).toEqual([]);
   expect(world.detectorReason('reader')).toEqual({ type: 'photo-reader', reason: 'projector-off', source: 'slide' });
   near(world, 'power');
-  expect(world.interact('power')).toBe(true);
+  expect(use(world, 'power')).toBe(true);
   tick(world);
   expect(world.active('slide')).toBe(true);
   tick(world);
@@ -214,7 +215,7 @@ it('instantané : la disquette insérée est restaurée, un état impossible est
   const world = carrying(room, ['archive', 'blank']);
   near(world, 'slide');
   // The first photo floppy carried goes in.
-  expect(world.interact('slide')).toBe(true);
+  expect(use(world, 'slide')).toBe(true);
   expect(world.slideDisk('slide')).toBe('archive');
   tick(world);
   tick(world);

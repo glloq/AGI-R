@@ -10,6 +10,7 @@ import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { glbIndicator, KitLibrary } from '../src/rendering/kit/scene';
 import { roomFingerprint } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
+import { use } from './hands-kit';
 
 // The controls of « Actionneurs » are drawn by a decor lot (lot ACT-2): the game loads it with the room.
 beforeAll(loadAllKitAssets);
@@ -164,7 +165,7 @@ describe('état temporaire d’une commande', () => {
   it('un bouton temporisé est temporaire tant que son délai court, puis plus', () => {
     const world = new World(room({ spawn: [0.5, 0, 1.25] }));
     expect(world.countingDown).toBe(false);
-    expect(world.interact('minuterie')).toBe(true);
+    expect(use(world, 'minuterie')).toBe(true);
     expect(world.active('minuterie')).toBe(true);
     expect(world.temporary('minuterie')).toBe(true);
     expect(world.temporary('interrupteur')).toBe(false);

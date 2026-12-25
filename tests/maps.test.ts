@@ -5,6 +5,7 @@ import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
 import { floorPlanSchema } from '../src/content/room';
 import { World } from '../src/runtime/world';
 import { at, settle } from './complexe-kit';
+import { use } from './hands-kit';
 
 // The tests of Complexe are in tests/complexe*.test.ts (docs/90 CF-3), one file per part of the map.
 
@@ -21,7 +22,7 @@ describe('Noir (EX-2)', () => {
     const world = new World(noirRoom());
     settle(world);
     at(world, -0.8, 2.3, Math.PI);
-    expect(world.interact('interrupteur-quai')).toBe(true);
+    expect(use(world, 'interrupteur-quai')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-pompes')).toBe(true);
     // Le capteur ne voit que la lampe du robot.

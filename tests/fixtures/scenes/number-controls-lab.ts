@@ -28,7 +28,7 @@ export function numberControlsRoom(): Room {
       part('five', 'Somme égale à 5', [0.1, 0.02, 0.2], [0.05, 0.02, 0.05], '#444444', { type: 'compare', mode: 'equal', value: 5 }),
       part('door', 'Porte du milieu', [0, 0.45, -2.42], [0.8, 0.9, 0.13], '#dd8050', { type: 'door', travel: [0, 0.95, 0] }, true),
       // East: a keypad and its code; the plate beside it gives the code.
-      { ...part('keypad', 'Clavier du coffre', [2, 0.9, -0.2], [0.2, 0.3, 0.05], '#3a4a52', { type: 'keypad', digits: 3 }), model: 'keypad' },
+      { ...part('keypad', 'Clavier du coffre', [2, 0.4, -0.2], [0.2, 0.3, 0.05], '#3a4a52', { type: 'keypad', digits: 3 }), model: 'keypad' },
       part('code', 'Code égal à 417', [2, 0.02, 0.2], [0.05, 0.02, 0.05], '#444444', { type: 'compare', mode: 'equal', value: 417 }),
       part('safe', 'Porte du coffre', [2, 0.45, -2.42], [0.8, 0.9, 0.13], '#8d9da6', { type: 'door', travel: [0, 0.95, 0] }, true),
       { id: 'plate', label: 'Plaque du coffre', position: [2.4, 0.9, -0.2], size: [0.3, 0.2, 0.02], color: '#b9b2a3', solid: false,

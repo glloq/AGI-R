@@ -10,6 +10,7 @@ import { robotArmRoom } from './fixtures/scenes/robot-arm-lab';
 import { sandboxObjectives } from './fixtures/scenes/sandbox-objectives';
 import { analyseModel, findPartNode, ModelRig } from '../src/rendering/imported-model';
 import { World } from '../src/runtime/world';
+import { act } from './hands-kit';
 
 const glb = (file: string) => {
   const bytes = readFileSync(`public/${file}`);
@@ -111,7 +112,7 @@ it('scène « bras-robotique » : la porte du réduit ne s’ouvre que sur la po
   const drive = (x: number, z: number, frames: number) => { for (let i = 0; i < frames; i++) world.step(x, z, 1 / 30); };
   // The selector starts at « Repos »; R-01 turns it through every pose.
   for (let step = 0; step < ROBOT_ARM_POSES.length; step++) {
-    if (step > 0) expect(world.apply({ type: 'set-step', entity: selector.id, index: step })).toBe(true);
+    if (step > 0) expect(act(world, { type: 'set-step', entity: selector.id, index: step })).toBe(true);
     drive(0, 0, 3);
     const pressing = ROBOT_ARM_POSES[step]!.label === 'Bouton';
     expect(world.active('robot-arm-cell-1-button'), ROBOT_ARM_POSES[step]!.label).toBe(pressing);
@@ -125,7 +126,7 @@ it('scène « bras-robotique » : la porte du réduit ne s’ouvre que sur la po
   // Held open by the arm: R-01 drives through to the plate.
   world.player.splice(0, 3, selector.position[0], 0, selector.position[2] + 0.55);
   world.heading = Math.PI;
-  expect(world.apply({ type: 'set-step', entity: selector.id, index: ROBOT_ARM_POSES.findIndex(pose => pose.label === 'Bouton') })).toBe(true);
+  expect(act(world, { type: 'set-step', entity: selector.id, index: ROBOT_ARM_POSES.findIndex(pose => pose.label === 'Bouton') })).toBe(true);
   drive(0, 0, 30);
   world.player.splice(0, 3, 2.7, 0, 0);
   drive(0, -1, 50);

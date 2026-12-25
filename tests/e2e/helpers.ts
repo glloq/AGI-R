@@ -269,7 +269,21 @@ export async function goTo(page: Page, x: number, z: number, limit = 6000) {
 export async function faceTowards(page: Page, x: number, z: number, prompt?: string) {
   const here = await robotPosition(page);
   await face(page, Math.atan2(-(x - here.x), -(z - here.z)), true);
-  if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
+  if (prompt) await stepUp(page, `E · ${prompt}`);
+}
+
+/** On the paused clock: a control answers an arm's length away (MAINS-6), R-01 steps up straight on until the status offers it. */
+export async function stepUp(page: Page, offer: string) {
+  const status = page.locator('[data-status]');
+  const offered = async () => (await status.textContent())?.includes(offer);
+  await page.clock.runFor(100);
+  for (let tap = 0; tap < 12 && !await offered(); tap++) {
+    await page.keyboard.down('w');
+    await page.clock.runFor(100);
+    await page.keyboard.up('w');
+    await page.clock.runFor(200);
+  }
+  await expect(status).toContainText(offer);
 }
 
 /** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
@@ -329,6 +343,22 @@ export async function stationFrame(page: Page, start: readonly [number, number])
   const dx = here.x - start[0];
   const dz = here.z - start[1];
   return (x: number, z: number): [number, number] => [x + dx, z + dz];
+}
+
+/**
+ * The room with a control moved beside R-01's start, at (`dx`, `dz`) from it: at arm's length
+ * (MAINS-6), so that a test that aims from there works it without moving.
+ */
+export function handy<R extends object>(room: R, id: string, dx: number, dz: number): R {
+  const { spawn, entities } = room as unknown as { spawn: [number, number, number]; entities: { id: string; position: [number, number, number] }[] };
+  if (!entities.some(entity => entity.id === id)) throw new Error(`Commande inconnue : ${id}`);
+  return { ...room, entities: entities.map(entity => (entity.id === id ? { ...entity, position: [spawn[0] + dx, entity.position[1], spawn[2] + dz] } : entity)) };
+}
+
+/** The room with R-01 starting `ahead` metres nearer to what it faces (−z): within an arm's length of it (MAINS-6). */
+export function nearer<R extends object>(room: R, ahead: number): R {
+  const { spawn } = room as unknown as { spawn: [number, number, number] };
+  return { ...room, spawn: [spawn[0], spawn[1], spawn[2] - ahead] };
 }
 
 /** Types in the scene tree search (hidden or not: the tree may be on its other tab). */
