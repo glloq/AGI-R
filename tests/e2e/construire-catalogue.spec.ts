@@ -83,7 +83,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-route-free]')).toHaveCount(2);
   await expect(left.locator('[data-catalog-route]')).toHaveCount(12);
   await expect(left.locator('.route-group')).toHaveText(['Au sol', 'Usure au sol', 'Murs et plafond']);
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (24)');
   // INSPECTEUR-7: the routes of the other tools wait in one line until asked.
   await expect(left.locator('[data-route-others]')).toHaveAttribute('aria-expanded', 'false');
   await left.locator('[data-route-others]').click();

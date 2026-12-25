@@ -106,6 +106,8 @@ export interface Workbench {
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
   /** The camera of the open animation, as an object of the view (docs/144). */
+  /** « Comportements » is open: the chosen behaviour is set beside its list. */
+  readonly listed: boolean;
   readonly filming: { readonly held: boolean; current(): CameraView | undefined; change(apply: CameraChange, text: string): boolean; pick(): void; readonly locate: Locate };
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;

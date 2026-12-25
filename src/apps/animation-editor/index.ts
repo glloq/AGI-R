@@ -1196,6 +1196,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    get listed() { return shownTab() === 'behaviours'; },
     filming: {
       get held() { return cameraTool.held; },
       current: () => cameraTool.current(),

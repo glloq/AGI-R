@@ -8,7 +8,7 @@ import { labStampText } from '../loading/build-stamp';
  * its `title` or `data-help`), first; right, the version (the build stamp, which then leaves its
  * floating corner). Nothing is polled: the notices are watched, the help follows the pointer.
  */
-export function mountLabStatusBar(host: HTMLElement, sources: readonly string[] = ['[data-edit-status]', '[data-guide]', '[data-toast]']) {
+export function mountLabStatusBar(host: HTMLElement, sources: readonly string[] = ['[data-edit-status]', '[data-guide]', '[data-toast]', '[data-edit-message]']) {
   const bar = document.createElement('footer');
   bar.className = 'lab-status-bar';
   bar.dataset.statusBar = '';

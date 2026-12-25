@@ -25,7 +25,7 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
 
   // The hall chosen: its card shows the style in pictures; a style given, the skirting and network set.
   await side.locator('[data-room-item="hall"]').click();
@@ -80,7 +80,7 @@ test('Pièces : une pièce en L tracée angle par angle dans la vue (PIECES-11)'
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
   await side.locator('[data-room-mode="shape"]').click();
   const corners = [[4, 0, 0], [6.5, 0, 0], [6.5, 0, 2], [5.5, 0, 2], [5.5, 0, 4], [4, 0, 4]] as const;
@@ -108,7 +108,7 @@ test('Pièces : tout le niveau, un style pour toutes les pièces, murs plus épa
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   const level = side.locator('[data-room-level]');
   await level.locator('summary').click();
   await level.locator('[data-room-level-theme="corridor"]').click();
@@ -136,7 +136,7 @@ test('Pièces : largeur en chiffres, étage ouvert sur le dessous, trémie avec 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   // The hall 7 m wide: only its side moves (the technical room keeps 6 m).
   await side.locator('[data-room-item="hall"]').click();
   await side.locator('[data-room-width]').fill('7');

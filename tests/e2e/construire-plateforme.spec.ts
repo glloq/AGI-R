@@ -221,7 +221,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await left.locator('[data-platform-tab="belt"]').click();
   await side.locator('[data-equipment-model="floor-belt"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
-  await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis roulant au sol');
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis au sol');
 });
 
 // Lot P-5: a course in one click, each part listed and changed in its own sheet.

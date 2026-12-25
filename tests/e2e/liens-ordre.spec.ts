@@ -14,7 +14,7 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const name = page.locator('[data-edit-label]');
-  for (const label of ['Bouton poussoir mural', 'Bouton poussoir mural 2', 'Bouton poussoir mural 3']) {
+  for (const label of ['Bouton mural', 'Bouton mural 2', 'Bouton mural 3']) {
     await page.locator('[data-equipment-model="kit:wall-button"]').click();
     await expect(name).toHaveValue(label);
   }
@@ -24,7 +24,7 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
   await page.locator('[data-left-tab="tree"]').click();
   const buttons = page.locator('[data-tree-item*="button"]');
   await expect(buttons).toHaveCount(3);
-  for (const text of await buttons.allInnerTexts()) expect(text.match(/Bouton poussoir/g)).toHaveLength(1);
+  for (const text of await buttons.allInnerTexts()) expect(text.match(/Bouton mural/g)).toHaveLength(1);
 
   await page.locator(hooks.atelier.orchestrer).click();
   await page.locator('[data-mixed-first-model="in-order"]').click();

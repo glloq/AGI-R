@@ -16,6 +16,7 @@
  * Pure (tested in Node).
  */
 import { withBeltLead } from './belt-lead';
+import { foldedPoints, followedPoints, turnsBack } from './points-3d';
 import type { Entity, Room } from './room';
 
 export type ConveyorLine = NonNullable<Room['conveyorLines']>[number];
@@ -100,6 +101,46 @@ export function nextPoints(points: readonly LinePoint[], to: LinePoint): { added
     if (!reasonOf([other, end])) return { added: [other, end] };
   }
   return { reason };
+}
+
+const ground = (points: readonly LinePoint[]) => points.map(([x, , z]) => [x, 0, z] as [number, number, number]);
+const raised = (flat: readonly (readonly [number, number, number])[], heights: readonly number[]) => flat.map(([x, , z], index) => [round(x), round(heights[index]!), round(z)] as LinePoint);
+
+/**
+ * The points with those of `moves` moved (POINTS-2): the sides stay along X or Z, the points across them follow
+ * along a straight run, every other point keeps its height, and none is added.
+ */
+export function movedLine(points: readonly LinePoint[], moves: ReadonlyMap<number, LinePoint>): LinePoint[] {
+  const flat = new Map([...moves].map(([index, to]) => [index, [to[0], 0, to[2]] as const]));
+  return raised(followedPoints(ground(points), flat), points.map((point, index) => moves.get(index)?.[1] ?? point[1]));
+}
+
+/**
+ * A point pulled out of the middle of side `part` to `to` (its « + », POINTS-2): along the side or
+ * up, one point more; across it, the belt turns there and what comes after follows.
+ */
+export function pulledLine(points: readonly LinePoint[], part: number, to: LinePoint): { points: LinePoint[]; index: number } {
+  const a = points[part]!;
+  const b = points[part + 1]!;
+  const alongX = Math.abs(b[0] - a[0]) >= Math.abs(b[2] - a[2]);
+  const across = alongX ? to[2] - a[2] : to[0] - a[0];
+  const before = points.slice(0, part + 1);
+  // Only what comes after the new point follows it.
+  const after = movedLine([to, ...points.slice(part + 1)].map((point, index) => (index ? point : alongX ? [to[0], to[1], a[2]] : [a[0], to[1], to[2]]) as LinePoint), new Map([[0, to]]));
+  if (Math.abs(across) < EPS) return { points: [...before, ...after], index: part + 1 };
+  const corner: LinePoint = alongX ? [to[0], a[1], a[2]] : [a[0], a[1], to[2]];
+  return { points: [...before, corner, ...after], index: part + 2 };
+}
+
+/** The points without point `index`: a corner is folded onto the next one, never replaced by another. */
+export function lineWithout(points: readonly LinePoint[], index: number): LinePoint[] {
+  const rest = raised(foldedPoints(ground(points), index), points.filter((_, at) => at !== index).map(point => point[1]));
+  // Folding a bend can lay a side back over the next one: its end goes too.
+  for (let at = 1; at < rest.length - 1; at++) {
+    const [before, here, after] = ground(rest.slice(at - 1, at + 2));
+    if (turnsBack(before!, here!, after!)) rest.splice(at--, 1);
+  }
+  return rest;
 }
 
 /** What keeps a line from being laid, in the author's words; undefined when it is fine. */
@@ -252,6 +293,42 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
       links: gone.size ? room.links.filter(link => !gone.has(link.from) && !gone.has(link.to)) : room.links,
     },
   };
+}
+
+/**
+ * After a change of the room's objects (POINTS-2): the pieces of a line moved by hand take its
+ * points with them, so that the belt and its points are never in two places; a line whose pieces
+ * are all gone is gone too. `next` itself when no line is concerned.
+ */
+export function followLinePieces(previous: Room, next: Room): Room {
+  if (!next.conveyorLines?.length || previous.entities === next.entities) return next;
+  const before = new Map(previous.entities.map(entity => [entity.id, entity]));
+  let room = next;
+  for (const line of next.conveyorLines) {
+    // Its points changed with them (the tool, the inspector): already right.
+    if (JSON.stringify(previous.conveyorLines?.find(item => item.id === line.id)) !== JSON.stringify(line)) continue;
+    const pieces = next.entities.filter(entity => isLinePiece(line, entity));
+    const had = previous.entities.some(entity => isLinePiece(line, entity));
+    if (!pieces.length) {
+      if (had) room = withoutConveyorLine(room, line.id);
+      continue;
+    }
+    const moves = new Map<number, LinePoint>();
+    for (const piece of pieces) {
+      const old = before.get(piece.id);
+      const side = Number(piece.id.slice(line.id.length + 1)) - 1;
+      if (!old || !line.points[side + 1]) continue;
+      const by = piece.position.map((value, axis) => value - old.position[axis]!);
+      if (by.every(value => Math.abs(value) < EPS)) continue;
+      for (const index of [side, side + 1]) moves.set(index, line.points[index]!.map((value, axis) => round(value + by[axis]!)) as LinePoint);
+    }
+    if (!moves.size) continue;
+    const made = withConveyorLine(room, { ...line, points: movedLine(line.points, moves) });
+    // Refused (too steep, too short, under the floor): the pieces go back on their points.
+    const kept = 'reason' in made ? withConveyorLine(room, line) : made;
+    if ('room' in kept) room = kept.room;
+  }
+  return room;
 }
 
 /** The line commanded as a whole by its first piece, or piece by piece (`apart`, TAPIS-4). */

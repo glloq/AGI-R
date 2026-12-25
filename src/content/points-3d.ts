@@ -120,3 +120,65 @@ export function grabAt(points: readonly Vec3[], middles: readonly Vec3[] | undef
   const part = middles ? nearest(middles) : undefined;
   return part === undefined ? undefined : { index: part + 1, insert: part };
 }
+
+const SAME = 1e-6;
+
+/**
+ * A line at right angles after some of its points moved (`moves`: point → its new place), without
+ * any point added or left behind (POINTS-2): each side keeps its direction, so its other end takes
+ * the coordinates across it, and so on along a straight run. A point that `stays` refuses to move
+ * (it would leave its surface, its object) keeps its place: the caller squares that side.
+ */
+export function followedPoints(points: readonly Vec3[], moves: ReadonlyMap<number, Vec3>, stays?: (index: number, to: Vec3) => boolean): [number, number, number][] {
+  const moved = points.map((point, index) => [...moves.get(index) ?? point].slice(0, 3) as [number, number, number]);
+  for (const start of moves.keys()) {
+    // On a straight run, a point slides between its two neighbours: past them, the line would turn back.
+    const [before, at, after] = [points[start - 1], points[start], points[start + 1]];
+    const along = before && at && after && !moves.has(start - 1) && !moves.has(start + 1) ? straightAxis(before, at, after) : undefined;
+    if (along !== undefined) {
+      const [low, high] = [Math.min(before![along]!, after![along]!) + POINT_STEP, Math.max(before![along]!, after![along]!) - POINT_STEP];
+      if (low <= high) moved[start]![along] = Math.round(Math.max(low, Math.min(high, moved[start]![along]!)) * 1e4) / 1e4;
+    }
+    for (const way of [-1, 1] as const) {
+      for (let at = start; ; at += way) {
+        const near = at + way;
+        const from = points[at];
+        const old = points[near];
+        if (!from || !old || moves.has(near)) break;
+        const to = old.slice(0, 3).map((value, axis) => (Math.abs(value - from[axis]!) < SAME ? moved[at]![axis]! : value)) as [number, number, number];
+        if (to.every((value, axis) => Math.abs(value - old[axis]!) < SAME) || stays?.(near, to)) break;
+        moved[near] = to;
+      }
+    }
+  }
+  return moved;
+}
+
+/** The axis of a straight run through `at`, between `before` and `after` (undefined: a corner). */
+function straightAxis(before: Vec3, at: Vec3, after: Vec3): number | undefined {
+  const [first, ...others] = [0, 1, 2].filter(axis => Math.abs(before[axis]! - after[axis]!) > SAME || Math.abs(at[axis]! - before[axis]!) > SAME);
+  if (first === undefined || others.length) return undefined;
+  return (at[first]! - before[first]!) * (after[first]! - at[first]!) > 0 ? first : undefined;
+}
+
+/** Whether a line turns straight back at `point`: `before` and `after` are on the same side of it. */
+export function turnsBack(before: Vec3, point: Vec3, after: Vec3): boolean {
+  const u: Vec3 = [point[0] - before[0], point[1] - before[1], point[2] - before[2]];
+  const v: Vec3 = [after[0] - point[0], after[1] - point[1], after[2] - point[2]];
+  const across = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+  return dot(u, v) < 0 && across <= 1e-6 * Math.hypot(...u) * Math.hypot(...v);
+}
+
+/**
+ * A right-angled line without its point `index` (POINTS-2). An end or a point of a straight run is
+ * just taken off; a corner is folded onto a neighbouring corner, the side between them gone, so
+ * that no sloping side and no new corner replaces it.
+ */
+export function foldedPoints(points: readonly Vec3[], index: number, stays?: (index: number, to: Vec3) => boolean): [number, number, number][] {
+  const rest = (list: readonly Vec3[]) => list.filter((_, at) => at !== index).map(([x, y, z]) => [x, y, z] as [number, number, number]);
+  const [before, at, after] = [points[index - 1], points[index], points[index + 1]];
+  if (!before || !at || !after || [0, 1, 2].filter(axis => Math.abs(before[axis]! - after[axis]!) > SAME).length < 2) return rest(points);
+  // Onto a corner rather than onto an end, which would lose its place.
+  const onto = index + 2 < points.length || index === 1 ? index + 1 : index - 1;
+  return rest(followedPoints(points, new Map([[index, points[onto]!], [onto, points[onto]!]]), stays));
+}
