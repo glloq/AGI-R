@@ -106,6 +106,7 @@ import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
+import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
@@ -142,6 +143,8 @@ import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 /** From the hand to its flight, a thing thrown takes this long to join (s). */
 const TOSS_JOIN = 0.15;
+/** Both hands side by side on one handle: from one to the other (m). */
+const HANDS_TOGETHER = 0.06;
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -151,7 +154,7 @@ export interface RobotLook extends PhotoAim {
   /** Seconds Space has been held to charge a jump (0: not charging). */
   charge?: number;
   /** MAINS-8: the thing G is about to throw. */
-  toss?: { readonly id: string; readonly power: number } | undefined;
+  toss?: { readonly id: string; /** Nothing: G was only just pressed. */ readonly power: number | undefined } | undefined;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
   /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
@@ -1722,6 +1725,11 @@ export class View {
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
+    const toss = look.toss?.power === undefined || this.editable ? undefined : look.toss;
+    if (this.throwAim) {
+      const held = toss && world.heldObjects.find(thing => thing.id === toss.id);
+      if (this.throwAim.update(held && world.throwPath(held.id, toss.power!), held ? held.size[1] / 2 : 0)) this.changes++;
+    } else if (look.toss) void this.loadThrowAim();
     const shots = world.lasers?.shots;
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
@@ -3193,6 +3201,18 @@ export class View {
     return { origin: caster.ray.origin.toArray(), direction: caster.ray.direction.toArray() };
   }
 
+  private throwAim?: ThrowAim;
+  private aimLoading = false;
+  /** The dots of a throw: with the first one charged. */
+  private async loadThrowAim() {
+    if (this.aimLoading) return;
+    this.aimLoading = true;
+    const { ThrowAim } = await import('./throw-aim');
+    if (this.disposed) return;
+    this.throwAim = new ThrowAim(this.scene);
+    this.changes++;
+  }
+
   private laserShow?: LaserShow;
   private laserLoading = false;
   private laserTicks = 1;
@@ -3579,6 +3599,7 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.laserShow?.dispose();
+    this.throwAim?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();
     // Its shadow map: the warm-up draws it at every visit, lamp lit or not (LAMPE-1).
@@ -3623,7 +3644,7 @@ export class View {
     const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
     // The middle of the control, or of the part of it within the hands' height.
     const top = feet + (world.body.mode === 'humanoid' ? 1 : 0.45) * world.size.scale;
-    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: Math.min(0.3, Math.max(w, d) * 0.8) } : {}) })) {
+    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: gesture === 'wind' || gesture === 'turn' ? Math.min(0.3, Math.max(w, d) * 0.8) : HANDS_TOGETHER } : {}) })) {
       this.handAt = performance.now();
       this.changes++;
     }

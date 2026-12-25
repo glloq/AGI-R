@@ -238,6 +238,8 @@ interface Spot { x: number; half: number; y: number; z: number }
 const kneesFor = (height: number) => Math.max(0, Math.min(1, (0.36 - height) / 0.2));
 /** RIG-13: how far the shoulder's hinge opens to reach a thing beside the arm (degrees). */
 const SHOULDER_AIM: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [0, 75], humanoid: [140, 180] };
+/** Both hands on one control (greg 2026-12-25): the hinge goes a little past its stop, inwards, so that they come together before R-01. */
+const SHOULDER_JOIN: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [-25, 75], humanoid: [140, 200] };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
 /** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
@@ -1524,13 +1526,13 @@ export class BetaRobot implements RobotRig {
     this.armsTo(this.current);
   }
 
-  /** Poses an arm (RIG-5), within the limits of the mode; returns the pose kept. */
-  armPose(side: 'L' | 'R', pose: ArmPose) {
+  /** Poses an arm (RIG-5), within the limits of the mode (`joined`: the hinge a little past them, both hands together); returns the pose kept. */
+  armPose(side: 'L' | 'R', pose: ArmPose, joined = false) {
     const arms = this.arms;
     if (!arms) return undefined;
     const limits = this.armLimits(side);
     for (const [joint, value] of Object.entries(pose) as [ArmJoint, number][]) {
-      const limit = limits[joint];
+      const own = limits[joint], limit = joined && joint === 'shoulder' && own ? [Math.min(own[0], SHOULDER_JOIN[this.current][0]), Math.max(own[1], SHOULDER_JOIN[this.current][1])] as const : own;
       if (!limit || !Number.isFinite(value)) continue;
       const kept = Math.max(limit[0], Math.min(limit[1], value));
       if (kept !== arms.pose[side][joint]) {
@@ -1750,19 +1752,19 @@ export class BetaRobot implements RobotRig {
     const toHull = this.bentFrame(deep).invert();
     // Out: from the control towards R-01, level.
     const out = new Vector3(-own.x, 0, -own.z).normalize(), across = new Vector3(out.z, 0, -out.x);
-    const steps = useSteps(event.gesture);
+    const steps = useSteps(event.gesture, both);
     const end = steps.at(-1)!.at;
     const plans = sides.map(side => {
       const { limits, fixed } = this.gripArm(side);
-      const reaching = { ...limits, shoulder: SHOULDER_AIM[this.current] };
-      // Two hands on a wheel: one at each side of it, going round together.
+      const reaching = { ...limits, shoulder: (both ? SHOULDER_JOIN : SHOULDER_AIM)[this.current] };
+      // Two hands on a wheel: one at each side of it, going round together. On a handle, they close on it.
       const hand = side === 'L' ? -1 : 1, half = both ? hand * event.apart! / 2 : 0, round = both && event.gesture === 'wind';
       let near: ArmPose | undefined;
-      const pose = (step: { out: number; up: number; side: number }): ArmPose => {
-        const point = own.clone().addScaledVector(out, step.out).addScaledVector(across, (round ? hand * step.up : step.side) + half);
+      const pose = (step: { out: number; up: number; side: number }, wide = 0): ArmPose => {
+        const point = own.clone().addScaledVector(out, step.out).addScaledVector(across, (round ? hand * step.up : step.side) + half + hand * wide);
         point.y = own.y + (round ? hand * step.side : step.up);
         const target = point.applyMatrix4(this.group.matrixWorld).applyMatrix4(toHull);
-        const key = `${this.current}${side}${[target.x, target.y, target.z].map(value => Math.round(value * 50)).join()}`;
+        const key = `${this.current}${side}${both}${[target.x, target.y, target.z].map(value => Math.round(value * 50)).join()}`;
         const known = this.usePoses.get(key);
         if (known) return near = known;
         near = reachPose(tried => this.handFor(side, tried), [target.x, target.y, target.z], reaching, fixed, near).pose;
@@ -1774,7 +1776,7 @@ export class BetaRobot implements RobotRig {
       const keys: GripKey[] = [
         { at: 0, arm: { ...arms.pose[side] }, open: 0, close: 0 },
         // The rams stay in until the hand is before the control.
-        { at: USE_SECONDS.approach, arm: { ...pose({ ...steps[0]!, out: 0.05 }), reach: 0, ram: 0, wrist: 0 }, open: 0.3, close: 0 },
+        { at: USE_SECONDS.approach, arm: { ...pose({ ...steps[0]!, out: 0.05 }, both && !round ? 0.08 : 0), reach: 0, ram: 0, wrist: 0 }, open: 0.3, close: 0 },
         ...touched,
         { at: end + USE_SECONDS.back, arm: { ...this.armRest() }, open: 0, close: 0 },
       ];
@@ -1937,7 +1939,7 @@ export class BetaRobot implements RobotRig {
     for (const side of gesture.sides) {
       this.ownBend[side] = bend;
       const state = sampleGrip(gesture.keys.get(side)!, t);
-      this.armPose(side, state.arm);
+      this.armPose(side, state.arm, gesture.kind === 'use' && gesture.sides.length > 1);
       this.hand(side, state.open, state.close);
       done &&= state.done;
     }
@@ -2024,7 +2026,8 @@ export class BetaRobot implements RobotRig {
     const share = [...this.gestures.values()].some(gesture => gesture.sides.includes(side)) ? 1 - this.gripBend : 1;
     for (const [joint, offset] of Object.entries(lively ?? {}) as [ArmJoint, number][]) {
       const { min, max } = ARM_JOINTS[joint];
-      out[joint] = Math.max(min, Math.min(max, out[joint]! + offset * share));
+      const own = out[joint]!;
+      out[joint] = Math.max(Math.min(min, own), Math.min(Math.max(max, own), own + offset * share));
     }
     return out;
   }
