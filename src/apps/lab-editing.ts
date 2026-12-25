@@ -90,10 +90,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
       toolsTab.showPanel();
     },
-    addItem: value => catalogAdd(value),
+    addItem: value => catalogAdd(value, true),
     openTool: key => openTool(key),
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
-    dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
+    dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
     openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
@@ -393,18 +393,20 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   const stopLight = settings.onLight(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
-  function catalogAdd(value: string) {
+  function catalogAdd(value: string, tile = false) {
     if (!editor.editing) {
       editor.report('Passez en « Éditer » pour ajouter des éléments.');
       return;
     }
-    tools.add(value, ...tools.centre(value));
+    tools.add(value, ...tools.centre(value), tile);
   }
   let dragged: string | undefined;
+  /** The dragged element comes from a tile of « Outils », whose name it takes. */
+  let fromTile = false;
   // « Outils » (lot OU-1): the route tool's panel, its rail and the equipment families.
   const toolsTab = mountToolsTab(host.querySelector<HTMLElement>('[data-left-tools]')!, () => editor.routePanel);
   const catalog = mountCatalog(host, {
-    dragStart: value => { dragged = value; },
+    dragStart: value => { dragged = value; fromTile = false; },
     dragEnd: () => { dragged = undefined; tools.clear(); },
     add: value => catalogAdd(value),
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
@@ -444,7 +446,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   stage.addEventListener('drop', event => {
     if (!dragged || !editor.editing) return;
     event.preventDefault();
-    tools.drop(dragged, event.clientX, event.clientY);
+    tools.drop(dragged, event.clientX, event.clientY, fromTile);
     dragged = undefined;
   }, { signal: drag.signal });
 
@@ -589,6 +591,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     edit,
     syncMode,
     reveal,
+    /** The level's settings on what is still to check. */
+    openChecks: () => openLevel('checks'),
     /** The catalogue lists the imported models again (« Mes modèles »). */
     refreshCatalog: () => catalog.refresh(),
     dispose() {

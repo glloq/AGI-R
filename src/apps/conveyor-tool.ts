@@ -6,26 +6,28 @@
  * - « Tracer un tapis », then clicks on the floor at the height chosen: corners at right
  *   angles are added on their own; Page↑ / Page↓ raise or lower the next point (a slope);
  *   Entrée or a double-click ends the line, Échap drops it.
- * - A line chosen (in its list or by clicking one of its pieces): its points are balls; a ball
- *   dragged slides at its height (its neighbours follow, sides stay along X or Z); the chosen
- *   ball goes up or down with Page↑ / Page↓ (Alt: by 1 cm); Suppr takes it off.
+ * - A line chosen (in its list or by clicking one of its pieces): its points are the balls of
+ *   every point editor of the Lab (POINTS-2, docs/191): dragged on the ground, along an arrow of
+ *   the chosen one, up with Maj, held on X, Y or Z; a « + » adds one; the points across a side
+ *   follow, so that sides stay along X or Z and no point is added by a move. While a point is
+ *   dragged, the belts are outlined where they will be, in red when the line would be refused.
  */
-import type { Room } from '../content/room';
+import type { Entity, Room } from '../content/room';
 import {
-  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, nextPoints, squaredPoints, withConveyorLine, withoutConveyorLine,
+  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineEntities, lineOfPiece, lineProblem, lineWithout, movedLine, nextLineId, nextPoints, pulledLine, squaredPoints, withConveyorLine, withoutConveyorLine,
   type ConveyorLine, type ConveyorSides, type LinePoint,
 } from '../content/conveyor-line';
 import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
 import { BELT_LOOKS } from '../content/conveyor-look-names';
-import { grabAt, onLevel, type Vec3 } from '../content/points-3d';
-import { movedPoints } from '../content/duct-edit';
+import { alongAxis, grabAt, lockOf, middleOf, nudgeOf, onLevel, toggledLock, type Axis, type Vec3 } from '../content/points-3d';
 import { pickHit } from '../runtime/editor-pick';
-import { POINT_COLORS, type PointBall } from './point-marks';
+import { pointMarks, type PointBall } from './point-marks';
+import { heldText, POINT_HELP, pointArrows, type ArrowHost } from './point-arrows';
 
 type Rgb = readonly [number, number, number];
 type Guide = { readonly points: readonly number[]; readonly color: Rgb };
 
-export interface ConveyorHost {
+export interface ConveyorHost extends Pick<ArrowHost, 'gizmo'> {
   room(): Room | undefined;
   /** Records the room changed (one step of undo); false when refused (the editor says why). */
   commit(room: Room): boolean;
@@ -40,6 +42,7 @@ export interface ConveyorHost {
 
 const DRAFT: Rgb = [0.95, 0.76, 0.19];
 const LINE: Rgb = [0.45, 0.86, 0.81];
+const REFUSED: Rgb = [0.95, 0.25, 0.2];
 const SPEEDS = [[0.3, 'Lente'], [0.6, 'Normale'], [1, 'Rapide']] as const;
 const WIDTHS = [0.4, 0.6, 0.8, 1] as const;
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
@@ -59,7 +62,9 @@ export function mountConveyorTool(host: ConveyorHost) {
   let look: BeltDesign = 'chevron';
   let drawing: { points: LinePoint[]; level: number } | undefined;
   let hover: [number, number] | undefined;
-  let drag: { pointer: number; index: number; to?: [number, number]; moved: boolean } | undefined;
+  /** A point being dragged: from its place (`insert`: a « + », in the middle of that side) to `to`. */
+  let drag: { pointer: number; index: number; insert?: number; from: LinePoint; to?: LinePoint; lock?: Axis | undefined; lifted?: boolean } | undefined;
+  const arrows = pointArrows(host);
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
   /** The settings unfolded by the author stay so from one render to the next. */
@@ -130,30 +135,51 @@ export function mountConveyorTool(host: ConveyorHost) {
     }
     const current = line();
     if (open && current && !drawing) {
-      const points = shownPoints(current);
-      polyline(points, LINE);
-      points.forEach((at, index) => {
-        const hot = index === (drag?.index ?? point);
-        balls.push({ at, color: hot ? POINT_COLORS.hot : POINT_COLORS.point, size: hot ? 0.13 : 0.1 });
-        guides.push({ points: [at[0], 0, at[2], ...at], color: LINE });
-      });
-    }
+      const shape = dragged(current);
+      const points = shape?.points ?? current.points;
+      const color = shape && lineProblem({ points }) ? REFUSED : LINE;
+      polyline(points, color);
+      if (shape && color === LINE) for (const piece of lineEntities({ ...current, points })) guides.push(outline(piece, color));
+      const marks = pointMarks(host.handles !== undefined);
+      const hot = shape?.index ?? point;
+      marks.points(points, hot, 0.16, !drag && points.length < LINE_LIMITS.points);
+      for (const at of points) guides.push({ points: [at[0], current.floor ?? 0, at[2], ...at], color });
+      const at = hot === undefined ? undefined : points[hot];
+      const held = drag?.lock ?? (drag?.lifted ? 1 : undefined);
+      if (at && held !== undefined) marks.axes(at, 0.3, held);
+      arrows.show(at, held);
+      balls.push(...marks.balls);
+      guides.push(...marks.lines);
+    } else arrows.show(undefined);
     host.guides(guides);
     host.handles?.(balls);
     const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') ?? document.querySelector<HTMLCanvasElement>('canvas');
     if (canvas) {
-      if (open && current) canvas.dataset.conveyorPoints = shownPoints(current).map(at => host.project(at).map(value => value.toFixed(1)).join(',')).join(';');
+      if (open && current) canvas.dataset.conveyorPoints = (dragged(current)?.points ?? current.points).map(at => host.project(at).map(value => value.toFixed(1)).join(',')).join(';');
       else delete canvas.dataset.conveyorPoints;
     }
   }
 
-  function shownPoints(current: ConveyorLine): Vec3[] {
-    let points: Vec3[] = current.points.map(item => [...item] as Vec3);
-    if (drag?.to) {
-      const flat = movedPoints(points.map(item => [item[0], item[2]] as const), drag.index, drag.to);
-      points = points.map((item, index) => [flat[index]![0], item[1], flat[index]![1]] as Vec3);
-    }
-    return points;
+  /** The points as the drag under way leaves them, and where the dragged one is among them. */
+  function dragged(current: ConveyorLine): { points: LinePoint[]; index: number } | undefined {
+    if (!drag || (!drag.to && drag.insert === undefined)) return undefined;
+    const to = drag.to ?? drag.from;
+    if (drag.insert !== undefined) return pulledLine(current.points, drag.insert, to);
+    return { points: movedLine(current.points, new Map([[drag.index, to]])), index: drag.index };
+  }
+
+  /** The twelve edges of a piece (a slope's top follows it). */
+  function outline({ position: [x, y, z], size: [w, h, d], shape, slope }: Entity, color: Rgb): Guide {
+    const top = (sx: number, sz: number) => {
+      if (shape !== 'ramp' || !slope) return y + h / 2;
+      return y + ((slope.endsWith('x') ? sx : sz) > 0 === slope.startsWith('+') ? h / 2 : -h / 2);
+    };
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+    const at = ([sx, sz]: readonly [number, number], up: boolean) => [x + sx * w / 2, up ? top(sx, sz) : top(sx, sz) - Math.min(h, 0.1), z + sz * d / 2];
+    return { points: corners.flatMap((corner, i) => {
+      const next = corners[(i + 1) % 4]!;
+      return [...at(corner, true), ...at(next, true), ...at(corner, false), ...at(next, false), ...at(corner, true), ...at(corner, false)];
+    }), color };
   }
 
   function render() {
@@ -172,7 +198,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       ${message ? `<p class="${messageKind === 'error' ? 'route-error' : 'hint'}" data-conveyor-message role="status">${escape(message)}</p>` : ''}
       ${current && !drawing ? `<div class="conveyor-tool-chosen" data-conveyor-chosen="${current.id}">
         <h5>Tapis « ${escape(current.id)} »</h5>
-        <p class="hint">${point === undefined ? 'Glissez une boule pour déplacer un point ; cliquez-la pour le monter, le descendre ou le retirer.' : `Point ${point + 1} sur ${current.points.length}, à <b>${cm(current.points[point]![1])}</b> du sol.`}</p>
+        <p class="hint" title="${escape(POINT_HELP)}">${point === undefined ? 'Glissez une boule pour déplacer un point, un « + » bleu pour en ajouter un ; cliquez une boule pour voir ses flèches.' : `Point ${point + 1} sur ${current.points.length}, à <b>${cm(current.points[point]![1])}</b> du sol.`}</p>
         <div class="conveyor-tool-actions">${point === undefined ? '' : `
           <button type="button" data-conveyor-raise="1" title="Monter le point de 5 cm (Page↑, Alt : 1 cm)">▲ Monter</button>
           <button type="button" data-conveyor-raise="-1" title="Descendre le point de 5 cm (Page↓, Alt : 1 cm)">▼ Descendre</button>
@@ -232,7 +258,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       }
       render();
     };
-    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-raise]')) button.onclick = event => raisePoint(Number(button.dataset.conveyorRaise) as 1 | -1, event.altKey);
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-raise]')) button.onclick = event => nudge(1, Number(button.dataset.conveyorRaise) * (event.altKey ? 0.01 : 0.05));
     const add = q<HTMLButtonElement>('[data-conveyor-add]');
     if (add) add.onclick = addPoint;
     const drop = q<HTMLButtonElement>('[data-conveyor-drop]');
@@ -266,37 +292,28 @@ export function mountConveyorTool(host: ConveyorHost) {
     render();
   }
 
-  function setPoint(index: number, at: LinePoint, current: ConveyorLine): boolean {
-    const points = current.points.map(item => [...item] as LinePoint);
-    points[index] = at;
-    const next = { ...current, points };
-    const problem = lineProblem(next);
-    if (problem) {
-      say(problem);
-      return false;
-    }
-    return commit(next);
-  }
-
-  /** The chosen point up or down by a step (5 cm, 1 cm with Alt). */
-  function raisePoint(way: 1 | -1, fine: boolean) {
-    const current = line();
-    if (!current || point === undefined) return;
-    const at = current.points[point]!;
-    if (setPoint(point, [at[0], clampHeight(at[1] + way * (fine ? 0.01 : 0.05)), at[2]], current)) say(undefined);
-    render();
-  }
-
-  /** The line with these points instead, refused with its reason; `next` is the point then chosen. */
-  function withPoints(current: ConveyorLine, points: LinePoint[], next: number | undefined) {
+  /** The line with its points changed, refused with its reason; `next` is the point then chosen. */
+  function withPoints(current: ConveyorLine, points: LinePoint[], next: number | undefined): boolean {
     const made = { ...current, points };
     const problem = lineProblem(made);
     if (problem) say(problem);
     else if (commit(made)) {
       point = next;
       say(undefined);
+      render();
+      return true;
     }
     render();
+    return false;
+  }
+
+  /** The chosen point moved along an axis by the keys. */
+  function nudge(axis: Axis, delta: number) {
+    const current = line();
+    if (!current || point === undefined) return;
+    const to = current.points[point]!.map((value, k) => (k === axis ? round(value + delta) : value)) as LinePoint;
+    to[1] = clampHeight(to[1]);
+    withPoints(current, movedLine(current.points, new Map([[point, to]])), point);
   }
 
   /** A point in the middle of the side after the chosen one (of the last side, from the last point). */
@@ -320,7 +337,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       say('Un tapis garde au moins deux points : « Supprimer le tapis » le retire.');
       return render();
     }
-    withPoints(current, squaredPoints(current.points.filter((_, index) => index !== point)), undefined);
+    withPoints(current, lineWithout(current.points, point), undefined);
   }
 
   return {
@@ -334,6 +351,8 @@ export function mountConveyorTool(host: ConveyorHost) {
         drawing = undefined;
         drag = undefined;
         hover = undefined;
+        arrows.release();
+        arrows.show(undefined);
         host.guides([]);
         host.handles?.([]);
       }
@@ -385,10 +404,19 @@ export function mountConveyorTool(host: ConveyorHost) {
       }
       const current = line();
       if (current) {
-        const grab = grabAt(current.points.map(item => [...item] as Vec3), undefined, host.project, event.clientX, event.clientY);
-        if (grab) {
-          point = grab.index;
-          drag = { pointer: event.pointerId, index: grab.index, moved: false };
+        const balls = current.points.map(item => [...item] as Vec3);
+        const grab = grabAt(balls, balls.length < LINE_LIMITS.points ? balls.slice(1).map((_, side) => middleOf(balls, side)) : undefined, host.project, event.clientX, event.clientY);
+        // A ball first, then the arrows of the chosen point, then a « + ».
+        if (point !== undefined && (!grab || grab.insert !== undefined) && arrows.press(balls[point], event.clientX, event.clientY)) {
+          drag = { pointer: event.pointerId, index: point, from: current.points[point]! };
+        } else if (grab) {
+          const from = grab.insert === undefined ? current.points[grab.index]! : [...middleOf(balls, grab.insert)] as LinePoint;
+          drag = { pointer: event.pointerId, index: grab.index, from, ...(grab.insert !== undefined ? { insert: grab.insert } : {}) };
+          point = grab.insert === undefined ? grab.index : undefined;
+        }
+        if (drag) {
+          event.target.setPointerCapture(event.pointerId);
+          say(undefined);
           render();
           return true;
         }
@@ -412,12 +440,15 @@ export function mountConveyorTool(host: ConveyorHost) {
         return false;
       }
       const current = line();
-      if (!drag || !current || event.pointerId !== drag.pointer) return false;
-      const { origin, direction } = ray(event.clientX, event.clientY);
-      const at = onLevel(origin, direction, current.points[drag.index]![1], step());
-      if (at) {
-        drag.to = at;
-        drag.moved = true;
+      if (!drag || !current || event.pointerId !== drag.pointer) {
+        if (current && !event.buttons && arrows.hover(point === undefined ? undefined : current.points[point], event.clientX, event.clientY)) draw();
+        return false;
+      }
+      const to = dragTo(event);
+      if (to) {
+        to[1] = clampHeight(to[1]);
+        // Let go of where it began: nothing moved, unless a « + » adds its point there.
+        if (drag.to || to.some((value, axis) => Math.abs(value - drag!.from[axis]!) > 1e-6)) drag.to = to;
         draw();
       }
       return true;
@@ -425,16 +456,11 @@ export function mountConveyorTool(host: ConveyorHost) {
     pointerUp(event: PointerEvent, keep: boolean): boolean {
       if (!open || !drag || event.pointerId !== drag.pointer) return false;
       const current = line();
-      const done = drag;
+      const shape = current && dragged(current);
       drag = undefined;
-      if (keep && current && done.moved && done.to) {
-        const points = shownPointsFrom(current, done.index, done.to);
-        const next = { ...current, points };
-        const problem = lineProblem(next);
-        if (problem) say(problem);
-        else commit(next);
-      }
-      render();
+      arrows.release();
+      if (keep && current && shape) withPoints(current, shape.points, shape.index);
+      else render();
       return true;
     },
     keyDown(event: KeyboardEvent): boolean {
@@ -453,9 +479,18 @@ export function mountConveyorTool(host: ConveyorHost) {
         return false;
       }
       const current = line();
-      if (!current || point === undefined) return false;
-      if (key === 'PageUp' || key === 'PageDown') {
-        raisePoint(key === 'PageUp' ? 1 : -1, event.altKey);
+      // X, Y or Z while dragging: the point is held on that axis (again: free).
+      const lock = drag && !arrows.dragging && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
+      if (drag && lock !== undefined) {
+        drag.lock = toggledLock(drag.lock, lock);
+        say(heldText(drag.lock), 'info');
+        render();
+        return true;
+      }
+      if (!current || point === undefined || drag) return false;
+      const step = !event.ctrlKey && !event.metaKey ? nudgeOf(event) : undefined;
+      if (step) {
+        nudge(step.axis, step.delta);
         return true;
       }
       if (key === 'Delete' || key === 'Backspace') {
@@ -471,8 +506,19 @@ export function mountConveyorTool(host: ConveyorHost) {
     },
   };
 
-  function shownPointsFrom(current: ConveyorLine, index: number, to: [number, number]): LinePoint[] {
-    const flat = movedPoints(current.points.map(item => [item[0], item[2]] as const), index, to);
-    return current.points.map((item, k) => [round(flat[k]![0]), item[1], round(flat[k]![1])] as LinePoint);
+  /** Where the drag puts the point: along its arrow or its held axis, up with Maj, else on its level. */
+  function dragTo(event: PointerEvent): LinePoint | undefined {
+    if (!drag) return undefined;
+    const { from, lock } = drag;
+    const along = (axis: Axis, value: number | undefined) => (value === undefined ? undefined : from.map((old, k) => (k === axis ? round(value) : old)) as LinePoint);
+    if (arrows.dragging) {
+      const pulled = arrows.pull(event.clientX, event.clientY, undefined);
+      return pulled && along(pulled.axis, pulled.value);
+    }
+    const { origin, direction } = ray(event.clientX, event.clientY);
+    drag.lifted = event.shiftKey && lock === undefined;
+    if (lock !== undefined || drag.lifted) return along(lock ?? 1, alongAxis(origin, direction, from, lock ?? 1));
+    const at = onLevel(origin, direction, from[1], step());
+    return at && [at[0], from[1], at[1]];
   }
 }

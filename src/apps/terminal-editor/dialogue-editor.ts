@@ -92,7 +92,7 @@ function castIcon(who: AiCastId, ready: () => void) {
 }
 
 /** Pan and zoom of each dialogue's graph, kept while the Lab is open. */
-const views = new Map<string, { pan: [number, number]; scale: number }>();
+const views = new Map<string, { pan: [number, number]; scale: number; placed?: boolean }>();
 /** ZUX-1: the next drawing of these dialogues shows the whole graph (« Tout voir »), however small. */
 const fitAll = new Set<string>();
 /** ZUX-1: the zoom the graph opens at, readable (greg 2026-12-20: tiny nodes at 1366 px). */
@@ -333,8 +333,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
 type Commit = (next: Dialogue, previous?: string, words?: string) => boolean;
 
 function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost, commit: Commit) {
-  const fresh = !views.has(dialogue.id);
-  const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1 };
+  const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1, placed: false };
   views.set(dialogue.id, view);
   const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, double clic sur un nœud pour écrire ses mots, flèches gauche et droite pour suivre la conversation, molette pour zoomer, glisser le fond pour se déplacer' });
   root.dataset.dlgGraph = dialogue.id;
@@ -601,8 +600,8 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
 
   // ZUX-1 (docs/126): the first time a dialogue shows, it opens readable — the whole graph if it
   // fits at that zoom, else from its start, the rest a drag away; « Tout voir » shrinks it to fit.
-  const whole = fitAll.delete(dialogue.id);
-  if (fresh) requestAnimationFrame(() => fitView(whole));
+  // FINITION-1: a drawing replaced before its first frame has no size; the next one is placed instead.
+  if (!view.placed) requestAnimationFrame(() => fitView(fitAll.has(dialogue.id)));
   else if (revealChosen && state.node) {
     revealChosen = false;
     const place = places.get(state.node);
@@ -620,6 +619,8 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     const width = root.clientWidth;
     const height = root.clientHeight;
     if (!width || !height || !dialogue.nodes.length) return;
+    view.placed = true;
+    fitAll.delete(dialogue.id);
     const xs = dialogue.nodes.map(node => places.get(node.id)![0]);
     const ys = dialogue.nodes.map(node => places.get(node.id)![1]);
     const bottoms = dialogue.nodes.map(node => places.get(node.id)![1] + nodeHeight(node));

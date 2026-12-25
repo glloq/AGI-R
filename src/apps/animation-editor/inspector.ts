@@ -60,6 +60,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   /** « Plus de réglages » of the animation, as the author left it (undefined: open when used). */
   let clipMore: boolean | undefined;
 
+  /** The settings of a behaviour's track beside « Comportements », as the author left them there. */
+  let trackMore = false;
+
   function selectionSection(clip: AnimationClip | undefined) {
     const entities = bench.selected();
     if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
@@ -258,6 +261,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const change = (next: (item: AnimationTrack) => AnimationTrack, message?: string) => bench.changeClip(current => updateTrack(current, track.id, next), message);
     const box = section(`Piste · ${TRACK_TYPES[track.type]}`);
     box.dataset.animTrackSettings = track.id;
+    // FINITION-1 (docs/190): « Comportements » already shows the same period, levels and loop beside
+    // its list; here they fold away instead of standing twice on the screen.
+    if (track.type === 'behaviour' && bench.listed) {
+      box.open = trackMore;
+      box.ontoggle = () => { trackMore = box.open; };
+      box.querySelector('summary')!.textContent = 'Tous les réglages de la piste';
+    }
     // What an author changes most comes first; name, group, flags and order close the section.
     const organisation: HTMLElement[] = [];
     organisation.push(

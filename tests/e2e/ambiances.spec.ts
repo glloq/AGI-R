@@ -15,9 +15,9 @@ test('Ambiances sonores : un clic sur un modèle pose un son continu, listé ave
   await expect(left.locator('[data-route-family]')).toHaveText('Ambiances sonores');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-model]')).toHaveCount(7);
-  await expect(side.locator('[data-equipment-title]')).toHaveText('Ambiances sonores de la salle (0)');
+  await expect(side.locator('[data-equipment-title]')).toHaveText('Ambiances sonores du niveau (0)');
   await side.locator('[data-equipment-model="ambience:serveurs"]').click();
-  await expect(side.locator('[data-equipment-title]')).toHaveText('Ambiances sonores de la salle (1)');
+  await expect(side.locator('[data-equipment-title]')).toHaveText('Ambiances sonores du niveau (1)');
   await expect(side.locator('[data-equipment-item]')).toContainText('Ambiance : Salle de serveurs');
   await expect(side.locator('[data-equipment-item]')).toContainText('Portée 6 m · volume 60 %');
   // Chosen at once: the inspector sets its sound, volume and reach, no announcement nor mesh.

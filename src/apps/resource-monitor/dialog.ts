@@ -370,7 +370,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       return node;
     };
     return el('p', { className: 'resource-legend' }, item('optimal', 'moins de 70 %'), item('watch', '70 à 85 %'), item('near', '85 à 100 %'), item('over', 'dépassé'),
-      el('span', { className: 'resource-legend-item' }, '┄ salle la plus chargée'));
+      el('span', { className: 'resource-legend-item' }, '┄ pièce la plus chargée'));
   }
 
   /**

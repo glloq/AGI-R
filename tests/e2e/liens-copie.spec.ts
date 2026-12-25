@@ -13,7 +13,7 @@ test('un bouton et son voyant recopiés : le fil vient avec, Ctrl+Z retire tout'
   await page.locator('[data-equipment-model="kit:wall-button"]').click();
   await page.locator('[data-links]').getByRole('button', { name: '+ Voyant' }).click();
   await page.locator('[data-left-tab="tree"]').click();
-  const objects = page.locator('[data-tree-item]').filter({ hasNot: page.locator('[data-tree-item]') }).filter({ hasText: /Bouton poussoir|Voyant/ });
+  const objects = page.locator('[data-tree-item]').filter({ hasNot: page.locator('[data-tree-item]') }).filter({ hasText: /Bouton mural|Voyant/ });
   await expect(objects).toHaveCount(2);
   await objects.nth(0).click();
   await objects.nth(1).click({ modifiers: ['Shift'] });
@@ -22,10 +22,10 @@ test('un bouton et son voyant recopiés : le fil vient avec, Ctrl+Z retire tout'
   await expect(page.locator('[data-edit-message], .sandbox-editor [role="status"]').first()).toContainText('2 élément(s) collé(s) avec 1 fil');
   await expect(objects).toHaveCount(4);
   await page.locator(hooks.atelier.orchestrer).click();
-  await expect(page.locator('[data-auto-mixed]')).toContainText('Bouton poussoir mural 2');
+  await expect(page.locator('[data-auto-mixed]')).toContainText('Bouton mural 2');
   await page.keyboard.press('Control+z');
-  await expect(page.locator('[data-auto-mixed]')).not.toContainText('Bouton poussoir mural 2');
+  await expect(page.locator('[data-auto-mixed]')).not.toContainText('Bouton mural 2');
   // LIENS-19 : le clavier est encore sur l'onglet ; Ctrl+Maj+Z rétablit, comme dans Meshs et le plan.
   await page.keyboard.press('Control+Shift+z');
-  await expect(page.locator('[data-auto-mixed]')).toContainText('Bouton poussoir mural 2');
+  await expect(page.locator('[data-auto-mixed]')).toContainText('Bouton mural 2');
 });
