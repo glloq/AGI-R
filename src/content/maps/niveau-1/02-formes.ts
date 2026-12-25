@@ -99,7 +99,7 @@ export default {
     // Seen from the door the ramp is a plain yellow wall: its stripes say that it climbs.
     for (let k = 0; k < 6; k++) add(box(`rampe-bande-${k + 1}`, 'Bande de la rampe', [21.85 + k * 0.5, top * (0.25 + k * 0.5) / 3, 6], [0.12, 0.03, 1.5], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } }));
     for (const hole of HOLES) {
-      add({ id: `symbole-${hole.id}`, label: `Trou · ${hole.label}`, position: [28.6, top + 0.006, hole.z], size: [0.5, 0.01, 0.5], color: '#ffffff', solid: false, yaw: 1,
+      add({ id: `symbole-${hole.id}`, label: `Trou · ${hole.label}`, position: [28.6, top + 0.006, hole.z], size: [0.5, 0.01, 0.5], color: '#ffffff', solid: false, yaw: 3,
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: hole.symbol, textStyle: { font: 'sans', bold: true, align: 'center', background: hole.tint }, frame: 'none', clue: true, reveal: 'always' } } as Entity);
       put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [HOLE_X, hole.z], { size: [0.8, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
       put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [29.1, hole.z], { position: [29.1, top + 0.23, hole.z], mechanism: { type: 'lamp' } });
@@ -140,9 +140,9 @@ export default {
       sign('test-1-regle', 'Poussez chaque pièce\ndans le trou qui convient.', [24.6, 2.25, 2.085], 'south', [3.6, 0.2], { background: '#e6ebee', color: '#22313c' }),
       paper('productivite', 'PRODUCTIVITÉ', ['Objectif : 100 %', 'Réalisé : 100 %', 'Conclusion : l’objectif', 'était trop bas.'], [22.8, 1.4, 2.085], 'south', [0.46, 0.62]),
       poster('affiche-cible', 'agir-cible', [26.3, 1.7, 2.085], 'south'),
-      poster('affiche-cadence', 'agir-cadence-jaune', [23.2, 1.6, 9.915], 'north'),
+      poster('affiche-cadence', 'agir-cadence-jaune', [23.2, 1.95, 9.915], 'north'),
       zone('zone-ligne', 'Zone · derrière la ligne', [24.55, top + 0.2, 5.3], [1.4, 0.8, 5.2]),
-      { ...painted('sol-ligne', 'ATTENDEZ LA PIÈCE ICI', [24.95, 6], [0.16, 1.5], '#d8452e'), position: [24.95, top + 0.006, 6], yaw: 1 } as Entity,
+      { ...painted('sol-ligne', 'ATTENDEZ LA PIÈCE ICI', [24.95, 6], [0.16, 1.5], '#d8452e'), position: [24.95, top + 0.006, 6], yaw: 3 } as Entity,
       box('ligne-attente', 'Ligne d’attente', [25.2, top + 0.003, 5.25], [0.06, 0.006, 5.4], '#d8452e', { solid: false }),
       // Under the table: R-01 gets through the square hole too.
       zone('zone-derriere', 'Zone · sous la table', [HOLE_X, 0.2, 5.3], [1.4, 0.4, 5.2]),

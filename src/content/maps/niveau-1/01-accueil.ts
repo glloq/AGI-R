@@ -4,6 +4,7 @@
 import type { Entity } from '../../room';
 import { piece, say, turnOn } from '../../demos/demo-kit';
 import { box, first, painted, paper, picture, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { form } from './surfaces';
 
 /** The charging bays of the robots' side (x). */
 const BAYS = [8, 9.6, 11.2] as const;
@@ -90,8 +91,8 @@ export default {
     // ---- The robots' side, south: a trade stand for the robot workforce. One charger fits all.
     for (const [index, x] of BAYS.entries()) {
       put('kit:agv-dock', `borne-${index + 1}`, 'Borne Z-Charge universelle', [x, 8.7], {}, 2);
-      put('kit:signal-lamp', `borne-voyant-${index + 1}`, 'Voyant de charge', [x, 8.7], { position: [x, 1.16, 8.7], color: '#58d08a', mechanism: { type: 'lamp' } });
       add(
+        form(`borne-voyant-${index + 1}`, 'Voyant de charge', 'sphere', { r: 0.06 }, [x, 1.13, 8.7], '#58d08a'),
         box(`borne-tapis-${index + 1}`, 'Tapis de charge', [x, 0.01, 7.85], [0.9, 0.02, 0.9], '#2c343a'),
         painted(`case-${index + 1}`, `CHARGE ${index + 1}`, [x, 7.2], [0.9, 0.2]),
         sign(`borne-nom-${index + 1}`, ['TOUS MODÈLES', 'TOUTES PRISES', 'TOUTES HEURES'][index]!, [x, 1.36, 8.915], 'north', [0.9, 0.14], { background: '#1e8a4c' }),

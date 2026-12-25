@@ -232,7 +232,7 @@ const HANGING_CABLE = 0.4;
  * Size in metres of the picture a display shows: its face, or on a lectern, a roll-up or a hanging
  * poster (lot AF-5) the part of the holder that carries it.
  */
-export function pictureExtent(entity: Pick<Entity, 'size'>, marking: Decal): [number, number] {
+export function pictureExtent(entity: Pick<Entity, 'size' | 'yaw'>, marking: Decal): [number, number] {
   const extent = decalExtent(entity, marking.facing);
   const axis = marking.facing[1];
   const depth = entity.size[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
@@ -247,6 +247,8 @@ export function pictureExtent(entity: Pick<Entity, 'size'>, marking: Decal): [nu
 function decalGeometry(entity: Entity, marking: Decal, extent: [number, number], rect?: Rect, back?: Rect) {
   const axis = marking.facing[1];
   const sign = marking.facing[0] === '+' ? 1 : -1;
+  // On a wall, turning the object changes `facing`; on a floor or a ceiling, only which way the picture reads.
+  const turn = axis === 'y' ? (entity.yaw ?? 0) * Math.PI / 2 : 0;
   if (marking.support) {
     // A holder (lot AF-4) fills the entity's box: built facing +Z, then turned to its side.
     const depth = entity.size[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
@@ -255,6 +257,7 @@ function decalGeometry(entity: Entity, marking: Decal, extent: [number, number],
     if (axis === 'x') geometry.rotateY(sign * Math.PI / 2);
     else if (axis === 'y') geometry.rotateX(-sign * Math.PI / 2);
     else if (sign < 0) geometry.rotateY(Math.PI);
+    if (turn) geometry.rotateY(turn);
     return geometry;
   }
   const geometry = new PlaneGeometry(extent[0], extent[1]);
@@ -265,6 +268,7 @@ function decalGeometry(entity: Entity, marking: Decal, extent: [number, number],
   if (axis === 'x') geometry.rotateY(sign * Math.PI / 2);
   else if (axis === 'y') geometry.rotateX(-sign * Math.PI / 2);
   else if (sign < 0) geometry.rotateY(Math.PI);
+  if (turn) geometry.rotateY(turn);
   const offset = entity.size[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] / 2 + 0.002;
   geometry.translate(axis === 'x' ? sign * offset : 0, axis === 'y' ? sign * offset : 0, axis === 'z' ? sign * offset : 0);
   return geometry;
