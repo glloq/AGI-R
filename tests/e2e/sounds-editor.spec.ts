@@ -308,14 +308,14 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(track).toHaveAttribute('aria-label', /^Budget des sons « PC modeste » : 63 % .*Détails$/);
   await track.click();
   const details = page.getByRole('dialog', { name: 'Budget des sons' });
-  await expect(details.locator('[data-sound-measure]')).toHaveCount(7);
+  await expect(details.locator('[data-sound-measure]')).toHaveCount(6);
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('2 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
   await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 24');
   await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 6 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('5 / 8');
   await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
-  await expect(details).toContainText('Donner le même instrument à deux pistes');
+  await expect(details).toContainText('Rien à alléger');
   await expect(details).toContainText('Tous les sons sont synthétisés');
   await track.press('Escape');
   await expect(details).toBeHidden();

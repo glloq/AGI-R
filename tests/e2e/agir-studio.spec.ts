@@ -529,7 +529,7 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   await expect(bar.getByLabel('Rotation')).toHaveValue('10');
   await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeDisabled();
   const panel = page.locator('[data-sandbox-editor]');
-  await selectEntity(page, 'sombre-cartons');
+  await selectEntity(page, 'caisse');
   await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeEnabled();
   await editorTool(page, 'Déplacer');
   await frameSelection(page);
@@ -549,7 +549,7 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   await page.mouse.move(x, y - height * 0.3, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => Number(await panel.getByLabel('Y (m)').inputValue())).toBeGreaterThan(before + 0.2);
-  // « Échelle »: the green handle stretches the crate (« Cartons à pousser ») upwards, its bottom staying where it was.
+  // « Échelle »: the green handle stretches the crate (« Caisse à pousser ») upwards, its bottom staying where it was.
   const [w0, h0, d0] = await Promise.all(['Largeur', 'Hauteur', 'Profondeur'].map(async name => Number(await panel.getByLabel(name, { exact: true }).inputValue())));
   const bottom = Number(await panel.getByLabel('Y (m)').inputValue()) - h0! / 2;
   await editorTool(page, 'Échelle');
@@ -610,7 +610,7 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   // No « Vue » tool any more (2026-12-09): « Sélection » chooses on a click, navigates on a drag.
   await expect(tools.getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
   const room = await downloadRoom(page);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'sombre-cartons').position[1]).toBeGreaterThan(before + 0.2);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'caisse').position[1]).toBeGreaterThan(before + 0.2);
 });
 
 test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier choisi, le parent emporte ses enfants', async ({ page }) => {
