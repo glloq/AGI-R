@@ -3,17 +3,17 @@
   "version": 1,
   "schemaVersion": 100,
   "campaign": {
-    "id": "agi-r-n1",
+    "id": "agi-r-niveau-1",
     "title": "AGI-R",
-    "entry": "niveau-n1",
+    "entry": "niveau-1-recrutement",
     "migratesFrom": [],
     "routes": []
   },
   "levels": [
     {
-      "id": "niveau-n1",
-      "file": "levels/niveau-n1.json",
-      "bytes": 2655
+      "id": "niveau-1-recrutement",
+      "file": "levels/niveau-1-recrutement.json",
+      "bytes": 223118
     }
   ]
 }

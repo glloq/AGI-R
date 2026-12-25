@@ -619,14 +619,15 @@ export async function enterThroughBoot(page: Page) {
 }
 
 /**
- * The site's game/ folder answered by the former campaign « Complexe R-01 » (seven rooms,
- * tests/fixtures/campagne-r01): the published game is the level N1 alone (greg, 2026-12-14), the
- * tests that cross rooms or open a multi-room package play this one instead. Call before `goto`.
+ * The site's game/ folder answered by another game than the published one (the level 01, large): the
+ * former campaign « Complexe R-01 » (seven rooms, tests/fixtures/campagne-r01) for the tests that
+ * cross rooms, or one empty room (tests/fixtures/jeu-n1) for those that look at the player itself.
+ * Call before `goto`.
  */
-export async function serveCampaignFixture(page: Page) {
+export async function serveCampaignFixture(page: Page, game: 'campagne-r01' | 'jeu-n1' = 'campagne-r01') {
   await page.route(/\/game\/(campaign\.json|levels\/[^/?]+\.json)(\?.*)?$/, route => {
     const name = new URL(route.request().url()).pathname.split('/game/')[1]!;
-    return route.fulfill({ body: readFileSync(`tests/fixtures/campagne-r01/${name}`), contentType: 'application/json' });
+    return route.fulfill({ body: readFileSync(`tests/fixtures/${game}/${name}`), contentType: 'application/json' });
   });
 }
 

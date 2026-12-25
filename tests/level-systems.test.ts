@@ -105,7 +105,7 @@ describe('un niveau avec seulement ses systèmes se joue comme avec tous', () =>
   });
 
   it('les vrais niveaux : N1, Complexe et la campagne', async () => {
-    const n1 = JSON.parse(readFileSync('public/game/levels/niveau-n1.json', 'utf8'));
+    const n1 = JSON.parse(readFileSync('tests/fixtures/jeu-n1/levels/niveau-n1.json', 'utf8'));
     for (const room of [n1, complexeRoom(), ...campaignRooms]) await samePlay(room, 0.5);
   }, 60_000);
 });

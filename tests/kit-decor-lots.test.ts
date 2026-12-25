@@ -1,5 +1,5 @@
 // Lots de décor à la demande (lot P2, ADR 0106) : l'index dit juste, un objet non chargé reste une
-// boîte à sa taille, le chargement remplace la boîte, et la campagne n'en télécharge aucun.
+// boîte à sa taille, le chargement remplace la boîte, et une salle vide n'en télécharge aucun.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { kitAssetFor, kitAssetIds } from '../src/content/asset-kit';
@@ -43,10 +43,10 @@ it('chaque objet tient dans son budget de triangles, même avec ses faces caché
   expect(() => buildKitAsset('utility-post', { size: [...kitAssets['utility-post'].size], color: '#808080', mechanism: { type: 'switch', initial: true } }, true)).not.toThrow();
 });
 
-it('les salles du jeu publié n’utilisent aucun lot de décor', () => {
-  const manifest = JSON.parse(readFileSync('public/game/campaign.json', 'utf8')) as { levels: { file: string }[] };
+it('une salle vide ne demande aucun lot de décor', () => {
+  const manifest = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8')) as { levels: { file: string }[] };
   for (const { file } of manifest.levels) {
-    const room = JSON.parse(readFileSync(`public/game/${file}`, 'utf8')) as { entities: Parameters<typeof kitAssetFor>[0][] };
+    const room = JSON.parse(readFileSync(`tests/fixtures/jeu-n1/${file}`, 'utf8')) as { entities: Parameters<typeof kitAssetFor>[0][] };
     expect(room.entities.map(kitAssetFor).filter(asset => decorLotOf(asset) !== undefined), file).toEqual([]);
   }
 });

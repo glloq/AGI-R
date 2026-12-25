@@ -24,13 +24,13 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/cubes').then(module => module.cubesRoom()) },
   { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
     load: () => import('./maps/noir').then(module => module.noirRoom()) },
-  { key: 'niveau-1', label: 'Niveau 01 · Recrutement', roomId: 'niveau-1-recrutement', guide: 'Le vrai premier niveau, à essayer : R-01 se réveille dans une capsule de stockage de Z Industries, ZIA le prend pour un candidat et lui fait passer trois tests (trier, monter, répondre à Rouge), puis une cérémonie trop grande. Recommencez : ZIA s’en souvient.',
+  { key: 'niveau-1', label: 'Niveau 01 · Recrutement', roomId: 'niveau-1-recrutement', guide: 'Le premier niveau, celui du jeu publié : R-01 se réveille dans une capsule de stockage de Z Industries, ZIA le prend pour un candidat et lui fait passer trois tests (trier, monter, répondre à Rouge), puis une cérémonie trop grande. Recommencez : ZIA s’en souvient.',
     load: () => import('./maps/niveau-1').then(module => module.niveau1Room()) },
   // The bench of the sound engine (audio v2), last of the example maps.
   { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
     load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
-  // The level of the published game (the site's root plays it) and the empty room /AGI-R/Lab opens.
-  { key: 'n1', label: 'N1', roomId: 'niveau-n1', guide: 'Le niveau du jeu publié : une pièce vide, R-01 replié (tank compact) dans sa capsule de départ.',
+  // The former level of the published game and the empty room /AGI-R/Lab opens.
+  { key: 'n1', label: 'Ancien N1 · pièce vide', roomId: 'niveau-n1', guide: 'L’ancien niveau du jeu publié, remplacé par le niveau 01 : une pièce vide, R-01 replié (tank compact) dans sa capsule de départ.',
     load: () => import('./maps/une-piece').then(module => module.n1Room()) },
   { key: 'vide', label: 'Pièce vide', roomId: 'piece-vide', guide: 'Une seule pièce vide, prête à construire un niveau depuis zéro.',
     load: () => import('./maps/une-piece').then(module => module.videRoom()) },
