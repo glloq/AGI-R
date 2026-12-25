@@ -90,7 +90,7 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
         for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(type, () => actions.wind(undefined));
       }
       if (act === 'throw') {
-        element.title = `Lancer · ${entity.label} (maintenir, puis relâcher)`;
+        element.title = `Lancer · ${entity.label} (maintenir : la force monte et descend, la molette la règle ; relâcher)`;
         element.addEventListener('pointerdown', () => actions.toss(entity));
         for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(type, () => actions.toss(undefined));
       }

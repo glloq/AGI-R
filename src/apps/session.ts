@@ -245,7 +245,7 @@ export function startSession(
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   /** MAINS-8: G (or « Lancer », `button`) held on a thing in hand: let go, it is thrown; a tap of G puts it down. */
-  let tossing: { readonly entity: string; readonly button: boolean; ticks: number } | undefined;
+  let tossing: { readonly entity: string; readonly button: boolean; ticks: number; /** Set by the wheel: it no longer comes and goes. */ power?: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
   /**
@@ -1437,7 +1437,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() ?? 0 }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1487,7 +1487,7 @@ export function startSession(
     if (held && !world.gripTarget && !world.dragged && cinematicLock() === 'none') tossing ??= { entity: held.id, button: false, ticks: 0 };
     else queue.push({ type: 'grip' });
   }
-  const tossPower = () => tossing && (throwPower(tossing.ticks / 30) ?? (tossing.button ? 0 : undefined));
+  const tossPower = () => tossing && (tossing.power ?? throwPower(tossing.ticks / 30) ?? (tossing.button ? 0 : undefined));
   function releaseGrip() {
     if (!tossing) return;
     const { entity } = tossing, power = tossPower();
@@ -2043,7 +2043,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.power ?? tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -2584,6 +2584,12 @@ export function startSession(
   }, { signal, capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
+    if (tossing) {
+      // A throw in hand: the wheel sets its strength, and keeps it there.
+      event.preventDefault();
+      tossing.power = clamp(Math.round((tossPower() ?? 0) * 20 - Math.sign(event.deltaY)) / 20, 0, 1);
+      return;
+    }
     if (firstPerson) {
       // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
       event.preventDefault();
