@@ -1234,7 +1234,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       closePops(pop);
       pop.hidden = !pop.hidden;
       opener.setAttribute('aria-expanded', String(!pop.hidden));
-      if (!pop.hidden) opened?.();
+      if (pop.hidden) return;
+      opened?.();
+      // Its button far to the left (the bar on two lines): the panel stays over the plan.
+      pop.style.right = '';
+      const hidden = dock.getBoundingClientRect().left + 4 - pop.getBoundingClientRect().left;
+      if (hidden > 0) pop.style.right = `${-hidden}px`;
     });
     opener.classList.add('sound-pop-tool');
     opener.dataset[data] = '';
