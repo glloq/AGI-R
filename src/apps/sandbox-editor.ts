@@ -42,6 +42,7 @@ import { placeSource } from './source-place';
 import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
+import { mountEditNotice, PLAIN_CHANGE, refuse } from './edit-notice';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
@@ -212,6 +213,10 @@ export interface HistoryOwner {
 
 export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle: HTMLButtonElement, host: EditorHost) {
   const panel = root.querySelector<HTMLElement>('[data-sandbox-editor]')!;
+  /** The settings of what a tool has chosen (a room, its walls, its stairs), in the inspector's place. */
+  const toolBox = document.createElement('div');
+  toolBox.dataset.toolInspector = '';
+  panel.prepend(toolBox);
   const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft, () => storeyView && { elevation: storeyView.elevation, shows: id => !storeyView!.mask.has(id) });
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
@@ -222,6 +227,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Grid step: in the bar over the view (topBar, below).
   const gridStep = { get value() { return snapSelect.value; } };
   const message = q<HTMLElement>('[data-edit-message]');
+  const notice = mountEditNotice(stage, message);
   const connections = q<HTMLElement>('[data-connections]');
   const roomLinks = q<HTMLElement>('[data-room-links]');
   const kind = q<HTMLElement>('[data-entity-kind]');
@@ -367,6 +373,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     surfaces: () => (draft?.entities ?? []).filter(item => item.structure !== 'trigger' && item.mechanism?.type !== 'zone'
       && !off(item.id) && !host.session().edit.cutaway.has(item.id)),
     chose: () => select(undefined),
+    inspectTool: settings => {
+      // Two choices at once made the inspector show a door while the tool set a room.
+      if (settings && selected) select(undefined);
+      toolBox.replaceChildren(...settings ? [settings] : []);
+      panel.toggleAttribute('data-tool-chosen', Boolean(settings));
+      if (settings) panel.closest('[data-panel]')?.scrollTo({ top: 0 });
+    },
     leave: () => setTool('select'),
     draw: (asset, presetId) => drawRoute(asset, presetId),
     opened: () => host.routesOpened?.(),
@@ -506,7 +519,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         message.textContent = `« ${quarter[0]!.label} » tourne par quarts de tour (ses directions suivent les axes) : quart de tour appliqué.`;
       }
     } catch (error) {
-      message.textContent = describeError(error);
+      refuse(message, describeError(error));
     }
   }
   /**
@@ -540,7 +553,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         return freelyTurnable(item) || degrees % 90 === 0 ? turnEntity(item, degrees) : turnEntity(item, Math.round(degrees / 90) * 90);
       });
     } catch (error) {
-      message.textContent = describeError(error);
+      refuse(message, describeError(error));
       return undefined;
     }
   }
@@ -1390,7 +1403,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         if (!join && !free.some(item => item.value === choose.value)) return void commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
         const made = commandFrom(draft, current.id, to, port, { value: commandStep(current), ...(join ? { join: join as 'and' | 'or' } : {}) });
         if ('refusal' in made) {
-          message.textContent = made.refusal;
+          refuse(message, made.refusal);
           choose.value = '';
         } else if (commit(made.room, current.id)) message.textContent = `${made.text} (Ctrl+Z pour revenir).`;
       };
@@ -1553,7 +1566,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           plan = true;
         }
       } catch (error) {
-        message.textContent = describeError(error);
+        refuse(message, describeError(error));
         showSelection();
         return false;
       }
@@ -1562,7 +1575,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     try {
       if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = carryChildren(draft, candidate as Room);
     } catch (error) {
-      message.textContent = describeError(error);
+      refuse(message, describeError(error));
       return false;
     }
     // Recording a pose (mode « Animer »): a moved, turned or resized object keeps its place in
@@ -1595,7 +1608,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
-      message.textContent = describeError(parsed.error);
+      refuse(message, describeError(parsed.error));
       return false;
     }
     // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
@@ -1608,7 +1621,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
     if (fixed) {
-      message.textContent = fixed;
+      refuse(message, fixed);
       showSelection();
       return false;
     }
@@ -1621,7 +1634,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const taken = takenDoors(previous, draft);
     const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
     message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
-      : locked ?? 'Salle modifiée. « Tester » la joue telle qu’elle est maintenant.';
+      : locked ?? PLAIN_CHANGE;
     if (linked) {
       linkNext = undefined;
       message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;
@@ -1666,10 +1679,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
 
+  /** Where the author was looking, and what was chosen (FINITION-1): found again after a test. */
+  interface EditView { readonly focus?: [number, number, number]; readonly orbit: ReturnType<typeof defaultOrbit>; readonly selected?: string }
   /** The document as « Tester » left it, with its history: found again by « Éditer » (LIENS-40). */
-  let tested: { readonly room: Room; readonly text: string } | undefined;
+  let tested: { readonly room: Room; readonly text: string; readonly view: EditView } | undefined;
   async function enter(start?: Room) {
-    const back = !start && tested && JSON.stringify(host.session().world.room) === tested.text ? tested.room : undefined;
+    const same = !start && tested && JSON.stringify(host.session().world.room) === tested.text ? tested : undefined;
+    const back = same?.room;
     let room = structuredClone(start ?? back ?? host.session().world.room);
     tested = undefined;
     // A room without any link gets its assembly tree from the contacts (table on the floor,
@@ -1706,14 +1722,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toggle.innerHTML = `${icon('play')}<span>Tester</span>`;
     toggle.setAttribute('aria-pressed', 'true');
     // Overview of the whole room; the view bar switches to plan, front or robot views.
-    const overview = cameraPreset(room, 'three-quarter');
+    // Back from a test, the author finds the view as it was left.
+    const overview = same?.view ?? cameraPreset(room, 'three-quarter');
     host.session().edit.focus(overview.focus);
     host.session().orbit = overview.orbit;
     cameraBar.show(true);
     toolBar.hidden = topBar.hidden = false;
     setTool(tool);
     message.textContent = '';
-    select(undefined);
+    select(same ? keptChoice(same.view.selected) : undefined);
     const { listPictures } = await import('../loading/author-pictures');
     textures = await listPictures();
     if (editing()) fields.load(prop());
@@ -1722,6 +1739,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function leave(play = true) {
     wayTool.stop();
     const room = draft;
+    const view: EditView = { focus: host.session().edit.focused, orbit: host.session().orbit, selected };
     draft = undefined;
     drag = undefined;
     selected = undefined;
@@ -1735,7 +1753,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toggle.setAttribute('aria-pressed', 'false');
     if (play && room) {
       host.rebuild(room, false);
-      tested = { room, text: JSON.stringify(host.session().world.room) };
+      tested = { room, text: JSON.stringify(host.session().world.room), view };
       // Back to the third-person camera behind R-01.
       host.session().orbit = defaultOrbit();
     }
@@ -2089,7 +2107,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       host.session().edit.ghost();
       if (keep && slid && current && draft && (slid.entity.position.some((value, i) => value !== current.position[i]) || JSON.stringify(slid.entity.mechanism) !== JSON.stringify(current.mechanism))) {
         if (!slid.valid) {
-          message.textContent = slid.reason ?? 'Placement impossible ici.';
+          refuse(message, slid.reason ?? 'Placement impossible ici.');
           showSelection();
         } else commit({ ...draft, entities: draft.entities.map(item => item.id === id ? slid.entity : item) }, id);
       } else showSelection();
@@ -2272,7 +2290,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         try {
           next = regarnish(draft, baseId, garnish, arrangement);
         } catch (error) {
-          message.textContent = describeError(error);
+          refuse(message, describeError(error));
           return;
         }
         if (commit(next, baseId)) choosePicked(baseId);
@@ -2312,7 +2330,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     try {
       if (commitGroup(attach(draft, children, parent.id))) message.textContent = `${children.length} objet(s) lié(s) à « ${parent.label} ».`;
     } catch (error) {
-      message.textContent = describeError(error);
+      refuse(message, describeError(error));
     }
   }
   function unlinkSelection() {
@@ -2411,12 +2429,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           const ids = new Set(group().map(item => item.id));
           commitGroup({ ...draft, entities: objects(draft).map(item => (ids.has(item.id) ? (freelyTurnable(item) || command.value % 90 === 0 ? turnEntity(item, command.value) : turnEntity(item, Math.round(command.value / 90) * 90)) : item)) });
         } catch (error) {
-          message.textContent = describeError(error);
+          refuse(message, describeError(error));
           return;
         }
       } else turnSelection(axis, Math.round(command.value / 90));
     }
-    if (!message.textContent || message.textContent.startsWith('Salle modifiée')) message.textContent = `${said} : appliqué (Ctrl+Z pour revenir).`;
+    if (!message.textContent || message.textContent === PLAIN_CHANGE) message.textContent = `${said} : appliqué (Ctrl+Z pour revenir).`;
   }
 
   function changeGroup(change: (item: Entity) => Entity) {
@@ -2461,7 +2479,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       try {
         if (commitPlan(rebuiltByPlan(draft, [...gone].reduce(withoutOpening, draft.floorPlan)), undefined)) message.textContent = 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).';
       } catch (error) {
-        message.textContent = describeError(error);
+        refuse(message, describeError(error));
       }
       return;
     }
@@ -2555,7 +2573,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const position = positions.map(field => field.valueAsNumber);
     const size = sizes.map(field => field.valueAsNumber);
     if (![...position, ...size].every(Number.isFinite)) {
-      message.textContent = 'Position et dimensions doivent être des nombres.';
+      refuse(message, 'Position et dimensions doivent être des nombres.');
       return;
     }
     if (current.id === ROBOT_OBJECT) {
@@ -2827,6 +2845,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     link: linkSelection,
     unlink: unlinkSelection,
     report(text: string) { message.textContent = text; },
+    /** The same line for what the editor refuses to do, and why (marked over the view). */
+    refuse(text: string) { refuse(message, text); },
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
     get selection() { return prop(); },
@@ -2857,6 +2877,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     dispose() {
       controller.abort();
       cameraBar.dispose();
+      notice.dispose();
       toolBar.remove();
       topBar.remove();
     },

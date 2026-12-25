@@ -42,7 +42,7 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   await expect(edit.locator('[data-route-validate]')).toBeEnabled();
   await edit.locator('[data-route-validate]').click();
   // Validated: the pipe is laid, nothing is chosen, the window stays for the next one.
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (25)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (25)');
   await expect(view).not.toHaveAttribute('data-tube-selected', /./);
   await expect(win).toBeVisible();
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
@@ -58,25 +58,25 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   await edit.locator('[data-route-remove-point]').click();
   await expect.poll(async () => (await path(view)).length).toBe(count);
   await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-1');
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (25)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (25)');
 
   // « Supprimer le tracé »: gone; one step of undo brings it back.
   await edit.locator('[data-route-delete]').click();
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (24)');
   await page.keyboard.press('Control+z');
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (25)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (25)');
 
   // A marking: drawn, validated, then a point added and removed the same way.
   await openTool(page.locator('[data-panel="left"]'), 'marking');
   for (const [x, y] of await screen(view, [[-1.8, 0, 1.6], [0.2, 0, 1.6]])) await page.mouse.click(x, y);
   await edit.locator('[data-route-validate]').click();
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (26)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (26)');
   await left.locator('[data-route-item="ligne-1"]').click();
   await expect(view).toHaveAttribute('data-line-selected', 'ligne-1');
   await edit.locator('[data-route-add-point]').click();
   await expect(edit.locator('[data-route-remove-point]')).toBeEnabled();
   await edit.locator('[data-route-remove-point]').click();
   await expect(edit.locator('[data-route-remove-point]')).toBeDisabled();
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (26)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (26)');
   await page.screenshot({ path: test.info().outputPath('traces-edition.png') });
 });

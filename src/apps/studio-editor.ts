@@ -132,7 +132,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textu
 
   function write(next: Room) {
     replace(JSON.stringify(next, null, 2));
-    editResult.textContent = 'Salle modifiée. Cliquez sur « Jouer ici » pour l’essayer.';
+    editResult.textContent = 'Niveau modifié. Cliquez sur « Jouer ici » pour l’essayer.';
   }
 
   const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; }, textures);

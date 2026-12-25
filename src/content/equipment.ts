@@ -116,7 +116,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       { value: 'speaker', label: 'Haut-parleur mural' },
       { value: 'kit:pa-horn', label: 'Pavillon' },
-      { value: 'kit:ceiling-speaker', label: 'Plafonnier' },
+      { value: 'kit:ceiling-speaker', label: 'Haut-parleur de plafond' },
       { value: 'kit:intercom', label: 'Interphone' },
     ],
     next: 'do',
@@ -130,7 +130,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       { value: 'security-camera', label: 'Caméra orientable' },
       { value: 'kit:ball-camera', label: 'Caméra boule' },
-      { value: 'kit:ptz-dome', label: 'Dôme tournant' },
+      { value: 'kit:ptz-dome', label: 'Caméra dôme tournante' },
     ],
     next: 'when',
     unlinked: 'Ne commande rien encore',
@@ -475,4 +475,20 @@ export function equipmentTie(item: EquipmentItem, family: EquipmentFamily): stri
     item.reactions ? `${item.reactions} réaction${item.reactions > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
   return parts.length ? `Relié : ${parts.join(', ')}` : item.fixed ? '' : item.alone ?? EQUIPMENT[family].unlinked ?? '';
+}
+
+/** A name without what a tile adds to it: « (à saisir) », « + carte ». */
+const bareName = (text: string) => text.replace(/\s*(\(.*?\)|\+.*$)/g, '').trim();
+
+/**
+ * The name an object takes when a tool's tile places it (FINITION-1, docs/190): « Caisse à pousser »
+ * came as « Bloc poussable », so the author looked for it in every list. The tile's words win; a tile
+ * that only shortens the object's name (« Alerte » for « Affiche d’alerte ») or details it leaves it.
+ */
+export function toolName(value: string, label: string): string {
+  const tile = Object.values(EQUIPMENT).flatMap(spec => spec.models).find(model => model.value === value);
+  if (!tile) return label;
+  const [shown, own] = [bareName(tile.label), bareName(label)];
+  const [a, b] = [shown.toLowerCase(), own.toLowerCase()];
+  return a.includes(b) || b.includes(a) ? label : shown;
 }

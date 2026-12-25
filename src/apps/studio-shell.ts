@@ -32,7 +32,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="button" class="icon-button has-icon" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
             </span></div>
           <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : un niveau ou une démo, ou un fichier de niveau AGI-R">${icon('folder')}</button>
-          <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger la salle en cours, échanges avec Blender">${icon('download')}</button>
+          <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger le niveau en cours, échanges avec Blender">${icon('download')}</button>
           <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
           <span class="studio-rule" aria-hidden="true"></span>
           <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
@@ -68,7 +68,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <details class="load-file" data-load-more><summary>Fichier ou plan 2D…</summary>
           <label for="studio-room-file">Ouvrir un fichier de niveau</label>
           <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
-          <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
+          <p class="hint">Un seul fichier : il contient le niveau et ses textures et modèles importés.</p>
           <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
         </details>
         <form method="dialog"><button data-close>Fermer</button></form>
@@ -83,6 +83,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <h2>Exporter la scène</h2>
         <p class="hint">Le niveau tel qu’il est maintenant, en un seul fichier avec les images et modèles qu’il utilise.</p>
         <div class="resource-export" data-resource-export></div>
+        <div class="export-reach" data-export-review></div>
         <div class="export-reach" data-export-reach></div>
         <ul class="export-choices">
           <li><button type="button" data-room-export>Exporter le niveau</button> <span>Pour le garder ou le continuer plus tard, dans le Lab.</span></li>

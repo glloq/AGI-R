@@ -466,8 +466,12 @@ export function mount(host: HTMLElement) {
     reachList.replaceChildren();
     if (!active) return;
     try {
-      const { renderExportReach } = await import('./export-reach');
+      const { renderExportReach, renderExportReview } = await import('./export-reach');
       const editor = editing?.editor;
+      renderExportReview(host.querySelector<HTMLElement>('[data-export-review]')!, editor?.document ?? session.world.room, editing && (() => {
+        host.querySelector<HTMLDialogElement>('[data-export]')!.close();
+        void editing!.openChecks();
+      }));
       renderExportReach(reachList, editor?.document ?? session.world.room, editor && (next => {
         const done = editor.commit(next);
         if (done) void listReach();
@@ -487,7 +491,7 @@ export function mount(host: HTMLElement) {
     try {
       const { gameLevel, describeGameLevel } = await import('../content/game-export');
       const level = gameLevel(editing?.editor.document ?? session.world.room);
-      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Salle « ${level.room.title} » exportée pour le jeu (${describeGameLevel(level)})`, true);
+      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Niveau « ${level.room.title} » exporté pour le jeu (${describeGameLevel(level)})`, true);
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
