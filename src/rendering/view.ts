@@ -1160,9 +1160,9 @@ export class View {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) && (!this.live || (!unseenVolume(entity) && world.visible(entity))) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
-      let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
+      let [x, y, z] = this.still ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
       if (dragged) {
         // Dragged from its place in the room: an animated pose moves by the same amount.
@@ -1196,7 +1196,7 @@ export class View {
         this.shadowMoved(entity, object);
         this.changes++;
       }
-      if (!this.editable && !item.place && mechanism?.type === 'door') {
+      if (!this.still && !item.place && mechanism?.type === 'door') {
         // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
         const open = world.active(entity.id);
         item.door ??= { motion: new DoorMotion(open, world.seconds), rest: object.quaternion.clone(), turn: 0 };
@@ -1214,7 +1214,7 @@ export class View {
         }
         if (moving) this.changes++;
       }
-      if (!this.editable && !item.place && mechanism?.type === 'decal') {
+      if (!this.still && !item.place && mechanism?.type === 'decal') {
         // A printed sheet is drawn coming out of its printer while the page prints (docs/engine/29).
         const printer = world.printerOf(entity.id);
         const progress = printer ? world.printProgress(printer.id) : 0;
@@ -1225,7 +1225,7 @@ export class View {
           this.changes++;
         }
       }
-      if (this.editable && !item.place && mechanism?.type === 'security-camera') {
+      if (this.still && !item.place && mechanism?.type === 'security-camera') {
         // Lot CM-1: in the editor the head looks where it is aimed (the middle of its sweep, its pitch).
         const yaw = frontYaw(entity) + mechanism.yaw;
         const pitch = cameraHeadPitches(entity.model) ? mechanism.pitch : 0;
@@ -1234,7 +1234,7 @@ export class View {
           this.changes++;
         }
       }
-      if (!this.editable && !item.place && mechanism?.type === 'security-camera') {
+      if (!this.still && !item.place && mechanism?.type === 'security-camera') {
         // The head turns about its centre: yaw of the sweep, then pitch down (docs/engine/29).
         const pose = world.cameraPose(entity.id);
         const pitch = pose && cameraHeadPitches(entity.model) ? pose.pitch : 0;
@@ -1254,12 +1254,12 @@ export class View {
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
-        if (!this.editable && mechanism?.type === 'push-block') {
+        if (!this.still && mechanism?.type === 'push-block') {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowMoved(entity, object);
       }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
-      if (!this.editable && mechanism?.type === 'push-block') {
+      if (!this.still && mechanism?.type === 'push-block') {
         // Its authored angle is in the model's own turn as well as in the block's.
         const base = (object.userData.agiBaseYaw ??= object.rotation.y - (entity.angle ?? 0) * Math.PI / 180) as number;
         const yaw = base + world.blockAngle(entity);
@@ -1269,7 +1269,7 @@ export class View {
         }
       }
       // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
-      if (!this.editable && !mechanism && entity.grippable) {
+      if (!this.still && !mechanism && entity.grippable) {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
         const yaw = base + world.angle(entity.id);
         if (object.rotation.y !== yaw) {
@@ -1286,7 +1286,7 @@ export class View {
         const turning = handle ?? object;
         const axis = handle && mechanism.axis !== 'y' && visualQuarterTurns(entity) % 2 ? (mechanism.axis === 'x' ? 'z' : 'x') : mechanism.axis;
         // Without a handle it turns whole: what it stands on turns it about the vertical first (PORTER-2).
-        const under = !handle && !this.editable && world.carriesDecor ? world.riderAngle(entity.id) : 0;
+        const under = !handle && !this.still && world.carriesDecor ? world.riderAngle(entity.id) : 0;
         if (axis === 'y') angle += under;
         else if (under || object.userData.agiRiderTurn) {
           const rest = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
@@ -1315,7 +1315,7 @@ export class View {
       // What goes along with something R-01 moves turns with it, whatever way it lies (PORTER-1, PORTER-2).
       // A control without a handle of its own turns whole, just above.
       const whole = mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates && !object.userData[TURNING_PART];
-      if (!this.editable && !whole && world.carriesDecor && world.riderOn(entity.id) !== undefined) {
+      if (!this.still && !whole && world.carriesDecor && world.riderOn(entity.id) !== undefined) {
         const turn = world.riderAngle(entity.id);
         if (((object.userData.agiRiderTurn as number | undefined) ?? 0) !== turn) {
           const rest = (object.userData.agiRiderRest ??= object.quaternion.clone()) as T.Quaternion;
@@ -1325,11 +1325,11 @@ export class View {
           this.changes++;
         }
       }
-      if (entity.jacks && this.jacks?.pose(entity, object, this.editable ? undefined : world.jacks?.pose(entity.id))) {
+      if (entity.jacks && this.jacks?.pose(entity, object, this.still ? undefined : world.jacks?.pose(entity.id))) {
         this.shadowMoved(entity, object);
         this.changes++;
       }
-      if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
+      if (item.slime && this.slimes?.pose(entity, object, this.still ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.still)) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
         if (pose && item.capsule.update(pose)) {
@@ -1339,7 +1339,7 @@ export class View {
         }
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
-      item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
+      item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
       if (object.visible && item.walker?.update(object, world.seconds, workOf(entity, world))) {
         this.changes++;
         this.shadowMoved(entity, object);
@@ -1358,7 +1358,7 @@ export class View {
         }
       }
       const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
-      if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
+      if (item.cone?.update(object, object.visible && !!shown, !this.still && world.cameraSees(entity.id))) {
         this.changes++;
         // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
         this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
@@ -1805,10 +1805,10 @@ export class View {
   }
 
   private animateObjects(world: World) {
-    const engine = this.editable ? this.previewEngine : world.animation;
+    const engine = this.still ? this.previewEngine : world.animation;
     if (!engine && !this.boundEngine) return;
     if (this.bindingDirty || engine !== this.boundEngine) {
-      this.binder.bind(engine, this.dynamic, this.editable);
+      this.binder.bind(engine, this.dynamic, this.still);
       this.boundEngine = engine;
       this.bindingDirty = false;
       this.changes++;
@@ -1816,7 +1816,7 @@ export class View {
       this.renderer.domElement.dataset.animatedVisuals = String(this.binder.count);
     }
     if (!engine) return;
-    const { changed, shadows } = this.binder.update(this.editable ? 0 : world.seconds);
+    const { changed, shadows } = this.binder.update(this.still ? 0 : world.seconds);
     if (changed) this.changes++;
     if (shadows) for (const { entity, object } of this.binder.moved) if (object) this.shadowMoved(entity, object);
     // Diagnostic for tests (lot AR-3): the pose of articulated models the animations hold.
@@ -1828,6 +1828,27 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.previewEngine = engine;
     this.changes++;
+  }
+
+  /** Edit mode: a world runs in the view (« Voir tourner » of « Animer »), drawn as in play. */
+  private live = false;
+  /** The document is drawn, not a world that runs. */
+  private get still() {
+    return this.editable && !this.live;
+  }
+
+  /** Edit mode: the view shows the world given to `draw` running, or the document again (what moved is made anew). */
+  setLive(on: boolean) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    if (on === this.live) return;
+    this.live = on;
+    // The links and the zones would cover what runs.
+    this.setEditLines(this.editLines);
+    if (on) return;
+    this.leaves.clear();
+    const moved = this.dynamic.filter(({ entity, object, ...item }) => entity.mechanism || entity.route || entity.jacks || entity.grippable || entity.parent !== undefined || item.rig || item.walker || item.capsule || item.place
+      || entity.position.some((value, axis) => Math.abs(value - object.position.getComponent(axis)) > 1e-6));
+    for (const { entity } of moved) this.upsertEntity(entity);
   }
 
   /**
@@ -2850,7 +2871,7 @@ export class View {
     this.wires.geometry.dispose();
     this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.wires.visible = this.editLines && segments.length > 0;
+    this.wires.visible = this.still && this.editLines && segments.length > 0;
     this.changes++;
   }
 
@@ -2859,10 +2880,10 @@ export class View {
   setEditLines(on: boolean) {
     this.editLines = on;
     const drawn = (lines: T.LineSegments) => (lines.geometry.getAttribute('position')?.count ?? 0) > 0;
-    this.wires.visible = on && drawn(this.wires);
-    this.jumps.visible = this.editable && on && drawn(this.jumps);
-    this.aims.visible = this.editable && on && drawn(this.aims);
-    this.guides.visible = this.editable && on && drawn(this.guides);
+    this.wires.visible = this.still && on && drawn(this.wires);
+    this.jumps.visible = this.still && on && drawn(this.jumps);
+    this.aims.visible = this.still && on && drawn(this.aims);
+    this.guides.visible = this.still && on && drawn(this.guides);
     this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
   }
@@ -2885,7 +2906,7 @@ export class View {
     this.jumps.geometry.dispose();
     this.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.jumps.visible = this.editable && this.editLines && positions.length > 0;
+    this.jumps.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.jumpGuides = String(links.length);
     this.changes++;
   }
@@ -2903,7 +2924,7 @@ export class View {
     this.aims.geometry.dispose();
     this.aims.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.aims.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.aims.visible = this.editable && this.editLines && positions.length > 0;
+    this.aims.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.cameraAims = String(positions.length / 6);
     this.changes++;
   }
@@ -2925,7 +2946,7 @@ export class View {
     this.guides.geometry.dispose();
     this.guides.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.guides.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.guides.visible = this.editable && this.editLines && positions.length > 0;
+    this.guides.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
     this.changes++;
   }

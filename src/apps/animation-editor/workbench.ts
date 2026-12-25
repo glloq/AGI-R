@@ -14,6 +14,7 @@ import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
+import type { LiveRun } from './live-run';
 import type { AnimationPreview } from './preview';
 
 export type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -75,6 +76,9 @@ export interface Workbench {
   setRouteOpen(id: string | undefined): void;
   /** Chooses an object that moves by itself and shows its steps in the pane « Cycles » (LOGIQUE-1). */
   openCycle(id: string): void;
+  /** The level running in the view (« Voir tourner » of « Cycles », FINITION-5), if any. */
+  live(): LiveRun | undefined;
+  setLive(on: boolean): void;
   /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */
