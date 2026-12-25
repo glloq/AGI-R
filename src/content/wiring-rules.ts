@@ -20,7 +20,7 @@ export { actionText, ruleText } from './wiring-reading';
  */
 export type RuleGroup = 'object' | 'animation' | 'logic';
 export const ruleGroupLabels: Readonly<Record<RuleGroup, readonly [sources: string, actions: string]>> = {
-  object: ['Objets de la salle', 'Objets de la salle'],
+  object: ['Objets du niveau', 'Objets du niveau'],
   animation: ['Animations, cinématiques, robot', 'Animations, cinématiques, robot'],
   logic: ['Blocs logiques', 'Blocs logiques'],
 };
