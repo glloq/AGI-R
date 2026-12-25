@@ -1,0 +1,25 @@
+import { expect, test } from 'vitest';
+import { World } from '../src/runtime/world';
+import { UP } from '../src/content/maps/complexe/commun';
+import { at, direct, settle } from './complexe-kit';
+
+test('Complexe MURET-1 : deux murets à l’étage de ZIA, R-01 bute contre le droit et contre celui en biais', () => {
+  const room = direct();
+  expect(room.routes!.filter(route => route.kind === 'low-wall').map(route => route.id)).toEqual(['muret-angle', 'muret-biais']);
+  const push = (x: number, z: number, dx: number, dz: number) => {
+    const world = new World(room);
+    at(world, x, z);
+    world.player[1] = UP;
+    settle(world);
+    expect(world.player[1]).toBeCloseTo(UP, 1);
+    for (let tick = 0; tick < 90; tick++) world.step(dx, dz, 1 / 30);
+    return world.player;
+  };
+  // Westwards against the straight one (x 6.5), southwards against the slanted one (z 4.55 at x 5.3).
+  const west = push(7.5, 4.3, -1, 0);
+  expect(west[0]).toBeGreaterThan(6.55);
+  expect(west[0]).toBeLessThan(7);
+  const south = push(5.3, 3.6, 0, 1);
+  expect(south[2]).toBeGreaterThan(3.8);
+  expect(south[2]).toBeLessThan(4.5);
+});

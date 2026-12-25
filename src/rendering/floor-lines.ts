@@ -127,7 +127,11 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const allTubes = valid.filter(isTube);
   // Signal cables: a mesh and a material each, their glow follows their object (docs/55 § 8.2).
   const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
-  const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube)));
+  // Low walls (lot MURET-1): one mesh for them all, that casts its shadow; made only where there are some.
+  const isLowWall = (tube: (typeof allTubes)[number]) => tube.profile === 'barrier' && tube.kind === 'low-wall';
+  const lowWallTubes = allTubes.filter(isLowWall);
+  const lowWalls = lowWallTubes.length ? tubesMesh(lowWallTubes) : undefined;
+  const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube) && !isLowWall(tube)));
   const signalMeshes = signalTubes.map(tube => ({ tube, mesh: tubesMesh([tube]) }));
   // Glowing lines (lot TR-3): one unlit mesh for the room, whatever their number; one lit by an
   // object (lot TR-4), a mesh of its own.
@@ -140,7 +144,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signalDots = signalGlows.map(tube => ({ tube, dots: glowDots([tube]) })).filter(item => item.dots.length);
   const dotCount = plainDots.length + signalDots.reduce((sum, item) => sum + item.dots.length, 0);
   const glowTriangles = (glows?.triangles ?? 0) + glowSignalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0) + dotCount * DOT_TRIANGLES;
-  const tubeTriangles = tubes.triangles + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
+  const tubeTriangles = tubes.triangles + (lowWalls?.triangles ?? 0) + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const wearTriangles = built.wear.triangles + built.wearMovers.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const triangles = lineTriangles + tubeTriangles + glowTriangles + wearTriangles;
@@ -188,6 +192,11 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   patchFeet(tubeMaterial);
   const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', tubeMaterial) : undefined;
   tubeMesh?.updateMatrix();
+  const lowWallMesh = lowWalls && meshOf(lowWalls, 'low-walls', tubeMaterial);
+  if (lowWallMesh) {
+    lowWallMesh.castShadow = true;
+    lowWallMesh.updateMatrix();
+  }
   // Unlit: their colour is what they show, in the dark as in full light; no light of the engine.
   const glowMaterial = glows?.triangles ? new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: 'glow' }) : undefined;
   const glowObject = glows && glowMaterial ? meshOf(glows, 'glow', glowMaterial) : undefined;
@@ -250,7 +259,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...(wearLevel ? [wearLevel] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
+    meshes: [...(level ? [level] : []), ...(wearLevel ? [wearLevel] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(lowWallMesh ? [lowWallMesh] : []), ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
     movers,
     signals,
     light(glow) {

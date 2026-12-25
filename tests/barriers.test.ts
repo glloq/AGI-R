@@ -3,6 +3,11 @@ import { BARRIER_KIND_STYLES, barrierSchema, glowSchema, routeIssues, routesOf, 
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
 import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
 import { BARRIER, GLOW, glowDots, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
+import { moveRoom, rebuiltByPlan } from '../src/content/floor-plan';
+import { n1Room } from '../src/content/maps/une-piece';
+import type { Room } from '../src/content/room';
+import { buildFloorLines, disposeFloorLines } from '../src/rendering/floor-lines';
+import { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } from '../src/runtime/terrain';
 import { DOT_TRIANGLES, glowDotsGeometry } from '../src/rendering/glow-dots';
 
 const barrier = (input: Partial<Barrier> & Pick<Barrier, 'points'>): Barrier => barrierSchema.parse({ id: 'bordure-1', profile: 'barrier', ...input });
@@ -50,6 +55,29 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
     for (let i = 2; i < mesh.positions.length; i += 3) minZ = Math.min(minZ, mesh.positions[i]!);
     expect(minZ).toBeGreaterThanOrEqual(-1e-6);
     expect(mesh.triangles).toBeLessThan(40);
+  });
+
+  it('muret (MURET-1) : un mur bas plein, 12 triangles par partie droite, solide de toute son épaisseur', () => {
+    const wall = barrier({ kind: 'low-wall', height: 1.5, radius: 0.1, solid: true, points: [[0, 0, 0, 3], [2, 0, 0, 3]] });
+    const mesh = tubesMesh([wall]);
+    expect(mesh.triangles).toBe(12);
+    expect(span(mesh)[1]).toBeCloseTo(1.5, 4);
+    expect(barrierBodies(wall)).toEqual([{ position: [1, 0.75, 0], size: [2.2, 1.5, 0.2] }]);
+  });
+
+  it('muret : son maillage à part projette une ombre, les autres tracés non', () => {
+    const lines = buildFloorLines([
+      barrier({ id: 'muret', kind: 'low-wall', points: [[0, 0, 0, 3], [2, 0, 0, 3]] }), barrier({ points: [[0, 0, 1, 3], [2, 0, 1, 3]] }),
+    ], [], { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder })!;
+    expect(lines.meshes.map(mesh => [mesh.name, mesh.castShadow])).toEqual([['tubes', false], ['low-walls', true]]);
+    disposeFloorLines(lines);
+  });
+
+  it('muret : il suit sa pièce déplacée, les autres tracés restent', () => {
+    const room = n1Room();
+    const routes = [barrier({ id: 'muret', kind: 'low-wall', points: [[2, 0, 2, 3], [4, 0, 3, 3]] }), barrier({ id: 'rambarde', points: [[2, 0, 4, 3], [4, 0, 4, 3]] })];
+    const moved = rebuiltByPlan({ ...room, routes } as Room, moveRoom(room.floorPlan!, room.floorPlan!.rooms[0]!.id, 1.5, -1));
+    expect(moved.routes!.map(route => route.points)).toEqual([[[3.5, 0, 1, 3], [5.5, 0, 2, 3]], routes[1]!.points]);
   });
 
   it('cordon : poteaux sur socle et corde qui pend entre eux ; main courante : barre décollée du mur sur pattes', () => {

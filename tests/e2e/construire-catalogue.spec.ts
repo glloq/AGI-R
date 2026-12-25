@@ -63,7 +63,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await families.nth(2).click();
   await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Ennemis', 'Pièges de téléportation']);
   await families.nth(3).click();
-  await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
+  await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Murets et rambardes', 'Marquage']);
   // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.
   await families.nth(1).click();
   await expect(row.getByRole('button')).toHaveText(['Affiches et papiers', 'Écrans', 'Projecteurs', 'Haut-parleurs', 'Caméras', 'Ambiances sonores']);

@@ -30,16 +30,18 @@ const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'B
 const GLOW_SPACINGS = [0.25, 0.5, 1, 2] as const;
 const GLOW_HELP = 'Veilleuses : petits points lumineux espacés · Bandeau LED : bande lumineuse continue ; ils brillent sans éclairer (aucune lampe en plus)';
 /** Kinds of barriers (lot TR-2) and their usual heights, offered in the bar. */
-const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' };
+const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' };
 /** Names of the styles of a kind (lot TR-8): the kind's own first (absent from the room). */
-const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail', paint: 'Pleine' };
+const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail', paint: 'Pleine' };
 const BARRIER_STYLE_NAMES: Record<NonNullable<Barrier['style']>, string> = { bars: 'Barreaux', panel: 'Tôle perforée', cables: 'Câbles tendus', glass: 'Vitre', tube: 'Tube simple', frame: 'Verre feuilleté', mesh: 'Grillage', planks: 'Planches', square: 'Carrée', double: 'Double', belt: 'Sangle', chain: 'Chaîne', dashes: 'Tirets', hazard: 'Hachurée', arrows: 'Flèches' };
 const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
-  plinth: [0.05, 0.08, 0.12, 0.2], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2], paint: [0.03],
+  plinth: [0.05, 0.08, 0.12, 0.2], 'low-wall': [0.3, 0.5, 0.75, 1, 1.25, 1.5], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2], paint: [0.03],
 };
 /** Widths of a painted band (half-widths, m): 5, 8 and 10 cm. */
 const PAINT_RADII = [0.025, 0.04, 0.05] as const;
-const BARRIER_HELP = 'Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
+/** Thicknesses of a low wall (half, m): 5 to 20 cm. */
+const LOW_WALL_RADII = [0.025, 0.05, 0.075, 0.1] as const;
+const BARRIER_HELP = 'Muret : petit mur plein · Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
 export interface TubeHost extends Pick<ArrowHost, 'gizmo'> {
@@ -222,7 +224,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** The surface under the pointer and the point a tube of `radius` goes through there. */
   function pick(x: number, y: number, radius: number) {
     const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
-    const hit = surfaceHit(host.surfaces(), origin, direction);
+    let hit = surfaceHit(host.surfaces(), origin, direction);
+    const settings = shown();
+    if (hit && hit.face !== 3 && settings.profile === 'barrier' && settings.kind === 'low-wall') {
+      // A low wall stands on the ground: a click on a wall gives the foot of that wall.
+      const from = [0, 1, 2].map(axis => hit!.at[axis]! + hit!.normal[axis]! * 0.02) as unknown as Vec3;
+      const ground = surfaceHit(host.surfaces(), from, [0, -1, 0]);
+      if (ground) hit = { ...ground, distance: hit.distance };
+    }
     return hit ? { hit, point: tubePointAt(hit, radius, SURFACE_GRID), origin, direction } : undefined;
   }
 
@@ -338,10 +347,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.setAttribute('aria-pressed', String(button.dataset.tubeColor === settings.color));
     const paint = settings.profile === 'barrier' && settings.kind === 'paint';
     const look = settings.profile === 'cable' ? settings.look : settings.profile;
-    const radii = paint ? [...PAINT_RADII] : [...RADII[look]];
+    const lowWall = settings.profile === 'barrier' && settings.kind === 'low-wall';
+    const radii = paint ? [...PAINT_RADII] : lowWall ? [...LOW_WALL_RADII] : [...RADII[look]];
     if (!radii.includes(settings.radius)) radii.push(settings.radius);
     radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${paint ? `${Math.round(value * 200)} cm de large` : look === 'busbar' ? section(value) : look === 'tray' ? `${Math.round(value * 2 * TRAY.half * 100)} cm de large` : look === 'protector' ? `${Math.round(value * 2 * PROTECTOR.half * 100)} cm de large` : size(value)}</option>`).join('');
-    radiusSelect.title = radiusSelect.ariaLabel = paint || look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
+    radiusSelect.title = radiusSelect.ariaLabel = paint || look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : lowWall ? 'Épaisseur du muret' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
     glowSelect.hidden = kind !== 'glow';
     spacingSelect.hidden = !(settings.profile === 'glow' && settings.kind === 'dots');
     if (settings.profile === 'glow') {
@@ -410,7 +420,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       remove.title = `Supprimer ${settings.kind === 'dots' ? 'les veilleuses' : 'le bandeau'} (Suppr)`;
     } else if (settings.profile === 'barrier') {
       const name = BARRIER_NAMES[settings.kind];
-      const feminine = settings.kind !== 'cord';
+      const feminine = settings.kind !== 'cord' && settings.kind !== 'low-wall' && settings.kind !== 'bumper';
       title.textContent = tube ? numberedName(name, tube.id) : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
       remove.title = `Supprimer ${feminine ? 'la' : 'le'} ${name.toLowerCase()} (Suppr)`;
     } else {
@@ -577,7 +587,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   kindSelect.onchange = () => {
     const kind = kindSelect.value as Barrier['kind'];
     const heights = BARRIER_HEIGHTS[kind];
-    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: true, style: undefined } as AnySettings);
+    // A low wall is thicker than posts and rails: its thickness comes and goes with the kind.
+    const from = shown();
+    const was = from.profile === 'barrier' && from.kind === 'low-wall';
+    const radius = was === (kind === 'low-wall') ? {} : { radius: was ? 0.02 : 0.05 };
+    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: true, style: undefined, ...radius } as AnySettings);
   };
   heightSelect.onchange = () => apply({ height: Number(heightSelect.value) });
   glowSelect.onchange = () => apply({ kind: glowSelect.value });
