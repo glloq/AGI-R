@@ -247,6 +247,19 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let conveyorBalls: readonly PointHandle[] = [];
   const balls = () => host.handles?.([...lineBalls, ...tubeBalls, ...ductBalls, ...roomBalls, ...conveyorBalls]);
 
+  // The view has one set of move arrows (POINTS-2): the tool that shows them last holds them, and
+  // only that one puts them away.
+  let arrowsOf: string | undefined;
+  const arrows = (owner: string): Pick<DuctHost, 'gizmo'> => (host.gizmo ? { gizmo: (center, hot, flat) => {
+    if (center) {
+      arrowsOf = owner;
+      host.gizmo!(center, hot, flat);
+    } else if (arrowsOf === owner) {
+      arrowsOf = undefined;
+      host.gizmo!();
+    }
+  } } : {});
+
   /**
    * Lot TT-1 (greg 2026-12-12): no window over the view any more; the editing of the route lives in
    * the left panel, under the tool's name, with « Tracé libre » and « Relier » as its two methods.
@@ -352,6 +365,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     project: host.project,
     guides: segments => { conveyorGuides = segments; guides(); },
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { conveyorBalls = list; balls(); } } : {}),
+    ...arrows('conveyor'),
     grid: host.grid,
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
@@ -391,7 +405,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
-    ...(host.gizmo ? { gizmo: host.gizmo } : {}),
+    ...arrows('duct'),
   });
   sq<HTMLElement>('.route-side-main').append(ductTool.element);
   // « Portes et trappes » (lot AC-3, docs/93): an opening laid by a click on a wall of the view.
@@ -548,6 +562,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     showRoutes: routes => { lineRoutes = routes; showRoutes(); },
     guides: segments => { lineGuides = segments; guides(); },
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { lineBalls = list; balls(); } } : {}),
+    ...arrows('line'),
     chose: () => {
       tubes.select(undefined);
       if (active) setProfile('floor-line');
@@ -565,6 +580,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     showRoutes: routes => { tubeRoutes = routes; showRoutes(); },
     guides: segments => { tubeGuides = segments; guides(); },
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { tubeBalls = list; balls(); } } : {}),
+    ...arrows('tube'),
     chose: chosen => {
       lines.select(undefined);
       if (active) setProfile(chosen);

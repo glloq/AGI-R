@@ -49,6 +49,8 @@ import { mountObjectParticles } from './object-particles';
 import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { mountWayTool, wayTracing } from './way-tool';
+import { legsAfter, mountWayPoints } from './way-points';
+import { followLinePieces } from '../content/conveyor-line';
 import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
@@ -353,7 +355,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     guides: segments => host.session().edit.guides(segments),
     handles: list => host.session().edit.handles(list),
     // The duct tool's three move arrows (lot CONDUITS-6): the view's own gizmo.
-    gizmo: (center, hot) => host.session().edit.gizmo(center ? 'move' : undefined, center, hot),
+    gizmo: toolGizmo,
     show3d: () => document.querySelector<HTMLButtonElement>('[data-aid="plan"][aria-pressed="true"]')?.click(),
     grid: () => Number(gridStep.value) || 0.01,
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {
@@ -469,15 +471,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const gizmoTool = () => tool === 'move' || tool === 'rotate' || tool === 'scale' ? tool : undefined;
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
   const structural = () => group().some(immovable);
+  /** The arrows are on a chosen point of a tool or of a route (POINTS-2): the selection waits for them. */
+  let pointGizmo = false;
+  function toolGizmo(center?: readonly number[], hot?: Axis, flat?: boolean) {
+    pointGizmo = center !== undefined;
+    host.session().edit.gizmo(center ? 'move' : undefined, center, hot, flat);
+    if (!center) updateGizmo();
+  }
   function updateGizmo(hot?: Axis) {
-    if (!editing() || pose?.ownsGizmo?.()) return;
+    if (pointGizmo || !editing() || pose?.ownsGizmo?.()) return;
     const box = groupBox(group());
     host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }
   /** Gizmo handle under the pointer for the current tool. */
   function handleAt(x: number, y: number) {
     const box = groupBox(group());
-    if (!box || !gizmoTool() || structural()) return undefined;
+    if (pointGizmo || !box || !gizmoTool() || structural()) return undefined;
     const { origin, direction } = host.session().edit.ray(x, y);
     const center = box.position as Vec3;
     const scale = Math.hypot(...center.map((value, k) => value - origin[k]!)) * GIZMO_SCALE;
@@ -728,7 +737,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
-      session.edit.routeHandles([], () => undefined);
+      wayPoints.show(undefined);
       return;
     }
     const others = draft!.entities.filter(item => item.id !== main!.id);
@@ -747,7 +756,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = way?.points ?? [];
     // None while the way is being traced: the clicks are for the next points.
-    session.edit.routeHandles(wayTool.tracing ? [] : points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
+    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime) } : undefined);
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -803,54 +812,29 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const top = mainTop(item)?.y ?? item.position[1];
     wayTool.start({ id, label: item.label || id, place: item.position, plane: robot ? item.position[1] - item.size[1] / 2 : top, ...(robot?.flies ? { level: 1, points: [[0, 1, 0]] as const } : {}) });
   };
-  function grabRoutePoint(platform: Entity, deck: number, index: number, event: PointerEvent) {
-    const start = wayOf(platform);
-    if (!start) return;
-    const session = host.session();
-    const step = Number(gridStep.value) || 0.05;
-    const base = [platform.position[0], deck, platform.position[2]] as const;
-    const point = start.points[index]!;
-    // The plane the point moves in: the ground at its height, or upright facing the camera (Shift).
-    const where = (x: number, y: number, vertical: boolean) => {
-      const { origin, direction } = session.edit.ray(x, y);
-      const at = [base[0] + point[0], base[1] + point[1], base[2] + point[2]];
-      if (vertical) {
-        const nx = direction[0]!, nz = direction[2]!;
-        const length = Math.hypot(nx, nz);
-        if (length < 1e-6) return undefined;
-        const t = ((at[0]! - origin[0]!) * nx + (at[2]! - origin[2]!) * nz) / (direction[0]! * nx + direction[2]! * nz);
-        if (!(t > 0)) return undefined;
-        return [point[0], origin[1]! + direction[1]! * t - base[1], point[2]] as const;
-      }
-      if (Math.abs(direction[1]!) < 1e-6) return undefined;
-      const t = (at[1]! - origin[1]!) / direction[1]!;
-      if (!(t > 0)) return undefined;
-      return [origin[0]! + direction[0]! * t - base[0], point[1], origin[2]! + direction[2]! * t - base[2]] as const;
-    };
-    const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, Math.round(value / step) * step));
-    const move = (moveEvent: PointerEvent) => {
-      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey && !platform.slime);
-      if (!found) return;
-      const next = [clamp(found[0], 20), clamp(found[1], 10), clamp(found[2], 20)].map(value => Math.round(value * 1000) / 1000) as [number, number, number];
-      routeDrag = { id: platform.id, route: { ...start, points: start.points.map((item, at) => at === index ? next : item) } };
-      stage.dataset.routeDrag = String(index);
-      showJumps();
-    };
-    const release = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      const done = routeDrag;
-      routeDrag = undefined;
-      delete stage.dataset.routeDrag;
-      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => withWay(item, done.route));
-      else showJumps();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    void event;
-  }
+  /** The points of the route of what is chosen, edited in the view with the gestures of every 3D point (POINTS-2). */
+  const wayPoints = mountWayPoints({
+    ray: (x, y) => host.session().edit.ray(x, y),
+    project: point => host.session().edit.project(point),
+    grid: () => Number(gridStep.value) || 0.05,
+    gizmo: toolGizmo,
+    dots: (points, middles, index, grab) => host.session().edit.routeHandles(points, middles, index, grab),
+    preview: (id, points) => {
+      const way = draft?.entities.find(item => item.id === id);
+      const now = way && wayOf(way);
+      routeDrag = now && points ? { id, route: { ...now, points: points.map(point => [...point] as [number, number, number]) } } : undefined;
+      if (routeDrag) stage.dataset.routeDrag = String(wayPoints.dragging);
+      else delete stage.dataset.routeDrag;
+      if (draft && editing()) showJumps();
+    },
+    commit: (id, points, change) => replaceEntity(id, item => {
+      const next = withWay(item, { points: points.map(point => [...point] as [number, number, number]) });
+      if (!next.route || (change.added === undefined && change.removed === undefined)) return next;
+      const { legs, ...route } = next.route;
+      const kept = legsAfter(legs, change);
+      return { ...next, route: { ...route, ...(kept ? { legs: kept } : {}) } };
+    }),
+  });
 
   const listeners = new Set<() => void>();
   function showSelection() {
@@ -1600,10 +1584,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
     // in this same step of undo.
+    // A piece of a belt traced by points takes its points along (POINTS-2).
     // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
     // Solid pipes (docs/55 § 8.3) get the boxes of their points, whatever moved them.
     // A first capsule brings R-01 a battery to recharge (ADR 0148).
-    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, withCapsuleBattery(draft, parsed.data))));
+    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data)))));
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
@@ -1769,6 +1754,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.target.focus();
       return;
     }
+    if (!savedTool && wayPoints.pointerDown(event)) {
+      event.stopPropagation();
+      event.preventDefault();
+      event.target.focus();
+      return;
+    }
     // A gizmo handle of the selection wins over a route cross drawn under it.
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
     if (!savedTool && !handle && lines.pointerDown(event, tool)) {
@@ -1878,7 +1869,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
-    if (editing()) wayTool.pointerMove(event);
+    if (editing()) {
+      wayTool.pointerMove(event);
+      wayPoints.pointerMove(event);
+    }
     if (editing() && lines.pointerMove(event)) {
       event.stopPropagation();
       return;
@@ -2161,7 +2155,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (wayTool.keyDown(event) || lines.keyDown(event)) {
+    if (wayTool.keyDown(event) || wayPoints.keyDown(event) || lines.keyDown(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;

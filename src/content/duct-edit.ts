@@ -1,5 +1,6 @@
 import { DUCT, ductHeight, ductLevels, type PlanDuct } from './floor-plan-ducts';
 import { storeyElevation } from './floor-plan-storeys';
+import { followedPoints } from './points-3d';
 import type { FloorPlan } from './room';
 
 /*
@@ -54,20 +55,14 @@ export function ductMiddles(plan: FloorPlan, duct: PlanDuct, points: readonly Po
 
 /**
  * A point of a duct moved to `to` (as `moveDuctPoint` of the plan does): its sides stay along X or
- * Z, so the neighbour on a side along X takes the new Z, on a side along Z the new X.
+ * Z, so the neighbour on a side along X takes the new Z, on a side along Z the new X, and the
+ * rest of a straight run with it (POINTS-2).
  */
 export function movedPoints(points: readonly Point[], index: number, to: Point): [number, number][] {
-  const from = points[index]!;
-  const moved = points.map(point => [point[0], point[1]] as [number, number]);
-  moved[index] = [to[0], to[1]];
-  for (const near of [index - 1, index + 1]) {
-    const point = moved[near];
-    if (!point) continue;
-    if (Math.abs(point[1] - from[1]) < EPS) point[1] = to[1];
-    else if (Math.abs(point[0] - from[0]) < EPS) point[0] = to[0];
-  }
-  return moved;
+  return flat(followedPoints(points.map(upright), new Map([[index, upright(to)]])));
 }
+const upright = ([x, z]: Point): Vec3 => [x, 0, z];
+const flat = (points: readonly Vec3[]) => points.map(([x, , z]) => [x, z] as [number, number]);
 
 /**
  * Several points of a duct moved together along one axis (lot CONDUITS-6, the 3-axis handle):
@@ -79,15 +74,8 @@ export function movedGroup(points: readonly Point[], levels: readonly number[], 
   const round = (value: number) => Math.round(value * 1000) / 1000;
   if (axis === 'y') return { points: points.map(point => [point[0], point[1]] as [number, number]), levels: levels.map((value, index) => (set.has(index) ? round(value + by) : value)) };
   const [dx, dz] = axis === 'x' ? [by, 0] : [0, by];
-  const moved = points.map((point, index) => (set.has(index) ? [round(point[0] + dx), round(point[1] + dz)] : [point[0], point[1]]) as [number, number]);
-  for (const index of set) {
-    for (const near of [index - 1, index + 1]) {
-      if (set.has(near) || !moved[near]) continue;
-      if (Math.abs(points[near]![1] - points[index]![1]) < EPS) moved[near]![1] = moved[index]![1];
-      else if (Math.abs(points[near]![0] - points[index]![0]) < EPS) moved[near]![0] = moved[index]![0];
-    }
-  }
-  return { points: moved, levels: [...levels] };
+  const moves = new Map([...set].filter(index => points[index]).map(index => [index, [round(points[index]![0] + dx), 0, round(points[index]![1] + dz)] as Vec3]));
+  return { points: flat(followedPoints(points.map(upright), moves)), levels: [...levels] };
 }
 
 /**

@@ -24,6 +24,8 @@
 /* Points of a moving platform (lot P-2b): dots to drag, above the labels. */
 .route-handle { position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #3f9bff; border: 2px solid #fff; color: #fff; font: 700 10px/14px system-ui, sans-serif; text-align: center; cursor: grab; pointer-events: auto; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); touch-action: none; }
 .route-handle:active { cursor: grabbing; }
+.route-handle[data-chosen] { background: #ff8c26; z-index: 1; }
+.route-handle[data-route-plus] { width: 13px; height: 13px; line-height: 9px; background: #59b3ff; border-width: 1px; opacity: 0.85; }
 
 /* Lot PV-3 (docs/91): the plan of Construire, under the bar of the view and its tools. */
 .stage > .build-plan { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; z-index: 2; }

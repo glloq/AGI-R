@@ -1,5 +1,6 @@
 import { checkFloorPlan, doorLook, doorMotionsFor, type DoorMotion, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
+import { followedPoints } from './points-3d';
 import type { DuctFill } from './duct-fill';
 import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, ductSpan, junctionAt, levelAlong, type DuctLook } from './floor-plan-ducts';
 
@@ -662,16 +663,7 @@ function layoutInStorey(plan: FloorPlan, id: string, change: DuctLayoutChange): 
 export function moveDuctPoint(input: FloorPlanInput, id: string, index: number, to: Point): { plan: FloorPlan } | { reason: string } {
   const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
   if (!duct || !duct.points[index]) return { reason: 'Ce point n’existe plus.' };
-  const from = duct.points[index]!;
-  const points = duct.points.map(point => [point[0], point[1]] as [number, number]);
-  points[index] = [to[0], to[1]];
-  for (const near of [index - 1, index + 1]) {
-    const point = points[near];
-    if (!point) continue;
-    // A side along X (same Z as the point was): the neighbour takes the new Z; along Z, the new X.
-    if (Math.abs(point[1] - from[1]) < 1e-6) point[1] = to[1];
-    else if (Math.abs(point[0] - from[0]) < 1e-6) point[0] = to[0];
-  }
+  const points = followedPoints(duct.points.map(([x, z]) => [x, 0, z]), new Map([[index, [to[0], 0, to[1]]]])).map(([x, , z]) => [x, z] as [number, number]);
   return setDuctLayout(input, id, { points });
 }
 
