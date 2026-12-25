@@ -16,8 +16,8 @@ test('vue 3D : infos de la sélection et traits cachés ou montrés depuis la ba
   await expect(info).toHaveAttribute('aria-pressed', 'true');
   await expect(lines).toHaveAttribute('aria-pressed', 'true');
 
-  // A pillar of level 1's jump course: its jump aid shows labels and lines.
-  await selectEntity(page, 'plot-1');
+  // A step of level 1's jump course: its jump aid shows labels and lines.
+  await selectEntity(page, 'marche-2');
   const labels = page.locator('[data-jump-labels]');
   await expect(labels).toBeVisible();
   await expect(labels.locator('.jump-label').first()).toBeVisible();
@@ -35,7 +35,7 @@ test('vue 3D : infos de la sélection et traits cachés ou montrés depuis la ba
   await expect(lines).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveAttribute('data-edit-lines', 'false');
   await selectEntity(page, 'cone-1');
-  await selectEntity(page, 'plot-1');
+  await selectEntity(page, 'marche-2');
   await expect(labels).toBeHidden();
 
   // Kept for the next opening of the editor.
@@ -44,7 +44,7 @@ test('vue 3D : infos de la sélection et traits cachés ou montrés depuis la ba
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-lines', 'false');
   await page.locator('[data-view-aids] [data-aid="info"]').click();
   await page.locator('[data-view-aids] [data-aid="lines"]').click();
-  await selectEntity(page, 'plot-1');
+  await selectEntity(page, 'marche-2');
   await expect(page.locator('[data-jump-labels]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-lines', 'true');
 });
