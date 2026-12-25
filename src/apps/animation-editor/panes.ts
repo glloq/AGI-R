@@ -48,7 +48,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
       if (extend(preset, targets, open)) play();
       return;
     }
-    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const built = preset.build(targets);
     const label = `${preset.label} · ${targets.length === 1 ? targets[0]!.label : `${targets.length} objets`}`.slice(0, 60);
     const clip = newClip(room.animations, label, { ...built, folder: preset.category });
@@ -168,7 +168,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
 
 const INPUTS: Record<string, readonly [string, string]> = {
   start: ['Démarrer', 'Sur le front montant : l’animation part (en mode « Suit le signal » : avance tant que le signal est vrai, revient sinon).'],
-  stop: ['Arrêter', 'Sur le front montant : l’animation s’arrête et rend l’état de la salle.'],
+  stop: ['Arrêter', 'Sur le front montant : l’animation s’arrête et rend l’état du niveau.'],
   reset: ['Remettre au début', 'Sur le front montant : l’animation revient à son début.'],
   pause: ['Pause', 'Tant que le signal est vrai : l’animation est figée.'],
   enable: ['Autoriser', 'Tant que le signal est faux : les départs sont ignorés. Sans lien : toujours autorisée.'],
@@ -255,7 +255,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
       const [label, title] = INPUTS[port] ?? [port, ''];
       const main = port === 'start' || port === 'stop' || port === 'reset';
       if (!main && link) otherLinks++;
-      (main ? table : others).append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher à la salle (retiré en quittant le mode « Animer »).') : el('span'));
+      (main ? table : others).append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher au niveau (retiré en quittant le mode « Animer »).') : el('span'));
     }
     const more = el('details', { className: 'anim-more', open: otherLinks > 0 || unfolded.has(entity.id) }, el('summary', {}, `Autres commandes : pause, autorisation, sens, vitesse, avancement${otherLinks ? ` (${otherLinks} reliée${otherLinks > 1 ? 's' : ''})` : ''}`), others);
     more.dataset.animMoreInputs = '';
@@ -394,7 +394,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         const waits = [...new Set(clip.tracks.flatMap(track => (track.type === 'events' ? track.events.flatMap(event => (event.do === 'wait' ? [event.signal] : [])) : [])))];
         if (waits.length) {
           const list = el('div', { className: 'anim-inputs' });
-          for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher à la salle.'));
+          for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher au niveau.'));
           right.append(heading('Signaux attendus par l’animation (aperçu)'), list);
         }
         root.append(summary(room, clip, users), el('div', { className: 'anim-logic' }, left, right));

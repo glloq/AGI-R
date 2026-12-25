@@ -11,6 +11,7 @@ import { routeCrossings } from './floor-line-avoid';
 import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
 import { staleBodies } from './tube-solid';
+import { pushes } from './handling';
 
 /** The capabilities « À vérifier » can give R-01 in one step. */
 export type GivenCapability = 'laser' | 'camera' | 'projector' | 'gripper' | 'lamp' | 'photoMemory';
@@ -166,14 +167,18 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   if (photoDisk && source('photoMemory') === 'off' && !fixed.length) {
     issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id, fix: 'photoMemory' });
   }
-  const grippable = room.entities.find(entity => entity.grippable);
+  const grippable = room.entities.find(entity => entity.grippable || entity.hold?.how === 'drag');
   if (grippable && source('gripper') === 'off') {
-    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id, fix: 'gripper' });
+    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se ${grippable.grippable ? 'saisit' : 'traîne'} à la pince.`, entity: grippable.id, fix: 'gripper' });
   }
   // MAINS-4: a thing none of the modes of the level lifts.
   const modes = allowedRobotModes(room.settings?.robotModes);
   for (const entity of room.entities) if (entity.grippable && !modes.some(mode => liftOf(entity, mode))) {
     issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour les formes de R-01 permises dans ce niveau.`, entity: entity.id });
+  }
+  // PORTER-1: a thing none of them pushes.
+  for (const entity of room.entities) if (entity.mechanism?.type === 'push-block' && !entity.grippable && !modes.some(mode => pushes(entity, mode))) {
+    issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour que R-01 le pousse, quelle que soit sa forme.`, entity: entity.id });
   }
   issues.push(...handIssues(room, modes));
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);

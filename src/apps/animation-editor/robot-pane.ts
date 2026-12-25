@@ -336,10 +336,10 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       if (!chosen || !room) return bench.report('Sélectionnez d’abord un objet dans la vue.');
       const { at, heading: facing } = frontOf(chosen, room.spawn);
       set(at, facing, `Départ supposé : devant « ${chosen.label} », tourné vers lui.`);
-    }, 'R-01 part devant l’objet sélectionné (du côté du départ de la salle), tourné vers lui : là où il se tient pour actionner un bouton.');
+    }, 'R-01 part devant l’objet sélectionné (du côté du départ du niveau), tourné vers lui : là où il se tient pour actionner un bouton.');
     object.dataset.animRobotFrom = 'object';
-    const reset = button('Celui de la salle', () => bench.changeClip(current => { const rest = { ...current }; delete rest.robotFrom; return rest; }, 'Départ supposé : le départ de la salle.'),
-      'R-01 part du point de départ de la salle, cap 0°, comme au lancement du niveau.');
+    const reset = button('Celui du niveau', () => bench.changeClip(current => { const rest = { ...current }; delete rest.robotFrom; return rest; }, 'Départ supposé : le départ du niveau.'),
+      'R-01 part du point de départ du niveau, cap 0°, comme au lancement du niveau.');
     reset.dataset.animRobotFrom = 'room';
     reset.disabled = !start.assumed;
     wrap.append(
@@ -348,7 +348,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       el('div', { className: 'anim-row' }, centre, object, reset),
     );
     // Started by a signal, never at the level's start: R-01 may well be elsewhere.
-    if (!start.assumed && !clip.autoplay) wrap.append(hint('Cette animation n’est pas lancée au départ du niveau : R-01 sera peut-être ailleurs. Le trajet et les remarques partent du départ de la salle tant que vous ne réglez pas ce départ.'));
+    if (!start.assumed && !clip.autoplay) wrap.append(hint('Cette animation n’est pas lancée au départ du niveau : R-01 sera peut-être ailleurs. Le trajet et les remarques partent du départ du niveau tant que vous ne réglez pas ce départ.'));
     else wrap.append(hint('Pour le trajet dessiné et les remarques du diagnostic seulement : en jeu, R-01 part d’où il se trouve.'));
     return wrap;
   }

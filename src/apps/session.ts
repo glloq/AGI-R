@@ -844,7 +844,7 @@ export function startSession(
    * Handles of a moving platform's points (lot P-2b, greg answer 210): round blue dots on the
    * points, in the same layer; pressing one hands the gesture to the editor (it drags the point).
    */
-  function showRouteHandles(points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) {
+  function showRouteHandles(points: readonly (readonly [number, number, number])[], middles: readonly (readonly [number, number, number])[], chosen: number | undefined, grab: (index: number, insert: boolean, event: PointerEvent) => void) {
     for (const handle of routeHandles) handle.element.remove();
     routeHandles = [];
     if (!points.length && !jumpLayer) return;
@@ -854,16 +854,22 @@ export function startSession(
       jumpLayer.dataset.jumpLabels = '';
       host.append(jumpLayer);
     }
-    routeHandles = points.map((at, index) => {
+    routeHandles = [...points, ...middles].map((at, order) => {
+      const insert = order >= points.length;
+      const index = insert ? order - points.length : order;
       const element = document.createElement('span');
       element.className = 'route-handle';
-      element.dataset.routeHandle = String(index);
-      element.title = `Point ${index + 1} : tirer pour le déplacer, Maj pour le monter ou le descendre`;
-      element.textContent = String(index + 1);
+      if (insert) element.dataset.routePlus = String(index);
+      else element.dataset.routeHandle = String(index);
+      if (!insert && index === chosen) element.dataset.chosen = '';
+      element.title = insert ? 'Tirer pour ajouter un point ici' : `Point ${index + 1} : tirer pour le déplacer, Maj pour le monter ou le descendre ; ses flèches X, Y, Z ; Suppr pour le retirer`;
+      element.textContent = insert ? '+' : String(index + 1);
       element.onpointerdown = event => {
         event.preventDefault();
         event.stopPropagation();
-        grab(index, event);
+        grab(index, insert, event);
+        // The keys then act on that point.
+        view.renderer.domElement.focus({ preventScroll: true });
       };
       jumpLayer!.append(element);
       return { element, at };
@@ -2337,6 +2343,7 @@ export function startSession(
     if (key === 'f') lampRelease();
     if (key === 'x') laser?.release();
   }, { signal });
+  let turnedAt = 0;
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
     const key = controlKey(event);
@@ -2423,7 +2430,11 @@ export function startSession(
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
     if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
     else if (key === 't' && !event.repeat && !world.heldObject && targets().list.some(manyTurns)) wind(targets().list.find(manyTurns), true);
-    else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    // MAINS-9: held down, the key keeps turning it, 15° at a time.
+    else if ((key === 'r' || key === 't') && (!event.repeat || (world.heldObject && event.timeStamp - turnedAt >= 120))) {
+      turnedAt = event.timeStamp;
+      queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    }
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         if (allowed('camera')) capturePending = true;
@@ -2666,8 +2677,8 @@ export function startSession(
       },
       /** Lines of the chosen camera (lot CM-1): range, field, sweep left and right, tilt. */
       aims: (segments: Parameters<View['setAimGuides']>[0]) => view.setAimGuides(segments),
-      routeHandles: (points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) => showRouteHandles(points, grab),
-      gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
+      routeHandles: showRouteHandles,
+      gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) => view.setGizmo(mode, center, hot, flat),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */

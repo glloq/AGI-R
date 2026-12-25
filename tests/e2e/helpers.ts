@@ -565,7 +565,7 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   }
   const dialog = await openFiles(page, 'Charger');
   await dialog.locator('[data-room-file]').setInputFiles({ name: 'salle-de-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
-  await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
+  await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouvert en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
     const key = ({ construire: 'construire', animer: 'animer', automatiser: 'orchestrer', terminaux: 'zia', meshs: 'meshs', sons: 'sons' } as const)[atelier];

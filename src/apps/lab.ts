@@ -91,7 +91,7 @@ export function mount(host: HTMLElement) {
   const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
   function fillStations(selected: LabScene | undefined) {
     stationWrap.hidden = !selected?.stations;
-    stationSelect.replaceChildren(new Option('Entrée de la salle', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
+    stationSelect.replaceChildren(new Option('Entrée du niveau', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
     stationSelect.value = currentStation ?? '';
   }
   fillStations(initial);
@@ -394,7 +394,7 @@ export function mount(host: HTMLElement) {
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
-          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
+          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir ce niveau.`);
         }
         for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
         await textures.refresh();
@@ -414,7 +414,7 @@ export function mount(host: HTMLElement) {
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
-      editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
+      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -466,8 +466,12 @@ export function mount(host: HTMLElement) {
     reachList.replaceChildren();
     if (!active) return;
     try {
-      const { renderExportReach } = await import('./export-reach');
+      const { renderExportReach, renderExportReview } = await import('./export-reach');
       const editor = editing?.editor;
+      renderExportReview(host.querySelector<HTMLElement>('[data-export-review]')!, editor?.document ?? session.world.room, editing && (() => {
+        host.querySelector<HTMLDialogElement>('[data-export]')!.close();
+        void editing!.openChecks();
+      }));
       renderExportReach(reachList, editor?.document ?? session.world.room, editor && (next => {
         const done = editor.commit(next);
         if (done) void listReach();
@@ -487,7 +491,7 @@ export function mount(host: HTMLElement) {
     try {
       const { gameLevel, describeGameLevel } = await import('../content/game-export');
       const level = gameLevel(editing?.editor.document ?? session.world.room);
-      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Salle « ${level.room.title} » exportée pour le jeu (${describeGameLevel(level)})`, true);
+      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Niveau « ${level.room.title} » exporté pour le jeu (${describeGameLevel(level)})`, true);
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -612,7 +616,7 @@ export function mount(host: HTMLElement) {
       // Changed before the trip to the plan, never exported: kept as a draft from the start.
       recovery.unsaved(room.id);
       await tools.edit(room);
-      tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+      tools.editor.report('Niveau rapporté du plan 2D : vous éditez le même monde.');
       return true;
     } catch (error) {
       editStatus.textContent = describeError(error);

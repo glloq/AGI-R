@@ -1,5 +1,5 @@
 import { compactModel } from '../content/arcade-variants';
-import type { Wiring } from '../content/logic-table';
+import type { LaidBoard } from '../content/tables/kinds';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { ceilingsOf, shellOf } from './ink-feet';
@@ -1278,7 +1278,8 @@ export class View {
       }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
       if (!this.editable && mechanism?.type === 'push-block') {
-        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+        // Its authored angle is in the model's own turn as well as in the block's.
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y - (entity.angle ?? 0) * Math.PI / 180) as number;
         const yaw = base + world.blockAngle(entity);
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
@@ -1286,9 +1287,10 @@ export class View {
         }
       }
       // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
-      if (!this.editable && entity.grippable && !mechanism) {
+      // So does the decor on something R-01 moves (PORTER-1).
+      if (!this.editable && !mechanism && (entity.grippable || (entity.parent !== undefined && this.animated.has(entity.id)))) {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
-        const yaw = base + world.angle(entity.id);
+        const yaw = base + (entity.grippable ? world.angle(entity.id) : world.riderAngle(entity.id));
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
           this.shadowMoved(entity, object);
@@ -1896,7 +1898,7 @@ export class View {
   }
 
   /** CIRCUIT-3 (docs/164): a components table with what the player laid on it: the same object rebuilt, nothing more to draw. */
-  setBoard(id: string, board: Wiring) {
+  setBoard(id: string, board: LaidBoard) {
     const item = this.dynamic.find(({ entity, imported, own }) => entity.id === id && entity.model === 'logic-table' && !imported && !own);
     if (!item) return;
     const old = item.object;
@@ -1911,7 +1913,7 @@ export class View {
     this.scene.add(object);
     if (outlinedEntity(item.entity)) this.outlines.add(object, this.inkKey(item.entity));
     this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
-    this.renderer.domElement.dataset.board = `${id}:${board.chips.join(',')}`;
+    this.renderer.domElement.dataset.board = `${id}:${'chips' in board ? board.chips.join(',') : `${board.laid.length} posées`}`;
     this.changes++;
   }
 
@@ -2736,8 +2738,8 @@ export class View {
   }
 
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
-  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
-    this.gizmo.set(mode, center, hot);
+  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) {
+    this.gizmo.set(mode, center, hot, flat);
     // Read by the browser tests: the tool shown and the handle under the pointer.
     this.expose('editGizmo', this.gizmo.mode ? `${this.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;
@@ -3749,6 +3751,11 @@ export class View {
         item.object.position.copy(this.heldAt);
         this.shadowsDirty ||= castsShadow(item.entity);
         this.changes++;
+      }
+      // What stands on it stays on it (PORTER-1): the hand is a little off the place the game gives.
+      if (world.carriesDecor) for (const rider of this.dynamic) if (world.riderOn(rider.entity.id) === id) {
+        const [x, y, z] = world.position(rider.entity), [hx, hy, hz] = world.position(item.entity);
+        rider.object.position.set(point[0] + x - hx, point[1] + y - hy, point[2] + z - hz);
       }
     }
   }

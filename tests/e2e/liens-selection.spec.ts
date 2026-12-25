@@ -58,9 +58,9 @@ test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est d
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const label = page.locator('[data-edit-label]');
   await page.locator('[data-equipment-model="kit:wall-button"]').click();
-  await expect(label).toHaveValue('Bouton poussoir mural');
+  await expect(label).toHaveValue('Bouton mural');
   await page.locator('[data-equipment-model="kit:wall-button"]').click();
-  await expect(label).toHaveValue('Bouton poussoir mural 2');
+  await expect(label).toHaveValue('Bouton mural 2');
 
   await page.locator(hooks.atelier.orchestrer).click();
   const first = page.locator('[data-mixed-first]');

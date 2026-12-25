@@ -28,7 +28,8 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
         size: entity.size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Vec3,
       }))
       : [{ position: entity.position, size: entity.size }];
-    if (!angle) return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
+    // A block R-01 moves is one box, that the engine turns itself (PORTER-1).
+    if (!angle || entity.mechanism?.type === 'push-block') return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
     return boxes.flatMap(box => turnedSlices(entity.position, box, angle).map(slice => ({ ...rest, ...slice })));
   });
 }

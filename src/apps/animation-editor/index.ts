@@ -107,7 +107,7 @@ const markup = `
       <button type="button" class="has-icon" data-anim-go="prev" aria-label="Clé précédente" title="Clé, événement ou repère précédent">${icon('prevKey')}</button>
       <button type="button" class="has-icon" data-anim-go="back" aria-label="Tick précédent" title="Un tick en arrière (1/30 s)">${icon('stepBack')}</button>
       <button type="button" class="has-icon primary" data-anim-go="play" aria-label="Lire" title="Lire ou mettre en pause (Espace)">${icon('play')}</button>
-      <button type="button" class="has-icon" data-anim-go="stop" aria-label="Arrêter" title="Arrêter : tout revient à l’état de la salle">${icon('stop')}</button>
+      <button type="button" class="has-icon" data-anim-go="stop" aria-label="Arrêter" title="Arrêter : tout revient à l’état du niveau">${icon('stop')}</button>
       <button type="button" class="has-icon" data-anim-go="forward" aria-label="Tick suivant" title="Un tick de simulation en avant (1/30 s)">${icon('stepForward')}</button>
       <button type="button" class="has-icon" data-anim-go="next" aria-label="Clé suivante" title="Clé, événement ou repère suivant">${icon('nextKey')}</button>
       <button type="button" class="has-icon" data-anim-go="end" aria-label="Fin" title="Aller à la fin (Fin)">${icon('toEnd')}</button>
@@ -751,7 +751,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!nothingElse) return kept;
       // The pose shows at once: the outline the editor draws next reads it from the preview.
       rebuildPreview();
-      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, Échap l’abandonne. Pour déplacer l’objet dans la salle elle-même : atelier « Construire ».'); render(); });
+      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, Échap l’abandonne. Pour déplacer l’objet dans le niveau lui-même : atelier « Construire ».'); render(); });
       return 'held';
     },
     turn(axis, degrees, ids) {
@@ -1078,7 +1078,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function createClip(usage: ClipUsage) {
     const current = room();
     if (!current) return;
-    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     let base = current.animations;
     let camera: string | undefined;
     if (usage === 'cinematic') {
@@ -1196,6 +1196,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    get listed() { return shownTab() === 'behaviours'; },
     filming: {
       get held() { return cameraTool.held; },
       current: () => cameraTool.current(),
@@ -1555,7 +1556,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   q<HTMLButtonElement>('[data-anim-new]').onclick = () => {
     const current = room();
     if (!current) return;
-    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const made = newClip(current.animations, `Animation ${animations().clips.length + 1}`);
     // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
     const picked = bench.selected();

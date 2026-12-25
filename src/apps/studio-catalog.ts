@@ -339,6 +339,13 @@ export function mountCatalog(root: HTMLElement, actions: {
   render();
   return {
     refresh: () => render(),
+    /** Shows the author's models: one was just published from « Meshs ». */
+    showModels() {
+      part = 'objects';
+      family = 'models';
+      search.value = '';
+      render();
+    },
     /** Shows a part. */
     showPart(next: CatalogPart) {
       if (part === next) return;

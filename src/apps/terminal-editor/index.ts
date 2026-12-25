@@ -79,7 +79,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const room = () => editor.document ?? undefined;
   function commitRoom(candidate: Room) {
     if (editor.commit(candidate)) return true;
-    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'la salle ne serait plus valide.'}`);
+    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'le niveau ne serait plus valide.'}`);
     return false;
   }
 

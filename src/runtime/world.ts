@@ -70,6 +70,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
+import { homeYaw, ridersOf } from '../content/riders';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
@@ -152,7 +153,7 @@ const NO_BLOCKS = {
  */
 const NO_HANDS = {
   held: undefined, things: [], flights: [], drag: undefined, load: undefined, heavy: undefined, pace: 1, cost: 1, holdable: () => true, turning: undefined, by: () => undefined,
-  get scale() { return 1; },
+  get scale() { return 1; }, piled: false, out: () => false,
   set mode(_: unknown) { /* Hands that hold nothing. */ },
   set scale(_: number) { /* The size of hands that hold nothing. */ },
   get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
@@ -354,6 +355,8 @@ export class World {
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** The walls and roof of each lift's cabin (lot ASC-1): child → lift. */
   private readonly liftRiders: ReadonlyMap<string, string>;
+  /** Decor that goes along with something R-01 moves (PORTER-1): what it is on. */
+  private readonly riders: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
   /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
@@ -370,6 +373,8 @@ export class World {
   private readonly grippables: Entity[];
   /** The pushed blocks R-01 also drags (MAINS-5). */
   private readonly draggables: readonly Entity[];
+  /** What a thing may be piled on (MAINS-9), if its top is flat: all that R-01 takes or pushes. */
+  private readonly piles: readonly Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
   /** Entities by id (per-frame lookups of the view). */
@@ -669,6 +674,7 @@ export class World {
     // The hands are a family loaded on demand (docs/153): a room with nothing to take runs without them.
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     this.draggables = this.room.entities.filter(entity => entity.hold?.how === 'drag');
+    this.piles = this.grippables.length ? this.room.entities.filter(entity => entity.grippable || entity.mechanism?.type === 'push-block') : [];
     this.gripper = this.grippables.length || this.draggables.length ? new (family('hands'))() : NO_HANDS;
     this.gripper.mode = () => this.body.mode;
     this.resize(this.room.robotScale);
@@ -748,6 +754,7 @@ export class World {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
     }
     this.liftRiders = liftRiders(this.room.entities);
+    this.riders = ridersOf(this.room.entities);
     // Lot ASC-1: the doors and lamps of the floor where the cabin waits start open and lit.
     for (const [id, here] of this.elevators.landings()) this.outputs.set(id, here);
     for (const link of links) {
@@ -908,6 +915,7 @@ export class World {
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
+    this.findRests();
     this.touch();
   }
 
@@ -1524,6 +1532,7 @@ export class World {
     this.syncActivity();
     // The ground under the restored robot (its material, its slope), as the next tick needs it.
     this.touch();
+    this.findRests();
     return true;
   }
 
@@ -1658,7 +1667,7 @@ export class World {
       if (!block || (marker && !at)) { this.placing.delete(id); continue; }
       const foot = at && this.position(at);
       const to: Position | undefined = at && foot && [foot[0], foot[1] - at.size[1] / 2 + block.size[1] / 2, foot[2]];
-      if (!this.blocks.place(block, to, this.locate, this.clearOfRobot)) continue;
+      if (this.gripper.out(block) || !this.blocks.place(block, to, this.locate, this.clearOfRobot)) continue;
       this.placing.delete(id);
       if (this.pushing?.block === block) this.pushing = undefined;
       placed = true;
@@ -2163,7 +2172,23 @@ export class World {
    */
   /** Turn of a pushed block about the vertical (radians, ADR 0151): the view turns its model by it. */
   blockAngle(entity: Entity) {
-    return this.blocks.angle(entity);
+    return this.gripper.out(entity) ? this.gripper.angle(entity.id, this.heading) : this.blocks.angle(entity);
+  }
+
+  /** Whether some decor goes along with what R-01 moves, and with which thing one does (PORTER-1). */
+  get carriesDecor() {
+    return this.riders.size > 0;
+  }
+
+  riderOn(id: string) {
+    return this.riders.get(id);
+  }
+
+  /** How far what a decor stands on has turned since the start of the level (PORTER-1); 0 for all the rest. */
+  riderAngle(id: string): number {
+    const under = this.riders.size ? this.riders.get(id) : undefined;
+    const base = under === undefined ? undefined : this.entities.get(under);
+    return base ? this.turned(base) - homeYaw(base) : 0;
   }
 
   angle(id: string): number {
@@ -2294,7 +2319,7 @@ export class World {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
-    }, entity => this.position(entity, direct), this.gripper.things, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
+    }, entity => this.position(entity, direct), this.gripper.things, (id, port) => this.inputValue(id, port, direct), entity => this.blockAngle(entity));
     this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
@@ -2320,6 +2345,14 @@ export class World {
         const moved = this.position(carrier, values);
         return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
+    }
+    const under = this.riders.size ? this.riders.get(entity.id) : undefined;
+    if (under !== undefined) {
+      const base = this.entities.get(under)!;
+      const at = this.position(base, values);
+      const turn = this.riderAngle(entity.id), cos = Math.cos(turn), sin = Math.sin(turn);
+      const dx = entity.position[0] - base.position[0], dz = entity.position[2] - base.position[2];
+      return place(out, at[0] + dx * cos + dz * sin, at[1] + entity.position[1] - base.position[1], at[2] - dx * sin + dz * cos);
     }
     const chasing = entity.slime && this.slimes?.place(entity.id);
     if (chasing) return place(out, chasing[0], chasing[1], chasing[2]);
@@ -2507,14 +2540,14 @@ export class World {
         const { over, top, bottom } = footprint(entity);
         const delta = offset - current;
         // Blocks resting on the platform ride with it: they move too, and must not hit anything.
-        const cargo = this.blocks.cargo(entity, item => this.position(item));
+        const cargo = this.blocks.cargo(entity, this.locate);
         const riding = [entity, ...cargo, ...this.cabinOf(entity)];
         const hits = (item: Entity) => {
           const [cx, cy, cz] = this.position(item);
           const moved = [cx, cy + delta, cz];
           return this.bodies.some(other => {
             if (!other.solid || riding.includes(other)) return false;
-            const at = this.position(other);
+            const at = this.where(other);
             return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (item.size[axis]! + other.size[axis]!) / 2 - 1e-6);
           });
         };
@@ -2543,7 +2576,7 @@ export class World {
       moved: (entity, delta) => {
         const cargo = carried.get(entity.id) ?? [];
         if (!cargo.length) return;
-        this.blocks.raise(cargo, delta, item => this.position(item));
+        this.blocks.raise(cargo, delta, this.locate);
         shifted = true;
       },
     });
@@ -2838,7 +2871,7 @@ export class World {
       position: entity => this.position(entity),
       held: () => this.gripper.things,
       input: (id, port) => this.inputValue(id, port),
-      turn: entity => this.blocks.angle(entity),
+      turn: entity => this.blockAngle(entity),
       robot: () => {
         const { height } = this.body;
         const width = this.size.radius * 2;
@@ -3048,7 +3081,7 @@ export class World {
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
         for (const item of this.grippables) {
-          if (this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
+          if (item.solid || this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
           const at = this.position(item);
           if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
           occupied = true;
@@ -3059,7 +3092,7 @@ export class World {
             let support = 0;
             for (const body of this.bodies) {
               if (!body.solid || body.id === item.id || body.id === belt.id) continue;
-              const [bx, by, bz] = this.position(body);
+              const [bx, by, bz] = this.where(body);
               const bodyTop = by + body.size[1] / 2;
               if (Math.abs(next[0] - bx) < body.size[0] / 2 && Math.abs(next[2] - bz) < body.size[2] / 2 && bodyTop <= top + 1e-6 && bodyTop > support) support = bodyTop;
             }
@@ -3295,6 +3328,12 @@ export class World {
     Math.abs(this.player[2] - at[2]) < size[2] / 2 + this.size.radius &&
     at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
+  /** Whether R-01's hull, as it is turned, leaves room for a block turned by `yaw` at `at`. */
+  private clearOfHull({ size }: Entity, at: Position, yaw: number) {
+    return at[1] - size[1] / 2 >= this.player[1] + this.body.height - 1e-6 || at[1] + size[1] / 2 <= this.player[1] + 1e-6 ||
+      !this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, yaw);
+  }
+
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
@@ -3302,6 +3341,8 @@ export class World {
    */
   private where(entity: Entity, out?: Position): Position {
     if (this.still.has(entity)) return entity.position;
+    // A block in R-01's hands or in the air (MAINS-9) stops nothing.
+    if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity) ?? entity.position;
     // A body whose place is only stored (a pushed block, an object put down, a switch): where
     // the blocks, the gripper or the room last put it. `position` would only copy that place.
     // Those places are replaced, never written in, so the array itself is safe to hand out
@@ -3753,6 +3794,7 @@ export class World {
    */
   drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
     if (this.winding) this.windStep();
+    if (this.gripper.piled && this.gripper.follow(this.stood, this.turned)) this.changes++;
     if (this.gripper.flights.length) this.flightStep(seconds);
     this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
@@ -4438,7 +4480,16 @@ export class World {
 
   rotateGrip(direction: -1 | 1) {
     if (!this.can('gripper')) return false;
+    const { load } = this.gripper;
+    const [x, feet, z] = this.player;
+    const meets = () => this.gripper.loadMeets(this.layers.robot, this.locate, this.turnOf, x, z, feet, this.heading);
+    const stuck = load !== undefined && meets();
     const rotated = this.gripper.rotate(direction);
+    // What both hands hold does not turn into a wall.
+    if (rotated && load && !stuck && meets()) {
+      this.gripper.rotate(direction === 1 ? -1 : 1);
+      return false;
+    }
     if (rotated) this.changes++;
     return rotated;
   }
@@ -4461,12 +4512,15 @@ export class World {
       const contact = this.position(entity);
       const distance = this.gripper.reaches(entity, contact, this.player, this.heading);
       // From the palm, or from above for a thing on a table: the arm goes over its edge.
-      if (distance !== undefined && distance <= reach && (this.obstruction(origin, contact, 0, undefined, 'robot') >= 1 ||
-        (contact[1] > origin[1] && this.obstruction([origin[0], contact[1], origin[2]], contact, 0, undefined, 'robot') >= 1))) {
+      if (distance !== undefined && distance <= reach && (this.obstruction(origin, contact, 0, entity.id, 'robot') >= 1 ||
+        (contact[1] > origin[1] && this.obstruction([origin[0], contact[1], origin[2]], contact, 0, entity.id, 'robot') >= 1))) {
         nearest = entity;
         reach = distance;
       }
     }
+    // Of a pile, the one on top, if the hands get to it (MAINS-9).
+    const top = nearest && only === undefined && this.gripper.topmost(nearest, this.grippables, this.stood, this.turned);
+    if (top && top !== nearest && this.gripper.reaches(top, this.position(top), this.player, this.heading) !== undefined && (!things.length || this.gripper.free(top))) nearest = top;
     // Nothing to take: a block to drag (MAINS-5).
     if (!nearest && !this.gripper.drag) for (const entity of this.draggables) {
       if (only !== undefined && entity.id !== only) continue;
@@ -4525,6 +4579,17 @@ export class World {
     // Which hand takes it: the one on its side of the robot's axis (to the right: positive), if it is free.
     const at = this.position(target);
     const lateral = (at[0] - this.player[0]) * Math.cos(this.heading) - (at[2] - this.player[2]) * Math.sin(this.heading);
+    if (target.solid) {
+      // A block leaves the floor (MAINS-9): what R-01 was pushing, it holds.
+      this.gripper.lift(target, at, this.blocks.angle(target), this.heading, lateral);
+      if (this.pushing?.block === target) this.pushing = undefined;
+      const back = this.blocks.lift(target, this.locate);
+      if (this.commitOutputs(this.blocks.signals(), true)) return 'picked';
+      back();
+      this.gripper.release();
+      this.gripper.settle(target);
+      return 'blocked';
+    }
     this.gripper.take(target, this.heading, lateral);
     if (this.commitOutputs([], true)) return 'picked';
     this.gripper.release();
@@ -4541,22 +4606,37 @@ export class World {
     const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
     for (const side of this.gripper.sides(held)) {
       const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale, side, held);
-      const ground = this.supportAt(palm[0], palm[2], this.gripper.highest(held), held);
+      const highest = this.gripper.highest(held);
+      let ground = this.supportAt(palm[0], palm[2], highest, held);
+      // On a pile (MAINS-9), well on it.
+      const pile = this.gripper.perch(this.piles, this.stood, this.turned, held, palm[0], palm[2], ground, this.player[1] + highest + 1e-6, true);
+      if (pile) [ground, palm[0], palm[2]] = [pile.top, pile.x, pile.z];
       if (!this.gripper.lands(ground, this.player[1])) continue;
       const drop: Position = [palm[0], ground + held.size[1] / 2, palm[2]];
-      if (drop[1] > palm[1] && ground > this.player[1] + STEP_HEIGHT) palm[1] = drop[1];
+      if (drop[1] > palm[1] && (pile || ground > this.player[1] + STEP_HEIGHT)) palm[1] = drop[1];
       const origin: Position = [this.player[0], palm[1], this.player[2]];
       const blocked = this.bodies.some(entity => {
-        if (!(entity.solid || entity.grippable) || this.gripper.things.includes(entity)) return false;
+        // A block is tried against the solids by its own box (`land`).
+        if (!(entity.solid || entity.grippable) || (held.solid && entity.solid) || this.gripper.things.includes(entity)) return false;
         const [x, y, z] = this.position(entity);
-        const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
+        const radius = entity.grippable && !entity.solid ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
         return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
           Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
           Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
       });
       if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) continue;
       const undo = this.gripper.place(held, drop, this.heading);
-      if (this.commitOutputs([], true)) return 'placed';
+      if (held.solid) {
+        if (this.blocks.land(held, drop, angle, this.locate, place => this.clearOfHull(held, place, angle))) {
+          this.gripper.settle(held);
+          this.commitOutputs(this.blocks.signals(), true);
+          this.changes++;
+          return 'placed';
+        }
+      } else if (this.commitOutputs([], true)) {
+        this.gripper.restOn(held, this.piles, this.stood, this.turned);
+        return 'placed';
+      }
       undo();
     }
     return 'blocked';
@@ -4605,8 +4685,10 @@ export class World {
   /** What a thing in the air meets. */
   private readonly air: Air = {
     clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
-    under: (x, z, below) => {
+    under: (x, z, below, held) => {
       const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
+      const pile = this.gripper.perch(this.piles, this.stood, this.turned, held, x, z, height, below + 1e-6);
+      if (pile) return { height: pile.top, rests: true };
       return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
     },
   };
@@ -4616,9 +4698,32 @@ export class World {
     const ended = this.gripper.flyAll(seconds, this.air, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
       Math.abs(x - px) <= w / 2 && Math.abs(z - pz) <= d / 2 && Math.abs(y - entity.size[1] / 2 - (py - h / 2)) <= 0.03));
     this.changes++;
-    for (const { entity, back } of ended) if (back) this.strayed = entity;
-    if (ended.length) this.commitOutputs([], true);
+    for (const { entity, back } of ended) {
+      if (back) this.strayed = entity;
+      if (entity.solid) this.landBlock(entity);
+      else this.gripper.restOn(entity, this.piles, this.stood, this.turned);
+    }
+    if (ended.length) this.commitOutputs(this.blocks.signals(), true);
   }
+
+  /** A thrown block comes down (MAINS-9): where it fell, or as near as nothing stands; else back at its place in the room. */
+  private landBlock(block: Entity) {
+    const { at: [x, y, z], yaw } = this.gripper.settle(block);
+    for (let ring = 0; ring <= 4; ring++) for (let i = 0; i < (ring ? 8 : 1); i++) {
+      const way = i * Math.PI / 4, out = ring * 0.12;
+      if (this.blocks.land(block, [x + out * Math.cos(way), y, z + out * Math.sin(way)], yaw, this.locate, place => this.clearOfHull(block, place, yaw))) return;
+    }
+    if (!this.blocks.place(block, undefined, this.locate, this.clearOfRobot)) this.blocks.land(block, [x, y, z], yaw, this.locate, () => true);
+  }
+
+  /** What stands on what (MAINS-9), in a room just made or restored. */
+  private findRests() {
+    if (this.grippables.length) this.gripper.restAll(this.grippables, this.piles, this.stood, this.turned);
+  }
+
+  /** Where a thing R-01 takes or pushes stands, and its turn. */
+  private readonly stood = (entity: Entity) => this.position(entity);
+  private readonly turned = (entity: Entity) => (entity.solid ? this.blockAngle(entity) : this.gripper.angle(entity.id, this.heading));
 
   /** What `held` rests on at a point, no higher than `highest` above the feet: above a step, nothing that moves nor narrower than half of it. */
   private supportAt(x: number, z: number, highest: number, held: Entity) {

@@ -25,7 +25,7 @@ export const aidLabels: Record<Aid, readonly [string, string]> = {
   paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés, et trajet de R-01 vers ses destinations « Aller à ».'],
   pivots: ['Pivots et axes', 'Pivot des rotations et des échelles (X rouge, Y vert, Z bleu).'],
   ghosts: ['Poses fantômes', 'Silhouette de l’objet à chaque clé de la piste active.'],
-  cameras: ['Caméras', 'Caméras virtuelles de la salle et ce qu’elles regardent.'],
+  cameras: ['Caméras', 'Caméras virtuelles du niveau et ce qu’elles regardent.'],
 };
 
 /**
@@ -106,6 +106,8 @@ export interface Workbench {
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
   /** The camera of the open animation, as an object of the view (docs/144). */
+  /** « Comportements » is open: the chosen behaviour is set beside its list. */
+  readonly listed: boolean;
   readonly filming: { readonly held: boolean; current(): CameraView | undefined; change(apply: CameraChange, text: string): boolean; pick(): void; readonly locate: Locate };
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;

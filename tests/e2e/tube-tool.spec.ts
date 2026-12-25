@@ -231,7 +231,7 @@ test('« Tracés » dans le panneau gauche : modèles, relier deux objets (docs/
   await page.keyboard.press('t');
   const win = page.locator('[data-route-panel]');
   await expect(win).toBeVisible();
-  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (24)');
+  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés du niveau (24)');
 
   // A fire pipe from the tank to the desk: two clicks, laid at 1.2 m (within the desk: 0.75 m), at right angles.
   await openTool(page.locator('[data-panel="left"]'), 'pipe');
@@ -249,7 +249,7 @@ test('« Tracés » dans le panneau gauche : modèles, relier deux objets (docs/
   expect(pipe[0]![3]).toBe(6);
   expect(pipe.at(-1)![3]).toBe(5);
   for (let i = 1; i < pipe.length; i++) expect([0, 1, 2].filter(axis => Math.abs(pipe[i]![axis]! - pipe[i - 1]![axis]!) > 1e-6)).toHaveLength(1);
-  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (25)');
+  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés du niveau (25)');
   await expect.poll(() => tubes(view)).toBeGreaterThan(828);
 
   // A floor marking between the same two: the floor-line tool lays it.
@@ -258,11 +258,11 @@ test('« Tracés » dans le panneau gauche : modèles, relier deux objets (docs/
   await page.mouse.click(tx, ty);
   await page.mouse.click(dx, dy);
   await expect(view).toHaveAttribute('data-line-selected', 'ligne-1');
-  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (26)');
+  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés du niveau (26)');
 
   // Removed from the list: one step of undo brings it back.
   await page.locator('[data-route-side] [data-route-remove="ligne-1"]').click();
-  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (25)');
+  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés du niveau (25)');
 });
 
 test('« Tracés » : eau le long des murs, liaisons enchaînées (docs/55 § 5.6)', async ({ page }) => {
@@ -287,7 +287,7 @@ test('« Tracés » : eau le long des murs, liaisons enchaînées (docs/55 § 5.
   // Along the east wall, round the corner, along the north wall, all at 0.6 m.
   expect(pipe.some(point => Math.abs(point[0]! - 3.895) < 1e-3 && Math.abs(point[2]! + 2.895) < 1e-3)).toBe(true);
   for (const point of pipe) expect(point[1]).toBeCloseTo(0.6, 3);
-  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés de la salle (26)');
+  await expect(page.locator('[data-route-side] [data-route-list-title]')).toHaveText('Tracés du niveau (26)');
   // Escape ends the chain.
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-route-first', /./);

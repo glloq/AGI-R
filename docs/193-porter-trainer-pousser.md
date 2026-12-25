@@ -1,0 +1,47 @@
+# 193 · Porter, traîner, pousser : un seul réglage pour tous les objets
+
+Demande de greg (2026-12-25, 2 h 15) : tout objet du Lab qui peut être porté, tiré ou poussé doit se régler comme tel, de la même
+façon et facilement. Lot PORTER-1, ADR 0265. Suite des lots MAINS (docs/179).
+
+## 1. Ce qui manquait
+
+Relevé sur les 600 modèles du Catalogue, les meubles garnis, les assemblages, les formes réglables et les modèles importés.
+
+| Manque | Portée | Réponse |
+| --- | --- | --- |
+| « Poussable » changeait l'objet en caisse | Environ 460 modèles solides | L'objet garde son modèle |
+| Un petit objet solide n'était portable qu'après un passage en « Visuel » | Tous les petits objets | Un clic sur « Porter » |
+| Une chaise ou un carton du Catalogue n'avait pas de masse, donc ne se portait pas | Objets avec une matière seule | Masse usuelle de l'objet, puis sa taille |
+| Un objet tourné librement était refusé | Tous | Permis, il garde son angle |
+| Ce qui est posé sur un meuble déplacé restait en l'air | Tout le « Mobilier garni » | Il suit le meuble |
+| Les pièces d'optique ne se réglaient pas | Miroirs, prismes, lentilles | « Porter » ou « Fixe » |
+| Les réglages étaient répartis sur trois endroits | Inspecteur | Un seul volet |
+
+## 2. Le volet
+
+Construire › un objet › « Porter, traîner, pousser », juste après son fonctionnement. Quatre choix : **Fixe, Pousser, Traîner, Porter**.
+Celui qui convient à la taille et à la masse est marqué « conseillé ». Un choix impossible est grisé et dit pourquoi au survol.
+Viennent ensuite seulement les réglages utiles : la masse, qui y arrive (compact, tank debout, humanoïde), et pour un objet porté la
+prise (automatique, une main, deux mains, lourd) et « Se lance ». Plusieurs objets choisis se règlent ensemble.
+
+Le volet n'apparaît pas pour les murs, les machines, les écrans et les commandes : la question ne s'y pose pas.
+
+## 3. Le choix conseillé
+
+1. Plat contre un mur ou posé à plat comme un tapis : Fixe.
+2. Tient dans les mains (60 cm de large, 90 cm de haut) et R-01 le soulève : Porter.
+3. L'humanoïde peut le tirer : Traîner.
+4. Le tank compact peut le pousser : Pousser.
+5. Sinon : Fixe.
+
+La masse vient de l'auteur, sinon de la table `handling-mass.ts`, sinon du volume et de la matière.
+
+## 4. Ce qui suit le meuble
+
+Suivent les objets rattachés au meuble, posés dessus et sans fonction propre (`riders.ts`). Une lampe, une affiche ou un mécanisme
+posés sur le meuble restent en place : le volet les nomme.
+
+## 5. Champs du niveau
+
+Aucun nouveau champ ni changement de version : `mechanism: push-block`, `grippable`, `hold`, `physics.mass`. Une règle s'assouplit :
+`angle` est permis sur un `push-block`.

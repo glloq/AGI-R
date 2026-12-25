@@ -1,0 +1,109 @@
+// FINITION-1 (docs/190) : ce que l'auteur lit et retrouve au bon moment dans les onglets du Lab.
+import { expect, test, type Locator } from '@playwright/test';
+import { fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
+import { hooks } from './ui';
+
+test.use({ viewport: { width: 1366, height: 768 } });
+
+/** Where a point of the room shows on the screen, rounded to the pixel. */
+async function shown(view: Locator, point: string) {
+  await view.evaluate((canvas, value) => {
+    delete (canvas as HTMLCanvasElement).dataset.tubeProbeScreen;
+    canvas.parentElement!.dataset.tubeProbe = value;
+  }, point);
+  await expect(view).toHaveAttribute('data-tube-probe-screen', /,/);
+  return (await view.getAttribute('data-tube-probe-screen'))!.split(',').map(value => Math.round(Number(value)));
+}
+
+test('Construire : refus dit dans la vue, nom de la vignette, vue et choix gardés après un essai, export prévenu', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'actuator');
+  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  const name = page.locator('[data-edit-label]');
+  await expect(name).toHaveValue('Bouton mural');
+
+  // A wire aimed at the floor is refused where the author looks, not at the end of the inspector.
+  await page.locator('[data-tool-link]').click();
+  const [x, y] = await shown(view, '-2.4,0,0.6');
+  await page.mouse.click(x!, y!);
+  const notice = page.locator('[data-edit-notice]');
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveAttribute('data-kind', 'refused');
+  await notice.click();
+  await expect(notice).toBeHidden();
+
+  // The view turned and brought closer, then the level tried: the author comes back to the same picture.
+  await page.mouse.move(x!, y!);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(async () => (await shown(view, '3,0,6')).join()).not.toBe('');
+  await page.waitForTimeout(500);
+  const before = await shown(view, '3,0,6');
+  await page.locator(hooks.tester).click();
+  await expect(page.locator(hooks.editer)).toBeVisible();
+  await page.locator(hooks.editer).click();
+  await expect(page.locator(hooks.tester)).toBeVisible();
+  await expect(name).toHaveValue('Bouton mural');
+  await expect.poll(async () => { const after = await shown(view, '3,0,6'); return Math.max(...after.map((value, k) => Math.abs(value - before[k]!))); }).toBeLessThan(4);
+
+  // The export says the level has no end, and leads to the list that repairs it.
+  await page.locator(hooks.open.exporter).click();
+  const review = page.locator('[data-export-review]');
+  await expect(review.locator('li')).not.toHaveCount(0);
+  await expect(review).toContainText('Bouton mural');
+  await review.locator('[data-export-review-open]').click();
+  await expect(page.locator(hooks.dialog.exporter)).toBeHidden();
+  await expect(page.locator(hooks.dialog.reglagesNiveau)).toBeVisible();
+});
+
+test('Animer, Orchestrer, ZIA : un réglage à un seul endroit, un dialogue ouvert bien cadré', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true });
+  await selectEntity(page, 'hall-switch');
+  await page.locator(hooks.atelier.animer).click();
+  await page.locator('[data-anim-preset="blink"]').click();
+  await expect(page.locator('[data-anim-behaviour-settings] [data-key="param.period"]')).toBeVisible();
+  const track = page.locator('[data-anim-track-settings]');
+  await expect(track.locator('[data-key="param.period"]')).toBeHidden();
+  await track.locator('summary').first().click();
+  await expect(track.locator('[data-key="param.period"]')).toBeVisible();
+
+  await page.locator(hooks.atelier.orchestrer).click();
+  await expect(page.locator('[data-mixed-new]')).toBeVisible();
+  await expect(page.locator('[data-links]')).toBeHidden();
+  const [create, focus] = await Promise.all(['[data-mixed-new]', '[data-auto-focus]'].map(hook => page.locator(hook).boundingBox()));
+  expect(Math.abs(create!.y + create!.height / 2 - focus!.y - focus!.height / 2)).toBeLessThan(6);
+
+  await page.locator(hooks.atelier.zia).click();
+  await page.locator('[data-dlg-object="hall-switch"] [data-dlg-object-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph).toBeVisible();
+  // Placed in the middle of the graph, not left at its corner.
+  await expect(graph.locator('> g')).not.toHaveAttribute('transform', 'translate(30 30) scale(1)');
+});
+
+test('Échap lâche l’objet posé d’une vignette ; un modèle publié depuis Meshs s’ouvre dans « Mes modèles » (FINITION-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'actuator');
+  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Bouton mural');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-edit-label]')).toBeHidden();
+
+  await page.locator(hooks.atelier.meshs).click();
+  await page.locator('[data-mesh-primitive="box"]').click();
+  // The shape's window leaves the toolbar of the view free.
+  const [shape, bar] = await Promise.all(['.mesh-shape-window', '.mesh-topbar'].map(hook => page.locator(hook).first().boundingBox()));
+  expect(shape!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
+  await page.locator('[data-mesh-publish]').first().click();
+  await expect(page.locator('.mesh-dock')).toContainText('Publié', { timeout: 30_000 });
+  await page.locator(hooks.atelier.construire).click();
+  await left.locator('[data-left-tab="catalog"]').click();
+  await expect(left.locator('[data-catalog-family="models"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-catalog-item^="model:"]').first()).toBeVisible();
+});

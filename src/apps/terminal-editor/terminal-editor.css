@@ -531,6 +531,10 @@
 .dlg-try { display: grid; gap: 4px; }
 .dlg-test-truths { display: grid; gap: 2px; }
 
+/* FINITION-1 (docs/190): the handles that fold the columns lay over the « Créer pour ZIA » buttons and the graph. */
+.term-columns.panel-columns > .term-main { padding-inline: 20px; }
+.term-columns.panel-columns > .term-main > .panel-columns-edge { width: 16px; min-width: 0; padding: 0; }
+
 /* docs/192: « Base de discussion », one switch, subjects by group, each opens to be rewritten. */
 .zia-talk { display: grid; gap: 6px; margin: 8px 0 12px; padding: 10px; border-radius: 8px; background: #142532; border: 1px solid #263844; }
 .zia-talk > .term-hint { margin: 0; }

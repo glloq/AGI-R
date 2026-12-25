@@ -57,7 +57,7 @@ export interface DuctHost {
   /** Chooses an object and starts a reaction that commands it (a hatch, in « Orchestrer »). */
   automate?(id: string, next: 'do' | 'when'): void;
   /** The view's three move arrows at `center` (lot CONDUITS-6), `hot` the one dragged; none: hidden. */
-  gizmo?(center?: Vec3, hot?: GizmoAxis): void;
+  gizmo?(center?: Vec3, hot?: GizmoAxis, flat?: boolean): void;
 }
 
 type GizmoAxis = 'x' | 'y' | 'z';
@@ -325,7 +325,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       // view's three arrows (lot CONDUITS-6), they do it, on the points taken or the whole duct.
       const lift = liftOf(centre);
       if (host.gizmo) {
-        const at = drag?.move ? [drag.move.centre[0] + (drag.move.axis === 'x' ? drag.move.by : 0), drag.move.centre[1] + (drag.move.axis === 'y' ? drag.move.by : 0), drag.move.centre[2] + (drag.move.axis === 'z' ? drag.move.by : 0)] as Vec3 : gizmoCentre()!;
+        const at = drag?.move ? [drag.move.centre[0] + (drag.move.axis === 'x' ? drag.move.by : 0), drag.move.centre[1] + (drag.move.axis === 'y' ? drag.move.by : 0), drag.move.centre[2] + (drag.move.axis === 'z' ? drag.move.by : 0)] as Vec3 : drag ? (drag.whole ? centre : handles[drag.index] ?? centre) : gizmoCentre()!;
         host.gizmo(at, drag?.move?.axis);
         gizmoShown = true;
         // Diagnostic: where each arrow is grabbed on screen (lot CONDUITS-6).
@@ -1061,7 +1061,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (!duct) return;
     const key = value === 'key' ? (item || duct.hatchKey?.[end] || keyItems()[0]?.id || '') : '';
     if (value === 'key' && !key) {
-      say('Posez d’abord une clé ou une disquette dans la salle (Catalogue › Objets) : le lecteur de la trappe la prendra.', 'error');
+      say('Posez d’abord une clé ou une disquette dans le niveau (Catalogue › Objets) : le lecteur de la trappe la prendra.', 'error');
       render();
       return;
     }

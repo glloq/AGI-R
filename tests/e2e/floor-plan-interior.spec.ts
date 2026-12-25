@@ -93,7 +93,7 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   await expect(dialog.locator('[data-plan-door-kind]')).toHaveAttribute('data-look', 'bricked');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-door-looks.png` });
 
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   type Built = { id: string; size: number[]; model?: string; structure?: string };

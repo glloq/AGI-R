@@ -157,7 +157,7 @@ test('mouvements : une clé se glisse sur la chronologie, « Montrer l’arrivé
   await expect(arrival).toHaveAttribute('aria-pressed', 'false');
   await arrival.click();
   await expect(card.locator('[data-key="do.0.arrival"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(status).toContainText('La vue montre la salle à 2 s');
+  await expect(status).toContainText('La vue montre le niveau à 2 s');
   await shot(page, testInfo, 'mouvements-arrivee');
   await card.locator('[data-key="do.0.arrival"]').click();
   await expect(card.locator('[data-key="do.0.arrival"]')).toHaveAttribute('aria-pressed', 'false');

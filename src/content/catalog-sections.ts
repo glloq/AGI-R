@@ -1,4 +1,4 @@
-import { kitAssetFits, type KitAssetId } from './asset-kit';
+import { kitAssetFits, kitAssetRules, type KitAssetId, type KitAssetRule } from './asset-kit';
 import { kitAssets } from './kit-catalog';
 import type { Mechanism } from './room';
 import { dressings } from './dressed-prefabs';
@@ -187,7 +187,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
-      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table') },
+      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table', 'table-puzzle') },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
@@ -357,7 +357,7 @@ export function appearanceChoices(model: KitAssetId, mechanism?: MechanismType):
   const siblings = (item ? itemValues(item) : []).filter(value => value.startsWith('kit:')).map(value => value.slice(4) as KitAssetId);
   const family = [...new Set([model, ...siblings])].filter(asset => asset === model || kitAssetFits(asset, mechanism));
   const others = mechanism === undefined ? [] : (Object.keys(kitAssets) as KitAssetId[])
-    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism))
+    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism) && (mechanism !== 'push-block' || (kitAssetRules[asset] as KitAssetRule).mechanisms.includes('push-block')))
     .sort((a, b) => kitAssets[a].label.localeCompare(kitAssets[b].label, 'fr'));
   return { family, others };
 }

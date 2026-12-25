@@ -5,7 +5,7 @@
  */
 export const sceneTreeMarkup = `
   <div class="scene-tree" data-scene-tree hidden>
-    <p class="hint" data-tree-hint>Passez en « Éditer » pour voir l’arborescence de la salle.</p>
+    <p class="hint" data-tree-hint>Passez en « Éditer » pour voir l’arborescence du niveau.</p>
     <div class="scene-tree-actions" data-tree-actions hidden>
       <label class="scene-tree-filter" data-tree-filter-label hidden><input type="search" data-tree-filter placeholder="Rechercher…" aria-label="Rechercher dans le niveau" title="Un nom ou un identifiant"></label>
       <button type="button" data-tree-expand aria-label="Tout déplier" title="Tout déplier">▾</button>
@@ -13,7 +13,7 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-infer aria-label="Lier par contact" title="Lier par contact : relie chaque objet libre à ce qui le porte (sol, table, mur, plafond)"></button>
     </div>
     <p class="hint" data-tree-help hidden title="K lie la sélection à l’objet actif (le dernier choisi) : elle le suit. Maj + K la délie. Clic droit : renommer.">Maj+clic : ajouter · <kbd>K</kbd> : lier</p>
-    <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
+    <ul role="tree" aria-label="Arborescence du niveau" data-tree-root></ul>
   </div>`;
 
 export const catalogMarkup = `
@@ -135,7 +135,7 @@ export const displayBehaviourMarkup = `
     <label>Visibilité <select data-decal-reveal>
       <option value="always">Toujours visible</option>
       <option value="robot-lamp">Sous la lampe du robot</option>
-      <option value="light">Sous une lampe de la salle</option>
+      <option value="light">Sous une lampe du niveau</option>
     </select></label>
     <label data-decal-light-label>Lampe <select data-decal-light></select></label>
     <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit ni masqué par la qualité graphique)</label>
@@ -162,6 +162,9 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
+        </details>
+        <details class="edit-group" open data-handling-group data-remember="handling" hidden><summary>Porter, traîner, pousser <span class="summary-detail" data-handling-summary></span></summary>
+        <div data-handling-body></div>
         </details>
         <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens <span class="summary-detail" data-links-summary></span></summary>
         <div class="sandbox-links" data-signal-fields>
@@ -208,5 +211,5 @@ export const sandboxEditorMarkup = `
         </div>
         </details>
       </form>
-      <p data-edit-message role="status"></p>
+      <p class="visually-hidden" data-edit-message role="status"></p>
     </section>`;
