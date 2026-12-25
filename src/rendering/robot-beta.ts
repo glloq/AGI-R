@@ -64,6 +64,12 @@ const LEAN_INTO: Record<RobotModeId, { forward: number; turn: number; roll: numb
   tall: { forward: 0.025, turn: 0.03, roll: 0.06 },
   humanoid: { forward: 0.06, turn: 0.06, roll: 0.12 },
 };
+/** Share of a deck's lean each form makes up for with its body, and how far (rad): the head makes up for the rest. */
+const BACK_UP: Record<RobotModeId, { share: number; pitch: number; roll: number }> = {
+  compact: { share: 0.25, pitch: 0.08, roll: 0.06 },
+  tall: { share: 0.6, pitch: 0.2, roll: 0.18 },
+  humanoid: { share: 0.9, pitch: 0.32, roll: 0.3 },
+};
 /** RIG-13 (greg 2026-12-22): the inner track rises off the ground in a turn, by this share of the feet's gap. */
 const INNER_LIFT = 0.5;
 /** Smoothing of the speed read from the positions (s): the world moves in steps. */
@@ -986,6 +992,13 @@ export class BetaRobot implements RobotRig {
     }
   }
 
+  private readonly deckLean = { pitch: 0, roll: 0 };
+  /** docs/195: the deck under R-01 raises its nose and its right side by this much. */
+  balance(pitch: number, roll: number) {
+    this.deckLean.pitch = Math.abs(pitch) < 1e-4 ? 0 : pitch;
+    this.deckLean.roll = Math.abs(roll) < 1e-4 ? 0 : roll;
+  }
+
   setPose(asked: SuspensionPose) {
     this.suspension = asked;
     // RIG-18: walking up a flight, the feet stand on the steps one by one: what the
@@ -1421,6 +1434,14 @@ export class BetaRobot implements RobotRig {
     // The round piston rod with its flat top turns with the head (about its own axis, −Z).
     if (this.rod) this.rod.rotation.z = -turn;
     this.pitch.rotation.set(pitch, 0, -roll - (this.bodyNow?.headRoll ?? 0), 'XYZ');
+    const deck = this.deckLean;
+    if ((deck.pitch || deck.roll) && this.current !== 'compact') {
+      // What the body did not make up for, seen by a head turned aside: the picture of its eyes stays level.
+      const up = deck.pitch + this.sway.pitch.value, right = deck.roll + this.sway.roll.value;
+      const cos = Math.cos(turn), sin = Math.sin(turn);
+      this.pitch.rotation.x -= up * cos - right * sin;
+      this.pitch.rotation.z -= right * cos + up * sin;
+    }
     // ACTIONS-1: a tap of the head. The neck leans forward in the tall tank, the piston thrusts
     // the head out and its rod stretches like a telescopic stage (no part more to draw).
     // Each image starts from the mode's pose (applyMode, by `update`): the tap is added to it.
@@ -2195,10 +2216,12 @@ export class BetaRobot implements RobotRig {
     // forwards with its speed. Turning left (heading up), it leans into the turn (the compact
     // tank, out of it) and twists behind the tracks.
     const lean = LEAN_INTO[this.current];
-    this.sway.pitch.update(clamp(motion.accel * SWAY.accel - motion.speed * lean.forward, SWAY.pitch), seconds);
-    this.sway.roll.update(clamp(motion.speed * motion.turn * lean.turn, lean.roll), seconds);
+    // On a leaning deck (docs/195) the body leans back towards the vertical, a moment late: the springs swing past it.
+    const deck = this.deckLean, back = BACK_UP[this.current];
+    this.sway.pitch.update(clamp(motion.accel * SWAY.accel - motion.speed * lean.forward, SWAY.pitch) - clamp(deck.pitch * back.share, back.pitch), seconds);
+    this.sway.roll.update(clamp(motion.speed * motion.turn * lean.turn, lean.roll) - clamp(deck.roll * back.share, back.roll), seconds);
     this.sway.twist.update(clamp(-motion.turn * SWAY.twist, SWAY.yaw), seconds);
-    const still = Math.abs(motion.accel) < 0.05 && Math.abs(motion.turn) < 0.05 && Math.abs(motion.speed) < 0.05;
+    const still = !deck.pitch && !deck.roll && Math.abs(motion.accel) < 0.05 && Math.abs(motion.turn) < 0.05 && Math.abs(motion.speed) < 0.05;
     motion.swaying = !still || !(['pitch', 'roll', 'twist'] as const).every(key => this.sway[key].settled(0, 2e-3));
     if (!motion.swaying) for (const spring of Object.values(this.sway)) spring.reset(0);
   }

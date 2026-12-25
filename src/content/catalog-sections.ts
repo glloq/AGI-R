@@ -192,7 +192,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
       { id: 'lignes', label: 'Bras et lignes de production', items: prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'dice-line', 'recycle-line', 'saw-line', 'mold-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench') },
-      { id: 'parcours', label: 'Plateformes et parcours', items: prefab('ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path') },
+      { id: 'parcours', label: 'Plateformes et parcours', items: prefab('ramp', 'springboard', 'platform-jacks-3', 'platform-jacks-6', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path') },
     ],
   },
 ];

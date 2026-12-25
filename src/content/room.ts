@@ -1,3 +1,4 @@
+import { JACK_ANGLE, JACK_MODES, JACK_MOTIONS, JACK_PERIOD } from './jacks';
 import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
@@ -1567,6 +1568,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     fallHold: z.optional(num(0, 3)),
     /**
+     * Lot VERINS-1 (docs/195): `false`, R-01 holds on any leaning deck: no stumble, no throw, its body
+     * does not make up for the lean. Absent: it reacts.
+     */
+    deckBalance: z.optional(z.literal(false)),
+    /**
      * Lot PORTEE-1 (docs/157): rooms of the plan and objects « Exporter pour le jeu » keeps even when
      * R-01 can never reach them. The Lab's own data: left out of the game.
      */
@@ -1857,6 +1863,17 @@ export const roomDocumentSchema = z.strictObject({
      * this many degrees a second (positive: to the left seen from above) and takes R-01 round with it.
      */
     spin: z.optional(num(-90, 90)),
+    /** On three or six jacks (lot VERINS-1, docs/195, optional): the deck leans every way under R-01 (`content/jacks.ts`). */
+    jacks: z.optional(z.strictObject({
+      count: z.union([z.literal(3), z.literal(6)]),
+      motion: z.enum(JACK_MOTIONS),
+      angle: num(...JACK_ANGLE),
+      period: num(...JACK_PERIOD),
+      toward: z.optional(num(0, 360)),
+      mode: z.enum(JACK_MODES),
+      on: z.optional(id),
+      dials: z.optional(z.strictObject({ motion: z.optional(id), angle: z.optional(id), pace: z.optional(id) })),
+    })),
     trap: z.optional(z.strictObject({
       /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
       kind: z.enum(['collapse', 'signal', 'appear']),
@@ -2234,6 +2251,20 @@ export const roomDocumentSchema = z.strictObject({
       const { form, trap, spring, tilt } = room.entities[index]!;
       if (!solid || mechanism || grippable || mount || route || trap || spring || tilt || form?.shape !== 'platform' || Math.round(form.params.kind ?? 0) !== 1) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'spin'], message: 'Seule une plateforme ronde et fixe, sans piège ni tremplin, tourne sur elle-même.' });
+      }
+    }
+    const jacks = room.entities[index]!.jacks;
+    if (jacks) {
+      const { form, trap, spring, spin, tilt, angle, slime } = room.entities[index]!;
+      const where = ['entities', index, 'jacks'];
+      if (!solid || mechanism || grippable || mount || route || trap || spring || spin || tilt || angle || slime || form?.shape !== 'platform' || Math.round(form.params.kind ?? 0) !== 0 || Math.round(form.params.mount ?? 0) !== 1 || Math.round(form.params.edge ?? 0) === 1) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seule une plateforme carrée et volante, droite, sans rambarde, ni trajet, ni piège, ni tremplin, se pose sur des vérins.' });
+      }
+      if (jacks.mode === 'signal' && (jacks.on === undefined || !entities.has(jacks.on))) {
+        context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme à vérins « sur signal » doit nommer l’objet qui la commande.' });
+      }
+      for (const [dial, source] of Object.entries(jacks.dials ?? {})) if (source !== undefined && !entities.has(source)) {
+        context.addIssue({ code: 'custom', path: [...where, 'dials', dial], message: 'Ce réglage de la plateforme à vérins doit nommer un objet du niveau.' });
       }
     }
     room.entities[index]!.particles?.forEach((jet, rank) => {

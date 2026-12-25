@@ -55,7 +55,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spin' | 'spring' | 'slime'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spin' | 'jacks' | 'spring' | 'slime'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -107,7 +107,7 @@ export function physicsMode(entity: MeshEntity, room?: MovingRoom): PhysicsMode 
   const type = entity.mechanism?.type;
   if (type === 'push-block') return 'dynamic';
   if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
-  if (animated(entity, room) || entity.route || entity.trap || entity.spin || entity.slime) return 'kinematic';
+  if (animated(entity, room) || entity.route || entity.trap || entity.spin || entity.jacks || entity.slime) return 'kinematic';
   return 'static';
 }
 
@@ -134,7 +134,7 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   // An animated prop (by « Animer » or by a reaction) keeps a visual for its tracks.
   // A moving platform (lot P-2) stays solid: it carries R-01; so do a trap and a springboard (P-4).
   if (entity.slime) return ['simple'];
-  if (decor(entity) && (entity.route || entity.trap || entity.spring)) return ['simple', 'geometric'];
+  if (decor(entity) && (entity.route || entity.trap || entity.spring || entity.jacks)) return ['simple', 'geometric'];
   if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
   const type = entity.mechanism?.type;
   // A lectern or a roll-up (lot AF-5) is a display standing like furniture: it may block the robot.
