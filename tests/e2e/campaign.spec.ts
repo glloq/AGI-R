@@ -34,7 +34,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   await expect(dialog.locator('[data-campaign-status]')).toContainText('Niveaux de « Complexe R-01 » exportés : 7 niveau(x)');
 
   // The room being edited joins the game; an exit unlinked, then the room removed.
-  await dialog.getByRole('button', { name: 'Ajouter la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter le niveau en cours' }).click();
   await expect(check).toHaveText('✓ Jeu prêt : 8 niveau(x), 12 liaison(s), départ « reference ».');
   await dialog.locator('[data-campaign-route="reference/annex-exit"]').selectOption('');
   await expect(check).toContainText('11 liaison(s)');

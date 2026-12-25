@@ -111,7 +111,7 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     const limiting = report?.level.summary.limiting;
     const label = report
       ? `Budget « ${profileName(report)} » : ${percentText(report, percent)} (${stateLabels[state]})${limiting ? `, le plus chargé : ${categoryPlain[limiting]}` : ''}${partial ? ', analyse partielle' : ''}`
-      : 'Budget du niveau : aucune salle analysée';
+      : 'Budget du niveau : aucune pièce analysée';
     track.setAttribute('aria-label', `${label}. Détails`);
     track.title = label;
     renderChange();
@@ -140,7 +140,7 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
   function renderPopover() {
     const report = monitor.report;
     if (!report) {
-      popover.replaceChildren(el('p', { className: 'hint' }, 'Aucune salle à analyser.'));
+      popover.replaceChildren(el('p', { className: 'hint' }, 'Aucune pièce à analyser.'));
       return;
     }
     const summary = report.level.summary;

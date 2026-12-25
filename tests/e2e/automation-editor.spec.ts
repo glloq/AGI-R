@@ -61,7 +61,7 @@ test('atelier « Orchestrer » : graphe du câblage, règle en phrase, bloc, fil
   await expect(graph).toHaveAttribute('data-groups', '2');
   await expect(page.locator('[data-auto-group] option')).toHaveText(['Tout (1 énigme)', '1 · Lampe centrale (2)', 'Non reliés (2)']);
   // The count, and the budget of the format (150 objects, 150 wires, backstage blocks included).
-  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil · salle 23/800 objets, 1/200 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil · niveau 23/800 objets, 1/200 fils');
   const dock = (await page.locator('[data-auto-dock]').boundingBox())!;
   const stage = (await page.locator('.stage').boundingBox())!;
   expect(dock.width).toBeGreaterThan(1440 / 2);
@@ -309,7 +309,7 @@ test('atelier « Orchestrer » : actions nommées, animations lancées par une r
   // 1. After « alors »: actions said by what they do, objects first, then the animations.
   await from.selectOption('alarm-switch');
   await expect(when.locator('option')).toHaveText(['est actif', 'est inactif', 'est actif depuis…', 'est inactif depuis…', 'a été déclenché…']);
-  expect(await to.locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Objets de la salle', 'Animations, cinématiques, robot']);
+  expect(await to.locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Objets du niveau', 'Animations, cinématiques, robot']);
   await expect(to.locator('option[value="neon-a/in"]')).toHaveText('Allumer « Néon A (lumière réelle) »');
   await expect(to.locator('option[value="power/start"]')).toHaveText('Lancer « Séquence d’allumage » (séquence) — déjà : Mise sous tension');
   await expect(to.locator('option[value="@chenillard/stop"]')).toHaveText('Arrêter « Chenillard » (animation)');
@@ -650,7 +650,7 @@ test('atelier « Orchestrer » : phrase à plusieurs conditions, seuil, « N foi
     return JSON.parse((await graph.getAttribute('data-details'))!) as Record<string, string>;
   };
   await expect(graph).toHaveAttribute('data-nodes', '23');
-  await expect(page.locator('[data-auto-count]')).toHaveText('23 nœuds · 16 fils · salle 29/800 objets, 16/200 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('23 nœuds · 16 fils · niveau 29/800 objets, 16/200 fils');
   // 0. Each block writes its setting on its node, not the name of its type.
   expect(await details()).toMatchObject({ pulse: 'pendant 4 s', three: '= 3', six: '≥ 6', blinker: 'toutes les 1 s', product: 'A × B', started: 'le niveau a commencé', 'all-done': 'objectifs atteints' });
 
@@ -684,7 +684,7 @@ test('atelier « Orchestrer » : phrase à plusieurs conditions, seuil, « N foi
   await expect(status).toHaveText('Quand « Bouton « +1 » » a été déclenché 2 fois ou « Total des appuis » vaut au moins 5 : Allumer « Balise clignotante » et le garder, à la place de « Clignoteur 1 s ». Sinon : Allumer « Voyant « 6 ou plus » ». Une porte OU a été ajoutée en coulisses (5 blocs ajoutés en coulisses). Ctrl+Z pour revenir.');
   // A counter of times, a comparator, a gate, a memory, an inverter, and the gate of « sinon »: one step of history.
   await expect(graph).toHaveAttribute('data-nodes', '29');
-  await expect(page.locator('[data-auto-count]')).toContainText('salle 35/800 objets');
+  await expect(page.locator('[data-auto-count]')).toContainText('niveau 35/800 objets');
   // The bar is back to one condition and one action.
   await expect(page.locator('.auto-term')).toHaveCount(2);
   let room = await exportRoom(page);
@@ -1174,7 +1174,7 @@ test('atelier « Orchestrer » : une règle se modifie depuis sa phrase — dur�
   await expect(status).toHaveText('Règle supprimée — Quand « Total des appuis » vaut 3 : Allumer « Voyant « trois » » (2 blocs en coulisses retirés : « Total égal à 3 », « Total des appuis »). Ctrl+Z pour revenir.');
   await expect(form).toHaveCount(0);
   await expect(rules.locator('[data-auto-sentence]')).toHaveCount(6);
-  await expect(page.locator('[data-auto-count]')).toHaveText('21 nœuds · 12 fils · salle 27/800 objets, 12/200 fils');
+  await expect(page.locator('[data-auto-count]')).toHaveText('21 nœuds · 12 fils · niveau 27/800 objets, 12/200 fils');
   await expect(page.locator('[data-auto-warnings]')).toBeHidden();
 
   // 5. The lamp is free: another rule is moved to it. The form follows the rule.
@@ -1264,7 +1264,7 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
   await expect(graph).toHaveAttribute('data-selected', 'three-lamp total three');
   await expect(graph).toHaveAttribute('data-chosen', 'three-lamp');
   await expect(status).toHaveText('3 nœuds sélectionnés : Ctrl+D les duplique avec leurs fils ; Suppr retire les 2 blocs logiques. Maj+clic ajoute ou retire un nœud, Maj+glisser encadre.');
-  await expect(cut).toHaveAttribute('title', 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets de la salle restent');
+  await expect(cut).toHaveAttribute('title', 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets du niveau restent');
   await expect(cut).toHaveText('Retirer 2 blocs');
   // The bar did not change height: the graph is where it was.
   expect((await graph.boundingBox())!.y).toBe(top);
@@ -1543,7 +1543,7 @@ test('atelier « Orchestrer » : le graphe au clavier, un fil tiré sans souris,
   const [lx, ly] = await head('three-lamp');
   await page.mouse.click(lx, ly, { button: 'right' });
   await expect(context.locator('[data-auto-do="remove"]')).toHaveAttribute('aria-disabled', 'true');
-  await expect(context.locator('[data-auto-do="remove"]')).toHaveAttribute('title', 'Un objet de la salle se supprime depuis « Construire ».');
+  await expect(context.locator('[data-auto-do="remove"]')).toHaveAttribute('title', 'Un objet du niveau se supprime depuis « Construire ».');
   await expect(context.locator('[data-auto-do="wire"]')).toHaveAttribute('title', 'Ce nœud n’émet pas de signal.');
   // (Forced: the test tool itself will not click a line marked as unavailable.)
   await context.locator('[data-auto-do="remove"]').click({ force: true });
@@ -1739,7 +1739,7 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   await expect(panel.locator('[data-auto-stack-title]')).toHaveText('Nouvelle suite d’actions');
   await expect(panel.locator('[data-auto-stack-name]')).toHaveValue('Suite 1');
   await expect(panel.locator('[data-auto-stack-save]')).toBeHidden();
-  expect(await what(0).locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Attendre', 'Objets de la salle', 'Mémoires et compteurs', 'Animations', 'Sons']);
+  expect(await what(0).locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Attendre', 'Objets du niveau', 'Mémoires et compteurs', 'Animations', 'Sons']);
   // An input something commands already says so; a held input gives « allumer » and « éteindre ».
   await expect(what(0).locator('option[value="set:hall-door/in:0"]')).toHaveText('Fermer « Porte du sas » — déjà : Sas · sortie 2');
   await expect(what(0).locator('option[value="wait-clip:sas"]')).toHaveText('Attendre la fin de « Sas » (séquence)');

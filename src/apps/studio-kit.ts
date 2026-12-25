@@ -8,8 +8,8 @@ import { download } from './layout';
 export const studioKitMarkup = `
       <fieldset class="studio-kit" data-studio-kit>
         <legend>Kit low poly et Blender</legend>
-        <button type="button" data-room-glb title="Une racine par entité (agirId), faces peintes avec leurs UV et leurs images">Exporter la salle GLB (Blender)</button>
-        <label for="studio-model-file">Importer le GLB de la salle (remodelé dans Blender)</label>
+        <button type="button" data-room-glb title="Une racine par entité (agirId), faces peintes avec leurs UV et leurs images">Exporter le niveau en GLB (Blender)</button>
+        <label for="studio-model-file">Importer le GLB du niveau (remodelé dans Blender)</label>
         <input id="studio-model-file" type="file" accept=".glb">
         <button type="button" data-model-remove hidden>Retirer le GLB importé</button>
         <button type="button" data-kit-pack-export title="Chaque asset du kit à sa taille de référence, à remodeler dans Blender">Exporter le pack de kit GLB</button>
@@ -61,11 +61,11 @@ export function mountStudioKit(host: HTMLElement, context: {
     if (!selected) return undefined;
     if (selected.size > 25 * 1024 * 1024) throw new Error('Le GLB dépasse 25 Mio.');
     const roots = await context.importModel(await selected.arrayBuffer());
-    return roots === undefined ? undefined : `GLB de salle importé · ${roots} racines identifiées · liaisons et collisions inchangées (JSON).`;
+    return roots === undefined ? undefined : `GLB du niveau importé · ${roots} racines identifiées · liaisons et collisions inchangées (JSON).`;
   });
   removeModel.onclick = () => busy(async () => {
     await context.removeModel();
-    return 'GLB retiré : la salle reprend le kit.';
+    return 'GLB retiré : le niveau reprend le kit.';
   });
   const showActive = async () => {
     const { readActiveKitPack } = await import('../loading/kit-store');
@@ -83,7 +83,7 @@ export function mountStudioKit(host: HTMLElement, context: {
     const { exportRoomModel } = await import('../rendering/glb-export');
     const bytes = await exportRoomModel(room, context.model(), context.pack(), id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)), context.models?.());
     download(`${room.id}.glb`, bytes, 'model/gltf-binary');
-    return `Salle exportée en GLB · ${room.entities.length} racines (agirId).`;
+    return `Niveau exporté en GLB · ${room.entities.length} racines (agirId).`;
   });
   host.querySelector<HTMLButtonElement>('[data-kit-pack-export]')!.onclick = () => busy(async () => {
     const { exportKitPack } = await import('../rendering/glb-export');

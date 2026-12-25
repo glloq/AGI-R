@@ -1802,7 +1802,7 @@ export class MeshEditorModel {
    * (the paint colour), « Libérer la palette »: the level's palette as its author wants it.
    */
   editPalette(kind: 'fix' | 'add' | 'remove' | 'release') {
-    if (!this.writeRoomPalette) return void this.report('Pas de salle ouverte : la palette du niveau ne peut pas être fixée.');
+    if (!this.writeRoomPalette) return void this.report('Pas de niveau ouvert : la palette du niveau ne peut pas être fixée.');
     const edit: PaletteEdit = kind === 'fix' ? fixPalette(this.palette)
       : kind === 'add' ? addToPalette(this.palette, this.color)
       : kind === 'remove' ? (this.palette.fixed ? removeFromPalette(this.palette, this.color) : { ok: false, reason: 'La palette n’est pas fixée : elle suit les couleurs du niveau.' })
@@ -1812,7 +1812,7 @@ export class MeshEditorModel {
     if (typeof written === 'string') return void this.report(written);
     this.palette = written;
     const count = written.level.length;
-    const said = kind === 'fix' ? `Palette du niveau fixée : ${count} couleur(s), gardée(s) avec la salle.`
+    const said = kind === 'fix' ? `Palette du niveau fixée : ${count} couleur(s), gardée(s) avec le niveau.`
       : kind === 'add' ? `${colorName(this.color)} ajoutée à la palette du niveau (${count} couleur(s)).`
       : kind === 'remove' ? (written.fixed ? `${colorName(this.color)} retirée de la palette du niveau (${count} couleur(s)).` : 'Dernière couleur retirée : la palette suit de nouveau les couleurs du niveau.')
       : 'Palette libérée : elle suit de nouveau les couleurs du niveau.';

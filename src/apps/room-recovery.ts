@@ -45,7 +45,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     clear: async id => { await clearRoomDraft(id); void refresh(); },
   }, {
     unchanged: room => JSON.stringify(room) === sources.get(room.id),
-    failed: error => { status.textContent = `Brouillon de secours de la salle non écrit : ${describeError(error)}. Exportez la salle pour ne rien perdre.`; },
+    failed: error => { status.textContent = `Brouillon de secours du niveau non écrit : ${describeError(error)}. Exportez le niveau pour ne rien perdre.`; },
   });
 
   /** After every change of the editor (selection included: an unchanged document costs nothing). */
@@ -136,7 +136,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
         sources.set(room.id, '');
         await lab.edit(room);
         region.closest('dialog')?.close();
-        status.textContent = `Salle « ${room.title} » reprise telle qu’elle était ${moment} : « Exporter » la garde dans un fichier.`;
+        status.textContent = `Niveau « ${room.title} » repris tel qu’il était ${moment} : « Exporter » la garde dans un fichier.`;
         void refresh();
       } catch (error) {
         status.textContent = describeError(error);

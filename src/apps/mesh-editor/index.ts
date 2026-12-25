@@ -104,7 +104,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     button('Nouveau', () => void openTab(undefined, () => { model.create(freshLabel()); return 'Nouvel asset vide.'; }), 'Nouvel asset vide, dans un nouvel onglet', { meshNew: '' }),
     applyPieceButton,
     button('Enregistrer', () => void save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)', { meshSave: '' }),
-    button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » de la salle', { meshPublish: '' }),
+    button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » du niveau', { meshPublish: '' }),
     ...(lab.place ? [button('Poser', () => void publish(true), 'Publier, puis poser l’objet au centre de la vue de « Construire », choisi, prêt à être réglé et relié', { meshPlace: '' })] : []),
     button('Importer GLB', () => fileInput.click(), 'Ouvrir un GLB (Blender, autre outil) comme nouvel asset éditable', { meshImport: '' }),
     button('Exporter GLB', () => void exportGlb(), 'Exporter l’arborescence pour Blender (source éditable incluse)', { meshExport: '' }),
@@ -743,10 +743,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       // The palette the author fixes here is the room's (v52): one step of the room's history.
       model.writeRoomPalette = colors => {
         const room = editor.document;
-        if (!room) return 'Pas de salle en édition.';
+        if (!room) return 'Pas de niveau en édition.';
         const next: Record<string, unknown> = { ...room, palette: colors };
         if (!colors) delete next.palette;
-        if (!editor.commit(next)) return 'La salle a refusé la palette.';
+        if (!editor.commit(next)) return 'Le niveau a refusé la palette.';
         return levelPalette(editor.document);
       };
       viewport.open();

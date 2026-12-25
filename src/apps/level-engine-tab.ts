@@ -62,7 +62,7 @@ function alertList(alerts: readonly LevelAlert[]) {
 /** Live figures of the running view (`data-*` of its canvas); measured here, qualifying nothing. */
 function live(canvas: HTMLCanvasElement | null) {
   const data = canvas?.dataset;
-  if (!data?.robotModel) return hint('Aucune vue en cours : les mesures apparaissent quand la salle est affichée.');
+  if (!data?.robotModel) return hint('Aucune vue en cours : les mesures apparaissent quand le niveau est affiché.');
   const profile = (document.querySelector<HTMLSelectElement>('[data-profile]')?.value ?? 'normal') as LightProfile;
   const budget = LIGHT_BUDGET[profile] ? profile : 'normal';
   const megabytes = (bytes: string | undefined) => bytes && Number.isFinite(Number(bytes)) ? `${(Number(bytes) / 1048576).toFixed(1)} Mio` : 'NON MESURÉ';
@@ -73,7 +73,7 @@ function live(canvas: HTMLCanvasElement | null) {
     ['Triangles dessinés', data.triangles ?? 'NON MESURÉ'],
     ['Textures (estimation)', megabytes(data.textureBytes)],
     ['Mémoire graphique (estimation)', data.gpuMemory ?? 'NON MESURÉ'],
-    ['Cartes d’ombre actives (salle, soleil, lampe)', `${roomShadows} + ${sunShadow} + ${lampShadow}`],
+    ['Cartes d’ombre actives (niveau, soleil, lampe)', `${roomShadows} + ${sunShadow} + ${lampShadow}`],
     ['Filtrage des ombres', data.shadowFilter === 'soft' ? 'doux (5 lectures)' : 'rapide (1 lecture)'],
     ['Lampes éclairées au sommet', data.fixedLights ?? '0'],
     ['Lampes gardant leur seul luminaire', data.lightsCulled ?? '0'],
@@ -120,7 +120,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
   target.dataset.resourceTarget = '';
   target.value = designProfileOf(room.settings);
   target.onchange = () => context.target(target.value as DesignProfile);
-  const monitor = el('button', { type: 'button', title: 'Moniteur de ressources : budget global, salles, éléments, mesures' }, 'Analyser et optimiser…');
+  const monitor = el('button', { type: 'button', title: 'Moniteur de ressources : budget global, pièces, éléments, mesures' }, 'Analyser et optimiser…');
   monitor.dataset.openResources = '';
   monitor.hidden = !context.resources;
   monitor.onclick = () => context.resources?.();
@@ -136,12 +136,12 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
     el('h3', {}, 'Éclairage'),
     table('Lumières calculées par pixel, par profil', ['', ...names], [
       ['Budget (lampe du robot comprise)', ...perProfile(profile => LIGHT_BUDGET[profile].dynamic)],
-      [`Lampes de la salle calculées par pixel (sur ${counts.lights})`, ...perProfile(profile => plans[profile].roomLights)],
+      [`Lampes du niveau calculées par pixel (sur ${counts.lights})`, ...perProfile(profile => plans[profile].roomLights)],
       ['Lampes éclairées au sommet, hors budget', ...perProfile(profile => plans[profile].fixedLights)],
       ['Lampes gardant leur seul luminaire', ...perProfile(profile => plans[profile].culled)],
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstLights} / ${WORST_CASE[profile].lights}`)],
     ], 'lights'),
-    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe de pièce sans ombre éclaire « au sommet » dans tous les profils : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; un spot garde ses reflets dans le budget de « Normal » et « Qualité »). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
+    hint(`Soleil du niveau : ${yes(lighting.sun)}. Niveau sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe de pièce sans ombre éclaire « au sommet » dans tous les profils : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; un spot garde ses reflets dans le budget de « Normal » et « Qualité »). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
 
     el('h3', {}, 'Ombres'),
     el('div', { className: 'level-columns' },
@@ -150,10 +150,10 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
         hint('Automatique : net et rapide dans tous les profils (une lecture de la carte d’ombre par pixel au lieu de cinq), comme une ombre de BD. L’ombre garde sa forme dans les deux cas.')),
       el('div', {},
         field('Ombre de la lampe du robot', policy('lampShadow')),
-        hint('Automatique : dans une salle sombre, dans tous les profils ; ailleurs, seulement s’il reste un créneau (jamais en « Éco »).'))),
+        hint('Automatique : dans un niveau sombre, dans tous les profils ; ailleurs, seulement s’il reste un créneau (jamais en « Éco »).'))),
     table('Cartes d’ombre, par profil', ['', ...names], [
-      ['Budget des lampes de la salle', ...perProfile(profile => LIGHT_BUDGET[profile].shadows)],
-      ['Cartes dessinées (salle, soleil, lampe du robot)', ...perProfile(profile => plans[profile].shadowMaps)],
+      ['Budget des lampes du niveau', ...perProfile(profile => LIGHT_BUDGET[profile].shadows)],
+      ['Cartes dessinées (niveau, soleil, lampe du robot)', ...perProfile(profile => plans[profile].shadowMaps)],
       ['Vues à redessiner quand tout bouge', ...perProfile(profile => plans[profile].shadowViews)],
       ['Ombre du soleil', ...perProfile(profile => yes(plans[profile].sunShadow))],
       ['Ombre de la lampe du robot', ...perProfile(profile => yes(plans[profile].lampShadow))],
@@ -162,8 +162,8 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstShadowMaps} / ${WORST_CASE[profile].shadowMaps}`)],
     ], 'shadows'),
     hint(lighting.clue
-      ? 'Cette salle a un spot d’indice : son ombre est dessinée dans tous les profils, quel que soit le budget.'
-      : 'Aucun spot d’indice : aucune ombre de cette salle n’est nécessaire à une énigme.'),
+      ? 'Ce niveau a un spot d’indice : son ombre est dessinée dans tous les profils, quel que soit le budget.'
+      : 'Aucun spot d’indice : aucune ombre de ce niveau n’est nécessaire à une énigme.'),
 
     el('h3', {}, 'Optique'),
     hint(`Plafonds identiques dans tous les profils : ${PROJECTION_SLOTS} projections photo, ${OPTICAL_LIMITS.branches} branches par faisceau laser. Projecteur du robot : ${lighting.projector ? 'autorisé' : 'interdit dans ce niveau'}. ${counts.optics} optique(s), ${counts.lasers} émetteur(s) laser, ${counts.lightSensors} capteur(s) de lumière, ${counts.hiddenMarkings} marquage(s) révélé(s) par la lumière. La logique optique est géométrique : elle ne lit aucun pixel.`),

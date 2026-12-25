@@ -67,7 +67,7 @@ describe('palette fixée du niveau (v52)', () => {
   test('l’atelier écrit la palette dans la salle ; « Palette du niveau » seulement suit la palette fixée', () => {
     const model = editor();
     model.editPalette('fix');
-    expect(model.message).toContain('Pas de salle');
+    expect(model.message).toContain('Pas de niveau');
     let room: { entities: Entity[]; palette?: string[] } = { entities: [entity('a', '#556677'), entity('b', '#aa3300')] };
     const written: (string[] | undefined)[] = [];
     model.writeRoomPalette = (colors): LevelPalette => {
@@ -101,9 +101,9 @@ describe('palette fixée du niveau (v52)', () => {
     expect(room.palette).toBeUndefined();
     expect(model.palette.fixed).toBe(false);
     // The host's refusal is said, the palette stays.
-    model.writeRoomPalette = () => 'La salle a refusé la palette.';
+    model.writeRoomPalette = () => 'Le niveau a refusé la palette.';
     model.editPalette('fix');
-    expect(model.message).toBe('La salle a refusé la palette.');
+    expect(model.message).toBe('Le niveau a refusé la palette.');
     expect(model.palette.fixed).toBe(false);
   });
 });

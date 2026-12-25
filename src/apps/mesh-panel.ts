@@ -162,9 +162,9 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
         on => apply(entity => (entity.solid ? withMesh(entity, { optics: on ? undefined : false }) : undefined), 'Lumière'), 'optics')));
 
     if (settings.shadows) nodes.push(el('fieldset', { className: 'mesh-group' }, el('legend', {}, 'Éclairage et ombres'),
-      check('Projette une ombre', 'Ombre portée par les lumières de la salle.', entities, entity => entity.castShadow ?? entity.solid,
+      check('Projette une ombre', 'Ombre portée par les lumières du niveau.', entities, entity => entity.castShadow ?? entity.solid,
         on => apply(entity => (meshSettings(entity, room).shadows ? { ...entity, castShadow: on } : undefined), 'Ombre portée'), 'cast'),
-      check('Reçoit les ombres', 'Les ombres de la salle se dessinent sur lui.', entities, entity => entity.mesh?.receiveShadow !== false,
+      check('Reçoit les ombres', 'Les ombres du niveau se dessinent sur lui.', entities, entity => entity.mesh?.receiveShadow !== false,
         on => apply(entity => (meshSettings(entity, room).shadows ? withMesh(entity, { receiveShadow: on ? undefined : false }) : undefined), 'Ombres reçues'), 'receive')));
 
     if (settings.visibility) nodes.push(check('Mesh visible en jeu', 'Décoché : non dessiné en jeu (un mur invisible garde ses collisions). L’éditeur le montre toujours.', entities, entity => !entity.mesh?.hidden,
