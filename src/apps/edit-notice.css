@@ -5,3 +5,5 @@
 .edit-notice[hidden] { display: none; }
 /* These ateliers have a message line of their own, at their feet. */
 .studio-shell:is([data-animate], [data-automate], [data-terminals]) .edit-notice { display: none; }
+/* The editor's own message line is read aloud only: out of the flow of a long inspector, it would make the page scroll. */
+[data-edit-message].visually-hidden { position: fixed; top: 0; left: 0; }
