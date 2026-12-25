@@ -56,6 +56,7 @@ import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
+import type { Air } from './flight';
 import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
@@ -4471,15 +4472,30 @@ export class World {
     return 'blocked';
   }
 
+  /**
+   * Where the thing G held would go, thrown now at that power (greg 2026-12-25): the points of its middle, up to
+   * the first thing it touches, and whether it comes down there. The very flight of the game, played ahead.
+   */
+  throwPath(id: string, power: number, seconds = 1 / 30): { readonly points: readonly Position[]; readonly down: boolean } | undefined {
+    const held = this.gripper.things.find(thing => thing.id === id);
+    const from = held && this.can('gripper') && canThrow(held) ? this.gripper.throwFrom(held, this.player, this.heading) : undefined;
+    if (!held || !from || this.obstruction([this.player[0], from[1], this.player[2]], from, 0, undefined, 'robot') < 1) return undefined;
+    const [yaw, pitch] = this.body.aim;
+    return this.gripper.foresee(held, from, this.player, this.heading, yaw, pitch, power, seconds, this.air);
+  }
+
+  /** What a thing in the air meets. */
+  private readonly air: Air = {
+    clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
+    under: (x, z, below) => {
+      const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
+      return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
+    },
+  };
+
   /** A tick of the things in the air. */
   private flightStep(seconds: number) {
-    const ended = this.gripper.flyAll(seconds, {
-      clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
-      under: (x, z, below) => {
-        const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
-        return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
-      },
-    }, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
+    const ended = this.gripper.flyAll(seconds, this.air, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
       Math.abs(x - px) <= w / 2 && Math.abs(z - pz) <= d / 2 && Math.abs(y - entity.size[1] / 2 - (py - h / 2)) <= 0.03));
     this.changes++;
     for (const { entity, back } of ended) if (back) this.strayed = entity;
