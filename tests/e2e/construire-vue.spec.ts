@@ -39,11 +39,11 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   await expect(canvas).toHaveAttribute('data-edit-cutaway-on', 'true');
 
   // One room: the room of the selection alone, then another room when another object is chosen.
-  await selectEntity(page, 'caisse');
+  await selectEntity(page, 'sombre-cartons');
   const room = aids.getByRole('button', { name: 'Pièce seule' });
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Salle rouge »');
+  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Pièce sombre »');
   const alone = Number(await canvas.getAttribute('data-edit-hidden'));
   expect(alone).toBeGreaterThan(10);
   await selectEntity(page, 'terminal');

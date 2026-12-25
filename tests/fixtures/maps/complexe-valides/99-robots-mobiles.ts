@@ -1,10 +1,10 @@
 // Complexe, lot ROBOTS-1 (greg 2026-12-21, docs/133): the vacuum cleaner makes its rounds at the feet of
 // the actuators and stops while R-01 stands in its way. The quadruped, the drone and the AGV of ZIA's
 // storey left the map (docs/178): tests/fixtures/maps/complexe-valides/.
-import { travelling } from '../../../mobile-robots';
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
-import type { ComplexePart } from '../commun';
+import { travelling } from '../../../../src/content/mobile-robots';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const ROBOTS = { vacuum: 'robot-aspirateur' } as const;
 

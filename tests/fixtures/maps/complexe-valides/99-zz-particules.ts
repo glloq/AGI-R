@@ -3,10 +3,10 @@
 // vacuum cleaner leaves dust behind it; the laser target throws sparks while it is lit; the first
 // chair throws confetti while the button of the red room is on; the waving arm smokes when its clip
 // says so (track « Débit des particules » in Animer). All set in Construire, « Particules ».
-import type { Entity, Room } from '../../../room';
-import type { ParticleJet } from '../../../particles';
-import { localPoint } from '../../../particle-place';
-import type { ComplexePart } from '../commun';
+import type { Entity, Room } from '../../../../src/content/room';
+import type { ParticleJet } from '../../../../src/content/particles';
+import { localPoint } from '../../../../src/content/particle-place';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 import { WAVING_ARM, WAVING_CLIP } from './93-bras-anime';
 import { ROBOTS } from './99-robots-mobiles';
 import { LASER_TARGET } from './99-tir-laser';

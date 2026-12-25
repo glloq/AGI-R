@@ -2,9 +2,9 @@
 // of the room, opened, wakes it, and it strolls between two points; closing the door sends it home,
 // where it falls asleep again. It jumps, low or high, as the fancy takes it (SLIME-3),
 // and its cannons stun R-01 (SLIME-4). Its sheet (Curieux, Chasseur, Patrouille) and Orchestrer show the rest.
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
-import type { ComplexePart } from '../commun';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const SLIME = 'slime-sombre';
 const DOOR = 'plan-door-porte-sombre';
