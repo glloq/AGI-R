@@ -47,6 +47,8 @@ installSpecularReflections();
 /** How long the warm-up works in one go, and how often it looks whether its draws are done (ms). */
 const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
+/** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
+const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
@@ -1005,6 +1007,12 @@ export class View {
    * no gain, and ten more frames before the room is playable).
    */
   async precompile(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook): Promise<void> {
+    // Behind a Neural Boot (docs/196): R-01 in the scene first, or its first draw would come cold in
+    // the room's first frame, a freeze of the mini-world. A slow network is not waited for long.
+    if (bootPacing() && !this.editable) {
+      await Promise.race([this.robotArrival, new Promise<void>(resolve => { setTimeout(resolve, ROBOT_ARRIVAL_MS); })]);
+      if (this.disposed) return;
+    }
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
@@ -3421,6 +3429,9 @@ export class View {
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  /** R-01 is in the scene, whichever model it wears. */
+  private robotArrival: Promise<void> = Promise.resolve();
+
   /**
    * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
    * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
@@ -3434,7 +3445,7 @@ export class View {
       return;
     }
     this.expose('robotSkin', 'loading');
-    void import('./robot-beta')
+    this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
       .then(robot => {
         if (!robot) throw new Error('R-01 bêta introuvable');
