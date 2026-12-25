@@ -3,7 +3,7 @@ import type { FaceId } from '../content/console-faces';
 import { exitTargets, speakerOf, type Dialogue, type DialogueExit, type DialogueNode } from '../content/dialogues';
 import { ZIA_ANSWER_NETWORK, type ZiaMood } from '../content/zia';
 import { type ZiaKeywords } from '../content/zia-keywords';
-import { family } from './families';
+import { families, family } from './families';
 import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -110,7 +110,7 @@ export class Dialogues {
       const who = speakerOf(this.byId.get(run.dialogue)!, node);
       if (to && who !== to) continue;
       const { heardOut, wordFamilies } = family('talk');
-      const at = heardOut(node, text, wordFamilies(this.keywords));
+      const at = heardOut(node, text, wordFamilies(this.keywords), this.keywords?.talk && families.loaded('talk_typos')?.mend);
       // docs/192: off the subject, she answers with her own words and her question still waits.
       if (at < 0 && node.chat) return false;
       host.replied?.(who, run.seq, text);

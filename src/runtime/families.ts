@@ -7,6 +7,7 @@ import type * as MachineKit from './machine-kit';
 import type * as AiKit from './ai-kit';
 import type * as TalkKit from './talk-kit';
 import type { TalkVoice } from '../content/talk/base';
+import type * as Typos from '../content/talk/typos';
 import type { Slimes } from './slimes';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
@@ -48,6 +49,7 @@ export interface MechanismFamilies {
   /** The player's own words on the phone (docs/192): the families of words, keywords and typed questions, about 3 kB gz. */
   readonly talk: typeof TalkKit;
   /** What each AI answers from her base of conversation (docs/192), about 3 kB gz each. */
+  readonly talk_typos: typeof Typos;
   readonly talk_zia: AiTalk;
   readonly talk_noir: AiTalk;
   readonly talk_bleu: AiTalk;
@@ -138,6 +140,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'mots écrits par le joueur',
     load: () => import('./talk-kit'),
     needs: ({ text }) => /"ziaKeywords":|"kind":"typed"/.test(text),
+  },
+  talk_typos: {
+    label: 'fautes de frappe du joueur',
+    load: () => import('../content/talk/typos'),
+    needs: ({ level }) => Object.keys((part(level.ziaKeywords, 'talk') ?? {}) as object).length > 0,
   },
   talk_zia: {
     label: 'conversation de ZIA',

@@ -2,8 +2,9 @@ import { termHolds, type Term, type TermReader } from './reactions';
 import { ZIA_AFFECTION_START, ZIA_INTENTS, type ZiaMood } from './zia';
 import type { AiCastId } from './ai-cast';
 import type { DialogueNode } from './dialogues';
-import { answerBase, type TalkTheme, type TalkVoice } from './talk/base';
+import { answerBase, isLost, isSmall, type TalkTheme, type TalkVoice } from './talk/base';
 import { ZIA_WORD_FAMILIES } from './talk/families';
+import type { mend as Mend } from './talk/typos';
 import { entriesOf, type KeywordMatch, type ZiaKeyword, type ZiaKeywords, type ZiaWordFamily } from './zia-keywords';
 
 /**
@@ -37,6 +38,8 @@ export function fallbackOf(keywords: ZiaKeywords | undefined, who: AiCastId, seq
 export function normalizeWords(text: string) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9*]+/g, ' ').trim();
 }
+
+const tokensOf = (text: string) => normalizeWords(text).split(' ').filter(Boolean);
 
 /** A word without a usual French or English ending (plural, feminine), for tolerant matching. */
 const stem = (token: string) => (token.length > 3 ? token.replace(/(es|s|x|e)$/, '') : token);
@@ -92,9 +95,16 @@ export function keywordFits(entry: ZiaKeyword, typed: string, families: readonly
  * ZN-1: the group of words the player's text falls in (its index, -1: « autre chose »): the first
  * that fits, capitals, accents, punctuation and plurals put aside.
  */
-export const heardOut = (node: Extract<DialogueNode, { kind: 'typed' }>, text: string, families: readonly ZiaWordFamily[]) =>
-  node.outs.findIndex(({ words, families: ids, match }) => (words.length || ids?.length)
-    && keywordFits({ id: 'x', words, ...(ids ? { families: ids } : {}), ...(match ? { match } : {}) }, text, families));
+export function heardOut(node: Extract<DialogueNode, { kind: 'typed' }>, text: string, families: readonly ZiaWordFamily[], mend?: typeof Mend) {
+  const out = (read: string) => node.outs.findIndex(({ words, families: ids, match }) => (words.length || ids?.length)
+    && keywordFits({ id: 'x', words, ...(ids ? { families: ids } : {}), ...(match ? { match } : {}) }, read, families));
+  const at = out(text);
+  if (at >= 0 || !mend) return at;
+  const read = mend(tokensOf(text), families, node.outs.filter(item => item.match !== 'code').flatMap(item => item.words.map(normalizeWords)));
+  const guessed = read ? out(read.join(' ')) : -1;
+  // A code is never guessed.
+  return node.outs[guessed]?.match === 'code' ? -1 : guessed;
+}
 
 /** The first entry whose words fit the text (ZA-3 order only, conditions not read). */
 export function matchKeyword(entries: readonly ZiaKeyword[], typed: string, families?: readonly ZiaWordFamily[]): ZiaKeyword | undefined {
@@ -141,6 +151,8 @@ export interface KeywordAnswer {
   send?: string;
   /** REPLIQUES-1: the subject of her base of conversation that answered, when no entry did. */
   theme?: TalkTheme;
+  /** REPLIQUES-2: the words she understood, when they are not those written. */
+  read?: string;
   /** The counters to add one to (the entry and the families heard). */
   heard: string[];
 }
@@ -162,24 +174,44 @@ const pickIndex = (seed: number, count: number) => ((Math.imul(seed + 1, 2654435
 /**
  * ZA-6: her whole answer to what the player wrote, read from the level's keywords, her conversation
  * so far and the states (`reader`, the one Orchestrer reads; `ziaHeard` is answered from `memory`).
- * Pure: the game and the atelier's « Essayer » both call it.
+ * Pure: the game and the atelier's « Essayer » both call it. With `mend` (a level with a base of
+ * conversation), what says nothing as written is read again without its slips; a code never is.
  */
-export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, memory: KeywordMemory, reader?: TermReader, who: AiCastId = 'zia', voice?: TalkVoice): KeywordAnswer {
+export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, memory: KeywordMemory, reader?: TermReader, who: AiCastId = 'zia', voice?: TalkVoice, mend?: typeof Mend): KeywordAnswer {
   const families = wordFamilies(keywords);
-  const heardFamilies = familiesIn(typed, families).map(id => `#${id}`);
   // Lot ALL-IA: `memory` is the conversation with `who`; her counters answer for her.
   const read: TermReader = { ...(reader ?? QUIET_READER), ziaHeard: (id: string, of?: AiCastId) => (of ?? 'zia') === who ? memory.heard[id] ?? 0 : reader?.ziaHeard?.(id, of) ?? 0 };
-  const entry = chooseKeyword(entriesOf(keywords, who), typed, families, term => termHolds(term, read), memory.last);
+  const entries = entriesOf(keywords, who);
+  const choose = (text: string, among = entries) => chooseKeyword(among, text, families, term => termHolds(term, read), memory.last);
+  const written = choose(typed);
   // REPLIQUES-1: then her base of conversation; the author's « n'importe quoi » and default line come before her « pas compris ».
   const talk = keywords?.talk?.[who];
-  const base = voice && talk && (!entry || entry.match === 'anything') ? answerBase(who, voice, talk, typed, normalizeWords(typed).split(' ').filter(Boolean), families, {
+  const chat = (tokens: readonly string[]) => (voice && talk ? answerBase(who, voice, talk, typed, tokens, families, {
     mood: reader?.ziaMood?.(who) ?? 'neutral', affection: reader?.ziaAffection?.(who) ?? ZIA_AFFECTION_START, heard: memory.heard, last: memory.last,
-  }, find) : undefined;
-  const lost = base?.theme === 'autre' || base?.theme === 'question';
+  }, find) : undefined);
+  const vague = !written || written.match === 'anything';
+  let entry = written;
+  let base = vague ? chat(tokensOf(typed)) : undefined;
+  let understood: string | undefined;
+  const guess = vague && mend ? mend(tokensOf(typed), families, entries.filter(item => item.match !== 'code').flatMap(item => item.words.map(normalizeWords))) : undefined;
+  if (guess) {
+    const text = guess.join(' ');
+    const meant = choose(text, entries.filter(item => item.match !== 'code' && item.match !== 'anything'));
+    const said = meant ? undefined : chat(guess);
+    // « Bonjour, une balgue »: the greeting alone was clear, the joke is what matters.
+    if (meant || (said && !isLost(said.theme) && (!base || isLost(base.theme) || isSmall(base.theme)))) {
+      entry = meant ?? written;
+      base = said;
+      understood = text;
+    }
+  }
+  const heardFamilies = familiesIn(understood ?? typed, families).map(id => `#${id}`);
+  const seen = understood === undefined ? {} : { read: understood };
+  const lost = base !== undefined && isLost(base.theme);
   if (base && !(lost && (entry || ownFallback(keywords, who) !== undefined))) {
     const { theme, text, ...effects } = base;
     const id = `base-${theme}`;
-    return { theme, ...effects, text: fillLine(text, { fois: (memory.heard[id] ?? 0) + 1, joueur: typed.trim(), affection: reader?.ziaAffection?.(who) }), heard: [id, ...heardFamilies] };
+    return { ...seen, theme, ...effects, text: fillLine(text, { fois: (memory.heard[id] ?? 0) + 1, joueur: typed.trim(), affection: reader?.ziaAffection?.(who) }), heard: [id, ...heardFamilies] };
   }
   if (!entry) {
     return { text: fallbackOf(keywords, who, memory.seq), heard: heardFamilies };
@@ -190,6 +222,7 @@ export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, me
     : entry.vary === 'order' ? lines[Math.min(count, lines.length - 1)]
       : lines[pickIndex(memory.seq * 31 + count, lines.length)];
   return {
+    ...seen,
     entry,
     ...(picked !== undefined ? { text: fillLine(picked, { fois: count + 1, joueur: typed.trim(), affection: reader?.ziaAffection?.(who) }) } : { say: entry.say! }),
     ...(entry.mood ? { mood: entry.mood } : {}),
@@ -200,7 +233,7 @@ export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, me
 }
 
 /** What a follow-up (« oui » to her question) comes after: the entry or the subject that answered, nothing after « pas compris ». */
-export const lastOf = (answer: KeywordAnswer) => answer.entry?.id ?? (answer.theme && answer.theme !== 'autre' && answer.theme !== 'question' ? `base-${answer.theme}` : undefined);
+export const lastOf = (answer: KeywordAnswer) => answer.entry?.id ?? (answer.theme && !isLost(answer.theme) ? `base-${answer.theme}` : undefined);
 
 /** Adds the answer's counters to a conversation memory (a new object). */
 export function remember(memory: KeywordMemory, answer: KeywordAnswer): KeywordMemory {
