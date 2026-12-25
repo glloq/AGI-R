@@ -120,6 +120,8 @@ export function foldKind(entity: Entity | undefined): string {
   if (!entity) return 'level';
   if (entity.structure) return `structure-${entity.structure}`;
   if (entity.form) return `form-${entity.form.shape}`;
+  // A chair or a cone R-01 moves is still furniture.
+  if (entity.model && entity.mechanism?.type === 'push-block') return 'decor';
   if (entity.mechanism) return `mechanism-${entity.mechanism.type}`;
   if (entity.importedModel) return 'imported';
   if (entity.model) return 'decor';
