@@ -47,7 +47,11 @@ const isControl = (entity: Entity) => entity.mechanism !== undefined && ports[en
 
 /** One action and nothing to read: usable from the robot view too, where no panel opens. */
 const direct = (world: World, entity: Entity) =>
-  !world.terminals?.of(entity.id) && !inspectable(entity) && world.affordance(entity.id)?.kind === 'direct';
+  !pushOnly(entity) && !world.terminals?.of(entity.id) && !inspectable(entity) && world.affordance(entity.id)?.kind === 'direct';
+
+/** What E does in the robot view of a level with no camera: the chosen target, else the first thing that needs no panel. */
+export const robotTarget = (world: World, targets: readonly Entity[], target?: Entity) =>
+  [...(target ? [target] : []), ...targets].find(entity => direct(world, entity));
 
 /**
  * The buttons to show on the things around R-01, the chosen target first, and the dots on those it

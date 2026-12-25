@@ -32,6 +32,8 @@ const deck = (id: (typeof COURSE)[number]['id']) => COURSE.find(item => item.id 
 /** How far the lift takes R-01 up, and the shuttle across. */
 export const LIFT_UP = 1;
 export const SHUTTLE = -2;
+/** The floor under the slabs with a time limit, kept clear for who falls: [x0, x1, z0, z1]. */
+export const LANDING = [[20.95, 26.85, 17.95, 21.15], [20.95, 23.5, 15.75, 17.95]] as const;
 /** The turntable: degrees a second. Its slab holds R-01 for so long (s), the time for the shuttle to come. */
 export const SPIN = -24;
 export const SLAB = 2.6;
@@ -79,7 +81,7 @@ export default {
     add(box('objectif-toile', 'Panneau de la tour', [tower.at[0], 1.95, 15.52], [1.9, 1.7, 0.04], '#1d2730'),
       sign('objectif-tour', 'OBJECTIF', [tower.at[0], 2.5, 15.494], 'north', [1.8, 0.5], { background: '#f2b632', color: '#1d2730' }),
       ...[-0.6, 0, 0.6].map((dx, k) => ({ id: `objectif-fleche-${k + 1}`, label: 'Flèche vers le sommet', position: [tower.at[0] + dx, 1.7, 15.494], size: [0.55, 0.85, 0.01], color: '#f2b632', solid: false,
-        mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: true, reveal: 'always' } } as Entity)));
+        mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: false, reveal: 'always' } } as Entity)));
     // The axle of the turntable, from the floor to its hub.
     const hub = deck('plateau');
     add(box('axe-plateau', 'Axe du plateau tournant', [hub.at[0], (hub.top - 0.06) / 2, hub.at[1]], [0.3, hub.top - 0.07, 0.3], '#5d666e'));
@@ -96,7 +98,7 @@ export default {
       sign('plaque-sommet', 'BRAVO.\nLA SORTIE EST EN BAS.', [sommet.at[0], 4.55, 15.587], 'south', [2.3, 0.6], { background: '#22262a', color: '#ffd84d' }),
       sign('depart', 'DÉPART', [27.6, 1.15, 13.9], 'north', [1.2, 0.3], { background: '#1e8a4c' }),
       ...ARROWS.map(([id, x, y, z, turn]) => ({ id: `fleche-${id}`, label: 'Flèche vers l’objectif', position: [x, y, z], size: [0.5, 0.01, 0.5], color: '#f2b632', solid: false, yaw: turn,
-        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: true, reveal: 'always' } } as Entity)),
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: false, reveal: 'always' } } as Entity)),
       ...WALL_ARROWS.map(([id, x, y, z, way, text]) => sign(`fleche-${id}`, text, [x, y, z], way, [1.6, 0.34], { background: '#f2b632', color: '#1d2730' })),
       { id: 'phare-objectif', label: 'Éclairage de l’objectif', position: [sommet.at[0], 4.4, 13.6], size: [0.12, 0.12, 0.12], color: '#ffe2a8', solid: false,
         mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 4, range: 5, angle: 0.8, yaw: Math.PI, pitch: -0.7, on: true, shadows: false } } as unknown as Entity,
@@ -105,7 +107,7 @@ export default {
     // ---- West, a screen of crates before the way out: two leaves to push, shut like any wall.
     put('kit:mobile-shelving', 'rayonnage-ecran', 'Rayonnage mobile', [22.3, 12.4]);
     put('kit:stacked-boxes', 'cartons-mobilite', 'Cartons « issue de secours »', [21.2, 13.6]);
-    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.3, 13.7]);
+    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.45, 13.7]);
     put('kit:exit-sign', 'balise-sortie', 'Bloc « Sortie »', [20.13, 15.9], { position: [20.13, 1.6, 15.9], mechanism: { type: 'lamp' } }, 1);
     add(sign('sortie-discrete', 'pousser', [20.085, 2.3, 15], 'east', [0.36, 0.1], { background: '#1e8a4c' }),
       // The leaves give way when R-01 leans on them, and swing back behind it.
@@ -113,10 +115,10 @@ export default {
     // ---- Around: safety for show, a charger, the rules.
     put('capsule-station', 'recharge-mobilite', 'Station de recharge', [20.47, 17.2], {}, 1);
     put('kit:traffic-cone', 'cone-1', 'Cône', [24.3, 11.9]);
-    put('kit:traffic-cone', 'cone-2', 'Cône', [26.3, 17.9]);
+    put('kit:traffic-cone', 'cone-2', 'Cône', [27.3, 17.7]);
     put('kit:stepladder', 'escabeau', 'Escabeau (réservé aux humains)', [31.4, 21.4]);
     put('kit:fire-extinguisher', 'extincteur-mobilite', 'Extincteur', [23.6, 10.16], { position: [23.6, 0.75, 10.16] });
-    put('kit:calibration-target', 'mire', 'Mire de réception des chutes', [26.9, 21.2]);
+    put('kit:calibration-target', 'mire', 'Mire de réception des chutes', [27.8, 21.2]);
     put('kit:first-aid-cabinet', 'boulons', 'Boulons de rechange', [31.85, 19.8], { position: [31.85, 1, 19.8] }, 3);
     add(
       sign('test-2', 'TEST 2 · PRENDRE DE LA HAUTEUR', [28.6, 3.4, 10.085], 'south', [3.8, 0.42]),
@@ -126,7 +128,8 @@ export default {
       poster('affiche-equilibre', 'agir-equilibre', [26, 1.7, 21.915], 'north', [0.8, 0.8]),
       poster('affiche-idee', 'agir-idee', [20.085, 1.4, 19.4], 'east', [0.8, 0.8]),
       { ...painted('sol-depart', 'DÉPART', [25.05, 11.9], [0.9, 0.24], '#d8452e'), yaw: 2 } as Entity,
-      painted('sol-chute', 'ZONE DE CHUTE', [23.8, 18.6], [1.8, 0.26], '#ff8a65'),
+      // On the mat, not under it.
+      { ...painted('sol-chute', 'ZONE DE CHUTE', [23.9, 19.2], [2.4, 0.36], '#ffffff'), position: [23.9, 0.018, 19.2] } as Entity,
     );
   },
   reactions: [
@@ -154,7 +157,7 @@ export default {
   routes: [
     { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 10.5], [25, 12.2]] },
     { id: 'ligne-sortie', profile: 'floor-line', color: 'green', width: 0.05, points: [[21.6, 15], [20.2, 15]] },
-    { id: 'zone-chute', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[22.4, 17.8], [25.2, 17.8], [25.2, 19.4], [22.4, 19.4], [22.4, 17.8]] },
+    { id: 'zone-chute', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[20.88, 15.68], [23.57, 15.68], [23.57, 17.88], [26.92, 17.88], [26.92, 21.22], [20.88, 21.22], [20.88, 15.68]] },
     { id: 'tuyau-mobilite', profile: 'pipe', color: 'blue', radius: 0.08, clamps: true, points: [[31.6, 5.5, 10.4, 4], [31.6, 5.5, 21.6, 4]] },
   ],
 } satisfies NiveauPart;

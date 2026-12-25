@@ -64,3 +64,19 @@ export function form(id: string, label: string, shape: Parameters<typeof createF
   for (const [key, value] of Object.entries(params)) made = withFormChange(made, { param: [key, value] });
   return { ...made, id, label, position: [...at], color: tint, solid: false, surface: { material: 'plaster', tint }, ...extra } as Entity;
 }
+
+/** A door for show, flat against a wall (its inner face at `at`): a frame, a shut leaf, a plate that says why. Nothing opens it. */
+export function mockDoor(id: string, size: 'human' | 'robot', text: string, side: Side, [x, z]: readonly [number, number],
+  { width = size === 'human' ? 0.9 : 0.62, height = size === 'human' ? 2.1 : 0.72, model = size === 'human' ? 'swing-door' : 'rollup-door', color = size === 'human' ? '#6f8aa3' : '#d07a2c' } = {}): Entity[] {
+  const long = side === 'north' || side === 'south', way: Way = ({ north: 'south', south: 'north', west: 'east', east: 'west' } as const)[side];
+  const out = (depth: number) => (long ? [x, z + inward(side) * depth] : [x + inward(side) * depth, z]) as [number, number];
+  const slab = (wide: number, tall: number, depth: number): [number, number, number] => (long ? [wide, tall, depth] : [depth, tall, wide]);
+  const yaw = { north: 0, south: 2, west: 3, east: 1 }[side];
+  const [fx, fz] = out(0.02), [lx, lz] = out(0.03), [sx, sz] = out(0.068);
+  return [
+    box(`decor-${id}-cadre`, 'Encadrement (porte de décor)', [fx, (height + 0.06) / 2, fz], slab(width + 0.14, height + 0.06, 0.05), '#46505a', { solid: false }),
+    { id: `decor-${id}`, label: `Porte de décor · ${text.replaceAll('\n', ' ')}`, position: [lx, height / 2, lz], size: slab(width, height, 0.06), color, solid: false, yaw, model } as Entity,
+    flat(`decor-${id}-nom`, `Panneau · ${text.replaceAll('\n', ' ')}`, [sx, size === 'human' ? 1.5 : height * 0.62, sz], way, size === 'human' ? [0.6, 0.24] : [0.46, 0.2],
+      { content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background: '#22262a' } }, { color: '#ffd84d' }),
+  ];
+}

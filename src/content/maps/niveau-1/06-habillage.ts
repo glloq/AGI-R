@@ -1,8 +1,10 @@
 // Level 1, how the rooms are dressed (greg, 2026-12-25; docs/183, « L'habillage »): one identity a
 // room, on its walls, its floor and its ceiling. Nothing here is played, and the path of R-01 stays free: what is solid
 // stands along the walls or beside what already stopped it.
+import { SLIDE, TABLE } from './02-formes';
+import { LANDING } from './03-mobilite';
 import { box, painted, picture, sign, type NiveauPart } from './commun';
-import { along, band, cladding, covering, floorSymbol, form, framed, glow, rail, round, symbol } from './surfaces';
+import { along, band, cladding, covering, floorSymbol, form, framed, glow, mockDoor, rail, round, symbol } from './surfaces';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 
@@ -13,7 +15,6 @@ function stockage({ put, add }: Kit) {
   add(
     { ...painted('sol-deballage', 'DÉBALLAGE', [2.5, 3.85], [0.2, 0.9], '#e6dcc0'), yaw: 3 },
     { ...painted('sol-expedition', 'EXPÉDITION', [4.95, 5.15], [0.2, 0.9], '#e6dcc0'), yaw: 3 },
-    sign('garder-debout', 'HAUT ↑\nBAS ↓\n(au choix)', [0.085, 1.5, 3], 'east', [0.5, 0.4], { background: '#e6dcc0', color: '#1b1f23' }),
     symbol('danger-charge', 'Danger électrique', 'bolt', [5.915, 1.95, 3.1], 'west', 0.3, '#f2b632'),
   );
 }
@@ -65,31 +66,16 @@ function formes({ add }: Kit) {
     cladding('bas-sud-2', 'Mur peint', 'formes', 'south', [25.67, 29.91], [0, 0.8], wall),
     cladding('bas-ouest-1', 'Mur peint', 'formes', 'west', [2.09, 5.33], [0, 0.8], wall),
     cladding('bas-ouest-2', 'Mur peint', 'formes', 'west', [6.67, 9.91], [0, 0.8], wall),
-    // The three shapes, as big as a door, all round.
-    ...([['circle', 'red', 3.5], ['square', 'blue', 5.4], ['triangle', 'green', 7.3], ['star', 'yellow', 9]] as const).map(([name, tint, z], k) => symbol(`mur-est-${k + 1}`, 'Forme peinte', name, [29.915, 1.75, z], 'west', 1.35, TOYS[tint])),
+    // The three shapes, as big as a door, in the colours of their holes and on the far wall in the same order: nothing here says another rule.
+    ...([['circle', 'red', 4.2], ['square', 'blue', 6], ['triangle', 'green', 7.8]] as const).map(([name, tint, z], k) => symbol(`mur-est-${k + 1}`, 'Forme peinte', name, [29.915, 1.75, z], 'west', 1.35, TOYS[tint])),
     ...([['triangle', 'green', 3.4], ['circle', 'red', 8.4]] as const).map(([name, tint, z], k) => symbol(`mur-ouest-${k + 1}`, 'Forme peinte', name, [20.085, 1.75, z], 'east', 1.2, TOYS[tint])),
-    ...([['square', 'orange', 21.4], ['circle', 'violet', 27], ['triangle', 'yellow', 28.7]] as const).map(([name, tint, x], k) => symbol(`mur-sud-${k + 1}`, 'Forme peinte', name, [x, 1.95, 9.915], 'north', 1.1, TOYS[tint])),
-    // On the panels of the table, at the height of R-01.
-    ...([['circle', 'yellow', 2.95], ['square', 'blue', 3.75], ['triangle', 'green', 4.6]] as const).map(([name, tint, z], k) => symbol(`table-forme-${k + 1}`, 'Forme peinte', name, [24.592, 0.24, z], 'west', 0.38, TOYS[tint])),
-    symbol('table-forme-4', 'Forme peinte', 'star', [24.592, 0.24, 7.4], 'west', 0.38, TOYS.yellow),
-    // Foam mats.
-    ...([[22.55, 7.7, 'red', '1'], [23.45, 7.7, 'yellow', '2'], [22.55, 8.6, 'green', '3'], [23.45, 8.6, 'blue', '4']] as const).flatMap(([x, z, tint, text], k) => [
-      covering(`tapis-mousse-${k + 1}`, 'Tapis en mousse', [x - 0.44, x + 0.44], [z - 0.44, z + 0.44], ['plaster', TOYS[tint]], 0.012),
-      { ...painted(`tapis-chiffre-${k + 1}`, text, [x, z], [0.6, 0.6], '#fff6dc'), position: [x, 0.018, z] } as ReturnType<typeof painted>,
-    ]),
-    // The rings to stack, the counting frame: the rest of the toy box.
-    ...(['red', 'yellow', 'green', 'blue'] as const).map((tint, k) => form(`anneau-${k + 1}`, 'Anneau à empiler (pièce unique)', 'cylinder', { r: 0.44 - k * 0.08, h: 0.2 }, [23.55, 0.1 + k * 0.2, 3.15], TOYS[tint], { solid: true })),
-    form('anneau-boule', 'Boule de la pyramide', 'sphere', { r: 0.12 }, [23.55, 0.91, 3.15], TOYS.red),
-    ...[22.85, 24.15].map((x, k) => box(`boulier-montant-${k + 1}`, 'Boulier', [x, 0.65, 9.72], [0.07, 1.3, 0.16], TOYS.red, { surface: { material: 'plaster', tint: TOYS.red } })),
-    box('boulier-haut', 'Boulier', [23.5, 1.33, 9.72], [1.44, 0.07, 0.16], TOYS.red, { surface: { material: 'plaster', tint: TOYS.red } }),
-    ...[0.45, 0.95].flatMap((y, row) => [
-      box(`boulier-tige-${row + 1}`, 'Tige du boulier', [23.5, y, 9.72], [1.24, 0.02, 0.02], '#5d666e', { solid: false }),
-      ...[0, 1, 2].map(k => form(`boulier-perle-${row + 1}-${k + 1}`, 'Perle du boulier', 'cylinder', { r: 0.17, h: 0.18, n: 10 }, [23.05 + k * 0.2 + (k > 1 - row ? 0.44 : 0), y, 9.72], TOYS[(['yellow', 'blue'] as const)[row]!])),
-    ]),
+    ...([['square', 'blue', 21.4], ['circle', 'red', 27], ['triangle', 'green', 28.7]] as const).map(([name, tint, x], k) => symbol(`mur-sud-${k + 1}`, 'Forme peinte', name, [x, 1.95, 9.915], 'north', 1.1, TOYS[tint])),
+    // On the panel of the table, at the height of R-01.
+    ...([['circle', 'red', 2.95], ['square', 'blue', 3.75], ['triangle', 'green', 4.6]] as const).map(([name, tint, z], k) => symbol(`table-forme-${k + 1}`, 'Forme peinte', name, [24.592, 0.24, z], 'west', 0.38, TOYS[tint])),
     // Under the table, for who falls in.
     sign('sous-table', 'SOUS LA TABLE : HORS SUJET', [29.13, 0.27, 5.25], 'west', [1.7, 0.2], { background: '#22262a', color: '#ffd84d' }),
     sign('sous-table-sortie', '← SORTIE DU HORS SUJET', [24.67, 0.27, 6.4], 'east', [1.6, 0.16], { background: '#1e8a4c' }),
-    ...[0, 1, 2].map(k => box(`toboggan-bande-${k + 1}`, 'Bande du toboggan', [25.2, 0.54 * (0.25 + k * 0.5) / 1.8 + 0.008, 9.725 - k * 0.5], [0.8, 0.03, 0.1], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } })),
+    ...[0, 1, 2].map(k => box(`toboggan-bande-${k + 1}`, 'Bande du toboggan', [SLIDE.x, TABLE.top * (0.2 + k * 0.3) + 0.008, SLIDE.z1 - (0.2 + k * 0.3) * (SLIDE.z1 - SLIDE.z0)], [0.8, 0.03, 0.1], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } })),
     // A mobile, over a cradle for forklifts.
     box('mobile-barre', 'Mobile', [22.2, 2.75, 7.9], [1.7, 0.03, 0.03], '#5d666e', { solid: false }),
     box('mobile-tige', 'Mobile', [22.2, 3.08, 7.9], [0.02, 0.64, 0.02], '#5d666e', { solid: false }),
@@ -110,7 +96,9 @@ function mobilite({ add }: Kit) {
     cladding('rembourrage-sud', 'Mur rembourré', 'mobilite', 'south', [20.09, 31.91], [0, 1.2], pad),
     cladding('rembourrage-ouest-1', 'Mur rembourré', 'mobilite', 'west', [10.09, 14.38], [0, 1.2], pad),
     cladding('rembourrage-ouest-2', 'Mur rembourré', 'mobilite', 'west', [15.62, 21.91], [0, 1.2], pad),
-    ...([[28.4, 19.7, 2.9, 2.6], [30.7, 16.9, 1.8, 2.6], [21.6, 18.9, 1.7, 3.4]] as const).map(([x, z, w, d], k) => covering(`tapis-chute-${k + 1}`, 'Tapis de réception', [x - w / 2, x + w / 2], [z - d / 2, z + d / 2], ['plaster', '#b8574a'], 0.012)),
+    ...([[28.4, 19.7, 2.9, 2.6], [30.7, 16.9, 1.8, 2.6]] as const).map(([x, z, w, d], k) => covering(`tapis-chute-${k + 1}`, 'Tapis de réception', [x - w / 2, x + w / 2], [z - d / 2, z + d / 2], ['plaster', '#b8574a'], 0.012)),
+    // Under every slab that gives way: one mat, in two pieces round the foot of the tower.
+    ...LANDING.map(([x0, x1, z0, z1], k) => covering(`tapis-dalles-${k + 1}`, 'Tapis de réception des dalles', [x0, x1], [z0, z1], ['plaster', '#b8574a'], 0.012)),
     ...[2, 3, 4].flatMap(y => [
       sign(`hauteur-est-${y}`, `${y} m`, [31.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
       sign(`hauteur-sud-${y}`, `${y} m`, [23, y + 0.17, 21.915], 'north', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
@@ -129,7 +117,7 @@ function mobilite({ add }: Kit) {
     ...[23.2, 24.2, 25.2].map((x, k) => box(`espalier-montant-${k + 1}`, 'Espalier', [x, 1.25, 21.87], [0.06, 2.5, 0.1], '#c79a62', { solid: false, surface: { material: 'wood', tint: '#c79a62' } })),
     box('banc-assise', 'Banc des remplaçants', [20.42, 0.4, 12.2], [0.34, 0.05, 2], '#c79a62', { surface: { material: 'wood', tint: '#c79a62' } }),
     ...[11.4, 13].map((z, k) => box(`banc-pied-${k + 1}`, 'Pied du banc', [20.42, 0.19, z], [0.28, 0.37, 0.06], '#5d666e')),
-    symbol('mire-cible', 'Cible de réception', 'circle', [26.9, 1.05, 21.03], 'north', 0.42, '#d8452e'),
+    symbol('mire-cible', 'Cible de réception', 'circle', [27.8, 1.05, 21.03], 'north', 0.42, '#d8452e'),
   );
 }
 
@@ -188,6 +176,22 @@ function fete({ add }: Kit) {
   );
 }
 
+/** Doors of the building that lead nowhere, two a room: one for people, one the size of a robot. Each says that it is shut; no line on the floor goes to them. */
+const MOCK_DOORS = [
+  mockDoor('livraisons', 'human', 'LIVRAISONS\n(par l’avant)', 'west', [0.075, 3], { width: 0.8 }),
+  mockDoor('retours', 'robot', 'RETOURS\nCOMPLET', 'west', [0.075, 5.95]),
+  mockDoor('personnel', 'human', 'PERSONNEL\n(remercié)', 'east', [19.925, 1.45]),
+  mockDoor('service-robots', 'robot', 'SERVICE\nFERMÉ', 'west', [6.075, 8.25]),
+  mockDoor('adultes', 'human', 'ADULTES\nINTERDITS', 'north', [23.6, 2.075], { height: 2 }),
+  mockDoor('refus', 'robot', 'REFUSÉES\nPLEIN', 'south', [23.4, 9.925]),
+  mockDoor('vestiaire', 'human', 'VESTIAIRE\n(supprimé)', 'south', [29.6, 21.925]),
+  mockDoor('infirmerie', 'robot', 'ATELIER\nCOMPLET', 'east', [31.925, 11.5]),
+  mockDoor('archives', 'human', 'ARCHIVES\n(brûlées)', 'east', [19.925, 16.85], { height: 2, model: 'wooden-door', color: '#8a5a3a' }),
+  mockDoor('recales', 'robot', 'RECALÉS\nCOMPLET', 'west', [10.075, 16.85]),
+  mockDoor('cuisine', 'human', 'CUISINE\n(louée)', 'north', [-2.2, 10.075]),
+  mockDoor('monte-plats', 'robot', 'PLATS\nHORS SERVICE', 'south', [0.1, 19.925]),
+];
+
 /** A garland of lights between two walls: it hangs a little. */
 const lights = (rank: number, x0: number, x1: number, color: 'warm' | 'amber') => glow(`guirlande-lumiere-${rank}`, 'ceiling',
   [0, 1, 2, 3, 4, 5, 6].map(k => [x0 + (x1 - x0) * k / 6, 3.95 - 0.55 * Math.sin(Math.PI * k / 6), 10.12 + 9.76 * k / 6] as const), color, 0.03, 0.4);
@@ -195,7 +199,7 @@ const lights = (rank: number, x0: number, x1: number, color: 'warm' | 'amber') =
 const RING = Array.from({ length: 25 }, (_, k) => [15 + 0.99 * Math.cos(k * Math.PI / 12), 0.3, 15.2 + 0.99 * Math.sin(k * Math.PI / 12)] as const);
 
 export default {
-  entities: kit => { for (const dress of [stockage, accueil, formes, mobilite, observation, fete]) dress(kit); },
+  entities: kit => { for (const dress of [stockage, accueil, formes, mobilite, observation, fete]) dress(kit); kit.add(...MOCK_DOORS.flat()); },
   routes: [
     // ---- Store: the way out in light, a night light under each capsule.
     glow('contour-sortie-basse', 'east', [[5.925, 0.03, 4.05], [5.925, 0.6, 4.05], [5.925, 0.6, 4.95], [5.925, 0.03, 4.95]], 'green', 0.012),

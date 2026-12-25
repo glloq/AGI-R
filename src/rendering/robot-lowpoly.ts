@@ -489,12 +489,20 @@ export class LowPolyRobot {
     this.led.visible = lit;
   }
 
-  dispose() {
-    if (this.led) disposeLed(this.led);
+  /**
+   * Its shapes leave the graphics memory: the imported robot took its place. The materials stay
+   * until `dispose`, so the programs they hold are still kept for the next visit of the room.
+   */
+  freeShapes() {
     // An instanced mesh owns its matrices on the GPU: only its own `dispose` frees that buffer
     // (two of 1 KiB stayed per session, found by tools/engine-audit/room-cycles.mjs).
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
+  }
+
+  dispose() {
+    if (this.led) disposeLed(this.led);
+    this.freeShapes();
     for (const material of this.materials) material.dispose();
     this.group.removeFromParent();
   }

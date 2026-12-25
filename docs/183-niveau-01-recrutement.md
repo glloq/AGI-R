@@ -41,6 +41,13 @@ permis : ajouter encore du décor demande d'en retirer.
 - Mauvaise réponse : Rouge critique la mémoire du robot, avec une phrase différente à chaque fois. ZIA dit que la réponse est à l'accueil. La porte reste fermée environ 3 minutes, puis la salle des sauts est rendue. Son entrée reste fermée.
 - Relire l'affiche demande de recommencer le niveau. ZIA le sait (condition « Le joueur… parties commencées ») : pas d'entretien, attentes réduites, et félicitations pour la rapidité à la fin.
 
+- Affiches, panneaux et flèches se regardent, ils ne se lisent pas : aucun n'a de vue de lecture ni n'est un « indice » (25 décembre 2026).
+- Sous les dalles à temps limité, le sol est dégagé et couvert d'un tapis (`LANDING`, `03-mobilite.ts`).
+
+- Test 1 : pas de guides sur la table. Une pièce au-dessus d'un trou se recentre, se redresse et tombe (`PushBlocks.settle`). Tombé dans le trou carré, R-01 sort par le sud et remonte par le toboggan (`SLIDE`), qui laisse 90 cm devant le mur.
+- Les formes peintes du test 1 ont toutes la couleur de leur trou ; aucun autre jouet ne dit une autre règle.
+- Portes de décor (`mockDoor`, `MOCK_DOORS`) : par pièce, une à taille humain et une à taille robot, sans collision ni mécanisme, avec un panneau qui dit qu'elle est fermée. Aucune ligne au sol n'y mène.
+
 ## Valeurs choisies, à ajuster après essai
 
 | Réglage | Valeur | Où |

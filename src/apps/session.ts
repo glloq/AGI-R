@@ -39,6 +39,7 @@ import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection
 /** The third-person camera's rest height: above it the head looks down, below it up (JOUEUR-1). */
 const REST_ORBIT_PITCH = defaultOrbit().pitch;
 import { robotDimensions } from '../runtime/robot';
+import { robotTarget } from '../runtime/action-spots';
 import { World } from '../runtime/world';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, lampPower } from '../runtime/lighting';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
@@ -2306,7 +2307,7 @@ export function startSession(
         if (key !== spotsKey) {
           spotsKey = key;
           const fold = target || firstPerson ? undefined : world.foldOffer();
-          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
+          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target: firstPerson && !world.can('camera') ? robotTarget(world, list, target) : target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
         }
         if (draw) actionSpotsHud.move();
       }
@@ -2447,7 +2448,10 @@ export function startSession(
     }
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
-        if (allowed('camera')) capturePending = true;
+        // Where the level gives no camera, E acts on what the robot view offers (a floppy, a button), as its button says.
+        const { list, target } = targets(), used = world.can('camera') ? undefined : robotTarget(world, list, target);
+        if (used) direct(used);
+        else if (allowed('camera')) capturePending = true;
         return;
       }
       // E opens the target's panel (or acts at once on a single-action control); E again closes it.

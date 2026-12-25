@@ -21,6 +21,8 @@ const CARRY_LIP = 0.02;
 const REST = 0.02;
 /** Outward speed of a block tipping off a ledge once its centre is past the edge (m/s, ADR 0132). */
 const TIP_SPEED = 0.6;
+/** How fast a block over a hole turns straight to go through it (rad/s). */
+const STRAIGHTEN = 5;
 /** Share of the footprint, around its centre, that must be held up for a block with gravity to stay. */
 const CENTRE = 0.1;
 /**
@@ -592,13 +594,16 @@ export class PushBlocks {
         const slope = under && isSlope(under) ? under : undefined;
         let pulled = false;
         if (physics.gravity && !slope && under && bottom - this.supportUnder(block, at, locate, 0, dynamic, CENTRE) > REST) {
-          // Its centre is past the edge: it tips off, away from what still holds it.
-          const base = locate(under);
-          const dx = (at[0] - base[0]) / this.box(under)[0];
-          const dz = (at[2] - base[2]) / this.box(under)[2];
-          const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
-          const sign = Math.sign(axis === 0 ? dx : dz) || 1;
-          if (velocity[axis] * sign < TIP_SPEED) velocity[axis] = sign * TIP_SPEED;
+          if (this.settle(block, at, floor, velocity, seconds, locate, free)) pulled = true;
+          else {
+            // Its centre is past the edge: it tips off, away from what still holds it.
+            const base = locate(under);
+            const dx = (at[0] - base[0]) / this.box(under)[0];
+            const dz = (at[2] - base[2]) / this.box(under)[2];
+            const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
+            const sign = Math.sign(axis === 0 ? dx : dz) || 1;
+            if (velocity[axis] * sign < TIP_SPEED) velocity[axis] = sign * TIP_SPEED;
+          }
           pulled = true;
         } else {
           const surface = this.contactOf(dynamic, under);
@@ -650,6 +655,39 @@ export class PushBlocks {
       if (!busy && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);
     }
     return moved;
+  }
+
+  /**
+   * A block over a hole, its centre in the empty and its rim held on several sides (a shape sorter):
+   * it slips to the middle and turns straight until it goes through, instead of being thrown from
+   * one rim to the other. One support alone (a ledge): false, it tips off as usual. A block too big for the hole ends up still.
+   */
+  private settle(block: Entity, at: Position, floor: number, velocity: BlockMotion, seconds: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
+    const box = this.box(block);
+    // How far the rim holds it on each side: -x, +x, -z, +z.
+    const held = [0, 0, 0, 0];
+    let supports = 0;
+    for (const entity of this.solids) {
+      if (entity === block) continue;
+      const to = locate(entity), size = this.box(entity);
+      if (Math.abs(to[1] + size[1] / 2 - floor) > REST) continue;
+      const dx = at[0] - to[0], dz = at[2] - to[2];
+      const inX = (size[0] + box[0]) / 2 - Math.abs(dx), inZ = (size[2] + box[2]) / 2 - Math.abs(dz);
+      if (inX <= EPSILON || inZ <= EPSILON) continue;
+      supports++;
+      const side = inX <= inZ ? (dx > 0 ? 0 : 1) : dz > 0 ? 2 : 3;
+      held[side] = Math.max(held[side]!, Math.min(inX, inZ));
+    }
+    if (supports < 2) return false;
+    for (const axis of [0, 2] as const) {
+      const low = held[axis]!, high = held[axis + 1]!;
+      // Held on both sides: to the middle; on one side: just off it.
+      const step = low && high ? (low - high) / 2 : low ? low + CONTACT : -(high && high + CONTACT);
+      velocity[axis] = Math.sign(step) * Math.min(TIP_SPEED, Math.abs(step) / seconds);
+    }
+    const yaw = this.angle(block), off = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) - yaw;
+    if (Math.abs(off) > 1e-6 && this.turn(block, Math.sign(off) * Math.min(Math.abs(off), STRAIGHTEN * seconds), locate) && !free(locate(block), this.box(block))) this.revert();
+    return true;
   }
 
   /**
