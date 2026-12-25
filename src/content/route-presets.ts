@@ -86,6 +86,7 @@ export const PIPE_PRESETS: readonly PipePreset[] = [
  */
 export const BARRIER_PRESETS: readonly BarrierPreset[] = [
   { id: 'rambarde', asset: 'barrier', label: 'Rambarde', help: 'Poteaux et lisses à 1 m, solide : le robot bute mais voit à travers', settings: { kind: 'railing', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
+  { id: 'muret', asset: 'barrier', label: 'Muret', help: 'Petit mur plein à 1 m (de 30 cm à 1,5 m), droit ou en biais, solide : il cache, arrête R-01 et suit sa pièce', settings: { kind: 'low-wall', color: 'white', radius: 0.05, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-barreaux', asset: 'barrier', label: 'À barreaux', help: 'Barreaux serrés entre deux lisses, à 1 m', settings: { kind: 'railing', style: 'bars', color: 'black', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-tole', asset: 'barrier', label: 'Tôle perforée', help: 'Panneau de tôle percée entre les poteaux, à 1 m', settings: { kind: 'railing', style: 'panel', color: 'grey', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-cables', asset: 'barrier', label: 'Câbles tendus', help: 'Trois câbles tendus sous la lisse, à 1 m', settings: { kind: 'railing', style: 'cables', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
