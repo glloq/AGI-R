@@ -1,15 +1,19 @@
 // Complexe, lot POUSSE-1 (greg 2026-12-21: « si on ajoute un cône de signalisation il devrait pouvoir
 // être poussé »): three traffic cones of the kit in the hall, ticked « Poussable par R-01 » with
 // their preset (plastic, 2 kg, falls off a ledge). R-01 pushes them on leaving the capsule; they
-// turn when pushed off-centre, they never roll (the engine pushes them as boxes).
+// turn when pushed off-centre, they never roll (the engine pushes them as boxes). The first and the
+// third stand side by side (PORTER-3, greg 2026-12-25): R-01 pushes both at once.
 import { pushPreset } from '../../../push-presets';
 import type { ComplexePart } from '../commun';
 
 export const CONES = ['accueil-cone-1', 'accueil-cone-2', 'accueil-cone-3'] as const;
 
+/** Where each stands along the hall (m). */
+const PLACES = [3.27, 2.6, 3.6];
+
 export default {
   entities: ({ put }) => {
-    CONES.forEach((id, index) => put('kit:traffic-cone', id, 'Cône de balisage', [2.4 + index * 0.6, 2.2], {
+    CONES.forEach((id, index) => put('kit:traffic-cone', id, 'Cône de balisage', [PLACES[index]!, 2.2], {
       solid: true, mechanism: { type: 'push-block', weight: 2 }, physics: pushPreset('traffic-cone'),
     }));
   },
