@@ -1220,7 +1220,7 @@ export function startSession(
             const samples = renderSpeech(text, voice, { mood: post.mood ?? world.zia.moodOf(who), lexicon: world.room.settings?.lexicon });
             if (samples && sounds.speech(samples, SPEECH_RATE, gain * (voice.volume ?? 1), muffled, 0.25)) {
               expose('ziaSpoken', `${sounds.spoken}:${who}`);
-              // VOIX-3: a slower voice keeps her words on screen until she has said them.
+              // VOIX-4: a slower voice keeps her words on screen until she has said them.
               ziaUi?.holdWhileSpoken(post.seq, 0.25 + samples.length / SPEECH_RATE);
             }
           });

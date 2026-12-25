@@ -148,7 +148,7 @@ export function mountVoicePanel(host: VoicePanelHost) {
     buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
     const source = context.createBufferSource();
     source.buffer = buffer;
-    // VOIX-3: as loud as in the game (base level, « Voix des IA », her volume, overall volume).
+    // VOIX-4: as loud as in the game (base level, « Voix des IA », her volume, overall volume).
     const gain = context.createGain();
     gain.gain.value = speechGain(voice.volume) * MASTER_GAIN * playedVolume();
     source.connect(gain).connect(context.destination);

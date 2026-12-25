@@ -581,7 +581,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       return changed;
     },
     /**
-     * VOIX-3 (greg 2026-12-25, slower voices): her words stay shown while she says them — the
+     * VOIX-4 (greg 2026-12-25, slower voices): her words stay shown while she says them — the
      * notification or the bubble of message `seq` lasts at least `seconds` more, plus a short margin.
      */
     holdWhileSpoken(seq: number, seconds: number) {

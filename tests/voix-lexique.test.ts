@@ -68,7 +68,7 @@ describe('prononciation des IA (VOIX-2, docs/112)', () => {
   });
 });
 
-describe('voix plus lentes (VOIX-3, greg 2026-12-25)', () => {
+describe('voix plus lentes (VOIX-4, greg 2026-12-25)', () => {
   it('ralentit le débit de base des 5 IA, sans toucher un débit réglé par l’auteur', async () => {
     const { baseRate, BASE_RATE_SCALE } = await import('../src/content/voix/voices');
     const { VOICE_PROFILES } = await import('../src/content/voix/phonemes-fr');
