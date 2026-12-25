@@ -3,7 +3,6 @@
 // writes in her notification and on the phone (C). She introduces herself, answers what the player writes
 // to her, and after a « oui » to ZIA asks for a hand with the controls of the west wall.
 import { piece } from '../../../demos/demo-kit';
-import { commonKeywordsOf } from '../../../cast-keywords';
 import type { Dialogue } from '../../../dialogues';
 import type { ComplexePart } from '../commun';
 
@@ -31,7 +30,7 @@ export default {
       position: [x, 1.7, z], soundReach: 9, mechanism: { type: 'speaker', message: 'Ici ZIA. Je te parle d’ici.', tones: '', seconds: 3 },
     }, yaw));
   },
-  ziaKeywords: { entries: [...commonKeywordsOf('bleu')] },
+  ziaKeywords: { entries: [], talk: { bleu: {} } },
   dialogues: [SERVICE],
   reactions: [
     { id: 'bleu-bonjour', label: 'Bleu se présente', group: 'IA', once: true, when: [{ on: 'level-starts' }],

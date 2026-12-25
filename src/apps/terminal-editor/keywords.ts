@@ -3,12 +3,14 @@ import type { Room } from '../../content/room';
 import type { LeafTerm, TermReader } from '../../content/reactions';
 import { ZIA_AFFECTION_START, ZIA_INTENTS, ZIA_MOODS, clampAffection, ziaIntents, ziaMoods, type ZiaMood } from '../../content/zia';
 import { KEYWORD_MATCHES, KEYWORD_VARY, ZIA_KEYWORD_LIMITS, type KeywordMatch, type ZiaKeyword, type ZiaKeywords, type ZiaWordFamily } from '../../content/zia-keywords';
-import { answerTyped, CAST_FALLBACKS, remember, wordFamilies, ZIA_WORD_FAMILIES, type KeywordMemory } from '../../content/zia-answers';
+import { answerTyped, CAST_FALLBACKS, remember, wordFamilies, type KeywordMemory } from '../../content/zia-answers';
+import { talkLabel } from '../../content/talk/base';
+import { ZIA_WORD_FAMILIES } from '../../content/talk/families';
 import { uniqueId } from '../../content/terminal-nodes';
 import { button, choice, field, h, input, lines } from './dom';
 import { renderKeywordMap } from './keyword-map';
 import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
-import { commonKeywordsOf } from '../../content/cast-keywords';
+import { renderTalk, voiceOf } from './talk-panel';
 
 /**
  * « Mots-clés » of the atelier ZIA (ZA-3, ZA-6): how she answers what the player writes on the
@@ -48,7 +50,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     if (!now) return;
     const clean: ZiaKeywords = next.families?.length ? next : omit(next, 'families');
     const candidate = { ...now, ziaKeywords: clean } as Room;
-    if (!clean.entries.length && clean.fallback === undefined && !clean.families && !clean.fallbacks) delete (candidate as { ziaKeywords?: unknown }).ziaKeywords;
+    if (!clean.entries.length && clean.fallback === undefined && !clean.families && !clean.fallbacks && !clean.talk) delete (candidate as { ziaKeywords?: unknown }).ziaKeywords;
     if (host.commit(candidate) && done) host.report(done);
   };
   const setEntry = (index: number, entry: ZiaKeyword, done?: string) => save({ ...current, entries: current.entries.map((item, at) => (at === index ? entry : item)) }, done);
@@ -216,13 +218,6 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   const addSequence = button('+ Suite de mots', () => addEntry({ words: ['ouvre', 'porte'], match: 'order', text: 'Je n’ai pas les droits sur cette porte.' }, base('suite'), 'Suite de mots ajoutée : les mots doivent venir dans cet ordre.'),
     'Des mots dans un ordre donné (« ouvre … porte »)', { ziaAddSequence: '' });
   for (const item of [add, addFamily, addCode, addSequence]) item.disabled = full;
-  // Lot ALL-IA: her personality in one click, in her own voice.
-  const common = button('+ Personnalité de base', () => {
-    const have = new Set(current.entries.map(entry => entry.id));
-    const added = commonKeywordsOf(who).filter(entry => !have.has(entry.id)).slice(0, ZIA_KEYWORD_LIMITS.entries - current.entries.length);
-    if (!added.length) { host.report(current.entries.length >= ZIA_KEYWORD_LIMITS.entries ? `${ZIA_KEYWORD_LIMITS.entries} mots-clés au plus pour toutes les IA du niveau.` : 'La personnalité de base est déjà là.'); return; }
-    save({ ...current, entries: [...current.entries, ...added] }, `${added.length} réactions de ${name} ajoutées, dans sa voix : insultes qui montent jusqu’à bouder, excuses, compliments, tendresse selon l’affection, menaces, rires, peur, aide, oui, non…`);
-  }, `${name} cohérente en un clic, dans sa voix : salut, merci, excuses, insultes en escalade, compliments, menaces…`, { ziaCommonKeywords: who });
   const ownFallback = who === 'zia' ? current.fallback : current.fallbacks?.[who];
   const fallback = input(ownFallback ?? '', value => {
     const text = value.trim().slice(0, 200);
@@ -234,15 +229,20 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
       save(Object.keys(others).length ? { ...rest, fallbacks: others } : rest, 'Réponse par défaut changée.');
     }
   }, 'text', 'Quand rien ne correspond', `kw.fallback.${who}`);
-  fallback.placeholder = who === 'zia' ? 'Je n’ai pas compris… (trois phrases au hasard)' : CAST_FALLBACKS[who];
+  const talks = current.talk?.[who] !== undefined;
+  fallback.placeholder = talks ? 'vide : sa base de discussion répond' : who === 'zia' ? 'Je n’ai pas compris… (trois phrases au hasard)' : CAST_FALLBACKS[who];
   fallback.dataset.ziaKeywordFallback = who;
   const list = h('ol', { className: 'zia-keywords' }, ...rows);
   list.dataset.ziaKeywords = who;
   panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: `Quand le joueur écrit : ce que ${name} répond` }),
-    h('p', { className: 'term-hint', textContent: `Quand le réseau est bon, le joueur écrit à ${name} sur le téléphone (il choisit à qui écrire quand plusieurs IA ont des mots-clés ; ${ZIA_KEYWORD_LIMITS.entries} au plus pour toutes). Le mot-clé le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par » ; {fois}, {joueur} et {affection} changent dans ses réponses. ⧉ crée une variante sous condition (affection, humeur, répétition).` })),
-  h('div', { className: 'zia-add-bar' }, common, add, addFamily, addSequence, addCode),
+    h('p', { className: 'term-hint', textContent: `Quand le réseau est bon, le joueur écrit à ${name} sur le téléphone. La base répond à tout ; un mot-clé répond à sa place quand le niveau attend quelque chose de précis.` })),
+  renderTalk({ current, who, save, report: text => host.report(text), keyword: (entry, from, done) => addEntry(entry, base(from), done) }),
+  h('h4', { textContent: 'Mots-clés du niveau (ils passent avant)' }),
+  h('details', { className: 'term-hint' }, h('summary', { textContent: 'Comment un mot-clé est choisi' }),
+    h('p', { textContent: `Le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par » ; {fois}, {joueur} et {affection} changent dans ses réponses. ⧉ crée une variante sous condition (affection, humeur, répétition). ${ZIA_KEYWORD_LIMITS.entries} au plus pour toutes les IA.` })),
+  h('div', { className: 'zia-add-bar' }, add, addFamily, addSequence, addCode),
   // Lot ZIA-NOEUDS-6: the same keywords in nodes; a click shows the card that sets it.
-  renderKeywordMap({ ...current, entries: mine, ...(who === 'zia' ? {} : { fallback: ownFallback ?? CAST_FALLBACKS[who] }) }, families, id => {
+  renderKeywordMap({ ...current, entries: mine, ...(talks && ownFallback === undefined ? { fallback: 'sa base de discussion' } : who === 'zia' ? {} : { fallback: ownFallback ?? CAST_FALLBACKS[who] }) }, families, id => {
     const target = id ? list.querySelector<HTMLElement>(`[data-zia-keyword="${CSS.escape(id)}"]`) : fallback;
     if (!target) return;
     list.querySelectorAll('.is-picked').forEach(item => item.classList.remove('is-picked'));
@@ -250,7 +250,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     target.scrollIntoView({ block: 'nearest' });
     (id ? target.querySelector<HTMLElement>('[data-zia-keyword-words], select') : target)?.focus({ preventScroll: true });
   }),
-  list, mine.length ? '' : h('p', { className: 'term-hint', textContent: `Aucun mot-clé : le téléphone ne propose pas d’écrire à ${name}.` }),
+  list, mine.length || talks ? '' : h('p', { className: 'term-hint', textContent: `Ni base de discussion ni mot-clé : le téléphone ne propose pas d’écrire à ${name}.` }),
   field(`Quand rien ne correspond, ${name} dit`, fallback),
   renderFamilies(current, save));
 
@@ -314,9 +314,9 @@ function renderTrial(room: Room, current: ZiaKeywords, settings: HTMLElement, wh
     ziaMood: (of?: AiCastId) => ((of ?? 'zia') === who ? trial.mood : 'neutral'), ziaAffection: (of?: AiCastId) => ((of ?? 'zia') === who ? trial.affection : ZIA_AFFECTION_START),
   };
   const describe = (typed: string) => {
-    const answer = answerTyped(current, typed, trial.memory, reader, who);
+    const answer = answerTyped(current, typed, trial.memory, reader, who, voiceOf(who));
     const said = answer.text ?? `(réplique « ${ZIA_INTENTS[answer.say as keyof typeof ZIA_INTENTS] ?? answer.say} »)`;
-    const why = answer.entry ? `mot-clé « ${answer.entry.id} »${answer.entry.after ? ` (suite de « ${answer.entry.after} »)` : ''}` : 'aucun mot-clé';
+    const why = answer.entry ? `mot-clé « ${answer.entry.id} »${answer.entry.after ? ` (suite de « ${answer.entry.after} »)` : ''}` : answer.theme ? `base, sujet « ${talkLabel(answer.theme)} »` : 'aucun mot-clé';
     return { answer, said, why };
   };
   const box = h('input', { type: 'text', maxLength: ZIA_KEYWORD_LIMITS.typed, placeholder: 'Le joueur écrit… (Entrée)' });
