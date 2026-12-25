@@ -20,8 +20,8 @@ test('onglet ZIA : la voix de Roux se règle, s’essaie et revient à sa base',
   await panel.locator(':scope > summary').click();
   await expect(panel.locator(':scope > summary')).toHaveText('Voix de Roux');
   await expect(panel.locator('[data-voice-base]')).toHaveValue('smiley');
-  // Ses curseurs partent de sa base (débit ×3,35 de la voix claire).
-  await expect(panel.locator('[data-voice-knob="rate"]')).toHaveValue('3.35');
+  // Ses curseurs partent de sa base (débit ×2 : les 3,35 de la voix claire ralentis, VOIX-3).
+  await expect(panel.locator('[data-voice-knob="rate"]')).toHaveValue('2');
   await panel.locator('[data-voice-base]').selectOption('ronds');
   await panel.locator('[data-voice-knob="melody"]').fill('2');
   await panel.locator('[data-voice-knob="melody"]').dispatchEvent('change');

@@ -580,6 +580,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       options.expose(`${network}|${notify.hidden ? '' : 'notify'}|${phone.hidden ? '' : 'phone'}|${count}|${floating.length}`);
       return changed;
     },
+    /**
+     * VOIX-3 (greg 2026-12-25, slower voices): her words stay shown while she says them — the
+     * notification or the bubble of message `seq` lasts at least `seconds` more, plus a short margin.
+     */
+    holdWhileSpoken(seq: number, seconds: number) {
+      const until = world.seconds + seconds + 0.8;
+      if (notifying?.post.seq === seq && notifying.until < until) notifying.until = until;
+      for (const item of floating) if (item.post.seq === seq && item.until < until) item.until = until;
+    },
     /** C: shows or puts away the phone. */
     togglePhone() { setPhone(phone.hidden === true); },
     get phoneOpen() { return phone.hidden !== true; },
