@@ -153,7 +153,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // ACT : les 5 actionneurs du mur ouest ; SONS-CACHES : les trois volées de la cage, qui frottent en jeu ;
   // COMPLEXE-5 : un haut-parleur de ZIA : 13 sources (ce qui est validé est parti, docs/178).
   await expect(hall.locator('summary small')).toHaveText('13');
-  expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
+  expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Haut-parleur de ZIA (accueil)',
     'Levier mural à deux mains (MAINS-7)', 'Manivelle murale, trois tours (MAINS-7)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());

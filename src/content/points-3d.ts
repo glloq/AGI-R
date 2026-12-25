@@ -161,6 +161,17 @@ function straightAxis(before: Vec3, at: Vec3, after: Vec3): number | undefined {
   return (at[first]! - before[first]!) * (after[first]! - at[first]!) > 0 ? first : undefined;
 }
 
+/**
+ * `to`, on the axis of `from` when it is less than `least` off it (seen from above): a click meant
+ * straight ahead is laid straight, instead of a corner whose side would be too short (docs/190).
+ */
+export function straightTo(from: readonly [number, number], to: readonly [number, number], least: number): [number, number] {
+  const [dx, dz] = [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
+  if (dx >= least && dz < least) return [to[0], from[1]];
+  if (dz >= least && dx < least) return [from[0], to[1]];
+  return [to[0], to[1]];
+}
+
 /** Whether a line turns straight back at `point`: `before` and `after` are on the same side of it. */
 export function turnsBack(before: Vec3, point: Vec3, after: Vec3): boolean {
   const u: Vec3 = [point[0] - before[0], point[1] - before[1], point[2] - before[2]];

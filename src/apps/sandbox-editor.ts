@@ -51,7 +51,7 @@ import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { mountWayTool, wayTracing } from './way-tool';
 import { legsAfter, mountWayPoints } from './way-points';
-import { followLinePieces } from '../content/conveyor-line';
+import { followLinePieces, isLinePiece, lineOfPiece } from '../content/conveyor-line';
 import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
@@ -355,6 +355,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const lines = mountRouteTool(stage, {
     room: () => draft,
     commit: room => commit(room),
+    refused: text => refuse(message, text),
     ray: (x, y) => host.session().edit.ray(x, y),
     project: point => host.session().edit.project(point),
     showRoutes: routes => host.session().edit.routes(routes),
@@ -753,7 +754,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       wayPoints.show(undefined);
       return;
     }
-    const others = draft!.entities.filter(item => item.id !== main!.id);
+    // The other pieces of the same belt: they go on from this one, nothing to jump.
+    const belt = lineOfPiece(draft!, main!);
+    const others = draft!.entities.filter(item => item.id !== main!.id && !(belt && isLinePiece(belt, item)));
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
@@ -932,6 +935,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // The kit variant (another model of the kit for the same object) is which mesh draws it: beside
     // « Ouvrir dans Meshs » for an object, in « Apparence » otherwise.
     const modelChoice = q<HTMLElement>('[data-model-choice-label]');
+    // A piece of a belt laid by points is made again by its line: another model would not stay.
+    if (current && draft && lineOfPiece(draft, current)) modelChoice.hidden = true;
     const modelHome = current && !construction ? openMeshes.parentElement! : appearance;
     if (modelChoice.parentElement !== modelHome) {
       if (modelHome === appearance) colorLabel.after(modelChoice);

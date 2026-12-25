@@ -1,6 +1,6 @@
 import { DUCT, ductHeight, ductLevels, type PlanDuct } from './floor-plan-ducts';
 import { storeyElevation } from './floor-plan-storeys';
-import { followedPoints } from './points-3d';
+import { followedPoints, straightTo, turnsBack } from './points-3d';
 import type { FloorPlan } from './room';
 
 /*
@@ -90,6 +90,29 @@ export function squareCorner(last: Point | undefined, to: Point): [number, numbe
   if (dx < EPS || dz < EPS) return [[to[0], to[1]]];
   const corner: [number, number] = dx >= dz ? [to[0], last[1]] : [last[0], to[1]];
   return [corner, [to[0], to[1]]];
+}
+
+/**
+ * The points a click at `to` adds to a duct `width` wide being drawn (docs/190): straight when it is
+ * nearly so, the corner on the side that never goes back; or why it adds none, so that a drawing
+ * always stays one that can be laid.
+ */
+export function nextDuctPoints(points: readonly Point[], to: Point, width: number): { added: [number, number][] } | { reason: string } {
+  const last = points.at(-1);
+  const before = points.at(-2);
+  const usual = squareCorner(last, last ? straightTo(last, to, width) : to);
+  if (!last || !usual.length) return { added: usual };
+  const flat = ([x, z]: Point) => [x, 0, z] as const;
+  const short = (added: readonly Point[]) => added.some((point, index) => {
+    const from = added[index - 1] ?? last;
+    return Math.hypot(point[0] - from[0], point[1] - from[1]) < width - EPS;
+  });
+  const back = (added: readonly Point[]) => Boolean(before && turnsBack(flat(before), flat(last), flat(added[0]!)));
+  if (short(usual)) return { reason: `Trop près du dernier point : ${Math.round(width * 100)} cm au moins par côté.` };
+  if (!back(usual)) return { added: usual };
+  const [corner, end] = usual;
+  if (corner && end) return { added: [corner[0] === last[0] ? [end[0], last[1]] : [last[0], end[1]], end] };
+  return { reason: 'Le conduit reviendrait sur lui-même : partez sur le côté d’abord.' };
 }
 
 /** The inside floor of a point lifted to `value` (Maj), kept from 0 to 2 m. */
