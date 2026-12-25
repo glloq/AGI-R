@@ -347,14 +347,35 @@ export class Gripper {
     return mode === 'humanoid' ? [from[0], Math.max(from[1], player[1] + OVERHEAD * this.scale), from[2]] : from;
   }
 
+  /** A thing held as it leaves the hand from `from`, thrown where the head looks (`yaw`, `pitch`). */
+  private launch(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number): Flight {
+    const mode = this.mode(), both = this.by(entity) === 'both', lift = LIFT[mode];
+    const reach = throwReach(mode, both, power, (entity.physics?.mass ?? 0) / (both ? lift.both : lift.one)) * this.scale;
+    return { entity, at: from, velocity: throwVelocity(reach, from[1] - entity.size[1] / 2 - player[1], heading, yaw, pitch), bounced: false, ticks: 0 };
+  }
+
+  /** The way a throw would go (the aid to aim), tick by tick up to the first thing it touches; `end`: it comes down there. */
+  foresee(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number, seconds: number, air: Air): { readonly points: readonly Position[]; readonly down: boolean } {
+    const points: Position[] = [from];
+    let flight = this.launch(entity, from, player, heading, yaw, pitch, power);
+    for (;;) {
+      const next = fly(flight, seconds, air);
+      flight = next.flight;
+      points.push(flight.at);
+      if (!next.end && !flight.bounced) continue;
+      // On the ground, or against a wall.
+      const [x, y, z] = flight.at, foot = y - entity.size[1] / 2;
+      return { points, down: foot - air.under(x, z, foot + 1e-6).height < 0.01 };
+    }
+  }
+
   /** Throws a thing held from `from`, where the head looks (`yaw`, `pitch`); returns what takes it back. */
   toss(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number) {
     const { holds, flights } = this, angle = this.angles.get(entity.id);
-    const mode = this.mode(), both = this.by(entity) === 'both', lift = LIFT[mode];
-    const reach = throwReach(mode, both, power, (entity.physics?.mass ?? 0) / (both ? lift.both : lift.one)) * this.scale;
+    const flight = this.launch(entity, from, player, heading, yaw, pitch, power);
     if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
     this.pickupHeading = holds.find(hold => hold.entity === entity)!.heading;
-    this.flights = [...flights, { entity, at: from, velocity: throwVelocity(reach, from[1] - entity.size[1] / 2 - player[1], heading, yaw, pitch), bounced: false, ticks: 0 }];
+    this.flights = [...flights, flight];
     this.keep(holds.filter(hold => hold.entity !== entity));
     return () => {
       this.flights = flights;
