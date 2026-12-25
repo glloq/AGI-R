@@ -24,7 +24,7 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
   await page.locator('[data-left-tab="tree"]').click();
   const buttons = page.locator('[data-tree-item*="button"]');
   await expect(buttons).toHaveCount(3);
-  for (const text of await buttons.allInnerTexts()) expect(text.match(/Bouton poussoir/g)).toHaveLength(1);
+  for (const text of await buttons.allInnerTexts()) expect(text.match(/Bouton mural/g)).toHaveLength(1);
 
   await page.locator(hooks.atelier.orchestrer).click();
   await page.locator('[data-mixed-first-model="in-order"]').click();
