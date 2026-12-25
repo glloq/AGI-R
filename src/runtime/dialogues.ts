@@ -42,6 +42,8 @@ export interface DialogueHost {
   mood(who: AiCastId, mood: ZiaMood | undefined, affection: number | undefined): void;
   /** A message to the level's logic. */
   send(message: string): void;
+  /** Lot TEL-1: the player's own words to the question `seq` of an AI, kept in her conversation. */
+  replied?(who: AiCastId, seq: number, text: string): void;
   /** Lot DG-4a: whether a condition of the level's logic holds now. */
   holds(condition: Condition): boolean;
   /** ZN-1: the quality of the AIs' network where R-01 stands (0 none to 3 good). */
@@ -97,11 +99,17 @@ export class Dialogues {
     return changed;
   }
 
-  /** The player wrote on the phone: a run waiting on a typed question takes it. Returns whether one did. */
-  typed(text: string, time: number, host: DialogueHost) {
+  /**
+   * The player wrote on the phone, to the AI `to` (absent: whoever asks): a run of hers waiting on a
+   * typed question takes it. Returns whether one did.
+   */
+  typed(text: string, time: number, host: DialogueHost, to?: AiCastId) {
     for (const run of this.state.runs) {
       const node = this.node(run);
       if (node?.kind !== 'typed' || run.seq === undefined) continue;
+      const who = speakerOf(this.byId.get(run.dialogue)!, node);
+      if (to && who !== to) continue;
+      host.replied?.(who, run.seq, text);
       const at = heardOut(node, text, wordFamilies(this.keywords));
       run.seq = undefined;
       this.follow(run, node.outs[at] ?? node.other ?? {}, host, time, `out.${at}`);
@@ -111,14 +119,13 @@ export class Dialogues {
     return false;
   }
 
-  /** The AI whose question waits for the player's own words, if any: the phone then offers to write, keywords or not. */
-  awaits(): AiCastId | undefined {
-    for (const run of this.state.runs) {
+  /** The AIs whose question waits for the player's own words: the phone then offers to write to them, keywords or not. */
+  awaits(): readonly AiCastId[] {
+    return this.state.runs.flatMap(run => {
       const dialogue = this.byId.get(run.dialogue);
       const node = this.node(run);
-      if (dialogue && node?.kind === 'typed' && run.seq !== undefined) return speakerOf(dialogue, node);
-    }
-    return undefined;
+      return dialogue && node?.kind === 'typed' && run.seq !== undefined ? [speakerOf(dialogue, node)] : [];
+    });
   }
 
   private node(run: DialogueRun) {
