@@ -102,6 +102,7 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
       if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }
+    if (entity.spin) { kind ||= 'Plateau tournant'; sentences.push(`Toujours : tourne sur lui-même en ${s(Math.round(360 / Math.abs(entity.spin)))} et emporte R-01`); }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.slime) {
       kind ||= 'Slime';
