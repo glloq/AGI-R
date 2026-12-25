@@ -8,8 +8,9 @@
 import type { Wiring } from '../content/logic-table';
 import { MINI_GAMES, inkOn, gameLook, validCatalogue, windowOf, type MiniGameId, type MiniGameWindow as WindowLook } from '../content/mini-games';
 import type { CircuitSettings, MiniGameSettings } from '../runtime/affordance';
+import { miniCard, miniCounters, miniPad } from './mini-game-card';
 import { wonBefore } from './mini-games/records';
-import { paletteOf, type MiniGame, type MiniGameContext, type MountMiniGame } from './mini-games/stage';
+import { paletteOf, type MiniCard, type MiniGame, type MiniGameContext, type MountMiniGame } from './mini-games/stage';
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
 
@@ -107,7 +108,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const look = own ? windowOf(own.look) : checkedLook(settings!);
   const about = own ?? MINI_GAMES[settings!.game];
   const dialog = document.createElement('dialog');
-  dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}`;
+  dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}${own ? '' : ' mg-play'}`;
   dialog.setAttribute('aria-label', options.label);
   dialog.dataset.miniGameWindow = own?.key ?? settings!.game;
   dialog.style.setProperty('--mg-bg', look.background);
@@ -123,7 +124,16 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   cross.className = 'mg-cross';
   cross.title = 'Fermer (Échap)';
   const header = document.createElement('header');
-  header.append(title, cross);
+  // JEUX-4 (docs/188): « Pause et aide » stops the game and shows its rule and controls again.
+  const help = button('❚❚', 'Pause et aide');
+  help.className = 'mg-help';
+  help.title = 'Pause et aide (P)';
+  help.dataset.miniHelp = '';
+  help.hidden = true;
+  // The board keeps the focus: losing it would pause the game before the click.
+  help.onmousedown = event => event.preventDefault();
+  help.onclick = () => { game?.pause?.(); game?.focus(); };
+  header.append(title, help, cross);
 
   const stage = document.createElement('div');
   stage.className = 'mg-stage';
@@ -160,8 +170,26 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   let game: MiniGame | undefined;
   let done = false;
   let request = 0;
+  let card: ReturnType<typeof miniCard> | undefined;
+  let pad: HTMLElement | undefined;
+  let line = '';
+  const dropCard = () => {
+    // « Plus facile » goes back to its place at the bottom.
+    if (card?.actions.contains(easier)) restart.before(easier);
+    card?.element.remove();
+    card = undefined;
+  };
+  const say = (text: string) => {
+    if (text === line) return;
+    line = text;
+    if (own) status.textContent = text; else status.replaceChildren(miniCounters(text));
+  };
   const clearGame = () => {
     request++;
+    dropCard();
+    pad?.remove();
+    pad = undefined;
+    help.hidden = true;
     game?.dispose();
     game = undefined;
     easier.hidden = restart.hidden = true;
@@ -172,7 +200,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     done = true;
     clearGame();
     dialog.onkeydown = dialog.onclose = dialog.oncancel = null;
-    cross.onclick = close.onclick = restart.onclick = others.onclick = null;
+    cross.onclick = help.onclick = close.onclick = restart.onclick = others.onclick = null;
     stage.replaceChildren();
     if (dialog.open) dialog.close();
     dialog.remove();
@@ -194,7 +222,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     const ticket = request;
     const current = () => ticket === request && dialog.open && dialog.isConnected;
     others.disabled = false;
-    status.textContent = '';
+    say('');
     loading.textContent = `Chargement de « ${chosen ? MINI_GAMES[chosen].label : about.label} »…`;
     stage.replaceChildren(loading);
     (settings?.choice ? others : cross).focus();
@@ -215,19 +243,33 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
           dialog.dataset.miniGameSolved = String(solved);
           return solved;
         },
-        status: (text: string) => { status.textContent = text; },
+        status: say,
+        ...(chosen ? {
+          card: (next: MiniCard | undefined) => {
+            if (!next && !card) return;
+            dropCard();
+            help.hidden = !!next;
+            if (!next) return;
+            card = miniCard(chosen, next, finish);
+            if (next.kind === 'lost' && !easier.hidden) card.actions.append(easier);
+            stage.append(card.element);
+          },
+        } : {}),
         easier: (action: (() => void) | undefined) => {
           easier.hidden = !action;
           easier.onclick = action ? () => { action(); game?.focus(); } : null;
         },
       };
       game = own ? (mount as Awaited<ReturnType<OwnGame['load']>>)(context) : (mount as MountMiniGame)({ ...context, settings: { ...settings!, game: chosen! } });
-      stage.replaceChildren(game.element);
+      stage.replaceChildren(game.element, ...(card ? [card.element] : []));
+      help.hidden = !!card || !game.pause;
+      pad = chosen && miniPad(chosen, () => game?.element);
+      if (pad) stage.after(pad);
       game.focus();
     } catch {
       if (!current()) return;
       clearGame();
-      status.textContent = 'Chargement impossible.';
+      say('Chargement impossible.');
       const retry = button('Réessayer');
       retry.onclick = () => void play(chosen);
       stage.replaceChildren(retry);
@@ -238,7 +280,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     clearGame();
     others.disabled = true;
     restart.hidden = true;
-    status.textContent = solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.';
+    say(solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.');
     const list = document.createElement('div');
     list.className = 'mg-menu';
     list.setAttribute('role', 'list');

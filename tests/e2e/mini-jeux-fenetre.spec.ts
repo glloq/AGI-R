@@ -8,6 +8,7 @@ import { legacyCabinetRoom } from './legacy-cabinet';
 import { expect, test, type Page } from '@playwright/test';
 import { face, fixtureRoom, goTo, openTestRoom, untilPlayable, openTool } from './helpers';
 import { hooks } from './ui';
+import { MINI_GAME_RULES } from '../../src/content/mini-game-rules';
 
 async function openWindow(page: Page, grid: Record<string, unknown>, industrial = false) {
   const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
@@ -158,8 +159,15 @@ test('MJ-6 : deux échecs proposent « Plus facile », qui baisse le niveau', as
   for (let round = 0; round < 2; round++) {
     await expect(easier).toBeHidden();
     // A click far in a corner starts the game (and would miss a target).
-    await board.click({ position: { x: 2, y: 2 } });
+    // JEUX-4: once lost, only « Rejouer » starts again.
+    if (round) {
+      await board.click({ position: { x: 2, y: 2 } });
+      await expect(board).toHaveAttribute('data-mini-phase', 'lost');
+      await window.locator('[data-mini-go]').click();
+      await expect(board).toHaveAttribute('data-mini-phase', 'play');
+    } else await board.click({ position: { x: 2, y: 2 } });
     await expect(board).toHaveAttribute('data-mini-phase', 'lost', { timeout: 15_000 });
+    await expect(window.locator('[data-mini-card="lost"]')).toBeVisible();
   }
   // MJ-7: a lost game plays its sound (the game's sounds are on by default).
   await expect(page.locator('body')).toHaveAttribute('data-mini-beep', 'lose');
@@ -343,3 +351,59 @@ test('G2 industrie · victoire et retour au monde de Caisses', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(canvas).toHaveAttribute('data-world-held', 'false');
 });
+
+test('JEUX-4 : la carte montre la règle et les commandes, le bouton pause la rappelle, gagner propose de continuer', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window, canvas } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 }, true);
+  const board = window.locator('canvas[data-mini-game="crates"]');
+  const card = window.locator('[data-mini-card]');
+  await expect(card).toHaveAttribute('data-mini-card', 'ready');
+  await expect(card).toContainText(MINI_GAME_RULES.crates.rule);
+  await expect(card.locator('kbd')).toHaveText(['←', '↑', '↓', '→', 'U']);
+  await card.locator('[data-mini-go]').click();
+  await expect(card).toHaveCount(0);
+  await expect(board).toBeFocused();
+  // Drawn finer than its drawing size, a tap still lands on the right cell.
+  await expect.poll(() => board.evaluate((element: HTMLCanvasElement) => element.width)).toBe(960);
+  await window.locator('[data-mini-help]').click();
+  await expect(board).toHaveAttribute('data-mini-paused', 'true');
+  await expect(card).toHaveAttribute('data-mini-card', 'pause');
+  await card.locator('[data-mini-go]').click();
+  await expect(board).toHaveAttribute('data-mini-paused', 'false');
+  // No arrow buttons with a mouse.
+  await expect(window.locator('[data-mini-pad]')).toHaveCount(0);
+  await board.press('ArrowUp');
+  await expect(window.locator('.mg-status')).toHaveText('Caisses : 0 / 1 · Coups : 1');
+  await board.press('ArrowUp');
+  await expect(card).toHaveAttribute('data-mini-card', 'won');
+  await card.locator('[data-mini-next]').click();
+  await expect(window).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});
+
+for (const [name, viewport] of [['debout', { width: 390, height: 844 }], ['couché', { width: 844, height: 390 }]] as const) {
+  test.describe('téléphone ' + name, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+    test('JEUX-4 : le jeu prend tout l’écran, les flèches se jouent au doigt', async ({ page }) => {
+      test.setTimeout(process.env.CI ? 180_000 : 90_000);
+      const { window } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 }, true);
+      const board = window.locator('canvas[data-mini-game="crates"]');
+      const box = (await window.boundingBox())!;
+      expect([Math.round(box.width), Math.round(box.height)]).toEqual([viewport.width, viewport.height]);
+      await window.locator('[data-mini-go]').tap();
+      await expect(board).toHaveAttribute('data-mini-phase', 'play');
+      const up = window.locator('[data-mini-key="ArrowUp"]');
+      await up.tap();
+      await expect(board).toHaveAttribute('data-mini-status', /Coups : 1$/);
+      await window.locator('[data-mini-key="u"]').tap();
+      await expect(board).toHaveAttribute('data-mini-status', /Coups : 2$/);
+      // A tap on an arrow does not take the keyboard from the board: the game is not paused.
+      await expect(board).toBeFocused();
+      await up.tap();
+      await up.tap();
+      await expect(window.locator('[data-mini-card="won"]')).toBeVisible();
+      await window.locator('[data-mini-next]').tap();
+      await expect(window).toBeHidden();
+    });
+  });
+}

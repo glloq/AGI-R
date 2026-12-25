@@ -59,7 +59,7 @@ export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
   tunnel: { rule: 'Tenir dans le conduit jusqu’à la fin du compte à rebours sans toucher les parois',
     hint: 'La sonde tombe toute seule : clic, Espace ou ↑ la fait remonter.',
     done: 'Réussi : sonde sortie du conduit.' },
-  dodge: { rule: 'Tenir jusqu’à la fin du compte à rebours sans être touché trois fois',
+  dodge: { rule: 'Tenir jusqu’à la fin du compte à rebours en évitant les débris',
     hint: 'Flèches ou Q D, ou glisser le doigt. Trois chocs : perdu.',
     done: 'Réussi : passage tenu.' },
   paddle: { rule: 'Renvoyer la balle et marquer avant la machine',
