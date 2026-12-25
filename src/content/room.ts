@@ -18,7 +18,7 @@ import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
-import { TABLE_KINDS } from './tables/kinds';
+import { CYCLE_MACHINES, TABLE_KINDS } from './tables/kinds';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -208,6 +208,8 @@ const mechanisms = z.discriminatedUnion('type', [
       kind: z.enum(TABLE_KINDS),
       level: int(0, 5),
       seed: int(0, 999999),
+      /** TABLES-2: the machine whose own cycle a Grafcet table asks, in place of a drawn one. */
+      cycle: z.optional(z.enum(CYCLE_MACHINES)),
       reset: z.optional(z.literal(true)),
       live: z.optional(z.literal(true)),
     })),

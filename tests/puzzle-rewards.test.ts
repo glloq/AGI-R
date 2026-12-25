@@ -43,6 +43,23 @@ describe('récompense d’une énigme (lot E-8, réponse 217)', () => {
     expect(roomSchema.safeParse(level).success).toBe(true);
   });
 
+  it('met en marche une machine de production, avec ce qui la commandait déjà (TABLES-2)', () => {
+    const base = room();
+    const press = { id: 'presse', label: 'Presse', position: [0, 1.15, 2], size: [1.4, 2.3, 1.4], color: '#d0492f', solid: true, model: 'cube-press', mechanism: { type: 'part-station', seconds: 2 } } as unknown as Entity;
+    const wired = roomSchema.parse({ ...base, entities: [...base.entities, press], links: [{ from: 'levier', to: 'presse', input: 'in' }] });
+    expect(rewardTargets(wired, 'code').map(target => target.words)[2]).toBe('Mettre en marche « Presse »');
+    const started = withReward(withReward(wired, 'code', 'porte'), 'code', 'presse');
+    expect(rewardsOf(started, 'code')).toEqual(['presse']);
+    // The lever and the puzzle go through one gate « ET », taken off with the puzzle.
+    const gate = started.entities.find(entity => entity.mechanism?.type === 'and')!.id;
+    expect(started.links.filter(link => link.to === gate).map(link => link.from).sort()).toEqual(['code', 'levier']);
+    expect(roomSchema.safeParse(started).success).toBe(true);
+    const back = withReward(started, 'code', 'voyant');
+    expect(rewardsOf(back, 'code')).toEqual(['voyant']);
+    expect(back.links).toContainEqual(expect.objectContaining({ from: 'levier', to: 'presse', input: 'in' }));
+    expect(back.entities.some(entity => entity.id === gate)).toBe(false);
+  });
+
   it('garde ce que d’autres objets commandent', () => {
     const level = withReward({ ...room(), links: [{ from: 'voyant', to: 'porte', input: 'in' }] }, 'code', 'voyant');
     expect(level.links).toContainEqual({ from: 'voyant', to: 'porte', input: 'in' });
