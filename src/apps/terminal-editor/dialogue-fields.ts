@@ -7,6 +7,7 @@ import { triggerText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { ZIA_MOODS, type ZiaMood } from '../../content/zia';
 import { KEYWORD_MATCHES, listens } from '../../content/zia-keywords';
+import { mendOf } from './talk-panel';
 import { heardOut, normalizeWords, wordFamilies } from '../../content/zia-answers';
 import { conditionEditor } from './dialogue-condition';
 import { loopLimit, loopModes, nodeText, clip } from './dialogue-node-view';
@@ -61,7 +62,7 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set, who: AiCast
   phrase.setAttribute('aria-label', 'Essayer une phrase du joueur');
   phrase.dataset.dlgTry = '';
   phrase.oninput = () => {
-    const at = heardOut(node, phrase.value, families);
+    const at = heardOut(node, phrase.value, families, mendOf(room.ziaKeywords));
     verdict.textContent = phrase.value.trim() ? `lu « ${normalizeWords(phrase.value)} » → ${node.outs[at]?.label ?? 'autre chose'}` : '';
   };
   // docs/192: off the subject, she answers from her base of conversation and keeps waiting for these words.

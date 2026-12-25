@@ -1,3 +1,4 @@
+import { turnedAbout } from './facing';
 import { headSight } from './head-sight';
 import type { Entity, Mechanism } from '../content/room';
 
@@ -66,12 +67,13 @@ export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: r
   return { origin, range: lampPower(power).range, cone: { direction, angle: ROBOT_LAMP.angle } };
 }
 
-export function lightEmitter(entity: Entity, position: Vec3): Emitter {
+/** `turn`: how far what the lamp stands on has turned about the vertical (PORTER-2). */
+export function lightEmitter(entity: Entity, position: Vec3, turn = 0): Emitter {
   const light = entity.mechanism as Light;
   return {
     origin: position,
     range: light.range,
-    cone: light.kind === 'spot' ? { direction: lightDirection(light), angle: light.angle } : undefined,
+    cone: light.kind === 'spot' ? { direction: turnedAbout(lightDirection(light), turn), angle: light.angle } : undefined,
     ignore: entity.id,
   };
 }

@@ -33,7 +33,7 @@ Choix de greg (carte de décision) : la cible de 450 ko et la limite de 500 ko d
 
 Retour de greg : le mini-monde se figeait d'un bloc et le Lab s'ouvrait aussitôt. Décisions :
 
-- **Respirations** : tant qu'un Neural Boot le demande (`data-neural-pace`), le chargement laisse 450 ms au mini-monde entre ses étapes lourdes (construction de la salle, reflets, shaders, première image ; `breathe()` et `BOOT_BREATH_MS` dans `src/loading/browser.ts`). Le chargement dure un peu plus, mais on peut bouger entre les gels.
+- **Respirations** : tant qu'un Neural Boot le demande (`data-neural-pace`), le chargement laisse 120 ms (450 avant le 2026-12-25, docs/196) au mini-monde entre ses étapes lourdes (construction de la salle, reflets, shaders, première image ; `breathe()` et `BOOT_BREATH_MS` dans `src/loading/browser.ts`). Le chargement dure un peu plus, mais on peut bouger entre les gels.
 - **Reflets à la demande** : derrière le boot, l'environnement de reflets (profil Qualité) n'est plus construit à la création de la vue mais à une étape à lui, juste avant les shaders, et seulement si le profil retenu en a besoin. Avant, il était construit dans le profil de départ puis souvent jeté (passage en Économique) : 1,4 s de gel en rendu logiciel pour rien.
 - **Lab** : on entre dans le cube comme dans le jeu (Échap : tout de suite) ; le Lab reste inerte dessous. Sous automatisation (`navigator.webdriver`, tests du navigateur), le boot du Lab s'efface dès que le Lab est prêt, sans respirations, comme avant.
 
@@ -45,6 +45,6 @@ greg : « neural boot plante au démarrage, il faut optimiser pour laisser tourn
 - **Textures** : envoyées une à une (`initTexture`).
 - **Premier dessin** : chaque sorte d'objet est dessinée seule sur un pixel de la vue (`warmDraws`), avec les lumières de la salle (mêmes programmes), car certaines piles (rendu logiciel, certains pilotes) finissent un programme à son premier dessin.
 - **Ombres** : la première carte de chaque lampe est dessinée une lampe par image (`shadowQueue`) ; un changement pendant la file redessine tout une fois la file vidée.
-- Tranches de 40 ms au plus (`BOOT_SLICE_MS`), puis 110 ms rendues au boot (`sliceGap`, une de ses images à 8-12 i/s).
+- Tranches de 40 ms au plus (`BOOT_SLICE_MS`), puis 35 ms (110 avant le 2026-12-25, docs/196) rendues au boot (`sliceGap`, une de ses images à 8-12 i/s).
 
 Le robot bêta chargé pendant le boot passe par le même découpage avant d'être montré. Sans boot (Lab, tests sans `data-neural-pace`), rien ne change. Le chargement est un peu plus long (≈ 1 s de plus mesuré), le mini-monde bouge entre deux tranches.

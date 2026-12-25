@@ -2785,6 +2785,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       select(undefined);
       lines.doors.choose(id);
     },
+    /** What a tool has chosen (a room, a duct, a route) let go: the inspector is asked for something else. */
+    releaseTool() { if (toolBox.childElementCount) lines.select(undefined); },
     /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
     selectRoute(id: string) {
       if (!editing()) return;

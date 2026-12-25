@@ -102,6 +102,10 @@ export const TALK_RULES = {
 export type TalkTheme = keyof typeof TALK_RULES;
 export const talkThemes = Object.keys(TALK_RULES) as TalkTheme[];
 export const ruleOf = (theme: TalkTheme): Rule => TALK_RULES[theme];
+/** Subjects that say she did not understand. */
+export const isLost = (theme: TalkTheme) => theme === 'autre' || theme === 'question';
+/** Subjects any other one goes before: a greeting, a « oui ». */
+export const isSmall = (theme: TalkTheme) => (ruleOf(theme).weight ?? 0) < 0;
 
 /** Subjects that only answer her own question, just asked: what was asked, then the family heard. */
 const FOLLOW_UPS: Readonly<Record<string, Readonly<Record<string, TalkTheme>>>> = {

@@ -22,7 +22,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // Lot CD-7: ready to lay at once; CONDUITS-3: the next duct's style in one card.
   await expect(side.locator('[data-duct-howto]')).toBeVisible();
   await expect(side.locator('[data-duct-style="next"]')).toBeVisible();
@@ -47,7 +47,7 @@ test('Conduits : glisser au sol pose un conduit droit, jusque dans le vide (CD-7
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await left.locator('[data-tool-tile="ducts"]').click();
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   await expect(side.locator('[data-duct-howto]')).toBeVisible();
 
   // No button first: pressed in the room, dragged west past its wall, released in the void.

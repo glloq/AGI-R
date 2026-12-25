@@ -103,12 +103,12 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     // A reaction installs it (a terminal, a puzzle solved): no floppy needed.
     if (!granting.length && changed.get(id)?.has('grant')) continue;
     if (!granting.length) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette de la salle ne l’accorde (elle peut venir d’une autre salle de la campagne).`, tab: 'robot' });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette du niveau ne l’accorde (elle peut venir d’un autre niveau de la campagne).`, tab: 'robot' });
       continue;
     }
     const accepted = granting.filter(disk => consoles.some(item => item.mechanism?.type === 'ai-console' && item.mechanism.accepts.includes(disk.id)));
     if (!accepted.length) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucun terminal de ZIA de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucun terminal de ZIA du niveau n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
     }
   }
 
@@ -118,7 +118,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     const regrant = disks.some(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
     const faulty = settings?.capabilityStates?.[id]?.faulty || ops.has('fault');
     if (faulty && source(id) !== 'off' && !ops.has('repair') && !ops.has('grant') && !regrant) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} en panne : aucune réaction ne la répare et aucune disquette de la salle ne la réinstalle.`, tab: 'robot' });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} en panne : aucune réaction ne la répare et aucune disquette du niveau ne la réinstalle.`, tab: 'robot' });
     }
     if (ops.has('disable') && !ops.has('enable')) {
       issues.push({ severity: 'warning', text: `${capabilityLabels[id]} coupée par une réaction : aucune réaction ne la rétablit.`, tab: 'robot' });
@@ -132,7 +132,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     ['projector', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.projector), 'un capteur de lumière attend le projecteur'],
     ['lamp', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.robotLamp && !entity.mechanism.projector), 'un capteur de lumière réagit à la lampe de R-01'],
     ['lamp', room.entities.find(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'robot-lamp'), 'un indice ne se lit qu’à la lampe de R-01'],
-    ['camera', has('photo-clue')[0], 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
+    ['camera', has('photo-clue')[0], 'un indice photo attend une photo (elle peut venir d’un autre niveau)'],
   ];
   const fixed = has('photo-projector');
   for (const [capability, first, why] of needs) {
@@ -156,7 +156,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const photoDisks = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
   for (const projector of fixed) {
     if (!photoDisks.length) {
-      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : la salle n’en contient aucune (elle peut venir d’une autre salle de la campagne).`, entity: projector.id });
+      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : le niveau n’en contient aucune (elle peut venir d’un autre niveau de la campagne).`, entity: projector.id });
     }
     if (projector.mechanism?.type === 'photo-projector' && projector.mechanism.controlled && !room.links.some(link => link.to === projector.id && link.input === 'in')) {
       issues.push({ severity: 'warning', text: `« ${projector.label} » ne s’allume que par son entrée, et rien n’y est relié : il ne projettera jamais.`, entity: projector.id });
@@ -183,7 +183,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   issues.push(...handIssues(room, modes));
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {
-    issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience', fix: 'lamp' });
+    issues.push({ severity: 'warning', text: 'Niveau sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience', fix: 'lamp' });
   }
   // Dark room (docs/engine/24): the controls are found by their night glow or by the robot's lamp.
   if (darkRoom(room.lighting)) {
@@ -191,7 +191,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     if (controls.length && nightGlow(settings?.lightLanguage) === 0 && source('lamp') !== 'start') {
       issues.push({
         severity: 'warning', tab: 'ambience',
-        text: `Salle sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
+        text: `Niveau sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
       });
     }
     if (ambience(room.lighting) < BLACK_FLOOR) {
@@ -225,7 +225,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const ids = new Set(room.entities.map(entity => entity.id));
   for (const route of routesOf(room.routes)) {
     if (route.profile === 'cable' && route.signal !== undefined && !ids.has(route.signal)) {
-      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans la salle : choisissez un autre objet dans sa barre, ou aucun.` });
+      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans le niveau : choisissez un autre objet dans sa barre, ou aucun.` });
     }
   }
   // A solid pipe's boxes (docs/55 § 8.3) are those of its points: the Studio keeps them so.

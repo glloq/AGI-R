@@ -6,7 +6,7 @@
  * Drawn only when something changes: no loop, no timer. Loaded when a table is opened.
  */
 import { emptyBench, kindsOf, put, spare, takeOff, tilesAt, topAt, turned, whyNot, type Bench, type Puzzle, type Reading, type TableRules } from '../../content/tables/bench';
-import { MAX_BLOCKS, MAX_TRAY, TABLE_COLORS, type TableBlock, type TableBoard, type TableKind } from '../../content/tables/kinds';
+import { MAX_BLOCKS, MAX_TRAY, TABLE_COLORS, type TableBlock, type TableBoard, type CycleMachine, type TableKind } from '../../content/tables/kinds';
 import { soundEnabled } from '../layout';
 import { beep } from '../mini-games/beeps';
 import { canvasPoint, mix, stageCanvas, type MiniGame, type MiniGameContext } from '../mini-games/stage';
@@ -47,7 +47,7 @@ export interface TableView<P extends Puzzle> {
   /** The pieces are drawn by `board` itself (stacks, gears of every size). */
   readonly ownTiles?: true;
 }
-export interface TableSettings { readonly kind: TableKind; readonly level: number; readonly seed: number; readonly reset?: true | undefined }
+export interface TableSettings { readonly kind: TableKind; readonly level: number; readonly seed: number; readonly cycle?: CycleMachine | undefined; readonly reset?: true | undefined }
 
 export const text = (g: CanvasRenderingContext2D, value: string, x: number, y: number, color = INK, font = 'bold 14px sans-serif', width?: number) => {
   g.font = font;
@@ -238,8 +238,8 @@ const sessions = new WeakMap<object, Map<string, { key: string; bench: Bench; ed
 /** `left`: called when the window closes with another bench than the one the 3D table shows. */
 export function mount<P extends Puzzle>(context: Omit<MiniGameContext, 'settings'>, settings: TableSettings, view: TableView<P>, left?: (board: TableBoard) => void): MiniGame {
   const { rules } = view;
-  const puzzle = rules.draw(settings.level, settings.seed);
-  const key = `${settings.kind}:${settings.level}:${settings.seed}`;
+  const puzzle = rules.draw(settings.level, settings.seed, settings.cycle);
+  const key = `${settings.kind}:${settings.level}:${settings.seed}:${settings.cycle ?? ''}`;
   const kept = context.session ? sessions.get(context.session) ?? new Map() : undefined;
   if (context.session && kept) sessions.set(context.session, kept);
   const previous = settings.reset ? undefined : kept?.get(context.id);
@@ -403,7 +403,7 @@ export function mount<P extends Puzzle>(context: Omit<MiniGameContext, 'settings
 export function preview<P extends Puzzle>(canvas: HTMLCanvasElement, settings: TableSettings, view: TableView<P>, answer = false): string {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  const puzzle = view.rules.draw(settings.level, settings.seed);
+  const puzzle = view.rules.draw(settings.level, settings.seed, settings.cycle);
   draw(canvas, view, puzzle, answer ? puzzle.solution : emptyBench(puzzle), { row: 0, held: -1, solved: true });
   const needed = puzzle.solution.at.filter(slot => slot >= 0).length;
   return `${puzzle.tiles.length} pièces au tiroir, ${needed} suffi${needed > 1 ? 'sent' : 't'} ; ${view.rules.slots(puzzle)} emplacements.`;

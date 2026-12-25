@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gears } from '../../src/content/tables/gears';
-import { TABLE_KINDS, type TableKind } from '../../src/content/tables/kinds';
+import { TABLE_KINDS, type CycleMachine, type TableKind } from '../../src/content/tables/kinds';
 import { TABLE_WORDS } from '../../src/content/tables/words';
-import { face, fixtureRoom, goTo, openTestRoom, openTool, untilPlayable } from './helpers';
+import { ROOM_SCHEMA_VERSION, face, fixtureRoom, goTo, openTestRoom, openTool, selectEntity, untilPlayable } from './helpers';
 import { TABLE_RULES as RULES } from '../tables-kit';
 import { hooks } from './ui';
 
@@ -18,8 +18,8 @@ async function pointer(board: Locator) {
 const places = (value: string | null) => (value ?? '').split(';').filter(Boolean).map(item => item.split(':').at(-1)!.split(',').map(Number) as [number, number]);
 
 /** Lays the solution of a table with the mouse: each piece clicked in the drawer then on its place, turned by clicking it again. */
-async function solve(page: Page, board: Locator, kind: TableKind, level: number, seed: number, drag = false) {
-  const puzzle = RULES[kind].draw(level, seed), at = await pointer(board);
+async function solve(page: Page, board: Locator, kind: TableKind, level: number, seed: number, drag = false, cycle?: CycleMachine) {
+  const puzzle = RULES[kind].draw(level, seed, cycle), at = await pointer(board);
   const slots = places(await board.getAttribute('data-table-slots'));
   const kinds = (await board.getAttribute('data-table-kinds'))!.split(';').map(item => item.split(':')[0]!);
   const drawer = places(await board.getAttribute('data-table-kinds'));
@@ -168,4 +168,37 @@ test('en jeu : la table s’ouvre avec E, garde son montage, donne son signal et
   await expect(window).toBeHidden();
   await expect(view).toHaveAttribute('data-indicators-lit', /terminal/);
   await expect(view).toHaveAttribute('data-board', `terminal:${puzzle.solution.at.filter(slot => slot >= 0).length} posées`);
+});
+
+test('Lab : « + Table Grafcet » sur la fiche d’une perceuse, son cycle à écrire, retiré du même bouton', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const room = { schemaVersion: ROOM_SCHEMA_VERSION, id: 'perceuse', title: 'Perceuse', spawn: [0, 0, 4], links: [], entities: [
+    { id: 'sol', label: 'Sol', position: [0, -0.05, 0], size: [12, 0.1, 12], color: '#888888', solid: true },
+    { id: 'tapis', label: 'Tapis', position: [0, 0.4, 0], size: [5, 0.2, 0.6], color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
+    { id: 'perceuse', label: 'Perceuse', position: [0, 0.9, 0], size: [0.9, 1.8, 1.1], color: '#4f8f6b', solid: true, model: 'part-drill', mechanism: { type: 'part-station', seconds: 2, mark: 'hole' } },
+  ] };
+  await openTestRoom(page, room, { edit: true });
+  await selectEntity(page, 'perceuse');
+  const add = page.locator('[data-add-table]');
+  await add.click();
+  await expect(add).toHaveAttribute('aria-pressed', 'true');
+  await selectEntity(page, 'grafcet-perceuse');
+  const sheet = page.locator('[data-table-settings]');
+  await expect(sheet.locator('[data-table-cycle]')).toHaveValue('part-drill');
+  await expect(sheet.locator('textarea').first()).toHaveValue('Écrire le cycle de la perceuse');
+  // What it starts is its reward, as for any puzzle.
+  await expect(page.locator('[data-puzzle-reward]')).toHaveValue('perceuse');
+  await sheet.locator('[data-mini-trial]').click();
+  const window = page.locator('.mini-game-window[data-mini-game-window="table-grafcet"]'), board = window.locator('canvas[data-mini-game="table-grafcet"]');
+  await solve(page, board, 'grafcet', 1, 1, false, 'part-drill');
+  await expect(board).toHaveAttribute('data-table-solved', 'true');
+  await window.locator('.mg-close').click();
+  // Another table has no machine; the Grafcet drawn at random neither.
+  await sheet.locator('[data-table-kind]').selectOption('gears');
+  await expect(sheet.locator('[data-table-cycle]')).toBeHidden();
+  await sheet.locator('[data-table-kind]').selectOption('grafcet');
+  await expect(sheet.locator('[data-table-cycle]')).toHaveValue('');
+  await selectEntity(page, 'perceuse');
+  await add.click();
+  await expect(add).toHaveAttribute('aria-pressed', 'false');
 });

@@ -14,6 +14,19 @@ Quinze familles de mots et un bouton « + Personnalité de base » qui copiait u
 - **Le ton suit l'état de l'IA** : calme, taquine, fâchée, proche du joueur, ou « déjà dit » quand il insiste. Elle ne redit pas deux fois de suite la même phrase.
 - **Mémoire courte** : trois insultes et elle boude, jusqu'à une excuse ou un mot gentil. « Pas nul » est gentil, « pas drôle » ne l'est pas.
 
+## Fautes de frappe (REPLIQUES-2)
+
+L'IA lit d'abord ce qui est écrit. Si rien n'est reconnu, ou seulement un bonjour, elle relit la phrase en réparant les mots mal tapés :
+
+- une lettre en trop, oubliée, changée ou inversée (deux dans un mot de huit lettres ou plus) : « bonojur », « balgue » ;
+- les lettres répétées (« merciiii »), l'apostrophe oubliée (« jmennuie »), l'écriture de téléphone (« slt », « pk », « koi »).
+
+Un mot juste proche d'un autre n'est pas touché (« poste » ne devient pas « porte »). Un code reste à écrire exactement. Les mots-clés du niveau et les réponses attendues d'un dialogue en profitent aussi. L'essai du Lab dit ce que l'IA a lu.
+
+Mesure sur 1 212 fautes fabriquées (une par mot, quatre sortes) : 1 158 comprises, 51 sans réponse précise, 3 prises pour un autre mot. Dans les 11 400 mots français les plus courants, les corrections restantes sont surtout des formes d'un même verbe (« trouver », « trouve »).
+
+La réparation (`src/content/talk/typos.ts`, famille `talk_typos`) n'est chargée que par un niveau où une IA a sa base allumée.
+
 ## Dans le Lab : onglet ZIA, une IA, « Quand le joueur écrit »
 
 1. Cocher **« Base de discussion »** : l'IA répond tout de suite. L'essai est à droite, avec le sujet reconnu sous chaque réponse.
@@ -37,7 +50,7 @@ Le niveau ne garde que ce que l'auteur a changé (`ziaKeywords.talk.<ia>`, `{ of
 
 ## Limites
 
-- Reconnaissance par mots, sans tolérance aux fautes de frappe ni compréhension de la phrase.
+- Reconnaissance par mots, sans compréhension de la phrase. Deux fautes dans un mot court, ou une première lettre fausse, ne sont pas rattrapées.
 - Les réglages gardés restent dans le navigateur ; ils ne suivent pas l'auteur sur un autre ordinateur.
 
 ## Fichiers

@@ -46,7 +46,7 @@ export const view: TableView<GrafcetPuzzle> = {
     // The machine: one diagram a cylinder, the travel asked (line) and the travel obtained (filled).
     const x0 = BOARD.x + 300, wide = 320, instants = Math.max(puzzle.want.length, Math.min(cycle.line.length, puzzle.want.length + 8)), step = wide / instants;
     const high = Math.min(84, 300 / puzzle.cylinders), first = BOARD.y + BOARD.h / 2 - puzzle.cylinders * high / 2;
-    text(g, 'Diagramme des vérins : voulu (trait) et obtenu (plein)', x0 + wide / 2, first - 6, INK, 'bold 12px sans-serif', wide);
+    text(g, `${puzzle.machine ? `Cycle ${puzzle.machine.of}` : 'Diagramme des vérins'} : voulu (trait) et obtenu (plein)`, x0 + wide / 2, first - (puzzle.machine ? 16 : 6), INK, 'bold 12px sans-serif', wide);
     for (let cylinder = 0; cylinder < puzzle.cylinders; cylinder++) {
       const base = first + (cylinder + 1) * high - 12, up = high - 34;
       g.fillStyle = '#1a2636'; g.fillRect(x0, base - up - 6, wide, up + 12);
@@ -54,6 +54,8 @@ export const view: TableView<GrafcetPuzzle> = {
       text(g, 'ABC'[cylinder]!, x0 - 22, base - up / 2, INK, 'bold 16px sans-serif');
       text(g, 'sorti', x0 - 4, base - up, '#9fb2c6', '10px sans-serif');
       text(g, 'rentré', x0 - 4, base, '#9fb2c6', '10px sans-serif');
+      const name = puzzle.machine?.names[cylinder];
+      if (name) { g.textAlign = 'left'; text(g, name, x0, base - up - 14, '#9fb2c6', '11px sans-serif'); }
       g.textAlign = 'center';
       const y = (out: number) => base - up * out / TRAVEL;
       cycle.line.slice(0, instants).forEach((out, instant) => {
@@ -68,10 +70,12 @@ export const view: TableView<GrafcetPuzzle> = {
   },
   tile: (g, puzzle, tile, x, y, size) => chip(g, puzzle.tiles[tile]!, x, y, size * 0.98, Math.min(size * 0.62, 30)),
   words(puzzle, tile) {
-    const kind = puzzle.tiles[tile]!;
-    if (isAction(kind)) return `Action ${kind.replace('-', '−')} : le vérin ${kind[0]} ${kind[1] === '+' ? 'sort' : 'rentre'} tant que l’étape est active.`;
+    const kind = puzzle.tiles[tile]!, name = puzzle.machine?.names['ABC'.indexOf(kind[0]!.toUpperCase())];
+    // A machine names what each cylinder moves.
+    const who = `le vérin ${kind[0]!.toUpperCase()}${name ? ` (${name})` : ''}`;
+    if (isAction(kind)) return `Action ${kind.replace('-', '−')} : ${who} ${kind[1] === '+' ? 'sort' : 'rentre'} tant que l’étape est active.`;
     return kind === 'dcy' ? 'Condition dcy : le bouton de départ du cycle.' : kind === 't' ? 'Condition t : vraie après trois instants dans l’étape.'
-      : `Condition ${kind} : le vérin ${kind[0]!.toUpperCase()} est ${kind[1] === '1' ? 'sorti' : 'rentré'}.`;
+      : `Condition ${kind} : ${who} est ${kind[1] === '1' ? 'sorti' : 'rentré'}.`;
   },
   color: (puzzle, tile) => isAction(puzzle.tiles[tile]!) ? ACTION : CONDITION,
 };

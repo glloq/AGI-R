@@ -346,7 +346,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     const narrow = typeof matchMedia === 'function' && matchMedia(NARROW).matches;
     const text = narrow ? NARROW_TEXT : settings.text;
     const lens = { shift: narrow ? 0 : text / 2, rise: narrow ? text / 2 : 0 };
-    const screen = screenFace({ ...entity, position });
+    const screen = screenFace({ ...world.standing(entity), position });
     if (view === 'manual') {
       const [cx, cy, cz] = position;
       const [px, , pz] = world.player;

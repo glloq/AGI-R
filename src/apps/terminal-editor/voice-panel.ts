@@ -1,7 +1,7 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
 import {
-  DEFAULT_VOICE_BASE, VOICE_BASE_LABELS, VOICE_LIMITS, VOICE_SAMPLE, voiceBases, voiceOf,
+  baseRate, DEFAULT_VOICE_BASE, VOICE_BASE_LABELS, VOICE_LIMITS, VOICE_SAMPLE, voiceBases, voiceOf,
   type AiVoice, type VoiceBase, type VoiceKnob,
 } from '../../content/voix/voices';
 import { transcribe, type SpokenWord } from '../../content/voix/transcribe';
@@ -43,7 +43,7 @@ type Profiles = typeof import('../../content/voix/phonemes-fr')['VOICE_PROFILES'
 /** The value a knob shows when the author left it to the base voice. */
 const baseValue = (key: VoiceKnob, base: VoiceBase, profiles: Profiles | undefined) => {
   const profile = profiles?.[base];
-  if (key === 'rate') return profile ? profile.rate / 100 : 3;
+  if (key === 'rate') return profile ? baseRate(profile.rate) : 3;
   if (key === 'pitch') return profile ? 1 + profile.pitch / 100 : 1;
   return 1;
 };

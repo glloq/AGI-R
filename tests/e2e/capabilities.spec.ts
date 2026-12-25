@@ -29,7 +29,7 @@ test('démo Hangar : lampe et saut attendent leur disquette, appareil photo dés
   await expect(page.locator('[data-robot-head]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Prendre la photo' })).toBeHidden();
   await page.keyboard.press('e');
-  await expect(status).toContainText('Appareil photo : désactivé dans cette salle');
+  await expect(status).toContainText('Appareil photo : désactivé dans ce niveau');
 });
 
 test('Studio : les réglages du robot (inspecteur) règlent une capacité, exportée et appliquée en jeu', async ({ page }) => {
@@ -54,7 +54,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await page.locator(hooks.open.reglagesNiveau).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
   await dialog.locator(hooks.levelTab.verification).click();
-  const issue = dialog.locator('.level-issues li', { hasText: 'Saut « par disquette » : aucune disquette de la salle ne l’accorde' });
+  const issue = dialog.locator('.level-issues li', { hasText: 'Saut « par disquette » : aucune disquette du niveau ne l’accorde' });
   await issue.getByRole('button', { name: 'Régler le robot (inspecteur)' }).click();
   await expect(dialog).toBeHidden();
   await expect(block).toBeVisible();
@@ -71,7 +71,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await expect(dialog).toBeHidden();
   await canvas.focus();
   await page.keyboard.press('f');
-  await expect(page.locator('[data-status]')).toContainText('Lampe : désactivé dans cette salle');
+  await expect(page.locator('[data-status]')).toContainText('Lampe : désactivé dans ce niveau');
 });
 
 test('un nouveau niveau part sans capacité ; un clic sur l’icône en active une (OPTIM-8)', async ({ page }) => {

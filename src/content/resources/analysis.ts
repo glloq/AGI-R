@@ -462,7 +462,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   const unknownDeps = deps.filter(item => item.bytes === null).length;
   const roomBytes = info?.gzipBytes ?? json;
   const exportContributors: Contributor[] = [
-    { id: 'export:room', label: info?.gzipBytes !== undefined ? 'Salle pour le jeu (gzip)' : 'Salle JSON (non compressée, majorant)', family: 'export', value: roomBytes / 1e6, ...(info?.gzipBytes === undefined ? { estimated: true } : {}) },
+    { id: 'export:room', label: info?.gzipBytes !== undefined ? 'Niveau pour le jeu (gzip)' : 'Niveau JSON (non compressée, majorant)', family: 'export', value: roomBytes / 1e6, ...(info?.gzipBytes === undefined ? { estimated: true } : {}) },
     ...deps.flatMap(item => item.bytes === null ? [] : [{ id: `${item.kind}:${item.id}`, label: item.label, family: (item.kind === 'model' ? 'model' : 'texture') as ElementFamily, value: item.bytes / 1e6 }]),
   ];
   levelMetrics.push(
@@ -496,7 +496,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
       // Rooms behind shut doors are not drawn (docs/162).
       return report(sight.view(index).map(item => room.floorPlan!.rooms[item]!.id));
     })
-    : [scope('room', 'Salle', 'room', [], room.entities.map(entity => entity.id))];
+    : [scope('room', 'Niveau', 'room', [], room.entities.map(entity => entity.id))];
   // Level: the worst scenario for each active metric, its own figure for the others.
   const worstRoom = roomReports.reduce<ScopeReport | undefined>((worst, item) => (!worst || (item.summary.percent ?? -1) > (worst.summary.percent ?? -1) ? item : worst), undefined);
   const levelActive = METRICS.filter(item => item.reach === 'scenario').map(item => {
