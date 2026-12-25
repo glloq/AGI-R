@@ -67,7 +67,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
   if (source.can('projector') && source.photo) notes.push('P : projeter');
-  if (source.zia) notes.push('C : téléphone de ZIA');
+  if (source.zia) notes.push('C : téléphone');
   if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
   if (source.can('laser')) notes.push('X maintenu : viser, lâché : tirer (ou clic)');
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');
