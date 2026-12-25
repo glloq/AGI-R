@@ -13,7 +13,9 @@ import type { World } from '../../runtime/world';
  *   folded away after the time to read it; a click opens the phone;
  * - the network icon in the player's corner, between the battery and the gear: her network where
  *   R-01 stands (no notification on entering it); a click opens the phone;
- * - the phone (T): the conversation, her answers to pick, her pictures; the only place to answer her;
+ * - the phone (C): one conversation per AI (her messages, the answers to pick, her pictures), the only
+ *   place to answer; with several AIs, a menu says who writes, what is unread and who waits for an
+ *   answer (lot TEL-1, docs/187). An AI is listed once she wrote, or when the level lets the player write to her;
  * - without network, a bubble in the 3D view by the speaker she speaks through: no shadow, no
  *   button, it only floats a few seconds.
  * Loaded on demand, only in a level that uses her; its DOM changes only when what it shows does.
@@ -28,7 +30,6 @@ export interface ZiaUiOptions {
   /** Client coordinates of a point of the world in view, or undefined. */
   project(point: readonly [number, number, number]): readonly [number, number] | undefined;
   answer(seq: number, choice: number): void;
-  /** ZA-3: the player writes to her (only offered when the level has keywords). */
   /** ZA-3; lot ALL-IA: `to` is the AI of the cast the player writes to. */
   type?(text: string, to: AiCastId): void;
   /** A beep of ZIA; `from`: the speaker it comes out of (its reach and the walls on the way count, SO-U7). */
@@ -101,7 +102,8 @@ function paintCast(target: HTMLCanvasElement, who: Exclude<AiCastId, 'zia'>, id:
     .then(([cast, motion, faces]) => [cast, motion, faces.drawMark] as const);
   void castPainters.then(([cast, motion, marks]) => {
     const g = target.getContext('2d');
-    if (!g) return;
+    // Another face took this place while the painter was loading.
+    if (!g || target.dataset.face !== `${who}|${id}`) return;
     const s = target.width;
     const member = aiCast[who];
     g.fillStyle = member.background;
@@ -112,6 +114,17 @@ function paintCast(target: HTMLCanvasElement, who: Exclude<AiCastId, 'zia'>, id:
     done();
   });
 }
+
+/** Paints the face of an AI of the cast, unless it is there already. */
+function paintAvatar(target: HTMLCanvasElement, who: AiCastId, id: FaceId, done: () => void) {
+  const key = `${who}|${id}`;
+  if (target.dataset.face === key) return;
+  target.dataset.face = key;
+  if (who === 'zia') paint(target, id);
+  else paintCast(target, who, id, done);
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 /** The network icon: four bars, lit as her network is. */
 function bars(level: ZiaNetwork | -1) {
@@ -136,7 +149,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const notifyName = el('strong', 'zia-notify-name', 'ZIA');
   const notifyText = el('p', 'zia-notify-text');
   notifyBody.append(notifyName, notifyText);
-  const notifyReply = button('zia-notify-reply', 'Répondre à ZIA (téléphone)', 'Répondre');
+  const notifyReply = button('zia-notify-reply', 'Répondre (téléphone)', 'Répondre');
   const notifyClose = button('zia-notify-close', 'Fermer la notification', '✕');
   // Her network, left of the ✕ (greg, answer 482): red when it is cut.
   const notifyNet = el('span', 'zia-notify-net');
@@ -147,18 +160,25 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   // ---- The phone ----------------------------------------------------------------------------
   const phone = el('section', 'zia-phone');
   phone.dataset.ziaPhone = '';
-  phone.setAttribute('aria-label', 'Téléphone : conversation avec ZIA');
+  phone.setAttribute('aria-label', 'Téléphone');
   phone.hidden = true;
   const phoneHead = el('header', 'zia-phone-head');
+  // Lot TEL-1: back to the menu of the conversations, with what is unread in the others.
+  const phoneBack = button('zia-phone-back', 'Toutes les conversations', '‹');
+  phoneBack.dataset.ziaBack = '';
   const phoneFace = faceCanvas(40);
   const phoneAvatar = el('span', 'zia-avatar zia-avatar-big');
   phoneAvatar.append(phoneFace);
   const phoneTitles = el('div', 'zia-phone-titles');
   const phoneMood = el('span', 'zia-phone-mood');
-  phoneTitles.append(el('strong', 'zia-phone-name', 'ZIA'), phoneMood);
+  const phoneName = el('strong', 'zia-phone-name');
+  phoneTitles.append(phoneName, phoneMood);
   const phoneBars = el('span', 'zia-phone-bars');
   const phoneClose = button('zia-phone-close', 'Ranger le téléphone (C)', '✕');
-  phoneHead.append(phoneAvatar, phoneTitles, phoneBars, phoneClose);
+  phoneHead.append(phoneBack, phoneAvatar, phoneTitles, phoneBars, phoneClose);
+  const menu = el('ul', 'zia-phone-contacts');
+  menu.dataset.ziaContacts = '';
+  menu.setAttribute('aria-label', 'Conversations');
   const list = el('ol', 'zia-phone-list');
   list.setAttribute('role', 'log');
   const phoneFoot = el('p', 'zia-phone-foot');
@@ -168,8 +188,6 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const typingInput = el('input', 'zia-phone-input');
   typingInput.type = 'text';
   typingInput.maxLength = 120;
-  typingInput.placeholder = 'Écrire à ZIA…';
-  typingInput.setAttribute('aria-label', 'Écrire à ZIA');
   const typingSend = el('button', 'zia-phone-send', 'Envoyer');
   typingSend.type = 'submit';
   typing.append(typingInput, typingSend);
@@ -179,32 +197,32 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   typing.onsubmit = event => {
     event.preventDefault();
     const text = typingInput.value.trim();
-    if (!text) return;
+    if (!text || shown === 'menu') return;
     typingInput.value = '';
-    options.type?.(text, recipient());
+    options.type?.(text, shown);
   };
   typing.hidden = true;
-  // Lot ALL-IA (greg 2026-12-20): every AI of the cast who has words to answer can be written to.
-  const toRow = el('div', 'zia-phone-to');
-  toRow.dataset.ziaToRow = '';
-  toRow.hidden = true;
-  /** The AI the player picked to write to (absent: the last one who wrote). */
-  let chosenTo: AiCastId | undefined;
-  phone.append(phoneHead, list, toRow, typing, phoneFoot);
+  phone.append(phoneHead, menu, list, typing, phoneFoot);
   // ---- Bubbles by the speakers ---------------------------------------------------------------
   const bubbles = el('div', 'zia-bubbles');
   host.append(notify, phone, bubbles);
 
-  let seen = options.said;
-  let unread = 0;
+  /** Lot TEL-1: what the phone shows, the menu of the conversations or the one with an AI. */
+  let shown: AiCastId | 'menu' = 'zia';
+  /** The words begun to each AI, kept while another conversation shows. */
+  const drafts = new Map<AiCastId, string>();
+  /** The messages announced, and those read (by `seq`): what the level had said before is both. */
+  const old = zia.state.posts.filter(post => post.seq <= options.said).map(post => post.seq);
+  const announced = new Set(old);
+  const read = new Set(old);
+  let seen = '';
   let network: ZiaNetwork | -1 = -1;
   let notifying: { post: ZiaPost; until: number } | undefined;
   /** The player closed the notice of messages waiting for the network (until the network comes back). */
   let dismissedWaiting = false;
   let notifyShown = '-';
   let phoneShown = '-';
-  let painted = '';
-  let notifyPainted = '';
+  let badge = -1;
   const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number }[] = [];
   /** Lot ZIA-NOEUDS-5: how far the bubble stands out of its speaker, toward the player (m). */
   const BUBBLE_OUT = 0.35;
@@ -212,15 +230,49 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const pictures = new Map<number, HTMLCanvasElement>();
   let paintArtwork: typeof import('../../rendering/surfaces/artworks').paintArtwork | undefined;
 
-  const mood = () => zia.state.mood;
-  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`). */
+  /** The faces of the menu, one canvas per AI, kept from one drawing to the next. */
+  const faces = new Map<AiCastId, HTMLCanvasElement>();
+  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`): kept in her conversation. */
   const spokenAloud = (post: ZiaPost) => world.room.settings?.voices?.[post.who ?? 'zia']?.speaker === true;
   /** Lot IA-3: the AI whose message the notification shows. */
   let speaking: AiCastId = 'zia';
+  const faceOf = (who: AiCastId): FaceId => (network === 0 && who === 'zia' ? 'offline' : ZIA_MOODS[zia.moodOf(who)].face);
+  /** The conversation with an AI: her messages that came through the network, and what she said by the speakers. */
+  const thread = (who: AiCastId) => zia.state.posts.filter(post => (post.via === 'network' || spokenAloud(post)) && (post.who ?? 'zia') === who);
+  /** What came through the network and was not read: what a speaker said was heard. */
+  const unreadOf = (who: AiCastId) => thread(who).filter(post => post.via === 'network' && !read.has(post.seq)).length;
+  const unread = () => zia.state.posts.filter(post => post.via === 'network' && !read.has(post.seq)).length;
+  /** The AIs the phone lists: those who wrote, and those the level lets the player write to. The others stay hidden. */
+  const contacts = () => {
+    const can = writable();
+    const last = (who: AiCastId) => thread(who).at(-1)?.seq ?? 0;
+    return aiCastIds.filter(who => can.includes(who) || last(who) > 0).sort((a, b) => last(b) - last(a));
+  };
+  /** Whether her last message waits for an answer: a choice to pick, or words to write. */
+  const waitsFor = (who: AiCastId) => {
+    const last = thread(who).filter(post => post.via === 'network').at(-1);
+    return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined);
+  };
+  const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
 
-  /** Shows or puts away the phone; it does not open without her network (greg, answer 481). */
-  function setPhone(open: boolean) {
+  /** Shows a conversation, or the menu of all of them. */
+  function show(next: AiCastId | 'menu') {
+    if (shown !== 'menu') drafts.set(shown, typingInput.value);
+    shown = next;
+    typingInput.value = next === 'menu' ? '' : drafts.get(next) ?? '';
+    if (notifying && (next === 'menu' || next === (notifying.post.who ?? 'zia'))) notifying = undefined;
+    phoneShown = '-';
+    renderPhone();
+    renderNotify();
+    options.wake();
+  }
+
+  /**
+   * Shows or puts away the phone; it does not open without her network (greg, answer 481). It opens on
+   * the conversation of `who`, else on the menu (with a single AI, on hers).
+   */
+  function setPhone(open: boolean, who?: AiCastId) {
     if (open && zia.network(world.player) === 0) {
       wifi.dataset.refused = '';
       setTimeout(() => { delete wifi.dataset.refused; }, 600);
@@ -228,20 +280,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     }
     phone.hidden = !open;
     wifi.setAttribute('aria-expanded', String(open));
-    if (open) {
-      unread = 0;
-      notifying = undefined;
-    }
-    phoneShown = '-';
     notifyShown = '-';
-    renderNotify();
-    if (open) renderPhone();
-    options.wake();
+    const all = contacts();
+    show(open ? who ?? (all.length > 1 ? 'menu' : all[0] ?? 'zia') : shown);
   }
   wifi.onclick = () => setPhone(phone.hidden === true);
-  notify.onclick = event => { if (event.target !== notifyClose) setPhone(true); };
+  notify.onclick = event => { if (event.target !== notifyClose) setPhone(true, notifying && (notifying.post.who ?? 'zia')); };
   notifyClose.onclick = () => { if (!notifying) dismissedWaiting = true; notifying = undefined; renderNotify(); };
   phoneClose.onclick = () => setPhone(false);
+  phoneBack.onclick = () => show('menu');
 
   function picture(post: ZiaPost) {
     if (!post.image) return undefined;
@@ -257,42 +304,83 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     return canvas;
   }
 
-  /** Lot ALL-IA: the AIs who answer the player's words: those the level gave words to, and the one whose dialogue waits for an answer. */
+  /** Lot ALL-IA: the AIs who answer the player's words: those the level gave words to, and those whose dialogue waits for an answer. */
   function writable() {
     const asking = world.dialogues.awaits();
-    return aiCastIds.filter(who => who === asking || entriesOf(world.room.ziaKeywords, who).length > 0);
+    return aiCastIds.filter(who => asking.includes(who) || entriesOf(world.room.ziaKeywords, who).length > 0);
   }
 
-  /** Who the player writes to: their pick, else the last AI who wrote (when she answers), else the first who does. */
-  function recipient(): AiCastId {
-    const can = writable();
-    if (chosenTo && can.includes(chosenTo)) return chosenTo;
-    const lastWho = zia.state.posts.filter(post => post.via === 'network').at(-1)?.who ?? 'zia';
-    return can.includes(lastWho) ? lastWho : can[0] ?? 'zia';
+  /** Lot TEL-1: the menu, one row per AI: her face, her name, her last message, what is unread, whether she waits. */
+  function renderMenu(all: readonly AiCastId[]) {
+    phoneName.textContent = 'Messages';
+    const count = unread();
+    phoneMood.textContent = count ? `${plural(count, 'message')} à lire` : 'Tout est lu';
+    menu.replaceChildren(...all.map(who => {
+      const last = thread(who).at(-1);
+      const fresh = unreadOf(who);
+      const waits = waitsFor(who);
+      const { name, role, ink } = aiCast[who];
+      const row = button('zia-phone-contact', [`Conversation avec ${name}`, ...(fresh ? [`${plural(fresh, 'message')} à lire`] : []), ...(waits ? ['attend ta réponse'] : [])].join(', '));
+      row.dataset.ziaContact = who;
+      row.dataset.unread = String(fresh);
+      row.style.setProperty('--zia-ink', ink);
+      const face = faces.get(who) ?? faceCanvas(40);
+      faces.set(who, face);
+      paintAvatar(face, who, faceOf(who), options.wake);
+      const avatar = el('span', 'zia-avatar');
+      avatar.append(face);
+      const body = el('span', 'zia-contact-body');
+      const mine = last?.replied?.split('\n').at(-1) ?? (last?.answered === undefined ? undefined : last.choices?.[last.answered]?.label);
+      body.append(el('strong', 'zia-contact-name', name), el('span', 'zia-contact-last', mine ? `Toi : ${mine}` : last ? ziaText(last) || 'Image' : role));
+      if (waits) body.append(el('span', 'zia-contact-waits', 'Attend ta réponse'));
+      row.append(avatar, body);
+      if (fresh) row.append(el('span', 'zia-badge', String(fresh)));
+      row.onclick = () => show(who);
+      const item = el('li', '');
+      item.append(row);
+      return item;
+    }));
+    phoneFoot.textContent = '';
   }
 
   function renderPhone() {
-    // COMPLEXE-5 (docs/178): what an AI set to speak by the speakers said stays readable here.
-    const posts = zia.state.posts.filter(post => post.via === 'network' || spokenAloud(post));
+    const all = contacts();
+    const posts = shown === 'menu' ? [] : thread(shown);
+    if (phone.hidden !== true) for (const post of posts) read.add(post.seq);
     const last = posts.at(-1);
-    const to = recipient();
-    const key = `${to}|${writable().join(',')}|${zia.moodOf(to)}|${zia.affectionOf(to)}|${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
+    const others = all.filter(who => who !== shown).reduce((sum, who) => sum + unreadOf(who), 0);
+    const key = [shown, network, paintArtwork ? 1 : 0, others, writable().join(), last ? typed(last, ziaText(last)).length : 0,
+      ...all.map(who => { const own = thread(who); return [who, zia.moodOf(who), zia.affectionOf(who), waitsFor(who), own.length, own.at(-1)?.seq, unreadOf(who), ...own.map(post => `${post.answered ?? ''}${post.replied ?? ''}`)].join(); })].join('|');
     if (key === phoneShown) return false;
     phoneShown = key;
-    phoneMood.textContent = `${to === 'zia' ? '' : `${aiCast[to].name} : `}${ZIA_MOODS[zia.moodOf(to)].label} · ♥ ${zia.affectionOf(to)} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
+    phone.dataset.shows = shown;
     phoneBars.innerHTML = bars(network);
+    const inMenu = shown === 'menu';
+    menu.hidden = !inMenu;
+    list.hidden = inMenu;
+    phoneAvatar.hidden = inMenu;
+    phoneBack.hidden = inMenu || all.length < 2;
+    phoneBack.dataset.unread = others ? String(others) : '';
+    phoneBack.setAttribute('aria-label', others ? `Toutes les conversations, ${plural(others, 'message')} ailleurs` : 'Toutes les conversations');
+    if (shown === 'menu') {
+      phone.style.removeProperty('--zia-ink');
+      typing.hidden = true;
+      list.replaceChildren();
+      renderMenu(all);
+      return true;
+    }
+    menu.replaceChildren();
+    const to = shown;
+    phone.style.setProperty('--zia-ink', aiCast[to].ink);
+    phoneName.textContent = aiCast[to].name;
+    paintAvatar(phoneFace, to, faceOf(to), options.wake);
+    phoneMood.textContent = `${ZIA_MOODS[zia.moodOf(to)].label} · ♥ ${zia.affectionOf(to)}`;
     const canAnswer = network >= ZIA_ANSWER_NETWORK;
     list.replaceChildren(...posts.flatMap(post => {
       const items: HTMLElement[] = [];
       const item = el('li', 'zia-phone-message');
       item.dataset.seq = String(post.seq);
-      // Lot IA-3: a message of another AI says who wrote it.
-      if (post.who) {
-        const who = el('strong', 'zia-phone-who', aiCast[post.who].name);
-        who.style.color = aiCast[post.who].ink;
-        item.append(who);
-        item.dataset.who = post.who;
-      }
+      if (post.who) item.dataset.who = post.who;
       item.append(words('zia-phone-text', post, post === last ? typed(post, ziaText(post)) : ziaText(post)));
       if (post.image) {
         const canvas = network >= ZIA_ANSWER_NETWORK ? picture(post) : undefined;
@@ -312,24 +400,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         });
         items.push(row);
       }
+      if (post.replied) items.push(...post.replied.split('\n').map(text => el('li', 'zia-phone-mine', text)));
       return items;
     }));
-    const can = writable();
-    typing.hidden = !(options.type && canAnswer && can.length > 0);
+    typing.hidden = !(options.type && canAnswer && writable().includes(to));
     typingInput.placeholder = `Écrire à ${aiCast[to].name}…`;
     typingInput.setAttribute('aria-label', `Écrire à ${aiCast[to].name}`);
     typing.dataset.ziaType = to;
-    toRow.hidden = typing.hidden || can.length < 2;
-    toRow.replaceChildren(...(toRow.hidden ? [] : can.map(who => {
-      const pick = button('zia-phone-to-pick', `Écrire à ${aiCast[who].name}`, aiCast[who].name);
-      pick.dataset.ziaTo = who;
-      pick.style.setProperty('--zia-ink', aiCast[who].ink);
-      pick.setAttribute('aria-pressed', String(who === to));
-      pick.onclick = () => { chosenTo = who; phoneShown = '-'; renderPhone(); typingInput.focus(); };
-      return pick;
-    })));
-    phoneFoot.textContent = network === 0 ? 'Aucun réseau : ZIA ne peut parler que par un haut-parleur.'
-      : network === 1 ? 'Réseau faible : ZIA écrit, mais on ne peut pas lui répondre.'
+    phoneFoot.textContent = network === 0 ? `Aucun réseau : ${aiCast[to].name} ne peut parler que par un haut-parleur.`
+      : network === 1 ? `Réseau faible : ${aiCast[to].name} écrit, mais on ne peut pas lui répondre.`
         : posts.length ? '' : 'Aucun message pour l’instant.';
     list.scrollTop = list.scrollHeight;
     return true;
@@ -339,14 +418,17 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     const post = notifying?.post;
     const text = post ? typed(post, ziaText(post)) : '';
     // Without network, messages waiting for it: the compact notification, its network icon red (answer 482).
-    const waiting = !post && network === 0 && !dismissedWaiting ? zia.state.pending.length : 0;
-    const key = post ? `${post.seq}|${text.length}|${unread}|${network}` : waiting ? `waiting|${waiting}` : '';
+    const pending = !post && network === 0 && !dismissedWaiting ? zia.state.pending : [];
+    const waiting = pending.length;
+    const count = post ? unreadOf(post.who ?? 'zia') : 0;
+    const key = post ? `${post.seq}|${text.length}|${count}|${network}` : waiting ? `waiting|${waiting}|${pending.at(-1)!.seq}` : '';
     if (key === notifyShown) return false;
     notifyShown = key;
     notify.hidden = !post && !waiting;
     // Lot IA-3: the notification takes the colours of the AI that writes.
-    const member = aiCast[post?.who ?? 'zia'];
-    if (post?.who) notify.style.setProperty('--zia-ink', member.ink);
+    const from = post ?? pending.at(-1);
+    const member = aiCast[from?.who ?? 'zia'];
+    if (from?.who) notify.style.setProperty('--zia-ink', member.ink);
     else notify.style.removeProperty('--zia-ink');
     notify.dataset.who = member.id;
     notify.dataset.compact = String(!post);
@@ -357,13 +439,12 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       notifyText.textContent = text;
       if (post.symbol) notifyText.dataset.symbol = post.symbol;
       else delete notifyText.dataset.symbol;
-      const name = aiCast[post.who ?? 'zia'].name;
-      notifyName.textContent = unread > 1 ? `${name} · ${unread} messages` : name;
-      speaking = post.who ?? 'zia';
+      notifyName.textContent = count > 1 ? `${member.name} · ${count} messages` : member.name;
+      speaking = member.id;
       notifyReply.hidden = !post.choices || post.answered !== undefined;
     } else if (waiting) {
-      notifyName.textContent = 'ZIA';
-      speaking = 'zia';
+      notifyName.textContent = [...new Set(pending.map(item => aiCast[item.who ?? 'zia'].name))].join(', ');
+      speaking = member.id;
       delete notifyText.dataset.symbol;
       notifyText.textContent = waiting > 1 ? `${waiting} messages en attente du réseau` : 'Un message en attente du réseau';
       notifyReply.hidden = true;
@@ -384,7 +465,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     const face = faceCanvas(40);
     avatar.append(face);
     const look = ZIA_MOODS[post.mood ?? zia.moodOf(who)].face;
-    if (who === 'zia') paint(face, look); else paintCast(face, who, look, () => options.wake());
+    paintAvatar(face, who, look, options.wake);
     node.append(avatar, el('div', 'zia-bubble-body'));
     node.lastElementChild!.append(el('strong', 'zia-bubble-name', aiCast[who].name), words('zia-bubble-text', post, text));
     if (post.who) {
@@ -458,48 +539,48 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         }
         wifi.innerHTML = bars(now);
         wifi.dataset.level = String(now);
-        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]} — ouvrir le téléphone (C)`;
-        wifi.setAttribute('aria-label', wifi.title);
+        badge = -1;
         phoneShown = '-';
         changed = true;
       }
-      if (zia.state.seq !== seen) {
+      // A message that waited for the network is announced when it comes, though its number is older.
+      const said = `${zia.state.seq}|${zia.state.pending.length}`;
+      if (said !== seen) {
         for (const post of zia.state.posts) {
-          if (post.seq <= seen) continue;
+          if (announced.has(post.seq)) continue;
+          announced.add(post.seq);
           if (post.via === 'speaker') addBubble(post);
           else {
             options.sound('zia-message');
             options.speak?.(post);
-            if (phone.hidden) {
-              unread++;
+            // The menu shows her on her row; her own conversation shows the message itself.
+            if (phone.hidden || (shown !== 'menu' && !viewed(post.who ?? 'zia'))) {
               notifying = { post, until: world.seconds + readSeconds(ziaText(post), !!post.choices) };
             }
           }
         }
-        seen = zia.state.seq;
+        seen = said;
         changed = true;
       }
       if (notifying && (world.seconds > notifying.until || network === 0)) notifying = undefined;
-      const face: FaceId = network === 0 ? 'offline' : ZIA_MOODS[mood()].face;
-      if (face !== painted) {
-        painted = face;
-        paint(phoneFace, face);
-      }
-      // Lot IA-3: the notification shows the face of the AI that writes, in her own mood.
-      const who = speaking;
-      const notifyKey = `${who}|${who === 'zia' ? face : ZIA_MOODS[zia.moodOf(who)].face}`;
-      if (notifyKey !== notifyPainted) {
-        notifyPainted = notifyKey;
-        if (who === 'zia') paint(notifyFace, face);
-        else paintCast(notifyFace, who, ZIA_MOODS[zia.moodOf(who)].face, () => options.wake());
-      }
       if (renderNotify()) changed = true;
+      // Lot IA-3: the notification shows the face of the AI that writes, in her own mood.
+      if (!notify.hidden) paintAvatar(notifyFace, speaking, faceOf(speaking), options.wake);
       if (!phone.hidden && renderPhone()) changed = true;
+      const count = unread();
+      if (count !== badge) {
+        // Lot TEL-1: the messages not read yet stay counted on the network icon once the notification is gone.
+        badge = count;
+        wifi.dataset.unread = count ? String(count) : '';
+        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]}${count ? ` — ${plural(count, 'message')} à lire` : ''} — ouvrir le téléphone (C)`;
+        wifi.setAttribute('aria-label', wifi.title);
+        changed = true;
+      }
       placeBubbles();
-      options.expose(`${network}|${notify.hidden ? '' : 'notify'}|${phone.hidden ? '' : 'phone'}|${unread}|${floating.length}`);
+      options.expose(`${network}|${notify.hidden ? '' : 'notify'}|${phone.hidden ? '' : 'phone'}|${count}|${floating.length}`);
       return changed;
     },
-    /** T: shows or puts away the phone. */
+    /** C: shows or puts away the phone. */
     togglePhone() { setPhone(phone.hidden === true); },
     get phoneOpen() { return phone.hidden !== true; },
     dispose() {
