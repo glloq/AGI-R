@@ -1,6 +1,8 @@
 import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
-import { levelLightSettings, roomLightSettings, type LightInspectorHost } from './light-inspector';
+import { storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { placeRoom, resizeRoom } from '../content/rooms-in-view';
+import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
 import { logicTableSheet } from './logic-table-sheet';
 import { tableSheet } from './table-sheet';
@@ -115,6 +117,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let editingMiniGame = false;
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
   let surfaceTab: 'face' | 'room' = 'face';
+  /** « Lumière » of « Toute la pièce », open once the author opened it. */
+  let roomLightOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -1123,7 +1127,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         if (next && editor.commitPlan(rebuiltByPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
         else void render(true);
       } catch (error) {
-        editor.report(error instanceof Error ? error.message : String(error));
+        editor.refuse(error instanceof Error ? error.message : String(error));
         // Refused: the fields show the plan as it stays (a box ticked for nothing misled greg, 2026-12-10).
         void render(true);
       }
@@ -1225,6 +1229,27 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
       box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      // Its size and place in figures (FINITION-4), the same operations as the « Pièces » tool's.
+      const figure = (key: 'width' | 'depth' | 'x' | 'z', name: string, title: string, done: string) => {
+        const input = el('input', { type: 'number', step: '0.05', value: String(target[key]), title, ariaLabel: name, ...(key === 'width' || key === 'depth' ? { min: '1', max: '60' } : {}) });
+        input.dataset.planRoomFigure = key;
+        input.onchange = () => {
+          const value = Math.round(input.valueAsNumber * 1000) / 1000;
+          if (!Number.isFinite(value)) return void render(true);
+          commitPlan(current => {
+            const storey = target.storey ?? 0;
+            const made = (key === 'width' || key === 'depth' ? resizeRoom : placeRoom)(storeyPlan(current, storey), roomId, { [key]: value });
+            if ('reason' in made) throw new Error(made.reason);
+            return withStorey(current, storey, made.plan);
+          }, done);
+        };
+        return input;
+      };
+      const pair = (...inputs: HTMLElement[]) => el('span', { className: 'plan-room-pair' }, ...inputs);
+      box.append(
+        field('Taille (m)', pair(figure('width', 'Largeur (m)', 'Largeur, d’ouest en est : le mur est avance ou recule', 'Largeur changée'), figure('depth', 'Profondeur (m)', 'Profondeur, du nord au sud : le mur sud avance ou recule', 'Profondeur changée'))),
+        field('Position (m)', pair(figure('x', 'Position x (m)', 'Coin nord-ouest, x : la pièce se déplace avec ses portes, piliers et lampes', 'Pièce déplacée'), figure('z', 'Position z (m)', 'Coin nord-ouest, z', 'Pièce déplacée'))),
+      );
       // The finish of the chosen side in pictures, among its presets (MS-1, MS-2, docs/78): the
       // floor or the ceiling of the room, or the walls of each room the wall stands between.
       if (side) {
@@ -1234,6 +1259,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
+      // Its light, the same picker as the « Pièces » tool's; one line until opened.
+      const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
+      light.dataset.planRoomLight = roomId;
+      light.ontoggle = () => { if (light.isConnected) roomLightOpen = light.open; };
+      light.append(roomAmbiencePicker(target, room.lighting.ambientColor ?? '#e8f8ff', (patch, done) => {
+        roomLightOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? patched(item, patch) : item) }), done.replace(/\.$/, ''));
+      }));
+      const lamps = el('button', { type: 'button', className: 'link-button', title: 'Couleur, force, lampes du plafond et lampes posées de cette pièce' }, 'Lampes de la pièce ›');
+      lamps.dataset.planRoomLamps = roomId;
+      lamps.onclick = () => showLight(roomId);
+      light.append(lamps);
+      box.append(light);
     }
     if (element.kind === 'pillar') {
       const post = plan.pillars.find(item => item.id === element.id)!;

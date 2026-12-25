@@ -99,7 +99,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   ambience: {
     name: 'Ambiances sonores',
     short: 'Un son continu de la pièce, entendu dans sa portée.',
-    help: 'Un son continu de la salle (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
+    help: 'Un son continu du niveau (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
     types: [],
     models: [
       { value: 'ambience:ventilation', label: 'Ventilation' },

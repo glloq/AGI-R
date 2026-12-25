@@ -47,9 +47,9 @@ export function packGame(campaign: CampaignManifest, levels: readonly { room: Ro
   const files = new Map<string, Uint8Array>();
   const entries: GamePackage['levels'] = [];
   for (const { room, file } of levels) {
-    if (!LEVEL_ID.test(room.id)) throw new Error(`Identifiant de salle « ${room.id} » : minuscules, chiffres et tirets.`);
+    if (!LEVEL_ID.test(room.id)) throw new Error(`Identifiant de niveau « ${room.id} » : minuscules, chiffres et tirets.`);
     const name = `levels/${room.id}${file?.name.endsWith('.agir') ? '.agir' : '.json'}`;
-    if (files.has(name)) throw new Error(`Deux salles « ${room.id} » dans le paquet.`);
+    if (files.has(name)) throw new Error(`Deux niveaux « ${room.id} » dans le paquet.`);
     const bytes = file?.bytes ?? encoder.encode(JSON.stringify(room));
     files.set(name, bytes);
     entries.push({ id: room.id, file: name, bytes: bytes.byteLength });
@@ -77,7 +77,7 @@ export function readGamePackage(input: unknown): GamePackage {
   if (ids.size !== manifest.levels.length) throw new Error('Paquet de jeu : deux niveaux portent le même identifiant.');
   const named = [manifest.campaign.entry, ...manifest.campaign.routes.flatMap(route => [route.from, route.to])];
   const unknown = named.find(id => !ids.has(id));
-  if (unknown) throw new Error(`Paquet de jeu : la campagne nomme la salle « ${unknown} », absente du paquet.`);
+  if (unknown) throw new Error(`Paquet de jeu : la campagne nomme le niveau « ${unknown} », absente du paquet.`);
   return manifest;
 }
 
@@ -88,6 +88,6 @@ export function readGamePackage(input: unknown): GamePackage {
 export function readPackagedLevel(entry: GamePackage['levels'][number], bytes: Uint8Array) {
   if (bytes.byteLength !== entry.bytes) throw new Error(`Niveau « ${entry.id} » : ${bytes.byteLength} octets, ${entry.bytes} annoncés.`);
   const level = openLevel(bytes, readCurrentRoom);
-  if (level.room.id !== entry.id) throw new Error(`Niveau « ${entry.id} » : le fichier contient la salle « ${level.room.id} ».`);
+  if (level.room.id !== entry.id) throw new Error(`Niveau « ${entry.id} » : le fichier contient le niveau « ${level.room.id} ».`);
   return level;
 }

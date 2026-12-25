@@ -76,7 +76,7 @@ const pairs = <T extends string>(values: readonly T[], words?: Readonly<Partial<
 export const speakerWords = { terminal: 'terminal', system: 'système', error: 'erreur' } as const;
 export const repeatWords = { always: 'toujours', once: 'une seule fois', cycle: 'variantes à tour de rôle', evolve: 'variantes puis la dernière', random: 'variante tirée (déterministe)' } as const;
 export const matchWords = { normalized: 'texte (majuscules, accents, espaces ignorés)', exact: 'texte exact', keywords: 'mots-clés (tous présents)', pattern: 'expression régulière courte' } as const;
-export const counterWords = { visits: 'visites du terminal', attempts: 'erreurs', uses: 'utilisations de cette commande', commands: 'commandes tapées', time: 'secondes dans la salle', session: 'secondes dans la session' } as const;
+export const counterWords = { visits: 'visites du terminal', attempts: 'erreurs', uses: 'utilisations de cette commande', commands: 'commandes tapées', time: 'secondes dans le niveau', session: 'secondes dans la session' } as const;
 export const strategyWords = {
   visual: 'visage seulement', sound: 'bip seulement', silent: 'effets seulement', store: 'gardée pour la prochaine connexion',
   notify: 'gardée + avis discret', append: 'dite maintenant si ouvert, sinon gardée', interrupt: 'interrompt puis reprend',
@@ -120,13 +120,13 @@ export const effectKinds: readonly PartKind[] = [
   effect('face', 'Changer d’expression', 'Parler', [choose('face', 'Visage', faceChoices)]),
   effect('sound', 'Jouer un son', 'Parler', [choose('cue', 'Son', cueChoices)]),
   effect('image', 'Afficher une image', 'Parler', [choose('image', 'Image', artworkChoices, { nullable: '— retirer l’image —' })]),
-  effect('send', 'Envoyer un message (demande)', 'Salle', [message()]),
-  effect('set-memory', 'Régler une mémoire', 'Salle', [ref('memory', 'Mémoire', 'memory'), { key: 'value', label: 'Valeur', type: 'value', of: 'memory', from: 'memory', steps: 'name' }]),
-  effect('add-memory', 'Ajouter à un compteur', 'Salle', [ref('memory', 'Compteur', 'memory-counter'), number('value', 'Ajouter', -9999, 9999, 1, { integer: true })]),
-  effect('toggle-memory', 'Basculer un drapeau', 'Salle', [ref('memory', 'Drapeau', 'memory-flag')]),
-  effect('play', 'Jouer une animation', 'Salle', [ref('clip', 'Animation', 'clip')]),
-  effect('stop', 'Arrêter une animation', 'Salle', [ref('clip', 'Animation', 'clip')]),
-  effect('output', 'Sortie oui / non du terminal', 'Salle', [bool('value', 'Sortie', ['oui', 'non'])]),
+  effect('send', 'Envoyer un message (demande)', 'Niveau', [message()]),
+  effect('set-memory', 'Régler une mémoire', 'Niveau', [ref('memory', 'Mémoire', 'memory'), { key: 'value', label: 'Valeur', type: 'value', of: 'memory', from: 'memory', steps: 'name' }]),
+  effect('add-memory', 'Ajouter à un compteur', 'Niveau', [ref('memory', 'Compteur', 'memory-counter'), number('value', 'Ajouter', -9999, 9999, 1, { integer: true })]),
+  effect('toggle-memory', 'Basculer un drapeau', 'Niveau', [ref('memory', 'Drapeau', 'memory-flag')]),
+  effect('play', 'Jouer une animation', 'Niveau', [ref('clip', 'Animation', 'clip')]),
+  effect('stop', 'Arrêter une animation', 'Niveau', [ref('clip', 'Animation', 'clip')]),
+  effect('output', 'Sortie oui / non du terminal', 'Niveau', [bool('value', 'Sortie', ['oui', 'non'])]),
   effect('set-var', 'Régler une variable', 'Terminal', [ref('var', 'Variable', 'var'), { key: 'value', label: 'Valeur', type: 'value', of: 'var', from: 'var' }]),
   effect('add-var', 'Ajouter à une variable', 'Terminal', [ref('var', 'Variable', 'var-number'), number('value', 'Ajouter', -1e6, 1e6, 1)]),
   effect('mode', 'Changer de mode', 'Terminal', [choose('mode', 'Mode', modeChoices)]),
@@ -145,13 +145,13 @@ export const effectKinds: readonly PartKind[] = [
 const term = (key: string, label: string, group: string, fields: readonly FieldSpec[]) => kind(key, label, group, {}, fields);
 /** The condition terms: those of Orchestrer (same evaluation) and those only a terminal knows. */
 export const termKinds: readonly PartKind[] = [
-  term('signal-is', 'Objet ou mémoire allumé / éteint', 'Salle', [ref('entity', 'Objet', 'signal-flag'), bool('is', 'État', ['allumé', 'éteint'])]),
-  term('signal-compare', 'Valeur d’un objet comparée', 'Salle', [ref('entity', 'Objet', 'signal-number'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
-  term('memory-is', 'Drapeau oui / non', 'Salle', [ref('memory', 'Drapeau', 'memory-flag'), bool('is', 'Vaut', ['oui', 'non'])]),
-  term('memory-compare', 'Compteur comparé', 'Salle', [ref('memory', 'Compteur', 'memory-counter'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
-  term('memory-step', 'Étape d’une énigme', 'Salle', [ref('memory', 'Étapes', 'memory-steps'), ref('step', 'Étape', 'step', { from: 'memory' })]),
-  term('clip', 'Animation en cours / finie', 'Salle', [ref('clip', 'Animation', 'clip'), choose('is', 'État', [['running', 'en cours'], ['done', 'finie'], ['idle', 'au repos']])]),
-  term('received', 'Message reçu', 'Salle', [message('received')]),
+  term('signal-is', 'Objet ou mémoire allumé / éteint', 'Niveau', [ref('entity', 'Objet', 'signal-flag'), bool('is', 'État', ['allumé', 'éteint'])]),
+  term('signal-compare', 'Valeur d’un objet comparée', 'Niveau', [ref('entity', 'Objet', 'signal-number'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
+  term('memory-is', 'Drapeau oui / non', 'Niveau', [ref('memory', 'Drapeau', 'memory-flag'), bool('is', 'Vaut', ['oui', 'non'])]),
+  term('memory-compare', 'Compteur comparé', 'Niveau', [ref('memory', 'Compteur', 'memory-counter'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
+  term('memory-step', 'Étape d’une énigme', 'Niveau', [ref('memory', 'Étapes', 'memory-steps'), ref('step', 'Étape', 'step', { from: 'memory' })]),
+  term('clip', 'Animation en cours / finie', 'Niveau', [ref('clip', 'Animation', 'clip'), choose('is', 'État', [['running', 'en cours'], ['done', 'finie'], ['idle', 'au repos']])]),
+  term('received', 'Message reçu', 'Niveau', [message('received')]),
   term('carries', 'Le robot porte', 'Joueur', [ref('carries', 'Objet', 'item')]),
   term('disk', 'Disquette dans la fente', 'Joueur', [ref('disk', 'Disquette', 'disk')]),
   term('capability', 'Capacité du robot', 'Joueur', [choose('capability', 'Capacité', pairs(offeredCapabilityIds, capabilityLabels))]),
@@ -165,8 +165,8 @@ export const termKinds: readonly PartKind[] = [
   term('mode', 'Mode du terminal', 'Terminal', [choose('mode', 'Mode', modeChoices)]),
   term('arg', 'Argument de la commande', 'Terminal', [number('arg', 'Argument n°', 0, 3, 0, { integer: true }), words('equals', 'Égal à (vide : présent)', 40, undefined, { optional: true })]),
   // v45 (docs/49): what the other tabs already hold, read as a condition.
-  term('zone', 'Le robot est dans une zone', 'Salle', [ref('zone', 'Zone', 'zone'), bool('is', 'Le robot', ['dedans', 'dehors'])]),
-  term('objective', 'Étape d’objectif atteinte', 'Salle', [ref('objective', 'Étape', 'objective'), bool('done', 'Atteinte', ['oui', 'pas encore'])]),
+  term('zone', 'Le robot est dans une zone', 'Niveau', [ref('zone', 'Zone', 'zone'), bool('is', 'Le robot', ['dedans', 'dehors'])]),
+  term('objective', 'Étape d’objectif atteinte', 'Niveau', [ref('objective', 'Étape', 'objective'), bool('done', 'Atteinte', ['oui', 'pas encore'])]),
   term('block', 'Bloc logique', 'Blocs', [ref('block', 'Bloc', 'block'), bool('is', 'Vaut', ['vrai', 'faux'])]),
   term('topic', 'Fil déjà raconté', 'Terminal', [ref('topic', 'Fil', 'topic'), bool('told', 'Déjà', ['oui', 'non'])]),
   // Z-10 (greg answer 483): her mood, shared with her messages and « ZIA répond ».
@@ -232,13 +232,13 @@ export const nodeFieldKinds: Readonly<Record<string, readonly FieldSpec[]>> = {
 // ---- Choices and defaults -----------------------------------------------------------------------
 
 const emptyWords: Readonly<Record<RefSource, string>> = {
-  'signal-flag': 'aucun objet oui / non ni drapeau dans la salle', 'signal-number': 'aucun objet à valeur numérique ni compteur dans la salle',
+  'signal-flag': 'aucun objet oui / non ni drapeau dans le niveau', 'signal-number': 'aucun objet à valeur numérique ni compteur dans le niveau',
   'memory-flag': 'aucun drapeau (mémoires d’Orchestrer)', 'memory-counter': 'aucun compteur (mémoires d’Orchestrer)', 'memory-steps': 'aucune mémoire à étapes',
   memory: 'aucune mémoire (Orchestrer › Mémoires)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
   var: 'aucune variable (onglet Variables)', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
-  command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans la salle',
-  disk: 'aucune disquette dans la salle', objective: 'aucune étape d’objectif (Réglages du niveau › Objectifs)', entity: 'aucun objet dans la salle', choice: 'aucun choix dans les dialogues',
-  'zia-reply': 'aucune réplique type', zone: 'aucune zone, plaque ni caméra dans la salle', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',
+  command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans le niveau',
+  disk: 'aucune disquette dans le niveau', objective: 'aucune étape d’objectif (Réglages du niveau › Objectifs)', entity: 'aucun objet dans le niveau', choice: 'aucun choix dans les dialogues',
+  'zia-reply': 'aucune réplique type', zone: 'aucune zone, plaque ni caméra dans le niveau', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',
 };
 export const emptyText = (source: RefSource) => emptyWords[source];
 

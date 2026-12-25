@@ -104,6 +104,6 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(view).toHaveAttribute('data-tube-selected', /^tuyau-/);
   await expect.poll(async () => Number(await view.getAttribute('data-tubes'))).toBeGreaterThan(828);
   // « Ranger l’outil » (lot TT-1, no window any more): back to « Sélection ».
-  await win.locator('[data-route-leave]').click();
+  await page.locator('[data-route-leave]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'select');
 });

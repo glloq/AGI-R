@@ -1276,7 +1276,7 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
 
   // 2. Ctrl+D: the three nodes and the two wires between them; the two buttons feed the copy of the counter too.
   await page.keyboard.press('Control+d');
-  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux ; 2 fils venus d’ailleurs sont gardés (les copies lisent les mêmes sources). Les copies sont sélectionnées, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux ; 2 fils venus d’ailleurs sont gardés (les copies lisent les mêmes sources). Les copies sont sélectionnées, 25 cm plus loin dans le niveau. Ctrl+Z pour revenir.');
   await expect(graph).toHaveAttribute('data-nodes', '26');
   await expect(graph).toHaveAttribute('data-edges', '20');
   await expect(graph).toHaveAttribute('data-selected', 'three-copy-1 total-copy-1 three-lamp-copy-1');
@@ -1334,11 +1334,11 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
   await page.keyboard.press('Control+c');
   await expect(status).toHaveText('3 nœuds copiés : Ctrl+V sur le graphe les colle avec leurs fils.');
   await page.keyboard.press('Control+v');
-  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 25 cm plus loin dans le niveau. Ctrl+Z pour revenir.');
   await expect(graph).toHaveAttribute('data-selected', 'pulse-door-copy-1 pulse-plate-copy-1 pulse-copy-1');
   await graph.focus();
   await page.keyboard.press('Control+v');
-  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 50 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 50 cm plus loin dans le niveau. Ctrl+Z pour revenir.');
   await expect(graph).toHaveAttribute('data-nodes', '29');
   room = await exportRoom(page);
   expect(room.links.slice(16)).toEqual([
@@ -1352,7 +1352,7 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
   // 5. The button « Dupliquer » does what Ctrl+D does, on what is selected — one node too.
   await press('pulse');
   await copy.click();
-  await expect(status).toHaveText('« Ouverte 4 s » dupliqué ; 1 fil venu d’ailleurs est gardé (la copie lit les mêmes sources) ; 1 fil sortant n’est pas copié (l’entrée a déjà son fil). La copie est sélectionnée, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(status).toHaveText('« Ouverte 4 s » dupliqué ; 1 fil venu d’ailleurs est gardé (la copie lit les mêmes sources) ; 1 fil sortant n’est pas copié (l’entrée a déjà son fil). La copie est sélectionnée, 25 cm plus loin dans le niveau. Ctrl+Z pour revenir.');
   await expect(graph).toHaveAttribute('data-selected', 'pulse-copy-1');
   await undo.click();
 
@@ -1363,7 +1363,7 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
   await expect(cut).toHaveText('Retirer le bloc');
   await graph.focus();
   await page.keyboard.press('Delete');
-  await expect(status).toHaveText('1 bloc retiré, 1 fil de moins (1 fil recousu). 2 objets de la salle sont gardés : ils se suppriment depuis « Construire ». Ctrl+Z pour revenir.');
+  await expect(status).toHaveText('1 bloc retiré, 1 fil de moins (1 fil recousu). 2 objets du niveau sont gardés : ils se suppriment depuis « Construire ». Ctrl+Z pour revenir.');
   await expect(graph).toHaveAttribute('data-nodes', '22');
   await expect(graph).toHaveAttribute('data-edges', '15');
   await undo.click();

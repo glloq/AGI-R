@@ -288,9 +288,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     </div>
     <p class="route-message" role="status" data-route-message></p>
     <details class="route-help" data-route-help><summary title="Les étapes du tracé en cours">? Étapes</summary><ol class="route-steps" data-route-steps></ol></details>
-    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>
-    <button type="button" class="route-leave" data-route-leave title="Ranger l’outil : les clics dans la vue choisissent de nouveau les objets (Échap deux fois)">Ranger l’outil</button>`;
-  panel.querySelector<HTMLButtonElement>('[data-route-leave]')!.onclick = () => host.leave();
+    <details class="route-settings" open><summary>Réglages</summary><div data-route-settings></div></details>`;
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   /**
    * The catalogue's « Tracés » part (lot TR-5, docs/67): a card with a drawing per tool, the models
@@ -322,13 +320,44 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         <button type="button" data-route-free="connect" title="Relier deux objets : deux clics, le tracé se pose selon la règle du modèle">⟷ Relier</button>
       </div>
       <div data-route-panel-slot></div>
+      <p class="duct-howto" data-route-chosen-hint hidden>Le tracé choisi se règle dans <b>l’inspecteur</b>. Échap : le lâcher.</p>
+      <button type="button" class="route-leave" data-route-leave title="Ranger l’outil : les clics dans la vue choisissent de nouveau les objets (Échap deux fois)">Ranger l’outil</button>
       <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
       <section class="route-models" data-route-decor-box hidden><h4>Décor mural</h4><div class="route-presets" role="group" aria-label="Décor mural">${WALL_DECOR.map(([value, label]) =>
         `<button type="button" data-route-decor="${value}" title="${label} : décor seulement, ajouté au centre de la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
     </div></div>
     <section class="route-list"><h4 data-route-list-title>Tracés du niveau</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
-  sq<HTMLElement>('[data-route-panel-slot]').replaceWith(panel);
+  const slot = sq<HTMLElement>('[data-route-panel-slot]');
+  slot.append(panel);
+  const leaveButton = sq<HTMLButtonElement>('[data-route-leave]');
+  leaveButton.onclick = () => host.leave();
+  /**
+   * What the inspector shows of the side's tools (docs/103: what is chosen is set there). One choice
+   * at a time: a room or a duct taken lets the chosen route go.
+   */
+  const inspect = (settings: HTMLElement | undefined) => {
+    if (settings && lines.selected !== undefined) lines.select(undefined);
+    if (settings && tubes.selected !== undefined) tubes.select(undefined);
+    placePanel();
+    host.inspectTool?.(settings);
+  };
+  /** The route whose settings are in the inspector. */
+  let inspected: string | undefined;
+  /** The route's panel: in the inspector for the route chosen, else under the tool for the next one. */
+  function placePanel() {
+    const id = lines.selected ?? tubes.selected;
+    if (!host.inspectTool || id === inspected) return;
+    inspected = id;
+    if (id === undefined) {
+      host.inspectTool(undefined);
+      slot.append(panel);
+      return;
+    }
+    roomTool.unchoose();
+    ductTool.unchoose();
+    host.inspectTool(panel);
+  }
   /** The model last used of each tool, or its first. */
   const draw = (chosen: RouteAsset, presetId = presets[chosen] ?? ROUTE_PRESETS[chosen][0]!.id) => {
     if (host.draw) host.draw(chosen, presetId);
@@ -412,7 +441,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
-    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => host.inspectTool!(settings) } : {}),
+    ...(host.inspectTool ? { inspect } : {}),
     ...arrows('duct'),
   });
   sq<HTMLElement>('.route-side-main').append(ductTool.element);
@@ -447,7 +476,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { roomBalls = list; balls(); } } : {}),
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
-    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => host.inspectTool!(settings) } : {}),
+    ...(host.inspectTool ? { inspect } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
@@ -511,8 +540,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   }).observe(ductTool.element);
   // The route tool leaves with its panel too (« ← Tous les outils », another tab): no drawing without its controls.
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
-    if (active && !panel.hidden && !panel.getClientRects().length) host.leave();
-  }).observe(panel);
+    if (active && !familyTitle.getClientRects().length) host.leave();
+  }).observe(sq<HTMLElement>('[data-route-family]'));
   sq<HTMLButtonElement>('[data-route-duct]').onclick = () => {
     equipment = undefined;
     doorsOpen = false;
@@ -831,13 +860,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   function render() {
     renderSide();
     const chosenId = lines.selected ?? tubes.selected;
-    // Not for speakers, cameras or ducts: their own part of the panel.
-    panel.hidden = !(active || chosenId !== undefined) || equipment !== undefined || ductsOpen || doorsOpen;
+    // The next route's settings are not for speakers, cameras or ducts: their own part of the panel.
+    const elsewhere = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen;
+    panel.hidden = chosenId === undefined && (!active || elsewhere);
+    leaveButton.hidden = !active;
+    sq<HTMLElement>('[data-route-chosen-hint]').hidden = !host.inspectTool || chosenId === undefined || elsewhere;
+    placePanel();
     if (panel.hidden) return;
     const { items, now } = stepsOf();
     steps.innerHTML = items.map((text, index) => `<li${index === now && active ? ' aria-current="step"' : index < now ? ' data-done' : ''}>${text}</li>`).join('');
     steps.hidden = !active;
-    q<HTMLElement>('[data-route-help]').hidden = !active;
+    q<HTMLElement>('[data-route-help]').hidden = !active || inspected !== undefined;
     const drawing = method === 'draw' ? tool().drawing : 0;
     const chosenTool = owner();
     validateButton.disabled = drawing === 0 && !chosenTool;
@@ -846,7 +879,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     finishButton.disabled = drawing < 2;
     backButton.disabled = drawing < 1;
     cancelButton.disabled = drawing < 1 && !(method === 'connect' && first);
-    finishButton.parentElement!.hidden = !active;
+    // A chosen route shows its settings alone: ending and undoing a drawing come back with the next click.
+    finishButton.parentElement!.hidden = !active || (inspected !== undefined && drawing === 0 && !first);
     const notice = message ?? tool().notice;
     messageBox.textContent = notice ?? '';
     messageBox.hidden = !notice;
@@ -1063,6 +1097,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       tubes.hide();
       setProfile(profile);
       panel.hidden = true;
+      placePanel();
     },
   };
   return api;

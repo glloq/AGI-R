@@ -263,7 +263,7 @@ function alerts(room: LevelData, counts: LevelManifest['counts'], profiles: Reco
     const name = profileLabels[profile];
     if (plan.culled) {
       found.push({ severity: 'info', section: 'lighting',
-        text: `${name} : ${plan.culled} lampe${plan.culled > 1 ? 's' : ''} de la salle sur ${counts.lights} garde${plan.culled > 1 ? 'nt' : ''} son luminaire allumé sans éclairer (${FIXED_LIGHTS} lampes éclairent à la fois hors du budget par pixel ; elles suivent le robot). La logique n’en dépend pas.` });
+        text: `${name} : ${plan.culled} lampe${plan.culled > 1 ? 's' : ''} du niveau sur ${counts.lights} garde${plan.culled > 1 ? 'nt' : ''} son luminaire allumé sans éclairer (${FIXED_LIGHTS} lampes éclairent à la fois hors du budget par pixel ; elles suivent le robot). La logique n’en dépend pas.` });
     }
     if (plan.worstShadowMaps > WORST_CASE[profile].shadowMaps) {
       found.push({ severity: 'warning', section: 'shadows',
@@ -298,15 +298,15 @@ function alerts(room: LevelData, counts: LevelManifest['counts'], profiles: Reco
   }
   if (engine?.softShadows === 'required') {
     found.push({ severity: 'warning', section: 'shadows',
-      text: 'Ombres douces obligatoires : cinq lectures par pixel et par lumière à ombre, y compris en Éco. À réserver à une salle dont le bord d’ombre doit rester doux.' });
+      text: 'Ombres douces obligatoires : cinq lectures par pixel et par lumière à ombre, y compris en Éco. À réserver à un niveau dont le bord d’ombre doit rester doux.' });
   }
   if (light.dark && light.lampRule === 'never') {
     found.push({ severity: 'warning', section: 'shadows',
-      text: 'Salle sombre sans ombre de la lampe du robot : le relief se lit mal à la seule lampe frontale.' });
+      text: 'Niveau sombre sans ombre de la lampe du robot : le relief se lit mal à la seule lampe frontale.' });
   }
   if (light.dark && light.lampRule === 'always' && engine?.lampShadow !== 'required') {
     found.push({ severity: 'info', section: 'shadows',
-      text: 'Salle sombre : la lampe du robot projette une ombre dans tous les profils (une carte 512², redessinée quand le robot éclairé bouge).' });
+      text: 'Niveau sombre : la lampe du robot projette une ombre dans tous les profils (une carte 512², redessinée quand le robot éclairé bouge).' });
   }
   if (!light.dark && engine?.lampShadow === 'required') {
     found.push({ severity: 'info', section: 'shadows',
