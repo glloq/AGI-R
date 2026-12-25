@@ -9,7 +9,8 @@ import { hooks } from './ui';
 async function openMeshs(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('./?page=sandbox');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  // Complexe at 1920 × 1080 without a graphics card opens in about 10 s, the default wait of the CI (docs/196).
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
