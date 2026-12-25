@@ -77,10 +77,10 @@ export default {
   ],
   entities: ({ structure, put, add }) => {
     // ---- The office of the direction: a desk nobody sits at, a screen over it.
-    put('kit:desk', 'bureau-direction', 'Bureau de la direction', [15, 12.95]);
+    put('kit:desk', 'bureau-direction', 'Bureau de la direction', [15, 13.08]);
     put('kit:office-chair', 'fauteuil-direction', 'Fauteuil de la direction', [15, 12.4], { position: [15, 0.5, 12.4] });
-    put('kit:hotline-phone', 'telephone-rouge', 'Téléphone rouge', [15.45, 12.95], { position: [15.45, 0.92, 12.95], color: '#c0392b' });
-    put('kit:rubber-stamp', 'tampon', 'Tampon « REFUSÉ » (neuf : il y en a trois)', [14.6, 13], { position: [14.6, 0.8, 13] });
+    put('kit:hotline-phone', 'telephone-rouge', 'Téléphone rouge', [15.45, 13.08], { position: [15.45, 0.92, 13.08], color: '#c0392b' });
+    put('kit:rubber-stamp', 'tampon', 'Tampon « REFUSÉ » (neuf : il y en a trois)', [14.6, 13.12], { position: [14.6, 0.8, 13.12] });
     put('kit:office-safe', 'coffre-direction', 'Coffre (contient la clé du coffre)', [17.4, 12.45]);
     put('kit:binder-shelf', 'classeurs-direction', 'Licenciements, A à M', [12.4, 12.3]);
     put('kit:trophy-cabinet', 'vitrine-direction', 'Vitrine : meilleures économies', [18.9, 12.35]);
@@ -98,15 +98,15 @@ export default {
       { id: 'estrade-cible', label: 'Marque du candidat', position: [STAND.at[0], STAND.top + 0.006, STAND.at[1]], size: [1.1, 0.01, 1.1], color: '#ff6a5a', solid: false,
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'circle', frame: 'none', clue: false, reveal: 'always' } } as Entity,
       ...SPOTS.flatMap(([x, z], k) => spotlight(k + 1, x, z)),
-      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.2, 17], soundReach: 9, mechanism: { type: 'speaker', message: '♪ (tension, très bas) ♪', tones: '', seconds: 4, music: tension() } }, 3),
+      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 9, mechanism: { type: 'speaker', message: '♪ (tension, très bas) ♪', tones: '', seconds: 4, music: tension() } }, 3),
       sign('estrade-regle', 'NE PAS BOUGER\nNE PAS HÉSITER', [15, STAND.top / 2, STAND.at[1] - 0.965], 'north', [0.8, 0.2], { background: '#7a2420', color: '#ffe9a8' }),
       // Three chairs of a jury that never came.
       ...[13.4, 15, 16.6].map((x, k) => piece(structure, 'kit:meeting-chair', `jury-${k + 1}`, 'Chaise du jury (absent excusé)', [x, 17.4], {}, 2)),
     );
     put('kit:eye-chart', 'echelle-vue', 'Échelle de vue', [19.915, 13], { position: [19.915, 1.5, 13] }, 3);
     put('kit:cctv-camera', 'camera-observation', 'Caméra (elle aussi observe)', [10.4, 12.4], { position: [10.4, 2.4, 12.4] });
-    put('kit:lab-stool', 'tabouret', 'Tabouret du candidat', [19.4, 12.5]);
-    put('kit:plant-snake', 'plante-observation', 'Plante (en congé)', [10.5, 17.5]);
+    put('kit:lab-stool', 'tabouret', 'Tabouret du candidat', [19.4, 13.5]);
+    put('kit:plant-snake', 'plante-observation', 'Plante (en congé)', [19.5, 17.6]);
   },
   dialogues: [{
     id: 'question-direction', label: 'Rouge : la question de la direction', who: 'noir',

@@ -107,7 +107,7 @@ export default {
     // ---- West, a screen of crates before the way out: two leaves to push, shut like any wall.
     put('kit:mobile-shelving', 'rayonnage-ecran', 'Rayonnage mobile', [22.3, 12.4]);
     put('kit:stacked-boxes', 'cartons-mobilite', 'Cartons « issue de secours »', [21.2, 13.6]);
-    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.3, 13.7]);
+    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.45, 13.7]);
     put('kit:exit-sign', 'balise-sortie', 'Bloc « Sortie »', [20.13, 15.9], { position: [20.13, 1.6, 15.9], mechanism: { type: 'lamp' } }, 1);
     add(sign('sortie-discrete', 'pousser', [20.085, 2.3, 15], 'east', [0.36, 0.1], { background: '#1e8a4c' }),
       // The leaves give way when R-01 leans on them, and swing back behind it.

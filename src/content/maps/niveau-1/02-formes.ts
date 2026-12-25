@@ -10,14 +10,17 @@ import { add as count, box, call, first, painted, paper, platform, poster, REPLA
 const smooth = (id: string, label: string, at: readonly [number, number, number], size: readonly [number, number, number], tint: string, extra: Partial<Entity> = {}): Entity => box(id, label, at, size, tint, { surface: { material: 'plaster', tint }, ...extra });
 /** The table of the game: its deck (x, z), how high it stands, and the ramp that climbs to it. */
 export const TABLE = { x0: 24.6, x1: 29.2, z0: 2.5, z1: 8, top: 0.54, thick: 0.06 } as const;
+/** The slide to the way out, notched into the table: room is left at its foot to come back up it. */
+export const SLIDE = { x: 25.16, width: 1, z0: 7.2, z1: 9 } as const;
+const NOTCH = SLIDE.x + SLIDE.width / 2;
 /** Where a piece comes down (x, z): straight on, the square hole. */
 export const DROP = [25.75, 6] as const;
-/** The three holes of the table, in one row across it. */
+/** The three holes of the table, in one row across it, the small ones as far on each side of the square one. */
 export const HOLE_X = 27.75;
 export const HOLES = [
-  { id: 'rond', label: 'Rond', symbol: 'circle', z: 3.9, width: 0.5, tint: '#d8452e' },
+  { id: 'rond', label: 'Rond', symbol: 'circle', z: 4.7, width: 0.46, tint: '#d8452e' },
   { id: 'carre', label: 'Carré', symbol: 'square', z: 6, width: 0.68, tint: '#2f7fd0' },
-  { id: 'triangle', label: 'Triangle', symbol: 'triangle', z: 7.45, width: 0.42, tint: '#3f9a4a' },
+  { id: 'triangle', label: 'Triangle', symbol: 'triangle', z: 7.3, width: 0.42, tint: '#3f9a4a' },
 ] as const;
 /** The three pieces, in the order they come: the cube is wider than the two small holes. */
 export const PIECES = [
@@ -31,7 +34,7 @@ function table(): Entity[] {
   const { x0, x1, z0, z1, top, thick } = TABLE;
   const y = top - thick / 2, wide = 0.68, row0 = HOLE_X - wide / 2, row1 = HOLE_X + wide / 2;
   const plank = (id: string, ax: number, bx: number, az: number, bz: number) => smooth(`table-${id}`, 'Table du jeu', [(ax + bx) / 2, y, (az + bz) / 2], [bx - ax, thick, bz - az], '#f1dfa8');
-  const out = [plank('avant', x0, row0, z0, z1), plank('arriere', row1, x1, z0, z1)];
+  const out = [plank('avant', x0, row0, z0, SLIDE.z0), plank('avant-sud', NOTCH + 0.06, row0, SLIDE.z0, z1), plank('arriere', row1, x1, z0, z1)];
   let from: number = z0;
   for (const hole of HOLES) {
     const half = hole.width / 2;
@@ -49,13 +52,15 @@ function collar({ id, label, z, width, tint }: (typeof HOLES)[number]): Entity[]
   if (id === 'carre') return ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const).map(([dx, dz], k) => smooth(`collerette-carre-${k + 1}`, `Trou · ${label}`, [HOLE_X + dx * (width / 2 + 0.05), y, z + dz * (width / 2 + 0.05)], dx ? [0.1, 0.012, width + 0.2] : [width, 0.012, 0.1], tint, { solid: false }));
   const sides = id === 'rond' ? 24 : 3;
   let made = createFormPiece({ entities: [] }, 'tube', HOLE_X, z);
-  for (const [key, value] of Object.entries(id === 'rond' ? { n: sides, r: 0.4, i: 0.245, h: 0.012 } : { n: sides, r: 0.64, i: 0.33, h: 0.012 })) made = withFormChange(made, { param: [key, value] });
-  return [{ ...made, id: `collerette-${id}`, label: `Trou · ${label}`, position: [made.position[0], y, made.position[2]], color: tint, surface: { material: 'plaster', tint }, solid: false } as Entity];
+  for (const [key, value] of Object.entries(id === 'rond' ? { n: sides, r: 0.4, i: 0.23, h: 0.012 } : { n: sides, r: 0.6, i: 0.33, h: 0.012 })) made = withFormChange(made, { param: [key, value] });
+  const flat = { position: [HOLE_X, y, z] as [number, number, number], solid: false };
+  const ring = { ...made, ...flat, id: `collerette-${id}`, label: `Trou · ${label}`, color: tint, surface: { material: 'plaster', tint } } as Entity;
+  if (id === 'rond') return [ring];
+  // A triangle is placed by its box, a quarter of its radius away from its centre: that one goes over the hole. Its corners go past the square hole: dark under them.
+  let dark = createFormPiece({ entities: [] }, 'prism', HOLE_X, z);
+  for (const [key, value] of Object.entries({ n: 3, r: 0.36, h: 0.006 })) dark = withFormChange(dark, { param: [key, value] });
+  return [{ ...ring, position: [HOLE_X + 0.6 / 4, y, z] }, { ...dark, ...flat, id: 'fond-triangle', label: `Trou · ${label}`, position: [HOLE_X + 0.36 / 4, TABLE.top + 0.003, z], color: '#14181b' } as Entity];
 }
-
-/** Low rails that lead a pushed piece to its hole. */
-const RAILS = HOLES.flatMap(({ id, z, width, tint }) => [-1, 1].map(side =>
-  smooth(`guide-${id}-${side < 0 ? 'n' : 's'}`, 'Guide', [27, TABLE.top + 0.06, z + side * (width / 2 + 0.05)], [0.75, 0.12, 0.05], tint)));
 
 /** A giant wooden toy block with its letter. */
 const toy = (id: string, letter: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, way: 'south' | 'west' | 'north'): Entity[] => [
@@ -78,23 +83,25 @@ export default {
   entities: ({ put, add }) => {
     // ---- The table: a toy for toddlers at the scale of R-01, three holes to push the pieces into.
     const { x0, x1, z0, z1, top, thick } = TABLE;
-    add(...table(), ...HOLES.flatMap(collar), ...RAILS);
+    add(...table(), ...HOLES.flatMap(collar));
     // Its edges stop R-01 and the pieces; open at the ramp, and at the slide that goes down to the way out.
     const edge = (id: string, ax: number, bx: number, az: number, bz: number, tint: string) => add(smooth(`rebord-${id}`, 'Rebord de la table', [(ax + bx) / 2, top + 0.05, (az + bz) / 2], [bx - ax, 0.22, bz - az], tint));
     edge('nord', x0, x1, z0 - 0.06, z0, '#d8452e');
     edge('est', x1, x1 + 0.06, z0 - 0.06, z1 + 0.06, '#2f7fd0');
     edge('ouest-1', x0 - 0.06, x0, z0 - 0.06, 5.2, '#f2b632');
-    edge('ouest-2', x0 - 0.06, x0, 6.8, z1 + 0.06, '#f2b632');
-    edge('sud', 25.65, x1, z1, z1 + 0.06, '#3f9a4a');
+    edge('ouest-2', x0 - 0.06, x0, 6.8, SLIDE.z0, '#f2b632');
+    edge('toboggan', NOTCH, NOTCH + 0.06, SLIDE.z0, z1 + 0.06, '#3f9a4a');
+    edge('sud', NOTCH + 0.06, x1, z1, z1 + 0.06, '#3f9a4a');
     // What holds it up: panels all round, open to the south so that R-01 gets out if it falls in.
     const panel = (id: string, ax: number, bx: number, az: number, bz: number, tint: string) => add(smooth(`panneau-${id}`, 'Panneau de la table', [(ax + bx) / 2, (top - thick) / 2, (az + bz) / 2], [bx - ax, top - thick, bz - az], tint));
     panel('nord', x0, x1, z0, z0 + 0.06, '#e98a3c');
-    panel('ouest-1', x0, x0 + 0.06, z0, 5.2, '#e98a3c');
-    panel('ouest-2', x0, x0 + 0.06, 5.2, z1, '#8a5bb0');
-    panel('sud', 25.75, 26.9, z1 - 0.06, z1, '#8a5bb0');
+    panel('ouest-1', x0, x0 + 0.06, z0, 5.2, '#fff6dc');
+    panel('ouest-2', x0, x0 + 0.06, 5.2, SLIDE.z0, '#8a5bb0');
+    panel('toboggan', NOTCH, NOTCH + 0.06, SLIDE.z0, z1, '#8a5bb0');
+    panel('sud', NOTCH + 0.06, 26.5, z1 - 0.06, z1, '#8a5bb0');
     panel('est', x1 - 0.06, x1, z0, z1, '#e98a3c');
     add({ id: 'rampe-table', label: 'Rampe de la table', position: [23.1, top / 2, 6], size: [3, top, 1.6], color: '#f2b632', solid: false, shape: 'ramp', slope: '+x', surface: { material: 'plaster', tint: '#f2b632' } } as Entity,
-      { id: 'toboggan', label: 'Toboggan', position: [25.2, top / 2, 8.9], size: [0.9, top, 1.8], color: '#d8452e', solid: false, shape: 'ramp', slope: '-z', surface: { material: 'plaster', tint: '#d8452e' } } as Entity,
+      { id: 'toboggan', label: 'Toboggan', position: [SLIDE.x, top / 2, (SLIDE.z0 + SLIDE.z1) / 2], size: [SLIDE.width, top, SLIDE.z1 - SLIDE.z0], color: '#d8452e', solid: false, shape: 'ramp', slope: '-z', surface: { material: 'plaster', tint: '#d8452e' } } as Entity,
       box('dessous', 'Sol sous la table', [(x0 + x1) / 2, 0.004, (z0 + z1) / 2], [x1 - x0 - 0.12, 0.008, z1 - z0 - 0.12], '#1b1f23', { solid: false }));
     // Seen from the door the ramp is a plain yellow wall: its stripes say that it climbs.
     for (let k = 0; k < 6; k++) add(box(`rampe-bande-${k + 1}`, 'Bande de la rampe', [21.85 + k * 0.5, top * (0.25 + k * 0.5) / 3, 6], [0.12, 0.03, 1.5], '#fff6dc', { solid: false, surface: { material: 'plaster', tint: '#fff6dc' } }));
@@ -129,7 +136,7 @@ export default {
     add(box('borne-piece', 'Borne du bouton', [24.8, top + 0.25, 4.6], [0.12, 0.5, 0.24], '#46505a'),
       sign('bouton-piece-texte', 'REDONNER\nLA PIÈCE', [24.87, top + 0.62, 4.6], 'east', [0.34, 0.18], { background: '#22262a' }));
     put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15] });
-    put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22, 9.3], {}, 2);
+    put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22.5, 9.4], {}, 2);
     put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [29.4, 9.4]);
     add(...toy('z', 'Z', [20.75, 0, 9.3], 0.8, '#2f7fd0', 'north'), ...toy('i', 'I', [21.7, 0, 9.35], 0.7, '#d8452e', 'north'), ...toy('a', 'A', [21.2, 0.8, 9.35], 0.6, '#3f9a4a', 'north'));
     put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22, 2.14], { position: [22, 1, 2.14] });
@@ -177,14 +184,14 @@ export default {
           ], [zia('Vous hésitez entre la rigueur et la rentabilité. L’entreprise, elle, n’hésite pas. Recommençons.', 'mischief')]),
           { do: 'sound', cue: 'error' }, set('tri-rang', 0), set('tri-cote', 0), wait(2.5), set('tri-actif', true), call('tri-livrer')])] },
     { id: 'tri-derriere', label: 'R-01 tombe dans un trou', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-derriere' }],
-      do: [zia('Vous n’êtes pas une pièce. Techniquement, le trou carré vous accepte quand même. La sortie est au sud, sous la table.', 'mischief')] },
+      do: [zia('Vous n’êtes pas une pièce. Techniquement, le trou carré vous accepte quand même. La sortie est au sud, sous la table. Le toboggan se remonte.', 'mischief')] },
     { id: 'tri-aide', label: 'Aide : pousser', group: '02 Test 1', once: true, when: [{ on: 'message', message: 'tri-aide' }], do: [say('Roulez contre une pièce pour la pousser jusqu’au trou.', 4)] },
     { id: 'tri-aide-lance', label: 'Aide : après 20 s', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-formes' }],
       do: [wait(20), when([{ memory: 'tri-rang', compare: 'equal', value: 0 }, { memory: 'tri-essais', compare: 'equal', value: 0 }], [{ do: 'send', message: 'tri-aide' }])] },
   ],
   routes: [
     { id: 'ligne-tri', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[20.4, 6], [21.5, 6]] },
-    { id: 'ligne-sortie-tri', profile: 'floor-line', color: 'green', width: 0.05, points: [[28, 8.3], [28, 9.1], [26, 9.1]] },
+    { id: 'ligne-sortie-tri', profile: 'floor-line', color: 'green', width: 0.05, arrows: 'forward', points: [[27.8, 8.3], [27.8, 9.46], [25.8, 9.46]] },
     { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 8.6, 4]] },
   ],
 } satisfies NiveauPart;

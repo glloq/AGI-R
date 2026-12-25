@@ -50,14 +50,14 @@ export default {
     put('kit:coffee-table', 'table-basse', 'Table basse', [13, 1.55]);
     put('kit:scattered-papers', 'magazines', 'Magazines périmés', [13, 1.55], { position: [13, 0.44, 1.55], size: [0.6, 0.04, 0.4] });
     put('kit:scattered-papers', 'papiers-sol', 'Papiers tombés', [10.6, 2.6], {}, 1);
-    put('kit:brochure-rack', 'brochures', 'Brochures Z Industries', [10.85, 0.32]);
+    put('kit:brochure-rack', 'brochures', 'Brochures Z Industries', [10.73, 0.32]);
     // The winner in person, beside its portrait.
     put('kit:plant', 'plante-1', 'La plante verte', [6.75, 0.5], { position: [6.75, 0.75, 0.5], color: '#4f9a4c' });
     add(box('plante-socle', 'Socle de la plante verte', [6.75, 0.15, 0.5], [0.6, 0.3, 0.6], '#7a4f2a'));
     put('kit:chain-posts', 'plante-cordon', 'Cordon (ne pas arroser sans badge)', [7.35, 0.95], { size: [1.7, 0.75, 0.2], position: [7.35, 0.375, 0.95] });
     // What a waiting room gathers when nobody is called.
     put('kit:rug', 'tapis', 'Tapis râpé', [13, 1.6], { size: [3.6, 0.012, 1.7], color: '#8a4b3c' });
-    put('kit:waiting-bench', 'banc-3', 'Banquette d’attente', [12.1, 2.45], {}, 2);
+    put('kit:waiting-bench', 'banc-3', 'Banquette d’attente', [12.35, 2.45], {}, 2);
     put('kit:armchair', 'fauteuil-2', 'Fauteuil fatigué', [11, 2.2], {}, 1);
     put('kit:site-model', 'maquette', 'Maquette du complexe (échelle confidentielle)', [16.6, 1.65], { size: [0.9, 1, 0.7], position: [16.6, 0.5, 1.65] });
     put('kit:coat-rack', 'portemanteau', 'Portemanteau (un manteau oublié)', [19.5, 2.1]);
@@ -68,12 +68,12 @@ export default {
     put('kit:directory-totem', 'totem', 'Totem d’orientation', [16.9, 3.2], { size: [0.5, 1.5, 0.16], position: [16.9, 0.75, 3.2] }, 3);
     put('kit:weeds-tuft', 'plante-2', 'Plante qui a pris ses aises', [15.7, 0.3]);
     put('kit:water-cooler', 'fontaine', 'Fontaine à eau vide', [16.35, 0.32]);
-    put('kit:desk', 'vieux-bureau', 'Vieux bureau', [18.3, 0.6]);
+    put('kit:desk', 'vieux-bureau', 'Vieux bureau', [18.3, 0.68]);
     put('kit:fax-machine', 'fax', 'Télécopieur', [18, 0.55], { position: [18, 0.82, 0.55] });
     put('kit:chair', 'chaise-renversee', 'Chaise', [18.4, 1.35], {}, 2);
     put('kit:cobweb', 'toile', 'Toile d’araignée', [19.6, 0.12], { position: [19.6, 2.6, 0.12] });
     put('kit:trash-bin', 'corbeille', 'Corbeille', [17.05, 0.4]);
-    put('kit:cardboard-box', 'carton-objets', 'Carton « effets personnels »', [19.5, 0.9], {}, 1);
+    put('kit:cardboard-box', 'carton-objets', 'Carton « effets personnels »', [19.5, 0.4], {}, 1);
     add(
       sign('enseigne', 'Z INDUSTRIES', [12.95, 2.35, 0.085], 'south', [2.6, 0.42], { background: '#22313c' }),
       sign('slogan', 'Ici, l’humain est au centre.\nMerci de contourner.', [12.95, 1.99, 0.085], 'south', [2.6, 0.24], { background: '#e6dcc0', color: '#3a342a' }),
