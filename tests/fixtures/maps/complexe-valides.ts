@@ -7,6 +7,7 @@
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
+import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
 import type { Room } from '../../../src/content/room';
 import { complexeValidesPlan } from './complexe-valides-plan';
 import arcade from './complexe-valides/60-mini-jeux';
@@ -39,9 +40,9 @@ import wear from './complexe-valides/76-usure';
 import film from './complexe-valides/99-camera-mobile';
 import store from './complexe-valides/99-reserve';
 
-/** One carton to pile is enough here: this map holds twice what the played one does, under the limit of 250 objects. */
-const withoutSecondCarton = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => entity.id !== CARTONS[1]) });
+/** Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects. */
+const withoutHandProps = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED] as readonly string[]).includes(entity.id)) });
 
-export const complexeValidesRoom = (): Room => withoutSecondCarton(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+export const complexeValidesRoom = (): Room => withoutHandProps(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
   flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));
