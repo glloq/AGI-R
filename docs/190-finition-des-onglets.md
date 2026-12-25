@@ -50,6 +50,16 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - « salle » : retiré des vérifications, refus et aides de `src/content`. Restent les noms propres et les textes du jeu du joueur.
 - Sons : les 484 sons de la bibliothèque joués un par un, aucun muet. « Ajouter » et « Diagnostic » s'ouvrent par-dessus le plan (leur style manquait : la barre se déformait). « Préécoute » et « Arrêter » s'éteignent avec le son. Un point sonore montre d'abord son bruit de fond. Un son très court dit 0,03 s et non 0,0 s.
 
+## FINITION-5 : la ligne tourne dans Animer
+
+- Onglet **Cycles**, bouton « Voir tourner » : le niveau tourne dans la vue, avec le moteur du jeu (tapis, pièces, machines, bras, véhicules, portes). Rien n'est écrit dans le niveau. « Arrêter » remet tout en place.
+- La vue se place sur l'objet choisi, sinon sur la ligne entière. La vue « Libre » ne bouge pas. Les fils et les zones se cachent pendant la marche.
+- R-01 reste à son départ. Les commandes qu'il devrait presser pour mettre la ligne en marche sont tenues, et montrées en cases à cocher : décocher « Marche de la ligne » l'arrête. Un arrêt d'urgence n'est jamais tenu.
+- Un réglage changé pendant la marche s'applique au même instant. La vitesse de l'aperçu (× 0,1 à × 4) s'applique aussi.
+- Changer d'onglet, lire une animation ou quitter « Animer » arrête la marche.
+- Limites : aucun son pendant la marche ; ce qui attend une réaction du jeu (et non un fil) n'est pas déclenché. « Tester » reste le vrai essai.
+- Code : `animation-editor/live-run.ts` (`LiveRun`), `session.edit.live`, `View.setLive`.
+
 ## Reste
 
 - Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.

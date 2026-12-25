@@ -1378,6 +1378,8 @@ export function startSession(
    */
   let previewTick: ((seconds: number) => void) | undefined;
   const previewClock = new EngineClock();
+  /** Edit mode: the world that runs in the view instead of the still one (« Voir tourner » of « Animer »). */
+  let liveWorld: (() => World) | undefined;
   /** The start capsule's shot (ADR 0148), placed once. */
   let introShot: { position: [number, number, number]; target: [number, number, number] } | undefined;
   let introDone = false;
@@ -2041,15 +2043,16 @@ export function startSession(
       view.comic = comicMode();
       // Animated values of this instant, before deciding whether a picture is due: the view's
       // revision moves only when one really changed.
-      if (world.animation) world.animation.calm = reducedAnimations();
-      view.animate(world);
+      const drawn = liveWorld?.() ?? world;
+      if (drawn.animation) drawn.animation.calm = reducedAnimations();
+      view.animate(drawn);
       updatePivot();
       const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? lensAngle() : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        drawn.revision, view.revision, view.consoleKey(drawn), view.blinkKey(drawn), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
         world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.power ?? tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
@@ -2057,7 +2060,7 @@ export function startSession(
       if (draw) {
         gpuTimer?.begin();
         try {
-          view.draw(world, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
+          view.draw(drawn, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
           gpuTimer?.end(drawnFrames);
         } catch (error) {
           unavailable = true;
@@ -2747,9 +2750,21 @@ export function startSession(
        * Without argument the view shows the document again.
        */
       animation(engine?: AnimationEngine, tick?: (seconds: number) => void) {
+        this.live();
         view.setAnimationPreview(engine);
         previewTick = engine ? tick : undefined;
         previewClock.pause();
+        wake();
+      },
+      /** Shows a level that runs in the edit view, as in play; `tick` advances it. None: the document again. */
+      live(running?: () => World, tick?: () => void) {
+        if (!running && !liveWorld) return;
+        liveWorld = running;
+        view.setLive(running !== undefined);
+        expose('editLive', String(running !== undefined));
+        previewTick = tick;
+        previewClock.pause();
+        drawnSignature = undefined;
         wake();
       },
       /**

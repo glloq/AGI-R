@@ -29,12 +29,13 @@ import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
 import { spoken, tidy } from './fields';
-import { clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
+import { boundsOf, clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
 import { buildGuides, type RouteDraft } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
 import { mountBehaviours, mountLogic } from './panes';
+import { LiveRun } from './live-run';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { mountCycles } from './cycle-pane';
 import { motionCycles } from '../../content/motion-cycle';
@@ -394,11 +395,68 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
     const session = lab.session();
-    session.edit.animation(preview.engine, onTick);
+    if (live) {
+      // The level runs in the view: it goes on with the change, in this view or the one that replaced it.
+      const run = live;
+      try { run.follow(current); } catch { endLive(); }
+      if (live && session !== attached) session.edit.live(() => run.world, liveTick);
+    }
+    if (!live) session.edit.animation(preview.engine, onTick);
     attached = session;
     wasRunning = false;
     showCamera();
     editor.refreshSelection();
+  }
+
+  // ---- The level running in the view (« Voir tourner » of « Cycles », FINITION-5) ------------------
+  let live: LiveRun | undefined;
+  let liveShown = 0;
+  function liveTick() {
+    if (!live) return;
+    live.tick();
+    const seconds = Math.floor(live.seconds);
+    if (seconds !== liveShown) { liveShown = seconds; cyclePane.tick(); }
+  }
+  function endLive() {
+    live = undefined;
+    lab.session().edit.live();
+  }
+  /** The view goes to what is about to run: the chosen object, else the machines and their belts, else the rounds. */
+  function viewRunning(current: Room) {
+    const cycles = motionCycles(current);
+    const chosen = bench.selected()[0];
+    const alone = chosen && cycles.some(cycle => cycle.entity === chosen.id) ? chosen : undefined;
+    const machines = new Set(cycles.filter(cycle => cycle.kind !== 'Trajet').map(cycle => cycle.entity));
+    const line = alone ? [alone] : machines.size ? current.entities.filter(entity => machines.has(entity.id) || entity.mechanism?.type === 'conveyor') : cycles.flatMap(cycle => entityOf(cycle.entity) ?? []);
+    const bounds = boundsOf(line);
+    if (!bounds) return;
+    const session = lab.session();
+    const placed = frame(bounds, prefs.view === 'top', stage.clientWidth / Math.max(1, stage.clientHeight));
+    session.edit.focus(placed.focus);
+    // Around one object: what comes to it and leaves it.
+    session.orbit = { yaw: session.orbit.yaw, pitch: placed.pitch, distance: alone ? Math.max(5, placed.distance) : placed.distance, tilt: 0 };
+  }
+  function setLive(value: boolean) {
+    const current = room();
+    if (!current || value === (live !== undefined)) return;
+    if (value) {
+      if (waiting()) return report('Une pose attend sa clé : « Poser une clé » (Entrée) ou « Annuler la pose » (Échap) avant de faire tourner le niveau.');
+      if (preview?.running) preview.pause();
+      try {
+        live = new LiveRun(current);
+      } catch (error) {
+        return report(`Le niveau ne peut pas tourner : ${error instanceof Error ? error.message : String(error)}`);
+      }
+      const run = live;
+      run.speed = speed;
+      liveShown = 0;
+      lab.session().edit.live(() => run.world, liveTick);
+      if (prefs.view !== 'free' && !looking && !cameraView) viewRunning(current);
+    } else {
+      endLive();
+      rebuildPreview();
+    }
+    render();
   }
 
   /** The picture through a virtual camera or the clip's camera track, or the editor's own view. */
@@ -566,6 +624,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function seek(next: number, light = false) {
+    setLive(false);
     const current = clip();
     if (!current) return;
     time = round3(Math.max(0, Math.min(current.duration, next)));
@@ -592,6 +651,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function play() {
+    setLive(false);
     const current = clip();
     if (!current || !preview) return;
     if (preview.running) {
@@ -607,6 +667,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     renderBar();
   }
   function stop() {
+    setLive(false);
     if (!preview) return;
     preview.stop();
     time = 0;
@@ -1122,6 +1183,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     selected,
     valueOf,
     held: (entity, property) => pending.get(entity)?.has(property) === true,
+    live: () => live,
+    setLive,
     openClip, setTrack, createClip,
     select,
     seek,
@@ -1525,6 +1588,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         clearInterval(poll);
         poll = 0;
       } else {
+        live = undefined;
         // The level plays: the same panel reads the game's engine, and the test tools act on the real simulation.
         preview = undefined;
         attached = session;
@@ -1591,6 +1655,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   q<HTMLSelectElement>('[data-anim-speed]').onchange = event => {
     speed = Number((event.target as HTMLSelectElement).value) || 1;
     if (preview) preview.speed = speed;
+    if (live) live.speed = speed;
   };
   const modeToggle = q<HTMLButtonElement>('[data-anim-preview-mode]');
   modeToggle.setAttribute('aria-pressed', String(prefs.mode === 'synchronised'));
@@ -1610,6 +1675,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const tabButtons = [...dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')];
   const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
   function showTab(tab: Tab) {
+    // Its stop button leaves with the pane: so does the run.
+    if (tab !== 'cycle') setLive(false);
     prefs.tab = tab;
     if (dockFolded()) setCollapsed(false);
     savePrefs();
@@ -1774,6 +1841,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     robotPane.rest();
     cancelRecording();
     on = false;
+    live = undefined;
     clearInterval(poll);
     poll = 0;
     if (preview?.running) preview.pause();

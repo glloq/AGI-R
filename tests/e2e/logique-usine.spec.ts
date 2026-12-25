@@ -42,3 +42,35 @@ test('Usine · la ligne de production dans Orchestrer, réglée sur place, puis 
   await detail.locator('[data-cycle-automate]').click();
   await expect(page.locator('[data-sheet-tab=""]')).toBeVisible();
 });
+
+// FINITION-5 (docs/190) : la ligne tourne dans la vue d'Animer, sans « Tester ».
+test('Usine · « Voir tourner » : la ligne avance dans la vue, un réglage s’y applique, tout revient à l’arrêt', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=usine&edit=1&atelier=animer');
+  const run = page.locator('[data-cycle-run]');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(run).toHaveAttribute('aria-pressed', 'false', { timeout: 40_000 });
+  await page.locator('[data-cycle-row="camion"]').click();
+  await run.click();
+  await expect(canvas).toHaveAttribute('data-edit-live', 'true');
+  // Ce que R-01 aurait à presser est tenu, et dit.
+  await expect(page.locator('[data-cycle-press="marche"]')).toBeChecked();
+  const clock = async () => parseInt((await page.locator('[data-cycle-clock]').textContent()) ?? '0', 10);
+  await expect.poll(clock).toBeGreaterThan(1);
+  // Un réglage changé pendant la marche : elle continue au même instant.
+  const before = await clock();
+  const speed = page.locator('[data-cycle-detail] [data-cycle-field="speed:1"]');
+  await speed.fill('0.6');
+  await speed.press('Tab');
+  await expect(speed).toHaveValue('0.6');
+  await expect(canvas).toHaveAttribute('data-edit-live', 'true');
+  expect(await clock()).toBeGreaterThanOrEqual(before);
+  await run.click();
+  await expect(canvas).toHaveAttribute('data-edit-live', 'false');
+  await expect(page.locator('[data-cycle-clock]')).toHaveCount(0);
+  // Un autre volet n'a pas de bouton pour l'arrêter : la marche s'arrête avec le sien.
+  await run.click();
+  await page.locator('[data-anim-tab="timeline"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-live', 'false');
+});

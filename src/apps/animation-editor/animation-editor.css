@@ -304,6 +304,8 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 /* Pane « Cycles » (LOGIQUE-1, docs/163). */
 .anim-pane.anim-cycles:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 320px); gap: 10px; min-height: 0; overflow: hidden; }
 .anim-cycles > * { min-height: 0; overflow-y: auto; }
+.cycle-run { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 0 6px; background: var(--panel, #131c27); }
+.cycle-clock { min-width: 3.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .anim-cycles h4 { margin: 8px 0 3px; color: #8fa3b8; font-size: .78rem; }
 .cycle-row { display: grid; grid-template-columns: minmax(90px, 170px) minmax(0, 1fr) 4.2rem; gap: 8px; align-items: center; width: 100%; padding: 3px 6px; border: 1px solid transparent; background: none; text-align: left; }
 .cycle-row:hover { background: #1d2a39; }
