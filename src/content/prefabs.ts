@@ -1,7 +1,7 @@
 import { JACK_DIALS } from './jacks';
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
-import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, puzzleTablePrefab, slidingPrefab } from './puzzles';
+import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, puzzleTablePrefab, slidingPrefab, tablePrefabs } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { linePrefabs } from './line-prefabs';
 import { robotArmPrefabs } from './robot-arm-prefabs';
@@ -82,7 +82,9 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...cabinetPrefabs,
   // Lot LOGIQUE-1 (docs/164): the components table.
   'logic-table': logicTablePrefab,
-  // Lot TABLES-1: the other puzzle tables of the family, chosen in the inspector.
+  // Lots TABLES-1 and TABLES-3: the other puzzle tables of the family, one each. `table-puzzle` was
+  // their only card: no longer offered, kept for the levels built with it.
+  ...tablePrefabs,
   'table-puzzle': puzzleTablePrefab(),
   // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
   'electric-cabinet': electricCabinetPrefab,

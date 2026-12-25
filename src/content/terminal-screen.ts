@@ -69,13 +69,14 @@ export function arcadeMarqueeLayout([w, h, d]: Vec3, lift = 0.004) {
 /**
  * LOGIQUE-1 (docs/164): the board of the components table, on its top leaning toward the player.
  * `center` is on the face of the board; `up` runs up the slope (away from the player).
+ * TABLES-3: a puzzle table (`puzzle`) has a lower board, shorter by the apparatus standing behind it.
  */
-export function logicTableLayout([w, h, d]: Vec3) {
-  const front = 0.7 * h, back = 0.9 * h;
-  const length = Math.hypot(back - front, 0.96 * d);
-  const up: [number, number, number] = [0, (back - front) / length, -0.96 * d / length];
+export function logicTableLayout([w, h, d]: Vec3, puzzle = false) {
+  const [front, back, deep, shift] = puzzle ? [0.52 * h, 0.72 * h, 0.86 * d, 0.05 * d] : [0.7 * h, 0.9 * h, 0.96 * d, 0];
+  const length = Math.hypot(back - front, deep);
+  const up: [number, number, number] = [0, (back - front) / length, -deep / length];
   const normal: [number, number, number] = [0, -up[2], up[1]];
-  const center: [number, number, number] = [0, (front + back) / 2 - h / 2, 0];
+  const center: [number, number, number] = [0, (front + back) / 2 - h / 2, shift];
   return { up, normal, center, width: 0.94 * w, height: length };
 }
 
@@ -117,7 +118,7 @@ export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'a
     const layout = arcadeScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };
   } else if (entity.model === 'logic-table') {
-    local = logicTableLayout([w, h, d]);
+    local = logicTableLayout([w, h, d], entity.mechanism?.type === 'terminal' && entity.mechanism.table !== undefined);
   } else if (entity.mechanism?.type === 'terminal') {
     const layout = terminalScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };

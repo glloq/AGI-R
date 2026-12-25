@@ -1,9 +1,9 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { emptyWiring, gateAt, lampPin, tableOf, type Gate } from '../../content/logic-table';
-import { MAX_BLOCKS, MAX_TRAY, TABLE_COLORS, type TableKind } from '../../content/tables/kinds';
 import { logicTableLayout } from '../../content/terminal-screen';
 import { rgb, type Vec3 } from './mesher';
 import { darkSteel, fitted, shades, steel, type Builder } from './parts';
+import { puzzleTable } from './puzzle-tables';
 
 /*
  * Lot 38 of the kit (lot LOGIQUE-1, docs/164, greg 2026-12-23): the components table. A workbench
@@ -21,6 +21,9 @@ const CHIPS: Readonly<Record<Gate, string>> = { and: '#4f9be0', or: '#5cc07a', x
 const MIDDLE = 0.1;
 
 const logicTable: Builder = ({ body, light }, { size, color, mechanism, board }) => {
+  // TABLES-1, TABLES-3: a puzzle table has its own bench and its own apparatus.
+  const puzzle = mechanism?.type === 'terminal' ? mechanism.table : undefined;
+  if (puzzle) return puzzleTable(body, light, size, color, puzzle.kind, board && 'laid' in board ? board : undefined);
   const [w, h] = size;
   const c = shades(color);
   const put = fitted(size);
@@ -39,22 +42,6 @@ const logicTable: Builder = ({ body, light }, { size, color, mechanism, board })
       [(x[1] - x[0]) / 2 * w, (y[1] - y[0]) / 2 * height, (z[1] - z[0]) / 2 * h], paint);
   };
   on(body, [-0.48, 0.48], [-0.48, 0.48], [-0.09, -0.03], c.base);
-  const puzzle = mechanism?.type === 'terminal' ? mechanism.table : undefined;
-  if (puzzle) {
-    // TABLES-1: a puzzle table on the same bench. Its board in the lacquer of its kind, the pieces
-    // the player laid as flat blocks where they are in the game, those left in the tray at the front.
-    on(body, [-0.45, 0.45], [-0.44, 0.44], [-0.03, 0], rgb(TABLE_COLORS[puzzle.kind]));
-    on(body, [-0.45, 0.45], [-0.44, -0.27], [-0.02, 0.004], darkSteel);
-    const played = board && 'laid' in board ? board : undefined;
-    for (const [x, y, wide, high, tone, stack = 1] of played?.laid.slice(0, MAX_BLOCKS) ?? []) {
-      on(body, [-0.43 + (x - wide / 2) * 0.86, -0.43 + (x + wide / 2) * 0.86], [-0.24 + (y - high / 2) * 0.66, -0.24 + (y + high / 2) * 0.66], [-0.005, 0.03 + 0.035 * Math.min(4, stack)], rgb(tone));
-    }
-    (played?.tray.slice(0, MAX_TRAY) ?? TRAY_AT_REST[puzzle.kind]).forEach((tone, at, tray) => on(body, [(at - (tray.length - 1) / 2) * 0.068 - 0.026, (at - (tray.length - 1) / 2) * 0.068 + 0.026], [-0.4, -0.31], [-0.005, 0.045], rgb(tone)));
-    // Its lamp, in a corner: on once the board is right.
-    on(body, [0.36, 0.44], [0.3, 0.42], [-0.005, 0.03], darkSteel);
-    on(light, [0.375, 0.425], [0.32, 0.4], [0.03, 0.09], c.light);
-    return;
-  }
   on(body, [-0.45, 0.45], [-0.44, 0.44], [-0.03, 0], lacquer);
   // CIRCUIT-3: the player's board. Components not laid yet wait in the tray at the front, the others
   // are on their socket, and every wire is a golden track.
@@ -105,14 +92,6 @@ const logicTable: Builder = ({ body, light }, { size, color, mechanism, board })
   // The output lamp.
   on(body, [0.36, 0.44], [MIDDLE - 0.1, MIDDLE + 0.1], [-0.005, 0.03], darkSteel);
   on(light, [0.375, 0.425], [MIDDLE - 0.065, MIDDLE + 0.065], [0.03, 0.09], c.light);
-};
-
-/** What the tray of a table never opened holds: a few pieces of its kind, so that one tells a puzzle from a bare bench. */
-const TRAY_AT_REST: Readonly<Record<TableKind, readonly string[]>> = {
-  optics: ['#dfe9ee', '#dfe9ee', '#3f9e4d', '#7fc4e8'], 'mirror-box': ['#dfe9ee', '#dfe9ee', '#dfe9ee'], shadows: ['#c8963e', '#c8963e', '#c8963e', '#c8963e', '#c8963e'],
-  colors: ['#c9443a', '#3f9e4d', '#4070c8', '#c9d3d8'], 'light-table': ['#ffeaa0', '#ffeaa0', '#ffeaa0'], electric: ['#ffd257', '#ffd257', '#d98c4a', '#8a5a34'],
-  relay: ['#3f8f86', '#3f8f86', '#3f8f86', '#d9a441'], grafcet: ['#3f78b8', '#3f78b8', '#c06a35', '#c06a35', '#c06a35'], program: ['#3f9e5c', '#3f9e5c', '#3f9e5c', '#b8862e'],
-  gears: ['#d9a441', '#d9a441', '#d9a441', '#d9a441'], neural: ['#b8862e', '#3f9e5c', '#3f9e5c', '#c04a50'],
 };
 
 export const decorLot38Builders: Readonly<Partial<Record<KitAssetId, Builder>>> = { 'logic-table': logicTable };

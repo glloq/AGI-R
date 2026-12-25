@@ -3,6 +3,8 @@ import { kitAssets } from './kit-catalog';
 import type { Mechanism } from './room';
 import { dressings } from './dressed-prefabs';
 import { cabinetKey, GENERATIONS } from './mini-game-generations';
+import { tableKey } from './puzzles';
+import { TABLE_KINDS } from './tables/kinds';
 
 type MechanismType = Mechanism['type'];
 
@@ -187,7 +189,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
-      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table', 'table-puzzle') },
+      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table', ...TABLE_KINDS.map(tableKey)) },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
@@ -203,7 +205,9 @@ export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:securi
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
   'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button',
   // BORNES-3: mini-games are only offered on the arcade cabinets; levels made with these screens still open.
-  'prefab:puzzle-pipes', 'prefab:puzzle-sliding', 'prefab:puzzle-lights'];
+  'prefab:puzzle-pipes', 'prefab:puzzle-sliding', 'prefab:puzzle-lights',
+  // TABLES-3: the only card of the puzzle tables until each had its own.
+  'prefab:table-puzzle'];
 
 /** Decor functions: a filter across rooms. Wall, ceiling and floor covers come from the placement. */
 export const decorFunctions = [
