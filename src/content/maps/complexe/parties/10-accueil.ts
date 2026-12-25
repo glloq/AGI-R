@@ -27,6 +27,7 @@ export default {
       'Pédale à l’ouest : le « Programme ».',
       'Boîtes et cônes : [R], puis [G].',
       '[3] humanoïde : la grande boîte.',
+      'Mur nord : la plateforme à vérins.',
       'La cage du tank monte à l’étage.',
       'Là-haut : ZIA, Bleu, le terminal',
       'et le tableau des scores.',

@@ -4091,7 +4091,9 @@ export class World {
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
-    this.traction.hold = this.traction.lost > 0 && this.deck ? DECK_SLIP : fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
+    // Off balance on a leaning deck (docs/195), it slides down it.
+    this.traction.rub = this.traction.lost > 0 && this.deck ? DECK_SLIP : 1;
+    this.traction.hold = this.traction.rub < 1 ? DECK_SLIP : fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
     // A dragged block swings round R-01 no faster than it is pushed (MAINS-5).
     const drag = this.gripper.drag;
     const most = drag && asked !== 0 ? this.gripper.haulTurn(this.haulShare(drag.entity), seconds) : Infinity;

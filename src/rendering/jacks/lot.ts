@@ -57,9 +57,9 @@ export class JackLot {
     const height = entity.form?.params.h ?? thick;
     const floor = entity.position[1] + half - height + (pose ? 0 : object.position.y - entity.position[1]);
     const thin = Math.max(0.014, Math.min(0.03, Math.min(w, d) * 0.018));
-    // Three stations: the back, then the two front corners (the front is −z).
+    // Three stations: the back, then the two front corners (the front is −z, turned with the deck).
     for (let station = 0; station < 3; station++) {
-      const middle = [90, 215, 325][station]! * Math.PI / 180;
+      const middle = ([90, 215, 325][station]! - 90 * (entity.yaw ?? 0)) * Math.PI / 180;
       for (const side of entity.jacks.count === 6 ? [-1, 1] : [0]) {
         // Feet close together below, wide apart above: two neighbours meet under the deck.
         this.around(this.from, middle + side * 0.16, w / 2 + 0.14, d / 2 + 0.14, 0).add(this.spot.set(entity.position[0], floor + thin, entity.position[2]));

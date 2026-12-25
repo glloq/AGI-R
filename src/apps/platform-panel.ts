@@ -591,7 +591,7 @@ function jackSection(entity: Entity, update: Update, room: Room | undefined, red
       if (!item.jacks) {
         held = withFormChange(held, { param: ['mount', PLATFORM_MOUNTS.indexOf('float')] });
         if (platformChoice(held.form?.params ?? {}).edge === 'rail') held = withFormChange(held, { param: ['edge', PLATFORM_EDGES.indexOf('band')] });
-        if (held.size[1] < 0.3) held = withFormChange(held, { param: ['h', 0.6] });
+        if ((held.form?.params.h ?? 0) < 0.3) held = withFormChange(held, { param: ['h', 0.6] });
       }
       return (next = { ...held, jacks: value });
     }, live);
@@ -661,7 +661,7 @@ function jackSection(entity: Entity, update: Update, room: Room | undefined, red
       return { ...rest, ...(Object.keys(next).length ? { dials: next } : {}) };
     }));
   }
-  const most = Math.floor(reachedAngle(entity.size[0], entity.size[2], entity.size[1]));
+  const most = Math.floor(reachedAngle(entity.size[0], entity.size[2], entity.form?.params.h ?? entity.size[1]));
   box.append(el('p', { className: 'hint' }, `${jacks.angle > most ? `À cette hauteur elle ne penche que de ${most}° : montez-la ou réduisez-la pour aller plus loin. ` : ''}${jacks.mode === 'always' ? 'Elle bouge sans arrêt, levée.' : 'Au repos elle est posée au sol, à plat : R-01 y monte en roulant.'} Ce que R-01 en fait se règle dans la fiche du robot.`));
   return box;
 }

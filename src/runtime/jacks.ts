@@ -107,7 +107,7 @@ export class JackDecks {
         // It rises flat first, then leans.
         const raised = item.top - pose.y < 0.12;
         if (raised) item.phase += seconds / period;
-        const [gx, gz, heave, sx, sz, yaw] = program(motion, item.phase, (jacks.toward ?? 0) * Math.PI / 180);
+        const [gx, gz, heave, sx, sz, yaw] = program(motion, item.phase, ((jacks.toward ?? 0) - 90 * (body.yaw ?? 0)) * Math.PI / 180);
         const steep = Math.tan((angle === undefined ? jacks.angle : Math.min(35, angle * JACK_ANGLE_STEP)) * Math.PI / 180) * (raised ? 1 : 0);
         const share = Math.min(steep, steepestLean(body.size[0], body.size[2], item.top + Math.min(0, heave) - item.base, gx, gz) / Math.max(1, Math.hypot(gx, gz)));
         goal = [item.top + (raised ? heave : 0), gx * share, gz * share, sx, sz, yaw];

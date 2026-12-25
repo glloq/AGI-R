@@ -18,7 +18,7 @@ export interface Jacks {
   readonly angle: number;
   /** Seconds of one swing. */
   readonly period: number;
-  /** `still`: the side that goes down, degrees (0: the front, −z; 90: the right, +x). */
+  /** `still`: the side that goes down, degrees (0: the front, −z; 90: the right, +x), turned with the deck. */
   readonly toward?: number | undefined;
   /** `always` at work; `auto`: once R-01 is on it; `signal`: while `on` sends yes. At rest it lies low and flat. */
   readonly mode: (typeof JACK_MODES)[number];
