@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { Entity } from '../../content/room';
 import type { Face } from '../../content/surface-materials';
+import { OPEN_UNDERSIDE, stairSteps } from '../../runtime/terrain';
 import { faceUv } from '../../content/uv';
 import { faceSurface, layout, materialKey, type FacePatch } from './geometry';
 
@@ -11,8 +12,10 @@ type Vec3 = [number, number, number];
  * box (world axes), so painting follows the collider exactly. Triangles are wound outward. With
  * colliders (a duct's shell, PL-18), each collision box is painted instead of the whole box.
  */
-export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] }): FacePatch[] {
+export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] } & Pick<Entity, 'shape' | 'slope' | 'riser' | 'open'>): FacePatch[] {
   if (entity.shear) return sheared(entity, entity.shear);
+  if (entity.slope && entity.shape === 'ramp') return ramped(entity, entity.slope);
+  if (entity.slope && entity.shape === 'stairs') return stepped(entity, entity.slope);
   if (!entity.colliders) return boxPatches(entity, [0, 0, 0]);
   return entity.colliders.flatMap(({ min, max }) => {
     const offset = [0, 1, 2].map(axis => ((min[axis]! + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as Vec3;
@@ -67,8 +70,64 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: N
   });
 }
 
-/** The faces of one box (`entity`, world centre), positions relative to that centre plus `offset`. */
-function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offset: Vec3): FacePatch[] {
+type Sloped = Pick<Entity, 'surface' | 'size' | 'position' | 'riser' | 'open'>;
+type Slope = NonNullable<Entity['slope']>;
+
+/** Along which axis a slope climbs, and which way. */
+const climb = (slope: Slope) => [slope[1] === 'x' ? 0 : 2, slope[0] === '+' ? 1 : -1] as const;
+
+/**
+ * A painted ramp: the wedge R-01 drives on, its foot on the floor and its high end as tall as the
+ * box; open underneath, a slab along the slope.
+ */
+function ramped(entity: Sloped, slope: Slope): FacePatch[] {
+  const [axis, way] = climb(slope);
+  const [height, length] = [entity.size[1], entity.size[axis]!];
+  if (entity.open && height > OPEN_UNDERSIDE) return sheared(entity, { axis: axis === 0 ? 'x' : 'z', rise: way * (height - OPEN_UNDERSIDE) });
+  const low: Face = axis === 0 ? (way > 0 ? 'west' : 'east') : way > 0 ? 'north' : 'south';
+  const size = Math.hypot(height, length);
+  const wedge = boxPatches(entity, [0, 0, 0], point => {
+    if (point[1] > 0) point[1] = (way * point[axis]!) / length * height;
+  });
+  return wedge.filter(patch => patch.face !== low).map(patch => {
+    if (patch.face === 'bottom') return patch;
+    if (patch.face === 'top') {
+      const normals = patch.normals.slice();
+      for (let at = 0; at < normals.length; at += 3) {
+        normals[at + 1] = length / size;
+        normals[at + axis] = -way * height / size;
+      }
+      return { ...patch, normals };
+    }
+    // Its upper edge follows the slope: the foot line measures from the floor, as on any side.
+    const edges: number[] = [];
+    for (let at = 0; at < patch.positions.length; at += 3) {
+      const up = patch.positions[at + 1]! + height / 2;
+      edges.push(up, (0.5 + (way * patch.positions[at + axis]!) / length) * height - up);
+    }
+    return { ...patch, edges };
+  });
+}
+
+/** Painted stairs: one box a step, as many as R-01 climbs. */
+function stepped(entity: Sloped, slope: Slope): FacePatch[] {
+  const [axis, way] = climb(slope);
+  const [height, length] = [entity.size[1], entity.size[axis]!];
+  const steps = Math.min(48, stairSteps(height, entity.riser));
+  return Array.from({ length: steps }, (_, step) => {
+    const top = (step + 1) / steps * height;
+    const under = entity.open ? Math.max(0, step / steps * height - OPEN_UNDERSIDE) : 0;
+    const size: Vec3 = [...entity.size];
+    size[1] = top - under;
+    size[axis] = length / steps;
+    const offset: Vec3 = [0, (top + under - height) / 2, 0];
+    offset[axis] = way * ((step + 0.5) / steps - 0.5) * length;
+    return boxPatches({ surface: entity.surface, size, position: entity.position.map((value, k) => value + offset[k]!) as Vec3 }, offset);
+  }).flat();
+}
+
+/** The faces of one box (`entity`, world centre), positions relative to that centre plus `offset`; `bend` moves its corners. */
+function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offset: Vec3, bend?: (corner: Vec3) => void): FacePatch[] {
   const patches: FacePatch[] = [];
   const half = entity.size.map(value => value / 2) as Vec3;
   for (const face of Object.keys(layout) as Face[]) {
@@ -92,6 +151,7 @@ function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offse
     const facing = (e1[1]! * e2[2]! - e1[2]! * e2[1]!) * normal[0] + (e1[2]! * e2[0]! - e1[0]! * e2[2]!) * normal[1] +
       (e1[0]! * e2[1]! - e1[1]! * e2[0]!) * normal[2];
     if (facing < 0) corners = corners.reverse();
+    if (bend) corners.forEach(bend);
     const tint = new Color(surface.tint);
     const positions: number[] = [];
     const normals: number[] = [];

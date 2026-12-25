@@ -13,3 +13,9 @@ greg a joué le niveau et l'a annoté pièce par pièce. Détail : [docs/183](..
 Un mode du robot débloqué en cours de partie n'affichait son bouton qu'au changement de forme suivant :
 au téléphone, sans la touche 2, R-01 restait bloqué en tank compact après la disquette. Le sélecteur de
 modes suit désormais aussi les modes ouverts ou fermés par une réaction. Essai : `tests/e2e/robot-modes.spec.ts`.
+
+## Rampes et escaliers peints
+
+Une rampe ou un escalier avec une matière (`surface`) était dessiné comme sa boîte entière : la table du
+tri, son toboggan et l'estrade de Rouge montraient un mur là où R-01 monte. `surfacePatches` suit
+maintenant la pente et les marches, dans tous les niveaux. Essai : `tests/surfaces.test.ts`.
