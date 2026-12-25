@@ -45,7 +45,7 @@ export interface AiVoice {
   readonly melody?: number | undefined;
   /** VOIX-2 (docs/112) : force de l'humeur sur la voix (0 : jamais, 1 : absent, 2 : très marquée). */
   readonly mood?: number | undefined;
-  /** VOIX-4 : volume de cette IA (×, 0 à 2 ; absent : 1), en plus du réglage « Voix des IA » du joueur. */
+  /** VOIX-3 : volume de cette IA (×, 0 à 2 ; absent : 1), en plus du réglage « Voix des IA » du joueur. */
   readonly volume?: number | undefined;
   /** COMPLEXE-5 (docs/178) : elle parle par le haut-parleur proche de R-01, même avec du réseau (absent : par le réseau). */
   readonly speaker?: boolean | undefined;
