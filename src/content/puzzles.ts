@@ -6,6 +6,8 @@ import { compactCabinets } from './arcade-variants';
 import { cabinetKey, GENERATIONS, type Generation } from './mini-game-generations';
 import { LEVEL_WORDS, CABINET_COLORS, defaultGame, MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
 import type { Entity, Room } from './room';
+import type { TableKind } from './tables/kinds';
+import { TABLE_WORDS } from './tables/words';
 
 /**
  * E-1 (greg answer 136: the clue stands by the keypad): when the code of a keypad changes, the
@@ -25,6 +27,7 @@ export function puzzleWords(entity: Pick<Entity, 'mechanism'>): string | undefin
   const mechanism = entity.mechanism;
   if (mechanism?.type === 'terminal' && mechanism.grid) return `${MINI_GAMES[mechanism.grid.game].label} ${sizeWords(mechanism.grid.game, mechanism.grid.size).toLowerCase()}`;
   if (mechanism?.type === 'terminal' && mechanism.circuit) return `Circuit à câbler, ${mechanism.circuit.own ? `${Math.log2(mechanism.circuit.own.result.length)} entrées` : LEVEL_WORDS[mechanism.circuit.level]!.toLowerCase()}`;
+  if (mechanism?.type === 'terminal' && mechanism.table) return `${TABLE_WORDS[mechanism.table.kind].label}, ${LEVEL_WORDS[mechanism.table.level]!.toLowerCase()}`;
   if (mechanism?.type === 'terminal') return `Code ${mechanism.answers[0] ?? ''}`.trim();
   if (mechanism?.type === 'sequence') return `Ordre ${mechanism.steps.map(step => step.toUpperCase()).join(' · ')}`;
   if (mechanism?.type === 'weight-plate') return `Poids ${String(mechanism.threshold).replace('.', ',')} kg ou plus`;
@@ -93,6 +96,21 @@ export const logicTablePrefab: MiniGamePrefab = {
   ],
   links: [{ from: 'table', to: 'lamp' }],
 };
+
+/**
+ * TABLES-1 (docs/194): the other puzzle tables, on the same bench as the components
+ * table. One card, as for a cabinet (greg, MJ-12): the table is chosen in the inspector. Solved, it
+ * gives its signal to whatever is linked to it.
+ */
+export const puzzleTablePrefab = (kind: TableKind = 'optics'): MiniGamePrefab => ({
+  label: 'Table d’énigme',
+  entities: [
+    { id: 'table', label: TABLE_WORDS[kind].label, position: [0, 0.25, 0], size: [0.8, 0.5, 0.56], color: '#4a6472', solid: true, model: 'logic-table',
+      mechanism: { type: 'terminal', prompt: TABLE_WORDS[kind].prompt, answers: ['table'], table: { kind, level: 1, seed: 1 } } } as Entity,
+    { id: 'lamp', label: 'Voyant de la table', position: [0.54, 0.05, 0.2], size: [0.1, 0.1, 0.1], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
+  ],
+  links: [{ from: 'table', to: 'lamp' }],
+});
 
 /** `arcade-cabinet` stays the G1 one: levels and tools already name it. */
 export const cabinetPrefabs = Object.fromEntries(GENERATIONS.map(id => [cabinetKey(id), cabinetPrefab(id)]));

@@ -43,10 +43,11 @@ import store from './complexe-valides/99-reserve';
 
 /**
  * Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects.
- * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost.
+ * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
+ * they stand in the red room, where the crate, the arm and the components table are here.
  */
-const withoutHandProps = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED, DRAGGED_TABLE] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE) });
+const withoutPropsToJudge = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED, DRAGGED_TABLE] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
-export const complexeValidesRoom = (): Room => withoutHandProps(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
   flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));

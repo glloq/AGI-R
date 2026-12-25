@@ -1,5 +1,5 @@
 import type { Fitting } from '../../content/fitting-place';
-import type { Wiring } from '../../content/logic-table';
+import type { LaidBoard } from '../../content/tables/kinds';
 import type { Mechanism } from '../../content/room';
 import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 
@@ -31,8 +31,8 @@ export interface KitSpec {
   readonly riser?: number;
   /** Ramp or stairs open underneath (entity `open`): a flight on a sloped underside. */
   readonly open?: boolean;
-  /** CIRCUIT-3: what the player laid on a components table; nothing yet when absent. */
-  readonly board?: Wiring;
+  /** CIRCUIT-3, TABLES-1: what the player laid on a components table or a puzzle table; nothing yet when absent. */
+  readonly board?: LaidBoard;
   /** A belt: the points of its motor (docs/172). */
   readonly fittings?: readonly Fitting[] | undefined;
 }
