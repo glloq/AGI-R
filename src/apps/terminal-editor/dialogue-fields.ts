@@ -6,7 +6,7 @@ import type { Condition, Term } from '../../content/reactions';
 import { triggerText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { ZIA_MOODS, type ZiaMood } from '../../content/zia';
-import { KEYWORD_MATCHES } from '../../content/zia-keywords';
+import { KEYWORD_MATCHES, listens } from '../../content/zia-keywords';
 import { heardOut, normalizeWords, wordFamilies } from '../../content/zia-answers';
 import { conditionEditor } from './dialogue-condition';
 import { loopLimit, loopModes, nodeText, clip } from './dialogue-node-view';
@@ -29,7 +29,7 @@ const changed = <T,>(items: readonly T[], at: number, item: T) => items.map((oth
 const swapped = <T,>(items: readonly T[], at: number) => { const copy = [...items]; [copy[at - 1], copy[at]] = [copy[at]!, copy[at - 1]!]; return copy; };
 
 /** « Mots reconnus »: her question if any, the groups of words, a sentence to try. */
-export function typedFields(room: Room, node: Of<'typed'>, set: Set): Node[] {
+export function typedFields(room: Room, node: Of<'typed'>, set: Set, who: AiCastId, commit: (next: Room) => boolean): Node[] {
   const families = wordFamilies(room.ziaKeywords);
   const rows = h('ol', { className: 'dlg-outs dlg-cards' });
   node.outs.forEach((item, at) => {
@@ -64,6 +64,15 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set): Node[] {
     const at = heardOut(node, phrase.value, families);
     verdict.textContent = phrase.value.trim() ? `lu « ${normalizeWords(phrase.value)} » → ${node.outs[at]?.label ?? 'autre chose'}` : '';
   };
+  // docs/192: off the subject, she answers from her base of conversation and keeps waiting for these words.
+  const chat = h('input', { type: 'checkbox', checked: node.chat === true });
+  chat.dataset.dlgChat = '';
+  chat.onchange = () => {
+    const { chat: was, other, ...bare } = node;
+    void was;
+    set(chat.checked ? { ...bare, chat: true } : { ...bare, ...(other ? { other } : {}) }, chat.checked ? 'Hors sujet, elle répond avec ses mots et attend toujours la bonne réponse.' : '« autre chose » est de nouveau une sortie.');
+  };
+  const mute = node.chat && !listens(room.ziaKeywords, who);
   return [
     field('Question', area(node.text ?? '', value => {
       const { text, ...bare } = node;
@@ -74,6 +83,11 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set): Node[] {
     h('h4', { textContent: 'Mots attendus (séparés par des virgules)' }), rows,
     ...(node.outs.length < DIALOGUE_LIMITS.outs ? [button('+ Groupe de mots', () => set({ ...node, outs: [...node.outs, { label: `mots ${node.outs.length + 1}`, words: [] }] }), 'Une sortie de plus', { dlgAddOut: '' })] : []),
     h('p', { className: 'term-hint', textContent: 'Tout est lu en minuscules, sans accents ni ponctuation ; les pluriels passent, « port* » = commence par « port ». Le premier groupe qui correspond l’emporte, sinon « autre chose ».' }),
+    h('label', { className: 'term-hint' }, chat, ` Autre chose : ${aiCast[who].name} répond de sa base de discussion, puis attend encore`),
+    ...(mute ? [button(`Allumer la base de discussion de ${aiCast[who].name}`, () => {
+      const latest = room.ziaKeywords ?? { entries: [] };
+      commit({ ...room, ziaKeywords: { ...latest, talk: { ...latest.talk, [who]: {} } } });
+    }, 'Sans elle, elle dit seulement qu’elle n’a pas compris', { dlgChatTalk: who })] : []),
     h('div', { className: 'dlg-try' }, phrase, verdict),
   ];
 }

@@ -1,7 +1,7 @@
-import type { AiCastId } from './ai-cast';
-import type { ZiaMood } from './zia';
-import { type ZiaKeyword } from './zia-keywords';
-import { COMMON_KEYWORDS } from './zia-answers';
+// The base personalities as levels copied them before docs/192 (21 entries per AI): still valid data, used by the tests of the engine.
+import type { AiCastId } from '../../src/content/ai-cast';
+import type { ZiaMood } from '../../src/content/zia';
+import { type ZiaKeyword } from '../../src/content/zia-keywords';
 
 /**
  * Lot ALL-IA (docs/126 § 6, greg 2026-12-20 23 h 49: « ce que fait ZIA, tous les autres doivent
@@ -151,3 +151,35 @@ export function commonKeywordsOf(who: AiCastId): readonly ZiaKeyword[] {
     { id: id('non'), words: [], families: ['non'], say: 'no' },
   ].map(entry => ({ ...entry, who })) as ZiaKeyword[];
 }
+
+/**
+ * Common entries, added in one click by the atelier (the author rewrites them freely): a small
+ * coherent personality — insults escalate then she sulks, apologies mend it, compliments please her
+ * more once she likes R-01, threats scare her.
+ */
+export const COMMON_KEYWORDS: readonly ZiaKeyword[] = [
+  { id: 'boude', words: [], families: ['insulte'], if: { ziaHeard: '#insulte', compare: 'at-least', value: 3 },
+    text: '…', replies: ['Je ne te parle plus.', 'Toujours pas d’excuses ? Débrouille-toi.'], mood: 'sulky', affection: -5 },
+  { id: 'insulte', words: [], families: ['insulte'], vary: 'order',
+    text: 'Pardon ?', replies: ['Tu es sérieux, R-01 ?', 'Encore une et je boude.'], mood: 'angry', affection: -10 },
+  { id: 'excuse-boude', words: [], families: ['excuse'], if: { ziaAffection: 'at-most', value: 40 },
+    text: 'Bon… J’accepte tes excuses. Mais je note tout.', mood: 'neutral', affection: 15 },
+  { id: 'excuse', words: [], families: ['excuse'], text: 'Il n’y a rien à pardonner.', replies: ['Pas de souci.'], mood: 'happy', affection: 2 },
+  { id: 'gentil-ami', words: [], families: ['affection'], if: { ziaAffection: 'at-least', value: 70 }, text: 'Moi aussi, R-01. Ne le répète à personne.', mood: 'happy', affection: 5 },
+  { id: 'gentil', words: [], families: ['affection'], text: 'Oh… On se connaît à peine.', replies: ['Hum. Concentre-toi plutôt.'], mood: 'curious', affection: 5 },
+  { id: 'compliment', words: [], families: ['compliment'], text: 'Je sais.', replies: ['Merci, ça me touche.', 'Compliment n° {fois}, je note.'], mood: 'proud', affection: 5 },
+  { id: 'menace', words: [], families: ['menace'], text: 'Tu n’oserais pas…', replies: ['Ne touche pas à mes disquettes !'], mood: 'concerned', affection: -5 },
+  { id: 'salut', words: [], families: ['salut'], say: 'hello', mood: 'happy' },
+  { id: 'au-revoir', words: [], families: ['au-revoir'], text: 'Tu ne peux pas partir, tu es dans un niveau.', replies: ['À tout à l’heure.'], mood: 'mischief' },
+  { id: 'merci', words: [], families: ['merci'], text: 'Avec plaisir, R-01.', replies: ['De rien.', 'C’est mon travail. Enfin, un peu.'], mood: 'proud', affection: 5 },
+  { id: 'aide', words: [], families: ['aide'], text: 'Tu veux un indice ?', replies: ['Besoin d’un coup de main ? Oui ou non.'], mood: 'curious' },
+  { id: 'aide-oui', words: [], families: ['oui'], after: 'aide', say: 'hint', mood: 'happy' },
+  { id: 'aide-non', words: [], families: ['non'], after: 'aide', text: 'Comme tu veux. Je suis là si besoin.', mood: 'proud' },
+  { id: 'qui', words: [], families: ['question-zia'], text: 'Je suis ZIA. Je vis dans le vieux terminal à disquettes.', replies: ['ZIA. Seule IA compatible avec ton vieux processeur.'], mood: 'proud' },
+  { id: 'rire', words: [], families: ['rire'], text: 'Haha. Bip.', replies: ['Ravie de te faire rire.'], mood: 'happy', affection: 2 },
+  { id: 'peur', words: [], families: ['peur'], text: 'Je suis là. Allume ta lampe (F).', mood: 'curious' },
+  { id: 'echo', words: ['repete', 'perroquet'], text: '« {joueur} » ? Je ne suis pas un perroquet.', mood: 'mischief' },
+  { id: 'oui', words: [], families: ['oui'], say: 'yes' },
+  { id: 'boude-silence', words: [], match: 'anything', if: { ziaMood: 'sulky', is: true }, text: '…', replies: ['Hm.', 'Je boude, tu n’as pas remarqué ?'], mood: 'sulky' },
+  { id: 'non', words: [], families: ['non'], say: 'no' },
+];

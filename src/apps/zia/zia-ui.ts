@@ -4,7 +4,7 @@ import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } fro
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia-memory';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
-import { entriesOf } from '../../content/zia-keywords';
+import { listens } from '../../content/zia-keywords';
 import type { World } from '../../runtime/world';
 
 /**
@@ -307,7 +307,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   /** Lot ALL-IA: the AIs who answer the player's words: those the level gave words to, and those whose dialogue waits for an answer. */
   function writable() {
     const asking = world.dialogues.awaits();
-    return aiCastIds.filter(who => asking.includes(who) || entriesOf(world.room.ziaKeywords, who).length > 0);
+    return aiCastIds.filter(who => asking.includes(who) || listens(world.room.ziaKeywords, who));
   }
 
   /** Lot TEL-1: the menu, one row per AI: her face, her name, her last message, what is unread, whether she waits. */
