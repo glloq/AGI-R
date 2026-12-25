@@ -1,6 +1,7 @@
 import { outsideRooms, outsideText } from '../content/level-play-checks';
 import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
+import { toolName } from '../content/equipment';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
@@ -126,13 +127,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const room = editor.document;
     if (!room) return false;
     if (!proposal.valid) {
-      editor.report(proposal.reason ?? 'Placement impossible ici.');
+      editor.refuse(proposal.reason ?? 'Placement impossible ici.');
       return false;
     }
     if (proposal.kind === 'entity') {
       // A line that has no place left goes on: its belt is made longer in the same step (docs/172).
       const base = proposal.longer ? lengthened(room, proposal.entity.parent!, proposal.longer) : room;
-      if (typeof base === 'string') { editor.report(base); return false; }
+      if (typeof base === 'string') { editor.refuse(base); return false; }
       const done = editor.commit({ ...base, entities: [...base.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
       // LIENS-23: said at once, not only in « À vérifier ».
       const outside = done && editor.document && outsideRooms(editor.document).find(item => item.id === proposal.entity.id);
@@ -151,7 +152,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       if (done && lead && !asked) editor.choose(lead.id);
       return done;
     } catch (error) {
-      editor.report(describeError(error));
+      editor.refuse(describeError(error));
       return false;
     }
   }
@@ -224,7 +225,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return;
     }
     if (!to || !valid) {
-      editor.report(capsule ? 'La capsule de départ se pose sur un sol.' : 'Le départ du robot se place sur une surface horizontale.');
+      editor.refuse(capsule ? 'La capsule de départ se pose sur un sol.' : 'Le départ du robot se place sur une surface horizontale.');
       return;
     }
     if (capsule) {
@@ -252,11 +253,11 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const receivers = room.entities.filter(item => item.id !== current.id && item.mechanism && ports[item.mechanism.type].inputs);
       const target = pickEntity({ entities: receivers }, origin as Vec3, direction as Vec3);
       if (!target) {
-        editor.report('Aucun objet récepteur sous le curseur (porte, voyant, porte logique…).');
+        editor.refuse('Aucun objet récepteur sous le curseur (porte, voyant, porte logique…).');
         return;
       }
       const proposal = proposeLink(room, current.id, target.id);
-      if ('reason' in proposal) editor.report(proposal.reason);
+      if ('reason' in proposal) editor.refuse(proposal.reason);
       else if (editor.commit({ ...room, links: [...room.links, proposal.link] }, current.id)) {
         editor.report(`Relié : « ${current.label} » → « ${target.label} » (entrée ${proposal.link.input}).`);
       }
@@ -265,13 +266,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const hit = hitAt(event.clientX, event.clientY, chosen === 'aim' ? current?.id : undefined);
     if (!hit) return;
     if (chosen === 'point') {
-      if (current && hit.entity.id !== current.id) editor.report(`Ce point est sur « ${hit.entity.label} » : cliquez sur « ${current.label} ».`);
+      if (current && hit.entity.id !== current.id) editor.refuse(`Ce point est sur « ${hit.entity.label} » : cliquez sur « ${current.label} ».`);
       else picked?.(hit.point, hit.entity);
     } else if (chosen === 'aim' && current) {
       editor.commit({ ...room, entities: room.entities.map(item => item.id === current.id ? (isProjector(item.model) ? aimProjector(item, hit.point) : aimEntity(item, hit.point)) : item) }, current.id);
     } else if (chosen === 'spawn') {
       if (hit.normal[1] < 0.5) {
-        editor.report('Le départ du robot se place sur une surface horizontale.');
+        editor.refuse('Le départ du robot se place sur une surface horizontale.');
         return;
       }
       editor.commit({ ...room, spawn: [snap(hit.point[0], editor.grid), Number(hit.point[1].toFixed(3)), snap(hit.point[2], editor.grid)] });
@@ -414,6 +415,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return undefined;
   }
 
+  /** An object placed from a tile of « Outils » keeps the name read on it (FINITION-1). */
+  const tileNamed = (choice: string, proposal: Proposal): Proposal => proposal.kind === 'entity'
+    ? { ...proposal, entity: { ...proposal.entity, label: toolName(choice, proposal.entity.label) } } : proposal;
+
   return {
     centre,
     /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
@@ -425,22 +430,23 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       show(proposal);
       return proposal !== undefined;
     },
-    drop(choice: string, x: number, y: number) {
+    drop(choice: string, x: number, y: number, fromTile = false) {
       if (!editor.editing) return false;
       session().edit.ghost();
       const proposal = propose(choice, x, y);
-      return proposal ? apply(proposal) : false;
+      return proposal ? apply(fromTile ? tileNamed(choice, proposal) : proposal) : false;
     },
     /**
      * Catalogue click: adds the element at the screen point, or at the nearest free place
      * around it (rings, 40 px and more) when that point is taken; the reason is told when none fits.
      */
-    add(choice: string, x: number, y: number) {
+    add(choice: string, x: number, y: number, fromTile = false) {
       if (!editor.editing) return false;
       session().edit.ghost();
+      const put = (proposal: Proposal) => apply(fromTile ? tileNamed(choice, proposal) : proposal);
       const first = afterChosen(choice) ?? propose(choice, x, y);
-      if (first?.kind === 'entity' && first.onBelt) return apply(first);
-      if (first?.valid) return apply(inRow(choice, first) ?? (piledUp(first) ? beside(choice, first, x, y) : undefined) ?? first);
+      if (first?.kind === 'entity' && first.onBelt) return put(first);
+      if (first?.valid) return put(inRow(choice, first) ?? (piledUp(first) ? beside(choice, first, x, y) : undefined) ?? first);
       // From afar the outside of the walls can fill the middle of the view: the far rings are finer
       // and go as far as those of `beside`, or a small floor in sight is missed (COMPLEXE-3).
       const view = stage.getBoundingClientRect();
@@ -451,10 +457,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
           const [px, py] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
           if (px < view.left || px > view.right || py < view.top || py > view.bottom) continue;
           const proposal = propose(choice, px, py);
-          if (proposal?.valid) return apply(proposal);
+          if (proposal?.valid) return put(proposal);
         }
       }
-      return first ? apply(first) : false;
+      return first ? put(first) : false;
     },
     clear() {
       if (editor.editing) session().edit.ghost();

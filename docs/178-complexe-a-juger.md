@@ -23,7 +23,7 @@ Quatrième passe (COMPLEXE-6, greg, 2026-12-25, réponse point par point) : les 
 - La capsule : c'est le départ du niveau et la recharge de la batterie.
 - Le mur ouest (boutons, levier, manivelle, sélecteur, carte, pédale), les petites et grandes boîtes, les cônes, la table et son carton, les chaises : ils servent à essayer les mains.
 - ZIA, Bleu, leurs dialogues, le terminal de sortie : c'est le chemin du niveau.
-- Le tableau des scores : greg le veut bien plus visible, projeté sur un mur.
+- Le tableau des scores, bien plus visible : un vidéoprojecteur au plafond de l'étage le projette sur 4 m de large, au mur sud, au-dessus du conduit (`45-scores-projetes.ts`). Il s'allume à l'approche et au code du terminal. L'écran plat qu'il remplace est dans `complexe-valides`.
 
 ## Ce qui bouge
 
@@ -33,7 +33,7 @@ Quatrième passe (COMPLEXE-6, greg, 2026-12-25, réponse point par point) : les 
 
 | | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 | COMPLEXE-6 |
 | --- | --- | --- | --- | --- | --- |
-| Objets | 241 | 174 | 153 | 140 | 128 |
+| Objets | 241 | 174 | 153 | 140 | 129 |
 | Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 | 63 % |
 | Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré | non mesuré |
 

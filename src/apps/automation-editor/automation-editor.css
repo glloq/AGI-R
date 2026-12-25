@@ -1046,3 +1046,9 @@
 .phrases { container-type: inline-size; }
 /* One link is being set: the others stay in « Vue liste ». */
 .auto-reaction-body > .auto-rules:has([data-auto-done]) :is(section, li, h4, .auto-warnings):not(:has([data-auto-done])) { display: none; }
+
+/* FINITION-1 (docs/190) : à 1366 px la barre tient sur une ligne, et l'inspecteur ne redonne pas « Liens » sous la carte verte qui règle déjà ces liens. */
+.studio-shell[data-automate] [data-mixed-new] { flex: 0 1 7.5rem; width: 7.5rem; min-width: 0; }
+.studio-shell[data-automate] .sandbox-editor [data-links] { display: none; }
+.studio-shell[data-automate] .studio-left-tabs { flex-wrap: nowrap; }
+.studio-shell[data-automate] .studio-left-tabs button { padding: 5px 3px; font-size: .78rem; }

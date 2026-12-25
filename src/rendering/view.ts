@@ -2688,8 +2688,8 @@ export class View {
   }
 
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
-  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
-    this.gizmo.set(mode, center, hot);
+  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) {
+    this.gizmo.set(mode, center, hot, flat);
     // Read by the browser tests: the tool shown and the handle under the pointer.
     this.expose('editGizmo', this.gizmo.mode ? `${this.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;

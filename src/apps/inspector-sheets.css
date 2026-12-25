@@ -127,3 +127,7 @@
 .handling-tiles button[aria-pressed="true"] { border-color: var(--accent, #4cd9ff); box-shadow: inset 0 0 0 1px var(--accent, #4cd9ff); }
 .handling-tiles small { font-size: 9.5px; opacity: .75; }
 .handling-tiles button:disabled { opacity: .4; }
+
+/* FINITION-1 (docs/190): what the « Pièces » tool has chosen is set here, alone. */
+.sandbox-editor[data-tool-chosen] > :not([data-tool-inspector]):not([data-edit-message]) { display: none !important; }
+[data-tool-inspector]:empty { display: none; }

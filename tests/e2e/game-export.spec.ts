@@ -33,7 +33,7 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   expect(level.floorPlan.doors ?? []).toEqual([]);
   expect(text).not.toContain('"autoplay":false');
   expect(level.entities.find((entity: { structure?: string }) => entity.structure === 'wall').label).toBe('-');
-  await expect(page.locator('[data-edit-status]')).toContainText(/exportée pour le jeu \(.* ko au lieu de .* ko/);
+  await expect(page.locator('[data-edit-status]')).toContainText(/exporté pour le jeu \(.* ko au lieu de .* ko/);
 
   // Opened again as a level file, then played: the button keeps its name in the prompt.
   const loading = await openFiles(page, 'Charger');

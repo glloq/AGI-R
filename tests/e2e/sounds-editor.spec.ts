@@ -598,7 +598,7 @@ test('Sons : une modification ne refait que ce qu’elle change — zones, plan 
   await page.keyboard.press('ArrowLeft');
   await expect(volume()).not.toHaveValue(before);
   await expect(volume()).toBeFocused();
-  await expect(page.locator('[data-edit-message]')).toHaveText('Salle modifiée. « Tester » la joue telle qu’elle est maintenant.');
+  await expect(page.locator('[data-edit-message]')).toHaveText('Niveau modifié. « Tester » le joue tel qu’il est maintenant.');
   expect(await count('data-zone-passes')).toBe(zones);
   expect(await count('data-plan-paints')).toBe(paints);
   await expect(left.locator('.sound-source-list button[data-kept]')).toHaveCount(rows);

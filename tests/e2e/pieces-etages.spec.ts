@@ -32,7 +32,7 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await left.locator('[data-tool-tile="rooms"]').click();
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(side).toBeVisible();
   // The storeys always shown, one for now.
   await expect(side.locator('[data-room-storey-pick]')).toHaveCount(1);
@@ -99,7 +99,7 @@ test('Pièces : murs pleins par défaut, ouverture choisie dans son trou, chang�
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await side.locator('[data-room-mode="room"]').click();
   const [from, to] = await screen(view, [[7, 0, 1], [2.8, 0, 5]]) as [[number, number], [number, number]];
   await drag(page, from, to);
@@ -156,7 +156,7 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await left.locator('[data-tool-tile="rooms"]').click();
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await side.locator('[data-room-item="hall"]').click();
   await side.locator('[data-room-storey-add]').click();
   await side.locator('[data-room-storey-pick="0"]').click();
