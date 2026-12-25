@@ -125,7 +125,7 @@ export default {
       poster('affiche-chemin', 'agir-chemin', [31.915, 1.4, 17.4], 'west', [0.8, 0.8]),
       poster('affiche-equilibre', 'agir-equilibre', [26, 1.7, 21.915], 'north', [0.8, 0.8]),
       poster('affiche-idee', 'agir-idee', [20.085, 1.4, 19.4], 'east', [0.8, 0.8]),
-      painted('sol-depart', 'DÉPART', [25.05, 11.9], [0.9, 0.24], '#ffd84d'),
+      { ...painted('sol-depart', 'DÉPART', [25.05, 11.9], [0.9, 0.24], '#d8452e'), yaw: 2 } as Entity,
       painted('sol-chute', 'ZONE DE CHUTE', [23.8, 18.6], [1.8, 0.26], '#ff8a65'),
     );
   },

@@ -15,6 +15,24 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 | 04 Direction | `04-observation.ts` | La porte se ferme. Rouge fait monter R-01 sur l'estrade : trois projecteurs rouges, une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
 | 05 Cérémonie, cagibi | `05-fete.ts` | L'ancienne salle des fêtes devenue débarras. Scores projetés au mur du fond, fête coupée net, phrases selon le temps mis. Dans le cagibi : « niveau suivant », à écrire dans le formulaire de Big Z (qui est hors du jeu). |
 
+## L'habillage
+
+Demande de greg (2026-12-25) : « chercher à mieux habiller le niveau 1 ». Une identité par pièce, écrite dans
+`06-habillage.ts` (décor seul, aucune logique) avec les aides de `surfaces.ts` (habillages de mur, sols posés, bandes, LED).
+
+| Pièce | Identité |
+| --- | --- |
+| Stockage | Noir, capsules en veille (points bleus), sortie basse dessinée en vert |
+| Accueil | Deux époques : lambris usé et file d'attente au nord, stand neuf, sol clair et LED bleues au sud, portique « humains / robots » |
+| Test 1 | Salle de jeux pour tout-petits : murs crème et bleu, formes géantes, anneaux, boulier, tapis en mousse, mobile |
+| Test 2 | Gymnase : parquet, murs rembourrés, repères de hauteur à 2, 3 et 4 m, tapis de chute, espalier, bannières |
+| Test 3 | Tribunal : boiseries, papier peint rouge, rideaux, table du jury absent, portraits, anneau rouge de l'estrade |
+| Fête | Rayonnages garnis, guirlandes lumineuses, rideaux de scène, gâteau, cadeaux, photos des fêtes passées |
+
+Ce qui brille est un tracé `glow`, qui n'éclaire rien et ne coûte pas de lampe. La porte de la fête est en bois et non plus
+vitrée : fermée, elle cache la pièce suivante, qui n'est donc plus dessinée. Le niveau approche des 800 objets
+permis : ajouter encore du décor demande d'en retirer.
+
 ## Règles données par greg
 
 - Camisole de stagiaire portée tout le niveau (`trainee`) : rien ne se fait avec les mains.

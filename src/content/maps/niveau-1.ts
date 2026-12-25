@@ -6,9 +6,10 @@ import formes from './niveau-1/02-formes';
 import mobilite from './niveau-1/03-mobilite';
 import observation from './niveau-1/04-observation';
 import fete from './niveau-1/05-fete';
+import habillage from './niveau-1/06-habillage';
 import { add, niveau1Plan, RECTS, roomZone, type NiveauPart, type Place } from './niveau-1/commun';
 
-const PARTS: readonly NiveauPart[] = [stockage, accueil, formes, mobilite, observation, fete];
+const PARTS: readonly NiveauPart[] = [stockage, accueil, formes, mobilite, observation, fete, habillage];
 const PLACES = Object.keys(RECTS) as Place[];
 
 /**
