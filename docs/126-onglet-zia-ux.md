@@ -140,7 +140,7 @@ chaque IA choisie, et chacune lit et écrit les données de cette IA.
   phrase par défaut des autres (sinon une phrase dans leur voix, `CAST_FALLBACKS`). Les compteurs
   de la conversation sont par IA (`heardBy`), la condition `ziaHeard` prend aussi `who`. Limite
   relevée de 32 à 128 entrées pour les cinq IA ensemble (champs facultatifs, pas de migration).
-- **Personnalité de base dans sa voix** : `content/cast-keywords.ts`, `commonKeywordsOf(who)` : les
+- **Remplacé le 2026-12-25 par la base de discussion ([docs/192](192-base-de-discussion-des-ia.md))**. Personnalité de base dans sa voix : `content/cast-keywords.ts`, `commonKeywordsOf(who)` : les
   mêmes familles et la même logique que ZIA (insultes en escalade jusqu'à bouder, excuses qui
   réparent, tendresse selon l'affection…), d'autres mots et une autre sensibilité : Rouge directeur
   bourru dur à contenter (affection × 0,5), Bleu mécano sympa (× 1), Gris observateur laconique

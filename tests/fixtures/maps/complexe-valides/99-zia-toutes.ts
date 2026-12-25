@@ -4,7 +4,7 @@
 // on the phone (C), each AI has her own conversation. Rouge also takes a code: « rapport »;
 // her answer reads her own affection (« Affection de Rouge »), raised by a « merci », lowered by an
 // insult. Gris keeps her own words for what nothing fits.
-import { commonKeywordsOf } from '../../../../src/content/cast-keywords';
+import { commonKeywordsOf } from '../../copied-keywords';
 import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {

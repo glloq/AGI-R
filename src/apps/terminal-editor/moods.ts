@@ -5,6 +5,8 @@ import { ZIA_AFFECTION_START, ZIA_AFFECTION_TONES, ZIA_MOODS, ziaMoods, type Zia
 import { ziaSays } from '../../content/zia-lines';
 import { walkSteps } from '../../content/zia-exchanges';
 import { entriesOf } from '../../content/zia-keywords';
+import { ruleOf, talkLabel, talkThemes } from '../../content/talk/base';
+import { voiceOf } from './talk-panel';
 import { button, h } from './dom';
 import { paintCastFace } from './cast-bar';
 import type { ExchangesHost } from './exchanges';
@@ -76,6 +78,13 @@ export function moodUses(room: Room, who: AiCastId = 'zia') {
     }
   }
   for (const entry of entriesOf(room.ziaKeywords, who)) if (entry.affection) affection.push({ label: `mot-clé « ${entry.words[0] ?? entry.families?.[0] ?? entry.id} »`, by: entry.affection });
+  // docs/192: her base of conversation moves it too.
+  const voice = voiceOf(who);
+  const talk = room.ziaKeywords?.talk?.[who];
+  if (voice && talk) for (const theme of talkThemes) {
+    const by = Math.round((ruleOf(theme).by ?? 0) * voice.heart);
+    if (by && !talk.off?.includes(theme)) affection.push({ label: `base de discussion, « ${talkLabel(theme)} »`, by });
+  }
   // Lot ALL-IA: the dialogues' mood nodes and conditions count too.
   for (const dialogue of room.dialogues ?? []) {
     const use: Use = { id: dialogue.id, label: `dialogue « ${dialogue.label} »`, dialogue: true };

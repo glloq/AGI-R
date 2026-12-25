@@ -74,6 +74,20 @@ const familySchema = z.strictObject({
 });
 export type ZiaWordFamily = z.infer<typeof familySchema>;
 
+/** REPLIQUES-1 (docs/192): the lines of one subject, by tone (`talk/base.ts`); a tone absent keeps the AI's own. */
+const talkLine = z.array(line).check(z.minLength(1), z.maxLength(ZIA_KEYWORD_LIMITS.replies));
+const talkLinesSchema = z.strictObject({
+  warm: z.optional(talkLine), teasing: z.optional(talkLine), low: z.optional(talkLine), close: z.optional(talkLine), again: z.optional(talkLine),
+});
+export type TalkLines = { readonly [K in keyof z.infer<typeof talkLinesSchema>]: readonly string[] | undefined };
+
+/** An AI's base of conversation in this level: the subjects dropped, the lines rewritten. */
+const talkSchema = z.strictObject({
+  off: z.optional(z.array(slug).check(z.minLength(1), z.maxLength(100))),
+  lines: z.optional(z.record(slug, talkLinesSchema)),
+});
+export type ZiaTalk = z.infer<typeof talkSchema>;
+
 export const ziaKeywordsSchema = z.strictObject({
   entries: z.array(keywordSchema).check(
     z.maxLength(ZIA_KEYWORD_LIMITS.entries),
@@ -81,6 +95,8 @@ export const ziaKeywordsSchema = z.strictObject({
   ),
   /** ZA-6: the level's own families (a built-in id adds its words to that family). */
   families: z.optional(z.array(familySchema).check(z.maxLength(ZIA_KEYWORD_LIMITS.families))),
+  /** REPLIQUES-1: the AIs who answer from their base of conversation what no entry answers. */
+  talk: z.optional(z.partialRecord(z.enum(aiCastIds), talkSchema)),
   /** What she says when no entry fits. */
   fallback: z.optional(line),
   /** Lot ALL-IA: what each other AI says when none of her entries fits (absent: a line in her voice). */
@@ -90,3 +106,6 @@ export type ZiaKeywords = z.infer<typeof ziaKeywordsSchema>;
 
 /** Lot ALL-IA: the entries `who` answers (ZIA: those naming no one). */
 export const entriesOf = (keywords: ZiaKeywords | undefined, who: AiCastId = 'zia') => (keywords?.entries ?? []).filter(entry => (entry.who ?? 'zia') === who);
+
+/** Whether the level gives `who` something to answer the player's own words with. */
+export const listens = (keywords: ZiaKeywords | undefined, who: AiCastId) => keywords?.talk?.[who] !== undefined || entriesOf(keywords, who).length > 0;
