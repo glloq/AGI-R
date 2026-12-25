@@ -206,7 +206,7 @@ const DISPLACED = new Set([...MOVERS, 'item', 'photo-clue', 'articulated']);
  * switch, socket, floor lamp…); not what R-01 carries or pushes, nor what an animation moves.
  */
 export function staysPut(entity: Entity) {
-  return !entity.grippable && !entity.backstage && !DISPLACED.has(entity.mechanism?.type ?? '');
+  return !entity.grippable && !entity.backstage && !entity.jacks && !DISPLACED.has(entity.mechanism?.type ?? '');
 }
 
 /** A moving object's patch at rest: footprint, darkness and the bottom it rests at. */

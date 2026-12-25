@@ -28,6 +28,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
+import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
@@ -900,6 +901,32 @@ export class View {
   }
 
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
+  private readonly deckTurn = new T.Quaternion();
+  private readonly deckUp = new T.Vector3();
+  /**
+   * On a deck on jacks (docs/195), R-01's picture lies along it, in the frame of its heading; its
+   * body and its head lean back towards the vertical (`balance`). Off it, it comes back upright.
+   */
+  private leanWith(world: World) {
+    const normal = this.editable ? undefined : world.deckNormal;
+    const body = this.placeholder.quaternion;
+    if (!normal && body.w === 1) return;
+    this.deckUp.set(...(normal ?? [0, 1, 0])).applyQuaternion(this.turnBack.copy(this.heading).invert());
+    this.deckTurn.setFromUnitVectors(this.up, this.deckUp);
+    // The deck carries its tracks at once; leaving it, a tenth of a second.
+    if (normal && this.onDeck) body.copy(this.deckTurn);
+    else body.slerp(this.deckTurn, 0.35);
+    if (body.angleTo(this.deckTurn) < 0.02) {
+      this.onDeck = normal !== undefined;
+      if (!normal) body.identity();
+    }
+    // Nose up and right side up, as the suspension counts them.
+    this.rig.balance?.(Math.atan2(this.deckUp.z, this.deckUp.y), Math.atan2(-this.deckUp.x, this.deckUp.y));
+    this.changes++;
+  }
+  private onDeck = false;
+  private readonly turnBack = new T.Quaternion();
+
   private placeLamp(aim: readonly number[], head: number, ahead = 0) {
     const lamp = robotLampEmitter([0, 0, 0], 0, head, aim, ahead);
     this.lamp.position.set(...lamp.origin);
@@ -1146,6 +1173,7 @@ export class View {
     }
     for (const lot of this.beltLots) if (lot.update(id => world.beltTravel(id), entity => world.visible(entity))) this.changes++;
     this.slimes?.begin();
+    this.jacks?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -1288,6 +1316,10 @@ export class View {
           }
         }
       }
+      if (entity.jacks && this.jacks?.pose(entity, object, this.editable ? undefined : world.jacks?.pose(entity.id))) {
+        this.shadowMoved(entity, object);
+        this.changes++;
+      }
       if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
@@ -1343,6 +1375,7 @@ export class View {
       }
     }
     this.slimes?.end(this.comic);
+    this.jacks?.end();
     this.drawPieces(world);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
@@ -1419,6 +1452,7 @@ export class View {
       this.stairFlight.steps = flight.steps;
       this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
+    this.leanWith(world);
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
@@ -2182,6 +2216,21 @@ export class View {
     else void visuals.loadOne('slimes').then(build, () => undefined);
   }
 
+  /** The jacks under the platforms that lean (docs/195), drawn together. */
+  private jacks?: JackLot;
+  private drawJacks() {
+    if (this.jacks) return;
+    const build = () => {
+      if (this.disposed || this.jacks) return;
+      this.jacks = new (visuals.get('jacks').JackLot)(this.scene, this.kit.body('metal'));
+      this.zoneResources.push(this.jacks);
+      this.rewarm();
+      this.changes++;
+    };
+    if (visuals.loaded('jacks')) build();
+    else void visuals.loadOne('jacks').then(build, () => undefined);
+  }
+
   /** The pieces of the production lines (docs/161), drawn together; their module comes with the first ones. */
   private pieces?: PartsLot | undefined;
   private piecesAsked = false;
@@ -2305,6 +2354,7 @@ export class View {
       this.scene.add(object);
       return true;
     }
+    if (entity.jacks) this.drawJacks();
     if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
     const compact = source ? undefined : compactModel(entity);
     let object: T.Object3D;

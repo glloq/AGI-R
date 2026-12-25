@@ -1455,7 +1455,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return capsule ? JSON.stringify([capsule.id, capsule.position, capsule.size, capsule.yaw ?? 0]) : '';
   };
   /** What R-01 is drawn from in the edit view, besides its place. */
-  const robotKey = ({ battery, settings, robotScale }: Room) => JSON.stringify([robotScale, battery, settings?.robotModes, settings?.trainee, settings?.capabilities, settings?.capabilityStates]);
+  const robotKey = ({ battery, settings, robotScale }: Room) => JSON.stringify([robotScale, battery, settings?.robotModes, settings?.trainee, settings?.deckBalance, settings?.capabilities, settings?.capabilityStates]);
   /** Lamps and capsules with a light: the editor moves their lights in place (lot BUGS-1). */
   const lit = (item: Entity) => item.mechanism?.type === 'light' || (item.mechanism?.type === 'capsule' && Boolean(item.mechanism.light));
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
@@ -1469,7 +1469,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   const builtSettings = (room: Room) => JSON.stringify({
     ...room.settings, engine: undefined, resources: undefined, loading: undefined, browserProtocol: undefined, ghostProtocol: undefined,
-    fall: undefined, fallHold: undefined, actionSounds: undefined, materialSounds: undefined, audio: undefined, soundLibrary: undefined,
+    fall: undefined, fallHold: undefined, deckBalance: undefined, actionSounds: undefined, materialSounds: undefined, audio: undefined, soundLibrary: undefined,
     soundFiles: undefined, voices: undefined, lexicon: undefined,
     robotModes: undefined, trainee: undefined, capabilities: undefined, capabilityStates: undefined, idleReactions: undefined,
   });

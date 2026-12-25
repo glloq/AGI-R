@@ -71,12 +71,24 @@ export function slopeUnderside(entity: Entity, at: Vec3, x: number, z: number, r
   return at[1] - h / 2 + Math.max(0, t * h - OPEN_UNDERSIDE);
 }
 
+/** The deck of a platform on jacks (docs/195) as it lies now: the height of its centre, its rise per metre along x and z. */
+export interface Deck { y: number; gx: number; gz: number }
+/** The decks of the worlds that play, by their body (each world has its own bodies). None: a flat box like any other. */
+export const decks = new WeakMap<Entity, Deck>();
+/** Height of a leaning deck at the point of it nearest to (x, z): R-01 lies along it, its centre on it. */
+function deckSurface(entity: Entity, deck: Deck, at: Vec3, x: number, z: number) {
+  const near = (value: number, centre: number, half: number) => Math.max(-half, Math.min(half, value - centre));
+  return deck.y + deck.gx * near(x, at[0], entity.size[0] / 2) + deck.gz * near(z, at[2], entity.size[2] / 2);
+}
+
 /** Walkable top of an entity under a square footprint, or undefined when it does not support. */
 export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, radius: number): number | undefined {
   // Read by index: this runs for every body at every tick, and a destructured array allocates
   // an iterator there until the optimising compiler removes it.
   const size = entity.size;
   if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
+  const deck = entity.jacks && decks.get(entity);
+  if (deck) return deckSurface(entity, deck, at, x, z);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
   return entity.solid ? bottom + size[1] : undefined;
@@ -86,6 +98,8 @@ export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, rad
 export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number, halfX: number, halfZ: number): number | undefined {
   const size = entity.size;
   if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
+  const deck = entity.jacks && decks.get(entity);
+  if (deck) return deckSurface(entity, deck, at, x, z);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);
   return entity.solid ? bottom + size[1] : undefined;
@@ -176,7 +190,7 @@ export const OTHER_STOREY = 2;
 export function rampTop(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number, floor = Infinity, head = Infinity, tall = false) {
   let top = -Infinity;
   for (const entity of entities) {
-    if (!isSlope(entity)) continue;
+    if (!isSlope(entity) && !entity.jacks) continue;
     const at = locate(entity);
     if (at[1] - entity.size[1] / 2 > floor + OTHER_STOREY) continue;
     const surface = surfaceUnder(entity, at, x, z, radius);
@@ -187,12 +201,22 @@ export function rampTop(entities: readonly Entity[], locate: Locate, x: number, 
   return top;
 }
 
+/** Unit normal of a leaning deck, written into `out`. */
+export function deckNormal({ gx, gz }: Deck, out: Vec3): Vec3 {
+  const length = Math.hypot(gx, 1, gz);
+  out[0] = -gx / length; out[1] = 1 / length; out[2] = -gz / length;
+  return out;
+}
+
 /** Unit normal of the ground below the robot centre, for tilting the visual on slopes. */
 export function groundNormal(entities: readonly Entity[], locate: Locate, x: number, z: number, floor: number): Vec3 {
   for (const entity of entities) {
-    if (!isSlope(entity) || !entity.slope) continue;
+    const deck = entity.jacks && decks.get(entity);
+    if (!deck && (!isSlope(entity) || !entity.slope)) continue;
     const top = surfaceUnder(entity, locate(entity), x, z, 0);
     if (top === undefined || Math.abs(top - floor) > STEP_HEIGHT) continue;
+    if (deck) return deckNormal(deck, [0, 1, 0]);
+    if (!entity.slope) continue;
     const axis = entity.slope[1] === 'x' ? 0 : 2;
     const rising = entity.slope[0] === '+' ? 1 : -1;
     const run = entity.size[axis];

@@ -5,6 +5,7 @@
  */
 import { createFormPiece, withFormChange } from './forms';
 import type { Entity } from './room';
+import type { Jacks } from './jacks';
 import type { Prefab } from './prefabs';
 import { pathParts } from './platform-path';
 
@@ -14,6 +15,12 @@ function deck(id: string, label: string, at: [number, number], params: { w: numb
   for (const [key, value] of Object.entries(params)) entity = withFormChange(entity, { param: [key, value] });
   return { ...entity, id, label, ...extra } as Entity;
 }
+
+/** A deck on `count` jacks; `mount` 1: nothing else holds it. */
+const jackDeck = (count: Jacks['count'], motion: Jacks['motion']): Entity => ({
+  ...withFormChange(deck('plateforme', `Plateforme à ${count} vérins`, [0, 0], { w: 1.4, d: 1.4, h: 0.6, style: 4, edge: 2 }), { param: ['mount', 1] }),
+  jacks: { count, motion, angle: 15, period: 5, mode: 'auto' },
+});
 
 const pit = (id: string, at: [number, number], size: [number, number]): Entity => ({
   id, label: 'Trou noir', position: [at[0], 0.05, at[1]], size: [size[0], 0.1, size[1]], color: '#000000', solid: false, mechanism: { type: 'zone', pit: true },
@@ -28,6 +35,9 @@ export const coursePrefabs: Record<string, Prefab> = {
     label: 'Chemin de plateformes',
     entities: pathParts({ entities: [] }, [[-1.5, 0.6, 0], [0.5, 0.6, 0], [0.5, 0.6, -1.5], [2, 0.6, -1.5]], { width: 0.6, style: 4, edge: 2 }, { ids: ['p1', 'p2', 'p3'] }),
   },
+  // Lot VERINS-1 (docs/195): a deck on three or six jacks, low and flat until R-01 is on it.
+  'platform-jacks-3': { label: 'Plateforme à 3 vérins', entities: [jackDeck(3, 'waves')] },
+  'platform-jacks-6': { label: 'Plateforme à 6 vérins', entities: [jackDeck(6, 'all')] },
   // Four decks climbing 12 cm each (small hops), 20 cm apart, towards −z.
   'course-steps': {
     label: 'Escalier de plateformes',

@@ -1,4 +1,5 @@
 import type { AiCastId } from '../content/ai-cast';
+import type { JackDecks } from './jacks';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -63,8 +64,8 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
-import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
@@ -99,6 +100,16 @@ export interface TerminalApproach {
   reason?: string;
   still: number;
 }
+/**
+ * On a deck on jacks (docs/195): the lean (rad) past which each form of R-01 loses its balance, how
+ * much the speed of the lean counts (s), and how long it holds on (s). The folded tank, low and wide, never tips.
+ */
+const DECK_BALANCE = { compact: 9, tall: 0.4, humanoid: 0.28, speed: 0.12, wait: 0.12 } as const;
+/** Out of balance on a deck, the share of its adherence left: it slides down. */
+const DECK_SLIP = 0.35;
+/** A deck that rose this fast (m/s) and loses this much more than gravity gives in a tick throws R-01 up. */
+const THROWN = { speed: 0.3, drop: 0.15 } as const;
+
 /** Floor panel of a lift the robot rides (lot ESC-3). */
 export interface LiftPanel {
   readonly entity: string;
@@ -891,6 +902,10 @@ export class World {
       clear: this.clearOfRobot,
       player: this.player,
     });
+    if (this.room.entities.some(entity => entity.jacks)) this.jacks = new (family('jacks'))(this.bodies, {
+      signal: id => this.signals.get(id),
+      rides: body => this.fall === 0 && this.contact.entity === body,
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.touch();
@@ -1306,6 +1321,7 @@ export class World {
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.jacks ? { jacks: { decks: this.jacks.snapshot(), unsteady: this.unsteady, lift: this.deckLift } } : {}),
       ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
       ...(this.parts ? { parts: this.parts.snapshot() } : {}),
       ...(this.lasers?.state ? { laser: this.lasers.state } : {}),
@@ -1413,6 +1429,9 @@ export class World {
     if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    if (state.jacks && !this.jacks?.restore(state.jacks.decks)) return false;
+    this.unsteady = state.jacks?.unsteady ?? 0;
+    this.deckLift = state.jacks?.lift ?? 0;
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
     if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
@@ -3355,6 +3374,67 @@ export class World {
     }
   }
 
+  /** The platforms on jacks of the level (docs/195); undefined: it has none. */
+  jacks: JackDecks | undefined;
+  /** Seconds R-01 has been leaning past what its form holds, and how fast the deck under it rose at the last tick (m/s). */
+  private unsteady = 0;
+  private deckLift = 0;
+  /** The body of the deck on jacks R-01 stands on. */
+  private get deck(): Entity | undefined {
+    const support = this.contact.entity;
+    return this.fall === 0 && support?.jacks ? support : undefined;
+  }
+
+  /** Ground normal of the deck on jacks R-01 stands on: the view lays its picture along it. */
+  get deckNormal(): readonly [number, number, number] | undefined {
+    return this.deck && this.normal;
+  }
+
+  /**
+   * The decks move, then R-01 with the one it stands on: taken along by its slide and its turn,
+   * thrown up when the deck drops away faster than it can fall, and out of balance when the lean
+   * and its speed pass what its form holds (`DECK_BALANCE`): it stumbles or spins, and slides down.
+   */
+  private stepJacks(jacks: JackDecks, seconds: number) {
+    if (jacks.step(seconds)) this.changes++;
+    const deck = this.deck;
+    if (!deck) {
+      this.unsteady = this.deckLift = 0;
+      return;
+    }
+    const [x, , z] = this.player;
+    const { rise, turn, sx, sz, yaw } = jacks.change(deck.id, x, z);
+    const dx = x - deck.position[0], dz = z - deck.position[2];
+    const toX = x + sx + dz * yaw, toZ = z + sz - dx * yaw;
+    if ((toX !== x || toZ !== z) && this.canStand(toX, toZ)) {
+      this.player[0] = toX;
+      this.player[2] = toZ;
+      this.heading = Math.atan2(Math.sin(this.heading + yaw), Math.cos(this.heading + yaw));
+    }
+    const lift = rise / seconds;
+    const steady = this.room.settings?.deckBalance === false;
+    if (!steady && this.deckLift > THROWN.speed && this.deckLift - lift > GRAVITY * seconds + THROWN.drop) {
+      this.fall = this.deckLift;
+      this.deckLift = 0;
+      this.changes++;
+      return;
+    }
+    this.deckLift = lift;
+    this.grounded();
+    if (steady) return;
+    const lean = Math.acos(Math.min(1, this.normal[1]));
+    const mode = this.body.mode;
+    this.unsteady = lean + DECK_BALANCE.speed * turn / seconds > DECK_BALANCE[mode] ? this.unsteady + seconds : Math.max(0, this.unsteady - seconds);
+    if (this.unsteady < DECK_BALANCE.wait) return;
+    this.unsteady = 0;
+    // It spins to the side that goes down.
+    const side = this.normal[0] * Math.cos(this.heading) - this.normal[2] * Math.sin(this.heading) > 0 ? -1 : 1;
+    if (this.traction.jolt(ROBOT_MODES[mode].drive, side)) {
+      this.controlLosses++;
+      this.changes++;
+    }
+  }
+
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
     groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
@@ -3369,7 +3449,13 @@ export class World {
     const support = this.contact.entity;
     this.surface = support !== undefined && this.surfaces.size ? this.surfaces.get(support) ?? NEUTRAL_SURFACE : NEUTRAL_SURFACE;
     this.sloped = support !== undefined && this.fall === 0 && isSlope(support) && support.slope !== undefined;
-    if (this.sloped) slopeNormal(support!, this.normal);
+    const deck = support?.jacks && this.fall === 0 ? decks.get(support) : undefined;
+    if (deck) {
+      // On jacks (docs/195): a steel deck, unless the author chose what it is made of.
+      if (this.surface === NEUTRAL_SURFACE && !support!.physics) this.surface = PHYSICS_MATERIALS.metal;
+      this.sloped = deck.gx !== 0 || deck.gz !== 0;
+      deckNormal(deck, this.normal);
+    } else if (this.sloped) slopeNormal(support!, this.normal);
     // A ramp's belt stopped (greg 2026-12-11): the tracks slip on it, R-01 slides back down.
     if (this.sloped && support!.shape === 'ramp' && support!.mechanism?.type === 'conveyor' && Math.abs(this.conveyors.speed(support!.id)) < 0.05) this.surface = STOPPED_BELT;
   }
@@ -3526,6 +3612,11 @@ export class World {
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
     // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
+    if (this.deck) {
+      // Its picture lies along the deck (`deckNormal`): both tracks flat on it.
+      const flat = { front: this.player[1], rear: this.player[1] };
+      return { left: flat, right: flat };
+    }
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
       this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale) };
@@ -3745,6 +3836,7 @@ export class World {
    */
   get headTilt() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
+    if (folded && this.deck) return this.groundPitch();
     if (!folded || !this.layers.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
     return Math.atan2(this.rampLevel(front) - this.rampLevel(-rear), front + rear);
@@ -3957,7 +4049,7 @@ export class World {
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
-    this.traction.hold = fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
+    this.traction.hold = this.traction.lost > 0 && this.deck ? DECK_SLIP : fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
     // A dragged block swings round R-01 no faster than it is pushed (MAINS-5).
     const drag = this.gripper.drag;
     const most = drag && asked !== 0 ? this.gripper.haulTurn(this.haulShare(drag.entity), seconds) : Infinity;
@@ -4042,6 +4134,7 @@ export class World {
       if (outputs.length) this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
+    if (this.jacks) this.stepJacks(this.jacks, seconds);
     if (this.slimes?.step(seconds)) this.changes++;
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;

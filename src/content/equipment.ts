@@ -244,7 +244,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       ...under('Plateformes', [['form:platform', 'Plateforme robot'], ['form:platform:human', 'Plateforme humaine'], ['kit:floor-grating', 'Caillebotis'], ['kit:roof-walkway', 'Passerelle']]),
       ...under('Parcours prêts', [['prefab:course-steps', 'Escalier de plateformes'], ['prefab:platform-path', 'Chemin de plateformes'], ['prefab:course-bridge', 'Pont sur un trou'], ['prefab:course-jumps', 'Salle de sauts']]),
-      ...under('Sauter, glisser, tomber', [['prefab:springboard', 'Tremplin'], ['prefab:slide', 'Toboggan'], ['pit', 'Trou noir']]),
+      ...under('Sauter, glisser, tomber', [['prefab:springboard', 'Tremplin'], ['prefab:platform-jacks-3', 'Plateforme à 3 vérins'], ['prefab:platform-jacks-6', 'Plateforme à 6 vérins'], ['prefab:slide', 'Toboggan'], ['pit', 'Trou noir']]),
     ],
     next: 'do',
   },
@@ -393,7 +393,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
     // A parametric platform (lot P-0): its height, form and style.
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
-      : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
+      : entity.jacks ? `, ${entity.jacks.count} vérins (${entity.jacks.angle}°)` : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
     const robot = family !== 'robot' ? undefined : entity.route ? `${{ cycle: 'Roule tout seul', signal: 'Part sur signal', auto: 'Part quand R-01 est dessus' }[entity.route.mode]}, ${entity.route.points?.length ?? 1} point${(entity.route.points?.length ?? 1) > 1 ? 's' : ''}` : 'À l’arrêt, sans trajet';
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
