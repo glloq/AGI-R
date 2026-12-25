@@ -9,6 +9,7 @@ import { emptyBench, kindsOf, put, spare, takeOff, tilesAt, topAt, turned, whyNo
 import { MAX_BLOCKS, MAX_PLACES, MAX_TRAY, TABLE_COLORS, type BlockForm, type TableBlock, type TableBoard, type TablePlace, type CycleMachine, type TableKind } from '../../content/tables/kinds';
 import { soundEnabled } from '../layout';
 import { beep } from '../mini-games/beeps';
+import { block, hollow, round, shade } from './art';
 import { canvasPoint, mix, stageCanvas, type MiniGame, type MiniGameContext } from '../mini-games/stage';
 
 export const WIDTH = 860, HEIGHT = 500;
@@ -58,23 +59,18 @@ export const text = (g: CanvasRenderingContext2D, value: string, x: number, y: n
   g.fillStyle = color;
   g.fillText(value, x, y, width);
 };
-/** An empty place: a dashed frame, lit while a piece that fits is in hand. */
+/** An empty place: a hollow in the board, its frame lit while a piece that fits is in hand. */
 export function pad(g: CanvasRenderingContext2D, { x, y, w, h }: Box, lit = false, color = FRAME) {
-  g.strokeStyle = lit ? LIT : color;
+  hollow(g, x, y, w, h, color);
+  if (!lit) return;
+  g.strokeStyle = LIT;
   g.lineWidth = 2;
   g.setLineDash([6, 5]);
-  g.strokeRect(x - w / 2, y - h / 2, w, h);
+  g.stroke();
   g.setLineDash([]);
 }
 /** The body of a piece: a bevelled plate of its colour. */
-export function plate(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  g.fillStyle = mix(color, '#000000', 0.55);
-  g.fillRect(x - w / 2, y - h / 2, w, h);
-  g.fillStyle = mix(color, '#000000', 0.25);
-  g.fillRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 5);
-  g.fillStyle = mix(color, '#ffffff', 0.25);
-  g.fillRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, 2);
-}
+export const plate = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) => block(g, x, y, w, h, mix(color, '#000000', 0.12), Math.min(6, h / 4));
 export const line = (g: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], color: string, width = 3, dash: number[] = []) => {
   g.beginPath();
   points.forEach(([x, y], at) => at ? g.lineTo(x, y) : g.moveTo(x, y));
@@ -136,21 +132,31 @@ export function draw<P extends Puzzle>(canvas: HTMLCanvasElement, view: TableVie
   g.globalAlpha = 1;
   g.fillStyle = mix(lacquer, '#000000', 0.62);
   g.fillRect(0, 0, WIDTH, HEIGHT);
-  // The board: its lacquer, its edge, a grid of small dots.
-  g.fillStyle = mix(lacquer, '#000000', 0.3); g.fillRect(BOARD.x, BOARD.y, BOARD.w, BOARD.h);
-  g.fillStyle = lacquer; g.fillRect(BOARD.x + 4, BOARD.y + 4, BOARD.w - 8, BOARD.h - 8);
+  // The board: its metal edge, its lacquer lit from above, a grid of small dots, a screw in each corner.
+  round(g, BOARD.x, BOARD.y, BOARD.w, BOARD.h, 10);
+  g.fillStyle = shade(g, BOARD.y, BOARD.h, mix(lacquer, '#ffffff', 0.3), mix(lacquer, '#000000', 0.45)); g.fill();
+  round(g, BOARD.x + 4, BOARD.y + 4, BOARD.w - 8, BOARD.h - 8, 7);
+  g.fillStyle = shade(g, BOARD.y, BOARD.h, mix(lacquer, '#ffffff', 0.07), mix(lacquer, '#000000', 0.2)); g.fill();
   g.fillStyle = mix(lacquer, '#ffffff', 0.09);
   for (let y = BOARD.y + 28; y < BOARD.y + BOARD.h - 12; y += 24) for (let x = BOARD.x + 28; x < BOARD.x + BOARD.w - 12; x += 24) g.fillRect(x - 1, y - 1, 3, 3);
+  for (const x of [BOARD.x + 14, BOARD.x + BOARD.w - 14]) for (const y of [BOARD.y + 14, BOARD.y + BOARD.h - 14]) {
+    disc(g, x, y, 4.5, mix(lacquer, '#ffffff', 0.32), mix(lacquer, '#000000', 0.5), 1.5);
+    line(g, [[x - 2.5, y - 2.5], [x + 2.5, y + 2.5]], mix(lacquer, '#000000', 0.5), 1.5);
+  }
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.save();
+  round(g, BOARD.x + 4, BOARD.y + 4, BOARD.w - 8, BOARD.h - 8, 7); g.clip();
   view.board(g, puzzle, bench, reading, shown);
   g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle';
   if (!view.ownTiles) laid(g, view, puzzle, bench);
 
   // The result asked, line by line, and what the board gives now.
-  g.fillStyle = '#e9e2cb'; g.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+  round(g, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 8);
+  g.fillStyle = shade(g, PANEL.y, PANEL.h, '#f0ead6', '#ddd4b6'); g.fill();
+  g.save(); g.clip();
   g.fillStyle = '#cfc6a8'; g.fillRect(PANEL.x, PANEL.y, PANEL.w, 24);
+  g.restore();
   const dark = '#2b2a22';
   text(g, 'Résultat à obtenir', PANEL.x + PANEL.w / 2, PANEL.y + 13, dark);
   const { rows } = reading, wide = rows.length <= 4;
@@ -191,8 +197,10 @@ export function draw<P extends Puzzle>(canvas: HTMLCanvasElement, view: TableVie
   });
 
   // The drawer: each kind of piece once, with how many are left.
-  g.fillStyle = '#22343a'; g.fillRect(DRAWER.x, DRAWER.y, DRAWER.w, DRAWER.h);
-  g.fillStyle = '#16242a'; g.fillRect(DRAWER.x + 5, DRAWER.y + 5, DRAWER.w - 10, DRAWER.h - 10);
+  round(g, DRAWER.x, DRAWER.y, DRAWER.w, DRAWER.h, 10);
+  g.fillStyle = shade(g, DRAWER.y, DRAWER.h, '#4a5c64', '#1c2a30'); g.fill();
+  round(g, DRAWER.x + 5, DRAWER.y + 5, DRAWER.w - 10, DRAWER.h - 10, 7);
+  g.fillStyle = shade(g, DRAWER.y, DRAWER.h, '#101b20', '#1f3038'); g.fill();
   g.textAlign = 'left';
   text(g, 'Tiroir', DRAWER.x + 12, DRAWER.y + 16, '#a9bac2', 'bold 13px sans-serif');
   g.textAlign = 'center';
@@ -201,11 +209,12 @@ export function draw<P extends Puzzle>(canvas: HTMLCanvasElement, view: TableVie
     const box = drawerBox(puzzle, at);
     const left = puzzle.tiles.filter((name, tile) => name === kind && bench.at[tile] === -1 && !(tile === held && pointer)).length;
     const sample = puzzle.tiles.indexOf(kind), size = Math.min(box.w, 58);
+    hollow(g, box.x, box.y - 1, box.w, box.h + 6, '#ffffff1f');
     g.globalAlpha = left ? 1 : 0.22;
     view.tile(g, puzzle, sample, box.x, box.y - 4, size, 0);
     g.globalAlpha = 1;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (left > 1) text(g, `× ${left}`, box.x, box.y + 37, '#d5e2e8', 'bold 12px sans-serif');
+    if (left > 1) text(g, `× ${left}`, box.x, box.y + 30, '#ffffff', 'bold 12px sans-serif');
   });
   // The keyboard's place, what is in hand.
   const around = (spot: Spot | undefined, color: string) => {

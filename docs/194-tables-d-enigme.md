@@ -152,3 +152,16 @@ Demandes de greg (2026-12-25) : « reprendre apparence tables sur monde 3d en pr
 - **Réussie** : le voyant de l'appareil et un liseré le long du bac s'allument.
 - **Outils et catalogue** : une carte par table (`prefab:table-optics`…), avec son image, dans « Tables d'énigme ». `prefab:table-puzzle` reste lu pour les niveaux déjà faits. La fiche garde le choix de la table, pour en changer sans la reposer.
 - **Coût** : toujours un corps et un voyant par table, 238 à 460 triangles au repos (144 à 164 avant), moins de 600 avec toutes les pièces posées, à tous les niveaux (test). Rien ne bouge, rien n'est calculé de plus en jeu. Les tables posées avant ce lot prennent la nouvelle apparence sans rien changer.
+
+## 12. La fenêtre des tables, reprise (TABLES-4)
+
+Même jeu, mêmes gestes, mêmes règles : seul le dessin change.
+
+- **Matière commune** (`src/apps/tables/art.ts`) : plaque laquée avec son cadre et ses vis, emplacements en creux, pièces en relief, tiroir à cases. Tout est tracé dans le canvas, aucune image à charger.
+- **Optique et couleurs** : lampes avec leur boîtier, rayons lumineux, verres teintés, miroirs sur pied, capteurs qui brillent quand leur couleur est la bonne.
+- **Boîte à miroirs** : une vraie boîte, ses entrées sur le cadre.
+- **Table lumineuse** : motif voulu et lumière obtenue côte à côte, à la même taille ; les plaques empilées en dessous, plus grandes.
+- **Théâtre d'ombres** : sol plus grand, murs éclairés, projecteurs ; le contour voulu reste en pointillé sur l'ombre.
+- **Électrique** : ampoules à filament, fils de cuivre, pile ; les fils de la pile s'allument quand le courant passe.
+- **Engrenages** : roues à voile ajouré.
+- **Coût** : dessin seulement quand quelque chose change, comme avant ; aucune boucle.

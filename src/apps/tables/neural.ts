@@ -62,7 +62,7 @@ export const view: TableView<NeuralPuzzle> = {
       for (const slot of neuron.weights) if (!bench.at.includes(slot)) { const place = this.slot(puzzle, slot); g.fillStyle = '#2c2148'; g.fillRect(place.x - place.w / 2, place.y - place.h / 2, place.w, place.h); pad(g, place, look.held >= 0, '#8f7fc0'); }
     });
     g.textAlign = 'left';
-    text(g, 'Un neurone donne 1 quand sa somme atteint son seuil. Cliquez une entrée pour la changer.', BOARD.x + 18, BOARD.y + BOARD.h - 16, '#b9a5e8', '11px sans-serif', 600);
+    text(g, 'Un neurone donne 1 quand sa somme atteint son seuil. Cliquez une entrée pour la changer.', BOARD.x + 28, BOARD.y + BOARD.h - 15, '#b9a5e8', '11px sans-serif', 600);
     g.textAlign = 'center';
   },
   tile(g, puzzle, tile, x, y, size) {

@@ -1,8 +1,9 @@
 /* Lot TABLES-1: the electric table in the common window (rules: content/tables/electric.ts). */
 import { SWITCH_NAMES, currents, electric, lampsOf, lightOf, type ElectricPuzzle, type Net } from '../../content/tables/electric';
+import { glow, hollow, ray, shade } from './art';
 import { BOARD, INK, LIT, disc, line, pad, plate, text, type Box, type TableView } from './bench-game';
 
-const COPPER = '#e0a565', OFF = '#5b4a3a';
+const COPPER = '#e0a565', OFF = '#a8713f';
 /** The size of a part of the circuit, in places: series side by side, parallel one above the other. */
 const span = (net: Net): readonly [number, number] => typeof net === 'number' ? [1, 1]
   : 's' in net ? [net.s.reduce<number>((sum, part) => sum + span(part)[0], 0), Math.max(...net.s.map(part => span(part)[1]))]
@@ -11,13 +12,13 @@ const span = (net: Net): readonly [number, number] => typeof net === 'number' ? 
 /** The circuit laid out: where every place is, and the tracks that join them. */
 function layout(puzzle: ElectricPuzzle) {
   const [wide, high] = span(puzzle.net);
-  const stepX = Math.min(118, 520 / wide), stepY = Math.min(96, 230 / high);
+  const stepX = Math.min(134, 540 / wide), stepY = Math.min(104, 216 / high);
   const left = BOARD.x + BOARD.w / 2 - wide * stepX / 2, top = BOARD.y + 150 - high * stepY / 2;
   const places: Box[] = [], tracks: (readonly [number, number])[][] = [];
   const lay = (net: Net, x: number, y: number, w: number, h: number): void => {
     const mid = y + h / 2;
     if (typeof net === 'number') {
-      places[net] = { x: x + w / 2, y: mid, w: 62, h: 50 };
+      places[net] = { x: x + w / 2, y: mid, w: 72, h: 60 };
       tracks.push([[x, mid], [x + w, mid]]);
     } else if ('s' in net) {
       let at = x;
@@ -33,8 +34,8 @@ function layout(puzzle: ElectricPuzzle) {
   };
   lay(puzzle.net, left, top, wide * stepX, high * stepY);
   // Back to the battery, under the circuit.
-  const mid = top + high * stepY / 2, low = top + high * stepY + 44, right = left + wide * stepX;
-  tracks.push([[left, mid], [left - 22, mid], [left - 22, low], [BOARD.x + BOARD.w / 2 - 24, low]], [[right, mid], [right + 22, mid], [right + 22, low], [BOARD.x + BOARD.w / 2 + 24, low]]);
+  const mid = top + high * stepY / 2, low = top + high * stepY + 40, right = left + wide * stepX;
+  tracks.push([[left, mid], [left - 22, mid], [left - 22, low], [BOARD.x + BOARD.w / 2 - 50, low]], [[right, mid], [right + 22, mid], [right + 22, low], [BOARD.x + BOARD.w / 2 + 45, low]]);
   return { places, tracks, battery: [BOARD.x + BOARD.w / 2, low] as const, left: left - 22 };
 }
 const laidOut = new WeakMap<ElectricPuzzle, ReturnType<typeof layout>>();
@@ -47,11 +48,20 @@ function piece(g: CanvasRenderingContext2D, kind: string, x: number, y: number, 
   const r = size * 0.42;
   line(g, [[x - r, y], [x + r, y]], kind === 'wire' ? COPPER : '#00000000', 4);
   if (kind.startsWith('lamp')) {
-    if (light) disc(g, x, y, r * (light > 1 ? 1.05 : 0.8), light > 1 ? '#ffe9a655' : '#ffe9a62a');
-    disc(g, x, y, r * 0.62, light > 1 ? '#fff3c4' : light ? '#b9933f' : '#3a3026', COPPER, 3);
-    line(g, [[x - r * 0.4, y - r * 0.4], [x + r * 0.4, y + r * 0.4]], '#2a2118', 2);
-    line(g, [[x + r * 0.4, y - r * 0.4], [x - r * 0.4, y + r * 0.4]], '#2a2118', 2);
-    text(g, `L${kind.slice(5)}`, x, y - r * 0.95, INK, 'bold 11px sans-serif');
+    // A bulb seen from the front: its two wires, its brass ring, the glass, the filament.
+    line(g, [[x - r, y], [x - r * 0.6, y]], COPPER, 4);
+    line(g, [[x + r * 0.6, y], [x + r, y]], COPPER, 4);
+    if (light) glow(g, x, y, r * (light > 1 ? 2.4 : 1.5), '#ffd257', light > 1 ? 0.75 : 0.45);
+    disc(g, x, y, r * 0.66, '#1a1510', COPPER, 3);
+    const glass = g.createRadialGradient(x - r * 0.2, y - r * 0.25, 1, x, y, r * 0.62);
+    glass.addColorStop(0, light ? '#ffffff' : '#8f9aa0');
+    glass.addColorStop(1, light > 1 ? '#ffd257' : light ? '#b07f2a' : '#343b40');
+    g.beginPath(); g.arc(x, y, r * 0.58, 0, Math.PI * 2);
+    g.fillStyle = glass; g.fill();
+    g.beginPath();
+    for (let at = 0; at <= 6; at++) g[at ? 'lineTo' : 'moveTo'](x + (at - 3) * r * 0.12, y + (at % 2 ? -1 : 1) * r * 0.14);
+    g.strokeStyle = light ? '#e4762a' : '#1a1510'; g.lineWidth = 2; g.stroke();
+    text(g, `L${kind.slice(5)}`, x + r * 0.8, y - r * 0.8, INK, 'bold 12px sans-serif');
   } else if (kind.startsWith('switch')) {
     // The blade is down when the switch lets the current through.
     line(g, [[x - r, y], [x - r * 0.45, y]], COPPER, 4);
@@ -75,10 +85,18 @@ export const view: TableView<ElectricPuzzle> = {
   board(g, puzzle, bench, _reading, look) {
     const { places, tracks, battery } = laidOf(puzzle), state = look.row % (1 << puzzle.inputs);
     const { flow, short } = currents(puzzle, bench, state);
-    for (const track of tracks) { line(g, track, '#00000055', 8); line(g, track, OFF, 4); }
+    const runs = !short && flow.some(current => current);
+    for (const track of tracks) { line(g, track, '#00000066', 9); line(g, track, OFF, 5); line(g, track, '#ffffff38', 1.2); }
+    // The two wires of the battery light up as soon as a current leaves it.
+    if (runs) for (const track of tracks.slice(-2)) ray(g, track, '#ffc04a', 3);
     // The battery, and its fuse that blows on a short circuit.
-    plate(g, battery[0], battery[1], 48, 30, short ? '#b0543f' : '#5d6f4a');
-    text(g, short ? 'fusible !' : '+  pile  −', battery[0], battery[1], INK, 'bold 11px sans-serif', 46);
+    const [bx, by] = battery;
+    plate(g, bx - 48, by, 8, 14, '#c9d3da');
+    g.fillStyle = shade(g, by - 18, 36, short ? '#e08a70' : '#4d5a62', short ? '#7a2f1f' : '#171d21'); g.fillRect(bx - 45, by - 18, 90, 36);
+    g.fillStyle = shade(g, by - 18, 36, '#f2b06a', '#a55f24'); g.fillRect(bx - 45, by - 18, 24, 36);
+    g.strokeStyle = '#0d1114'; g.lineWidth = 1.5; g.strokeRect(bx - 45, by - 18, 90, 36);
+    text(g, '+', bx - 33, by + 1, '#2a1a0c', 'bold 18px sans-serif');
+    text(g, short ? 'fusible !' : 'pile  −', bx + 12, by + 1, INK, 'bold 12px sans-serif', 60);
     for (let input = 0; input < puzzle.inputs; input++) {
       const box = button(input), on = state >> input & 1;
       plate(g, box.x, box.y, box.w, box.h, on ? '#c98f2c' : '#4b5a66');
@@ -90,10 +108,10 @@ export const view: TableView<ElectricPuzzle> = {
     const lamps = lampsOf(puzzle);
     places.forEach((box, slot) => {
       const tile = bench.at.indexOf(slot);
-      g.fillStyle = '#2a1e14'; g.fillRect(box.x - box.w / 2, box.y - box.h / 2, box.w, box.h);
+      if (tile >= 0) hollow(g, box.x, box.y, box.w, box.h, '#e0a56540');
       if (tile < 0) { pad(g, box, look.held >= 0, '#8a6f55'); return; }
       const kind = puzzle.tiles[tile]!, on = (state >> (kind.charCodeAt(7) - 97) & 1) === 1;
-      piece(g, kind, box.x, box.y, 62, kind.startsWith('switch') && on !== kind.endsWith('not'), lamps.includes(tile) && !short ? lightOf(flow[slot]!) : 0);
+      piece(g, kind, box.x, box.y, 74, kind.startsWith('switch') && on !== kind.endsWith('not'), lamps.includes(tile) && !short ? lightOf(flow[slot]!) : 0);
     });
   },
   tile: (g, puzzle, tile, x, y, size) => {
