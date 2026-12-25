@@ -78,9 +78,10 @@ export function reportBoot(host: HTMLElement, detail: BootUpdate) {
  * Breathing room for the Neural Boot (greg, 2026-12-13): a heavy synchronous step (building the
  * room, compiling its shaders, drawing it first) freezes the page, the mini-world with it. While a
  * boot asks for it (`data-neural-pace` on <html>), the load leaves it this long between two such
- * steps, so the player can move the ball between the freezes: the load is a little longer.
+ * steps, so the player can move the ball between the freezes. Kept short (greg, 2026-12-25, docs/196): at
+ * 450 ms, with gaps of 110 ms between slices, these waits were two thirds of a level's opening.
  */
-export const BOOT_BREATH_MS = 450;
+export const BOOT_BREATH_MS = 120;
 export const bootPacing = () => document.documentElement.dataset.neuralPace !== undefined;
 /** Resolves after BOOT_BREATH_MS of boot frames, at once without a boot asking for it. */
 export function breathe(): Promise<void> {
@@ -90,11 +91,11 @@ export function breathe(): Promise<void> {
 
 /**
  * Work cut in slices behind the boot (shaders linked one by one, textures sent one by one): a
- * slice runs this long at most, then the page gives the boot BOOT_SLICE_GAP_MS (one of its frames
- * at 8 to 12 per second, and the player's keys) before the next one.
+ * slice runs this long at most, then the page gives the boot BOOT_SLICE_GAP_MS (two animation frames
+ * at 60 Hz: one of the boot's, and the player's keys) before the next one.
  */
 export const BOOT_SLICE_MS = 40;
-export const BOOT_SLICE_GAP_MS = 110;
+export const BOOT_SLICE_GAP_MS = 35;
 /** Resolves after one gap between two slices of work, at once without a boot asking for it. */
 export function sliceGap(): Promise<void> {
   if (!bootPacing() || document.hidden) return Promise.resolve();

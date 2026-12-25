@@ -163,3 +163,75 @@ test('Exporter répond dans sa fenêtre (FINITION-3)', async ({ page }) => {
   await dialog.locator(hooks.exportJeu).click();
   await expect(dialog.locator('[data-export-done]')).toContainText((await pending).suggestedFilename());
 });
+
+test('Ce que l’on a choisi se règle dans l’inspecteur : conduit, tracé, pièce entière (FINITION-4)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  const inspector = page.locator('[data-tool-inspector]');
+  const click = async (point: string) => {
+    const [x, y] = await shown(view, point);
+    await page.mouse.click(x!, y!);
+  };
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  await left.locator('[data-duct-item]').first().click();
+  await expect(inspector.locator('[data-duct-chosen]')).toBeVisible();
+  await expect(inspector.locator('[data-duct-style="chosen"]')).toBeVisible();
+  await expect(left.locator('[data-duct-chosen]')).toHaveCount(0);
+
+  // A cable: its settings go to the inspector once laid, and come back for the next one.
+  await openTool(left, 'cable');
+  await expect(left.locator('[data-route-panel]')).toBeVisible();
+  await expect(inspector.locator('[data-duct-chosen]')).toHaveCount(0);
+  await click('-1.5,0,3.5');
+  await click('0.5,0,3.5');
+  await page.keyboard.press('Enter');
+  await expect(inspector.locator('[data-route-panel]')).toBeVisible();
+  await expect(left.locator('[data-route-chosen-hint]')).toBeVisible();
+  // The level's light asked from the tree takes the inspector.
+  await left.locator(hooks.leftTab.arborescence).click();
+  await page.locator('[data-tree-item="global-light"] .scene-tree-label').first().click();
+  await expect(page.locator('[data-light-inspector="level"]')).toBeVisible();
+  await expect(inspector.locator('[data-route-panel]')).toHaveCount(0);
+});
+
+test('« Toute la pièce » : taille, place et lumière avec le reste (FINITION-4)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const floor = 'plan-floor-hall';
+  await selectEntity(page, floor);
+  const section = page.locator('.plan-element');
+  await section.locator('[data-surface-tab="room"]').click();
+  const width = section.locator('[data-plan-room-figure="width"]');
+  const before = Number(await width.inputValue());
+  await width.fill('0.4');
+  await width.press('Enter');
+  await expect(page.locator('[data-edit-notice]')).toContainText('au moins 1 m');
+  await expect(width).toHaveValue(String(before));
+  await width.fill(String(before + 1));
+  await width.press('Enter');
+  await expect(page.locator('[data-edit-message]').first()).toContainText('Largeur changée');
+  await section.locator('[data-plan-room-light] > summary').click();
+  await section.locator('[data-room-ambience="dark"]').click();
+  await expect(section.locator('[data-plan-room-light] > summary')).toContainText('noir complet');
+});
+
+test('Sons : « Ajouter » s’ouvre par-dessus le plan, la préécoute s’efface à la fin (FINITION-4)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { edit: true });
+  await page.locator('[data-sounds-mode]').click();
+  const add = page.locator('[data-sound-add]');
+  await expect(add).toBeVisible();
+  const next = page.locator('.sound-plan-actions > button').first();
+  const height = (await next.boundingBox())!.height;
+  await add.click();
+  await expect(page.locator('.sound-add')).toBeVisible();
+  expect((await next.boundingBox())!.height).toBe(height);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-sound-tab="library"]').click();
+  await page.locator('[data-library-listen="door-open"]').click();
+  const footer = page.locator('[data-panel="right"] footer');
+  await expect(footer.locator('output')).toContainText('Préécoute');
+  await expect(footer.locator('output')).toBeEmpty();
+  await expect(footer.getByRole('button')).toBeDisabled();
+});

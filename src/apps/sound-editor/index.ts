@@ -429,6 +429,22 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     return !!source && !!listener && soundPath(source, listener.position, barriers, isPreviewDoorOpen).muffled;
   }
 
+  /** « Préécoute · … » and « Arrêter » leave with the sound (read at least two seconds). */
+  let previewEnd: ReturnType<typeof setInterval> | undefined;
+  function previewing(text: string) {
+    status.textContent = text;
+    clearInterval(previewEnd);
+    const since = performance.now();
+    previewEnd = setInterval(() => {
+      if (status.textContent === text && (performance.now() - since < 2000 || player.effectsPlaying)) return;
+      clearInterval(previewEnd);
+      if (status.textContent !== text) return;
+      status.textContent = '';
+      // A music tried meanwhile still plays: « Arrêter » is its.
+      stop.disabled = !musicTried;
+    }, 250);
+  }
+
   function listen(key: SoundKey, settings: CueSettings | undefined = recipeOf(key), source?: Entity) {
     const cue = isVariant(key) ? variantOf(key)?.base : key;
     if (!cue) return;
@@ -447,12 +463,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       void player.prepare().then(() => {
         if (player.play(key, performance.now(), gain, undefined, muffled)) {
           if (gain > 0) stop.disabled = false;
-          status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+          previewing(`Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`);
         }
       });
     } else if (player.play(cue, performance.now(), gain, settings, muffled)) {
       if (gain > 0) stop.disabled = false;
-      status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+      previewing(`Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`);
     }
   }
 
@@ -740,7 +756,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     void player.prepare().then(() => {
       if (!player.play(key, performance.now(), level.valueAsNumber / 100)) return;
       stop.disabled = false;
-      status.textContent = `Préécoute · ${sound.label}`;
+      previewing(`Préécoute · ${sound.label}`);
     });
   }
 
@@ -1218,7 +1234,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       closePops(pop);
       pop.hidden = !pop.hidden;
       opener.setAttribute('aria-expanded', String(!pop.hidden));
-      if (!pop.hidden) opened?.();
+      if (pop.hidden) return;
+      opened?.();
+      // Its button far to the left (the bar on two lines): the panel stays over the plan.
+      pop.style.right = '';
+      const hidden = dock.getBoundingClientRect().left + 4 - pop.getBoundingClientRect().left;
+      if (hidden > 0) pop.style.right = `${-hidden}px`;
     });
     opener.classList.add('sound-pop-tool');
     opener.dataset[data] = '';
@@ -1227,7 +1248,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     return el('span', { className: 'sound-pop-anchor' }, opener, pop);
   };
   const addTool = popTool('Ajouter un point sonore', 'plus', addPane, 'soundAdd');
-  const diagnosticTool = popTool('Diagnostic', 'sliders', diagnosticPop, 'soundDiagnostic', () => showDiagnostic());
+  const diagnosticTool = popTool('Diagnostic', 'sliders', diagnosticPop, 'soundDiagnostic', () => { budgetLine.close(); showDiagnostic(); });
   // The diagnostic says what the sounds cost: its button sits on the line « Sons » of the budget.
   diagnosticTool.classList.add('sound-diagnostic-anchor');
   budgetLine.element.append(diagnosticTool);
@@ -1430,7 +1451,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           return [...heading, node];
         }));
         sources.scrollTop = listScroll;
-        if (!entries.length) sources.textContent = 'Aucune source correspondante.';
+        if (!entries.length) sources.textContent = query ? 'Aucune source correspondante.' : 'Aucun objet sonore dans ce niveau. « + », au-dessus du plan, en pose un ; portes, boutons et machines de Construire arrivent ici avec leur son.';
       }
       // Leaving the source closes the choice of its sound; so does an object taken out of the level.
       if (slot && ((slot.at === 'cue' && (robot || selected?.id !== slot.id)) || (slot.at === 'object' && !room.entities.some(entity => slot?.at === 'object' && entity.id === slot.id)))) slot = undefined;
@@ -1609,11 +1630,20 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           if (!kind) return;
           player.loops([{ id: 'preview', kind, gain: (active.soundLoop?.gain ?? 1) * level.valueAsNumber / 100, muffled: false }]);
           stop.disabled = false;
-          status.textContent = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
-          window.setTimeout(() => player.loops([]), 3000);
+          const told = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
+          status.textContent = told;
+          window.setTimeout(() => {
+            player.loops([]);
+            if (status.textContent !== told) return;
+            status.textContent = '';
+            stop.disabled = !musicTried;
+          }, 3000);
         }), 'loop-play');
         tryLoop.disabled = !playsLoop(active) || (!active.soundLoop && !!active.soundEvents?.run);
-        inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
+        const background = [el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop)];
+        // A sound point is there for its background noise: first, over the sounds it may also play.
+        if (active.mechanism?.type === 'speaker' && active.soundLoop) eventActions.prepend(...background);
+        else inspector.append(...background);
         // The three phases of a machine (audio v2, A5): made from an industrial component.
         if (active.mechanism && active.mechanism.type !== 'speaker') {
           const phases = Object.keys(active.soundEvents ?? {}).length;

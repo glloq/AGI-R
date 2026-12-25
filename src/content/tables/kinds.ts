@@ -9,6 +9,9 @@ export const TABLE_KINDS = ['optics', 'mirror-box', 'shadows', 'colors', 'light-
 export type TableKind = typeof TABLE_KINDS[number];
 /** Levels 0 (Découverte) to 5 (Maître), as the components table. */
 export const TABLE_KIND_LEVELS = 6;
+/** The machines of a line whose own cycle a Grafcet table can ask (lot TABLES-2): their movements are in `machine-cycles.ts`. */
+export const CYCLE_MACHINES = ['part-drill', 'dice-stamper', 'cube-press', 'cube-molder', 'carton-packer'] as const;
+export type CycleMachine = typeof CYCLE_MACHINES[number];
 
 /** A piece seen from above on the 3D table: its centre and size in board units (0 … 1 across, 0 … 1 up the slope), its colour, how many are stacked there. */
 export type TableBlock = readonly [x: number, y: number, w: number, h: number, color: string, stack?: number];

@@ -3,6 +3,7 @@
  * board; the bench is where the player put each tile and how it is turned. Pure rules: the game
  * window, the Lab's sheet and the tests use the same ones.
  */
+import type { CycleMachine } from './kinds';
 
 export interface Bench {
   /** The slot of each tile of the drawer, −1 while it waits in the drawer. */
@@ -37,8 +38,8 @@ export interface Reading {
 }
 
 export interface TableRules<P extends Puzzle> {
-  /** The puzzle of a level (0 … 5) and a draw: always solvable, the same for the same numbers. */
-  draw(level: number, seed: number): P;
+  /** The puzzle of a level (0 … 5) and a draw: always solvable, the same for the same numbers. `cycle`: the machine whose cycle a Grafcet asks. */
+  draw(level: number, seed: number, cycle?: CycleMachine): P;
   slots(puzzle: P): number;
   /** How many tiles a slot holds (1 when absent). */
   room?(puzzle: P, slot: number): number;
@@ -123,14 +124,14 @@ export const levelOf = (level: number) => Math.min(5, Math.max(0, Math.round(lev
 /** One of a list, by a draw of 0 … 1. */
 export const pick = <T>(list: readonly T[], next: () => number): T => list[Math.floor(next() * list.length)]!;
 /** The draws kept: the window, the sheet and the tests ask for the same ones. */
-export function kept<P>(draw: (level: number, seed: number) => P): (level: number, seed: number) => P {
+export function kept<P>(draw: (level: number, seed: number, cycle?: CycleMachine) => P): (level: number, seed: number, cycle?: CycleMachine) => P {
   const drawn = new Map<string, P>();
-  return (level, seed) => {
-    const key = `${levelOf(level)}:${seed}`;
+  return (level, seed, cycle) => {
+    const key = `${levelOf(level)}:${seed}:${cycle ?? ''}`;
     let puzzle = drawn.get(key);
     if (!puzzle) {
       if (drawn.size > 24) drawn.clear();
-      drawn.set(key, puzzle = draw(levelOf(level), seed));
+      drawn.set(key, puzzle = draw(levelOf(level), seed, cycle));
     }
     return puzzle;
   };

@@ -83,3 +83,26 @@ test('le schéma refuse une rotation hors quart de tour et une émission excessi
   expect(roomSchema.safeParse(room({ material: 'wood', emission: 3 })).success).toBe(false);
   expect(roomSchema.safeParse(room({ material: 'wood', faces: { top: { material: 'tiles', rotation: 270, roughness: 1 } } })).success).toBe(true);
 });
+
+// greg, 2026-12-25 (niveau 1) : une rampe peinte était dessinée comme un bloc plein, R-01 semblait entrer dans un mur.
+test('une rampe et un escalier peints suivent leur pente', () => {
+  const size = [1.4, 0.4, 0.9] as [number, number, number];
+  const at = (patches: ReturnType<typeof surfacePatches>, face?: string) => patches.filter(patch => !face || patch.face === face)
+    .flatMap(patch => Array.from({ length: patch.positions.length / 3 }, (_, k) => patch.positions.slice(k * 3, k * 3 + 3) as [number, number, number]));
+  for (const slope of ['+x', '-x', '+z', '-z'] as const) {
+    const [axis, way] = [slope[1] === 'x' ? 0 : 2, slope[0] === '+' ? 1 : -1];
+    const ramp = surfacePatches({ position: [0, 0.2, 0], size, shape: 'ramp', slope, surface: { material: 'carpet' } });
+    // No upright face at the foot, and nothing above the slope R-01 drives on.
+    expect(ramp).toHaveLength(5);
+    for (const point of at(ramp)) expect(point[1]).toBeLessThanOrEqual(way * point[axis]! / size[axis]! * size[1] + 1e-9);
+    for (const point of at(ramp, 'top')) expect(point[1]).toBeCloseTo(way * point[axis]! / size[axis]! * size[1]);
+    const top = ramp.find(patch => patch.face === 'top')!;
+    expect(Math.hypot(top.normals[0]!, top.normals[1]!, top.normals[2]!)).toBeCloseTo(1);
+    expect(top.normals[axis]! * way).toBeLessThan(0);
+    const stairs = surfacePatches({ position: [0, 0.2, 0], size, shape: 'stairs', slope, surface: { material: 'carpet' } });
+    expect(new Set(at(stairs, 'top').map(point => point[1].toFixed(4))).size).toBe(7);
+    for (const point of at(stairs, 'top')) expect(point[1]).toBeGreaterThanOrEqual(way * point[axis]! / size[axis]! * size[1] - 1e-9);
+  }
+  const slab = surfacePatches({ position: [0, 1, 0], size: [3, 2, 1], shape: 'ramp', slope: '+x', open: true, surface: { material: 'carpet' } });
+  expect(Math.min(...at(slab, 'bottom').filter(point => point[0] > 0).map(point => point[1]))).toBeGreaterThan(0.5);
+});

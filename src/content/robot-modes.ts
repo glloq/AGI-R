@@ -80,7 +80,7 @@ export function startRobotMode(settings?: RobotModes): RobotModeId {
 export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'battery' | 'load') {
   if (why === 'load') return `${robotModeLabels[mode]} : trop faible pour ce que R-01 porte, posez-le d’abord (G)`;
   if (why === 'battery') return `${robotModeLabels[mode]} : batterie trop faible, R-01 reste replié`;
-  return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
+  return why === 'off' ? `${robotModeLabels[mode]} : interdit dans ce niveau` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
 }
 
 /** A thing wider than this (m) is taken with both hands. */

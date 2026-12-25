@@ -65,8 +65,8 @@ export function duplicateMontage<T extends RoomLike>(room: T, ids: readonly stri
       if (from !== undefined) wires.inside++; else wires.kept++;
     } else if (from !== undefined) wires.dropped++;
   }
-  if (room.entities.length + copies.length > ROOM_LIMITS.entities) return { refusal: `La salle passerait à ${room.entities.length + copies.length} objets : le plafond est de ${ROOM_LIMITS.entities}, blocs en coulisses compris.` };
-  if (room.links.length + links.length > ROOM_LIMITS.links) return { refusal: `La salle passerait à ${room.links.length + links.length} fils : le plafond est de ${ROOM_LIMITS.links}.` };
+  if (room.entities.length + copies.length > ROOM_LIMITS.entities) return { refusal: `Le niveau passerait à ${room.entities.length + copies.length} objets : le plafond est de ${ROOM_LIMITS.entities}, blocs en coulisses compris.` };
+  if (room.links.length + links.length > ROOM_LIMITS.links) return { refusal: `Le niveau passerait à ${room.links.length + links.length} fils : le plafond est de ${ROOM_LIMITS.links}.` };
   const main = sources.filter(entity => heads.has(entity.id) && made.ids.has(entity.id));
   const below = copies.length - main.length;
   const several = copies.length > 1;
@@ -76,7 +76,7 @@ export function duplicateMontage<T extends RoomLike>(room: T, ids: readonly stri
     wires.dropped ? `${plural(wires.dropped, 'fil sortant n’est pas copié', 'fils sortants ne sont pas copiés')} (l’entrée a déjà son fil)` : '',
   ].filter(Boolean);
   const first = `${main.length === 1 ? `« ${main[0]!.label} » dupliqué` : `${main.length} nœuds dupliqués`}${below > 0 ? ` (et ${plural(below, 'pièce attachée', 'pièces attachées')})` : ''}`;
-  const far = `${Math.round(offset * 100)} cm plus loin dans la salle`;
+  const far = `${Math.round(offset * 100)} cm plus loin dans le niveau`;
   return {
     room: { ...room, entities: [...room.entities, ...copies], links: [...room.links, ...links] }, copies, ids: made.ids, wires,
     text: `${first}${among}${notes.map(note => ` ; ${note}`).join('')}. ${main.length > 1 ? 'Les copies sont sélectionnées' : 'La copie est sélectionnée'}, ${far}. Ctrl+Z pour revenir.`,
@@ -91,7 +91,7 @@ export function duplicateMontage<T extends RoomLike>(room: T, ids: readonly stri
 export function removeBlocks<T extends RoomLike>(room: T, ids: readonly string[]): { readonly room: T; readonly removed: number; readonly text: string } | { readonly refusal: string } {
   const blocks = ids.flatMap(id => room.entities.find(entity => entity.id === id && isLogicBlock(entity)) ?? []);
   const others = ids.length - blocks.length;
-  if (!blocks.length) return { refusal: 'Aucun bloc logique dans la sélection : un objet de la salle se supprime depuis « Construire ».' };
+  if (!blocks.length) return { refusal: 'Aucun bloc logique dans la sélection : un objet du niveau se supprime depuis « Construire ».' };
   let next = room;
   let healed = 0;
   for (const block of blocks) {
@@ -103,6 +103,6 @@ export function removeBlocks<T extends RoomLike>(room: T, ids: readonly string[]
   const wires = room.links.length - next.links.length;
   return {
     room: next, removed: blocks.length,
-    text: `${plural(blocks.length, 'bloc retiré', 'blocs retirés')}${wires > 0 ? `, ${plural(wires, 'fil', 'fils')} de moins` : ''}${healed ? ` (${plural(healed, 'fil recousu', 'fils recousus')})` : ''}.${others > 0 ? ` ${plural(others, 'objet de la salle est gardé', 'objets de la salle sont gardés')} : ils se suppriment depuis « Construire ».` : ''} Ctrl+Z pour revenir.`,
+    text: `${plural(blocks.length, 'bloc retiré', 'blocs retirés')}${wires > 0 ? `, ${plural(wires, 'fil', 'fils')} de moins` : ''}${healed ? ` (${plural(healed, 'fil recousu', 'fils recousus')})` : ''}.${others > 0 ? ` ${plural(others, 'objet du niveau est gardé', 'objets du niveau sont gardés')} : ils se suppriment depuis « Construire ».` : ''} Ctrl+Z pour revenir.`,
   };
 }

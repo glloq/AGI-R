@@ -145,17 +145,18 @@ describe('PORTER-1 : en jeu', () => {
     }
   });
 
-  it('ce qui est posé dessus et solide suit ; à côté, au sol, reste ; une lampe reste et se signale', () => {
+  it('ce qui est posé dessus et solide suit ; à côté, au sol, reste ; une lampe suit, une caméra reste et se signale', () => {
     const desk = withHandling(kit('desk'), 'drag');
     const screen = kit('monitor', 0, 0, { id: 'ecran', parent: desk.id, position: [0, 0.95, 0] });
     const cart = kit('hand-truck', 1.5, 0, { id: 'diable', parent: desk.id });
     const lamp = { ...createPiece({ entities: [] }, 'kit:desk-lamp', 0.4, 0), id: 'lampe', parent: desk.id } as Entity;
-    const level = withRiders(room([desk, screen, cart, lamp]), desk.id);
+    const camera = { ...kit('ball-camera', -0.4, 0), id: 'camera', parent: desk.id } as Entity;
+    const level = withRiders(room([desk, screen, cart, lamp, camera]), desk.id);
     const of = (id: string) => level.entities.find(entity => entity.id === id)!;
     expect([of('ecran').solid, of('ecran').castShadow, of('diable').solid]).toEqual([false, true, true]);
-    expect(leftBehind(level, desk.id).map(entity => entity.id)).toEqual(['lampe']);
+    expect(leftBehind(level, desk.id).map(entity => entity.id)).toEqual(['camera']);
     const world = start(level);
-    expect([world.riderOn('ecran'), world.riderOn('diable'), world.riderOn('lampe')]).toEqual([desk.id, undefined, undefined]);
+    expect([world.riderOn('ecran'), world.riderOn('diable'), world.riderOn('lampe'), world.riderOn('camera')]).toEqual([desk.id, undefined, desk.id, undefined]);
   });
 
   it('un plateau porté emporte ses tasses', () => {

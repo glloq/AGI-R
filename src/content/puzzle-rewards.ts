@@ -5,10 +5,11 @@
  * memory, read by reactions and the « Logique » tab). Pure functions on the room: the sheet and the
  * tests share them; the game only sees ordinary links, routes, traps, memories and reactions.
  */
+import { supplied, withoutSupply, withSupply } from './fitting-supply';
 import type { Memory, Reaction } from './reactions';
 import type { Entity, Room } from './room';
 
-export type RewardKind = 'door' | 'light' | 'platform';
+export type RewardKind = 'door' | 'light' | 'machine' | 'platform';
 
 export interface RewardTarget {
   readonly id: string;
@@ -23,11 +24,15 @@ export const rewardable = (entity: Pick<Entity, 'mechanism'>) => (REWARDED as re
 
 const quoted = (entity: Entity) => `« ${entity.label} »`;
 
+/** A machine, an arrival or an arm of a production line (lot TABLES-2): it waits for the puzzle, and for what commanded it already. */
+const isMachine = ({ mechanism }: Entity) => mechanism?.type === 'part-station' || mechanism?.type === 'part-source' || mechanism?.type === 'part-arm';
+
 /** What a target becomes when the puzzle is solved, or undefined when it is no target. */
 function targetOf(entity: Entity): RewardTarget | undefined {
   const type = entity.mechanism?.type;
   if (type === 'door' || type === 'exit' || type === 'elevator') return { id: entity.id, kind: 'door', words: `Ouvrir ${quoted(entity)}` };
   if (type === 'lamp' || type === 'light') return { id: entity.id, kind: 'light', words: `Allumer ${quoted(entity)}` };
+  if (isMachine(entity)) return { id: entity.id, kind: 'machine', words: `Mettre en marche ${quoted(entity)}` };
   if (entity.trap?.kind === 'appear') return { id: entity.id, kind: 'platform', words: `Faire apparaître ${quoted(entity)}` };
   if (entity.trap?.kind === 'signal') return { id: entity.id, kind: 'platform', words: `Faire tomber ${quoted(entity)}` };
   if (entity.route) return { id: entity.id, kind: 'platform', words: `Mettre en marche ${quoted(entity)}` };
@@ -41,9 +46,9 @@ function drive(entity: Entity): 'link' | 'trap' | 'route' {
   return entity.trap && entity.trap.kind !== 'collapse' ? 'trap' : 'route';
 }
 
-/** What the puzzle may reward in this room: doors first, then lights, then platforms. */
+/** What the puzzle may reward in this room: doors first, then lights, machines and platforms. */
 export function rewardTargets(room: Pick<Room, 'entities'>, puzzle: string): RewardTarget[] {
-  const order: Record<RewardKind, number> = { door: 0, light: 1, platform: 2 };
+  const order: Record<RewardKind, number> = { door: 0, light: 1, machine: 2, platform: 3 };
   return room.entities.flatMap(entity => {
     const target = entity.id === puzzle ? undefined : targetOf(entity);
     return target ? [target] : [];
@@ -51,7 +56,8 @@ export function rewardTargets(room: Pick<Room, 'entities'>, puzzle: string): Rew
 }
 
 /** Whether `entity` is driven by `puzzle` as its reward. */
-function rewardedBy(room: Pick<Room, 'links'>, entity: Entity, puzzle: string) {
+function rewardedBy(room: Pick<Room, 'entities' | 'links'>, entity: Entity, puzzle: string) {
+  if (isMachine(entity)) return supplied(room, entity.id, puzzle);
   const how = drive(entity);
   if (how === 'trap') return entity.trap?.on === puzzle;
   if (how === 'route') return entity.route?.on === puzzle;
@@ -67,7 +73,18 @@ export function rewardsOf(room: Pick<Room, 'entities' | 'links'>, puzzle: string
  * The room with `puzzle` driving `target` only (none: nothing). Its other links, and what other
  * objects drive, are kept: a door opened by a keypad may also open with this puzzle.
  */
-export function withReward<R extends Pick<Room, 'entities' | 'links'>>(room: R, puzzle: string, target: string | undefined): R {
+export function withReward(whole: Room, puzzle: string, target: string | undefined): Room {
+  // A machine goes by its own command, straight or through a gate « ET »; the one kept is not touched.
+  let room = whole;
+  for (const machine of whole.entities) if (isMachine(machine) && machine.id !== target && supplied(room, machine.id, puzzle)) {
+    const freed = withoutSupply(room, machine.id, puzzle);
+    if (typeof freed !== 'string') room = freed;
+  }
+  const machine = whole.entities.find(entity => entity.id === target && isMachine(entity));
+  if (machine) {
+    const started = withSupply(withReward(room, puzzle, undefined), machine.id, puzzle);
+    return typeof started === 'string' ? whole : started;
+  }
   const targets = new Set(rewardTargets(room, puzzle).map(item => item.id));
   const links = room.links.filter(link => !(link.from === puzzle && targets.has(link.to) && link.input === 'in'));
   const entities = room.entities.map(entity => {

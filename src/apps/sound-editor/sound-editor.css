@@ -40,6 +40,10 @@
 .sound-source-group > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .sound-source-group > button { display: flex; align-items: center; gap: 6px; width: calc(100% - 10px); margin: 3px 0 0 10px; font-size: .86rem; }
 .sound-source-group > button svg, .sound-add button[data-kind] svg, .sound-coverage-list button[data-kind] svg { flex: 0 0 auto; width: 14px; height: 14px; color: var(--kind); }
+/* « Ajouter » and « Diagnostic » open over the plan: nothing beside them moves (FINITION-4). */
+.sound-pop-anchor { position: relative; display: inline-flex; }
+.sound-pop { position: absolute; z-index: 60; top: calc(100% + 4px); right: 0; width: min(300px, 80vw); max-height: 60vh; overflow: auto; padding: 8px; border: 1px solid #3a4a55; border-radius: 8px; background: #151b20; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.sound-pop[hidden] { display: none; }
 .sound-add { display: grid; align-content: start; gap: 6px; }
 .sound-add button { justify-content: flex-start; padding: 6px 8px; text-align: left; }
 

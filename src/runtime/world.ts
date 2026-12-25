@@ -71,6 +71,7 @@ import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { homeYaw, ridersOf } from '../content/riders';
+import { turnedAbout } from './facing';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
@@ -2191,6 +2192,12 @@ export class World {
     return base ? this.turned(base) - homeYaw(base) : 0;
   }
 
+  /** The entity as it stands now: itself, or moved and turned with what R-01 moves under it (PORTER-2). */
+  standing(entity: Entity): Entity {
+    if (!this.riders.has(entity.id)) return entity;
+    return { ...entity, position: this.position(entity), angle: (entity.angle ?? 0) + this.riderAngle(entity.id) * 180 / Math.PI };
+  }
+
   angle(id: string): number {
     const offset = this.gripper.angle(id, this.heading);
     const value = this.signal(id);
@@ -3520,13 +3527,16 @@ export class World {
   private isRevealed(decal: Entity) {
     const marking = decal.mechanism;
     if (marking?.type !== 'decal') return true;
-    const point = this.position(decal);
-    const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
-    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
+    const point = this.interactionPoint(decal);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
     if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
-    return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
+    return light !== undefined && this.active(light.id) && illuminates(this.emitter(light), point, blocked);
+  }
+
+  /** What a light of the room lights now, from where it is. */
+  private emitter(light: Entity) {
+    return lightEmitter(light, this.position(light), this.riderAngle(light.id));
   }
 
   /** A light sensor sees an active room light or, if allowed, the robot head lamp. */
@@ -3537,7 +3547,7 @@ export class World {
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
-    return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+    return this.lights.some(light => this.active(light.id) && illuminates(this.emitter(light), point, blocked));
   }
 
   /**
@@ -3552,7 +3562,7 @@ export class World {
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     return this.lights.map(light => ({
       light: light.id,
-      reason: this.active(light.id) ? illumination(lightEmitter(light, this.position(light)), point, blocked) : 'off' as const,
+      reason: this.active(light.id) ? illumination(this.emitter(light), point, blocked) : 'off' as const,
     }));
   }
 
@@ -3566,7 +3576,7 @@ export class World {
     if (!this.lights.length || this.body.lamp || lighting.sun || ambience(lighting) > DIM_AMBIENT) return false;
     const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0], 0, this.size.scale);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
+    return !this.lights.some(light => this.active(light.id) && illuminates(this.emitter(light), eye, blocked));
   }
 
   /** Blocks with dynamics (`physics`) and how many are awake (Lab diagnostics, Resource Monitor). */
@@ -4829,8 +4839,10 @@ export class World {
     const marking = entity.mechanism;
     if (marking?.type !== 'decal') return point;
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
-    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (entity.size[axis] / 2 + 0.01);
-    return point;
+    const ahead: Position = [0, 0, 0];
+    ahead[axis] = (marking.facing[0] === '+' ? 1 : -1) * (entity.size[axis] / 2 + 0.01);
+    const [x, y, z] = turnedAbout(ahead, this.riderAngle(entity.id));
+    return [point[0] + x, point[1] + y, point[2] + z];
   }
 
   /** The target `id` if E can reach it now (any of the interactables, not only the nearest). */
@@ -4917,7 +4929,7 @@ export class World {
     const gap = approach?.distance ?? 0.6;
     // A console or a terminal is used from the side its screen faces; that side is tried first,
     // the others (nearest first) only when it is blocked. Any other object: the nearest side.
-    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(entity).normal : undefined;
+    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(this.standing(entity)).normal : undefined;
     const facing = (nx: number, nz: number) => (screen && nx * screen[0] + nz * screen[2] > 0.7 ? 0 : 1);
     const sides: [number, number][] = approach?.stand ? [[approach.stand[0], approach.stand[1]]]
       : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)

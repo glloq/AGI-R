@@ -23,10 +23,10 @@ export const topicStarters: readonly TopicStarter[] = [
   { key: 'zone', label: 'Le robot entre dans une zone', when: 'live' },
   { key: 'solved', label: 'Une énigme est résolue (objet, mémoire ou porte logique à oui)', when: 'live' },
   { key: 'objective', label: 'Une étape d’objectif est atteinte', when: 'live' },
-  { key: 'message', label: 'Un message de la salle est arrivé', when: 'live' },
+  { key: 'message', label: 'Un message du niveau est arrivé', when: 'live' },
   { key: 'after', label: 'Après un autre fil', when: 'live' },
   { key: 'block', label: 'Un bloc logique devient vrai', when: 'live' },
-  { key: 'time', label: 'Après une minute dans la salle', when: 'live' },
+  { key: 'time', label: 'Après une minute dans le niveau', when: 'live' },
 ];
 
 const kind = (key: string) => termKinds.find(item => item.key === key)!;
@@ -43,7 +43,7 @@ export function starterCondition(context: PartsContext, key: string, self?: stri
     case 'block': return blankPart(context, kind('block')) as TerminalCondition;
     case 'message': {
       const [message] = knownMessages(context);
-      if (!message) throw new Error('Aucun message dans la salle : envoyez-en un depuis Orchestrer ou une commande.');
+      if (!message) throw new Error('Aucun message dans le niveau : envoyez-en un depuis Orchestrer ou une commande.');
       return { received: message };
     }
     case 'after': {

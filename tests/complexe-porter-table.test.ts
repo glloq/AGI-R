@@ -1,9 +1,9 @@
 // Complexe, lot PORTER-1 (docs/193): the dressed table of the hall is dragged with what is laid on it.
 import { describe, expect, it } from 'vitest';
-import { handlingOf, pushes } from '../src/content/handling';
+import { handlingOf, leftBehind, pushes } from '../src/content/handling';
 import { levelIssues } from '../src/content/level-checks';
 import { complexeRoom } from '../src/content/maps/complexe';
-import { DRAGGED_TABLE } from '../src/content/maps/complexe/parties/99-porter-table';
+import { DRAGGED_LAMP, DRAGGED_SWITCH, DRAGGED_TABLE } from '../src/content/maps/complexe/parties/99-porter-table';
 import { ridersOf } from '../src/content/riders';
 import { roomSchema } from '../src/content/room-migrations';
 
@@ -19,6 +19,13 @@ describe('la table à traîner de Complexe', () => {
     expect(laid.length).toBeGreaterThan(1);
     for (const item of laid) expect(ridersOf(room.entities).get(item.id)).toBe(DRAGGED_TABLE);
     expect(levelIssues(room).filter(issue => JSON.stringify(issue).includes(DRAGGED_TABLE))).toEqual([]);
+  });
+
+  it('sa lampe s’allume par son interrupteur, et les deux la suivent (PORTER-2)', () => {
+    expect(room.links).toContainEqual({ from: DRAGGED_SWITCH, to: DRAGGED_LAMP, input: 'in' });
+    const riders = ridersOf(room.entities);
+    for (const id of [DRAGGED_LAMP, DRAGGED_SWITCH, 'trainer-panneau']) expect(riders.get(id), id).toBe(DRAGGED_TABLE);
+    expect(leftBehind(room, DRAGGED_TABLE)).toEqual([]);
   });
 
   it('a sa place : rien de solide ne la touche', () => {
