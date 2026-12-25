@@ -50,7 +50,7 @@ Accueil, mur nord : la plateforme (6 vérins, 1,4 m, 60 cm de haut) et trois bou
 | | Mesure |
 |---|---|
 | Poids de départ du jeu | + 1,4 ko gz (447,5 → 448,9 ko, cible 450) : schéma, collision, accroches |
-| À la demande, pour un niveau qui en a une | environ 3,9 ko gz (logique et dessin) |
+| À la demande, pour un niveau qui en a une | environ 3,3 ko gz (logique et dessin) |
 | Calcul | 2 à 3 µs de plus par pas dans Complexe (28 → 31 µs, `World.drive`, Node) |
 | Dessin | un appel pour les vérins de toutes les plateformes (16 au plus), le plateau comme tout objet qui bouge |
 
