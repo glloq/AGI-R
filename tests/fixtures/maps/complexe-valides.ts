@@ -49,7 +49,7 @@ import store from './complexe-valides/99-reserve';
  * they stand in the red room, where the crate, the arm and the components table are here; and the drill one of them starts
  * (TABLES-2), on the platforms' storey; the platform on jacks (VERINS-1) too: it lies where the drawn conveyor ends.
  */
-const withoutPropsToJudge = (room: Room): Room => ({ ...room, links: room.links.filter(link => link.from !== DRAGGED_SWITCH && !(DRILL_LINE as readonly string[]).includes(link.to)), entities: room.entities.filter(entity => !([...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
+const withoutPropsToJudge = (room: Room): Room => ({ ...room, links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH), entities: room.entities.filter(entity => !([...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
 export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
