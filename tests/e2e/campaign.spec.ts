@@ -46,7 +46,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   await dialog.locator('[data-campaign-title]').fill('Mon complexe');
   // Its saves: those of the published version resume (DP9, ADR 0105); a wrong id is refused.
   const migrates = dialog.locator('[data-campaign-migrates]');
-  await dialog.locator('details > summary').click();
+  await dialog.locator('details', { has: page.locator('[data-campaign-migrates]') }).locator('summary').click();
   await expect(migrates).toHaveValue('atelier-annexe-v1');
   await migrates.fill('Pas un identifiant');
   await migrates.dispatchEvent('change');
