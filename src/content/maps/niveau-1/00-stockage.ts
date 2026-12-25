@@ -1,15 +1,27 @@
 // Level 1, room 00: the store where R-01 wakes up, folded in its capsule, in the dark (docs/183).
 // Nobody speaks here: the player learns to roll, to light the lamp, and to leave by the low opening.
 import { say } from '../../demos/demo-kit';
-import { box, paper, poster, sign, wait, type NiveauPart } from './commun';
+import { box, openBox, paper, poster, sign, wait, type NiveauPart } from './commun';
 
 /** The other capsules, asleep on their shelves: [x, height of the shelf, z]. */
 const SHELVES = [0.42, 0.98, 1.54] as const;
+/** The bay R-01 wakes up in: [number, height of its shelf, z]. */
+const WEST = [
+  ['41', 0, 3.88], ['01', 0, 4.5], ['42', 0, 5.12],
+  ['43', 0.98, 3.88], ['44', 0.98, 4.5], ['45', 0.98, 5.12],
+  ['46', 1.54, 3.88], ['47', 1.54, 4.5], ['48', 1.54, 5.12],
+] as const;
 
 export default {
   entities: ({ put, add }) => {
+    // R-01's capsule is one place among others: the bottom of a bay, between two of the same.
     put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 4.5], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false } }, 1);
-    add(sign('capsule-numero', 'R-01', [0.085, 0.85, 4.5], 'east', [0.5, 0.22], { background: '#d8a820', color: '#1b1f23' }));
+    for (const post of [3.52, 5.48]) add(box(`rayon-ouest-montant-${post < 4 ? 'n' : 's'}`, 'Montant de rayonnage', [0.4, 1.1, post], [0.6, 2.2, 0.06], '#3f6ea8'));
+    for (const [level, y] of [0.6, ...SHELVES.slice(1)].entries()) add(box(`rayon-ouest-tablette-${level + 1}`, 'Tablette de rayonnage', [0.4, y - 0.025, 4.5], [0.62, 0.05, 1.92], '#d07a2c'));
+    WEST.forEach(([number, y, z]) => {
+      if (number !== '01' && number !== '47') put('kit:capsule-crate', `capsule-r${number}`, `Capsule R-${number}`, [0.44, z], { position: [0.44, y + 0.24, z] }, 3);
+      add(sign(`numero-r${number}`, `R-${number}`, [0.716, y < 0.5 ? 0.575 : y - 0.025, z], 'east', [0.16, 0.045], { background: '#e6dcc0', color: '#1b1f23' }));
+    });
     // Two bays of the same capsules on each long wall: the same model, none of them opens.
     let serial = 2;
     for (const [side, z, turns] of [['nord', 2.42, 0], ['sud', 6.58, 2]] as const) {
@@ -28,6 +40,17 @@ export default {
         add(sign(`${id}-plaque`, `LOT ${side === 'nord' ? 'A' : 'B'}${bay + 1} · CANDIDATS`, [x, 2.1, side === 'nord' ? 2.735 : 6.265], side === 'nord' ? 'south' : 'north', [0.9, 0.14], { background: '#22262a' }));
       }
     }
+    // The ones who have left: capsules open and empty, packing nobody folded.
+    put('kit:wake-pod', 'capsule-vide-1', 'Capsule R-11, ouverte et vide', [2.35, 3.15], { size: [0.57, 0.72, 0.6], position: [2.35, 0.36, 3.15] });
+    put('kit:wake-pod', 'capsule-vide-2', 'Capsule R-26, ouverte et vide', [3.35, 5.85], { size: [0.57, 0.72, 0.6], position: [3.35, 0.36, 5.85] }, 2);
+    put('kit:smashed-crate', 'caisse-eventree', 'Caisse de R-18 (forcée de l’intérieur)', [4.4, 3.2], { size: [0.6, 0.42, 0.55], position: [4.4, 0.21, 3.2] }, 1);
+    put('kit:robot-crate', 'caisse-expedition', 'Caisse d’expédition, à remplir', [1.55, 5.9], {}, 2);
+    add(
+      ...openBox('carton-vide-1', 'Carton ouvert, vide', [3.3, 0, 3.05], [0.46, 0.34, 0.38]),
+      ...openBox('carton-vide-2', 'Carton ouvert, vide', [2.45, 0, 5.95], [0.4, 0.26, 0.4], '#a87c48'),
+      ...openBox('carton-vide-3', 'Carton ouvert, vide', [4.45, 0, 5.85], [0.5, 0.4, 0.42]),
+    );
+    put('kit:scattered-papers', 'notices', 'Notices « À déballer avec égards »', [3.5, 3.55], {}, 1);
     // What feeds them: chargers, a cabinet, a panel.
     put('kit:battery-rack', 'chargeur-1', 'Module de charge', [5.55, 2.75], {}, 3);
     put('kit:battery-rack', 'chargeur-2', 'Module de charge', [5.55, 3.55], {}, 3);
@@ -37,8 +60,8 @@ export default {
     put('kit:cable-reel', 'touret', 'Touret de câble', [5.55, 5.75], {}, 1);
     add(
       sign('inventaire', 'STOCK DE CANDIDATS\nNE PAS NOURRIR', [5.915, 1.75, 5.3], 'west', [1, 0.34], { background: '#a8433f' }),
-      paper('fiche-inventaire', 'INVENTAIRE', ['R-01 : disponible', 'R-05 : placé', 'R-11 : placé', 'R-18 : placé (au rebut)', 'R-26 : en réflexion'], [5.915, 1.15, 6], 'west', [0.42, 0.58]),
-      poster('affiche-recharge', 'agir-recharger', [0.085, 1.5, 5.6], 'east', [0.6, 0.6]),
+      paper('fiche-inventaire', 'INVENTAIRE', ['R-01 : disponible', 'R-05 : placé', 'R-11 : placé', 'R-18 : placé (au rebut)', 'R-26 : parti sans le carton'], [5.915, 1.15, 6], 'west', [0.42, 0.58]),
+      poster('affiche-recharge', 'agir-recharger', [0.085, 1.5, 5.95], 'east', [0.6, 0.6]),
       sign('sortie-basse', 'SORTIE DES CANDIDATS', [5.915, 0.72, 4.5], 'west', [0.8, 0.14], { background: '#1e8a4c' }),
     );
   },

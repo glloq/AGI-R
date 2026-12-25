@@ -1,9 +1,9 @@
 // Level 1, room 03: test 2, the climb (docs/183). A real course goes up round the room: jumps, a lift
-// that starts under R-01, walkways, a moving platform, slabs that fall. Just before the top it gives
-// way, once. The way out, behind the tower, has been open all along.
+// that starts under R-01, a springboard, a big turntable, a slab with a time limit, a shuttle, slabs that fall. Just before the top it gives
+// way, once. The way out, behind the crates, only had to be pushed.
 import { say, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
-import { painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { box, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** Seconds in the room, or battery left (%), from which ZIA gives the way out away. */
 export const HINT_AFTER = 300;
@@ -12,30 +12,47 @@ export const HINT_BATTERY = 25;
 /** The course, in order: its decks (centre, height of the top, width along x, depth along z). */
 export interface Deck { readonly id: string; readonly label: string; readonly at: readonly [number, number]; readonly top: number; readonly w: number; readonly d: number }
 export const COURSE = [
-  { id: 'marche-1', label: 'Première marche', at: [28.6, 11.4], top: 0.12, w: 1.4, d: 1.4 },
-  { id: 'marche-2', label: 'Deuxième marche', at: [30.4, 11.4], top: 0.38, w: 1.6, d: 1.4 },
-  { id: 'monte-charge', label: 'Monte-charge', at: [30.6, 12.95], top: 0.44, w: 1.2, d: 1.2 },
-  { id: 'passerelle-1', label: 'Passerelle', at: [30.6, 14.6], top: 1.5, w: 1, d: 1.9 },
-  { id: 'passerelle-2', label: 'Passerelle', at: [30.6, 17.1], top: 1.6, w: 1, d: 2.2 },
-  { id: 'plot-1', label: 'Plot', at: [30.6, 19.3], top: 1.85, w: 1, d: 1 },
-  { id: 'navette', label: 'Plateforme navette', at: [29.2, 20.6], top: 1.85, w: 1, d: 1 },
-  { id: 'plot-2', label: 'Plot', at: [25.2, 20.6], top: 2, w: 1, d: 1.1 },
-  { id: 'dalle-1', label: 'Dalle provisoire', at: [23.9, 20.6], top: 2.2, w: 0.8, d: 0.8 },
-  { id: 'dalle-2', label: 'Dalle provisoire', at: [22.7, 20.2], top: 2.4, w: 0.8, d: 0.8 },
-  { id: 'dalle-3', label: 'Dalle provisoire', at: [22.7, 19], top: 2.6, w: 0.8, d: 0.8 },
-  { id: 'dernier-palier', label: 'Dernier palier', at: [22.7, 17.6], top: 2.75, w: 1.2, d: 1.2 },
-  { id: 'sommet', label: 'Sommet', at: [22.7, 15.6], top: 2.95, w: 1.8, d: 1.8 },
+  { id: 'marche-1', label: 'Première marche', at: [25.6, 13], top: 0.12, w: 1.6, d: 1.4 },
+  { id: 'marche-2', label: 'Deuxième marche', at: [27.2, 13], top: 0.38, w: 1.2, d: 1.3 },
+  { id: 'marche-3', label: 'Troisième marche', at: [28.7, 13], top: 0.66, w: 1.2, d: 1.2 },
+  { id: 'monte-charge', label: 'Monte-charge', at: [30.3, 13], top: 0.72, w: 1.2, d: 1.2 },
+  { id: 'passerelle', label: 'Passerelle', at: [30.7, 14.9], top: 1.76, w: 1, d: 2.2 },
+  { id: 'tremplin', label: 'Tremplin', at: [30.7, 16.5], top: 1.7, w: 0.9, d: 0.9 },
+  { id: 'palier-haut', label: 'Palier du tremplin', at: [30.6, 18.2], top: 2.3, w: 1.3, d: 2.1 },
+  { id: 'plateau', label: 'Grand plateau tournant', at: [28.4, 19.7], top: 2.36, w: 2.9, d: 2.9 },
+  { id: 'dalle-minute', label: 'Dalle minutée', at: [26.1, 20.3], top: 2.5, w: 0.9, d: 0.9 },
+  { id: 'navette', label: 'Plateforme navette', at: [24.7, 20.6], top: 2.55, w: 0.9, d: 0.9 },
+  { id: 'dalle-1', label: 'Dalle provisoire', at: [21.5, 20.3], top: 2.7, w: 0.9, d: 0.9 },
+  { id: 'dalle-2', label: 'Dalle provisoire', at: [21.5, 18.9], top: 2.88, w: 0.8, d: 0.8 },
+  { id: 'dalle-3', label: 'Dalle provisoire', at: [21.8, 17.6], top: 3.04, w: 0.8, d: 0.8 },
+  { id: 'dernier-palier', label: 'Dernier palier', at: [22.7, 16.5], top: 3.16, w: 1.1, d: 1.1 },
+  { id: 'sommet', label: 'Sommet', at: [24.6, 16.5], top: 3.32, w: 2, d: 2 },
 ] as const satisfies readonly Deck[];
 const deck = (id: (typeof COURSE)[number]['id']) => COURSE.find(item => item.id === id)! as Deck;
 /** How far the lift takes R-01 up, and the shuttle across. */
 export const LIFT_UP = 1;
-export const SHUTTLE = -2.7;
+export const SHUTTLE = -2;
+/** The turntable: degrees a second. Its slab holds R-01 for so long (s), the time for the shuttle to come. */
+export const SPIN = -24;
+export const SLAB = 2.6;
+
+/** Arrows painted on the decks: [id, x, y, z, quarter turns]; they point to the next one. */
+const top = (id: (typeof COURSE)[number]['id']) => deck(id).top + 0.008;
+const ARROWS: readonly (readonly [string, number, number, number, 0 | 1 | 2 | 3])[] = [
+  ['marche-1', 25.7, top('marche-1'), 13, 3], ['marche-2', 27.2, top('marche-2'), 13, 3], ['marche-3', 28.7, top('marche-3'), 13, 3],
+  ['passerelle', 30.7, top('passerelle'), 15.2, 2], ['palier-haut', 30.5, top('palier-haut'), 18.7, 1], ['sommet', 24.4, top('sommet'), 16.5, 3],
+];
+/** The same on the walls, for who looks up. */
+const WALL_ARROWS = [
+  ['est', 31.915, 2.6, 14.6, 'west', 'OBJECTIF →'], ['sud', 28.2, 3.5, 21.915, 'north', 'OBJECTIF →'], ['ouest', 20.085, 3.9, 18.6, 'east', 'OBJECTIF →'],
+] as const;
 
 export default {
   memories: [
     { id: 'effondrement', label: 'Le dernier palier a déjà cédé', kind: 'flag', initial: false },
     { id: 'sommet-atteint', label: 'Test 2 : sommet atteint', kind: 'flag', initial: false },
     { id: 'indice-sortie', label: 'Test 2 : ZIA a donné la sortie', kind: 'flag', initial: false },
+    { id: 'passage-libre', label: 'Test 2 : la porte battante cède', kind: 'flag', initial: true },
     { id: 'passage-direct', label: 'Test 2 : passage pris sans monter', kind: 'flag', initial: false },
     { id: 'saut-installe', label: 'Amélioration « saut » installée', kind: 'flag', initial: false },
   ],
@@ -45,47 +62,71 @@ export default {
       add(platform(id, label, at, top, { w, d, h: Math.max(0.06, top), style: 4, edge: 2, ...params }, extra));
     };
     // mount: 0 a block, 1 floating, 2 legs, 3 brackets, 4 rods from the ceiling.
-    plate('marche-1', { style: 0 });
-    plate('marche-2', { style: 0 });
+    for (const id of ['marche-1', 'marche-2', 'marche-3'] as const) plate(id, { style: 0 });
     plate('monte-charge', { mount: 1 }, { route: { points: [[0, LIFT_UP, 0]], mode: 'auto', speed: 0.6, dwell: 2 } } as Partial<Entity>);
-    for (const id of ['passerelle-1', 'passerelle-2', 'plot-1', 'plot-2'] as const) plate(id, { mount: 2, style: id.startsWith('plot') ? 4 : 1 });
-    plate('navette', { mount: 1, tint: 2 }, { route: { points: [[SHUTTLE, 0, 0]], mode: 'cycle', speed: 0.7, dwell: 1.5 } } as Partial<Entity>);
+    plate('passerelle', { mount: 2, style: 1 });
+    plate('tremplin', { mount: 2, tint: 2 }, { spring: { height: 1.1 } } as Partial<Entity>);
+    plate('palier-haut', { mount: 2, style: 1 });
+    plate('plateau', { kind: 1, mount: 1, edge: 2, style: 0 }, { spin: SPIN } as Partial<Entity>);
+    plate('dalle-minute', { mount: 1, tint: 5 }, { trap: { kind: 'collapse', after: SLAB, back: 2 } } as Partial<Entity>);
+    plate('navette', { mount: 1, tint: 2 }, { route: { points: [[SHUTTLE, 0, 0]], mode: 'cycle', speed: 0.8, dwell: 1.6 } } as Partial<Entity>);
     for (const id of ['dalle-1', 'dalle-2', 'dalle-3'] as const) plate(id, { mount: 1, tint: 5 }, { trap: { kind: 'collapse', after: 1.4, back: 3 } } as Partial<Entity>);
     plate('dernier-palier', { mount: 1, tint: 3 }, { trap: { kind: 'signal', on: 'largage', after: 1, back: 3 } } as Partial<Entity>);
-    plate('sommet', { mount: 2 });
+    plate('sommet', { mount: 1, tint: 3 });
+    // The tower: its four legs, and on its face the goal in big, what the player sees first from the door.
+    const tower = deck('sommet');
+    for (const [k, [dx, dz]] of ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).entries()) add(box(`sommet-pied-${k + 1}`, 'Pied de la tour', [tower.at[0] + dx * 0.92, (tower.top - 0.06) / 2, tower.at[1] + dz * 0.92], [0.08, tower.top - 0.06, 0.08], '#5d666e'));
+    add(box('objectif-toile', 'Panneau de la tour', [tower.at[0], 1.95, 15.52], [1.9, 1.7, 0.04], '#1d2730'),
+      sign('objectif-tour', 'OBJECTIF', [tower.at[0], 2.5, 15.494], 'north', [1.8, 0.5], { background: '#f2b632', color: '#1d2730' }),
+      ...[-0.6, 0, 0.6].map((dx, k) => ({ id: `objectif-fleche-${k + 1}`, label: 'Flèche vers le sommet', position: [tower.at[0] + dx, 1.7, 15.494], size: [0.55, 0.85, 0.01], color: '#f2b632', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: true, reveal: 'always' } } as Entity)));
+    // The axle of the turntable, from the floor to its hub.
+    const hub = deck('plateau');
+    add(box('axe-plateau', 'Axe du plateau tournant', [hub.at[0], (hub.top - 0.06) / 2, hub.at[1]], [0.3, hub.top - 0.07, 0.3], '#5d666e'));
     // Lit when the slab lets go: the lamp is the signal of its trap.
-    put('kit:signal-lamp', 'largage', 'Voyant « charge maximale »', [23.45, 14.8], { position: [23.45, 3.03, 14.8], mechanism: { type: 'lamp' } });
-    const palier = deck('dernier-palier');
+    const palier = deck('dernier-palier'), sommet = deck('sommet');
+    put('kit:signal-lamp', 'largage', 'Voyant « charge maximale »', [sommet.at[0] - 0.9, 17.4], { position: [sommet.at[0] - 0.9, sommet.top + 0.08, 17.4], mechanism: { type: 'lamp' } });
     add(
-      zone('zone-palier', 'Zone · dernier palier', [palier.at[0], palier.top + 0.3, palier.at[1]], [0.9, 0.6, 0.7]),
-      zone('zone-sommet', 'Zone · sommet', [22.7, 3.25, 15.6], [1.6, 0.6, 1.6]),
-      // ---- The top: a trophy nobody engraved.
-      sign('plaque-sommet', 'BRAVO.\nLA SORTIE EST EN BAS.', [22.7, 3.75, 14.72], 'south', [1.5, 0.5], { background: '#22262a', color: '#ffd84d' }),
+      zone('zone-palier', 'Zone · dernier palier', [palier.at[0], palier.top + 0.3, palier.at[1]], [0.7, 0.6, 0.9]),
+      zone('zone-sommet', 'Zone · sommet', [sommet.at[0] + 0.15, sommet.top + 0.3, sommet.at[1]], [1.6, 0.6, 1.8]),
+      // ---- The goal, lit and signed, faces the door: with the first step under it, the first thing seen.
+      box('objectif-panneau', 'Panneau « objectif »', [sommet.at[0], 4.55, 15.55], [2.4, 0.7, 0.06], '#1d2730', { solid: false }),
+      sign('objectif', '★ OBJECTIF ★', [sommet.at[0], 4.55, 15.513], 'north', [2.3, 0.6], { background: '#f2b632', color: '#1d2730' }),
+      ...[-1.1, 1.1].map((dx, k) => box(`objectif-suspente-${k + 1}`, 'Suspente', [sommet.at[0] + dx, 5.23, 15.55], [0.03, 0.7, 0.03], '#5d666e', { solid: false })),
+      sign('plaque-sommet', 'BRAVO.\nLA SORTIE EST EN BAS.', [sommet.at[0], 4.55, 15.587], 'south', [2.3, 0.6], { background: '#22262a', color: '#ffd84d' }),
+      sign('depart', 'DÉPART', [27.6, 1.15, 13.9], 'north', [1.2, 0.3], { background: '#1e8a4c' }),
+      ...ARROWS.map(([id, x, y, z, turn]) => ({ id: `fleche-${id}`, label: 'Flèche vers l’objectif', position: [x, y, z], size: [0.5, 0.01, 0.5], color: '#f2b632', solid: false, yaw: turn,
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: true, reveal: 'always' } } as Entity)),
+      ...WALL_ARROWS.map(([id, x, y, z, way, text]) => sign(`fleche-${id}`, text, [x, y, z], way, [1.6, 0.34], { background: '#f2b632', color: '#1d2730' })),
+      { id: 'phare-objectif', label: 'Éclairage de l’objectif', position: [sommet.at[0], 4.4, 13.6], size: [0.12, 0.12, 0.12], color: '#ffe2a8', solid: false,
+        mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 4, range: 5, angle: 0.8, yaw: Math.PI, pitch: -0.7, on: true, shadows: false } } as unknown as Entity,
     );
-    put('kit:trophy-cabinet', 'coupe', 'Vitrine à coupes (vide)', [22.7, 14.95], { position: [22.7, 3.25, 14.95], size: [0.6, 0.6, 0.24] });
-    // ---- At the foot of the tower, a screen of crates hides the way out from the door.
-    put('kit:mobile-shelving', 'rayonnage-ecran', 'Rayonnage mobile', [23.4, 12.8], {}, 3);
-    put('kit:stacked-boxes', 'cartons-mobilite', 'Cartons « issue de secours »', [22.3, 12.6]);
-    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [21.2, 12.4]);
-    put('kit:exit-sign', 'balise-sortie', 'Bloc « Sortie »', [20.13, 15.8], { position: [20.13, 1.6, 15.8], mechanism: { type: 'lamp' } }, 1);
-    add(sign('sortie-discrete', 'sortie', [20.085, 2.25, 15], 'east', [0.32, 0.1], { background: '#1e8a4c' }));
+    put('kit:trophy-cabinet', 'coupe', 'Vitrine à coupes (vide)', [25.25, 16.5], { position: [25.3, sommet.top + 0.3, 16.5], size: [0.3, 0.6, 0.7] });
+    // ---- West, a screen of crates before the way out: two leaves to push, shut like any wall.
+    put('kit:mobile-shelving', 'rayonnage-ecran', 'Rayonnage mobile', [22.3, 12.4]);
+    put('kit:stacked-boxes', 'cartons-mobilite', 'Cartons « issue de secours »', [21.2, 13.6]);
+    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.3, 13.7]);
+    put('kit:exit-sign', 'balise-sortie', 'Bloc « Sortie »', [20.13, 15.9], { position: [20.13, 1.6, 15.9], mechanism: { type: 'lamp' } }, 1);
+    add(sign('sortie-discrete', 'pousser', [20.085, 2.3, 15], 'east', [0.36, 0.1], { background: '#1e8a4c' }),
+      // The leaves give way when R-01 leans on them, and swing back behind it.
+      zone('zone-battants', 'Zone · porte battante', [20, 0.4, 15], [1.1, 0.8, 1]));
     // ---- Around: safety for show, a charger, the rules.
-    put('capsule-station', 'recharge-mobilite', 'Station de recharge', [20.47, 18.2], {}, 1);
-    put('kit:traffic-cone', 'cone-1', 'Cône', [27.4, 13.2]);
-    put('kit:traffic-cone', 'cone-2', 'Cône', [27.3, 18.6]);
+    put('capsule-station', 'recharge-mobilite', 'Station de recharge', [20.47, 17.2], {}, 1);
+    put('kit:traffic-cone', 'cone-1', 'Cône', [24.3, 11.9]);
+    put('kit:traffic-cone', 'cone-2', 'Cône', [26.3, 17.9]);
     put('kit:stepladder', 'escabeau', 'Escabeau (réservé aux humains)', [31.4, 21.4]);
-    put('kit:fire-extinguisher', 'extincteur-mobilite', 'Extincteur', [24.2, 10.16], { position: [24.2, 0.75, 10.16] });
-    put('kit:calibration-target', 'mire', 'Mire de réception des chutes', [26.6, 16.4]);
+    put('kit:fire-extinguisher', 'extincteur-mobilite', 'Extincteur', [23.6, 10.16], { position: [23.6, 0.75, 10.16] });
+    put('kit:calibration-target', 'mire', 'Mire de réception des chutes', [26.9, 21.2]);
     put('kit:first-aid-cabinet', 'boulons', 'Boulons de rechange', [31.85, 19.8], { position: [31.85, 1, 19.8] }, 3);
     add(
       sign('test-2', 'TEST 2 · PRENDRE DE LA HAUTEUR', [28.6, 3.4, 10.085], 'south', [3.8, 0.42]),
       sign('test-2-regle', 'Rejoignez la sortie.', [28.6, 3.02, 10.085], 'south', [3.8, 0.24], { background: '#e6ebee', color: '#22313c' }),
-      paper('accidents', 'SÉCURITÉ', ['Jours sans accident : 0', 'Jours sans déclaration', 'd’accident : 4 218'], [23, 1.4, 10.085], 'south', [0.46, 0.6]),
-      poster('affiche-chemin', 'agir-chemin', [31.915, 1.7, 16.2], 'west', [0.8, 0.8]),
-      poster('affiche-equilibre', 'agir-equilibre', [28, 1.7, 21.915], 'north', [0.8, 0.8]),
-      poster('affiche-idee', 'agir-idee', [20.085, 1.6, 20.4], 'east', [0.8, 0.8]),
-      painted('sol-depart', 'DÉPART', [27, 11.5], [0.9, 0.24], '#ffd84d'),
-      painted('sol-chute', 'ZONE DE CHUTE', [24.6, 18.4], [1.8, 0.26], '#ff8a65'),
+      paper('accidents', 'SÉCURITÉ', ['Jours sans accident : 0', 'Jours sans déclaration', 'd’accident : 4 218'], [26.6, 1.4, 10.085], 'south', [0.46, 0.6]),
+      poster('affiche-chemin', 'agir-chemin', [31.915, 1.4, 17.4], 'west', [0.8, 0.8]),
+      poster('affiche-equilibre', 'agir-equilibre', [26, 1.7, 21.915], 'north', [0.8, 0.8]),
+      poster('affiche-idee', 'agir-idee', [20.085, 1.4, 19.4], 'east', [0.8, 0.8]),
+      painted('sol-depart', 'DÉPART', [25.05, 11.9], [0.9, 0.24], '#ffd84d'),
+      painted('sol-chute', 'ZONE DE CHUTE', [23.8, 18.6], [1.8, 0.26], '#ff8a65'),
     );
   },
   reactions: [
@@ -93,6 +134,10 @@ export default {
       do: [wait(0.8), zia('Test deux : la mobilité. Voici une disquette de saut. Elle s’installe toute seule, comme la plupart de nos décisions.', 'happy', { image: 'floppy' }), wait(1),
         { do: 'capability', capability: 'jump', op: 'grant' }, set('saut-installe', true), { do: 'sound', cue: 'insert' }, say('[Espace] : saut. Gardez la touche appuyée pour sauter plus haut.', 7), wait(5),
         zia('La consigne est simple : rejoignez la sortie. Nous n’avons pas précisé laquelle est la plus longue.', 'neutral')] },
+    { id: 'battants-poussee', label: 'Porte battante : R-01 la pousse', group: '03 Test 2', rerun: 'restart', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-battants', is: true }, { memory: 'passage-libre', is: true }] } }],
+      do: [turnOn('plan-door-passage-direct'), { do: 'sound', cue: 'door-open' }] },
+    { id: 'battants-retour', label: 'Porte battante : elle revient', group: '03 Test 2', rerun: 'restart', when: [{ on: 'turns-off', entity: 'zone-battants' }],
+      do: [wait(0.6), when([{ entity: 'zone-battants', is: false }], [turnOff('plan-door-passage-direct')])] },
     // Just before the top, once: the slab lets go, R-01 is back at the foot, the way out in sight.
     { id: 'effondre', label: 'Le dernier palier cède (une seule fois)', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-palier' }],
       do: [set('effondrement', true), wait(0.25), turnOn('largage'), { do: 'sound', cue: 'thud' }, wait(2.5),
@@ -104,12 +149,12 @@ export default {
       when: [{ on: 'memory-reaches', memory: 'temps-mobilite', compare: 'at-least', value: HINT_AFTER }, { on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }, { memory: 'temps-mobilite', compare: 'at-least', value: 60 }, { stat: 'battery-left', compare: 'at-most', value: HINT_BATTERY }] } }],
       if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }] },
       do: [set('indice-sortie', true), zia('Nous cherchons des employés qui savent prendre de la hauteur, pas qui y passent leur journée.', 'concerned'), wait(5),
-        zia('La porte était ouverte. Derrière les cartons. Nous apprécions votre capacité à transformer une tâche simple en projet complexe.', 'mischief'), turnOn('balise-sortie'), wait(90), turnOff('balise-sortie')] },
+        zia('La porte n’a jamais été verrouillée. Derrière les cartons. Il suffisait de pousser. Nous apprécions votre capacité à transformer une tâche simple en projet complexe.', 'mischief'), turnOn('balise-sortie'), wait(90), turnOff('balise-sortie')] },
   ],
   routes: [
-    { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 10.6], [25, 11.4], [27.7, 11.4]] },
+    { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 10.5], [25, 12.2]] },
     { id: 'ligne-sortie', profile: 'floor-line', color: 'green', width: 0.05, points: [[21.6, 15], [20.2, 15]] },
-    { id: 'zone-chute', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[23.6, 16.8], [25.8, 16.8], [25.8, 19], [23.6, 19], [23.6, 16.8]] },
+    { id: 'zone-chute', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[22.4, 17.8], [25.2, 17.8], [25.2, 19.4], [22.4, 19.4], [22.4, 17.8]] },
     { id: 'tuyau-mobilite', profile: 'pipe', color: 'blue', radius: 0.08, clamps: true, points: [[31.6, 5.5, 10.4, 4], [31.6, 5.5, 21.6, 4]] },
   ],
 } satisfies NiveauPart;

@@ -110,7 +110,7 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
   // Anything an animation, a reaction or a terminal names may move: it closes nothing.
   const animated = strings([room.animations, room.reactions, room.motions, room.terminals]);
   const still = (entity: Entity) => entity.solid && !entity.shape && !entity.angle && !entity.tilt && !entity.shear && !entity.colliders && !entity.importedModel
-    && !entity.form && !entity.route && !entity.trap && !entity.spring && !entity.slime && !entity.grippable && !entity.mount && !entity.backstage
+    && !entity.form && !entity.route && !entity.trap && !entity.spin && !entity.spring && !entity.slime && !entity.grippable && !entity.mount && !entity.backstage
     && Object.keys(entity.mesh ?? {}).every(key => key === 'lock' || key === 'outline' || key === 'receiveShadow')
     // A wall of a lift's cabin rides it.
     // (An opened file hangs each lintel under its door in the tree: the wall over a door never moves.)
