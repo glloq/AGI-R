@@ -9,6 +9,7 @@ import { complexeOf } from '../../../src/content/maps/complexe';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
 import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
 import { DRAGGED_TABLE } from '../../../src/content/maps/complexe/parties/99-porter-table';
+import { JACK_TEST } from '../../../src/content/maps/complexe/parties/99-plateforme-verins';
 import type { Room } from '../../../src/content/room';
 import { complexeValidesPlan } from './complexe-valides-plan';
 import arcade from './complexe-valides/60-mini-jeux';
@@ -44,9 +45,10 @@ import store from './complexe-valides/99-reserve';
 /**
  * Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects.
  * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
- * they stand in the red room, where the crate, the arm and the components table are here.
+ * they stand in the red room, where the crate, the arm and the components table are here; the platform on jacks
+ * (VERINS-1) too: it lies where the drawn conveyor ends.
  */
-const withoutPropsToJudge = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED, DRAGGED_TABLE] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
+const withoutPropsToJudge = (room: Room): Room => ({ ...room, entities: room.entities.filter(entity => !([...CARTONS, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
 export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,

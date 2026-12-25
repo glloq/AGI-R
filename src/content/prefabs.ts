@@ -1,3 +1,4 @@
+import { JACK_DIALS } from './jacks';
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
 import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, puzzleTablePrefab, slidingPrefab } from './puzzles';
@@ -346,6 +347,8 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.mechanism?.type === 'part-station' && copy.mechanism.feeds) copy.mechanism.feeds = scoped(copy.mechanism.feeds);
       if (copy.mechanism?.type === 'conveyor' && copy.mechanism.lead) copy.mechanism.lead = scoped(copy.mechanism.lead);
       if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
+      if (copy.jacks?.on) copy.jacks.on = scoped(copy.jacks.on);
+      for (const dial of JACK_DIALS) { const source = copy.jacks?.dials?.[dial]; if (source) copy.jacks!.dials![dial] = scoped(source); }
       for (const jet of copy.particles ?? []) if (jet.on) jet.on = scoped(jet.on);
       if (copy.route?.on) copy.route.on = scoped(copy.route.on);
       for (const leg of copy.route?.legs ?? []) if (leg.on) leg.on = scoped(leg.on);

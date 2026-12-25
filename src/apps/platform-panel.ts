@@ -12,6 +12,7 @@ import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } fr
 import { barrierPicture } from './barrier-pictures';
 import { presetSwatch } from './route-tool';
 import { el } from './dom';
+import { JACK_ANGLE, JACK_ANGLE_STEP, JACK_DIALS, JACK_MODES, JACK_MOTION_LABELS, JACK_MOTIONS, JACK_PACES, JACK_PERIOD, reachedAngle, type JackDial, type Jacks } from '../content/jacks';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -211,7 +212,15 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   if (ramps) section.append(ramps);
   const path = platformPathGroup(entity, room, edit);
   if (path) section.append(path);
-  section.append(movementSection(entity, update, room, redraw, animate, true), trapSection(entity, update, room, redraw), springSection(entity, update, redraw), ...(choice.kind === 'round' ? [spinSection(entity, update, redraw)] : []));
+  // On jacks (docs/195) it stays a square floating deck: the settings that would undo them wait for « Aucun ».
+  if (entity.jacks) {
+    const held = 'Retirez d’abord les vérins (« Aucun »)';
+    for (const b of section.querySelectorAll<HTMLButtonElement>('[data-platform-kind]:not([data-platform-kind="square"]), [data-platform-mount]:not([data-platform-mount="float"]), [data-platform-edge="rail"]')) {
+      b.disabled = true;
+      b.title = held;
+    }
+  } else section.append(movementSection(entity, update, room, redraw, animate, true), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
+  section.append(...(choice.kind === 'square' ? [jackSection(entity, update, room, redraw)] : []), ...(choice.kind === 'round' ? [spinSection(entity, update, redraw)] : []));
   return section;
 }
 
@@ -437,6 +446,11 @@ function signalSources(entity: Entity, room: Room | undefined) {
   return room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
 }
 
+/** What sends a number: a step button, a selector… */
+function numberSources(entity: Entity, room: Room | undefined) {
+  return room ? ruleSources(room).filter(source => source.type === 'number' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+}
+
 /** Mechanisms a mobile robot may drop to travel: pushed, or taken in hand. */
 const HANDLED = ['push-block', 'item'];
 
@@ -545,6 +559,110 @@ function spinSection(entity: Entity, update: Update, redraw: (next: Entity) => v
     box.append(ways);
   }
   box.append(el('p', { className: 'hint' }, entity.spin ? `Un tour en ${Math.round(360 / Math.abs(entity.spin))} s ; R-01 posé dessus tourne avec lui.` : 'Choisissez une vitesse : R-01 posé dessus tournera avec le plateau.'));
+  return box;
+}
+
+const JACK_MODE_LABELS: Record<Jacks['mode'], string> = { always: 'Toujours', auto: 'R-01 dessus', signal: 'Sur signal' };
+const JACK_DIAL_LABELS: Record<JackDial, { label: string; title: string }> = {
+  motion: { label: 'Mouvement choisi par', title: JACK_MOTIONS.map((motion, at) => `${at + 1} : ${JACK_MOTION_LABELS[motion]}`).join(', ') },
+  angle: { label: 'Angle choisi par', title: `Cran 1 : ${JACK_ANGLE_STEP}°, puis ${JACK_ANGLE_STEP}° de plus par cran` },
+  pace: { label: 'Vitesse choisie par', title: JACK_PACES.map((pace, at) => `${at + 1} : ${String(pace).replace('.', ',')} s`).join(', ') },
+};
+
+/** « Vérins » (lot VERINS-1, docs/195): three or six jacks lean the deck every way. */
+function jackSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+  const jacks = entity.jacks;
+  const box = platformFold('platform-movement platform-jacks', 'Vérins (elle penche)', Boolean(jacks));
+  box.dataset.platformJacks = String(jacks?.count ?? 0);
+  const other = entity.route || entity.trap || entity.spring;
+  if (other && !jacks) {
+    box.append(el('p', { className: 'hint' }, 'Une plateforme à vérins reste sur place : ni trajet, ni piège, ni tremplin.'));
+    return box;
+  }
+  const write = (change: (current: Jacks | undefined) => Jacks | undefined, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const value = change(item.jacks as Jacks | undefined);
+      const { jacks: _old, ...rest } = item;
+      void _old;
+      if (!value) return (next = rest);
+      // Jacks hold it: nothing else under it, no railing to lean with it, and room to lean.
+      let held: Entity = rest;
+      if (!item.jacks) {
+        held = withFormChange(held, { param: ['mount', PLATFORM_MOUNTS.indexOf('float')] });
+        if (platformChoice(held.form?.params ?? {}).edge === 'rail') held = withFormChange(held, { param: ['edge', PLATFORM_EDGES.indexOf('band')] });
+        if ((held.form?.params.h ?? 0) < 0.3) held = withFormChange(held, { param: ['h', 0.6] });
+      }
+      return (next = { ...held, jacks: value });
+    }, live);
+    if (!live && next) redraw(next);
+  };
+  const choices = <T extends string | number>(label: string, key: string, values: readonly T[], words: (value: T) => string, now: T, pick: (value: T) => void) => {
+    const row = el('div', { className: 'platform-choices', role: 'group' }, ...values.map(value => {
+      const b = el('button', { type: 'button', className: 'platform-choice' }, words(value));
+      b.dataset[key] = String(value);
+      b.setAttribute('aria-pressed', String(value === now));
+      b.onclick = () => pick(value);
+      return b;
+    }));
+    row.setAttribute('aria-label', label);
+    box.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, label), row));
+    return row;
+  };
+  choices<0 | 3 | 6>('Nombre', 'jackCount', [0, 3, 6], value => value ? `${value} vérins` : 'Aucun', jacks?.count ?? 0,
+    count => write(current => count ? { motion: count === 6 ? 'all' : 'waves', angle: 15, period: 5, mode: 'auto', ...current, count } : undefined));
+  if (!jacks) {
+    box.append(el('p', { className: 'hint' }, 'Des vérins la soulèvent et la penchent dans tous les sens : R-01 compense, glisse ou trébuche selon l’angle et sa forme.'));
+    return box;
+  }
+  const slider = (label: string, key: 'angle' | 'period' | 'toward', [min, max]: readonly [number, number], step: number, value: number, show: (value: number) => string) => {
+    const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
+    range.setAttribute('aria-label', label);
+    range.dataset.jack = key;
+    const output = el('output', {}, show(value));
+    range.oninput = () => { output.textContent = show(range.valueAsNumber); write(current => current && { ...current, [key]: range.valueAsNumber }, true); };
+    range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
+    box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+  };
+  choices('Mouvement', 'jackMotion', JACK_MOTIONS, value => JACK_MOTION_LABELS[value], jacks.motion, motion => write(current => current && { ...current, motion }));
+  slider('Angle', 'angle', JACK_ANGLE, 1, jacks.angle, value => `${value}°`);
+  if (jacks.motion === 'still') slider('Côté qui descend', 'toward', [0, 345], 15, jacks.toward ?? 0, value => `${value}°`);
+  else slider('Durée d’un mouvement', 'period', JACK_PERIOD, 0.5, jacks.period, value => `${String(value).replace('.', ',')} s`);
+
+  const sources = signalSources(entity, room);
+  const modes = choices('En marche', 'jackMode', JACK_MODES, value => JACK_MODE_LABELS[value], jacks.mode,
+    mode => write(current => {
+      if (!current) return current;
+      const { on: _on, ...rest } = current;
+      void _on;
+      return { ...rest, mode, ...(mode === 'signal' ? { on: sources[0]!.entity! } : {}) };
+    }));
+  const onSignal = modes.querySelector<HTMLButtonElement>('[data-jack-mode="signal"]')!;
+  if (!sources.length && jacks.mode !== 'signal') {
+    onSignal.disabled = true;
+    onSignal.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
+  }
+  const picker = (label: string, title: string, key: string, list: { entity?: string | undefined; subject: string }[], now: string | undefined, none: string | undefined, pick: (id: string | undefined) => void) => {
+    const select = el('select', { title }, ...(none ? [el('option', { value: '' }, none)] : []), ...list.map(source => el('option', { value: source.entity! }, source.subject)));
+    select.value = now ?? '';
+    select.setAttribute('aria-label', label);
+    select.dataset.jackSource = key;
+    select.onchange = () => pick(select.value || undefined);
+    box.append(el('label', { className: 'settings-slider' }, label, select));
+  };
+  if (jacks.mode === 'signal') picker('Commandée par', '', 'on', sources, jacks.on, undefined, on => write(current => current && { ...current, on }));
+  // A control with notches (step button, selector…) may choose each setting while playing.
+  const dials = numberSources(entity, room);
+  if (dials.length || jacks.dials) for (const dial of JACK_DIALS) {
+    picker(JACK_DIAL_LABELS[dial].label, JACK_DIAL_LABELS[dial].title, dial, dials, jacks.dials?.[dial], 'Le réglage ci-dessus', on => write(current => {
+      if (!current) return current;
+      const { dials: old, ...rest } = current;
+      const next = Object.fromEntries(Object.entries({ ...old, [dial]: on }).filter(([, value]) => value));
+      return { ...rest, ...(Object.keys(next).length ? { dials: next } : {}) };
+    }));
+  }
+  const most = Math.floor(reachedAngle(entity.size[0], entity.size[2], entity.form?.params.h ?? entity.size[1]));
+  box.append(el('p', { className: 'hint' }, `${jacks.angle > most ? `À cette hauteur elle ne penche que de ${most}° : montez-la ou réduisez-la pour aller plus loin. ` : ''}${jacks.mode === 'always' ? 'Elle bouge sans arrêt, levée.' : 'Au repos elle est posée au sol, à plat : R-01 y monte en roulant.'} Ce que R-01 en fait se règle dans la fiche du robot.`));
   return box;
 }
 
