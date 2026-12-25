@@ -1,4 +1,4 @@
-/** Room models offered by « Nouvelle scène » (labels only; the builders are in room-templates.ts). */
+/** Room models offered by « Nouveau niveau » (labels only; the builders are in room-templates.ts). */
 export const roomTemplates = {
   empty: { label: 'Salle vide', description: 'Base neutre pour une nouvelle énigme.' },
   'tech-lab': { label: 'Laboratoire technique', description: 'Paillasses, panneaux et instruments.' },

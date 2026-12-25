@@ -235,3 +235,36 @@ test('Sons : « Ajouter » s’ouvre par-dessus le plan, la préécoute s’effa
   await expect(footer.locator('output')).toBeEmpty();
   await expect(footer.getByRole('button')).toBeDisabled();
 });
+
+// FINITION-6: a button placed in one click was out of R-01's reach, or stuck to the approach zone of the door.
+test('Nouveau niveau : boutons posés d’un clic à portée de R-01, sur le mur ; un clic à côté rend le panneau du niveau', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=noir');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
+  await page.locator(hooks.open.nouvelleScene).click();
+  const dialog = page.locator(hooks.dialog.nouvelleScene);
+  await dialog.getByRole('button', { name: 'Deux pièces et une porte' }).click();
+  await dialog.locator('[data-new-create]').click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'actuator');
+  const name = page.locator('[data-edit-label]');
+  const at = () => page.locator('[data-edit-position]').evaluateAll(fields => fields.map(field => Number((field as HTMLInputElement).value)));
+  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await expect(name).toHaveValue('Bouton mural');
+  const [x, y, z] = await at();
+  expect(y).toBeGreaterThanOrEqual(0.35);
+  expect(y).toBeLessThan(0.65);
+  await left.locator('[data-equipment-model="kit:wall-switch"]').click();
+  await expect(name).toHaveValue(/^Interrupteur mural/);
+  const [x2, y2, z2] = await at();
+  expect(Math.abs(y2! - y!)).toBeLessThanOrEqual(0.15);
+  expect(Math.abs(z2! - z!)).toBeLessThan(0.05);
+  expect(Math.abs(x2! - x!)).toBeGreaterThan(0.1);
+
+  const view = (await page.locator('canvas[data-robot-model]').boundingBox())!;
+  await page.mouse.click(view.x + 60, view.y + view.height - 60);
+  await expect(page.locator('[data-room-checks]')).toContainText('À vérifier');
+  await expect(page.locator('[data-room-checks]')).not.toContainText('trop haut');
+});

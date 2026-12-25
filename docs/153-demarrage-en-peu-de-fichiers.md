@@ -163,7 +163,7 @@ Le prix : plus de fichiers (Usine 79 → 165). Sur un réseau simulé à 4 Mbit/
 
 greg (2026-12-24) : « désactiver tout ce qui n'est pas utilisé dans un niveau (mais rendre activation simple comme avant depuis inspecteur) ».
 
-Un niveau créé dans le Lab (« Pièce vide », « Nouvelle scène », modèle de salle, plan d’étage) écrit toutes les capacités de R-01 sur « Désactivée » (`content/new-level.ts`) : il roule, et l’auteur lui donne le reste. Seuls l’appareil photo et le projecteur pèsent (15 ko à eux deux, plus chargés) ; le laser l’était déjà à la demande, les autres capacités ne coûtent rien. La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, même s’il s’en sert sans le dire.
+Un niveau créé dans le Lab (« Pièce vide », « Nouveau niveau », modèle de salle, plan d’étage) écrit toutes les capacités de R-01 sur « Désactivée » (`content/new-level.ts`) : il roule, et l’auteur lui donne le reste. Seuls l’appareil photo et le projecteur pèsent (15 ko à eux deux, plus chargés) ; le laser l’était déjà à la demande, les autres capacités ne coûtent rien. La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, même s’il s’en sert sans le dire.
 
 Pour activer :
 

@@ -1,3 +1,4 @@
+import { unseenVolume } from '../content/unseen-volumes';
 import type { Entity, Room } from '../content/room';
 import { UPRIGHT_SUPPORTS } from '../content/room';
 import type { Face } from '../content/surface-materials';
@@ -20,14 +21,15 @@ const faceOf = (axis: number, sign: number): Face =>
 
 /**
  * The nearest box face along a ray, from the collision bodies (a table offers its top, not its
- * bounding box). Boxes containing the origin are skipped, as in picking.
+ * bounding box). Boxes containing the origin are skipped, as in picking; so are the volumes nothing
+ * can stand on (the approach zone of a door took the button aimed at the wall behind, FINITION-6).
  */
 export function surfaceHit(room: Pick<Room, 'entities'>, origin: Vec3, direction: Vec3, ignore?: string): SurfaceHit | undefined {
   let best: SurfaceHit & { distance: number } | undefined;
   const owners = new Map<Entity, Entity>();
   for (const entity of room.entities) for (const body of collisionBodies([entity])) owners.set(body, entity);
   for (const [body, owner] of owners) {
-    if (owner.id === ignore || owner.mechanism?.type === 'decal') continue;
+    if (owner.id === ignore || owner.mechanism?.type === 'decal' || unseenVolume(owner)) continue;
     const distance = rayBox(origin, direction, body.position, body.size);
     if (distance === undefined || distance <= 0 || (best && distance >= best.distance)) continue;
     const point = origin.map((value, axis) => value + direction[axis]! * distance) as Vec3;

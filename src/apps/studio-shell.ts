@@ -33,7 +33,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             </span></div>
           <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : un niveau ou une démo, ou un fichier de niveau AGI-R">${icon('folder')}</button>
           <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger le niveau en cours, échanges avec Blender">${icon('download')}</button>
-          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : niveau depuis un modèle ou un plan d’étage">${icon('plus')}</button>
+          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouveau niveau" title="Nouveau niveau : un plan de départ, à créer tel quel ou à modifier">${icon('plus')}</button>
           <span class="studio-rule" aria-hidden="true"></span>
           <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
@@ -55,7 +55,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         </div>
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
-      <dialog class="studio-modal" data-load aria-label="Charger une scène">
+      <dialog class="studio-modal" data-load aria-label="Charger un niveau">
         <h2>Charger</h2>
         <section class="browser-maps" data-room-drafts aria-label="Cartes gardées dans ce navigateur" hidden>
           <h3>Mes sauvegardes</h3>
@@ -97,16 +97,16 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         </details>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">
-        <h2>Nouvelle scène</h2>
+      <dialog class="studio-modal new-scene" data-new-room aria-label="Nouveau niveau">
+        <h2>Nouveau niveau</h2>
         <div class="new-styles" role="group" aria-label="Style de départ" data-new-styles></div>
         <figure class="new-preview" data-new-preview></figure>
         <p class="hint" data-new-summary></p>
-        <p class="actions"><button type="button" data-new-create>Créer ce plan</button>
+        <p class="actions"><button type="button" data-new-create>Créer ce niveau</button>
           <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
           <button type="button" data-new-room-close data-close>Fermer</button></p>
         <details class="new-template" data-new-template>
-          <summary>Depuis un modèle de niveau 3D…</summary>
+          <summary>Une pièce toute faite, à vos dimensions…</summary>
           <form data-new-room-form>
             <label>Modèle de niveau <select name="template">${templates}</select></label>
             <div class="studio-dimensions">

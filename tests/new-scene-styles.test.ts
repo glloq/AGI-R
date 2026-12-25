@@ -1,4 +1,4 @@
-// « Nouvelle scène » compacte (CONSTRUIRE-2) : chaque style est un plan valide qui se construit.
+// « Nouveau niveau » compacte (CONSTRUIRE-2) : chaque style est un plan valide qui se construit.
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanRoom } from '../src/content/floor-plan';
 import { NEW_SCENE_STYLES } from '../src/content/new-scene-styles';

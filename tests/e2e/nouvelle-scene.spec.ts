@@ -1,8 +1,8 @@
-// CONSTRUIRE-2 (notes 77 et 78 de greg) : « Nouvelle scène » compacte, styles en boutons, plan dessous.
+// CONSTRUIRE-2 (notes 77 et 78 de greg) : « Nouveau niveau » compacte, styles en boutons, plan dessous.
 import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
-test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’ouvre dans le plan 2D', async ({ page }) => {
+test('« Nouveau niveau » : un style choisi montre son plan, se crée ou s’ouvre dans le plan 2D', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -18,7 +18,7 @@ test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’o
   await dialog.getByRole('button', { name: 'Avec un conduit' }).click();
   await expect(dialog.locator('.plan-preview-duct')).toHaveCount(1);
   await expect(dialog.locator('[data-new-summary]')).toContainText('conduit');
-  await dialog.getByRole('button', { name: 'Créer ce plan' }).click();
+  await dialog.getByRole('button', { name: 'Créer ce niveau' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Avec un conduit');
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();

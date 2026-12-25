@@ -15,8 +15,10 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
   // A duct's roof too (CONDUITS-13c, greg 2026-12-21): its inside is seen from above with the rooms'.
   const ceilings = entities.filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' || isDuctRoof(entity.id) ||
     (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
-  // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
-  return [...new Set([...ceilings.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
+  // With what hangs from them (ceiling lights): the inside of the rooms is seen from above. A lamp of
+  // the plan is on its ceiling, even once the plan was redrawn and lost the link (FINITION-6).
+  const lamps = entities.filter(entity => entity.structure === 'light' && entity.id.startsWith('plan-light-'));
+  return [...new Set([...ceilings.map(entity => entity.id), ...lamps.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
 }
 
 /**

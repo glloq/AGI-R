@@ -37,7 +37,7 @@ import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
-import { levelReview, reviewCount, withHold } from '../content/level-review';
+import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { GIVEN, robotSettings, withCapability } from './robot-settings';
@@ -979,6 +979,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         give.onclick = () => { if (editor.commit(withHold(room, hold))) void render(true); };
         item.append(' ', give);
       }
+      if (issue.lower) {
+        const { lower } = issue;
+        const give = el('button', { type: 'button', className: 'link-button', title: 'À la hauteur des mains de R-01' }, 'Baisser');
+        give.dataset.levelFix = 'lower';
+        give.onclick = () => { if (editor.commit(withLowered(room, lower))) void render(true); };
+        item.append(' ', give);
+      }
       if (issue.fix && issue.fix !== 'palette') {
         const { fix } = issue;
         const give = el('button', { type: 'button', className: 'link-button', title: `Capacité « ${capabilityLabels[fix]} » au départ (réglages du robot)` }, GIVEN[fix].label);
@@ -1468,7 +1475,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
-      el('p', { className: 'hint' }, 'Le robot quitte le niveau en la franchissant ; dans une campagne, elle mène au niveau suivant.'));
+      el('p', { className: 'hint' }, 'À côté d’elle, E (« Sortir ») termine le niveau ; dans une campagne, elle mène au niveau suivant.'));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
   function ambienceSection(entity: Entity) {

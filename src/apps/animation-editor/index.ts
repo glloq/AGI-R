@@ -260,9 +260,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 
-  function report(text: string) {
+  /** What this atelier says in its own bar only: how to start is not a message of the level, and must not stay once in another tab. */
+  function tell(text: string) {
     message.textContent = text;
     message.title = text;
+  }
+  function report(text: string) {
+    tell(text);
     if (text && editor.editing) editor.report(text);
   }
 
@@ -1832,7 +1836,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       applyLayout();
       applyView();
       fitTimeline();
-      report(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
+      tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
       return;
     }
