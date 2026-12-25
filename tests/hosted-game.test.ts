@@ -4,6 +4,7 @@ import { embedLine, engineFilesOf, folderAddress, hostedGame, hostedPage, partsO
 import { ENGINE_LIST_VERSION, partOfFile, type EngineList } from '../src/apps/engine-parts';
 import { AI_README_FILE, addLevel, compileDraft, draftFromZip, emptyDraft } from '../src/content/campaign-draft';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { usineRoom } from '../src/content/maps/usine';
 import { n1Room } from '../src/content/maps/une-piece';
 import { posters } from '../src/content/poster-library';
@@ -58,7 +59,8 @@ describe('parties du moteur qu’un niveau utilise', () => {
     expect(empty).toContain('visual:capsule');
     expect([...empty].filter(part => /^(games|arcade|zia|arm|vest|terminals|image:|family:(slimes|photo))/.test(part))).toEqual([]);
     const full = partsOf((await compile(complexeRoom())).rooms);
-    for (const part of ['games', 'zia', 'family:animation', 'family:ai']) expect(full).toContain(part);
+    for (const part of ['zia', 'family:animation', 'family:ai']) expect(full).toContain(part);
+    expect(partsOf([complexeValidesRoom()])).toContain('games');
     expect(partsOf([usineRoom()])).toContain('arcade');
     expect([...full].some(part => part.startsWith('image:poster-'))).toBe(true);
     expect(partsOf([], { laser: 'start' } as never)).toContain('family:laser');

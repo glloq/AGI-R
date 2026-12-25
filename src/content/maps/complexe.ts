@@ -15,15 +15,15 @@ export { COMPLEXE_CODE, complexePlan };
  *
  *  Ground storey (2,8 m)                    Storey 1 (4,5 m), « Étage de ZIA », over the hall
  *     z 0 ┌───────────────┬──────┐            ┌───────────────┐
- *         │cage ▓▓▓  jeux │Rouge │ red         │cage ▓▓▓  ZIA  │ platforms, traps, springboard,
- *         │               ├──────┤             │               │ ZIA's screens and speaker,
+ *         │cage ▓▓▓  jeux │Rouge │ red         │cage ▓▓▓  ZIA  │ ZIA's screen and speaker,
+ *         │               ├──────┤             │               │ Bleu's big screen,
  *         │▣ capsule      │Sombre│ dark        │      terminal ═══ chute duct over the dark room
  *     z 7 └───────────────┴──────┘            └───────────────┘
  *       x 0               9      13
  *
  * R-01 starts in its capsule open only at the front (the robot view held, a boot of its eyes),
  * drives out and raises its head. Two doors of the hall open by hand: E on the button beside each.
- * The red room: push the crate onto the plate. The dark room: lamp on (F), the code on the floor.
+ * The red room: nothing left to do there (docs/178). The dark room: lamp on (F), the code on the floor.
  * Up the tank's stairwell (switchbacks on belts): the terminal wants the code, the hatch opens.
  *
  * What greg has validated leaves the map (docs/178): it only holds what is still his to judge.
@@ -48,10 +48,12 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     // A battery for the HUD and the capsule's recharge (HJ-1, HJ-2, CA-2): ample for the whole tour.
     battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
     settings: {
-      // boost (lot ROBOT): in the bar, so that a phone has its button too; the oil puddle is in parties/70-boost.
-      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'off', laser: 'start' },
+      // boost (lot ROBOT): in the bar, so that a phone has its button too. The laser left with its target (docs/178).
+      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
+      // COMPLEXE-5 (greg 2026-12-24, docs/178): ZIA speaks by the speakers of the rooms; her questions stay on the phone.
+      voices: { zia: { speaker: true } },
       // VOIX-2 (docs/112): the level's lexicon, shown in « Prononciation du niveau » of the ZIA tab (sounds between bars).
       lexicon: [{ word: 'Hmm', say: '/m m m/' }],
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
@@ -87,7 +89,6 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
       order: 'any',
       steps: [
         { id: 'rouge', label: 'Ouvrir la salle rouge', signal: 'bouton-rouge', expected: true },
-        { id: 'plaque', label: 'Charger la plaque de la salle rouge', signal: 'plaque-rouge', expected: true },
         { id: 'sombre', label: 'Ouvrir la pièce sombre', signal: 'bouton-sombre', expected: true },
         { id: 'code', label: 'Taper le code de la pièce sombre', signal: 'terminal', expected: true },
       ],
@@ -105,8 +106,10 @@ function ziaKeywordsOf(parts: readonly (ZiaKeywords | undefined)[]): ZiaKeywords
   const families = given.flatMap(item => item.families ?? []);
   const fallback = given.find(item => item.fallback !== undefined)?.fallback;
   const fallbacks = Object.assign({}, ...given.map(item => item.fallbacks ?? {})) as NonNullable<ZiaKeywords['fallbacks']>;
+  const talk = Object.assign({}, ...given.map(item => item.talk ?? {})) as NonNullable<ZiaKeywords['talk']>;
   return {
     entries: given.flatMap(item => item.entries),
+    ...(Object.keys(talk).length ? { talk } : {}),
     ...(families.length ? { families } : {}),
     ...(fallback !== undefined ? { fallback } : {}),
     ...(Object.keys(fallbacks).length ? { fallbacks } : {}),

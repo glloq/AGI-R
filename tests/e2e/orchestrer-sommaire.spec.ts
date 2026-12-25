@@ -12,14 +12,14 @@ test('Orchestrer · sommaire, arrivée depuis Construire sans grisage, clic sans
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator(hooks.atelier.orchestrer)).toBeVisible({ timeout: 20_000 });
   // Un objet choisi dans Construire, puis Orchestrer : rien n'est grisé, l'objet attend dans le sommaire.
-  await selectEntity(page, 'caisse');
+  await selectEntity(page, 'rouge-presence');
   await page.locator(hooks.atelier.orchestrer).click();
   const graph = page.locator('[data-logic-graph]');
   await expect(graph.locator('[data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
   const summary = page.locator('[data-logic-sommaire]');
   await expect(summary).toBeVisible();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
-  await expect(summary.locator('[data-summary-chosen="caisse"]')).toBeVisible();
+  await expect(summary.locator('[data-summary-chosen="rouge-presence"]')).toBeVisible();
   // « Voir » éclaire sa chaîne, comme un choix fait dans Orchestrer.
   await summary.locator('[data-summary-object]').click();
   await expect(graph.locator('[data-chosen]')).toHaveCount(1);

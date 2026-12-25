@@ -98,7 +98,7 @@ export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, spe
       full = node.text ?? 'écoute ce que le joueur écrit';
       far = `${node.text ?? 'Écoute :'} ${node.outs.map(out => out.label).join(' / ')}`;
       lines = node.text === undefined ? ['écoute, sans rien demander'] : said(node.text, 2);
-      details.push(...node.outs.map(out => heardWords(room, out)));
+      details.push(...node.outs.map(out => heardWords(room, out)), ...(node.chat ? ['autre chose : elle répond, puis attend encore'] : []));
       if (node.outs.some(out => !out.words.length && !out.families?.length)) warning = 'un groupe n’écoute aucun mot';
       break;
     case 'if': set(`si ${conditionText(room, node.if)}`, 4, conditionText(room, node.if)); break;

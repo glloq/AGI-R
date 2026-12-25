@@ -1,4 +1,4 @@
-// Complexe, the hall (ground floor): the capsule, the two manual doors, the furniture, the posters, the jingle and the three cameras (orientable, ball, dome).
+// Complexe, the hall (ground floor): the capsule, the two manual doors, the furniture, the posters and the jingle.
 import { board, piece, say } from '../../../demos/demo-kit';
 import { HEIGHT, MANUAL_DOORS, WALL, on, type ComplexePart } from '../commun';
 import type { Entity } from '../../../room';
@@ -22,11 +22,13 @@ export default {
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
     // What is still to judge on the ground floor (docs/178), nearest first.
     add(board('panneau-accueil', 'À essayer', [
+      'Mur ouest : levier, manivelle [E].',
       'Pédale à l’ouest : le « Programme ».',
-      '[3] humanoïde : les marches au sud.',
-      '[E] bouton rouge : les particules.',
-      'Pièce sombre : virage au boost [Maj].',
+      'Boîtes et cônes : [R], puis [G].',
+      '[3] humanoïde : la grande boîte.',
       'La cage du tank monte à l’étage.',
+      'Là-haut : ZIA, Bleu, le terminal',
+      'et le tableau des scores.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));
     // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
     // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north
@@ -38,21 +40,6 @@ export default {
       mechanism: { type: 'speaker', message: 'Jingle d’accueil.', tones: '4247', seconds: 2,
         tune: { instrument: 'carillon', tempo: 110, beats: [1, 1, 1, 2], echo: 0.35 } },
     }));
-    // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
-    put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
-      position: [3.8, 2.3, 6.775], yaw: 2,
-      mechanism: { type: 'security-camera', range: 6, halfAngle: 0.35, yaw: -0.3, pitch: 0.55, sweep: 0.7, period: 10, track: true, cone: false, tilt: 0.35, coneColor: 'amber' },
-    });
-    // The two other camera styles (CAMERAS-2): a ball camera high on the north wall, looking south
-    // over the table, and a dome turning under the ceiling above the way to the doors.
-    put('kit:ball-camera', 'accueil-camera-boule', 'Caméra boule de l’accueil', [2.6, 0.155], {
-      position: [2.6, 2.3, 0.155],
-      mechanism: { type: 'security-camera', range: 5, halfAngle: 0.35, yaw: 0.3, pitch: 0.6, sweep: 0.6, period: 9, track: true, cone: false, tilt: 0.35, coneColor: 'green' },
-    });
-    put('kit:ptz-dome', 'accueil-camera-dome', 'Dôme tournant de l’accueil', [6.6, 3.2], {
-      position: [6.6, HEIGHT - 0.08, 3.2],
-      mechanism: { type: 'security-camera', range: 5, halfAngle: 0.4, yaw: 0, pitch: 0.7, sweep: 1.4, period: 12, track: true, cone: false, coneColor: 'blue' },
-    });
     // Plates over the two doors (AF-2), seen from the hall.
     for (const [id, text, z] of [['rouge', 'SALLE ROUGE', 1.75], ['sombre', 'PIÈCE SOMBRE', 5.25]] as const) {
       add({ id: `plaque-porte-${id}`, label: `Plaque « ${text} »`, position: [8.919, 2.3, z], size: [0.012, 0.12, 0.42], color: '#1d2b33', solid: false,

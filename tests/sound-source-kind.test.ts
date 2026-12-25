@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { ambienceReaction, ambienceRoute, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from '../src/apps/sound-editor/source-kind';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 
@@ -11,9 +12,9 @@ test('Sons : Complexe montre les quatre types de points (interaction, continu, Z
   const room = complexeRoom();
   expect(soundKinds.map(kind => kind.id)).toEqual(['interaction', 'continuous', 'zia', 'ambience']);
   // The hum repeats every 10 s: « continu ». The jingle plays once at the start: « ambiance ».
-  expect(count(room, 'continuous')).toEqual(['zia-ventilation', 'musique-accueil']);
+  expect(count(room, 'continuous')).toEqual(['zia-ventilation']);
   expect(count(room, 'ambience')).toEqual(['accueil-jingle']);
-  expect(count(room, 'zia')).toEqual(['zia-haut-parleur']);
+  expect(count(room, 'zia')).toEqual(['zia-haut-parleur', 'zia-haut-parleur-accueil', 'zia-haut-parleur-rouge']);
   const door = room.entities.find(entity => entity.mechanism?.type === 'door')!;
   expect(soundKindOf(room, door)).toBe('interaction');
 });
@@ -47,18 +48,18 @@ test('Sons : un haut-parleur d’ambiance devient « continu » dès que sa réa
 });
 
 test('Sons : une source est « réglée » dès qu’un son, un volume, une portée ou une transmission est posé', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const plain = room.entities.find(entity => entity.id === 'bouton-sombre')!;
   expect(soundTuned(plain)).toBe(false);
   expect(soundTuned({ ...plain, soundGain: 0.5 })).toBe(true);
   expect(soundTuned({ ...plain, soundReach: 4 })).toBe(true);
   expect(soundTuned({ ...plain, soundCues: { click: 'silent' } })).toBe(true);
   expect(soundTuned({ ...plain, soundTransmission: { wall: 0, openDoor: 1 } })).toBe(true);
-  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'bouton-rouge', 'convoyeur-hall-2', 'convoyeur-hall-3', 'convoyeur-hall-4', 'convoyeur-hall-5', 'musique-accueil', 'plan-stairs-cage-volee-1', 'plan-stairs-cage-volee-2', 'plan-stairs-cage-volee-3', 'slime-sombre', 'zia-haut-parleur', 'zia-ventilation']);
+  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'bouton-rouge', 'convoyeur-hall-2', 'convoyeur-hall-3', 'convoyeur-hall-4', 'convoyeur-hall-5', 'musique-accueil', 'plan-stairs-cage-volee-1', 'plan-stairs-cage-volee-2', 'plan-stairs-cage-volee-3', 'slime-sombre', 'zia-haut-parleur', 'zia-haut-parleur-accueil', 'zia-haut-parleur-rouge', 'zia-ventilation']);
 });
 
 test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const usages = (id: string) => {
     const entity = room.entities.find(item => item.id === id)!;
     return cuesOf(entity).map(cue => usageOf(entity, cue));

@@ -1,0 +1,308 @@
+{
+ "schemaVersion": 100,
+ "id": "bras-anime",
+ "title": "Bras animé",
+ "spawn": [
+  0,
+  0,
+  0
+ ],
+ "lighting": {
+  "ambient": 1.2,
+  "ambientColor": "#eef2f8",
+  "sun": false,
+  "ground": "#5a5450",
+  "fill": {
+   "intensity": 1.8,
+   "color": "#e4ecff",
+   "azimuth": 15,
+   "elevation": 35
+  },
+  "contact": true
+ },
+ "entities": [
+  {
+   "id": "floor",
+   "label": "Sol",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    6.3,
+    0.15,
+    5.3
+   ],
+   "color": "#354953",
+   "solid": true
+  },
+  {
+   "id": "ceiling",
+   "label": "Plafond",
+   "position": [
+    0,
+    2.6750000000000003,
+    0
+   ],
+   "size": [
+    6.3,
+    0.15,
+    5.3
+   ],
+   "color": "#405964",
+   "solid": true,
+   "castShadow": false
+  },
+  {
+   "id": "west",
+   "label": "Mur ouest",
+   "position": [
+    -3.075,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    5
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "east",
+   "label": "Mur est",
+   "position": [
+    3.075,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    5
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "north",
+   "label": "Mur nord",
+   "position": [
+    0,
+    1.3,
+    -2.575
+   ],
+   "size": [
+    6.3,
+    2.6,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "south",
+   "label": "Mur sud",
+   "position": [
+    0,
+    1.3,
+    2.575
+   ],
+   "size": [
+    6.3,
+    2.6,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "bras-anime",
+   "label": "Bras de la salle rouge",
+   "position": [
+    0.2925,
+    0.4574,
+    -1
+   ],
+   "size": [
+    1.1161,
+    0.9147,
+    0.477
+   ],
+   "color": "#e0a030",
+   "solid": true,
+   "importedModel": "mdl-0791f799eb73d81c",
+   "particles": [
+    {
+     "kind": "smoke",
+     "at": [
+      0,
+      0.5,
+      0
+     ],
+     "when": "clip"
+    }
+   ],
+   "mechanism": {
+    "type": "articulated"
+   }
+  }
+ ],
+ "links": [],
+ "animations": {
+  "clips": [
+   {
+    "id": "bras-salue",
+    "label": "Bras de la salle rouge : salut",
+    "folder": "Complexe",
+    "duration": 2,
+    "delay": 0,
+    "speed": 1,
+    "loop": "ping-pong",
+    "end": "hold",
+    "autoplay": true,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "bras-anime-base",
+      "enabled": true,
+      "group": "Bras de la salle rouge",
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.2
+       },
+       {
+        "t": 2,
+        "v": 0.7,
+        "ease": "ease-in-out"
+       }
+      ],
+      "part": "base"
+     },
+     {
+      "id": "bras-anime-epaule",
+      "enabled": true,
+      "group": "Bras de la salle rouge",
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.25
+       },
+       {
+        "t": 2,
+        "v": 0.55,
+        "ease": "ease-in-out"
+       }
+      ],
+      "part": "epaule"
+     },
+     {
+      "id": "bras-anime-coude",
+      "enabled": true,
+      "group": "Bras de la salle rouge",
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.3
+       },
+       {
+        "t": 2,
+        "v": 0.8,
+        "ease": "ease-in-out"
+       }
+      ],
+      "part": "coude"
+     },
+     {
+      "id": "bras-anime-pince-gauche",
+      "enabled": true,
+      "group": "Bras de la salle rouge",
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0
+       },
+       {
+        "t": 2,
+        "v": 0.6,
+        "ease": "ease-in-out"
+       }
+      ],
+      "part": "pince-gauche"
+     },
+     {
+      "id": "bras-anime-pince-droite",
+      "enabled": true,
+      "group": "Bras de la salle rouge",
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0
+       },
+       {
+        "t": 2,
+        "v": 0.6,
+        "ease": "ease-in-out"
+       }
+      ],
+      "part": "pince-droite"
+     },
+     {
+      "id": "bras-anime-fumee",
+      "enabled": true,
+      "type": "keys",
+      "targets": [
+       "bras-anime"
+      ],
+      "property": "particles.flow",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0
+       },
+       {
+        "t": 1,
+        "v": 1,
+        "ease": "step"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "cameras": []
+ }
+}

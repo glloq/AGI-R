@@ -6,28 +6,36 @@ Demande de greg (2026-12-24) : vider un peu Complexe et n'y laisser que ce qu'il
 
 greg a dit explicitement oui (2026-12-23) à : l'ascenseur (ASC-1 à 3), le film du drone (CAMERA-1), les bornes d'arcade G0 à G3 (BORNES), l'usure au sol (USURE-1), l'export selon la portée et sa réserve condamnée (PORTEE-1).
 
+Deuxième passe (COMPLEXE-4, greg, 2026-12-24 au soir) : les trois caméras de l'accueil, les tapis roulants (deux convoyeurs et la ligne tracée), les deux projecteurs, le chien et le drone, le retrait de la camisole. Les tapis de la cage du tank restent : c'est le chemin de l'étage. Sans la camisole, R-01 démarre les bras libres, avec sa pince.
+
 Rien n'est retiré du Lab ni du jeu : ces objets se posent toujours depuis les Outils.
+
+À reprendre un jour, selon greg : l'interface des bornes d'arcade et l'animation du retrait de la camisole.
+
+Troisième passe (COMPLEXE-5, greg, 2026-12-24 dans la nuit : « retirer plateforme au premiers et garder que 2 zia (vert et bleu) vert passe par un haut parleur ») : toutes les plateformes de l'étage de ZIA (trois blocs de saut, plateforme mobile, dalles piégées avec leur trou, tremplin, AGV) et trois IA sur cinq (Rouge, Gris, Roux : écrans, répliques, dialogues, mots-clés). Restent ZIA et Bleu.
+
+ZIA parle par le haut-parleur proche de R-01 : un à l'accueil, un en salle rouge, celui de l'étage ; aucun dans la pièce sombre, où ses messages attendent. C'est un réglage du niveau, `settings.voices.zia.speaker`, une case « Parle par le haut-parleur proche » dans « Voix de ZIA » (onglet ZIA), utilisable pour chaque IA de tout niveau. Ses mots simples sortent du haut-parleur le plus proche (8 m, même pièce) malgré le réseau ; les questions, les images et les réponses au joueur restent au téléphone. Haut-parleur hors de la vue : la bulle se range en haut de l'écran. Le téléphone garde aussi ce qu'elle a dit.
+
+Quatrième passe (COMPLEXE-6, greg, 2026-12-25, réponse point par point) : les trois marches humaines, le laser et sa cible, l'aspirateur, les particules, la musique de l'accueil et son interrupteur, la caisse, sa plaque et le bouton « Ranger la caisse », la table à composants, le bras animé, le slime, le sol huileux. Le laser n'est plus donné à R-01 dans cette carte ; le boost reste. La salle rouge est vide pour l'instant : y entrer (zone `rouge-presence`) remplace la plaque pour ZIA, Bleu et les feuilles d'Orchestrer, et l'objectif « Charger la plaque » disparaît. Seule la table quitte la carte : son mini-jeu et la branche qui en prépare d'autres ne changent pas.
 
 ## Ce qui reste malgré un oui
 
 - La capsule : c'est le départ du niveau et la recharge de la batterie.
-- Le slime : son réveil est validé, pas ses sauts ni ses canons (SLIME-3 et 4).
-- Le boost : le tournis sur place est validé, pas la nouvelle perte de contrôle en virage (PR 504).
-- Les projecteurs : greg veut valider PROJ-3 avant de les retirer.
+- Le mur ouest (boutons, levier, manivelle, sélecteur, carte, pédale), les petites et grandes boîtes, les cônes, la table et son carton, les chaises : ils servent à essayer les mains.
+- ZIA, Bleu, leurs dialogues, le terminal de sortie : c'est le chemin du niveau.
+- Le tableau des scores, bien plus visible : un vidéoprojecteur au plafond de l'étage le projette sur 4 m de large, au mur sud, au-dessus du conduit (`45-scores-projetes.ts`). Il s'allume à l'approche et au code du terminal. L'écran plat qu'il remplace est dans `complexe-valides`.
 
 ## Ce qui bouge
 
-- Les trois marches humaines (RIG-18) descendent de l'étage de ZIA à l'accueil, contre le mur sud : quelques secondes après la sortie de la capsule au lieu d'un détour par la cage du tank.
-- L'AGV prend leur place à l'étage, avec un trajet plus court (1,6 m).
 - Le panneau de l'accueil liste ce qui est à essayer au rez-de-chaussée.
 
 ## Mesures (Lab, moniteur « PC modeste »)
 
-| | Avant (site, v766) | Après |
-| --- | --- | --- |
-| Objets | 241 | 174 |
-| Jauge | 207 % | 149 % |
-| Niveau exporté (JSON) | 123,3 ko | 100,4 ko |
+| | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 | COMPLEXE-6 |
+| --- | --- | --- | --- | --- | --- |
+| Objets | 241 | 174 | 153 | 140 | 129 |
+| Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 | 63 % |
+| Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré | non mesuré |
 
 Images par seconde sur le PC de greg : non mesurées. La ligne « Niveau exporté » compare la carte allégée à `complexe-valides` (242 objets).
 

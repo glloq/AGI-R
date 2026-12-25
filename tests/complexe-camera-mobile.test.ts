@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { DRONE_FILM } from './fixtures/maps/complexe-valides/99-camera-mobile';
-import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
+import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
 import { World } from '../src/runtime/world';
 import { at, directValides, settle } from './complexe-kit';
 
@@ -17,7 +17,7 @@ it('joué : le bouton lance le film ; la caméra garde R-01, puis le drone, au c
   settle(world, 0.2);
   const engine = world.animation!;
   expect(engine.status(DRONE_FILM.clip)).toBe('playing');
-  const drone = world.room.entities.find(entity => entity.id === ROBOTS.drone)!;
+  const drone = world.room.entities.find(entity => entity.id === VALIDATED_ROBOTS.drone)!;
   const shots = engine.compiled.byId.get(DRONE_FILM.clip)!.shots!;
   const pose = { position: [0, 0, 0] as [number, number, number], target: [0, 0, 0] as [number, number, number], fov: 0, roll: 0 };
   const off = (thing: readonly number[]) => {

@@ -4,7 +4,7 @@ import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } fro
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia-memory';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
-import { entriesOf } from '../../content/zia-keywords';
+import { listens } from '../../content/zia-keywords';
 import type { World } from '../../runtime/world';
 
 /**
@@ -232,12 +232,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
 
   /** The faces of the menu, one canvas per AI, kept from one drawing to the next. */
   const faces = new Map<AiCastId, HTMLCanvasElement>();
+  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`): kept in her conversation. */
+  const spokenAloud = (post: ZiaPost) => world.room.settings?.voices?.[post.who ?? 'zia']?.speaker === true;
   /** Lot IA-3: the AI whose message the notification shows. */
   let speaking: AiCastId = 'zia';
   const faceOf = (who: AiCastId): FaceId => (network === 0 && who === 'zia' ? 'offline' : ZIA_MOODS[zia.moodOf(who)].face);
-  /** The conversation with an AI: her messages that came through the network. */
-  const thread = (who: AiCastId) => zia.state.posts.filter(post => post.via === 'network' && (post.who ?? 'zia') === who);
-  const unreadOf = (who: AiCastId) => thread(who).filter(post => !read.has(post.seq)).length;
+  /** The conversation with an AI: her messages that came through the network, and what she said by the speakers. */
+  const thread = (who: AiCastId) => zia.state.posts.filter(post => (post.via === 'network' || spokenAloud(post)) && (post.who ?? 'zia') === who);
+  /** What came through the network and was not read: what a speaker said was heard. */
+  const unreadOf = (who: AiCastId) => thread(who).filter(post => post.via === 'network' && !read.has(post.seq)).length;
   const unread = () => zia.state.posts.filter(post => post.via === 'network' && !read.has(post.seq)).length;
   /** The AIs the phone lists: those who wrote, and those the level lets the player write to. The others stay hidden. */
   const contacts = () => {
@@ -247,7 +250,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   };
   /** Whether her last message waits for an answer: a choice to pick, or words to write. */
   const waitsFor = (who: AiCastId) => {
-    const last = thread(who).at(-1);
+    const last = thread(who).filter(post => post.via === 'network').at(-1);
     return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined);
   };
   const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
@@ -304,7 +307,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   /** Lot ALL-IA: the AIs who answer the player's words: those the level gave words to, and those whose dialogue waits for an answer. */
   function writable() {
     const asking = world.dialogues.awaits();
-    return aiCastIds.filter(who => asking.includes(who) || entriesOf(world.room.ziaKeywords, who).length > 0);
+    return aiCastIds.filter(who => asking.includes(who) || listens(world.room.ziaKeywords, who));
   }
 
   /** Lot TEL-1: the menu, one row per AI: her face, her name, her last message, what is unread, whether she waits. */
@@ -495,7 +498,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const at = options.project([item.at[0] + dx * out, item.at[1], item.at[2] + dz * out]);
       const scale = Math.min(1.15, Math.max(0.75, 3 / Math.max(0.5, far)));
       item.node.style.setProperty('--zia-scale', scale.toFixed(2));
-      item.node.hidden = !at;
+      // COMPLEXE-5 (docs/178): the speaker of an AI set to speak by the speakers is out of the picture:
+      // her words stay readable, under the notification's place, without a tip.
+      const pinned = !at && spokenAloud(item.post);
+      item.node.hidden = !at && !pinned;
+      if (pinned) {
+        item.node.dataset.side = 'away';
+        item.node.style.setProperty('--zia-scale', '1');
+        item.node.style.transform = `translate(${Math.round((rect.width - item.node.offsetWidth) / 2)}px, 76px)`;
+      }
       if (!at) continue;
       // Above the speaker, or under it when it is near the top of the view; always inside the view.
       const height = item.node.offsetHeight;
