@@ -3,7 +3,7 @@ import type { FaceId } from '../content/console-faces';
 import { exitTargets, speakerOf, type Dialogue, type DialogueExit, type DialogueNode } from '../content/dialogues';
 import { ZIA_ANSWER_NETWORK, type ZiaMood } from '../content/zia';
 import { type ZiaKeywords } from '../content/zia-keywords';
-import { heardOut, wordFamilies } from '../content/zia-answers';
+import { family } from './families';
 import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -101,7 +101,7 @@ export class Dialogues {
 
   /**
    * The player wrote on the phone, to the AI `to` (absent: whoever asks): a run of hers waiting on a
-   * typed question takes it. Returns whether one did.
+   * typed question takes it. Returns whether one did (not when she chats about something else, `chat`).
    */
   typed(text: string, time: number, host: DialogueHost, to?: AiCastId) {
     for (const run of this.state.runs) {
@@ -109,8 +109,11 @@ export class Dialogues {
       if (node?.kind !== 'typed' || run.seq === undefined) continue;
       const who = speakerOf(this.byId.get(run.dialogue)!, node);
       if (to && who !== to) continue;
-      host.replied?.(who, run.seq, text);
+      const { heardOut, wordFamilies } = family('talk');
       const at = heardOut(node, text, wordFamilies(this.keywords));
+      // docs/192: off the subject, she answers with her own words and her question still waits.
+      if (at < 0 && node.chat) return false;
+      host.replied?.(who, run.seq, text);
       run.seq = undefined;
       this.follow(run, node.outs[at] ?? node.other ?? {}, host, time, `out.${at}`);
       this.advance(run, time, host);

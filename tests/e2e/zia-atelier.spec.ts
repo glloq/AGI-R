@@ -118,7 +118,7 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await expect(dock.locator('[data-zia-exchange]')).toHaveCount(3);
 });
 
-test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', async ({ page }) => {
+test('Quand le joueur écrit (ZA-3, docs/192) : la base en un clic, un sujet réécrit, coupé, passé en mot-clé', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
@@ -126,26 +126,51 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="keywords"]').click();
-  await dock.locator('[data-zia-common-keywords]').click();
-  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(21);
+  const tryIt = async (text: string) => {
+    await dock.locator('[data-zia-keyword-try]').fill(text);
+    await dock.locator('[data-zia-keyword-try]').press('Enter');
+  };
+  // One switch: she answers fifty subjects, with nothing written in the level but the switch.
+  await dock.locator('[data-zia-talk-on="zia"]').check();
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(0);
+  await dock.locator('[data-zia-keyword-try]').fill('Tu aimes la musique ?');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('base, sujet « Musique');
+  // A subject found by a word, rewritten for this level.
+  await dock.locator('[data-zia-talk-search]').fill('musique');
+  const music = dock.locator('[data-zia-talk-theme="musique"]');
+  await music.locator('summary').click();
+  await dock.locator('[data-zia-talk-lines="musique.warm"]').fill('Je chante faux, exprès.');
+  await dock.locator('[data-zia-talk-lines="musique.warm"]').press('Tab');
+  await expect(music).toContainText('réécrit');
+  await tryIt('Tu aimes la musique ?');
+  await expect(dock.locator('[data-zia-keyword-log]')).toContainText('Je chante faux, exprès.');
+  // Her own lines again, then the subject dropped: she has nothing of her own to say about it.
+  await dock.locator('[data-zia-talk-reset="musique"]').click();
+  await expect(music).not.toContainText('réécrit');
+  await dock.locator('[data-zia-talk-use="musique"]').uncheck();
+  await dock.locator('[data-zia-keyword-try]').fill('Tu aimes la musique ?');
+  await expect(dock.locator('[data-zia-keyword-result]')).not.toContainText('Musique');
+  // A subject becomes a keyword of the level, which answers before the base.
+  await dock.locator('[data-zia-talk-search]').fill('remerci');
+  await dock.locator('[data-zia-talk-theme="merci"] > summary').click();
+  await dock.locator('[data-zia-talk-keyword="merci"]').click();
+  await expect(dock.locator('[data-zia-keyword]')).toHaveCount(1);
   // ZIA-NOEUDS-6: the same keywords in nodes, from « Le joueur écrit »; a click shows the card.
   const map = dock.locator('[data-kw-map]');
   await expect(map.locator('[data-kw-map-start]')).toHaveCount(1);
-  await expect(map.locator('[data-kw-map-entry]')).toHaveCount(21);
+  await expect(map.locator('[data-kw-map-entry]')).toHaveCount(1);
   await expect(map.locator('[data-kw-map-other]')).toHaveCount(1);
   await map.locator('[data-kw-map-entry="merci"]').click();
   await expect(dock.locator('[data-zia-keyword="merci"]')).toHaveClass(/is-picked/);
   await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('mot-clé « merci »');
   // ZA-6: a conversation as the player: insults escalate (one answer each, in turn).
-  for (const text of ['nul', 'idiot', 'crétin']) {
-    await dock.locator('[data-zia-keyword-try]').fill(text);
-    await dock.locator('[data-zia-keyword-try]').press('Enter');
-  }
+  await dock.locator('[data-zia-keyword-restart]').click();
+  for (const text of ['nul', 'idiot', 'crétin']) await tryIt(text);
   await expect(dock.locator('[data-zia-keyword-log]')).toContainText('Encore une et je boude.');
   await expect(dock.locator('.zia-trial-state')).toContainText('Affection 20');
   await dock.locator('[data-zia-keyword-try]').fill('rien à voir');
-  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('aucun mot-clé');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('base, sujet « Tout le reste »');
   // A code in one click: the exact words, and a message to the logic.
   await dock.locator('[data-zia-add-code]').click();
   await expect(dock.locator('[data-zia-keyword-match="code"]')).toHaveValue('code');
