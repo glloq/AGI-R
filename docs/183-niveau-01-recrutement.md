@@ -8,12 +8,12 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 
 | Pièce | Fichier (`src/content/maps/niveau-1/`) | Ce qui s'y passe |
 | --- | --- | --- |
-| 00 Stockage | `00-stockage.ts` | Capsule, batterie qui se remplit depuis 20 %, sortie basse. Pas de réseau, donc pas de ZIA. |
-| 01 Accueil | `01-accueil.ts` | Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
-| 02 Tri | `02-formes.ts` | Trois pièces à pousser. Tout dans l'ouverture carrée = réussi. Rangées par forme = ZIA recommence. |
-| 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. Le dernier palier cède une seule fois. La sortie, derrière le rayonnage, est ouverte depuis le début. |
-| 04 Direction | `04-observation.ts` | La porte se ferme. Rouge pose une question au téléphone, réponse en texte libre. |
-| 05 Cérémonie, cagibi | `05-fete.ts` | Fête coupée net, phrases selon le temps mis, trappe du niveau 02 dans le cagibi. |
+| 00 Stockage | `00-stockage.ts` | Capsule parmi d'autres boîtes, ouvertes, vides ou défoncées. Batterie qui se remplit depuis 20 %, sortie basse. Pas de réseau, donc pas de ZIA. |
+| 01 Accueil | `01-accueil.ts` | Côté humains, l'employé du mois encadré (photo, plaque, plante verte). Côté robots, chargeurs universels et stands « force robotique ». Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
+| 02 Tri | `02-formes.ts` | Une grande table de jeu d'enfant : trois trous, trois pièces à pousser dedans. La pièce ne tombe que si R-01 est derrière la ligne. Tout dans le trou carré = réussi. Rangées par forme = ZIA recommence. |
+| 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. 15 étapes (`COURSE`) : marches, monte-charge, tremplin, plateau tournant, dalle minutée, navette, dalles, tour. Le dernier palier cède une seule fois. La sortie est une porte battante, à pousser. |
+| 04 Direction | `04-observation.ts` | La porte se ferme. Rouge fait monter R-01 sur l'estrade : trois projecteurs rouges, une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
+| 05 Cérémonie, cagibi | `05-fete.ts` | L'ancienne salle des fêtes devenue débarras. Scores projetés au mur du fond, fête coupée net, phrases selon le temps mis. Dans le cagibi : « niveau suivant », à écrire dans le formulaire de Big Z (qui est hors du jeu). |
 
 ## Règles données par greg
 
@@ -30,6 +30,8 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 | Batterie au départ | 20 % | `niveau-1.ts` |
 | ZIA montre la sortie du test 2 | 300 s dans la pièce, ou batterie à 25 % après 60 s | `03-mobilite.ts` |
 | Porte fermée après une erreur | environ 180 s, 45 s pour qui a déjà joué | `04-observation.ts` (`SHUT`) |
+| Plateau tournant, dalle minutée | 24° par seconde, 2,6 s | `03-mobilite.ts` (`SPIN`, `SLAB`) |
+| Relances de Rouge | 15, 31, 49 puis 74 s après la question | `04-observation.ts` (`PRESSURE`) |
 | Félicitations de vitesse | 130 s, puis 260 s | `05-fete.ts` (`SPEED`) |
 | Profils rapide, standard, lent | 7, 18 et 35 minutes | `05-fete.ts` (`PROFILES`) |
 
@@ -37,6 +39,13 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 
 Le temps par pièce est compté dans des mémoires `temps-…`. Temps total, distance, sauts, chutes, batterie et réponses à ZIA viennent des statistiques de la partie. Les essais de tri sont dans `tri-essais`.
 
+## Ce que le moteur y gagne
+
+- **Plateau tournant** : champ facultatif `spin` d'une plateforme ronde et fixe (degrés par seconde, positif vers la gauche). R-01 posé dessus tourne avec elle. Réglage « Plateau tournant » de l'inspecteur, phrase dans Orchestrer.
+- **Plateforme ronde** : une troisième boîte de collision couvre les diagonales, où R-01 basculait avant le bord. La bordure « bande » existe aussi sur un disque.
+- **Scores projetés** : un vidéoprojecteur du kit montre « Le tableau des scores de la partie », comme un écran plat. Il s'allume à l'approche ou par l'action « Afficher les scores ».
+- **Affiches** : « Portrait de la plante » et « Force robotique ».
+
 ## Tests
 
-`tests/niveau-1.test.ts` joue le niveau en simulation : parcours complet, mauvaises réponses, deuxième partie, montée de la tour en entier.
+`tests/niveau-1.test.ts` joue le niveau en simulation : parcours complet, mauvaises réponses, deuxième partie, montée de la tour en entier. `tests/turntable.test.ts` : le plateau tournant.
