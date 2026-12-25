@@ -67,8 +67,8 @@ const LEVEL_SETTINGS = [
   { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons, vue de l’éditeur' },
   { id: 'objectives', label: 'Objectifs', hint: 'Étapes à prouver' },
   { id: 'loading', label: 'Chargement', hint: 'Écran et transmissions' },
-  { id: 'ghost', label: 'Ghost Protocol', hint: 'Fantôme de démonstration' },
-  { id: 'browser', label: 'Browser Protocol', hint: 'Navigateur du terminal' },
+  { id: 'ghost', label: 'Ghost Protocol', hint: 'Anciens codes des terminaux' },
+  { id: 'browser', label: 'Browser Protocol', hint: 'Console et cookies du jeu' },
   { id: 'engine', label: 'Moteur & performances', hint: 'Ombres, profils, budget' },
   { id: 'checks', label: 'Vérification', hint: 'Problèmes du niveau' },
 ] as const;

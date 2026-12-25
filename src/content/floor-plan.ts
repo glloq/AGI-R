@@ -134,10 +134,21 @@ export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly
   return segments.some(item => item.door === door && (!item.before || !item.after));
 }
 
-/** An opening by the rooms it joins (FINITION-6): « Ouest / Est », never its id; one room when it leads nowhere. */
+/** A name an object may have: at most 64 characters (room.ts), whatever the rooms are called. */
+const nameOf = (label: string) => label.slice(0, 64);
+
+/**
+ * An opening by the rooms it joins (FINITION-6): « Ouest / Est », never its id; one room when it leads
+ * nowhere. The second one between the same rooms has its number: « Ouest / Est (2) » (docs/190).
+ */
 export function doorRooms(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)): string {
-  const piece = segments.find(item => item.door === door);
-  return [piece?.before?.label, piece?.after?.label].filter(Boolean).join(' / ') || 'hors des pièces';
+  const rooms = (item: PlanDoor) => {
+    const piece = segments.find(part => part.door === item);
+    return [piece?.before?.label, piece?.after?.label].filter(Boolean).join(' / ') || 'hors des pièces';
+  };
+  const own = rooms(door);
+  const rank = plan.doors.slice(0, plan.doors.indexOf(door)).filter(item => rooms(item) === own).length + 1;
+  return rank > 1 ? `${own.slice(0, 44)} (${rank})` : own;
 }
 
 /**
@@ -1034,10 +1045,9 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const to = Math.max(...pieces.map(item => item.to));
     const middle = (from + to) / 2;
     const thickness = Math.max(0.04, wall * 0.4);
-    const room = first.before ?? first.after;
     const look = DOOR_LOOK_SPECS[doorLook(door, true)!];
     entities.push({
-      id: `plan-door-${door.id}`, label: `${look.label} condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true,
+      id: `plan-door-${door.id}`, label: nameOf(`${look.label} condamnée · ${doorRooms(plan, door, segments)}`), structure: 'door', solid: true,
       position: first.axis === 'x' ? [middle, round(doorBase(door, segments) + door.height / 2), first.line] : [first.line, round(doorBase(door, segments) + door.height / 2), middle],
       size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
       ...looked(look.model, first), color: door.tint ?? kitColors[look.model] ?? '#d8822e',
@@ -1067,16 +1077,16 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const named = look ? ` ${look.label.toLowerCase()}` : '';
     if (nowhere) {
       // Leads nowhere: a shut leaf, no mechanism (nothing opens it, nothing wires to it).
-      const side = (first.before ?? first.after)?.label ?? '?';
+      const side = doorRooms(plan, door, segments);
       entities.push({
-        id: `plan-door-${door.id}`, label: id === 'bricked' ? `Porte murée · ${side}` : `Porte${named} condamnée · ${side}`, structure: 'door', solid: true,
+        id: `plan-door-${door.id}`, label: nameOf(id === 'bricked' ? `Porte murée · ${side}` : `Porte${named} condamnée · ${side}`), structure: 'door', solid: true,
         position, size, ...drawn,
       } as Entity);
       continue;
     }
-    const label = `${door.kind === 'crawl' ? look?.label ?? 'Trappe' : `Porte${named}`} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`;
+    const label = `${door.kind === 'crawl' ? look?.label ?? 'Trappe' : `Porte${named}`} · ${doorRooms(plan, door, segments)}`;
     entities.push(...doorLeaves(door, doorMotion(door, id), first, { position, size, travel }).map((leaf, index) => ({
-      id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: index ? `${label} (2e vantail)` : label, structure: 'door', solid: true,
+      id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: nameOf(index ? `${label} (2e vantail)` : label), structure: 'door', solid: true,
       position: leaf.position, size: leaf.size, ...drawn, mechanism: leaf.mechanism,
     } as Entity)));
   }
@@ -1097,7 +1107,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const { door, base, sill } = climb;
     if (sill) {
       entities.push({
-        id: `plan-sill-${door.id}`, label: `Seuil · ${doorRooms(plan, door, segments)}`, structure: 'floor', solid: true,
+        id: `plan-sill-${door.id}`, label: nameOf(`Seuil · ${doorRooms(plan, door, segments)}`), structure: 'floor', solid: true,
         position: [round(sill.rect.x + sill.rect.width / 2), round(base / 2), round(sill.rect.z + sill.rect.depth / 2)], size: [sill.rect.width, base, sill.rect.depth],
         color: colourOf(sill.room.floor, '#6f7a80'), surface: finishOf(sill.room.floor),
       } as Entity);
@@ -1105,7 +1115,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     for (const step of climb.steps) {
       const rise = round(base - step.bottom);
       entities.push({
-        id: `plan-step-${door.id}-${step.side + 1}`, label: `${step.stairs ? 'Marches' : 'Rampe'} · ${doorRooms(plan, door, segments)} · côté ${step.room.label}`,
+        id: `plan-step-${door.id}-${step.side + 1}`, label: nameOf(`${step.stairs ? 'Marches' : 'Rampe'} · ${doorRooms(plan, door, segments)} · côté ${step.room.label}`),
         structure: 'floor', solid: false, shape: step.stairs ? 'stairs' : 'ramp', slope: step.slope, color: colourOf(step.room.floor, '#8a9aa3'),
         position: [round(step.rect.x + step.rect.width / 2), round(step.bottom + rise / 2), round(step.rect.z + step.rect.depth / 2)], size: [step.rect.width, rise, step.rect.depth],
       } as Entity);
@@ -1128,7 +1138,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const position: Vec3 = place.axis === 'x' ? [middle, centre, place.line] : [place.line, centre, middle];
     const size: Vec3 = place.axis === 'x' ? [door.width, door.height, APPROACH * 2] : [APPROACH * 2, door.height, door.width];
     entities.push({
-      id: `plan-zone-${door.id}`, label: `Approche · ${doorRooms(plan, door, segments)}`, structure: 'trigger', solid: false,
+      id: `plan-zone-${door.id}`, label: nameOf(`Approche · ${doorRooms(plan, door, segments)}`), structure: 'trigger', solid: false,
       position, size, color: '#4cd9ff', mechanism: { type: 'zone' },
     } as Entity);
   }

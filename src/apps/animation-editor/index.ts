@@ -64,7 +64,7 @@ export interface AnimationEditorHost {
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['cycle', 'Cycles', 'Ce que le moteur anime seul : bras, machines, arrivées de pièces, véhicules et plateformes sur leur trajet, étape par étape.'],
   ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
-  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
+  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie aux autres objets : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
 type Tab = typeof tabs[number][0];
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
@@ -1442,7 +1442,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     addSelect.replaceChildren(new Option('+ Piste…', ''),
       group('Clés sur les objets sélectionnés', propertyIds.filter(id => properties[id].keyframes).map(id => [`keys:${id}`, properties[id].label] as const)),
       group('Comportement sur les objets sélectionnés', behaviours.map(item => [`behaviour:${item.id}`, `${item.category} · ${item.label}`] as const)),
-      group('Séquence', [['events', 'Événements (sons, lancements, attentes)'], ['signal:boolean', 'Signal oui/non vers le graphe'], ['signal:number', 'Signal nombre vers le graphe'], ['sub', 'Sous-séquence (une autre animation)']]),
+      group('Séquence', [['events', 'Événements (sons, lancements, attentes)'], ['signal:boolean', 'Signal oui/non vers les objets'], ['signal:number', 'Signal nombre vers les objets'], ['sub', 'Sous-séquence (une autre animation)']]),
       group('Cinématique', [['camera', 'Caméra (plans)'], ['robot', 'Robot R-01 (actions)']]));
     addSelect.disabled = !editing || !current;
     renderTools();

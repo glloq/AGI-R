@@ -1,4 +1,5 @@
 import type { Entity, Room, RouteData } from '../content/room';
+import { numberedName } from '../content/numbered-name';
 import { BARRIER_COLORS, BARRIER_KIND_STYLES, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, GLOW_COLORS, GLOW_KINDS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Glow, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
 import {
   FACE_NORMALS, insertTubePoint, newTubeId, squareLeg, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
@@ -405,23 +406,23 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     if (settings.profile === 'glow') {
       const name = GLOW_NAMES[settings.kind];
-      title.textContent = tube ? `${name} « ${tube.id} »` : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
+      title.textContent = tube ? numberedName(name, tube.id) : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
       remove.title = `Supprimer ${settings.kind === 'dots' ? 'les veilleuses' : 'le bandeau'} (Suppr)`;
     } else if (settings.profile === 'barrier') {
       const name = BARRIER_NAMES[settings.kind];
       const feminine = settings.kind !== 'cord';
-      title.textContent = tube ? `${name} « ${tube.id} »` : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
+      title.textContent = tube ? numberedName(name, tube.id) : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
       remove.title = `Supprimer ${feminine ? 'la' : 'le'} ${name.toLowerCase()} (Suppr)`;
     } else {
       const noun = look === 'busbar' ? 'canalisation' : look === 'tray' ? 'chemin de câbles' : look === 'protector' ? 'passe-câble' : kind === 'cable' ? 'câble' : 'tuyau';
       const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : look === 'tray' ? 'Chemin de câbles' : look === 'protector' ? 'Passe-câble' : kind === 'cable' ? 'Câble' : 'Tuyau';
-      title.textContent = tube ? `${name} « ${tube.id} »` : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
+      title.textContent = tube ? numberedName(name, tube.id) : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
       remove.title = `Supprimer ${look === 'busbar' ? 'la' : 'le'} ${noun} (Suppr)`;
     }
     remove.hidden = !tube;
     info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
     const from = tube?.profile === 'pipe' ? tube.from : undefined;
-    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis « ${from} » : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis le ${numberedName('tuyau', from)} : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
     showPoints(tube && !draft ? tube : undefined);
   }
 
@@ -828,7 +829,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         }
         const picked = place(event.clientX, event.clientY, liftOf(shown()));
         if (!picked) return true;
-        if (picked.host) notice = `Raccordé au tuyau « ${picked.host.id} » : un té se pose à la jonction. ${draft?.points.length ? 'Entrée pour terminer ici.' : 'Cliquez les points suivants.'}`;
+        if (picked.host) notice = `Raccordé au ${numberedName('tuyau', picked.host.id)} : un té se pose à la jonction. ${draft?.points.length ? 'Entrée pour terminer ici.' : 'Cliquez les points suivants.'}`;
         if (!draft) {
           draft = { points: [], groups: [] };
           selected = undefined;

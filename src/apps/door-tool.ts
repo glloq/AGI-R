@@ -7,7 +7,8 @@
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
-import { rebuiltByPlan, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
+import { DOOR_LOOK_SPECS } from '../content/floor-plan-data';
+import { rebuiltByPlan, doorRooms, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
 import { interpretStroke } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
@@ -113,7 +114,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       const whole = plan();
       const door = whole?.doors.find(item => item.id === id);
       if (whole && door) picker?.set({ kind: door.kind, look: door.look }, leadsNowhere(whole, door));
-      say(`« ${id} » choisie : un modèle ci-dessus la remplace, ✕ la supprime.`, 'info');
+      say(`${whole && door ? `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(whole, door)}` : 'Ouverture'} : un modèle ci-dessus la remplace, ✕ la supprime.`, 'info');
     }
     refresh();
   }
@@ -124,10 +125,13 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     note.hidden = !message;
     note.textContent = message ?? '';
     note.dataset.kind = messageKind;
-    const doors = plan()?.doors ?? [];
+    const whole = plan();
+    const doors = whole?.doors ?? [];
+    const names = new Map(doors.map(door => [door.id, doorRooms(whole!, door)]));
+    const name = (id: string) => escape(names.get(id)!);
     element.querySelector('[data-door-tool-title]')!.textContent = `Portes et ouvertures du niveau (${doors.length})`;
     const list = element.querySelector<HTMLUListElement>('[data-door-tool-list]')!;
-    list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${escape(door.id)} » dans la vue"><span class="route-item-name">${escape(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${escape(door.id)} » : le mur redevient plein" aria-label="Supprimer ${escape(door.id)}">✕</button></li>`).join('')
+    list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${name(door.id)} » dans la vue"><span class="route-item-name">${name(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${name(door.id)} » : le mur redevient plein" aria-label="Supprimer ${name(door.id)}">✕</button></li>`).join('')
       : '<li class="route-empty">Aucune encore : cliquez sur un mur.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-item]')) {
       button.onclick = () => choose(button.dataset.doorToolItem!);
@@ -195,6 +199,13 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       say('Cliquez plus près du milieu d’un mur.');
       return;
     }
+    // « Murée », « Trappe basculante »: they never open, so only on a wall with nothing behind (docs/190).
+    const spec = pick.look && DOOR_LOOK_SPECS[pick.look];
+    const made = result.plan.doors.find(door => door.id === result.id);
+    if (spec?.nowhere && made && !leadsNowhere(result.plan, made)) {
+      say(`« ${spec.label} » ne s’ouvre jamais : posez-la sur un mur sans pièce derrière. Ici, une pièce est derrière le mur.`);
+      return;
+    }
     const posed = withStorey(whole, found.storey, result.plan);
     const before = new Set(whole.doors.map(door => door.id));
     // AC-5: the colour chosen for a robot flap or grille goes with it.
@@ -206,8 +217,10 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       say(error instanceof Error ? error.message : String(error));
       return;
     }
-    say(result.note ? `${result.note}.` : 'Porte posée : réglez-la dans l’inspecteur (aspect, ouverture), glissez-la le long du mur.', result.note ? 'info' : 'info');
-    if (added && host.room()?.entities.some(entity => entity.id === `plan-door-${added.id}`)) host.select?.(`plan-door-${added.id}`);
+    const leaf = added && host.room()?.entities.some(entity => entity.id === `plan-door-${added.id}`);
+    say(result.note ? `${result.note}.` : leaf ? 'Porte posée : réglez-la dans l’inspecteur (aspect, ouverture), glissez-la le long du mur.'
+      : 'Ouverture posée : elle est dans la liste ci-dessous, où un clic la choisit pour changer de modèle.', 'info');
+    if (leaf) host.select?.(`plan-door-${added.id}`);
   }
 
   return {
