@@ -5,7 +5,8 @@
  */
 import { LEVEL_WORDS } from '../content/mini-games';
 import type { Entity, Mechanism } from '../content/room';
-import { TABLE_KINDS, TABLE_KIND_LEVELS, type TableKind } from '../content/tables/kinds';
+import { CYCLE_MACHINES, TABLE_KINDS, TABLE_KIND_LEVELS, type CycleMachine, type TableKind } from '../content/tables/kinds';
+import { MACHINE_CYCLES } from '../content/tables/machine-cycles';
 import { TABLE_WORDS } from '../content/tables/words';
 import { el, field } from './dom';
 import type { MiniGameSheetHost } from './mini-game-sheet';
@@ -38,7 +39,13 @@ export function tableSheet(host: MiniGameSheetHost, entity: Entity, mechanism: T
 
   const kind = el('select', {}, ...TABLE_KINDS.map(id => el('option', { value: id, selected: id === stored().kind }, TABLE_WORDS[id].label)));
   kind.dataset.tableKind = '';
-  kind.onchange = () => { answer = false; set({ kind: kind.value as TableKind }); };
+  kind.onchange = () => { answer = false; set({ kind: kind.value as TableKind, ...(kind.value === 'grafcet' ? {} : { cycle: undefined }) }); };
+  // TABLES-2: the cycle of a machine of a line, in place of a drawn one.
+  const cycle = el('select', {}, el('option', { value: '' }, 'Tiré au sort'), ...CYCLE_MACHINES.map(id => el('option', { value: id }, MACHINE_CYCLES[id].label)));
+  cycle.dataset.tableCycle = '';
+  cycle.onchange = () => { answer = false; set({ cycle: cycle.value ? cycle.value as CycleMachine : undefined }); };
+  const cycleField = field('Cycle demandé', cycle);
+  cycleField.title = 'Celui d’une machine de production : reliez la table à « marche » de la machine, ou posez-la depuis la fiche de la machine (« + Table Grafcet »).';
   const level = el('select', {}, ...Array.from({ length: TABLE_KIND_LEVELS }, (_, at) => el('option', { value: String(at), selected: at === stored().level }, LEVEL_WORDS[at]!)));
   level.dataset.tableLevel = '';
   level.onchange = () => set({ level: Number(level.value) });
@@ -75,6 +82,8 @@ export function tableSheet(host: MiniGameSheetHost, entity: Entity, mechanism: T
     kind.value = settings.kind;
     level.value = String(settings.level);
     seed.value = String(settings.seed);
+    cycle.value = settings.cycle ?? '';
+    cycleField.hidden = settings.kind !== 'grafcet';
     rule.textContent = words.rule;
     hint.textContent = `${words.hint}.`;
     solution.textContent = answer ? 'Cacher la solution' : 'Voir une solution';
@@ -107,7 +116,7 @@ export function tableSheet(host: MiniGameSheetHost, entity: Entity, mechanism: T
 
   const section = el('section', { className: 'grid-game-settings' },
     el('div', { className: 'mini-family' }, el('strong', {}, 'Table d’énigme')),
-    field('Table', kind), hint, el('div', {}, field('Difficulté', level), another), start, picture,
+    field('Table', kind), hint, cycleField, el('div', {}, field('Difficulté', level), another), start, picture,
     el('div', { className: 'mini-game-here-bar' }, solution, trial),
     el('details', { className: 'mini-controls' }, el('summary', {}, 'Règle et commandes'),
       rule,
