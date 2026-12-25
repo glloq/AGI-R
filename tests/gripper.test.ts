@@ -45,7 +45,9 @@ it('saisit et déplace un accessoire sans mécanisme', () => {
   expect(world.toggleGrip()).toBe('picked');
   const sample = world.heldObject!;
   expect(sample.id).toBe('sample');
-  expect(world.rotateGrip(1)).toBe(false);
+  // MAINS-9: a plain thing turns too, by R-01 and by R and T.
+  expect(world.rotateGrip(1)).toBe(true);
+  expect(world.angle(sample.id)).toBeCloseTo(Math.PI / 12, 6);
   world.step(0, 1, 0.2, false);
   expect(world.toggleGrip()).toBe('placed');
   expect(world.position(sample)[2]).toBeGreaterThan(0.3);

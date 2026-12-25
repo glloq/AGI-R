@@ -1,3 +1,4 @@
+import { flatTop } from '../content/hand-traits';
 import type { Entity } from '../content/room';
 import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
 import { boxesMeet } from './boxes2d';
@@ -51,6 +52,19 @@ const DROP_BELOW = 0.5;
 const HEAVY_LIFT = 0.04;
 const HEAVY_TOP = 0.12;
 
+/** How far off its edge a pile still catches what is put down (m, MAINS-9): it goes on, brought back to the middle. */
+const PILE_CATCH = 0.05;
+/** Gap under which a thing rests on another (m). */
+const REST = 0.02;
+
+/** Where a thing goes on a pile: the top one, and the place on it. */
+export interface Perch { readonly on: Entity; readonly top: number; readonly x: number; readonly z: number }
+/** Something light standing on what moves: where that was at the last look. */
+interface Rest { readonly on: Entity; at: Position; yaw: number }
+
+/** A block R-01 lifts (MAINS-9): a solid on the floor, that the blocks of the room keep (push-blocks.ts). */
+const isBlock = (entity: Entity) => entity.mechanism?.type === 'push-block';
+
 /**
  * The hand a thing is taken with (MAINS-1): both for a wide one (or as its author says), else the hand of its side.
  * `lateral`: how far to the right of the robot's axis the thing lies (m, negative to the left);
@@ -77,6 +91,8 @@ export class Gripper {
   drag: Haul | undefined;
   /** The things in the air (MAINS-8). */
   flights: readonly Flight[] = [];
+  /** The light things that stand on something R-01 moves (MAINS-9): worked out from where they are, never saved. */
+  private readonly rests = new Map<Entity, Rest>();
   /** R-01's size in the level (robot.ts). */
   scale = 1;
   private pickupHeading = 0;
@@ -152,7 +168,7 @@ export class Gripper {
   }
 
   position(entity: Entity, player: Position, heading: number) {
-    if (!this.things.includes(entity)) return this.flights.find(flight => flight.entity === entity)?.at ?? this.placements.get(entity.id);
+    if (!this.things.includes(entity)) return this.flights.find(flight => flight.entity === entity)?.at ?? (isBlock(entity) ? undefined : this.placements.get(entity.id));
     return this.front(player, heading, this.height(entity) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
   }
 
@@ -330,8 +346,113 @@ export class Gripper {
   take(entity: Entity, heading: number, lateral = 0) {
     const by = this.free(entity, lateral);
     if (!by || this.things.includes(entity)) return false;
+    this.rests.delete(entity);
     this.keep([...this.holds, { entity, by, heading }]);
     return true;
+  }
+
+  /** Takes a block standing at `at`, turned by `yaw` (MAINS-9): kept until it is put down, for a throw that loses it. */
+  lift(entity: Entity, at: Position, yaw: number, heading: number, lateral: number) {
+    if (!this.take(entity, heading, lateral)) return false;
+    this.placements.set(entity.id, [...at]);
+    this.angles.set(entity.id, yaw);
+    return true;
+  }
+
+  /** The block is back among those of the room: where it was put, and its turn. */
+  settle(entity: Entity): { readonly at: Position; readonly yaw: number } {
+    const at = this.placements.get(entity.id) ?? entity.position, yaw = this.angles.get(entity.id) ?? 0;
+    this.placements.delete(entity.id);
+    this.angles.delete(entity.id);
+    return { at, yaw };
+  }
+
+  /** Whether a block is off the floor, in the hands or in the air: the solids of the room are without it. */
+  out(entity: Entity) {
+    return this.things.includes(entity) || this.flying(entity);
+  }
+
+  /**
+   * The top of the pile `held` would go on at a point (MAINS-9): the highest flat top of `candidates` there, wide
+   * enough, from `low` to `high`. `caught`: it need not be right above; the place found is well on it.
+   * A block goes on solids only: the light things do not stop it.
+   */
+  perch(candidates: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number, held: Entity, x: number, z: number, low: number, high: number, caught = false): Perch | undefined {
+    let found: Perch | undefined;
+    const margin = caught ? PILE_CATCH * this.scale : 0;
+    for (const on of candidates) {
+      if (on === held || !flatTop(on) || this.out(on) || (isBlock(held) && !on.solid)) continue;
+      if (Math.min(on.size[0], on.size[2]) < Math.min(held.size[0], held.size[2]) / 2) continue;
+      const at = where(on), top = at[1] + on.size[1] / 2;
+      if (top < low || top > high || (found && top <= found.top)) continue;
+      const yaw = turn(on), c = Math.cos(yaw), s = Math.sin(yaw), dx = x - at[0], dz = z - at[2];
+      let across = dx * c - dz * s, along = dx * s + dz * c;
+      if (Math.abs(across) > on.size[0] / 2 + margin || Math.abs(along) > on.size[2] / 2 + margin) continue;
+      if (caught) {
+        across = Math.max(-on.size[0] / 4, Math.min(on.size[0] / 4, across));
+        along = Math.max(-on.size[2] / 4, Math.min(on.size[2] / 4, along));
+      }
+      found = { on, top, x: at[0] + across * c + along * s, z: at[2] - across * s + along * c };
+    }
+    return found;
+  }
+
+  /** The top thing of the pile that starts with `entity`, among `candidates`. */
+  topmost(entity: Entity, candidates: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number): Entity {
+    let top = entity;
+    for (let steps = candidates.length; steps > 0; steps--) {
+      const at = where(top), yaw = turn(top);
+      const above = candidates.find(item => {
+        if (item === top || this.out(item)) return false;
+        const on = where(item);
+        return Math.abs(on[1] - item.size[1] / 2 - at[1] - top.size[1] / 2) <= REST &&
+          boxesMeet(on[0], on[2], item.size[0] / 2, item.size[2] / 2, turn(item), at[0], at[2], top.size[0] / 2, top.size[2] / 2, yaw);
+      });
+      if (!above) break;
+      top = above;
+    }
+    return top;
+  }
+
+  /** Finds what each light thing of `items` stands on, among the `candidates` R-01 moves. */
+  restAll(items: readonly Entity[], candidates: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number) {
+    this.rests.clear();
+    for (const item of items) this.restOn(item, candidates, where, turn);
+  }
+
+  restOn(item: Entity, candidates: readonly Entity[], where: (entity: Entity) => Position, turn: (entity: Entity) => number) {
+    this.rests.delete(item);
+    if (isBlock(item) || this.out(item)) return;
+    const at = where(item), foot = at[1] - item.size[1] / 2;
+    const found = this.perch(candidates, where, turn, item, at[0], at[2], foot - REST, foot + REST);
+    if (found) this.rests.set(item, { on: found.on, at: [...where(found.on)], yaw: turn(found.on) });
+  }
+
+  /** What stands on a thing goes with it, and falls when it is taken away. Returns whether something moved. */
+  follow(where: (entity: Entity) => Position, turn: (entity: Entity) => number) {
+    let moved = false;
+    for (const [item, rest] of this.rests) {
+      if (this.out(rest.on)) {
+        this.rests.delete(item);
+        this.flights = [...this.flights, { entity: item, at: [...where(item)], velocity: [0, 0, 0], bounced: true, ticks: 0 }];
+        moved = true;
+        continue;
+      }
+      const to = where(rest.on), yaw = turn(rest.on);
+      if (yaw === rest.yaw && to[0] === rest.at[0] && to[1] === rest.at[1] && to[2] === rest.at[2]) continue;
+      const at = where(item), twist = yaw - rest.yaw, c = Math.cos(twist), s = Math.sin(twist), dx = at[0] - rest.at[0], dz = at[2] - rest.at[2];
+      this.placements.set(item.id, [to[0] + dx * c + dz * s, at[1] + to[1] - rest.at[1], to[2] - dx * s + dz * c]);
+      if (twist) this.angles.set(item.id, (this.angles.get(item.id) ?? 0) + twist);
+      rest.at = [...to];
+      rest.yaw = yaw;
+      moved = true;
+    }
+    return moved;
+  }
+
+  /** Whether some light thing stands on what R-01 moves. */
+  get piled() {
+    return this.rests.size > 0;
   }
 
   /** Whether `entity` is in the air. */
@@ -365,7 +486,7 @@ export class Gripper {
       if (!next.end && !flight.bounced) continue;
       // On the ground, or against a wall.
       const [x, y, z] = flight.at, foot = y - entity.size[1] / 2;
-      return { points, down: foot - air.under(x, z, foot + 1e-6).height < 0.01 };
+      return { points, down: foot - air.under(x, z, foot + 1e-6, entity).height < 0.01 };
     }
   }
 
@@ -373,7 +494,7 @@ export class Gripper {
   toss(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number) {
     const { holds, flights } = this, angle = this.angles.get(entity.id);
     const flight = this.launch(entity, from, player, heading, yaw, pitch, power);
-    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    if (turns(entity)) this.angles.set(entity.id, this.angle(entity.id, heading));
     this.pickupHeading = holds.find(hold => hold.entity === entity)!.heading;
     this.flights = [...flights, flight];
     this.keep(holds.filter(hold => hold.entity !== entity));
@@ -388,14 +509,15 @@ export class Gripper {
   /** A tick of what is in the air; `hole`: it fell in a pit. Returns what came to rest, and whether it is back where it was before R-01 took it. */
   flyAll(seconds: number, air: Air, hole: (entity: Entity, at: Position) => boolean): { readonly entity: Entity; readonly back: boolean }[] {
     const ended: { entity: Entity; back: boolean }[] = [];
-    this.flights = this.flights.flatMap(before => {
+    // One after the other: what comes down first is there for the next to land on.
+    for (const before of this.flights) {
       const { flight, end } = fly(before, seconds, air);
-      if (!end) return [flight];
+      this.flights = this.flights.flatMap(item => (item !== before ? [item] : end ? [] : [flight]));
+      if (!end) continue;
       const back = end === 'lost' || hole(flight.entity, flight.at);
       if (!back) this.placements.set(flight.entity.id, flight.at);
       ended.push({ entity: flight.entity, back });
-      return [];
-    });
+    }
     return ended;
   }
 
@@ -406,8 +528,8 @@ export class Gripper {
 
   angle(id: string, heading: number) {
     let turned = this.angles.get(id) ?? 0;
-    // A held part turns with the chassis, a bulky thing too (both arms are around it).
-    for (const hold of this.holds) if (hold.entity.id === id && (turnable(hold.entity) || bulky(hold.entity.size))) turned += heading - hold.heading;
+    // What is held turns with the chassis.
+    for (const hold of this.holds) if (hold.entity.id === id && turns(hold.entity)) turned += heading - hold.heading;
     return turned;
   }
 
@@ -433,7 +555,7 @@ export class Gripper {
   place(entity: Entity, position: Position, heading: number) {
     const holds = this.holds;
     const previousAngle = this.angles.get(entity.id);
-    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    if (turns(entity)) this.angles.set(entity.id, this.angle(entity.id, heading));
     const previous = this.placements.get(entity.id);
     this.placements.set(entity.id, position);
     this.pickupHeading = holds.find(hold => hold.entity === entity)?.heading ?? this.pickupHeading;
@@ -449,11 +571,14 @@ export class Gripper {
 }
 
 /**
- * Held parts that turn with the gripper (by steps) and keep their angle once put down: mirrors and
- * the optical parts turning around Y (lot O6: lenses, splitters, prisms). A diaphragm's angle
- * input is its opening: carried, it never turns.
+ * What R and T turn, by steps, and that keeps its turn once put down: any plain thing or block
+ * (MAINS-9), mirrors and the optical parts turning around Y (lot O6: lenses, splitters, prisms). A
+ * diaphragm's angle input is its opening: carried, it never turns.
  */
 function turnable(entity: Entity) {
   const type = entity.mechanism?.type;
-  return type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism';
+  return !type || type === 'push-block' || type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism';
 }
+
+/** What turns with R-01 as it holds it: a wide filter too, both arms are around it. */
+const turns = (entity: Entity) => turnable(entity) || bulky(entity.size);

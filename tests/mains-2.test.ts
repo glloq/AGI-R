@@ -85,17 +85,17 @@ test('« Poser » sur chaque objet ; place prise devant, l’objet se pose du c�
   const world = start([LEFT, RIGHT]);
   grip(world, 'gauche');
   const spots = () => actionSpots(world, { targets: [], firstPerson: false }).buttons.map(spot => `${spot.act}:${spot.entity.id}`);
-  expect(spots()).toEqual(['drop:gauche', 'throw:gauche', 'grip:droite']);
+  expect(spots()).toEqual(['drop:gauche', 'throw:gauche', 'turn-left:gauche', 'turn-right:gauche', 'grip:droite']);
   grip(world, 'droite');
-  expect(spots()).toEqual(['drop:droite', 'drop:gauche', 'throw:droite']);
+  expect(spots()).toEqual(['drop:droite', 'drop:gauche', 'throw:droite', 'turn-left:droite', 'turn-right:droite']);
   // The first one down by its own button, on its side; the other stays in hand.
   expect(grip(world, 'gauche')).toBe('placed');
   expect(held(world)).toEqual(['droite:R']);
   expect(where(world, 'gauche')[0]).toBeCloseTo(-handSide, 6);
   expect(grip(world, 'droite')).toBe('placed');
 
-  // Alone in hand it goes straight ahead, unless something lies there: beside it then.
-  const beside = start([small('tenu', 0), small('obstacle', 0, -1)]);
+  // Alone in hand it goes straight ahead, unless something lies there that nothing stands on (a round thing of the kit): beside it then.
+  const beside = start([small('tenu', 0), { ...small('obstacle', 0, -1), ...{ model: 'plant-cactus' } }]);
   grip(beside);
   beside.player[2] = -0.6;
   expect(grip(beside, 'tenu')).toBe('placed');

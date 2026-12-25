@@ -1,6 +1,6 @@
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, type LampPower } from './lighting';
 import type { Room } from '../content/room';
-import { ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
+import { ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, PUSH_CAPACITY, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
 
 /** Neck travel relative to the rest pose, in metres (lowering the head lets R-01 pass under). */
@@ -102,13 +102,13 @@ export interface RobotDriveProfile {
  */
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
   compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: FOLDED_AIM, folded: true, ahead: 0.17,
-    drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6, boost: 1.6, drift: 0.45, spinOut: 1.6, gait: 'tracks' } },
+    drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: PUSH_CAPACITY.compact, lead: 0.03, tip: 0.5, lean: 0.6, boost: 1.6, drift: 0.45, spinOut: 1.6, gait: 'tracks' } },
   // greg (2026-12-15): the tall tank starts one notch up (one H); the humanoid's head
   // moves too since 2026-12-22 (RIG-15).
   tall: { neck: { min: HEAD.min, max: HEAD.max, rest: HEAD.step }, aim: RAISED_AIM, folded: false, ahead: 0,
-    drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1, boost: 1.8, drift: 0.35, spinOut: 1.3, gait: 'tracks' } },
+    drive: { cog: 0.2, grip: 1, climb: 0.6, push: PUSH_CAPACITY.tall, lead: 0.06, tip: 0.35, lean: 1, boost: 1.8, drift: 0.35, spinOut: 1.3, gait: 'tracks' } },
   humanoid: { neck: { ...HUMANOID_NECK_TRAVEL, rest: HUMANOID_HEAD }, aim: RAISED_AIM, folded: false, ahead: 0,
-    drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5, boost: 1.5, drift: 0.4, spinOut: 0.8, gait: 'legs' } },
+    drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: PUSH_CAPACITY.humanoid, lead: 0.12, tip: 0.22, lean: 1.5, boost: 1.5, drift: 0.4, spinOut: 0.8, gait: 'legs' } },
 };
 
 /** Bounds of the head aim of a mode, per axis: [min, max] in radians. */
