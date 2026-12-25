@@ -407,11 +407,13 @@ export function startSession(
   const loopSources = world.room.entities.filter(playsLoop);
   // One level per source, kept from one update to the next (A1: no allocation per update).
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
-  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
+  // What goes along with a piece of furniture is heard from where it is now (PORTER-2).
+  const soundPlace = (entity: Entity) => (world.riderOn(entity.id) ? world.position(entity) : entity.position);
+  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio, undefined, soundPlace);
   const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: loopKindOf(entity), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // The musics of the speakers (MUSIQUE-1): the loudest one playing where R-01 stands, one at a time.
   const musicSources = world.room.entities.flatMap(entity => entity.mechanism?.type === 'speaker' && entity.mechanism.music ? [{ entity, music: entity.mechanism.music, since: -1 }] : []);
-  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio);
+  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio, undefined, soundPlace);
   let musicAt = 0;
   const followMusic = (hearing: boolean) => {
     if (hearing) hearingMusic.update(world.player);
@@ -435,7 +437,7 @@ export function startSession(
   const machinePhase = (entity: Entity, running: boolean) => {
     const sound = running ? entity.soundEvents?.start : entity.soundEvents?.stop;
     if (!sound || options.editable || options.autopilot) return;
-    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio, soundPlace(entity));
     if (gain > 0 && sounds.play(sound, undefined, gain, undefined, muffled, { source: entity.id, ...(entity.soundClue ? { priority: 0 } : {}) })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
   };
   let loopsAt = -Infinity;
@@ -548,7 +550,7 @@ export function startSession(
     const speaking = mechanism?.type === 'speaker' && value === true;
     // What the robot hears of it: how loud, and muffled when a wall stands in the way.
     const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
-      ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
+      ? soundPath(changed, world.player, audioBarriers, openForAudio, soundPlace(changed)) : { gain: 0, muffled: false };
     if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
@@ -1202,7 +1204,7 @@ export function startSession(
         sound: (event, from) => {
           // Through a speaker (SO-U7), her beep comes out of it: its reach and the walls count.
           const speaker = from ? entityById.get(from) : undefined;
-          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio, soundPlace(speaker)) : { gain: 1, muffled: false };
           if (gain > 0 && sounds.play(resolvedActionSound(world.room, event), undefined, gain, undefined, muffled)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
         },
         speak: (post, from) => {
@@ -1212,7 +1214,7 @@ export function startSession(
           const text = post.text;
           if (voice.mute || !text || options.editable || options.autopilot || !soundEnabled()) return;
           const speaker = from ? entityById.get(from) : undefined;
-          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio, soundPlace(speaker)) : { gain: 1, muffled: false };
           if (gain <= 0) return;
           void import('../audio/speech').then(({ renderSpeech, SPEECH_RATE }) => {
             if (signal.aborted) return;

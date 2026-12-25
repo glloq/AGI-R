@@ -1259,10 +1259,9 @@ export class View {
         }
       }
       // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
-      // So does the decor on something R-01 moves (PORTER-1).
-      if (!this.editable && !mechanism && (entity.grippable || (entity.parent !== undefined && this.animated.has(entity.id)))) {
+      if (!this.editable && !mechanism && entity.grippable) {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
-        const yaw = base + (entity.grippable ? world.angle(entity.id) : world.riderAngle(entity.id));
+        const yaw = base + world.angle(entity.id);
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
           this.shadowMoved(entity, object);
@@ -1270,12 +1269,25 @@ export class View {
         }
       }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
-        const angle = world.angle(entity.id);
+        let angle = world.angle(entity.id);
         // A control drawn with its own handle (lot ACT-2) turns the handle alone; its mount stays.
         // The handle lives in the frame of the turned model: a quarter turn swaps the world's x and z.
         const handle = object.userData[TURNING_PART] as T.Object3D | undefined;
         const turning = handle ?? object;
         const axis = handle && mechanism.axis !== 'y' && visualQuarterTurns(entity) % 2 ? (mechanism.axis === 'x' ? 'z' : 'x') : mechanism.axis;
+        // Without a handle it turns whole: what it stands on turns it about the vertical first (PORTER-2).
+        const under = !handle && !this.editable && world.carriesDecor ? world.riderAngle(entity.id) : 0;
+        if (axis === 'y') angle += under;
+        else if (under || object.userData.agiRiderTurn) {
+          const rest = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+          object.userData.agiRiderTurn = under;
+          if (object.rotation.y !== rest + under) {
+            object.rotation.order = 'YXZ';
+            object.rotation.y = rest + under;
+            this.shadowMoved(entity, object);
+            this.changes++;
+          }
+        }
         if (turning.rotation[axis] !== angle) {
           turning.rotation[axis] = angle;
           this.shadowMoved(entity, object);
@@ -1288,6 +1300,19 @@ export class View {
             object.rotation.x = tilt;
             this.shadowMoved(entity, object);
           }
+        }
+      }
+      // What goes along with something R-01 moves turns with it, whatever way it lies (PORTER-1, PORTER-2).
+      // A control without a handle of its own turns whole, just above.
+      const whole = mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates && !object.userData[TURNING_PART];
+      if (!this.editable && !whole && world.carriesDecor && world.riderOn(entity.id) !== undefined) {
+        const turn = world.riderAngle(entity.id);
+        if (((object.userData.agiRiderTurn as number | undefined) ?? 0) !== turn) {
+          const rest = (object.userData.agiRiderRest ??= object.quaternion.clone()) as T.Quaternion;
+          object.userData.agiRiderTurn = turn;
+          object.quaternion.setFromAxisAngle(WORLD_AXES[1], turn).multiply(rest);
+          this.shadowMoved(entity, object);
+          this.changes++;
         }
       }
       if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
@@ -1433,6 +1458,11 @@ export class View {
       this.lamp.shadow.camera.far = distance;
       this.lamp.shadow.camera.updateProjectionMatrix();
       this.lampShadowKey = '';
+    }
+    if (!this.editable && world.carriesDecor) {
+      const carried = this.roomLights.carry(world);
+      if (carried !== 'none') this.changes++;
+      if (carried === 'casting') this.pushedShadows.slid();
     }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) {
       this.shadowsDirty = true;
@@ -3100,7 +3130,7 @@ export class View {
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
   private screenOf(world: World, entity: Entity) {
-    return visuals.get('screens').flatScreenView(entity, world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
+    return visuals.get('screens').flatScreenView(this.editable ? entity : world.standing(entity), world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
   }
 
   /** Lot PROJ-1: lit by its command in play; always in the Lab, where its author places the picture. */
