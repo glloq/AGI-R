@@ -154,6 +154,8 @@ const NO_HANDS = {
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
+/** Speed at which R-01 slides out of a block its hull ended up in (m/s): faster than it drives. */
+const PART_SPEED = 1.5;
 
 /**
  * A source of photo projections: the robot projector (no `entity`) or a fixed projector with the
@@ -2414,7 +2416,7 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     // What R-01 drags goes with it (MAINS-5).
-    if (!entity.solid || this.gripper.drag?.entity === entity) return false;
+    if (!entity.solid || this.gripper.drag?.entity === entity || (this.within.size > 0 && this.within.has(entity))) return false;
     // Read at once and never kept: the place of a moving body is written in a scratch array.
     const at = this.where(entity, this.hitScratch);
     const size = entity.size;
@@ -3210,33 +3212,57 @@ export class World {
    * when pushed off its centre. The friction of the floor and the robot's mode set the pace (ADR
    * 0132), the grip of the tracks on the floor what they can push. Returns the speed the robot then
    * drives at. Nothing runs while the robot drives freely: only a move into a block looks further.
+   * Small blocks (PORTER-3) go together, side by side or one behind the other, while their masses
+   * added stay within what the mode pushes; two big ones at once still stop the robot.
    */
   private pushPivot(dx: number, dz: number, speed: number, seconds: number) {
     const x = this.player[0] + dx * speed * seconds;
     const z = this.player[2] + dz * speed * seconds;
     const floor = this.player[1];
     let block: Entity | undefined;
+    let beside: Entity[] | undefined;
     for (const entity of this.pushables) {
       if (!this.hits(entity, x, z, floor)) continue;
-      // Two blocks at once: nothing moves (no push in a chain).
-      if (block) return speed;
-      block = entity;
+      if (!block) block = entity;
+      // Two blocks at once: only small ones go along with the first.
+      else if (this.blocks.small(entity)) (beside ??= []).push(entity);
+      else if (this.blocks.small(block)) { (beside ??= []).push(block); block = entity; }
+      else return speed;
     }
     if (!block) return speed;
+    const front = beside ? [block, ...beside] : [block];
+    const ahead = this.blocks.ahead(front, dx * speed * seconds, dz * speed * seconds, this.locate);
+    const extra = beside || ahead.length ? this.blocks.loadOf(beside ? [...beside, ...ahead] : ahead, this.locate) : 0;
     // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower;
     // on a slippery floor the tracks spin before they push their full load.
     const drive = ROBOT_MODES[this.body.mode].drive;
     const share = this.blocks.dynamicCount
-      ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate)
+      ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate, extra)
       : 1;
     if (share === 0) return 0;
     const pace = Math.min(speed, share === 1 ? PUSH_SPEED : PUSH_SPEED * share);
     this.traction.limit(pace);
+    this.blocks.begin();
+    for (const entity of front) this.pushOne(entity, dx, dz, pace, seconds, ahead.length > 0 || beside !== undefined);
+    this.blocks.end();
+    if (!this.pushedNow) return pace;
+    if (!this.commitOutputs(this.blocks.signals(), true)) {
+      this.blocks.revert();
+      this.pushedNow = undefined;
+      return 0;
+    }
+    this.pushed = true;
+    this.changes++;
+    return pace;
+  }
+
+  /** One block in front of R-01 going at `pace` (`pushPivot`), those in its way first (`chain`); `pushedNow`: the first that moved. */
+  private pushOne(block: Entity, dx: number, dz: number, pace: number, seconds: number, chain: boolean) {
     const touch = this.meet;
     const at = this.position(block);
     // Where the front meets the block once it has moved at that pace.
     if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, this.size.radius, this.size.radius, this.heading,
-      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return pace;
+      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return;
     // Two faces flat together push through the point of their contact nearest the block's centre:
     // through the centre itself when it lies in front of the contact (a steady push, no turn).
     const tx = -touch.nz, tz = touch.nx;
@@ -3248,21 +3274,49 @@ export class World {
     const into = (dx * touch.nx + dz * touch.nz) * pace * seconds;
     const scale = into > 1e-12 ? Math.min(1, (touch.depth + CONTACT_GAP) / into) : 1;
     const vx = twist.vx * scale, vz = twist.vz * scale, w = twist.w * scale;
-    this.blocks.begin();
+    if (chain) this.blocks.shove(block, vx * seconds, vz * seconds, this.locate);
     const movedX = this.blocks.slide(block, 0, vx * seconds, this.locate, true);
     const movedZ = this.blocks.slide(block, 2, vz * seconds, this.locate, true);
     // The turn rate is about the vertical with x towards z; the block's yaw turns x towards −z.
     const turned = this.blocks.turn(block, -w * seconds, this.locate);
-    this.blocks.end();
-    if (movedX === 0 && movedZ === 0 && !turned) return pace;
-    if (!this.commitOutputs(this.blocks.signals(), true)) {
-      this.blocks.revert();
-      return 0;
+    if (movedX !== 0 || movedZ !== 0 || turned) this.pushedNow ??= { block, vx: movedX / seconds, vz: movedZ / seconds };
+  }
+
+  /** Blocks R-01's hull is in and that it is sliding out of: they do not hold it (PORTER-3). */
+  private readonly within = new Set<Entity>();
+
+  /**
+   * R-01's hull may end up in a block: coming down off the edge of a low table, its corners are
+   * still over it; folding, unfolding or a save may leave it there too. Every move was then refused
+   * and it stayed stuck (greg 2026-12-25). It slides out by the nearest side; with no room there the
+   * block goes, and with no room at all R-01 can still drive away.
+   */
+  private partHull(seconds: number) {
+    for (const block of this.pushables) {
+      if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
+      const at = this.position(block);
+      const touch = this.meet;
+      if (!this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading,
+        at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) continue;
+      const out = Math.min(touch.depth + CONTACT_GAP, PART_SPEED * seconds);
+      const { nx, nz } = touch;
+      const free = out > touch.depth;
+      this.within.add(block);
+      const x = this.player[0] - nx * out, z = this.player[2] - nz * out;
+      if (this.canStand(x, z) && this.loadClear(x, z)) {
+        this.player[0] = x;
+        this.player[2] = z;
+        if (free) this.within.delete(block);
+      } else {
+        this.blocks.begin();
+        this.blocks.shove(block, nx * out, nz * out, this.locate);
+        this.blocks.slide(block, 0, nx * out, this.locate, true);
+        this.blocks.slide(block, 2, nz * out, this.locate, true);
+        this.blocks.end();
+        if (!this.commitOutputs(this.blocks.signals(), true)) this.blocks.revert();
+      }
+      this.changes++;
     }
-    this.pushed = true;
-    this.pushedNow = { block, vx: movedX / seconds, vz: movedZ / seconds };
-    this.changes++;
-    return pace;
   }
 
   /** The speed R-01 drives at with a block in tow. */
@@ -3306,6 +3360,7 @@ export class World {
         at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
       const depth = this.meet.depth + CONTACT_GAP;
       this.blocks.begin();
+      this.blocks.shove(block, this.meet.nx * depth, this.meet.nz * depth, this.locate);
       this.blocks.slide(block, 0, this.meet.nx * depth, this.locate);
       this.blocks.slide(block, 2, this.meet.nz * depth, this.locate);
       this.blocks.end();
@@ -4067,7 +4122,11 @@ export class World {
       const after = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
       if (drag ? this.haulSwing(before, after) : this.loadClear(this.player[0], this.player[2], after)) {
         this.heading = after;
-        if (this.pushables.length && !this.turnClear()) this.heading = before;
+        if (this.pushables.length && !this.turnClear()) {
+          this.heading = before;
+          // Kept from turning by another block: the one it drags comes back with it.
+          if (drag) this.haulSwing(after, before);
+        }
       }
     }
     const sign = Math.sign(speed);
@@ -4151,6 +4210,7 @@ export class World {
     this.moving = false;
     this.pushed = false;
     this.pushedNow = undefined;
+    if (this.pushables.length) this.partHull(seconds);
     if (length > 0) {
       const [fromX, , fromZ] = this.player;
       let nextX = this.player[0] + x / length * speed * seconds;
@@ -4206,6 +4266,7 @@ export class World {
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
     } else this.stride = this.lost = this.pressing = 0;
+    this.within.clear();
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     // Let go of a block: it keeps the share of its speed its inertia gives it.
     const ahead = this.pushedNow as World['pushing'];
