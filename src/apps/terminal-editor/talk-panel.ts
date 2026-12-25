@@ -17,6 +17,9 @@ import { omit } from './exchanges';
 /** Her own lines, once the Lab has loaded its systems. */
 export const voiceOf = (who: AiCastId): TalkVoice | undefined => families.loaded(`talk_${who}`)?.talk;
 
+/** The mending of the player's slips, as the game loads it: in a level with a base of conversation. */
+export const mendOf = (keywords: ZiaKeywords | undefined) => keywords?.talk && families.loaded('talk_typos')?.mend;
+
 /** What stays as it was from one drawing to the next. */
 const open = new Set<string>();
 let search = '';

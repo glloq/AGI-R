@@ -2,13 +2,15 @@
 // personnalité ; les mots-clés du niveau passent avant ; le jeu ne charge que les IA du niveau.
 import { describe, expect, it } from 'vitest';
 import { aiCastIds, type AiCastId } from '../src/content/ai-cast';
-import { answerTyped, remember, wordFamilies, type KeywordMemory } from '../src/content/zia-answers';
+import { answerTyped, heardOut, remember, wordFamilies, type KeywordMemory } from '../src/content/zia-answers';
 import { ziaKeywordsSchema, type ZiaKeywords } from '../src/content/zia-keywords';
 import { TALK_RULES, talkThemes, type TalkTone } from '../src/content/talk/base';
 import { TALK_GROUPS } from '../src/content/talk/groups';
 import { ZIA_WORD_FAMILIES } from '../src/content/talk/families';
 import { ZIA_AFFECTION_START, type ZiaMood } from '../src/content/zia';
-import { families } from '../src/runtime/families';
+import { mend } from '../src/content/talk/typos';
+import { talk as zia } from '../src/content/talk/zia';
+import { families, familiesOf } from '../src/runtime/families';
 import { Dialogues, type DialogueHost } from '../src/runtime/dialogues';
 import { Zia } from '../src/runtime/zia';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
@@ -191,12 +193,47 @@ describe('base de discussion : dans le jeu', () => {
     const used = (level: object) => families.usedBy({ ...quiet, ...level }).filter(id => id.startsWith('talk') || id === 'ai');
     expect(used({ reactions: [{ do: [{ do: 'zia', text: 'Bonjour' }] }] })).toEqual(['ai']);
     expect(used({ ziaKeywords: { entries: [] } })).toEqual(['ai', 'talk']);
-    expect(used({ ziaKeywords: { entries: [], talk: { zia: {}, bleu: {} } } })).toEqual(['ai', 'talk', 'talk_zia', 'talk_bleu']);
+    expect(used({ ziaKeywords: { entries: [], talk: { zia: {}, bleu: {} } } })).toEqual(['ai', 'talk', 'talk_typos', 'talk_zia', 'talk_bleu']);
     expect(used({ dialogues: [{ nodes: [{ kind: 'typed' }] }] })).toEqual(['ai', 'talk']);
   });
 
   it('chaque ton annoncé existe chez chaque IA', () => {
     const tones: TalkTone[] = ['warm', 'teasing', 'low', 'close', 'again'];
     for (const who of aiCastIds) for (const tone of tones) expect(Object.values(voice(who).lines).some(lines => lines[tone]), `${who} ${tone}`).toBe(true);
+  });
+});
+
+describe('fautes de frappe du joueur (REPLIQUES-2)', () => {
+  const quiet = { heard: {}, seq: 0 };
+  const base = { entries: [], talk: { zia: {} } } as ZiaKeywords;
+  const ask = (text: string, keywords = base, mending: typeof mend | undefined = mend) => answerTyped(keywords, text, quiet, undefined, 'zia', zia, mending);
+
+  it.each([
+    ['bonojur', 'salut'], ['slt', 'salut'], ['mercii', 'merci'], ['Salut, une balgue ?', 'blague'], ['musiqe', 'musique'],
+    ['je suis tritse', 'tristesse'], ['je mennuie', 'ennui'], ['jmennuie', 'ennui'], ['koi de neuf', 'ca-va'], ['sa va ?', 'ca-va'], ['asenceur', 'machines'], ['c quoi ce truc', 'pourquoi'], ['dsl', 'excuse'],
+  ])('« %s » : elle comprend', (text, theme) => {
+    expect(ask(text).theme).toBe(theme);
+    expect(ask(text).read).toBeDefined();
+  });
+
+  it.each(['ma mère est malade', 'il y a un poste', 'vous connaissez Paul', 'la boule', 'un manteau'])('« %s » : un mot juste reste tel quel', text => {
+    expect(ask(text).read).toBeUndefined();
+  });
+
+  it('sans la réparation, chargée avec une base seulement, les mots restent ceux écrits', () => {
+    expect(answerTyped(base, 'balgue', quiet, undefined, 'zia', zia).theme).toBe('autre');
+    expect(familiesOf({ ziaKeywords: base })).toContain('talk_typos');
+    expect(familiesOf({ ziaKeywords: { entries: [{ id: 'a', words: ['plante'], text: 'Oui.' }] } })).not.toContain('talk_typos');
+  });
+
+  it('un mot-clé du niveau et une réponse attendue supportent une faute, un code jamais', () => {
+    const level = { ...base, entries: [{ id: 'plante', words: ['philodendron'], text: 'Bien vu.' }, { id: 'secret', words: ['sesame'], match: 'code', text: 'Ouvert.' }] } as ZiaKeywords;
+    expect(ask('le philodendorn', level).entry?.id).toBe('plante');
+    expect(ask('sesame', level).entry?.id).toBe('secret');
+    expect(ask('sesmae', level).entry).toBeUndefined();
+    const node = (match?: 'code') => ({ kind: 'typed' as const, id: 'n', outs: [{ label: 'juste', words: ['philodendron'], ...(match ? { match } : {}) }] });
+    expect(heardOut(node(), 'un philodendorn', wordFamilies(base), mend)).toBe(0);
+    expect(heardOut(node(), 'un philodendorn', wordFamilies(base))).toBe(-1);
+    expect(heardOut(node('code'), 'philodendorn', wordFamilies(base), mend)).toBe(-1);
   });
 });

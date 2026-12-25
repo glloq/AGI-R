@@ -135,6 +135,9 @@ test('Quand le joueur écrit (ZA-3, docs/192) : la base en un clic, un sujet ré
   await expect(dock.locator('[data-zia-keyword]')).toHaveCount(0);
   await dock.locator('[data-zia-keyword-try]').fill('Tu aimes la musique ?');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('base, sujet « Musique');
+  // A slip of the player: what she read is told.
+  await dock.locator('[data-zia-keyword-try]').fill('une balgue');
+  await expect(dock.locator('[data-zia-keyword-result]')).toContainText('lu « une blague », base, sujet « Blagues');
   // A subject found by a word, rewritten for this level.
   await dock.locator('[data-zia-talk-search]').fill('musique');
   const music = dock.locator('[data-zia-talk-theme="musique"]');
