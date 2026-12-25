@@ -760,7 +760,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
-    const links = main!.slime ? [] : jumpLinks(top, others, camera, draft!.robotScale);
+    // In Animer the labels would hide the object being posed, and its arrows (docs/190).
+    const links = main!.slime || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
     const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
@@ -2846,6 +2847,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     link: linkSelection,
     unlink: unlinkSelection,
     report(text: string) { message.textContent = text; },
+    /** Animer opened or closed: the jump labels leave the view, or come back. */
+    refreshAids() { if (draft && editing()) showJumps(); },
     /** The same line for what the editor refuses to do, and why (marked over the view). */
     refuse(text: string) { refuse(message, text); },
     /** Shows a room light without recording it (live slider preview). */
