@@ -19,7 +19,8 @@ import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
 import { CLERK_GESTURES } from '../../content/clerk-gestures';
 import { gestureClip } from '../../content/clerk-moments';
-import { kitMotions, modelMotions, type ModelManifest } from '../../content/model-manifest';
+import { entityMotions, gestureKeysFor } from '../../content/clerk-copy';
+import type { ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { mountCameraTool } from './camera-tool';
@@ -377,7 +378,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   /** The joints of an object of the kit: the name of their track, where they are when nothing moves them (lot CLERK-2). */
-  const jointsOf = (entity: string) => { const motions = kitMotions(entityOf(entity)?.model); return motions && new Map(motions.map(motion => [motion.id, { rest: motion.rest ?? 0, title: motion.title ?? motion.id }])); };
+  const manifestOf = (entity: Pick<Entity, 'importedModel'>) => (entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined);
+  const jointsOf = (id: string) => { const entity = entityOf(id), motions = entity && entityMotions(entity, manifestOf(entity)); return motions && new Map(motions.map(motion => [motion.id, { rest: motion.rest ?? 0, title: motion.title ?? motion.id }])); };
 
   // ---- Preview ----------------------------------------------------------------------------------
   /** The clip with the waiting place of its camera written at `t`. */
@@ -1186,8 +1188,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     entity: entityOf,
     entityLabel: id => entityOf(id)?.label ?? id,
     modelMotions: entity => {
-      const manifest = entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined;
-      return manifest ? modelMotions(manifest) : kitMotions(entity.model);
+      return entityMotions(entity, manifestOf(entity));
     },
     selected,
     valueOf,
@@ -1232,7 +1233,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
       const current = clip(), { label, seconds } = CLERK_GESTURES[gesture];
       if (current) {
-        const laid = layParts(current, entity.id, clerkGestureKeys(gesture), seconds, time, entity.label);
+        const laid = layParts(current, entity.id, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)), seconds, time, entity.label);
         if (!laid) return report('Ce geste n’a plus de place dans l’animation : ouvrez-en une autre.');
         pendingParts.delete(entity.id);
         if (changeClip(() => laid, `« ${label} » posé à ${tidy(time)} s : chaque clé se déplace et se change.`)) seek(Math.min(laid.duration, time + seconds));
@@ -1241,7 +1242,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const base = room();
       if (!base) return;
       if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
-      const made = gestureClip(base, entity, gesture, clerkGestureKeys(gesture));
+      const made = gestureClip(base, entity, gesture, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)));
       if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de CLERK, « Gestes ».`)) {
         const text = message.textContent ?? '';
         openClip(made.clip);

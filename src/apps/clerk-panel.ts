@@ -1,6 +1,8 @@
 import { CLERK_EXITS, clerkEventWords, clerkExits, exitCondition, exitLetter, isClerk } from '../content/clerk';
 import { addExit, exitConditions, freeExits, removeExit, setExitCondition } from '../content/clerk-exits';
 import { CLERK_GESTURES, clerkGestures } from '../content/clerk-gestures';
+import { gestureKeysFor } from '../content/clerk-copy';
+import { knownModel } from '../content/model-pieces';
 import { clerkClips, clerkMoments, gestureClip, momentChoice, momentGesture, setMoment, type MomentChoice } from '../content/clerk-moments';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -74,7 +76,7 @@ export function clerkGesturesSection(entity: Entity, room: Room, edit: (change: 
         const { clerkGestureKeys } = await import('../rendering/kit/assets-decor-40');
         let clip: string | undefined;
         edit(current => {
-          const made = gestureClip(current, entity, gesture, clerkGestureKeys(gesture));
+          const made = gestureClip(current, entity, gesture, gestureKeysFor(clerkGestureKeys(gesture), entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined));
           clip = made?.clip;
           return made ? setMoment(made.room, id, event, `c:${made.clip}`) : current;
         });

@@ -27,3 +27,9 @@ Date : 2026-12-26. Lot CLERK-1 (docs/197).
 - Ses articulations passent par la piste `model.part` déjà là, ouverte aux objets du kit qui en déclarent (`content/kit-joints.ts`). Pas de second système d'animation, pas de montée de schéma.
 - Chaque articulation animée remplace celle du geste en cours, les autres continuent. La cinématique inverse ne sert qu'aux gestes tout faits, convertis en clés à la pose dans Animer.
 - Les gestes choisis dans sa fiche sont des réactions du niveau, pas des champs du mécanisme : aucune logique cachée.
+
+## Complément CLERK-3 (2026-12-26)
+
+- Une copie faite dans Meshs est reconnue par les noms de ses pièces (`content/clerk-parts.ts`), pas par un type à part : la publication reste celle de tout asset.
+- Le jeu garde un seul animateur (`ClerkRig`). Avec une copie, il pose les pièces du modèle publié au lieu de sommets.
+- Limite des pièces mobiles : 24 au lieu de 8, pour tous les assets. Champ facultatif `rest` d'une pièce, sans montée de schéma.
