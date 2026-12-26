@@ -753,7 +753,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /**
    * Aide au saut (lot P-1, docs/73) : une plateforme choisie (seule) montre, par des traits
    * colorés et des cotes, si R-01 l'atteint depuis le sol et depuis les surfaces voisines : vert à
-   * pied ou d'un petit saut, orange en saut chargé, rouge impossible. `moved`: the selection
+   * pied ou d'un saut simple, orange en saut chargé, rouge impossible. `moved`: the selection
    * where a drag puts it now. Nothing in play: the edit view only.
    */
   function showJumps(moved?: readonly Entity[]) {

@@ -59,14 +59,14 @@ const HUMAN_HEIGHTS = [
 ];
 
 /**
- * Heights that say what R-01 can do (terrain.ts): over a step, a small hop, a charged jump, or
+ * Heights that say what R-01 can do (terrain.ts): over a step, a plain jump, a charged jump, or
  * beyond its reach. One click sets the deck there.
  */
 const HEIGHTS = [
   { value: 0.07, label: '7 cm', title: 'À pied : R-01 la franchit sans sauter' },
-  { value: 0.12, label: '12 cm', title: 'Petit saut (Espace)' },
-  { value: 0.3, label: '30 cm', title: 'Saut chargé (Espace tenu)' },
-  { value: 0.48, label: '48 cm', title: 'Saut chargé, à la limite' },
+  { value: 0.12, label: '12 cm', title: 'Saut simple (un appui sur Espace)' },
+  { value: 0.3, label: '30 cm', title: 'Saut simple (un appui sur Espace)' },
+  { value: 0.48, label: '48 cm', title: 'Saut chargé (Espace tenu), à la limite' },
   { value: 0.8, label: '80 cm', title: 'Hors de portée d’un saut : seulement par une rampe, des marches ou un ascenseur' },
 ];
 

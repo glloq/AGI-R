@@ -1,6 +1,6 @@
 /**
  * Aide au saut de l'éditeur (lot P-1, docs/73) : ce que R-01 peut atteindre depuis une surface,
- * à pied, d'un petit saut ou d'un saut chargé, d'après les constantes du moteur (terrain.ts,
+ * à pied, d'un saut simple (un appui) ou d'un saut chargé, d'après les constantes du moteur (terrain.ts,
  * robot.ts). Calcul pur, sans rendu : l'éditeur en tire des traits colorés et des cotes.
  *
  * Prudent : un trajet marqué possible l'est au jeu (le robot part du bord, sans élan de travers).
@@ -173,7 +173,7 @@ const cm = (metres: number) => `${Math.round(Math.abs(metres) * 100)} cm`;
 
 /** Short label of a link: height and gap seen from the selection, and how the robot climbs from the lower surface. */
 export function linkLabel(link: JumpLink) {
-  const how = link.up === 'walk' ? 'à pied' : link.up === 'hop' ? 'montée : petit saut' : link.up === 'charged' ? 'montée : saut chargé' : link.down ? 'descente seule' : 'trop loin';
+  const how = link.up === 'walk' ? 'à pied' : link.up === 'hop' ? 'montée : saut simple' : link.up === 'charged' ? 'montée : saut chargé' : link.down ? 'descente seule' : 'trop loin';
   const height = Math.abs(link.rise) < 0.01 ? 'même hauteur' : `${link.rise > 0 ? '↑' : '↓'} ${cm(link.rise)}`;
   return link.gap < 0.01 ? `${height} · ${how}` : `${height} · ↔ ${cm(link.gap)} · ${how}`;
 }

@@ -4,7 +4,7 @@ import { profileRecord, storedProfile, type StoredProfile } from '../core/profil
 /** The game controls, shown in the « Aide » window of every page. */
 export const controlsHelp = `
   <h3>Conduire et regarder</h3>
-  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · <kbd>A</kbd> : vue du robot · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd>, molette ou curseur en vue du robot : zoom · <kbd>Espace</kbd> : petit saut (8 cm, avec la marche : un rebord de 15 cm).</p>
+  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · <kbd>A</kbd> : vue du robot · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd>, molette ou curseur en vue du robot : zoom · <kbd>Espace</kbd> : sauter (un rebord de 40 cm) ; maintenu jusqu’à 2 s, un peu plus haut (50 cm).</p>
   <h3>Forme et tête</h3>
   <p><kbd>1</kbd> compact, <kbd>2</kbd> tank, <kbd>3</kbd> humanoïde (au-dessus des touches de conduite ; clic molette : compact, puis mode d’avant) · <kbd>H</kbd>/<kbd>B</kbd> : monter, baisser la tête · <kbd>V</kbd>/<kbd>N</kbd> (de chaque côté de <kbd>B</kbd>) : tourner la tête de 5° à gauche, à droite ; elle revient droite seule après 45 s sans rien toucher · pencher la tête : boutons sous le cadran de la vue du robot.</p>
   <h3>Agir</h3>
