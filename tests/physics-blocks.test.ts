@@ -41,6 +41,26 @@ describe('blocs : sans « physics », rien ne change (ADR 0132)', () => {
   });
 });
 
+describe('blocs : retenus par R-01', () => {
+  it('un bloc qui tombe sur R-01 attend, éveillé, et finit sa chute quand R-01 est parti ; une sauvegarde n’y change rien', () => {
+    const world = new World(room([crate('caisse', [0, 2.2, 0], { gravity: true })]));
+    drive(world, 2, 0);
+    const held = at(world, 'caisse')[1];
+    expect(held).toBeGreaterThan(0.4);
+    expect(world.blockStats.awake).toBe(1);
+    const saved = world.snapshot();
+    world.player[0] = 3;
+    drive(world, 2, 0);
+    expect(at(world, 'caisse')[1]).toBeCloseTo(0.2, 3);
+    expect(world.blockStats.awake).toBe(0);
+    const again = World.restore(world.room, saved)!;
+    expect(at(again, 'caisse')[1]).toBeCloseTo(held, 6);
+    again.player[0] = 3;
+    drive(again, 2, 0);
+    expect(at(again, 'caisse')[1]).toBeCloseTo(0.2, 3);
+  });
+});
+
 describe('blocs : masse, résistance et seuil', () => {
   it('une caisse légère suit à pleine vitesse, une armoire lourde avance lentement, une trop lourde ne bouge pas', () => {
     const travel = (mass: number) => {
