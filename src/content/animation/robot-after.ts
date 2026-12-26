@@ -22,3 +22,9 @@ export function timeAfter(track: Extract<AnimationTrack, { type: 'robot' }>, t: 
   for (let index = itemAt(track, at); index >= 0; index = itemAt(track, at)) at = Math.round((at + actionSeconds(track.actions[index]!, gestures)) * 100) / 100;
   return at;
 }
+
+/** The reaction a new animation of R-01 starts with (`usage.ts`), still alone and as made: the first action chosen takes its place. */
+export function onlyStarter(track: Extract<AnimationTrack, { type: 'robot' }>): boolean {
+  const [first] = track.actions;
+  return track.actions.length === 1 && first!.t === 0 && first!.do === 'react' && first!.mood === 'yes';
+}

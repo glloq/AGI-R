@@ -1,7 +1,7 @@
 /** FINITION-7 (docs/190): names without ids, actions of R-01 one after the other, words for the numbers. */
 import { expect, test } from 'vitest';
 import { nodeTitle } from '../src/apps/terminal-editor/dialogue-shapes';
-import { actionSeconds, timeAfter } from '../src/content/animation/robot-after';
+import { actionSeconds, onlyStarter, timeAfter } from '../src/content/animation/robot-after';
 import { doorRooms } from '../src/content/floor-plan';
 import { paramChoices } from '../src/content/forms';
 import { numberedName } from '../src/content/numbered-name';
@@ -33,6 +33,8 @@ test('une action de R-01 ajoutée au même instant va après les autres, sans en
   expect(timeAfter(track, 0.5, gestures)).toBe(0.5);
   expect(timeAfter(track, 1, gestures)).toBe(3.5);
   expect(timeAfter(track, 6, gestures)).toBe(6.5);
+  expect(onlyStarter(track)).toBe(false);
+  expect(onlyStarter({ ...track, actions: [{ t: 0, do: 'react', mood: 'yes' }] })).toBe(true);
   expect(actionSeconds({ t: 0, do: 'carried', heading: 180, seconds: 2, ease: 'linear', about: [0, 0] })).toBe(2);
 });
 
