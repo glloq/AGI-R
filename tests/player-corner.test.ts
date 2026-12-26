@@ -9,7 +9,7 @@ test('aide du robot (HJ-2, HJ-3) : trois colonnes, seulement ce que le niveau do
   const columns = commandColumns({ presence: id => states[id] ?? 'hidden', modes: ['tall'], neck: true, turn: true, lean: false });
   expect(columns.map(column => column.title)).toEqual(['Se déplacer', 'Agir', 'Tête et vue']);
   expect(labels(columns)).toEqual([
-    ['Avancer, pivoter ZQSD', 'Petit saut Espace', 'Regarder autour', 'Distance de la vue'],
+    ['Avancer, pivoter ZQSD', 'Sauter Espace', 'Regarder autour', 'Distance de la vue'],
     ['Interagir, ouvrir E', 'Cible suivante Tab', 'Lampe F', 'Boost 8 m (10 s) F'],
     ['Vue du robot A', 'Monter, baisser la tête HB', 'Tourner la tête (5° par appui) VN'],
   ]);

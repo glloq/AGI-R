@@ -6,9 +6,9 @@ Conception et état du 2026-12-01. Décision structurante : [ADR 0025](adr/0025-
 
 | Geste | Effet |
 |---|---|
-| Appui court sur Espace (moins d’un quart de seconde) | Le petit saut d’avant : environ 8 cm |
-| Espace maintenu | La charge monte de 0 à 1 en 2 s ; une jauge s’affiche au-dessus du bas de la vue |
-| Espace relâché | Le saut, de 8 cm (charge 0) à 45 cm (charge 1) : R‑01 (38 cm) monte sur une caisse de 40 cm |
+| Appui court sur Espace (moins d’un quart de seconde) | Le saut simple : environ 35 cm, R‑01 monte sur une plateforme de 40 cm |
+| Espace maintenu | La charge monte de 0 à 1 en 2 s, sans rien afficher (greg, 2026-12-26) : seule la coque se baisse |
+| Espace relâché | Le saut, de 35 cm (charge 0) à 45 cm (charge 1) : R‑01 (38 cm) monte alors sur 50 cm. La charge monte vite au début (la moitié en moins d’une seconde) et finit en 2 s |
 
 - **Animation** : pendant la charge, la coque descend contre les chenilles en un tiers de seconde (3,5 cm), puis se balance de gauche à droite, de plus en plus fort.
 - **Règles** : on ne saute que depuis le sol. La hauteur s’arrête sous ce qui est au-dessus de la tête, testée tous les 4 cm. En montant, un plafond arrête le saut et le robot retombe.
