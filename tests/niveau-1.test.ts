@@ -194,6 +194,42 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(world.active(HATCH)).toBe(false);
   });
 
+  it('l’arrêt d’urgence du test 1 ne s’atteint qu’en sautant ; ZIA le commente trois fois et rien ne se bloque', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    /** A full leap under the button; E as soon as it can be reached. */
+    const hit = () => {
+      goes(world, [22.35, 2.4]);
+      expect(world.interactables().map(entity => entity.id)).not.toContain('arret-tri');
+      if (!world.apply({ type: 'jump', power: 1 })) return false;
+      for (let i = 0; i < 30; i++) {
+        world.step(0, 0, 1 / 30);
+        if (world.interactables()[0]?.id === 'arret-tri') return world.apply({ type: 'interact', entity: 'arret-tri' });
+      }
+      return false;
+    };
+    expect(goes(world, [22.35, 4.6], [22.35, 2.4])).toBe(true);
+    expect(hit()).toBe(false);
+    expect(goes(world, [21.1, 4.6], [21.1, 6], [25.2, 6], [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+    takeJump(world);
+    expect(goes(world, [25.2, 9.6], [23.8, 9.3], [23.8, 7.4], [21, 7.4], [21, 5], [22.35, 4.4], [22.35, 2.4])).toBe(true);
+    for (const words of ['Vous êtes le premier à le vérifier', 'Toujours décoratif', 'plus ce bouton']) {
+      expect(hit()).toBe(true);
+      talk(world, 2);
+      expect(world.active('sirene-tri')).toBe(true);
+      talk(world, 8);
+      expect(said(world)).toContain(words);
+      expect(world.active('arret-tri') || world.active('sirene-tri')).toBe(false);
+    }
+    const posts = said(world);
+    expect(hit()).toBe(true);
+    talk(world, 10);
+    expect(said(world)).toBe(posts);
+    // The level goes on as before.
+    expect(world.active('plan-door-porte-mobilite')).toBe(true);
+    expect(goes(world, [22, 4.4], [21, 5], [21, 7.4], [23.8, 7.4], [23.8, 9.3], [25.2, 9.6], [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
+  });
+
   it('Rouge critique chaque mauvaise réponse, puis ZIA rend la salle des sauts, pas l’accueil', () => {
     const world = start();
     interview(world); talk(world, 45); standUp(world); sort(world);
