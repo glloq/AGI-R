@@ -52,7 +52,7 @@ const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
-import { kitRigs, type KitRig, type RigWork } from './kit/rigs';
+import { kitRigs, type KitModel, type KitRig, type RigWork } from './kit/rigs';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/facing';
 import { animatedEntities } from '../content/animation/validate';
@@ -247,7 +247,7 @@ export class View {
     /** Lot CM-1: the plate and arm under a camera head, still while the head turns. */
     mount?: CameraMount;
     /** Wheels, legs or propellers of a mobile robot that travels (lot ROBOTS-1). */
-    walker?: KitRig;
+    walker?: KitRig | undefined;
     /** A slime (docs/147): drawn by the room's lot, not by its object. */
     slime?: true;
     /** Share of its particles an animation lets out (docs/175). */
@@ -1375,7 +1375,7 @@ export class View {
         // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
         this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
       }
-      if (item.rig && !item.posed) {
+      if (item.rig && !item.posed && !(clerk && item.walker)) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
         const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds, workOf(entity, world));
@@ -1962,7 +1962,18 @@ export class View {
     this.changes++;
   }
 
-  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig } | undefined, own: boolean) {
+  /** Lot CLERK-3: a counter drawn by a copy of CLERK made in Meshs. The game's CLERK moves its parts, and adds what it holds and its display. */
+  private clerkCopy(entity: Entity, object: T.Object3D, model: KitModel | undefined): KitRig | undefined {
+    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : undefined;
+    if (!make) return undefined;
+    const walker = make({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: false, model });
+    const added = this.kit.instantiate(entity).object.children[0] as T.Mesh;
+    added.geometry = walker.geometry;
+    object.add(added);
+    return walker;
+  }
+
+  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig; model?: KitModel } | undefined, own: boolean) {
     let count = 0;
     const prepare = (entity: Entity, object: T.Object3D) => {
       const replacement = this.lease.adopt(object);
@@ -1984,6 +1995,8 @@ export class View {
       this.outlines.forget(item.object);
       item.object.removeFromParent();
       item.rig?.dispose();
+      item.walker?.dispose();
+      item.walker = this.clerkCopy(item.entity, replacement, made.model);
       const screen = this.screens.get(item.entity.id)?.screen ?? this.ziaScreens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
       item.object = replacement;
@@ -2513,7 +2526,8 @@ export class View {
     const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || entity.mechanism?.type === 'clerk') ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
+    const mover = walker ?? this.clerkCopy(entity, object, own?.model);
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(mover ? { walker: mover } : {}) });
     this.scene.add(object);
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;

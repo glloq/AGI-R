@@ -1,4 +1,4 @@
-import type { BufferGeometry, Object3D } from 'three';
+import type { BufferGeometry, Matrix4, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
 import type { ClerkPhase } from '../../content/clerk';
 import type { ClerkGesture } from '../../content/clerk-gestures';
@@ -43,6 +43,13 @@ export interface RigWork {
   readonly value?: number;
 }
 
+/** A model made in Meshs drawn in place of the kit's (lot CLERK-3): where it stands in its object, its parts. */
+export interface KitModel {
+  readonly matrix: Matrix4;
+  readonly parts: readonly { readonly id: string; readonly travel: number; readonly min?: number | undefined; readonly rest?: number | undefined }[];
+  pose(id: string, share: number): void;
+}
+
 export interface KitRigSpec {
   readonly size: Vec3;
   readonly color: string;
@@ -53,6 +60,8 @@ export interface KitRigSpec {
   readonly shape?: PartShape;
   /** Its cabinet and its points to plug cables and pipes in (docs/172). */
   readonly fittings?: readonly Fitting[] | undefined;
+  /** What it moves instead of drawing its own body; its geometry is then what the game adds to it. */
+  readonly model?: KitModel | undefined;
 }
 
 export const kitRigs: Partial<Record<string, (spec: KitRigSpec) => KitRig>> = {};

@@ -9,6 +9,9 @@ import { positionAt, positionsText, readNotches, type Positions } from '../../co
 import type { Vec3 } from '../../geometry/mesh';
 import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
+import { clerkPartsOf, partShareOf } from '../../content/clerk-parts';
+import { CLERK_GESTURES, clerkGestures, type ClerkGesture } from '../../content/clerk-gestures';
+import { CLERK_JOINTS, jointValue } from '../../content/kit-joints';
 import type { MeshEditorModel } from './model';
 import { assetCost } from './cost';
 import { DEFAULT_DENSITY, pictureBytes, pictureDensities, pictureExtents, pictureSize, type PictureDensity } from '../../content/mesh-asset-pictures';
@@ -116,6 +119,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     motion = undefined;
     delete element.dataset.meshPartMoving;
     delete element.dataset.meshClipPlaying;
+    delete element.dataset.meshGesturePlaying;
   }
   /** Time shown of each clip (its « Essayer » slider), in seconds. */
   const clipTimes = new Map<string, number>();
@@ -372,6 +376,51 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     step();
     if (element.dataset.meshClipPlaying === id) motion = setInterval(step, 50);
   }
+  /** The gesture of CLERK last chosen in « Gestes » (lot CLERK-3). */
+  let gesture: ClerkGesture = 'type';
+  /** Plays a gesture of the game on a copy of CLERK, round and round, each part kept within its limits (view only). */
+  async function playGesture(id: ClerkGesture) {
+    stopMotion();
+    gesture = id;
+    const { id: played } = model.asset;
+    const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
+    const tracks = new Map(clerkGestureKeys(id).map(track => [track.part, track.keys]));
+    const joints = new Map(CLERK_JOINTS.map(joint => [joint.id, joint]));
+    const { seconds } = CLERK_GESTURES[id];
+    stopMotion();
+    const since = performance.now() / 1000;
+    element.dataset.meshGesturePlaying = id;
+    const step = () => {
+      const parts = clerkPartsOf(model.asset.config.parts);
+      if (model.mode !== 'configure' || model.asset.id !== played || !parts || element.closest('[hidden]')) { stopMotion(); return; }
+      const time = (performance.now() / 1000 - since) % seconds;
+      model.previewPose(new Map(parts.map(({ part, kit }) => {
+        const keys = tracks.get(kit.joint.id)!, next = keys.findIndex(key => key[0] > time);
+        const b = keys[next < 0 ? keys.length - 1 : next]!, a = next > 0 ? keys[next - 1]! : b;
+        const share = b[0] > a[0] ? a[1] + (b[1] - a[1]) * (time - a[0]) / (b[0] - a[0]) : b[1];
+        return [part.id, partShareOf(kit, part, jointValue(joints.get(kit.joint.id)!, share))];
+      })));
+    };
+    step();
+    if (element.dataset.meshGesturePlaying === id) motion = setInterval(step, 50);
+    draw();
+  }
+
+  /** « Gestes de CLERK » (lot CLERK-3): what the game will ask of its joints, tried within the limits set here. */
+  function gesturesBox() {
+    if (!clerkPartsOf(model.asset.config.parts)) return undefined;
+    const playing = element.dataset.meshGesturePlaying !== undefined;
+    const pick = choice(clerkGestures.map(id => [id, `${CLERK_GESTURES[id].label} (${String(CLERK_GESTURES[id].seconds).replace('.', ',')} s)`] as Pair), gesture, value => void playGesture(value as ClerkGesture), 'Geste à essayer');
+    pick.dataset.meshGesture = '';
+    const made = box('Gestes de CLERK', h('div', { className: 'mesh-row' }, pick,
+      button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) { stopMotion(); model.restAll(); draw(); } else void playGesture(gesture); }, playing ? 'Arrête le geste et revient à la pose modelée' : 'Joue le geste en boucle dans la vue', { meshGesturePlay: '' })),
+      h('p', { className: 'mesh-note', textContent: 'Chaque pièce s’arrête à son min et à son max, comme en jeu. Les gestes se choisissent dans la fiche de CLERK et se modifient dans Animer.' }));
+    if (model.asset.config.clips.some(clip => clerkPartsOf(model.asset.config.parts)!.some(({ part }) => clip.parts.includes(part.id)))) {
+      made.append(h('p', { className: 'mesh-warning', textContent: 'Une pièce prise dans un clip ne suit plus les gestes de CLERK en jeu.' }));
+    }
+    return made;
+  }
+
   function movePart(part: AssetPart, open: boolean) {
     stopMotion();
     const from = model.preview.get(part.id) ?? 0;
@@ -694,6 +743,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return box(`Collisions (${nodes.length}/${MODEL_LIMITS.colliders})`, ...facts, h('div', { className: 'mesh-row' }, add), ...(list.length ? [h('div', { className: 'mesh-row' }, ...list)] : []));
   }
 
+  /** Parts unfolded by hand in a long list. */
+  const unfolded = new Set<string>();
+
   /** Moving parts (lot M10, docs/53 § 7.6): which node moves, how, about which pivot; « Essayer ». */
   function partsBox() {
     const { asset } = model;
@@ -721,7 +773,16 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       if (at) head.push(row('Pivot (m)', at.map(value => value.toFixed(3)).join(' · '), 'pivot-at'),
         h('p', { className: 'mesh-note', textContent: 'Ailleurs : outil « Pivot » de la vue (G), glisser ses flèches — l’élément ne bouge pas.' }));
     }
-    const list = asset.config.parts.map(part => partEditor(part));
+    // Many parts: only the chosen one is unfolded, first in the list.
+    const many = asset.config.parts.length > 8;
+    const list = (many && own ? [own, ...asset.config.parts.filter(part => part !== own)] : asset.config.parts).map(part => {
+      const editor = partEditor(part);
+      if (!many || part === own) return editor;
+      const folded = h('details', { className: 'mesh-part-folded' }, h('summary', { textContent: `${part.id} · ${asset.nodes.find(item => item.id === part.node)?.label.replace('Liaison · ', '') ?? '?'}` }), editor);
+      folded.open = unfolded.has(part.id);
+      folded.ontoggle = () => { if (folded.open) unfolded.add(part.id); else unfolded.delete(part.id); };
+      return folded;
+    });
     return box(`Pièces mobiles (${asset.config.parts.length}/${ASSET_PART_LIMIT})`, ...head, ...list,
       ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: 'Aucune : l’asset est d’un seul bloc. Choisissez un élément, puis faites-en une pièce qui tourne ou qui glisse.' })]));
   }
@@ -781,6 +842,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     }, 'Accrochée à : la pièce qui la porte, elle suit ses mouvements (un avant-bras suit le bras)');
     hung.dataset.meshField = field('carrier');
     const limits = part.kind === 'turn' ? { step: 5, min: -3600, max: 3600 } : { step: 0.05, min: -10, max: 10 };
+    // Moved by a number (lot CLERK-3): where it waits while none comes.
+    const rest = part.input === 'value' ? choice([['min', 'À son min'], ['model', 'À la pose modelée']], part.rest ?? 'min', value => model.updatePart(part.id, { rest: value === 'model' ? 'model' : undefined }), 'Où elle est quand rien ne la commande') : undefined;
+    if (rest) rest.dataset.meshField = field('rest');
     const section = h('div', { className: 'mesh-part' },
       h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Accrochée à' }), hung),
@@ -788,7 +852,8 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('div', { className: 'mesh-row' },
         numberField(`Min (${unit})`, part.min ?? 0, value => model.updatePart(part.id, { min: value || undefined }), { ...limits, data: field('min') }),
         numberField(`Max (${unit})`, part.travel, value => model.updatePart(part.id, { travel: value }), { ...limits, data: field('travel') })),
-      h('p', { className: 'mesh-note', textContent: `Au repos (curseur à 0) : ${amountText(0)} ; à fond : ${amountText(1)}. 0 ${unit} = la pose modelée.` }),
+      h('p', { className: 'mesh-note', textContent: `Curseur à 0 : ${amountText(0)} ; à fond : ${amountText(1)}. 0 ${unit} = la pose modelée.` }),
+      ...(rest ? [h('label', { className: 'mesh-field' }, h('span', { textContent: 'Au repos' }), rest)] : []),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
       numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
       ...notchRows,
@@ -899,13 +964,18 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function jointsBox() {
     const { parts } = model.asset.config;
-    const rows = parts.map(part => {
+    const kits = new Map(clerkPartsOf(parts)?.map(({ part, kit }) => [part.id, kit]));
+    let group: string | undefined;
+    const rows = parts.flatMap(part => {
+      const kit = kits.get(part.id);
       const unit = part.kind === 'turn' ? '°' : 'm';
       const read = (share: number) => `${String(Math.round(partAmount(part, share) * (unit === 'm' ? 1000 : 1)) / (unit === 'm' ? 1000 : 1)).replace('.', ',')} ${unit}`;
-      const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? modelledShare(part)) });
+      const share = model.preview.get(part.id) ?? modelledShare(part);
+      // A thousandth: a hundredth of a whole turn is 3.6°, and the modelled pose would not read 0.
+      const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.001', value: String(share) });
       slider.setAttribute('aria-label', `${part.id} : de ${part.min ?? 0} à ${part.travel} ${unit}`);
       slider.dataset.meshJointTry = part.id;
-      const value = h('output', { className: 'mesh-part-value', textContent: read(Number(slider.value)) });
+      const value = h('output', { className: 'mesh-part-value', textContent: read(share) });
       value.dataset.meshJointValue = part.id;
       slider.oninput = () => {
         stopMotion();
@@ -913,12 +983,24 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         model.posePart(part.id, Number(slider.value));
         value.textContent = read(Number(slider.value));
       };
-      const name = button(`${part.id}`, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
+      const name = button(kit?.label ?? part.id, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
       name.className = 'mesh-joint-name';
-      return h('div', { className: 'mesh-joint' }, name, slider, value);
+      // Its two ends, on each side of its slider: set here, or one by one in the part's own settings.
+      const limits = unit === '°' ? { step: 5, min: -3600, max: 3600 } : { step: 0.01, min: -10, max: 10 };
+      const end = (label: string, at: number, data: string, change: (value: number) => void) => {
+        const control = numberField(`${label} (${unit})`, at, change, { ...limits, data: `joint-${part.id}-${data}` }).querySelector('input')!;
+        control.title = `${label} de « ${kit?.label ?? part.id} », en ${unit}`;
+        return control;
+      };
+      const line = h('div', { className: 'mesh-joint' }, name, value,
+        end('Min', part.min ?? 0, 'min', low => model.updatePart(part.id, { min: low || undefined })), slider, end('Max', part.travel, 'travel', high => model.updatePart(part.id, { travel: high })));
+      line.dataset.meshJoint = part.id;
+      if (!kit || kit.joint.group === group) return [line];
+      group = kit.joint.group;
+      return [h('h5', { className: 'mesh-joint-group', textContent: group }), line];
     });
     return box(`Articulations (${parts.length})`, ...rows,
-      h('p', { className: 'mesh-note', textContent: 'Dans la vue : glissez un cercle (rotation) ou un trait (translation) pour bouger la pièce.' }));
+      h('p', { className: 'mesh-note', textContent: 'De chaque côté du curseur : le min et le max de la pièce (0 : la pose modelée). Dans la vue : glissez un cercle (rotation) ou un trait (translation) pour bouger la pièce.' }));
   }
 
   /** « Particules » (docs/175): what comes out of the asset; each object placed from it starts with them. */
@@ -965,7 +1047,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;
       case 'configure':
-        parts.push(partsBox(), clipsBox(), particlesBox());
+        parts.push(...[gesturesBox() ?? []].flat(), partsBox(), clipsBox(), particlesBox());
         break;
       case 'game':
         parts.push(collidersBox(), configureBox());
@@ -1005,5 +1087,5 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     draw();
   }
 
-  return { element, draw, syncPreview, play };
+  return { element, draw, syncPreview, play, playGesture };
 }

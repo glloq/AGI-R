@@ -63,3 +63,16 @@ Demande de greg (2026-12-26) : CLERK doit pouvoir être animé de n'importe quel
 - **Fiche, « Gestes »** : un geste ou une animation par moment (arrivée, contrôle, tampon, refus, dérangé, départ, sortie franchie). Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer.
 - **Orchestrer** : sept moments à écouter, et l'action « Geste : … » ou « Écrire sur l'afficheur ».
 - Il jette un œil à R-01 qui passe pendant qu'il tape, et tend le bras vers la sortie ouverte.
+
+## 8. Dans Meshs (CLERK-3)
+
+Demande de greg (2026-12-26) : aucun contrôle de mouvement dans Meshs. CLERK s'y ouvrait d'un seul bloc.
+
+- **Ouvrir** : « Ouvrir dans Meshs » depuis sa fiche, ou la Bibliothèque (« CLERK »). Il arrive dans le travail « Mouvement » avec 21 pièces mobiles, rangées en buste et tête, bras droit, bras gauche, bureau. Ce sont les articulations d'Animer ; chaque pince a deux doigts.
+- **Articulations** : un curseur par pièce, son min à gauche et son max à droite. 0 est la pose de travail. Les cercles et les traits de la vue bougent les mêmes pièces. Ces champs servent aussi au bras robotisé et à tout asset articulé.
+- **« Au repos »** (réglage d'une pièce commandée par une valeur) : à son min, comme avant, ou à la pose modelée. CLERK prend la seconde.
+- **« Gestes de CLERK »** : les 17 gestes joués sur la copie, arrêtés par ses limites.
+- **Publier** : la copie remplace le modèle de l'objet, qui reste un guichet. Le jeu la bouge (`Copy`, `assets-decor-40.ts`), ajoute l'afficheur, la feuille et le classeur, et respecte les limites. Sorties, code, réactions et animations ne changent pas ; une animation déjà faite garde ses angles, arrêtés aux nouvelles limites.
+- **Animer** : mêmes noms, mêmes groupes et mêmes gestes sur la copie. Une pièce que l'auteur a ajoutée s'anime aussi.
+
+Limites : l'afficheur, la feuille et le classeur ne se modèlent pas dans Meshs. Une pièce renommée n'est plus reconnue par le jeu et reste au repos. Une copie de CLERK coûte plus d'appels de dessin (17 dans l'atelier) que le modèle du kit (1).

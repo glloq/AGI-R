@@ -22,7 +22,8 @@ export const MODEL_LIMITS = {
   meshes: 24,
   texture: 2048,
   bones: 64,
-  parts: 8,
+  /** Every joint of CLERK, the most jointed object of the kit (21), and a few more. */
+  parts: 24,
   clips: 8,
   /** Longest clip, in seconds. */
   clipSeconds: 30,
@@ -75,6 +76,8 @@ export const modelPartSchema = z.strictObject({
    * reads it (Animer shows `min` to `min + travel`). Display only: the node's rest already holds it.
    */
   min: z.optional(num(-3600, 3600)),
+  /** The share of its travel it stands at when no number moves it, and the pose the file holds (lot CLERK-3). Absent: 0. */
+  rest: z.optional(num(0, 1)),
   input: z.enum(['in', 'value']),
   seconds: z._default(num(0, 10), 0.4),
   positions: z.optional(positionsSchema),
@@ -165,9 +168,9 @@ const DEFAULT_SHARE: Positions = { start: 0, step: 100 };
  * Share of the travel a part is asked to reach (0 at rest, 1 at full travel) for the values on
  * its inputs. Slides stay between their two ends; turns may go round (a needle, a wheel).
  */
-export function partTarget(part: Pick<ModelPart, 'kind' | 'input' | 'positions'>, input: Signal, value: Signal) {
+export function partTarget(part: Pick<ModelPart, 'kind' | 'input' | 'positions' | 'rest'>, input: Signal, value: Signal) {
   if (part.input === 'in') return input === true ? 1 : 0;
-  if (typeof value !== 'number') return 0;
+  if (typeof value !== 'number') return part.rest ?? 0;
   const share = positionAt(part.positions ?? DEFAULT_SHARE, value) / 100;
   return part.kind === 'slide' ? Math.min(1, Math.max(0, share)) : share;
 }
@@ -225,7 +228,7 @@ export function modelMotions(manifest: Pick<ModelManifest, 'parts' | 'clips'>): 
       const label = part.min === undefined
         ? `${part.id} — pièce, ${part.kind === 'turn' ? `tourne de ${part.travel}° autour de ${turn[part.axis]}` : `glisse de ${part.travel} m sur ${turn[part.axis]}`}`
         : `${part.id} — pièce, ${part.kind === 'turn' ? 'tourne' : 'glisse'} de ${from} à ${to} ${unit} ${part.kind === 'turn' ? 'autour de' : 'sur'} ${turn[part.axis]}`;
-      return { id: part.id, kind: 'part' as const, label, range: { from, to, unit, axis: part.axis } };
+      return { id: part.id, kind: 'part' as const, label, ...(part.rest ? { rest: part.rest } : {}), range: { from, to, unit, axis: part.axis } };
     }),
     ...manifest.clips.map(clip => ({ id: clip.id, kind: 'clip' as const, label: `${clip.id} — clip « ${clip.name} »` })),
   ];

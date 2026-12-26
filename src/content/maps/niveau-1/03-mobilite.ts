@@ -1,7 +1,7 @@
 // Level 1, room 03: test 2, the climb (docs/183). A real course goes up round the room: jumps, a lift
 // that starts under R-01, a springboard, a big turntable, a slab with a time limit, a shuttle, slabs that fall. Just before the top it gives
 // way, once. The way out, behind the crates, only had to be pushed.
-import { say, turnOff, turnOn } from '../../demos/demo-kit';
+import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { box, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
@@ -57,8 +57,9 @@ export default {
     { id: 'passage-libre', label: 'Test 2 : la porte battante cède', kind: 'flag', initial: true },
     { id: 'passage-direct', label: 'Test 2 : passage pris sans monter', kind: 'flag', initial: false },
     { id: 'saut-installe', label: 'Amélioration « saut » installée', kind: 'flag', initial: false },
+    { id: 'mobilite-passee', label: 'Test 2 : quitté par la porte battante', kind: 'flag', initial: false },
   ],
-  entities: ({ put, add }) => {
+  entities: ({ structure, put, add }) => {
     const plate = (id: (typeof COURSE)[number]['id'], params: Record<string, number>, extra: Partial<Entity> = {}) => {
       const { label, at, top, w, d } = deck(id);
       add(platform(id, label, at, top, { w, d, h: Math.max(0.06, top), style: 4, edge: 2, ...params }, extra));
@@ -112,6 +113,10 @@ export default {
     add(sign('sortie-discrete', 'pousser', [20.085, 2.3, 15], 'east', [0.36, 0.1], { background: '#1e8a4c' }),
       // The leaves give way when R-01 leans on them, and swing back behind it.
       zone('zone-battants', 'Zone · porte battante', [20, 0.4, 15], [1.1, 0.8, 1]));
+    // ---- The jump: a floppy on a yellow square, in the lane right behind the door (greg, 2026-12-26).
+    add(box('disquette-saut-tapis', 'Carré jaune de la disquette', [25, 0.006, 11.1], [0.8, 0.012, 0.8], '#f2b632', { solid: false, surface: { material: 'plaster', tint: '#f2b632' } }),
+      { ...painted('disquette-saut-mot', 'SAUT', [25, 11.38], [0.6, 0.18], '#1d2730'), position: [25, 0.016, 11.38], yaw: 2 } as Entity,
+      { ...piece(structure, 'floppy', 'disquette-saut', 'Disquette « Saut »', [25, 11], { color: '#d8452e', mechanism: { type: 'item', disk: { kind: 'system', label: 'SAUT' } } }) });
     // ---- Around: safety for show, a charger, the rules.
     put('capsule-station', 'recharge-mobilite', 'Station de recharge', [20.47, 17.2], {}, 1);
     put('kit:traffic-cone', 'cone-1', 'Cône', [24.3, 11.9]);
@@ -133,12 +138,14 @@ export default {
     );
   },
   reactions: [
-    { id: 'mobilite-debut', label: 'Test 2 : le saut est installé', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-mobilite' }],
-      do: [wait(0.8), zia('Test deux : la mobilité. Voici une disquette de saut. Elle s’installe toute seule, comme la plupart de nos décisions.', 'happy', { image: 'floppy' }), wait(1),
-        { do: 'capability', capability: 'jump', op: 'grant' }, set('saut-installe', true), { do: 'sound', cue: 'insert' }, say('Bouton « Saut » ou [Espace]. Restez appuyé pour sauter plus haut.', 7), wait(5),
+    { id: 'mobilite-debut', label: 'Test 2 : ZIA montre la disquette de saut', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-mobilite' }],
+      do: [wait(0.8), when([{ memory: 'saut-installe', is: false }], [zia('Test deux : la mobilité. La disquette de saut est devant vous, par terre. C’est notre façon de remettre du matériel.', 'happy'), wait(25),
+        when([{ memory: 'saut-installe', is: false }, { entity: 'zone-mobilite', is: true }], [zia('La disquette de saut est toujours à l’entrée, sur le carré jaune. Elle ne sautera pas toute seule.', 'mischief')])])] },
+    { id: 'saut-pris', label: 'Disquette : le saut est installé', group: '03 Test 2', once: true, when: [{ on: 'activated', entity: 'disquette-saut' }],
+      do: [set('saut-installe', true), { do: 'capability', capability: 'jump', op: 'grant' }, { do: 'sound', cue: 'insert' }, say('Bouton « Saut » ou [Espace]. Restez appuyé pour sauter plus haut.', 7), wait(5),
         zia('La consigne est simple : rejoignez la sortie. Nous n’avons pas précisé laquelle est la plus longue.', 'neutral')] },
     { id: 'battants-poussee', label: 'Porte battante : R-01 la pousse', group: '03 Test 2', rerun: 'restart', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-battants', is: true }, { memory: 'passage-libre', is: true }] } }],
-      do: [turnOn('plan-door-passage-direct'), { do: 'sound', cue: 'door-open' }] },
+      do: [turnOn('plan-door-passage-direct'), { do: 'sound', cue: 'door-open' }, set('mobilite-passee', true)] },
     { id: 'battants-retour', label: 'Porte battante : elle revient', group: '03 Test 2', rerun: 'restart', when: [{ on: 'turns-off', entity: 'zone-battants' }],
       do: [wait(0.6), when([{ entity: 'zone-battants', is: false }], [turnOff('plan-door-passage-direct')])] },
     // Just before the top, once: the slab lets go, R-01 is back at the foot, the way out in sight.
@@ -155,7 +162,7 @@ export default {
         zia('La porte n’a jamais été verrouillée. Derrière les cartons. Il suffisait de pousser. Nous apprécions votre capacité à transformer une tâche simple en projet complexe.', 'mischief'), turnOn('balise-sortie'), wait(90), turnOff('balise-sortie')] },
   ],
   routes: [
-    { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 10.5], [25, 12.2]] },
+    { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 11.6], [25, 12.2]] },
     { id: 'ligne-sortie', profile: 'floor-line', color: 'green', width: 0.05, points: [[21.6, 15], [20.2, 15]] },
     { id: 'zone-chute', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[20.88, 15.68], [23.57, 15.68], [23.57, 17.88], [26.92, 17.88], [26.92, 21.22], [20.88, 21.22], [20.88, 15.68]] },
     { id: 'tuyau-mobilite', profile: 'pipe', color: 'blue', radius: 0.08, clamps: true, points: [[31.6, 5.5, 10.4, 4], [31.6, 5.5, 21.6, 4]] },
