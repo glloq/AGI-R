@@ -52,7 +52,7 @@ permis : ajouter encore du décor demande d'en retirer.
 
 Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de conduit, a toujours l'air occupé et fait attendre un court instant ; entrer dans le conduit finit le niveau et affiche la solution pour le niveau 2.
 
-- Le cagibi mesure 3,4 × 4 m (greg, 26 décembre, FIN-1) : CLERK y est à l'étroit, avec la trappe pour seule sortie. Il reçoit R-01 à 1,1 m, sans E. Il finit sa ligne (« OCCUPE », 2,4 s), dit « UN INSTANT », contrôle, tamponne : la trappe s'ouvre environ 6 s après l'arrivée. Il la montre du doigt, chasse R-01 de la main (geste « Chasser de la main »), puis se remet au travail ; un plan de caméra (`vue-clerk`) montre le geste et la trappe.
+- Le cagibi mesure 3,4 × 4 m (greg, 26 décembre, FIN-CLERK-1) : CLERK y est à l'étroit, avec la trappe pour seule sortie. Il reçoit R-01 à 1,1 m, sans E. Il finit sa ligne (« OCCUPE », 2,4 s), dit « UN INSTANT », contrôle, tamponne : la trappe s'ouvre environ 6 s après l'arrivée. Il la montre du doigt, chasse R-01 de la main (geste « Chasser de la main »), puis se remet au travail ; un plan de caméra (`vue-clerk`) montre le geste et la trappe.
 - Le conduit semble continuer après un coude, mais un fond invisible arrête R-01. La sortie n'est pas dessinée : l'écran de fin s'affiche quand R-01 passe dessus.
 - L'écran de fin donne la solution en grand : « NIVEAU SUIVANT », à écrire dans le formulaire de Big Z, qui est hors du jeu. Elle n'est plus écrite nulle part dans le décor ni dite par ZIA.
 - Le montage est partagé : `clerkWayOut` (`src/content/maps/clerk-way-out.ts`) pose CLERK, son fil, la sortie et ses deux réactions ; la carte dessine le conduit.
