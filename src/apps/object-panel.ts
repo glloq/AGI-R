@@ -51,7 +51,7 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
@@ -1434,10 +1434,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     remove.onclick = () => {
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(plan, door)}` }, 'Portes et ouvertures'),
       ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
-      picker.element, el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
-      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), remove);
+      // Its settings first, in sight; the models that replace it take the room below (docs/190).
+      el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'), picker.element, remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
