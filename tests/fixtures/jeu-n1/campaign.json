@@ -1,0 +1,19 @@
+{
+  "format": "agi-r-game",
+  "version": 1,
+  "schemaVersion": 100,
+  "campaign": {
+    "id": "agi-r-n1",
+    "title": "AGI-R",
+    "entry": "niveau-n1",
+    "migratesFrom": [],
+    "routes": []
+  },
+  "levels": [
+    {
+      "id": "niveau-n1",
+      "file": "levels/niveau-n1.json",
+      "bytes": 2655
+    }
+  ]
+}
