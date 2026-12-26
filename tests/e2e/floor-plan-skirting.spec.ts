@@ -29,11 +29,11 @@ test('plan : des plinthes en bois autour de la pièce choisie', async ({ page })
   const scale = Math.min(box.width / 10, box.height / 9);
   await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
   await expect(plan).toHaveAttribute('data-plan-selection', /^room:/);
-  const skirting = dialog.locator('[data-plan-context] [data-plan-room-skirting]');
+  const skirting = dialog.locator('[data-plan-context] [data-skirting]');
   await expect(skirting).toHaveValue('');
   await skirting.selectOption('wood');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await expect(dialog.locator('[data-plan-context] [data-plan-room-skirting]')).toHaveValue('wood');
+  await expect(dialog.locator('[data-plan-context] [data-skirting]')).toHaveValue('wood');
   await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);

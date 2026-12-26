@@ -5,6 +5,7 @@ import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY,
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
+import { CLERK_CODE, CLERK_EXITS, CLERK_REFUSAL, CLERK_TEXT } from './clerk';
 import { armPlaces, MAX_PARTS, PART_MARKS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
@@ -402,6 +403,18 @@ const mechanisms = z.discriminatedUnion('type', [
    * own place. It prints once. Output: printed.
    */
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
+  /**
+   * CLERK at its counter (docs/197, no schema bump): R-01 within `range` in front of it has its file
+   * checked. Input (absent: always good): the file is good. Output: validated, its exits open. Its
+   * exits are its wires, A to D in their order; one listed in `exits` also waits for `when`. `code`
+   * is what it shows once validated; `shut` closes the exits behind R-01. CLERK-2: `call` waits for E
+   * before it looks at the file, `refusal` is what it says when it turns it down.
+   */
+  z.strictObject({
+    type: z.literal('clerk'), range: z._default(num(0.5, 4), 1.6), code: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_CODE), z.regex(CLERK_TEXT))),
+    shut: z.optional(z.literal(true)), call: z.optional(z.literal(true)), refusal: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_REFUSAL))),
+    exits: z.optional(z.array(z.strictObject({ door: id, when: id })).check(z.minLength(1), z.maxLength(CLERK_EXITS))),
+  }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
    * it speaks `message` (a subtitle) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
@@ -850,6 +863,7 @@ export const ports: Record<MechanismType, Ports> = {
   'facing-sensor': { output: 'boolean' },
   'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  clerk: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   speaker: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
@@ -939,7 +953,8 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({
+/** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
+export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
    * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the
@@ -1038,6 +1053,9 @@ export const floorPlanSchema = z.strictObject({
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
+    /** Height (m) and finish of the skirting boards (lot PLINTHES-1, optional fields: no new version). Absent: their style's. */
+    skirtingHeight: z.optional(num(0.03, 0.3)),
+    skirtingFinish: z.optional(planFinish),
     /**
      * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
@@ -2463,6 +2481,13 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible du niveau, imprimé par une seule imprimante.' });
       }
       printed.add(mechanism.sheet);
+    }
+    if (mechanism?.type === 'clerk') {
+      const where = ['entities', index, 'mechanism', 'exits'];
+      if (room.links.filter(link => link.from === room.entities[index]!.id && link.input === 'in').length > CLERK_EXITS) context.addIssue({ code: 'custom', path: where, message: `Un guichet ouvre ${CLERK_EXITS} sorties au plus (A à D).` });
+      if (mechanism.exits?.some(({ when }) => { const found = entities.get(when)?.mechanism; return !found || signalKind(found) !== 'boolean'; })) {
+        context.addIssue({ code: 'custom', path: where, message: 'La condition d’une sortie est un objet du niveau qui répond oui ou non.' });
+      }
     }
     if (mechanism?.type !== 'socket') return;
     if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {

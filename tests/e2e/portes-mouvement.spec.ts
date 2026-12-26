@@ -82,8 +82,8 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   await selectEntity(page, '');
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
-  // greg's order (2026-12-18): rooms, lights, ducts, then doors and hatches.
-  await expect(left.locator('[data-tools-home] button:visible').nth(3)).toHaveAccessibleName(/Portes et trappes/);
+  // greg's order (2026-12-18): rooms, low walls (MURET-2), lights, ducts, then doors and hatches.
+  await expect(left.locator('[data-tools-home] button:visible').nth(4)).toHaveAccessibleName(/Portes et trappes/);
   await openTool(left, 'Portes et trappes');
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();

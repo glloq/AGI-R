@@ -10,6 +10,7 @@ import { miniGameSheet } from './mini-game-sheet';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { skirtingFields, skirtingText } from './skirting-fields';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -33,6 +34,7 @@ import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { clerkExitsSection, clerkGesturesSection } from './clerk-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -119,6 +121,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let surfaceTab: 'face' | 'room' = 'face';
   /** « Lumière » of « Toute la pièce », open once the author opened it. */
   let roomLightOpen = false;
+  /** « Plinthes » unfolded in a room's panel, from one render to the next. */
+  let skirtingOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -1077,6 +1081,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
     const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
+      : mechanism.type === 'clerk' ? drivenBy(entity, 'Dossier en règle quand', 'Dossier toujours en règle : reliez une commande vers lui dans « Liens » pour poser une condition.')
       : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
         : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
           : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
@@ -1170,6 +1175,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return custom;
       }) }), done), { room: () => editor.document })];
     };
+    /** The skirting boards of a room (PLINTHES-1), one line until opened; open when they are what was clicked. */
+    const skirtingOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'skirting';
+      const box = el('details', { className: 'plan-room-light', open: chosen || skirtingOpen }, el('summary', {}, 'Plinthes ', el('small', {}, skirtingText(target))));
+      box.dataset.planRoomSkirtings = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) skirtingOpen = box.open; };
+      box.append(skirtingFields(target, (make, done) => {
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
@@ -1196,6 +1213,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       facePane.hidden = surfaceTab !== 'face';
       roomPane.hidden = surfaceTab !== 'room';
       facePane.append(...surfaceOf(aimed.room, side, false));
+      if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
       const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
       facePane.prepend(where);
       if (aimed.other) {
@@ -1213,6 +1231,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const roomId of rooms) {
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
+      if (element.kind === 'room' && element.part === 'skirting') box.append(skirtingOf(target));
       const name = el('input', { value: target.label, maxLength: 40 });
       name.dataset.planRoomName = roomId;
       name.onchange = () => {
@@ -1266,6 +1285,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
+      if (side && side !== 'ceiling') box.append(skirtingOf(target));
       // Its light, the same picker as the « Pièces » tool's; one line until opened.
       const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
       light.dataset.planRoomLight = roomId;
@@ -2092,13 +2112,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const planElement = planElementSection(room, entity);
       // A parametric form (lot FP-1): its parameters, always editable, at the top as well.
       // Several objects in one step (a platform and its ramps, lot PF-4).
-      const form = formSection(entity, update, room, (change, select) => {
+      const editRoom = (change: (room: Room) => Room, select?: string) => {
         flush();
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
         // A button just pressed still has the focus: its sheet shows the new state all the same (TAPIS-4).
         if (document.activeElement instanceof HTMLButtonElement && (container.contains(document.activeElement) || actions.planSlot?.contains(document.activeElement))) void render(true);
-      }, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
+      };
+      const form = formSection(entity, update, room, editRoom, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
       // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
       const planDoor = planDoorSection(room, entity);
       const top = [planElement, form].filter(node => node !== undefined);
@@ -2128,6 +2149,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
+      if (exits) body.append(exits);
+      const gestures = clerkGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      if (gestures) body.append(gestures);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));

@@ -24,10 +24,10 @@ test('rambardes en images : modèles dessinés, style changé sur place, rail an
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'barrier');
 
-  // Every model is a drawing: the low wall, 9 railings, 4 cords, 3 handrails and the bumper rail.
+  // Every model is a drawing: 9 railings, 4 cords, 3 handrails and the bumper rail.
   const models = left.locator('[data-route-presets] [data-catalog-route^="barrier:"]');
-  await expect(models).toHaveCount(19);
-  for (const id of ['muret', 'rambarde-vitree', 'rambarde-grillage', 'cordon-chaine', 'main-courante-double', 'anti-choc']) {
+  await expect(models).toHaveCount(18);
+  for (const id of ['rambarde-vitree', 'rambarde-grillage', 'cordon-chaine', 'main-courante-double', 'anti-choc']) {
     await expect(left.locator(`[data-catalog-route="barrier:${id}"] svg`)).toBeVisible();
   }
   await expect(left.locator('[data-catalog-route="barrier:anti-choc"]')).toHaveAttribute('title', /30 cm/);

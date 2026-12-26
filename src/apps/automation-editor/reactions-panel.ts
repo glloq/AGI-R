@@ -1,3 +1,5 @@
+import { CLERK_DISPLAY } from '../../content/clerk';
+import { CLERK_GESTURES } from '../../content/clerk-gestures';
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
 import { choicePicker, type PickGroup, type PickItem, type PickOption } from './choice-picker';
@@ -1257,6 +1259,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
       case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
+      case 'clerk':
+        line.append(textField(`${key}.text`, step.text ?? '', typed => {
+          // Its display has capitals without accents only.
+          const text = typed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 -]/g, ' ').trim();
+          if (text || step.gesture) put(text ? { ...step, text } : without(step, 'text') as Step);
+        }, { label: 'Afficheur (12 caractères)', max: CLERK_DISPLAY }));
+        line.append(numberField(`${key}.seconds`, step.seconds ?? (step.gesture ? CLERK_GESTURES[step.gesture].seconds : 3), seconds => put({ ...step, seconds }), { min: 0.5, max: 60, step: 0.5, label: 'Durée' }), ' s');
+        break;
       case 'place-block':
         line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity).map(item => [item.id, `au pied de « ${item.label} »`] as const)], step.at ?? '',
           at => put(at ? { ...step, at } : without(step, 'at') as Step), 'Où'));

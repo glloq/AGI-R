@@ -1,3 +1,5 @@
+import { CLERK_DISPLAY, CLERK_TEXT, clerkEvents } from './clerk';
+import { clerkGestures } from './clerk-gestures';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
@@ -310,6 +312,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  /** CLERK-1 (docs/197): a counter receives R-01, turns it down, or saw it leave by an exit. */
+  z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents) }),
   /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
   z.strictObject({ on: z.literal('shot'), entity: id }),
   /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
@@ -456,6 +460,8 @@ const simpleSteps = [
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
   /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
+  /** CLERK-2 (docs/197 § 7): a counter makes a gesture, or shows a text on its display, for `seconds` (absent: as long as the gesture). */
+  step({ do: z.literal('clerk'), entity: id, gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_DISPLAY), z.regex(CLERK_TEXT))), seconds: z.optional(num(0.5, 60)) }),
   /** ADR 0255: a mode the level locks (`robotModes.locked`) is unlocked, or an allowed one locked (never the compact tank). */
   step({ do: z.literal('robot-mode'), mode: z.enum(robotModeIds), op: z.enum(robotModeOps) }),
   /** ADR 0255: a push-block goes to the place of `at` (its foot), or back to its own; it waits until that place is free. */
@@ -801,6 +807,10 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
+        case 'clerk':
+          if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
+          else if (!step.gesture && !step.text) issue(at, 'Choisissez un geste ou un texte.');
+          break;
         case 'robot-mode':
           if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
           else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');
@@ -860,6 +870,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent du niveau.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
+        case 'clerk': if (entities.get(trigger.entity)?.mechanism?.type !== 'clerk') issue(where, 'Ce déclencheur nomme un guichet absent du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent du niveau.'); break;

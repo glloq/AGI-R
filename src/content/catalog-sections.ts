@@ -72,6 +72,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'plateformes', label: 'Plateformes et trous', items: ['lift', 'jump-step', kits('platform-block', 'platform-plate'), 'pit'] },
       { id: 'tapis', label: 'Tapis roulants', items: ['floor-belt', 'conveyor'] },
       { id: 'robots', label: 'Robots mobiles', items: kit('quadruped', 'drone', 'robot-vacuum', 'agv', 'pallet-agv', 'pallet-truck') },
+      { id: 'guichet', label: 'Guichet de CLERK', items: ['clerk'] },
       { id: 'ennemis', label: 'Ennemis', items: ['slime'] },
     ],
   },
@@ -200,7 +201,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
 ];
 
 /** Palette entries that duplicate another one (the piece already shows that model, working). */
-export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
+export const hiddenEntries: readonly string[] = ['kit:clerk-station', 'kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
   // Lot ACT-2: the new look of the controls the catalogue already offers (`switch`, `lever`…).
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
   'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button',
