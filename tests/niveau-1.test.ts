@@ -3,7 +3,8 @@ import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
-import { COURSE, LANDING } from '../src/content/maps/niveau-1/03-mobilite';
+import { TABLE } from '../src/content/maps/niveau-1/02-formes';
+import { COURSE, LANDING, PARTITION } from '../src/content/maps/niveau-1/03-mobilite';
 import { SHUT } from '../src/content/maps/niveau-1/04-observation';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
@@ -192,6 +193,81 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     talk(world, 2);
     expect(goes(world, [1.5, 25.5])).toBe(false);
     expect(world.active(HATCH)).toBe(false);
+  });
+
+  it('le tri réussi, ZIA montre la porte suivante, à gauche en revenant des trous, et la rappelle à qui reste là (greg, 2026-12-26)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    expect(said(world)).toContain('à votre gauche, au bout du toboggan rouge');
+    // Heading west, back from the holes: left is the south, where the door is.
+    const door = world.room.entities.find(entity => entity.id === 'plan-door-porte-mobilite')!;
+    expect(door.position[2]).toBeGreaterThan(world.player[2] + 1);
+    expect(world.active(door.id)).toBe(true);
+    expect(said(world)).not.toContain('plus besoin de vous');
+    talk(world, 30);
+    expect(said(world)).toContain('plus besoin de vous');
+  });
+
+  it('la cloison cache la sortie depuis l’entrée ; la borne fait seulement parler ZIA (greg, 2026-12-26)', () => {
+    const at = (id: string) => room.entities.find(entity => entity.id === id)!;
+    const [, , doorZ] = at('plan-door-passage-direct').position;
+    // From the entrance and from the first step, every line to the door meets the partition.
+    for (const [x, z] of [[25, 10.6], [25, 11.4]] as const) for (const edge of [doorZ - 0.55, doorZ + 0.55]) {
+      const met = z + (edge - z) * (x - PARTITION.x) / (x - 20);
+      expect(met).toBeGreaterThan(PARTITION.z0);
+      expect(met).toBeLessThan(PARTITION.z1);
+    }
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+    takeJump(world);
+    // Passing by says nothing.
+    expect(goes(world, [25, 11.4], [23.6, 11.4], [23.6, 13.6])).toBe(true);
+    talk(world, 3);
+    expect(said(world)).not.toContain('Cette borne');
+    expect(goes(world, [23.9, 12.3], [23.3, 12.3])).toBe(true);
+    talk(world, 3);
+    expect(said(world)).toContain('Cette borne ne fait pas partie du test');
+    expect(world.interactables().map(entity => entity.id)).toContain('borne');
+    const objectives = world.stats.state.values.objectives;
+    /** Some time at the cabinet, then away: she speaks once the window of the game is shut. */
+    const visit = (win = false) => {
+      goes(world, [23.9, 12.3], [23.3, 12.3]);
+      talk(world, 9);
+      if (win) expect(world.apply({ type: 'answer', entity: 'borne', text: 'traversée' })).toBe('accepted');
+      const before = said(world);
+      expect(goes(world, [24, 12.3])).toBe(true);
+      talk(world, 3);
+      return said(world).slice(before.length);
+    };
+    expect(visit()).toContain('cela améliore vos réflexes');
+    expect(visit()).toContain('productivité reste à zéro');
+    expect(visit(true)).toContain('L’entreprise garde les réflexes');
+    expect(visit()).toBe('');
+    expect(world.stats.state.values.objectives).toBe(objectives);
+    expect(goes(world, [23.9, 12.3], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
+  });
+
+  it('sans boost : R-01 ne l’a pas dans ce niveau (greg, 2026-12-26)', () => {
+    expect(start().can('boost')).toBe(false);
+  });
+
+  it('une pièce qui tombe sur R-01 ne reste pas en l’air une fois qu’il est parti (greg, 2026-12-26)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world);
+    expect(goes(world, [18.6, 4.5], [18.8, 6], [22, 6])).toBe(true);
+    talk(world, 5);
+    const cube = world.room.entities.find(entity => entity.id === 'piece-cube')!;
+    const height = () => world.position(cube)[1] - cube.size[1] / 2;
+    // It comes down as soon as R-01 is behind the line; R-01 rushes under it.
+    goes(world, [24.6, 6]);
+    for (let i = 0; i < 300 && !(height() < 1.94 && height() > 1); i++) world.step(0, 0, 1 / 30);
+    world.player[0] = 25.75;
+    talk(world, 2);
+    expect(height()).toBeGreaterThan(TABLE.top + 0.3);
+    world.player[0] = 24.8;
+    talk(world, 2);
+    expect(height()).toBeCloseTo(TABLE.top, 2);
   });
 
   it('l’arrêt d’urgence du test 1 ne s’atteint qu’en sautant ; ZIA le commente trois fois et rien ne se bloque', () => {

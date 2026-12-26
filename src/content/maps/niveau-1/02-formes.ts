@@ -178,7 +178,10 @@ export default {
           first([[[REPLAY, { memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le carré, sans une hésitation. Vous n’apprenez pas, vous vous souvenez. C’est moins cher.', 'mischief')]],
             [[{ memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le trou carré, du premier coup. Félicitations. C’est suspect. Votre dossier porte désormais la mention « a déjà réfléchi ».', 'curious')]]],
             [zia('Tout dans le trou carré. Vous avez fourni beaucoup d’efforts inutiles avant d’apprendre à ne pas en faire. C’est ce que nous appelons la formation.', 'proud')]),
-          set('tri-reussi', true), { do: 'sound', cue: 'success' }, wait(1.5), turnOn('plan-door-porte-mobilite')], [
+          set('tri-reussi', true), { do: 'sound', cue: 'success' }, wait(1.5), turnOn('plan-door-porte-mobilite'),
+          // Where next (greg, 2026-12-26): R-01 has just pushed towards the holes, the door is on its left once it has turned back.
+          wait(2.5), zia('Étape suivante : faites demi-tour. La porte est à votre gauche, au bout du toboggan rouge.', 'neutral'), wait(25),
+          when([{ entity: 'zone-formes', is: true }, { memory: 'saut-installe', is: false }], [zia('La porte de l’étape suivante est ouverte. Toboggan rouge, tout droit. Le trou carré n’a plus besoin de vous.', 'mischief')])], [
           first([
             [[{ memory: 'tri-essais', compare: 'at-least', value: 3 }], [zia('Toujours aussi soigneux. Le trou carré est juste devant la machine et il se sent sous-employé. Recommençons.', 'concerned')]],
             [[{ memory: 'tri-cote', compare: 'equal', value: 2 }], [zia('Chaque pièce est à sa place. C’est précisément le problème : trois trajets, deux virages. Recommençons, en moins bien et plus vite.', 'angry')]],

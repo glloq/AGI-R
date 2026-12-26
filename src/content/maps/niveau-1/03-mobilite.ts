@@ -1,9 +1,10 @@
 // Level 1, room 03: test 2, the climb (docs/183). A real course goes up round the room: jumps, a lift
 // that starts under R-01, a springboard, a big turntable, a slab with a time limit, a shuttle, slabs that fall. Just before the top it gives
-// way, once. The way out, behind the crates, only had to be pushed.
+// way, once. The way out, behind the partition, only had to be pushed.
 import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
+import { CABINET_COLORS, MINI_GAMES } from '../../mini-games';
 import type { Entity } from '../../room';
-import { box, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { add as count, box, first, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** Seconds in the room, or battery left (%), from which ZIA gives the way out away. */
 export const HINT_AFTER = 300;
@@ -34,6 +35,8 @@ export const LIFT_UP = 1;
 export const SHUTTLE = -2;
 /** The floor under the slabs with a time limit, kept clear for who falls: [x0, x1, z0, z1]. */
 export const LANDING = [[20.95, 26.85, 17.95, 21.15], [20.95, 23.5, 15.75, 17.95]] as const;
+/** The partition that hides the way out from the entrance: along z, from the north wall. */
+export const PARTITION = { x: 22.3, z0: 10.08, z1: 14.2, height: 2.6 } as const;
 /** The turntable: degrees a second. Its slab holds R-01 for so long (s), the time for the shuttle to come. */
 export const SPIN = -24;
 export const SLAB = 2.6;
@@ -57,6 +60,9 @@ export default {
     { id: 'passage-libre', label: 'Test 2 : la porte battante cède', kind: 'flag', initial: true },
     { id: 'passage-direct', label: 'Test 2 : passage pris sans monter', kind: 'flag', initial: false },
     { id: 'saut-installe', label: 'Amélioration « saut » installée', kind: 'flag', initial: false },
+    { id: 'borne-jouee', label: 'Borne : R-01 vient d’y passer du temps', kind: 'flag', initial: false },
+    { id: 'borne-gagnee', label: 'Borne : ZIA a commenté la victoire', kind: 'flag', initial: false },
+    { id: 'borne-parties', label: 'Borne : passages commentés', kind: 'counter', min: 0, max: 9, initial: 0 },
     { id: 'mobilite-passee', label: 'Test 2 : quitté par la porte battante', kind: 'flag', initial: false },
   ],
   entities: ({ structure, put, add }) => {
@@ -105,10 +111,15 @@ export default {
         mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 4, range: 5, angle: 0.8, yaw: Math.PI, pitch: -0.7, on: true, shadows: false } } as unknown as Entity,
     );
     put('kit:trophy-cabinet', 'coupe', 'Vitrine à coupes (vide)', [25.25, 16.5], { position: [25.3, sommet.top + 0.3, 16.5], size: [0.3, 0.6, 0.7] });
-    // ---- West, a screen of crates before the way out: two leaves to push, shut like any wall.
-    put('kit:mobile-shelving', 'rayonnage-ecran', 'Rayonnage mobile', [22.3, 12.4]);
-    put('kit:stacked-boxes', 'cartons-mobilite', 'Cartons « issue de secours »', [21.2, 13.6]);
-    put('kit:site-barrier', 'barriere-mobilite', 'Barrière', [22.45, 13.7]);
+    // ---- West, a partition before the way out (greg, 2026-12-26): posters and an arcade cabinet on the side of the entrance, two leaves to push behind it, shut like any wall.
+    add(box('cloison', 'Cloison', [PARTITION.x, PARTITION.height / 2, (PARTITION.z0 + PARTITION.z1) / 2], [0.12, PARTITION.height, PARTITION.z1 - PARTITION.z0], '#e8dfc8', { surface: { material: 'plaster', tint: '#e8dfc8' } }),
+      poster('affiche-idee', 'agir-idee', [PARTITION.x + 0.066, 1.5, 11], 'east', [0.8, 0.8]),
+      poster('affiche-equilibre', 'agir-equilibre', [PARTITION.x + 0.066, 1.5, 13.55], 'east', [0.8, 0.8]),
+      zone('zone-borne', 'Zone · devant la borne', [23.3, 0.4, 12.3], [0.5, 0.8, 0.7]));
+    // The game leads nowhere: it only makes ZIA think aloud. The world goes on while R-01 plays.
+    const game = MINI_GAMES.crossing;
+    put('kit:arcade-cabinet', 'borne', 'Borne « Traverser la route »', [22.7, 12.3], { color: CABINET_COLORS.crossing,
+      mechanism: { type: 'terminal', prompt: 'Traverser la route', answers: [game.label.toLowerCase()], grid: { game: 'crossing', size: 3, seed: 3001, live: true, window: { frame: 'arcade', accent: CABINET_COLORS.crossing } } } }, 1);
     put('kit:exit-sign', 'balise-sortie', 'Bloc « Sortie »', [20.13, 15.9], { position: [20.13, 1.6, 15.9], mechanism: { type: 'lamp' } }, 1);
     add(sign('sortie-discrete', 'pousser', [20.085, 2.3, 15], 'east', [0.36, 0.1], { background: '#1e8a4c' }),
       // The leaves give way when R-01 leans on them, and swing back behind it.
@@ -130,8 +141,6 @@ export default {
       sign('test-2-regle', 'Rejoignez la sortie.', [28.6, 3.02, 10.085], 'south', [3.8, 0.24], { background: '#e6ebee', color: '#22313c' }),
       paper('accidents', 'SÉCURITÉ', ['Jours sans accident : 0', 'Jours sans déclaration', 'd’accident : 4 218'], [26.6, 1.4, 10.085], 'south', [0.46, 0.6]),
       poster('affiche-chemin', 'agir-chemin', [31.915, 1.4, 17.4], 'west', [0.8, 0.8]),
-      poster('affiche-equilibre', 'agir-equilibre', [26, 1.7, 21.915], 'north', [0.8, 0.8]),
-      poster('affiche-idee', 'agir-idee', [20.085, 1.4, 19.4], 'east', [0.8, 0.8]),
       { ...painted('sol-depart', 'DÉPART', [25.05, 11.9], [0.9, 0.24], '#d8452e'), yaw: 2 } as Entity,
       // On the mat, not under it.
       { ...painted('sol-chute', 'ZONE DE CHUTE', [23.9, 19.2], [2.4, 0.36], '#ffffff'), position: [23.9, 0.018, 19.2] } as Entity,
@@ -144,6 +153,17 @@ export default {
     { id: 'saut-pris', label: 'Disquette : le saut est installé', group: '03 Test 2', once: true, when: [{ on: 'activated', entity: 'disquette-saut' }],
       do: [set('saut-installe', true), { do: 'capability', capability: 'jump', op: 'grant' }, { do: 'sound', cue: 'insert' }, say('Bouton « Saut » ou [Espace]. Restez appuyé pour sauter plus haut.', 7), wait(5),
         zia('La consigne est simple : rejoignez la sortie. Nous n’avons pas précisé laquelle est la plus longue.', 'neutral')] },
+    // The cabinet (greg, 2026-12-26): no use but what ZIA makes of it. Stopping before it is needed, not passing by.
+    { id: 'borne-approche', label: 'Borne : ZIA la présente', group: '03 Test 2', once: true, when: [{ on: 'held', entity: 'zone-borne', seconds: 1.5 }],
+      do: [zia('Cette borne ne fait pas partie du test. Elle mesure le temps que vous ne passez pas à travailler.', 'curious')] },
+    // What she thinks of a game waits until R-01 leaves: the window of the game hides her messages.
+    { id: 'borne-jeu', label: 'Borne : R-01 y passe du temps', group: '03 Test 2', when: [{ on: 'held', entity: 'zone-borne', seconds: 8 }], do: [set('borne-jouee', true)] },
+    { id: 'borne-quittee', label: 'Borne : ce que ZIA en pense', group: '03 Test 2', rerun: 'ignore', when: [{ on: 'turns-off', entity: 'zone-borne' }], if: { mode: 'all', terms: [{ memory: 'borne-jouee', is: true }] },
+      do: [set('borne-jouee', false), first([
+        [[{ entity: 'borne', is: true }, { memory: 'borne-gagnee', is: false }], [set('borne-gagnee', true), zia('Route traversée. Productivité : nulle. Réflexes : en progrès. L’entreprise garde les réflexes.', 'proud')]],
+        [[{ memory: 'borne-parties', compare: 'equal', value: 0 }], [count('borne-parties'), zia('Vous avez traversé une route qui ne mène nulle part. Au moins, cela améliore vos réflexes.', 'mischief')]],
+        [[{ memory: 'borne-parties', compare: 'equal', value: 1 }], [count('borne-parties'), zia('Votre productivité reste à zéro. Elle est stable. Nous apprécions la stabilité.', 'concerned')]],
+      ])] },
     { id: 'battants-poussee', label: 'Porte battante : R-01 la pousse', group: '03 Test 2', rerun: 'restart', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-battants', is: true }, { memory: 'passage-libre', is: true }] } }],
       do: [turnOn('plan-door-passage-direct'), { do: 'sound', cue: 'door-open' }, set('mobilite-passee', true)] },
     { id: 'battants-retour', label: 'Porte battante : elle revient', group: '03 Test 2', rerun: 'restart', when: [{ on: 'turns-off', entity: 'zone-battants' }],
@@ -159,7 +179,7 @@ export default {
       when: [{ on: 'memory-reaches', memory: 'temps-mobilite', compare: 'at-least', value: HINT_AFTER }, { on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }, { memory: 'temps-mobilite', compare: 'at-least', value: 60 }, { stat: 'battery-left', compare: 'at-most', value: HINT_BATTERY }] } }],
       if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }] },
       do: [set('indice-sortie', true), zia('Nous cherchons des employés qui savent prendre de la hauteur, pas qui y passent leur journée.', 'concerned'), wait(5),
-        zia('La porte n’a jamais été verrouillée. Derrière les cartons. Il suffisait de pousser. Nous apprécions votre capacité à transformer une tâche simple en projet complexe.', 'mischief'), turnOn('balise-sortie'), wait(90), turnOff('balise-sortie')] },
+        zia('La porte n’a jamais été verrouillée. Derrière la cloison. Il suffisait de pousser. Nous apprécions votre capacité à transformer une tâche simple en projet complexe.', 'mischief'), turnOn('balise-sortie'), wait(90), turnOff('balise-sortie')] },
   ],
   routes: [
     { id: 'ligne-parcours', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[25, 11.6], [25, 12.2]] },
