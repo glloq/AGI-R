@@ -288,11 +288,11 @@ export function startSession(
       if (next) queue.push({ type: 'projector', disk: next });
     },
   }, () => wake());
-  // Jump charge gauge: shown while Space is held.
-  const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
-  chargeGauge.setAttribute('aria-hidden', 'true');
-  chargeGauge.append(document.createElement('i'));
-  host.append(chargeGauge);
+  // Throw gauge (MAINS-8): shown while G charges a throw. A jump charges with nothing on screen (greg, 2026-12-26).
+  const throwGauge = Object.assign(document.createElement('span'), { className: 'throw-charge', hidden: true });
+  throwGauge.setAttribute('aria-hidden', 'true');
+  throwGauge.append(document.createElement('i'));
+  host.append(throwGauge);
   /** Lens of the robot view when it opens (vertical field of view, degrees). */
   const DEFAULT_VIEW_ZOOM = 52;
   let viewZoom = DEFAULT_VIEW_ZOOM;
@@ -693,7 +693,10 @@ export function startSession(
     playerHistory?.end('won');
     const shown = shownStats(world.room.stats);
     const words = exitWords(entityById.get(exit));
-    if (options.editable || options.autopilot || (!shown.length && !words)) { onExit?.(exit); return; }
+    // Nothing else tells that R-01 went over an invisible point (FIN-1): its table always comes.
+    const taken = entityById.get(exit)?.mechanism;
+    const told = shown.length > 0 || words !== undefined || (taken?.type === 'exit' && taken.walk === true);
+    if (options.editable || options.autopilot || !told) { onExit?.(exit); return; }
     ending = true;
     paused = true;
     void import('./end-table').then(({ showEndTable }) => {
@@ -1069,7 +1072,7 @@ export function startSession(
   /**
    * Capability HUD (ADR 0087): the World's capability manager announces every change of state
    * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
-   * is in use (robot view, zoom, jump charge, projection from the floppy). The bar is
+   * is in use (robot view, zoom, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
   // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
@@ -1150,7 +1153,6 @@ export function startSession(
   function presentActivity(flush = true) {
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
-    capabilities.setActive('jump', charging !== undefined);
     capabilities.setActive('laser', Boolean(laser?.open));
     capabilities.setActive('boost', pressed.has('shift') || touchBoost);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
@@ -1484,7 +1486,7 @@ export function startSession(
     firstPerson = value;
     if (!value) orbit = { ...orbit, yaw: clamp(world.body.aim[0], -AIM.yaw, AIM.yaw) };
   }
-  /** Space released: the jump, as strong as the charge (a short press hops). */
+  /** Space released: the jump, as strong as the charge (a short press: the plain jump). */
   function releaseJump() {
     if (!charging) return;
     const power = jumpPower(chargeSeconds());
@@ -2200,11 +2202,10 @@ export function startSession(
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
       exposeNumbers('headAim', () => fixed(2, world.body.aim), ...world.body.aim);
       const thrown = tossPower() ?? -1;
-      const power = charging ? jumpPower(chargeSeconds()) : thrown;
-      expose('jumpCharge', !charging ? 'off' : power.toFixed(2));
+      expose('jumpCharge', charging ? jumpPower(chargeSeconds()).toFixed(2) : 'off');
       expose('throwCharge', thrown < 0 ? 'off' : thrown.toFixed(2));
-      if (gaugeHidden !== power < 0) chargeGauge.hidden = gaugeHidden = power < 0;
-      if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
+      if (gaugeHidden !== thrown < 0) throwGauge.hidden = gaugeHidden = thrown < 0;
+      if (thrown >= 0) (throwGauge.firstChild as HTMLElement).style.width = `${Math.max(4, thrown * 100)}%`;
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       if (draw) {
@@ -2490,7 +2491,7 @@ export function startSession(
     // X: held, the laser comes out and aims at the centre of the view; let go, it fires (docs/165).
     if (key === 'x' && !event.repeat) laserPress();
     if (key === ' ') {
-      // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
+      // Space jumps (and never scrolls the page while playing); held, it charges a slightly higher one.
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
@@ -2990,7 +2991,7 @@ export function startSession(
       announcementHud.dispose();
       ziaUi?.dispose();
       jumpLayer?.remove();
-      chargeGauge.remove();
+      throwGauge.remove();
       actionSpotsHud?.dispose();
       touchControls?.dispose();
       laser?.dispose();

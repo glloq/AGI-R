@@ -24,7 +24,7 @@ export function materialRefusal(entity: Entity): string | undefined {
 
 /** Readable name of each mechanism type: the type line under the name in the inspector. */
 export const mechanismNames: Record<Mechanism['type'], string> = {
-  switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
+  switch: 'Interrupteur', exit: 'Fin du niveau', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
   'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Valeur', lamp: 'Voyant', articulated: 'Modèle articulé',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Terminal de ZIA',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',

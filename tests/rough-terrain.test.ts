@@ -34,7 +34,7 @@ it('Hangar : le seuil de 12 cm ne se franchit qu’en sautant', () => {
   expect(world.player[1]).toBe(0);
   expect(world.player[0]).toBeLessThan(5.3);
   expect(world.apply({ type: 'jump' })).toBe(true);
-  for (let tick = 0; tick < 6; tick++) world.step(1, 0, 1 / 30);
+  for (let tick = 0; tick < 20; tick++) world.step(tick < 6 ? 1 : 0, 0, 1 / 30);
   expect(world.player[1]).toBeCloseTo(0.12, 6);
   driveTo(world, 5.6, 2);
   expect(world.player[1]).toBeCloseTo(0.12, 6);

@@ -23,11 +23,12 @@ export default {
       soundLoop: { kind: 'ventilation', gain: 0.8 }, backstage: true, solid: false,
       mechanism: { type: 'speaker', message: 'Ventilation de l’étage.', tones: '1212', seconds: 2 },
     }, 3)));
-    // The way out: the terminal wants the code of the dark room, then the hatch opens.
+    // The way out: the terminal wants the code of the dark room, then driving over the
+    // invisible point beside it ends the level (FIN-1).
     add(up(piece(structure, 'terminal', 'terminal', 'Terminal de sortie', [8.4, 3.4], {
       mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La pièce sombre : allumez la lampe et regardez le sol.' },
     }, 3)));
-    add(up(piece(structure, 'exit', 'sortie', 'Trappe de sortie', [7.4, 2.6], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } })));
+    add(up(piece(structure, 'exit', 'sortie', 'Fin du niveau', [7.4, 2.6], { mechanism: { type: 'exit', locked: true } })));
     add(up(board('panneau-zia', 'Étage de ZIA', ['ZIA parle par le haut-parleur.', '[E] dessus : coupure réseau.', 'Questions : au téléphone [C].', 'Grand écran : Bleu.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [2.9, 1.3, 6.92], '-z', 1.6)));
   },
   links: [{ from: 'terminal', to: 'sortie', input: 'in' }],

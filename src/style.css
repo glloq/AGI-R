@@ -243,8 +243,8 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .robot-head[data-turn="turned"] .head-cone { stroke: #f2b632; fill: #f2b63338; }
 .head-rest:empty { display: none; }
 
-/* Jump charge: a thin gauge above the bottom of the view while Space is held. */
-.jump-charge {
+/* Throw charge: a thin gauge above the bottom of the view while G is held. */
+.throw-charge {
   position: absolute;
   left: 50%;
   bottom: 64px;
@@ -257,8 +257,8 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
   overflow: hidden;
   pointer-events: none;
 }
-.jump-charge[hidden] { display: none; }
-.jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
+.throw-charge[hidden] { display: none; }
+.throw-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
 
 .sandbox-editor form, .sandbox-editor fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 /* Norme d’usage (docs/103) : rien ne déborde en largeur ; un contenu trop large se replie ou défile seul. */
@@ -596,8 +596,8 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* Construire's bar holds the view aids too (2026-12-09): narrower separators there only (Meshs folds its bar by width). */
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
-   and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
+   and exposure, robot view controls, aim, throw gauge, photo frame, touch button) are hidden. */
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .throw-charge, .photo-frame, .robot-lens, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -896,8 +896,8 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
   pointer-events: auto; touch-action: manipulation; box-shadow: 0 2px 6px #0008;
 }
 .action-spots .action-spot { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-/* While a throw or a jump charges, the way of the throw shows through. */
-.jump-charge:not([hidden]) ~ .action-spots .action-spot { opacity: .2; }
+/* While a throw charges, the way of the throw shows through. */
+.throw-charge:not([hidden]) ~ .action-spots .action-spot { opacity: .2; }
 .action-spot::after { content: ''; position: absolute; top: 100%; left: 50%; width: 3px; height: 18px; margin: 1px 0 0 -1.5px; background: #f5b21a; }
 .action-spot[data-edge]::after, .action-spot-turn::after { display: none; }
 .action-spot:hover { background: #ffc94f; }
@@ -1821,7 +1821,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .eyes-boot-lid { position: absolute; left: 0; right: 0; top: 0; height: 50.5%; background: #000; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
-[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .action-spots, .touch-controls, .touch-view-group, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
+[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .action-spots, .touch-controls, .touch-view-group, .throw-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
 /* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
 .surface-tabs { display: flex; gap: 4px; }

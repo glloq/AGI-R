@@ -6,20 +6,24 @@ type Locate = (entity: Entity) => Vec3;
 /** Highest ledge R-01 climbs without a ramp (tracks over a threshold), in metres. */
 export const STEP_HEIGHT = 0.07;
 export const GRAVITY = 9.81;
-/** Height of R-01's hop (Space): with a step, it gets onto a ledge of 15 cm at most. */
-export const JUMP_HEIGHT = 0.08;
-/** Take-off speed (m/s) for that height under GRAVITY. */
-export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /**
- * Charged jump (Space held): the power grows from 0 (the short hop) to 1 over `full` seconds of
- * charge after a `tap` that still counts as a short press; at full power R-01 rises `max` metres.
+ * Height of R-01's jump on a mere press of Space (greg, 2026-12-26): enough to go from a platform
+ * to a higher one. With a step, it gets onto a ledge of 40 cm.
+ */
+export const JUMP_HEIGHT = 0.35;
+/** Free height over the head a jump needs to start at all (m); a ceiling then stops it lower. */
+export const JUMP_ROOM = 0.08;
+/**
+ * Charged jump (Space held): the power grows from 0 (the press) to 1 over `full` seconds of
+ * charge after a `tap` that still counts as a short press, most of it at the beginning; at full
+ * power R-01 rises `max` metres.
  */
 export const JUMP_CHARGE = { tap: 0.25, full: 2, max: 0.45 } as const;
 
 /** Power of a jump (0..1, two decimals) after Space was held `seconds`. */
 export function jumpPower(seconds: number) {
-  const power = (seconds - JUMP_CHARGE.tap) / (JUMP_CHARGE.full - JUMP_CHARGE.tap);
-  return Math.round(Math.min(1, Math.max(0, power)) * 100) / 100;
+  const charge = Math.min(1, Math.max(0, (seconds - JUMP_CHARGE.tap) / (JUMP_CHARGE.full - JUMP_CHARGE.tap)));
+  return Math.round((1 - (1 - charge) ** 2) * 100) / 100;
 }
 
 /** A throw charges from nothing to full in `swing` seconds, stays there for `stay`, and comes back the same way. */
@@ -32,7 +36,7 @@ export const throwPower = (seconds: number) => {
   return Math.round(Math.max(0, Math.min(1, t <= swing + stay ? t / swing : 1 - (t - swing - stay) / swing)) * 100) / 100;
 };
 
-/** Height of a jump of that power (m): the hop, up to `JUMP_CHARGE.max`. */
+/** Height of a jump of that power (m): `JUMP_HEIGHT` for a press, up to `JUMP_CHARGE.max`. */
 export const jumpHeight = (power = 0) => JUMP_HEIGHT + (JUMP_CHARGE.max - JUMP_HEIGHT) * Math.min(1, Math.max(0, power));
 /** Reference floor of every room: authored floors have their top at y = 0. */
 export const BASE_FLOOR = 0;

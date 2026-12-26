@@ -19,7 +19,10 @@ type Patch = Partial<Omit<Entity, 'mechanism'>> & { mechanism?: unknown };
  * turns it (its box swaps width and depth), with its id and label set, then patched.
  */
 export function piece(room: Pick<Room, 'entities'>, choice: string, id: string, label: string, [x, z]: [number, number], patch: Patch = {}, turns = 0): Entity {
-  const made = rotateEntity(createPiece(room, choice, x, z), turns);
+  const fresh = createPiece(room, choice, x, z);
+  // The example maps keep the hatch the Lab no longer offers (FIN-1): seen, and taken with E.
+  const made = rotateEntity(choice === 'exit' && patch.model === 'exit-hatch'
+    ? { ...fresh, position: [x, 0.04, z], size: [0.65, 0.08, 0.3], color: '#d8a45f', mechanism: { type: 'exit', locked: false } } : fresh, turns);
   const mechanism = patch.mechanism === undefined ? made.mechanism
     : made.mechanism && ((patch.mechanism as { type?: string }).type ?? made.mechanism.type) === made.mechanism.type ? { ...made.mechanism, ...(patch.mechanism as object) } : patch.mechanism;
   return { ...made, ...patch, id, label, ...(mechanism ? { mechanism } : {}) } as Entity;

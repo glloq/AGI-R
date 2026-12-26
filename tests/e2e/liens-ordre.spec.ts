@@ -33,6 +33,6 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
 
   // The exit no longer lets R-01 out before the order is right.
   await page.locator(hooks.atelier.construire).click();
-  await expect(page.locator('[data-edit-label]')).toHaveValue('Sortie');
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');
   await expect(page.locator('label', { hasText: 'Verrouillée au départ' }).locator('input')).toBeChecked();
 });

@@ -10,7 +10,7 @@ test('l’objet demandé depuis une commande est relié ; une sortie devient ver
   const exit = createPiece(room, 'exit', 0, 0);
   const made = linkedToNew(room, { ...room, entities: [...room.entities, exit] }, 'free-switch')!;
   expect(made.room.links.at(-1)).toEqual({ from: 'free-switch', to: exit.id, input: 'in' });
-  expect(made.room.entities.at(-1)!.mechanism).toEqual({ type: 'exit', locked: true });
+  expect(made.room.entities.at(-1)!.mechanism).toEqual({ type: 'exit', locked: true, walk: true });
   expect(roomSchema.safeParse(made.room).success).toBe(true);
   const plate = createPiece(room, 'plate', 0, 0);
   expect(linkedToNew(room, { ...room, entities: [...room.entities, plate] }, 'free-switch')).toBeUndefined();
