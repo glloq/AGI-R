@@ -60,6 +60,8 @@
 /* The modal: compact, resizable, inner scrolling on small screens. */
 .resource-dialog { width: min(980px, 96vw); max-height: 92vh; resize: both; overflow: hidden; display: none; }
 .resource-dialog[open] { display: flex; flex-direction: column; }
+/* Never squeezed by a long report: its three tabs stay whole (docs/190). */
+.resource-dialog > .resource-tabs, .resource-dialog > h2, .resource-dialog > .actions { flex: none; }
 .resource-panel { flex: 1 1 auto; min-height: 0; overflow: auto; padding-right: 4px; }
 .resource-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 6px 0; }
 .resource-toolbar label { display: grid; gap: 2px; font-size: .8rem; }

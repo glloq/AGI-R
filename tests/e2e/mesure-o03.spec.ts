@@ -128,7 +128,7 @@ test('feuille auteur : annuler, classer, renommer, fermer, supprimer et annuler 
   await expect(sheets).toHaveCount(0);
   await create.click();
   await title.fill('Portes');
-  await dialog.getByRole('checkbox', { name: /open-hall/ }).check();
+  await dialog.getByRole('checkbox', { name: /Ouvrir le sas/ }).check();
   await save.click();
   await expect(dialog).toHaveCount(0);
   const tab = mixed.locator('[data-sheet-tab^="sheet:f-"]');

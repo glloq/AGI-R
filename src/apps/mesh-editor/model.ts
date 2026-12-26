@@ -1886,7 +1886,10 @@ export class MeshEditorModel {
       target(node).whole = true;
       label = 'Pinceau (élément)';
     } else if (this.element === 'vertex') {
-      if (vertex === undefined) return false;
+      if (vertex === undefined) {
+        this.report('Le pinceau en mode Point peint le point visé : touchez un angle, ou passez en mode Face.');
+        return false;
+      }
       const verts = world ? [...new Set([vertex, ...verticesOf(mesh, mesh.faces.map(item => item.id)).filter(v => near(vertexOf(mesh, v)))])] : [vertex];
       for (const v of verts) target(node).vertices.add(v);
       label = 'Pinceau (points)';

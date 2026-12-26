@@ -31,6 +31,7 @@ import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
+import { floorsOf, levelStoreys } from '../content/storey-view';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
@@ -102,7 +103,7 @@ const topBarMarkup = `
   <button class="has-icon" type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
   <button class="has-icon" type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
   <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>
-  <button type="button" class="edit-stick" data-edit-stick aria-label="Coller à la surface" title="Coller à la surface : pose la sélection sur ce qui est dessous (sol ou objet), puis contre le mur le plus proche (60 cm au plus)">⤓▕</button>`;
+  <button type="button" class="edit-stick" data-edit-stick aria-label="Coller à la surface" title="Coller à la surface : pose la sélection sur ce qui est dessous (sol ou objet), puis contre le mur le plus proche (60 cm au plus)">⤓</button>`;
 
 /** Metres as an author reads them (« 0,16 »). */
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
@@ -407,7 +408,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     viewHeight: y => {
       const edit = host.session().edit;
       const at = edit.focused ?? [0, 0, 0];
+      workHeight = y;
       edit.focus([at[0], y, at[2]]);
+      applyVisibility();
     },
     ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
@@ -697,10 +700,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Hidden one by one by the author, or by the tool at work: « Étage seul » does not bring them back. */
   const byHand = new Set<string>();
   let toolAsked: ReadonlySet<string> = new Set();
+  /**
+   * Height of the storey the tool « Pièces » last worked on: « Masquer les plafonds » hides large
+   * slabs up high, the floor of an upper storey among them. The one worked on stays in sight (docs/190).
+   */
+  let workHeight = 0;
+  let workFloors: ReadonlySet<string> = new Set();
+  function findWorkFloors(): ReadonlySet<string> {
+    if (!draft || !workHeight) return new Set();
+    const storey = levelStoreys(draft).findIndex(item => Math.abs(item.elevation - workHeight) < 0.01);
+    return new Set(storey > 0 ? floorsOf(draft, storey) : []);
+  }
   /** Not shown in the view: hidden by the author or a tool, or on another storey than the one shown alone. */
   function off(id: string) {
     // An atelier's own preview (`previewMask`) chooses its storey itself.
-    if (!storeyView || previewMask) return hidden.has(id);
+    if (previewMask) return hidden.has(id);
+    if (!storeyView) return hidden.has(id) && (!workFloors.has(id) || byHand.has(id) || toolAsked.has(id));
     return storeyView.mask.has(id) || (hidden.has(id) && (!storeyView.kept.has(id) || byHand.has(id) || toolAsked.has(id)));
   }
   /**
@@ -722,9 +737,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function applyVisibility() {
     const edit = host.session().edit;
     zonesAway = findZonesAway();
+    workFloors = findWorkFloors();
     if (previewMask) edit.hide(new Set([...hidden, ...previewMask, ...zonesAway]));
     else if (storeyView) edit.hide(new Set([...[...hidden, ...storeyView.mask].filter(off), ...zonesAway]), storeyView.floors);
-    else edit.hide(new Set([...hidden, ...zonesAway]));
+    else edit.hide(new Set([...[...hidden].filter(off), ...zonesAway]), workFloors.size ? workFloors : undefined);
   }
   const editing = () => draft !== undefined;
 
@@ -1695,6 +1711,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!back) past.length = future.length = 0;
     hidden.clear();
     storeyView = undefined;
+    if (!back) workHeight = 0;
     byHand.clear();
     toolHidden = new Set();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them

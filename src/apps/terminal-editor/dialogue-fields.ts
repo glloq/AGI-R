@@ -12,7 +12,7 @@ import { heardOut, normalizeWords, wordFamilies } from '../../content/zia-answer
 import { conditionEditor } from './dialogue-condition';
 import { loopLimit, loopModes, nodeText, clip } from './dialogue-node-view';
 import type { DialogueEditorHost } from './dialogue-editor';
-import { LOOKS, lookOf } from './dialogue-shapes';
+import { calledNode, LOOKS, lookOf } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
 /**
@@ -208,10 +208,10 @@ export function exitsTable(dialogue: Dialogue, node: DialogueNode, host: Dialogu
       answers.dataset.dlgAnswers = out.key;
       if (!targets.length) answers.append('→ fin du dialogue ');
       for (const id of targets) answers.append(h('span', { className: 'dlg-chip' },
-        button(`→ ${nameOf(id)}`, () => open(id), `Choisir « ${id} »`, { dlgAnswer: id }),
-        button('✕', () => commit(dropAnswer(dialogue, node.id, out.key, id), `« ${out.label} » ne mène plus à « ${id} ».`), `Ne plus mener à « ${id} »`, { dlgAnswerDrop: id })));
+        button(`→ ${nameOf(id)}`, () => open(id), `Choisir « ${calledNode(dialogue, id)} »`, { dlgAnswer: id }),
+        button('✕', () => commit(dropAnswer(dialogue, node.id, out.key, id), `« ${out.label} » ne mène plus à « ${calledNode(dialogue, id)} ».`), `Ne plus mener à « ${calledNode(dialogue, id)} »`, { dlgAnswerDrop: id })));
       if (targets.length <= DIALOGUE_LIMITS.also) answers.append(choice([['', targets.length ? '＋ autre réponse possible…' : 'mener à…'],
-        ...dialogue.nodes.filter(other => other.id !== node.id && other.kind !== 'start' && !targets.includes(other.id)).map(other => [other.id, `${nameOf(other.id)} · ${other.id}`] as const)], '',
+        ...dialogue.nodes.filter(other => other.id !== node.id && other.kind !== 'start' && !targets.includes(other.id)).map(other => [other.id, `${nameOf(other.id)} · ${calledNode(dialogue, other.id)}`] as const)], '',
       value => value && commit(addAnswer(dialogue, node.id, out.key, value), `« ${out.label} » peut mener à « ${value} ».`), `Ajouter une suite à « ${out.label} »`, `dlg-answer-${out.key}`));
       if (targets.length > 1) answers.append(choice(Object.entries(DIALOGUE_VARY), out.vary ?? 'random', value => commit(varyOut(dialogue, node.id, out.key, value as 'random' | 'order')), `Comment « ${out.label} » choisit`, `dlg-vary-${out.key}`));
       item.append(answers);

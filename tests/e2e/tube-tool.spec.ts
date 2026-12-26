@@ -126,7 +126,7 @@ test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, NORTH]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'cable-1');
-  await expect(bar.locator('[data-tube-title]')).toHaveText('Canalisation « cable-1 »');
+  await expect(bar.locator('[data-tube-title]')).toHaveText('Canalisation 1');
   const busbar = await path(view);
   expect(busbar).toHaveLength(4);
   expect(busbar.at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.025, 5));

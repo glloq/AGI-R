@@ -1,4 +1,5 @@
 import { grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
+import { numberedName } from '../content/numbered-name';
 import { POINT_COLORS, pointMarks, type PointBall } from './point-marks';
 import { heldText, pointArrows, type ArrowHost } from './point-arrows';
 import type { Room, RouteData } from '../content/room';
@@ -378,7 +379,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     bar.dataset.wear = String(isWear(shown));
     // Hazard stripes are yellow and black whatever the colour.
     bar.dataset.hazard = String(shown.style === 'hazard');
-    title.textContent = isWear(shown) ? (route ? `Usure « ${route.id} »` : 'Nouvelle usure au sol') : route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
+    title.textContent = isWear(shown) ? (route ? numberedName('Usure', route.id) : 'Nouvelle usure au sol') : route ? numberedName('Ligne', route.id) : 'Nouvelle ligne au sol';
     remove.hidden = !route;
     info.textContent = route ? `${metres(length(route))} · ${legsOf(route).anchors.length} points` : draft ? `${draft.anchors.length} point(s)` : '';
     hint.textContent = hint.title = notice ?? (route && !draft ? HINT_SELECTED : HINT_DRAW);

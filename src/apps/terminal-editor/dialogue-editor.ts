@@ -18,7 +18,7 @@ import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue
 import { conditionText } from '../../content/reaction-words';
 import { casesFields, exitsTable, ifFields, launchFields, loopFields, message, typedFields } from './dialogue-fields';
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
-import { badge, lookOf, LOOKS, outline, toolOf, TOOLS } from './dialogue-shapes';
+import { badge, calledNode, lookOf, LOOKS, nodeTitle, outline, toolOf, TOOLS } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
 /**
@@ -223,7 +223,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
         if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
         state.node = made.id;
         commitDialogue(made.dialogue, dialogue.id, from && out ? `${name} ajouté après « ${from} » (${out.label}).` : `${name} ajouté : reliez une sortie à lui.`);
-      }, `${name} : ${hint}. ${chosenNode ? `Ajouté après « ${chosenNode.id} » et relié.` : 'Ajouté à la fin de la conversation et relié.'}`, { dlgPaletteAdd: key });
+      }, `${name} : ${hint}. ${chosenNode ? `Ajouté après « ${calledNode(dialogue!, chosenNode.id)} » et relié.` : 'Ajouté à la fin de la conversation et relié.'}`, { dlgPaletteAdd: key });
       tool.append(badge(look), h('span', { className: 'dlg-tool-word', textContent: short }));
       tool.disabled = !dialogue;
       group.append(tool);
@@ -236,12 +236,12 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   linkTo.title = 'Relier une sortie libre du nœud choisi à un nœud déjà posé (plusieurs réponses peuvent mener à la même suite)';
   linkTo.dataset.dlgLinkTo = '';
   const linkable = chosenNode && nodeOuts(chosenNode).length ? chosenNode : undefined;
-  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(`${LOOKS[lookOf(node)].name} · ${node.id}`, node.id)) : []));
+  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(calledNode(dialogue, node.id), node.id)) : []));
   linkTo.disabled = !linkable;
   linkTo.onchange = () => {
     if (!dialogue || !linkable || !linkTo.value) return;
     const out = freeOut(linkable) ?? nodeOuts(linkable)[0]!;
-    commitDialogue(linkOut(dialogue, linkable.id, out.key, linkTo.value), dialogue.id, `« ${linkable.id} » (${out.label}) mène maintenant à « ${linkTo.value} ».`);
+    commitDialogue(linkOut(dialogue, linkable.id, out.key, linkTo.value), dialogue.id, `« ${calledNode(dialogue, linkable.id)} » (${out.label}) mène maintenant à « ${calledNode(dialogue, linkTo.value)} ».`);
   };
   const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); fitAll.add(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue (touche F sur le graphe)', { dlgFit: '' });
   // ZUX-1 (docs/126): copy the chosen node (its outputs lead to the same follow-ups), tidy the graph.
@@ -259,12 +259,12 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
     state.node = made.id;
     focusChosen = true;
-    commitDialogue(made.dialogue, dialogue.id, `« ${chosenNode.id} » copié en « ${made.id} » : ses sorties mènent aux mêmes suites ; reliez une sortie à lui.`);
+    commitDialogue(made.dialogue, dialogue.id, `« ${calledNode(dialogue, chosenNode.id)} » copié en « ${calledNode(made.dialogue, made.id)} » : ses sorties mènent aux mêmes suites ; reliez une sortie à lui.`);
   }
   const remove = button('🗑', () => {
     if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
     state.node = undefined;
-    commitDialogue(removeNode(dialogue, chosenNode.id), dialogue.id, `Nœud « ${chosenNode.id} » retiré.`);
+    commitDialogue(removeNode(dialogue, chosenNode.id), dialogue.id, `Nœud « ${calledNode(dialogue, chosenNode.id)} » retiré.`);
   }, 'Retirer le nœud choisi (Suppr)', { dlgToolRemove: '' });
   remove.disabled = !chosenNode || chosenNode.kind === 'start';
   // ZUX-8 (docs/126): ▶ plays from the chosen node (its branch, without replaying the beginning).
@@ -272,7 +272,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     state.testFrom = chosenNode && chosenNode.kind !== 'start' ? chosenNode.id : undefined;
     state.node = undefined;
     host.refresh();
-  }, chosenNode && chosenNode.kind !== 'start' ? `Essayer à droite à partir de « ${chosenNode.id} », comme en jeu` : 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
+  }, chosenNode && chosenNode.kind !== 'start' ? `Essayer à droite à partir de « ${calledNode(dialogue!, chosenNode.id)} », comme en jeu` : 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
   const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, copy, tidy, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
@@ -389,7 +389,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       edges.append(path);
     }
     const height = words.height;
-    const group = svg('g', { class: `term-node dlg-node is-${node.kind}`, transform: `translate(${x} ${y})`, tabindex: 0, role: 'button', 'aria-label': `${look.name} « ${node.id} » : ${words.full}` });
+    const group = svg('g', { class: `term-node dlg-node is-${node.kind}`, transform: `translate(${x} ${y})`, tabindex: 0, role: 'button', 'aria-label': `${calledNode(dialogue, node.id)} : ${words.full}` });
     group.dataset.dlgLook = lookOf(node);
     group.dataset.dlgNode = node.id;
     if (node.id === state.node) group.classList.add('is-selected');
@@ -410,7 +410,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     band.style.fill = look.colour;
     group.append(mask, shape, band);
     const tip = svg('title');
-    tip.textContent = `${look.name} « ${node.id} »\n${words.full}${words.warning ? `\n⚠ ${words.warning}` : ''}`;
+    tip.textContent = `${calledNode(dialogue, node.id)}\n${words.full}${words.warning ? `\n⚠ ${words.warning}` : ''}`;
     group.append(tip);
     const head = svg('g', { class: 'dlg-head', transform: 'translate(12 1)' });
     const frame = svg('rect', { width: 26, height: 18, rx: 3 });
@@ -424,7 +424,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     head.append(who);
     group.append(head);
     const title = svg('text', { x: 42, y: 14, class: 'term-node-title dlg-band-title' });
-    title.textContent = `${look.icon} ${look.short} · ${clip(node.id, 14)}`;
+    title.textContent = `${look.icon} ${nodeTitle(lookOf(node), node.id)}`;
     const arriving = arrows.get(node.id) ?? 0;
     if (arriving > 1) {
       const joined = svg('text', { x: W - 12, y: 14, 'text-anchor': 'end', class: 'dlg-joined' });
@@ -470,7 +470,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       const port = svg('circle', { cx: W, cy, r: 6, class: `dlg-port is-out${targets.length ? ' is-linked' : ''}` });
       port.dataset.dlgOut = `${node.id}:${out.key}`;
       const portTip = svg('title');
-      portTip.textContent = `Sortie « ${out.label} »${targets.length ? ` (mène à ${targets.map(id => `« ${id} »`).join(', ')})` : ''} : glisser sur un nœud pour ${targets.length && answers(node) ? 'ajouter une réponse possible' : 'la relier'}, sur le fond pour ajouter un nœud là`;
+      portTip.textContent = `Sortie « ${out.label} »${targets.length ? ` (mène à ${targets.map(id => `« ${calledNode(dialogue, id)} »`).join(', ')})` : ''} : glisser sur un nœud pour ${targets.length && answers(node) ? 'ajouter une réponse possible' : 'la relier'}, sur le fond pour ajouter un nœud là`;
       port.append(portTip);
       group.append(port);
       wirePort(port, node.id, out.key, [x + W, y + cy]);
@@ -497,13 +497,13 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
         const place = made.dialogue.nodes.find(node => node.id === made.id)!.at!;
         const by = [at[0] + 10 - place[0], at[1] - PORT - place[1]] as const;
         const placed = made.dialogue.nodes.filter(node => !byId.has(node.id)).reduce((all, node) => moveNode(all, node.id, [node.at![0] + by[0], node.at![1] + by[1]]), made.dialogue);
-        commit(placed, dialogue.id, answer ? `${name} : une réponse possible de plus pour « ${id} ».` : `${name} ajouté après « ${id} ».`);
+        commit(placed, dialogue.id, answer ? `${name} : une réponse possible de plus pour « ${calledNode(dialogue, id)} ».` : `${name} ajouté après « ${calledNode(dialogue, id)} ».`);
       }, `${name} : ${hint}`, { dlgDropAdd: tool });
       item.append(badge(look), h('span', { textContent: short }));
       return item;
     });
-    if (linked) items.push(button('✂ Détacher', () => { menu?.remove(); commit(linkOut(dialogue, id, key, undefined), dialogue.id, `Sortie de « ${id} » détachée : le dialogue s’arrête là.`); },
-      `Détacher la sortie (elle mène à « ${linked} »)`, { dlgDropUnlink: '' }));
+    if (linked) items.push(button('✂ Détacher', () => { menu?.remove(); commit(linkOut(dialogue, id, key, undefined), dialogue.id, `Sortie de « ${calledNode(dialogue, id)} » détachée : le dialogue s’arrête là.`); },
+      `Détacher la sortie (elle mène à « ${calledNode(dialogue, linked)} »)`, { dlgDropUnlink: '' }));
     items.push(button('Annuler', () => menu?.remove(), 'Fermer ce menu (Échap)', { dlgDropCancel: '' }));
     const box = root.getBoundingClientRect();
     const element = h('div', { className: 'dlg-drop-menu', role: 'menu' }, h('b', { textContent: answer ? 'Autre réponse possible' : 'Ajouter ici' }), ...items);
@@ -540,8 +540,8 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
         if (!to) { dropMenu(id, key, [tx, ty], up); return; }
         const source = byId.get(id)!;
         // ZN-1: a second node on an answer of the player is one more possible reply.
-        if (answers(source) && nodeOuts(source).find(out => out.key === key)?.next) commit(addAnswer(dialogue, id, key, to), dialogue.id, `« ${id} » peut aussi mener à « ${to} » : une des réponses, au hasard ou chacune son tour (à droite).`);
-        else commit(linkOut(dialogue, id, key, to), dialogue.id, `« ${id} » mène à « ${to} ».`);
+        if (answers(source) && nodeOuts(source).find(out => out.key === key)?.next) commit(addAnswer(dialogue, id, key, to), dialogue.id, `« ${calledNode(dialogue, id)} » peut aussi mener à « ${calledNode(dialogue, to)} » : une des réponses, au hasard ou chacune son tour (à droite).`);
+        else commit(linkOut(dialogue, id, key, to), dialogue.id, `« ${calledNode(dialogue, id)} » mène à « ${calledNode(dialogue, to)} ».`);
       };
     });
   }
@@ -593,7 +593,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
         event.preventDefault();
         event.stopPropagation();
         state.node = undefined;
-        commit(removeNode(dialogue, id), dialogue.id, `Nœud « ${id} » retiré.`);
+        commit(removeNode(dialogue, id), dialogue.id, `Nœud « ${calledNode(dialogue, id)} » retiré.`);
       }
     });
   }
@@ -675,7 +675,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     state.node = made.id;
     focusChosen = true;
     commit(moveNode(made.dialogue, made.id, [gx - W / 2, gy - PORT]), dialogue.id,
-      source && out && !out.next ? `Message ajouté après « ${source.id} » (${out.label}).` : 'Message ajouté ici : glissez une sortie sur lui pour le relier.');
+      source && out && !out.next ? `Message ajouté après « ${calledNode(dialogue, source.id)} » (${out.label}).` : 'Message ajouté ici : glissez une sortie sur lui pour le relier.');
   });
   root.addEventListener('wheel', event => {
     event.preventDefault();
@@ -689,7 +689,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       event.preventDefault();
       event.stopPropagation();
       const made = duplicateNode(dialogue, state.node);
-      if (made) { const from = state.node; state.node = made.id; focusChosen = true; commit(made.dialogue, dialogue.id, `« ${from} » copié en « ${made.id} ».`); }
+      if (made) { const from = state.node; state.node = made.id; focusChosen = true; commit(made.dialogue, dialogue.id, `« ${calledNode(dialogue, from!)} » copié en « ${calledNode(made.dialogue, made.id)} ».`); }
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -737,7 +737,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
   };
   const box = h('section', { className: 'dlg-inspector' });
   box.dataset.dlgInspector = node.id;
-  box.append(h('h3', { className: 'dlg-node-title' }, badge(lookOf(node)), `${LOOKS[lookOf(node)].name} « ${node.id} »`), h('p', { className: 'term-hint', textContent: LOOKS[lookOf(node)].hint }));
+  box.append(h('h3', { className: 'dlg-node-title' }, badge(lookOf(node)), calledNode(dialogue, node.id)), h('p', { className: 'term-hint', textContent: LOOKS[lookOf(node)].hint }));
   // ZUX-3 (docs/126): what the node says first; who speaks next; its name (a technical word) last.
   const nameField = field('Nom du nœud', input(node.id, value => {
     const id = message(value).slice(0, 40);
@@ -814,7 +814,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
   box.append(nameField);
   // The outputs: where each leads, and the message it sends to the level's logic.
   box.append(...exitsTable(dialogue, node, host, (next, words) => commit(next, dialogue.id, words), id => { state.node = id; revealChosen = true; host.refresh(); }));
-  if (node.kind !== 'start') box.append(button('Retirer ce nœud', () => { state.node = undefined; commit(removeNode(dialogue, node.id), dialogue.id, `Nœud « ${node.id} » retiré.`); }, 'Retirer ce nœud (Suppr)', { dlgRemove: '' }));
+  if (node.kind !== 'start') box.append(button('Retirer ce nœud', () => { state.node = undefined; commit(removeNode(dialogue, node.id), dialogue.id, `Nœud « ${calledNode(dialogue, node.id)} » retiré.`); }, 'Retirer ce nœud (Suppr)', { dlgRemove: '' }));
   settings.append(box);
 }
 

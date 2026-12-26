@@ -1391,6 +1391,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     setMode(hadPlan ? 'hand' : 'rect');
     history.clear();
     refresh();
+    // The canvas is taller once the footer loses its note: the plan is framed for that size.
+    resize();
+    fit();
   };
   q<HTMLButtonElement>('[data-plan-close]').onclick = () => dialog.close();
 

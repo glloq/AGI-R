@@ -47,6 +47,7 @@ import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { robotSoundsPane } from './material-sounds-pane';
 import { slotPanel } from './slot-panel';
+import { freshLabel } from '../../content/fresh-label';
 import { loadBank, soundBrowser } from './sound-browser';
 import { slotFamily, slotOrigin, slotSound, slotTakesCues, slotValue, withSlot, type SoundSlot } from './sound-slots';
 import type { AvailableSound } from './catalogue/available';
@@ -923,7 +924,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   /** The inspector of the place chosen, on the right: its sound, and the whole library for another. */
   const chooser = slotPanel({
     room: () => editor.document, labels, listen: audition, favourites: favouriteSounds,
-    slot: () => slot, value: slotText, play: listenSlot, set: setSlot, select: selectSlot,
+    slot: () => robot && scripted ? undefined : slot, value: slotText, play: listenSlot, set: setSlot, select: selectSlot,
     edit: place => { const room = editor.document; const sound = room && slotSound(room, place); if (sound) editCue(sound); },
     // SONS-2: the object on the plan (its storey, centred).
     locate: id => { editor.select(id); locate.click(); },
@@ -2102,10 +2103,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     if (entity.mechanism?.type !== 'speaker') return;
     const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
       ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}),
+      // Each use its own name: the plan and the list tell them apart (docs/190).
+      ...(existing ? {} : { label: freshLabel(new Set(room.entities.map(item => item.label)), placingKind === 'continuous' ? 'Son continu' : placingKind === 'ambience' ? 'Haut-parleur d’ambiance' : 'Annonce') }),
       // A sound point: nothing to see nor to bump into, only its background noise (SO-U6).
-      ...(!existing && placingNoise ? { label: 'Point sonore', solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
+      ...(!existing && placingNoise ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Point sonore'), solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
       // A background music (MUSIQUE-1): the ready-made piece, to hear it at once.
-      ...(!existing && placingMusic ? { label: 'Musique', soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
+      ...(!existing && placingMusic ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Musique'), soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
     // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
     const loop = !existing && placingKind === 'continuous' && !placingNoise && !placingMusic && entity.mechanism.type === 'speaker'

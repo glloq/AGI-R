@@ -154,7 +154,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     // A fixed projector projects whatever the robot may do.
     if (capability === 'projector' && fixed.length) continue;
     if (first && source(capability) === 'off') {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id, fix: capability });
+      issues.push({ severity: 'warning', text: `« ${capabilityLabels[capability]} » : capacité désactivée, alors qu’${why} : « ${first.label} ».`, entity: first.id, fix: capability });
     }
   }
   // A forbidden capability stays forbidden: the floppy or the reaction that gives it does nothing.

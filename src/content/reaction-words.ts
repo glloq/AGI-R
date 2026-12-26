@@ -105,7 +105,7 @@ const solvedWords = (game: boolean): StateWords => game
 const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
   entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined || entity.mechanism.circuit !== undefined || entity.mechanism.table !== undefined) :
   (entity?.mechanism && stateWords[entity.mechanism.type])
-    ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['passe à oui', 'passe à non', 'est à oui', 'est à non']);
+    ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['s’active', 'se désactive', 'est en marche', 'est à l’arrêt']);
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
 const handled = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [done: string, by: string] =>
   entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : ['est actionné', 'on actionne'];
@@ -262,7 +262,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
-    case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
+    case 'stat-reaches': return `le compteur « ${PLAY_STATS[trigger.stat].label} » ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
     case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
@@ -284,7 +284,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('group' in term) return `${term.is ? '' : 'il est faux que '}(${conditionText(room, term.group)})`;
   if ('a' in term) return `${valueText(room, term.a)} ${comparisonWords[term.compare]} ${valueText(room, term.b)}`;
   if ('robot' in term) return `R-01 ${robotStateWords[term.robot][term.is ? 0 : 1]}`;
-  if ('stat' in term) return `${PLAY_STATS[term.stat].label} de la partie ${compared(term.compare, term.value)}`;
+  if ('stat' in term) return `le compteur « ${PLAY_STATS[term.stat].label} » ${compared(term.compare, term.value)}`;
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `${aiCast[term.who ?? 'zia'].name} ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
@@ -373,7 +373,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
     case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(step.text)})` : ''}`;
-    case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
+    case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : step.value === 0 ? 'Couper le réseau de ZIA partout' : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » partout`;
   }
 }
 

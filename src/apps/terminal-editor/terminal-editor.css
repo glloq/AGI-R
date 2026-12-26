@@ -555,3 +555,9 @@
 .zia-talk-body .term-hint { margin: 0; }
 .zia-talk-tone { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 8px; align-items: start; margin: 0; }
 .zia-talk-tone textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; resize: vertical; }
+/* « Lancer quand… » stays inside the right column, whatever the longest choice (docs/190). */
+select[data-dlg-launch] { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; }
+.zia-replies { list-style: none; padding: 0; }
+.zia-replies > li, .zia-replies .zia-reply-card { box-sizing: border-box; width: 100%; text-align: left; }
+.zia-cast-lines { list-style: none; padding: 0; }
+.zia-cast-lines > li { margin: 4px 0; padding-left: 8px; }

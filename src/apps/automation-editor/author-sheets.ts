@@ -26,6 +26,9 @@ export function mountSheets(root: HTMLElement, commit: (room: Room) => boolean, 
     const list = el('div', { class: 'sheet-choices' });
     const checks = new Map<string, { ref: Ref; input: HTMLInputElement }>();
     const checked = new Set(sheet?.refs.map(key));
+    // The key only tells apart two lines of the same name (docs/190).
+    const lines = index.sections.flatMap(section => section.lines);
+    const named = (line: LogicLine) => line.label + (lines.some(other => other !== line && other.label === line.label) ? ' · ' + line.key : '');
     function add(ref: Ref, label: string) {
       const input = el('input', { type: 'checkbox' });
       input.checked = checked.has(key(ref));
@@ -33,8 +36,8 @@ export function mountSheets(root: HTMLElement, commit: (room: Room) => boolean, 
       list.append(el('label', {}, input, label));
     }
     for (const section of index.sections) for (const line of section.lines) {
-      if (line.system === 'reaction' && line.open.at === 'reaction') add(line.open, 'Quand · ' + line.label + ' · ' + line.key);
-      if (line.system === 'rule' && line.open.at === 'rule') add(line.open, 'Tant que · ' + line.label + ' · ' + line.key);
+      if (line.system === 'reaction' && line.open.at === 'reaction') add(line.open, 'Quand · ' + named(line));
+      if (line.system === 'rule' && line.open.at === 'rule') add(line.open, 'Tant que · ' + named(line));
     }
     for (const ref of sheet?.refs ?? []) if (!checks.has(key(ref))) add(ref, 'Référence absente · ' + key(ref));
     const dialog = el('dialog', { 'aria-label': 'Feuille auteur' });

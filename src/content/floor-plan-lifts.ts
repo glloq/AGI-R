@@ -1,4 +1,5 @@
 import { DOOR_LOOK_SPECS, roomRects } from './floor-plan-data';
+import { numberedName } from './numbered-name';
 import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
 import type { Rect } from './plan-rects';
@@ -38,7 +39,7 @@ function roomHolding(plan: FloorPlan, storey: number, rect: Rect) {
 export function liftProblems(plan: FloorPlan): string[] {
   const ids = new Set<string>();
   return (plan.lifts ?? []).flatMap(lift => {
-    const name = `Ascenseur ${lift.id}`;
+    const name = numberedName('Ascenseur', lift.id);
     if (ids.has(lift.id)) return [`Deux ascenseurs portent l’identifiant « ${lift.id} ».`];
     ids.add(lift.id);
     if (lift.storey >= storeyCount(plan)) return [`${name} : il n’y a pas d’étage ${lift.storey}.`];
@@ -81,7 +82,7 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
     const box = boxed ? cabin(plan, lift, rect, bottom, floors, boxed.flat()) : undefined;
     all.push({
-      id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...(boxed ? CARPET : LOOK),
+      id: `plan-lift-${lift.id}`, label: numberedName('Ascenseur', lift.id), structure: 'floor', solid: true, ...(boxed ? CARPET : LOOK),
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
       mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
         ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}),
@@ -250,7 +251,7 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
   const entities: Entity[] = [];
   const leaves: string[] = [];
   const part = (key: string, label: string, centre: [number, number, number], size: [number, number, number], look: object, extra: object = {}) => {
-    entities.push({ id: `${parent}-${key}`, label: `${label} · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
+    entities.push({ id: `${parent}-${key}`, label: `${label} · ${numberedName('ascenseur', lift.id)}`, structure: 'pillar', solid: true, parent, ...look,
       position: centre.map(round), size: size.map(round), ...extra } as Entity);
   };
   // A side: its normal, the line of its wall (the middle of its thickness), and its extent along it.
@@ -307,7 +308,7 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
       travel[side.across ? 2 : 0] = round(way * half * 0.95);
       const id = `${parent}-porte-${key}${way < 0 ? '' : '-2'}`;
       leaves.push(id);
-      entities.push({ id, label: `Porte de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, model: look, ...(yaw ? { yaw } : {}),
+      entities.push({ id, label: `Porte de la cabine · ${numberedName('ascenseur', lift.id)}`, structure: 'pillar', solid: true, parent, model: look, ...(yaw ? { yaw } : {}),
         color: door.tint ?? kitColors[look] ?? CABIN.color, position: position.map(round), size: size.map(round), mechanism: { type: 'door', travel } } as Entity);
     }
     // The panel of floors on the right of the doorway seen from inside (left going in): R-01's height.
@@ -355,6 +356,6 @@ export function addLift(plan: FloorPlan, from: number, x: number, z: number, nex
   const lifts = plan.lifts ?? [];
   const id = nextId(lifts);
   const next = { ...plan, lifts: [...lifts, { id, storey, x: round(x), z: round(z), width: 1.2, depth: 1.2, mode: 'auto' }] } as FloorPlan;
-  const issue = liftProblems(next).find(item => item.startsWith(`Ascenseur ${id} `));
+  const issue = liftProblems(next).find(item => item.startsWith(`${numberedName('Ascenseur', id)} :`));
   return issue ? { reason: issue } : { plan: next, id };
 }

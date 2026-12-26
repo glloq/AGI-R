@@ -73,6 +73,19 @@ Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) mon
 - Un clic dans le vide de la vue ne choisit plus rien : le panneau du niveau et « À vérifier » reviennent.
 - Au retour de « Tester », les lampes de plafond restent masquées avec les plafonds. L'aide d'Animer ne reste plus en bas des autres onglets. Aucun message du Lab par-dessus celui de ZIA au début d'un essai.
 
+## FINITION-7 : chaque onglet essayé en ligne, défauts corrigés
+
+État des lieux demandé par greg le 2026-12-25 : chaque outil de chaque onglet essayé dans le Lab en ligne.
+
+- **Étages** : l'outil « Pièces » garde visible le sol de l'étage choisi, même avec les plafonds masqués (`workFloors`, sandbox-editor.ts).
+- **Portes** : « Murée » et « Trappe basculante » sont refusées quand une pièce est derrière le mur, avec la raison. Deux portes entre les mêmes pièces ont un rang (`doorRooms`).
+- **Noms** : plus d'identifiant à l'écran (`numberedName` : « Ascenseur 1 ») ; les nœuds de ZIA aussi (`calledNode` : « Téléphone 2 »), et les feuilles d'Orchestrer n'ajoutent la clé qu'à deux lignes de même nom.
+- **Téléportation** : l'arrivée est dessinée dans la vue, reliée à sa trappe.
+- **R-01 dans Animer** : une action ajoutée va après les autres au lieu de remplacer celle du même instant (`timeAfter`), et l'animation s'allonge si besoin.
+- **Sons** : « Sons programmés » montre sa liste ; un point sonore posé a un nom à lui.
+- **Meshs** : la plateforme se règle par des mots ; le pinceau en mode Point dit quoi toucher.
+- **Fenêtres** : onglets de « Ressources » entiers, valeurs des curseurs à leur place, plan d'étage en lecture seule sans pied coupé, descriptions justes des réglages du niveau.
+
 ## Reste
 
 - Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.

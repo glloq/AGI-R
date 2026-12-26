@@ -1,4 +1,5 @@
 import { stairRailColliders } from '../geometry/stair-rail';
+import { numberedName } from './numbered-name';
 import type { Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -111,7 +112,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       const [x, z] = centre(box);
       const height = round(rise + TRIM.rail + 0.04);
       entities.push({
-        id: `${id}-rambarde-${name}`, label: `Rambarde ${name} · escalier ${stairs.id}`, structure: 'wall', solid: true, color: '#8c949a', model: 'block',
+        id: `${id}-rambarde-${name}`, label: `Rambarde ${name} · ${numberedName('escalier', stairs.id)}`, structure: 'wall', solid: true, color: '#8c949a', model: 'block',
         // Panels without shadow, like the guards of the storey (`withStairs`): the same static batch, no extra draw.
         surface: { material: 'panels', tint: '#8c949a' }, castShadow: false,
         form: { shape: 'stair-rail', params: { l: run, h: rise, r: TRIM.rail, kind: 0 } }, yaw,
@@ -126,7 +127,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       const [x, z] = centre(box);
       const high = rise + TRIM.rail;
       entities.push({
-        id: `${id}-mur-${name}`, label: `Mur ${name} · escalier ${stairs.id}`, structure: 'wall', solid: true,
+        id: `${id}-mur-${name}`, label: `Mur ${name} · ${numberedName('escalier', stairs.id)}`, structure: 'wall', solid: true,
         color: finish?.tint ?? '#c9c4b8', ...(finish ? { surface: { material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) } } : {}),
         position: [x, round(bottom + high / 2), z], size: [box.width, round(high), box.depth],
       } as Entity);
@@ -140,7 +141,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       // Its brackets towards the wall: +Z of the form, turned with the flight (a mirror at the other side).
       const towards = handrailKind(alongX, sign, side.out);
       entities.push({
-        id: `${id}-main-courante-${name}`, label: `Main courante ${name} · escalier ${stairs.id}`, structure: 'wall', solid: false, color: '#6e4826', model: 'block',
+        id: `${id}-main-courante-${name}`, label: `Main courante ${name} · ${numberedName('escalier', stairs.id)}`, structure: 'wall', solid: false, color: '#6e4826', model: 'block',
         surface: { material: 'panels', tint: '#6e4826' }, castShadow: false,
         form: { shape: 'stair-rail', params: { l: run, h: rise, r: TRIM.rail, kind: towards } }, yaw,
         position: [x, round(bottom + height / 2), z], size: alongX ? [run, height, TRIM.handrail] : [TRIM.handrail, height, run],
@@ -196,12 +197,12 @@ function closet(stairs: Stairs, flight: Flight, modes: readonly ('none' | 'rail'
   const endBox = (c0: number, c1: number): Rect => alongX ? { x: round(e0), z: round(c0), width: round(e1 - e0), depth: round(c1 - c0) } : { x: round(c0), z: round(e0), width: round(c1 - c0), depth: round(e1 - e0) };
   parts.push({ rect: endBox(across0, g0), low: 0, high: top }, { rect: endBox(g1, across0 + width), low: 0, high: top });
   if (top - doorHigh > 0.05) parts.push({ rect: endBox(g0, g1), low: doorHigh, high: top });
-  const entities: Entity[] = [boxes(`${id}-placard`, `Placard · escalier ${stairs.id}`, paint, parts.slice(0, 12), bottom)];
+  const entities: Entity[] = [boxes(`${id}-placard`, `Placard · ${numberedName('escalier', stairs.id)}`, paint, parts.slice(0, 12), bottom)];
   // The door: a leaf hinged at one side of its opening, swinging out of the closet.
   const leaf = endBox(g0, g1);
   const out = sign > 0 ? 1 : -1;
   entities.push({
-    id: `${id}-porte`, label: `Porte basse · placard de l’escalier ${stairs.id}`, structure: 'door', solid: true, color: '#7f8f99',
+    id: `${id}-porte`, label: `Porte basse · placard de l’${numberedName('escalier', stairs.id)}`, structure: 'door', solid: true, color: '#7f8f99',
     position: [round(leaf.x + leaf.width / 2), round(bottom + doorHigh / 2), round(leaf.z + leaf.depth / 2)], size: [leaf.width, round(doorHigh), leaf.depth],
     mechanism: { type: 'door', travel: [0, 0, 0], swing: alongX ? { hinge: '+z', toward: out > 0 ? '+x' : '-x' } : { hinge: '+x', toward: out > 0 ? '+z' : '-z' }, seconds: 0.6 },
   } as Entity);
@@ -209,7 +210,7 @@ function closet(stairs: Stairs, flight: Flight, modes: readonly ('none' | 'rail'
   const reach = TRIM.door.approach;
   const zone = alongX ? { x: end - reach, z: g0, width: 2 * reach, depth: door } : { x: g0, z: end - reach, width: door, depth: 2 * reach };
   entities.push({
-    id: `${id}-placard-zone`, label: `Approche · placard de l’escalier ${stairs.id}`, structure: 'trigger', solid: false, color: '#4cd9ff', mechanism: { type: 'zone' },
+    id: `${id}-placard-zone`, label: `Approche · placard de l’${numberedName('escalier', stairs.id)}`, structure: 'trigger', solid: false, color: '#4cd9ff', mechanism: { type: 'zone' },
     position: [round(zone.x + zone.width / 2), round(bottom + doorHigh / 2), round(zone.z + zone.depth / 2)], size: [round(zone.width), round(doorHigh), round(zone.depth)],
   } as Entity);
   return entities;

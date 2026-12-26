@@ -38,7 +38,7 @@ test('sprinklers : générés depuis un tuyau, régénérés, annulés puis reti
 
   // A branch says where it comes from.
   await left.locator('[data-route-item="sud-1-sp1"]').click();
-  await expect(window.locator('[data-tube-hint]')).toContainText('générée depuis « sud-1 »');
+  await expect(window.locator('[data-tube-hint]')).toContainText('générée depuis le tuyau sud-1');
   await expect(window.locator('[data-tube-sprinklers-box]')).toBeHidden();
 
   // Removed with the main pipe's « Retirer », in one step of undo.
