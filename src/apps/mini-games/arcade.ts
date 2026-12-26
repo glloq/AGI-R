@@ -28,7 +28,7 @@ export interface ArcadeInput {
 export interface ArcadeState { phase: Phase }
 
 /** MJ-3 (answer 566): lives and score set by the author; absent = the level's. */
-export interface Tune { readonly lives?: number | undefined; readonly goal?: number | undefined }
+export interface Tune { readonly lives?: number | undefined; readonly goal?: number | undefined; readonly from?: number | undefined }
 
 export interface ArcadeGame<S extends ArcadeState> {
   readonly width: number;
@@ -75,7 +75,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     const canvas = stageCanvas(game.width, game.height, id);
     canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
     const g = canvas.getContext('2d');
-    const tune: Tune = { lives: context.settings.lives, goal: context.settings.goal };
+    const tune: Tune = { lives: context.settings.lives, goal: context.settings.goal, from: context.settings.from };
     const fresh = () => game.init(level, context.settings.seed, tune);
     let state = fresh();
     let won = context.solved;
@@ -89,7 +89,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (game.repeatDirections || game.needsTime) { cancelAnimationFrame(frame); frame = 0; }
     };
     // MJ-4: the time of the game, for the record of this game and level in this browser.
-    const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
+    const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}${tune.from ? `:${tune.from}` : ''}`;
     let played = 0, newRecord = false;
     // MJ-5: P (or leaving the board) pauses a game being played; a click or P again goes on.
     let pausedGame = false;
@@ -395,7 +395,7 @@ export function arcadePreview<S extends ArcadeState>(game: ArcadeGame<S>) {
     canvas.height = game.height;
     const g = canvas.getContext('2d');
     if (!g) return;
-    const state = game.init(levelOf(settings.size), settings.seed, { lives: settings.lives, goal: settings.goal });
+    const state = game.init(levelOf(settings.size), settings.seed, { lives: settings.lives, goal: settings.goal, from: settings.from });
     // JEUX-1: what the level asks, read before the game moves (« Cibles : 0 / 8 · Manquées : 0 / 3 »).
     const start = game.status(state);
     state.phase = 'play';

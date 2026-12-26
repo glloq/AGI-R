@@ -1,0 +1,57 @@
+# 198. Niveau 02 « Qualification sensorielle et sportive »
+
+Dossier de greg du 26 décembre 2026 (v0.1). Première version jouable : volumes simples, logique complète, décor léger.
+Carte à part, `niveau-2` (« Charger », `/AGI-R/Lab/niveau-2`). Rien n'y mène depuis le jeu, et la branche n'est pas fusionnée avant l'accord de greg.
+
+Code : `src/content/maps/niveau-2.ts` et `niveau-2/` (un fichier par pièce, comme le niveau 01). Tests : `tests/niveau-2.test.ts`.
+
+## Parcours
+
+| Pièce | Ce qu'on y fait | Ce qui ouvre la suite |
+| --- | --- | --- |
+| Sas | Sortie de capsule, ZIA confirme l'embauche provisoire | Quelques secondes devant la capsule |
+| Test 04, acuité visuelle | Trois planches, un mot chacune, écrits au téléphone | Les trois mots |
+| Test 05, mémoire | Appareil photo donné ; A : cinq symboles ; B : une pièce changée ; borne : 3, 4 puis 5 signaux | Les trois exercices |
+| Test 06, sport | Boost donné ; sprint, arrêt, demi-tour, slalom, porte minutée | L'arrivée |
+| Résultats | Trois tests affichés comme réussis ; CLERK, occupé, tamponne puis ouvre la trappe d'un conduit | Le bout du conduit : fin, et solution du niveau 03 |
+
+Test 04 : la planche 1 se lit au zoom depuis les garde-corps, la planche 2 tête relevée, la planche 3 replié. Le test vérifie les hauteurs d'œil.
+
+Fin (greg, 2026-12-26) : la même que celle du niveau 01, par `src/content/maps/clerk-way-out.ts` (docs/183, docs/197). La trappe s'ouvre quelques secondes après l'arrivée au guichet. La solution n'est donnée que par l'écran de fin.
+
+## Aucune impasse
+
+- Une erreur ne fait rien perdre : le mot est redemandé, le pupitre repart du premier symbole, la borne montre à nouveau la séquence.
+- Course ratée : un portillon ramène au départ. Le temps augmente après 2 puis 4 échecs. Un faux départ rouvre le portillon.
+- Revenir au pupitre sans photo : ZIA le dit, l'exercice B attend.
+- Portes, exercices, chronomètre et pièce remplacée sont gardés par la sauvegarde.
+
+## Valeurs provisoires, à régler après essai
+
+| Réglage | Valeur | Où |
+| --- | --- | --- |
+| Temps de la course | 25 s, puis 32 s, puis 48 s | `COURSE_LIMITS`, `commun.ts` |
+| Mots des planches | OBÉIR, PRODUIRE, SOURIRE | `WORDS`, `commun.ts` |
+| Combinaison A | étoile, croix, rond, éclair, triangle | `MOTIF`, `22-memoire.ts` |
+| Pièce remplacée (B) | place 4 | `CHANGED`, `22-memoire.ts` |
+| Borne | de 3 à 5 signaux, 0,8 s, 9 erreurs | `SIMON`, `22-memoire.ts` |
+| Code du niveau 03 | « À DÉFINIR », en grand sur l'écran de fin | `LEVEL_3_CODE`, `commun.ts` |
+
+L'exercice B est la « variante à valider » du dossier : `INSPECTION = false` l'enlève sans autre changement.
+
+## Écarts avec le dossier
+
+- Un portillon de retour a été ajouté au test 06, pour recommencer sans refaire le tour.
+- Les sons sont ceux que le jeu possède déjà.
+- Le tableau des résultats n'affiche que des valeurs mesurées par le jeu.
+
+## Ajouts au moteur
+
+- Mini-jeu Séquence sur une borne G0, avec une « longueur au départ » (`grid.from`, réglable dans la fiche du mini-jeu).
+- Sans projecteur, un clic sur la dernière photo l'agrandit. Deux doigts, la molette ou les boutons − et + la zooment, un glissé la déplace dans son cadre : ni la page ni la vue de R-01 ne bougent. « Fermer », Échap ou la vignette la rangent. Voir ADR 0270.
+
+## Limites connues
+
+- 303 objets sur 800, mais 239 sur 250 par vue : enrichir le décor demandera de passer à six pièces (seules les pièces visibles sont alors dessinées, docs/162) ou de regrouper des objets.
+- Fluidité à 20 images par seconde non mesurée sur le PC de greg. Le chronomètre, lui, donne le même temps à 20 et 60 images par seconde (testé).
+- Le tactile n'a pas été essayé sur un vrai téléphone.

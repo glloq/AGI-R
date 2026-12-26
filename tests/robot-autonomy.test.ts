@@ -3,6 +3,7 @@ import { autonomyText, playMinutes } from '../src/apps/battery-autonomy';
 import { CAPSULE_BATTERY } from '../src/content/capsule';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { niveau1Room } from '../src/content/maps/niveau-1';
+import { niveau2Room } from '../src/content/maps/niveau-2';
 import { n1Room } from '../src/content/maps/une-piece';
 import type { RobotModeId } from '../src/content/robot-modes';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -46,7 +47,7 @@ describe('autonomie de R-01', () => {
   });
 
   it('les cartes du jeu ont toutes cette batterie', () => {
-    for (const room of [complexeRoom(), n1Room(), niveau1Room()]) expect(room.battery).toMatchObject(CAPSULE_BATTERY);
+    for (const room of [complexeRoom(), n1Room(), niveau1Room(), niveau2Room()]) expect(room.battery).toMatchObject(CAPSULE_BATTERY);
   });
 
   it('la ligne des réglages du robot, vide quand rien ne coûte', () => {

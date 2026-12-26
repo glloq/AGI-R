@@ -15,7 +15,7 @@ it('ARC-01 · catalogue publié et partition historique', () => {
   expect(new Set(MINI_GAME_IDS).size).toBe(18);
   expect(new Set(ALL_MINI_GAME_IDS).size).toBe(27);
   expect(GENERATIONS.map(g => MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === g).length)).toEqual([4, 8, 6, 0]);
-  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms', 'relay-bench'], ['classifier', 'microcode']]);
+  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'sequence', 'black-box', 'beams'], ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms', 'relay-bench'], ['classifier', 'microcode']]);
   for (const id of ALL_MINI_GAME_IDS) {
     expect(miniGameIcon(id)).toContain('<svg');
     expect(MINI_GAME_RULES[id].rule).toBeTruthy();

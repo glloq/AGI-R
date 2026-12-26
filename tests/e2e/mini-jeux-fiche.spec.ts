@@ -190,7 +190,7 @@ test('BORNES-1 · quatre bornes en images, chacune avec ses jeux et sa coque, un
   await expect(left.locator('[data-equipment-model]')).toHaveCount(5 + TABLE_KINDS.length);
   await expect(left.locator('[data-equipment-model^="prefab:table-"]')).toHaveCount(TABLE_KINDS.length);
   await expect(left.locator('[data-equipment-model="prefab:logic-table"]')).toBeVisible();
-  await expect(tiles.locator('small')).toHaveText(['6 jeux', '8 jeux', '11 jeux', '2 jeux']);
+  await expect(tiles.locator('small')).toHaveText(['7 jeux', '8 jeux', '11 jeux', '2 jeux']);
   for (const id of GENERATIONS) await expect(left.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"] img`)).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
   const pictures = await tiles.locator('img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src));
   expect(new Set(pictures).size).toBe(4);

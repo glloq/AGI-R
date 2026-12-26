@@ -116,6 +116,14 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .photo-slot[hidden] { display: none; }
 .photo-slot img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .photo-slot-memory { transform: translate(28px, 16px); border-color: #d83a3a; }
+/* Docs/198: the only photo, enlarged by a click where no projector shows it. */
+.photo-enlarged { position: absolute; width: max-content; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 10px 6px; background: #f4f1e8; color: #22313c; box-shadow: 0 10px 40px #000a; display: grid; gap: 6px; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+.photo-open, .photo-enlarged, .photo-enlarged-frame { touch-action: none; }
+.photo-enlarged-frame { overflow: hidden; cursor: grab; }
+.photo-enlarged-frame:active { cursor: grabbing; }
+.photo-enlarged-frame img { display: block; width: auto; height: auto; min-width: min(60vmin, 80vw); max-width: 80vw; max-height: 68vh; object-fit: contain; transform-origin: 0 0; pointer-events: none; }
+.photo-enlarged-frame-tools { display: flex; justify-content: center; gap: 8px; }
+.photo-enlarged-frame-tools button { min-width: 44px; min-height: 36px; color: #fff; }
 .photo-slot[aria-pressed="true"] { z-index: 2; outline: 2px solid #f2b632; outline-offset: 1px; }
 .photo-keep {
   position: absolute;
