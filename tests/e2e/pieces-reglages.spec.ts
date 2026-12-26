@@ -33,9 +33,24 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
   await expect(card.locator('[data-room-theme-card]').first()).toBeVisible();
   await card.locator('[data-room-theme-card="corridor"]').click();
   await expect(card.locator('[data-room-theme-card="corridor"]')).toHaveAttribute('aria-pressed', 'true');
+  // PLINTHES-1: their own line, which says what the room has; then their height, colour and material.
+  const skirting = card.locator('[data-room-card-part="skirting"]');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : aucune');
+  await skirting.locator('> summary').click();
+  await expect(skirting.locator('[data-skirting-height]')).toHaveCount(0);
+  await skirting.locator('[data-skirting]').selectOption('wood');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 12 cm');
+  await skirting.locator('[data-skirting-height]').selectOption('0.2');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 20 cm');
+  await skirting.locator('[data-surface-preset="tiles"]').click();
+  await expect(skirting.locator('[data-surface-preset="tiles"]')).toHaveAttribute('aria-pressed', 'true');
+  await skirting.locator('[data-skirting-color]').fill('#2f6f8f');
+  await expect(skirting.locator('[data-skirting-color]')).toHaveValue('#2f6f8f');
+  await expect(skirting.locator('[data-surface-preset="tiles"]')).toHaveAttribute('aria-pressed', 'true');
+  await skirting.locator('[data-skirting-reset]').click();
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 12 cm');
+  await skirting.locator('[data-skirting-height]').selectOption('0.2');
   await card.locator('[data-room-card-part="more"] > summary').click();
-  await card.locator('[data-room-skirting]').selectOption({ index: 1 });
-  await expect(card.locator('[data-room-skirting]')).not.toHaveValue('');
   await card.locator('[data-room-network]').selectOption('1');
   await expect(card.locator('[data-room-network]')).toHaveValue('1');
   await card.locator('[data-room-card-part="surfaces"] > summary').click();

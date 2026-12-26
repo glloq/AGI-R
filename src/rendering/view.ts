@@ -1880,7 +1880,7 @@ export class View {
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
-          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name === 'low-walls' ? 'Murets' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('low-walls') ? 'Murets' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
         ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D, zones: this.zonesOfObject(hull) })),
@@ -2707,7 +2707,7 @@ export class View {
     // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
     // Edit mode: the routes hidden in the editor are left out (« Étage seul »).
     const shown = this.editable && this.hiddenIds.size ? this.routes.filter(route => !this.hiddenIds.has(route.id)) : this.routes;
-    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
+    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id), key => this.surfaces.material(key));
     this.linesBuilt = JSON.stringify(this.routes);
     canvas.dataset.routeBuilds = String(++this.lineBuilds);
     this.changes++;

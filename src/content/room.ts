@@ -951,7 +951,8 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({
+/** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
+export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
    * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the
@@ -1050,6 +1051,9 @@ export const floorPlanSchema = z.strictObject({
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
+    /** Height (m) and finish of the skirting boards (lot PLINTHES-1, optional fields: no new version). Absent: their style's. */
+    skirtingHeight: z.optional(num(0.03, 0.3)),
+    skirtingFinish: z.optional(planFinish),
     /**
      * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.

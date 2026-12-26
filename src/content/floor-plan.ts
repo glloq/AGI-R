@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
@@ -523,7 +523,7 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
     if (segment.kind !== 'wall') continue;
     ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
       if (!room?.skirting) return;
-      const style = SKIRTING_STYLES[room.skirting];
+      const style = skirtingLook(room)!;
       const line = segment.line + side * (half + style.thickness / 2);
       const inRoom = (along: number) => (segment.axis === 'x' ? roomAt(plan, along, line) : roomAt(plan, line, along)) === room;
       const end = (at: number, outward: number) => {
@@ -614,7 +614,7 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
     ? { x: segment.from - half, z: segment.line - half, width: segment.to - segment.from + plan.wall, depth: plan.wall }
     : { x: segment.line - half, z: segment.from - half, width: plan.wall, depth: segment.to - segment.from + plan.wall }));
   const boards = skirtingBoards(plan, segments).map(board => {
-    const thickness = SKIRTING_STYLES[board.room.skirting!].thickness;
+    const thickness = skirtingLook(board.room)!.thickness;
     return board.axis === 'x'
       ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
       : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from };
@@ -624,7 +624,7 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
   for (const foot of feet) {
     const room = foot.room;
     if (!room?.skirting) continue;
-    const thickness = SKIRTING_STYLES[room.skirting].thickness;
+    const thickness = skirtingLook(room)!.thickness;
     const rects: Rect[] = [];
     for (const box of foot.boxes) rects.push(...subtractAll([grow(box, thickness)], [...solid, ...rects]));
     const inside = normalize(rects.flatMap(rect => roomRects(room).flatMap(part => intersection(rect, part) ?? []))).filter(rect => rect.width > EPS && rect.depth > EPS);
@@ -645,7 +645,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
     byRoom.get(room)!.push(rect);
   };
   for (const board of skirtingBoards(plan, segments)) {
-    const { thickness } = SKIRTING_STYLES[board.room.skirting!];
+    const { thickness } = skirtingLook(board.room)!;
     add(board.room, board.axis === 'x'
       ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
       : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from });
@@ -653,7 +653,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
   for (const ring of skirtingRings(plan, segments)) for (const rect of ring.rects) add(ring.room, rect);
   const entities: Entity[] = [];
   for (const [room, rects] of byRoom) {
-    const style = SKIRTING_STYLES[room.skirting!];
+    const style = skirtingLook(room)!;
     const base = roomRaise(room);
     for (let start = 0; start < rects.length; start += 12) {
       const chunk = rects.slice(start, start + 12);
@@ -665,9 +665,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
         // A cove casts its shadow like the floor it rises from: same batch as the floor (one draw call less).
         ...(style.fromFloor ? {} : { castShadow: false }),
         position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
-        ...(style.fromFloor
-          ? { color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor) }
-          : { color: style.tint, surface: { material: style.material, tint: style.tint } }),
+        color: colourOf(style.finish, '#6f7a80'), surface: finishOf(style.finish),
         ...(chunk.length > 1 ? {
           colliders: chunk.map(rect => ({
             min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
