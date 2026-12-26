@@ -15,9 +15,22 @@ Code : `src/content/maps/niveau-2.ts` et `niveau-2/` (un fichier par pièce, com
 | Test 06, sport | Boost donné ; sprint, arrêt, demi-tour, slalom, porte minutée | L'arrivée |
 | Résultats | Trois tests affichés comme réussis ; CLERK, occupé, tamponne puis ouvre la trappe d'un conduit | Le bout du conduit : fin, et solution du niveau 03 |
 
-Test 04 : la planche 1 se lit au zoom depuis les garde-corps, la planche 2 tête relevée, la planche 3 replié. Le test vérifie les hauteurs d'œil.
+Test 04 : la planche 1 se lit au zoom depuis une barrière à 3,5 m, que R-01 ne passe ni dessous ni dessus (greg, 26 décembre) et qui laisse voir ; son mot est illisible sans zoom. La planche 2 tête relevée, la planche 3 replié. Le test vérifie les hauteurs d'œil.
 
 Fin (greg, 2026-12-26) : la même que celle du niveau 01, par `src/content/maps/clerk-way-out.ts` (docs/183, docs/197). La trappe s'ouvre quelques secondes après l'arrivée au guichet. La solution n'est donnée que par l'écran de fin.
+
+## L'habillage
+
+Demande de greg (26 décembre) : « un effort pour l'habillage du niveau 2 ». Une identité par pièce, dans `25-habillage.ts` (décor seul, aucune logique), avec les aides du niveau 01 (`surfaces.ts`).
+
+| Pièce | Identité |
+| --- | --- |
+| Sas | Tôle bleue, sol à pastilles, bandes de sécurité, tickets d'attente, porte cernée de vert |
+| Test 04 | Clinique : carrelage menthe, mur de lecture bleu, planche encadrée de lumière, yeux peints, lunettes en néon |
+| Test 05 | Archives : moquette et papier peint violets, boiseries, bandes magnétiques, fichier, rappels qui ne rappellent rien |
+| Réserve | Pièce facultative à l'ouest du test 05 : souvenirs des anciens stagiaires. Rien à y faire |
+| Test 06 | Stade : piste rouge, pelouse, calicots, sponsors, record, tribune en carton, podium |
+| Résultats | Cérémonie : tapis rouge, cordons, marbre, dorures |
 
 ## Aucune impasse
 
@@ -30,7 +43,7 @@ Fin (greg, 2026-12-26) : la même que celle du niveau 01, par `src/content/maps/
 
 | Réglage | Valeur | Où |
 | --- | --- | --- |
-| Temps de la course | 25 s, puis 32 s, puis 48 s | `COURSE_LIMITS`, `commun.ts` |
+| Temps de la course | 30 s, puis 38 s, puis 56 s (25 s environ sans accélérer ni se tromper) | `COURSE_LIMITS`, `commun.ts` |
 | Mots des planches | OBÉIR, PRODUIRE, SOURIRE | `WORDS`, `commun.ts` |
 | Combinaison A | étoile, croix, rond, éclair, triangle | `MOTIF`, `22-memoire.ts` |
 | Pièce remplacée (B) | place 4 | `CHANGED`, `22-memoire.ts` |
@@ -52,6 +65,6 @@ L'exercice B est la « variante à valider » du dossier : `INSPECTION = false` 
 
 ## Limites connues
 
-- 303 objets sur 800, mais 239 sur 250 par vue : enrichir le décor demandera de passer à six pièces (seules les pièces visibles sont alors dessinées, docs/162) ou de regrouper des objets.
+- 443 objets sur 800, 141 sur 250 par vue au plus : à six pièces, le jeu ne dessine que celles qui sont en vue (docs/162).
 - Fluidité à 20 images par seconde non mesurée sur le PC de greg. Le chronomètre, lui, donne le même temps à 20 et 60 images par seconde (testé).
 - Le tactile n'a pas été essayé sur un vrai téléphone.

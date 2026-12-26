@@ -9,7 +9,7 @@ export const box = (id: string, label: string, position: readonly [number, numbe
 
 /** Each room as a box [x, z, width, depth], for its decor, its zone and the tests (greg's document, § 6). */
 export const ROOMS = {
-  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 6],
+  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], reserve: [3, 8.5, 4, 5.5], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 6],
 } as const satisfies Record<string, Rect>;
 export type Room2 = keyof typeof ROOMS;
 
@@ -22,7 +22,7 @@ export const LEVEL_3_CODE = 'À DÉFINIR';
 /** The duct CLERK opens, out through the south wall. */
 export const WAY_OUT_DUCT = 'sortie';
 /** Test 06, tenths of a second allowed from the green light to the timed door: at first, after 2 failures, after 4. */
-export const COURSE_LIMITS = [250, 320, 480] as const;
+export const COURSE_LIMITS = [300, 380, 560] as const;
 
 export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2b632';
 
@@ -33,7 +33,7 @@ export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2
  *          │ Sas  → 04 Acuité visuelle       │
  *     z 4  └──────┤                          │
  *     z 7         └────┬─────────↓───────────┤
- *                      │ 05 Mémoire          │
+ *            Réserve ← │ 05 Mémoire          │
  *     z 14 ┌───────────┴─────────↓───────────┴──┐
  *          │ 06 Sport                           │
  *     z 24 ├──↓───┬─────────────────────────────┘
@@ -50,17 +50,20 @@ export function niveau2Plan(): FloorPlanInput {
     rooms: [
       room('sas', 'Sas de qualification', ROOMS.sas, 'corridor', { ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
       room('optique', 'Test 04 · Acuité visuelle', ROOMS.optique, 'lab', { ...none, height: 4, floor: { material: 'resin', tint: '#dfe5e6' }, walls: { material: 'plaster', tint: '#f0ece0' }, ceiling: { material: 'panels', tint: '#f4f6f6' } }),
-      room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { ...none, height: 3.5, floor: { material: 'tiles', tint: '#c9c5bb' }, walls: { material: 'plaster', tint: '#d6d0c3' } }),
-      room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#b9bfc1' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
-      room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
+      room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { ...none, height: 3.5, floor: { material: 'carpet-tiles', tint: '#d9d0e6' }, walls: { material: 'wallpaper', tint: '#d9cfe2' } }),
+      // Off the path: a small store to look at. With six rooms, the level draws only those in sight (docs/162).
+      room('reserve', 'Réserve des souvenirs', ROOMS.reserve, 'office', { ...none, floor: concrete('#8b8494'), walls: { material: 'plaster', tint: '#a698b3' } }),
+      room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#dfe5e8' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
+      room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: { material: 'marble', tint: '#ddd5c4' }, walls: { material: 'wallpaper', tint: '#e2d3ab' } }),
     ],
     // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`).
     ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 32.3]], hatch: [true, false], capped: [false, true], leds: true }],
-    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11.25, 14), door('resultats', 2.5, 24)],
+    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11.25, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],
       ['optique-1', 6, 3.8], ['optique-2', 10, 3.8], ['optique-3', 14, 3.8],
       ['memoire-1', 8.6, 10], ['memoire-2', 12.4, 9.6], ['memoire-3', 13.4, 12.4],
+      ['reserve-1', 5.2, 11.4],
       ['sport-1', 3, 16], ['sport-2', 13, 16], ['sport-3', 3, 21], ['sport-4', 13, 20.6],
       ['bilan-1', 1.6, 26.5], ['bilan-2', 3.4, 26.5],
     ] as const).map(([id, x, z]) => ({ id, x, z, look: id.startsWith('sport') ? 'tubes' as const : 'panel' as const, color: id.startsWith('memoire') ? '#fff1dc' : '#eef6ff', intensity: id.startsWith('sas') || id.startsWith('bilan') ? 3 : 5 })),

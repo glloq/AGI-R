@@ -68,7 +68,7 @@ export default {
       sign('pupitre-titre', 'RESTITUEZ LA COMBINAISON A', [DESK.x, 1.42, 13.915], 'north', [2.7, 0.24], { background: NAVY }),
       ...SIGNS.map((name, k) => symbol(`touche-symbole-${name}`, 'Symbole du bouton', name, [buttonX(k), 0.56, DESK.z - 0.258], 'north', 0.24, TINT[name])),
       ...SIGNS.map((name, k) => box(`touche-fond-${name}`, 'Fond du symbole', [buttonX(k), 0.56, DESK.z - 0.252], [0.28, 0.28, 0.006], '#fdfdf8', { solid: false })),
-      { ...painted('sol-pupitre', 'RESTITUTION', [DESK.x, 12.35], [1.7, 0.26], '#6e6483'), yaw: 2 },
+      { ...painted('sol-pupitre', 'RESTITUTION', [DESK.x, 12.35], [1.7, 0.26], '#ffffff'), yaw: 2 },
       zone('zone-pupitre', 'Zone · pupitre de restitution', [DESK.x, 0.5, 12.6], [3, 1, 1.6]),
       zone('zone-coin', 'Zone · derrière la cloison', [8.5, 0.5, 9.8], [2.7, 1, 3.4]),
     );
@@ -105,7 +105,7 @@ export default {
     // ---- The room.
     put('kit:tambour-cabinet', 'armoire-memoire-1', 'Armoire : souvenirs classés', [7.7, 13.6], {}, 2);
     put('kit:tambour-cabinet', 'armoire-memoire-2', 'Armoire : souvenirs égarés', [8.8, 13.6], {}, 2);
-    put('kit:plant-snake', 'plante-memoire', 'Plante (se souvient de l’eau)', [9.7, 13.7]);
+    put('kit:plant-snake', 'plante-memoire', 'Plante (se souvient de l’eau)', [15.68, 13.65]);
     put('kit:office-chair', 'fauteuil-memoire', 'Fauteuil', [15.55, 12.4], {}, 3);
     const violet = ['plaster', '#9c93ae'] as const;
     add(

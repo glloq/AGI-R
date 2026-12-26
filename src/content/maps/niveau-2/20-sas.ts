@@ -14,7 +14,7 @@ export default {
       sign('sas-titre', 'QUALIFICATION', [1.4, 2.35, 0.085], 'south', [2, 0.28], { background: NAVY }),
       paper('programme', 'PROGRAMME DU STAGIAIRE', ['04 · Acuité visuelle', '05 · Mémoire', '06 · Activité sportive', '', 'Durée : jusqu’à réussite.'], [1.4, 1.4, 0.085], 'south', [1.1, 1.4]),
       { ...painted('sol-trainee', 'TRAINEE', [1.95, 1.2], [1.7, 0.4], '#f2b632'), yaw: 3 },
-      ...mockDoor('sas-arriere', 'human', 'RETOUR\nCONDAMNÉ', 'south', [1.9, 4]),
+      ...mockDoor('sas-arriere', 'human', 'RETOUR\nCONDAMNÉ', 'south', [1.9, 3.925]),
       poster('affiche-sas', 'agir-discipline', [3.35, 1.5, 3.915], 'north', [0.7, 0.7]),
       sign('sas-suite', '04 →', [3.915, 2.4, 2.9], 'west', [0.8, 0.22], { background: PAPER, color: INK }),
       zone('zone-accueil', 'Zone · devant la capsule', [2.6, 0.5, 2], [2.4, 1, 3.6]),

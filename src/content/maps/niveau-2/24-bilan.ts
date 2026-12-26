@@ -33,7 +33,7 @@ export default {
       { ...painted('sol-stagiaire', 'TRAINEE', [2.5, 26.4], [1.7, 0.4], YELLOW), yaw: 2 },
       poster('affiche-bilan-1', 'agir-qualite', [0.085, 1.5, 24.55], 'east', [0.7, 0.7]),
       poster('affiche-bilan-2', 'agir-z', [4, 1.6, 24.085], 'south', [0.7, 0.7]),
-      ...mockDoor('bilan-archives', 'robot', 'ARCHIVES', 'east', [5, 25]),
+      ...mockDoor('bilan-archives', 'robot', 'ARCHIVES', 'east', [4.925, 25]),
       sign('sortie-titre', 'TRANSIT', [4.1, 0.95, 29.915], 'north', [1, 0.24], { background: NAVY }),
     );
     wayOut.entities({ put });

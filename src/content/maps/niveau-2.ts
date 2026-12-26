@@ -1,6 +1,7 @@
 import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
+import { withSolidBodies } from '../tube-solid';
 import type { NiveauPart } from './niveau-1/commun';
 import { niveau2Plan, room2Zone, ROOMS, type Room2 } from './niveau-2/commun';
 import sas from './niveau-2/20-sas';
@@ -8,8 +9,9 @@ import optique from './niveau-2/21-optique';
 import memoire from './niveau-2/22-memoire';
 import sport from './niveau-2/23-sport';
 import bilan from './niveau-2/24-bilan';
+import habillage from './niveau-2/25-habillage';
 
-const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan];
+const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan, habillage];
 
 /**
  * Level 2, « Qualification sensorielle et sportive » (docs/198, ADR 0270; greg's design document,
@@ -18,7 +20,8 @@ const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan];
  * reads its results. Its own map at /AGI-R/Lab/niveau-2: nothing leads to it until greg has played it.
  */
 export function niveau2Room(): Room {
-  return demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
+  // The barrier of test 04 is solid: its boxes are computed like the Studio does.
+  return withSolidBodies(demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
     spawn: [1.7, 0, 2.9],
     spawnHeading: -90,
     battery: { ...CAPSULE_BATTERY, startPercent: 60 },
@@ -52,5 +55,5 @@ export function niveau2Room(): Room {
       { id: 'bilan', label: 'Lire ses résultats', signal: 'level02-complete', expected: true },
     ] },
     stats: { show: ['time', 'distance', 'bumps', 'photos', 'battery-left', 'zia-answers'] },
-  });
+  }));
 }

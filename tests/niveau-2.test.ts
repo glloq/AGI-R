@@ -3,7 +3,8 @@ import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
-import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan } from '../src/content/maps/niveau-2/commun';
+import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
+import { CHART } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { exitWords } from '../src/content/exit-words';
@@ -150,6 +151,34 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
     expect(taken).toBe(`${CLERK}-sortie`);
     expect(exitWords(world.room.entities.find(entity => entity.id === taken))?.answer).toBe('À DÉFINIR');
+  });
+
+  it('test 04 : rien ne passe la barrière de la planche à lire de loin, ni replié, ni relevé, ni en sautant (greg, 2026-12-26)', () => {
+    for (const kind of ['compact', 'tall'] as const) for (const [from, to] of [[[11.7, 1.7], [14.5, 1.7]], [[11.8, 2.6], [14.5, 2.6]], [[13.4, 4.2], [13.4, 1.7]], [[15.7, 4.2], [15.7, 1.7]]] as [number, number][][]) {
+      const world = start();
+      place(world, ...from!);
+      mode(world, kind);
+      for (const leap of [false, true]) {
+        if (leap) world.apply({ type: 'jump', power: 1 } as WorldAction);
+        expect(goes(world, to!), `${kind} ${from} ${leap}`).toBe(false);
+        expect(world.player[0] < CHART.barrier || world.player[2] > 3.3).toBe(true);
+      }
+    }
+  });
+
+  it('test 06 : le slalom ne se traverse pas en ligne droite', () => {
+    for (const z of [17.9, 18.4, 20, 20.5]) {
+      const world = start();
+      place(world, 16.8, z);
+      expect(goes(world, [6.2, z]), `z ${z}`).toBe(false);
+    }
+  });
+
+  it('chaque porte de décor est devant son mur', () => {
+    const doors = room.entities.filter(entity => /^decor-[a-z-]+$/.test(entity.id) && !/-(cadre|nom)$/.test(entity.id));
+    expect(doors.length).toBeGreaterThanOrEqual(7);
+    const inside = ([x, , z]: readonly number[]) => Object.values(ROOMS).some(([x0, z0, w, d]) => x! > x0 + 0.075 && x! < x0 + w - 0.075 && z! > z0 + 0.075 && z! < z0 + d - 0.075);
+    expect(doors.filter(door => !inside(door.position)).map(door => door.id)).toEqual([]);
   });
 
   it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {

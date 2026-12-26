@@ -24,7 +24,7 @@ const STATE = 'course', CHRONO = 'chrono', LIMIT = 'chrono-limite', FIFTH = 'chr
 const at = (value: number) => ({ memory: STATE, compare: 'equal', value }) as const;
 const HIGH = 0.95, TIME_LAMPS = [1, 2, 3, 4, 5] as const;
 
-const wall = (id: string, label: string, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [y0, y1]: readonly [number, number], tint = '#7f8a90'): Entity =>
+const wall = (id: string, label: string, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [y0, y1]: readonly [number, number], tint = '#cdd7dc'): Entity =>
   box(id, label, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], tint);
 /** A gate that slides into the wall beside it. */
 const gate = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], travel: readonly [number, number, number]): Entity =>
@@ -66,7 +66,7 @@ export default {
       zone('zone-depart', 'Zone · départ', [START.x, 0.5, START.z], [1.3, 1, 2]),
       { ...painted('sol-depart', 'DÉPART', [START.x, START.z], [1.6, 0.42], YELLOW), yaw: 3 },
       { ...painted('sol-sprint', 'SPRINT', [8.6, START.z], [2, 0.5], '#ffffff'), yaw: 3 },
-      { ...painted('sol-frein', 'STOP', [(BRAKE.x0 + BRAKE.x1) / 2, START.z], [1.1, 0.42], '#a8433f'), yaw: 3 },
+      { ...painted('sol-frein', 'STOP', [(BRAKE.x0 + BRAKE.x1) / 2, START.z], [1.1, 0.42], '#ffffff'), yaw: 3 },
       zone('zone-freinage', 'Zone · freinage', [(BRAKE.x0 + BRAKE.x1) / 2, 0.5, 15.6], [BRAKE.x1 - BRAKE.x0, 1, 3]),
       zone('zone-porte-passee', 'Zone · porte temporisée passée', [2.45, 0.5, 19.15], [4.6, 1, 3.7]),
       zone('zone-arrivee', 'Zone · arrivée', [2.45, 0.5, 22.75], [4.6, 1, 2.1]),
@@ -80,7 +80,12 @@ export default {
     for (const [id, z, tint] of [['feu-rouge', 15.2, '#e0483e'], ['feu-vert', 16.1, '#3fae5a']] as const) add({ ...piece(structure, 'kit:rotating-beacon', id, id === 'feu-rouge' ? 'Feu rouge' : 'Feu vert', [4, z], { position: [3.9, 1.42, z], size: [0.26, 0.3, 0.26], color: tint }), mechanism: { type: 'lamp' } } as Entity);
     for (const k of TIME_LAMPS) put('kit:signal-lamp', `chrono-${k}`, `Temps restant ${k}`, [west, TIMED.z], { position: [west, 2.01, TIMED.z + 1.1 - (k - 1) * 0.55], color: '#ffb000', mechanism: { type: 'lamp' } });
     CONES.forEach((x, k) => put('kit:traffic-cone', `cone-${k + 1}`, `Cône ${k + 1}`, [x, TIMED.z]));
-    BARRIERS.forEach(([x, side], k) => put('kit:site-barrier', `barriere-${k + 1}`, `Barrière ${k + 1}`, [x, side === 'n' ? 18.1 : 20.3], { size: [1.3, 0.8, 0.3], position: [x, 0.4, side === 'n' ? 17.94 : 20.47] }, 1));
+    // Stopped as a whole: a folded R-01 would pass under its boards, so a kick board shows that it does not.
+    BARRIERS.forEach(([x, side], k) => {
+      const z = side === 'n' ? 17.94 : 20.47;
+      put('kit:site-barrier', `barriere-${k + 1}`, `Barrière ${k + 1}`, [x, z], { size: [0.3, 0.8, 1.3], position: [x, 0.4, z], colliders: undefined }, 1);
+      add(box(`barriere-bas-${k + 1}`, 'Plinthe de barrière', [x, 0.17, z], [0.04, 0.26, 1.14], YELLOW, { solid: false, surface: { material: 'hazard' } }));
+    });
     // ---- Around: what a gymnasium needs, and what R-01 does not.
     put('capsule-station', 'recharge-sport', 'Station de recharge', [7.4, 14.42]);
     put('kit:diagnostic-station', 'terminal-sport', 'Terminal du médecin du sport', [0.42, 16.55], {}, 1);
@@ -88,11 +93,11 @@ export default {
     put('kit:changing-bench', 'banc-sport', 'Banc de vestiaire', [15.2, 23.6], {}, 2);
     put('kit:water-cooler', 'fontaine-sport', 'Fontaine à eau (sueur obligatoire)', [13.9, 23.7], {}, 2);
     put('kit:stretcher', 'brancard', 'Brancard (déjà sorti)', [11.6, 23.2], {}, 1);
-    const padded = ['rubber-floor', '#5c666b'] as const;
+    const padded = ['rubber-floor', '#3b5468'] as const;
     add(
       sign('test-06', 'TEST 06 · APTITUDE SPORTIVE', [7.4, 2.85, 14.085], 'south', [4.4, 0.42], { background: NAVY }),
       sign('test-06-regle', 'Sprint. Arrêt. Slalom.\nPorte temporisée. Passage compact.', [7.4, 2.4, 14.085], 'south', [4.4, 0.36], { background: PAPER, color: INK }),
-      ...mockDoor('vestiaires', 'human', 'VESTIAIRES\nCONDAMNÉS', 'east', [18, 22.4]),
+      ...mockDoor('vestiaires', 'human', 'VESTIAIRES\nCONDAMNÉS', 'east', [17.925, 22.4]),
       cladding('soubassement-nord-1', 'Soubassement renforcé', ROOMS.sport, 'north', [0.08, 10.43], [0, 0.7], padded),
       cladding('soubassement-nord-2', 'Soubassement renforcé', ROOMS.sport, 'north', [12.07, 17.92], [0, 0.7], padded),
       cladding('soubassement-ouest', 'Soubassement renforcé', ROOMS.sport, 'west', [14.08, 23.92], [0, 0.7], padded),
@@ -100,7 +105,6 @@ export default {
       cladding('soubassement-est', 'Soubassement renforcé', ROOMS.sport, 'east', [14.08, 21.9], [0, 0.7], padded),
       poster('affiche-sport-1', 'agir-vite', [13.6, 1.75, 14.085], 'south', [0.9, 0.9]),
       poster('affiche-sport-2', 'effort', [15.4, 1.75, 14.085], 'south', [0.9, 0.9]),
-      poster('affiche-sport-3', 'agir-equilibre', [8.6, 1.75, 23.915], 'north', [0.9, 0.9]),
       poster('affiche-sport-4', 'agir-performances', [0.085, 1.75, 20], 'east', [0.9, 0.9]),
     );
   },

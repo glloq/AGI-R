@@ -14,9 +14,9 @@ type Node = Dialogue['nodes'][number];
 export const BOOTH = { x: [7, 9.2, 11.4], front: 1.25, height: 1.7 } as const;
 /** The slots [centre x, width, low, high]: high, only a raised head looks through it; low, only a folded one. */
 export const SLOTS = { high: [8.1, 0.9, 0.31, 0.4], low: [10.3, 1.1, 0, 0.26] } as const;
-/** The far chart: on the east wall, behind rails 3.5 m away. */
-export const CHART = { z: 1.7, y: 0.95, word: 0.42 } as const;
-const PANEL = '#dbe2e4';
+/** The far chart: on the east wall, behind a barrier 3.5 m away that stops R-01 like a wall (it neither folds under it nor jumps over it), thin enough to see through: the chart is read with the zoom (greg, 2026-12-26). */
+export const CHART = { z: 1.7, y: 0.95, word: 0.31, barrier: 12.4 } as const;
+const PANEL = '#cfe9e0';
 
 /** Front of a booth: a panel with a slot through it. */
 function front(id: string, x0: number, x1: number, [cx, width, low, high]: readonly [number, number, number, number]): Entity[] {
@@ -50,16 +50,14 @@ export default {
     .concat([{ id: 'test04-pass', label: 'Test 04 réussi', kind: 'flag', initial: false }, { id: 'examen-ouvert', label: 'Test 04 : questions posées', kind: 'flag', initial: false }]),
   entities: ({ structure, put, add }) => {
     const [x0, x1, x2] = BOOTH.x, depth = BOOTH.front - 0.075;
-    // ---- Chart 1, far away: its last line is read with the zoom, from the rails.
+    // ---- Chart 1, far away: its last line is read with the zoom, from the barrier.
     const line = (id: string, text: string, y: number, height: number, width: number) => sign(id, text, [15.895, y, CHART.z], 'west', [width, height], { background: '#fdfdf8', color: '#15191c', font: 'sans' });
     add(
       box('mire-fond', 'Planche 1', [15.91, CHART.y, CHART.z], [0.02, 1.5, 1.1], '#fdfdf8', { solid: false }),
       sign('mire-titre', 'PLANCHE 1', [15.895, 1.85, CHART.z], 'west', [1.1, 0.2], { background: NAVY }),
       line('mire-1', 'Z', 1.4, 0.36, 0.5), line('mire-2', 'I N D', 1.08, 0.22, 0.8), line('mire-3', 'U S T R', 0.86, 0.13, 0.7), line('mire-4', 'I E S . R H', 0.7, 0.08, 0.6),
-      line('mire-5', 'M E R C I . D E', 0.57, 0.055, 0.6), line('mire-mot', WORDS.far, CHART.word, 0.045, 0.26),
+      line('mire-5', 'M E R C I . D E', 0.57, 0.055, 0.6), line('mire-mot', WORDS.far, CHART.word, 0.02, 0.12),
     );
-    for (const [k, z] of [0.86, 2.46].entries()) put('kit:guard-rail', `garde-corps-${k + 1}`, 'Garde-corps', [12.4, z], { size: [1.58, 1.1, 0.08] }, 1);
-    for (const [k, x] of [13.29, 14.99].entries()) put('kit:guard-rail', `garde-corps-${k + 3}`, 'Garde-corps', [x, 3.3], { size: [1.68, 1.1, 0.08] });
     // ---- Charts 2 and 3: a word at the back of a booth, seen through its slot.
     for (const [k, x] of [x0, x1, x2].entries()) add(box(`cabine-cloison-${k + 1}`, 'Cloison d’examen', [x, BOOTH.height / 2, 0.075 + depth / 2 - 0.0125], [0.05, BOOTH.height, depth - 0.025], PANEL));
     add(
@@ -78,7 +76,7 @@ export default {
       // ---- The room: titles, the condemned gallery, posters.
       sign('test-04', 'TEST 04 · ACUITÉ VISUELLE', [9.2, 2.6, 0.085], 'south', [4, 0.42], { background: NAVY }),
       sign('test-04-regle', 'Trois planches.\nUn mot à lire en bas de chacune.', [9.2, 2.16, 0.085], 'south', [4, 0.36], { background: PAPER, color: INK }),
-      ...mockDoor('galerie-optique', 'human', 'GALERIE TECHNIQUE\nCONDAMNÉE', 'east', [16, 4.5]),
+      ...mockDoor('galerie-optique', 'human', 'GALERIE TECHNIQUE\nCONDAMNÉE', 'east', [15.925, 4.5]),
       cladding('bandeau-ouest', 'Bandeau', ROOMS.optique, 'west', [3.72, 6.92], [0.9, 1.1], ['plaster', '#8fa6b5']),
       cladding('bandeau-sud-1', 'Bandeau', ROOMS.optique, 'south', [4.08, 10.33], [0.9, 1.1], ['plaster', '#8fa6b5']),
       cladding('bandeau-sud-2', 'Bandeau', ROOMS.optique, 'south', [11.97, 15.92], [0.9, 1.1], ['plaster', '#8fa6b5']),
@@ -100,7 +98,7 @@ export default {
       { kind: 'start', id: 'debut', next: 'consigne' },
       { kind: 'say', id: 'consigne', channel: 'phone', mood: 'neutral', text: 'Examen visuel. Lisez les planches, écrivez les mots ici. Vous pouvez vous déplacer : je reste en ligne.', next: 'pause' },
       { kind: 'wait', id: 'pause', seconds: 2.5, look: 'scanning', next: 'planche-1-fait' },
-      ...question(1, 'Planche 1 : quel est le mot de la dernière ligne ?', FAR, [...HIGH, ...LOW], 'Non conforme. Placez-vous devant le garde-corps et réglez votre zoom.', 'planche-2-fait'),
+      ...question(1, 'Planche 1 : quel est le mot de la dernière ligne ?', FAR, [...HIGH, ...LOW], 'Non conforme. Restez derrière la barrière et réglez votre zoom.', 'planche-2-fait'),
       ...question(2, 'Planche 2 : quel mot voyez-vous debout, par la fente ?', HIGH, [...FAR, ...LOW], 'Non conforme. La fente est à hauteur d’une tête relevée. Approchez-vous.', 'planche-3-fait'),
       ...question(3, 'Planche 3 : quel mot voyez-vous par le bas ?', LOW, [...FAR, ...HIGH], 'Non conforme. Repliez-vous. Beaucoup d’employés y arrivent très bien.', 'fin'),
       { kind: 'end', id: 'fin', send: 'examen-fini' },
@@ -121,6 +119,9 @@ export default {
       do: [when([{ memory: 'test04-pass', is: false }], [{ do: 'say', text: 'Vue du robot, puis molette ou curseur : zoom. [1] replie R-01, [2] le relève.', seconds: 8 }])] },
   ],
   routes: [
+    // A post at each point: none stands before the chart.
+    { id: 'barriere-lecture', profile: 'barrier', kind: 'railing', style: 'cables', color: 'yellow', height: 1.1, radius: 0.02, solid: true, points: [[CHART.barrier, 0, 0.1], [CHART.barrier, 0, 1.2], [CHART.barrier, 0, 2.2], [CHART.barrier, 0, 3.3], [15.9, 0, 3.3]] },
+    { id: 'bord-lecture', profile: 'floor-line', width: 0.14, style: 'hazard', points: [[CHART.barrier - 0.16, 0.2], [CHART.barrier - 0.16, 3.46], [15.85, 3.46]] },
     ...[11.9, 9.9, 7.9].map((x, k) => ({ id: `ligne-optique-${k + 1}`, profile: 'floor-line', color: 'blue', width: 0.06, points: [[x, 1.45], [x, 2.6]] })),
     { id: 'circulation-optique', profile: 'floor-line', color: 'yellow', width: 0.1, arrows: 'forward', points: [[4.3, 3], [11.2, 3], [11.2, 6.8]] },
   ],
