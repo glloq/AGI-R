@@ -30,7 +30,7 @@ const before = (mode: RobotModeId, far: number, y = 0.3, extra: object = {}, mod
 const press = (world: World) => world.interact('bouton');
 
 test('chaque mécanisme actionné avec E a son geste, ou dit qu’il n’en a pas', () => {
-  const none: readonly string[] = ['exit', 'terminal', 'ai-console', 'push-block'];
+  const none: readonly string[] = ['exit', 'terminal', 'ai-console', 'push-block', 'clerk'];
   for (const type of Object.keys(ports) as (keyof typeof ports)[]) {
     const gesture = handGesture({ mechanism: { type } as never });
     expect(gesture !== undefined, type).toBe(ports[type].interactive === true && !none.includes(type));

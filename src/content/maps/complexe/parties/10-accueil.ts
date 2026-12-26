@@ -5,7 +5,7 @@ import type { Entity } from '../../../room';
 
 /** The big posters of the hall (greg: five at most in the arrival room): where along which wall, share of its height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number, string][] = [
-  [2.2, 'south', 0.75, 'agir-z'], [6.4, 'south', 0.5, 'agir-recharger'], [1.6, 'west', 0.6, 'agir-energie'],
+  [4.2, 'south', 0.75, 'agir-z'], [6.4, 'south', 0.5, 'agir-recharger'], [1.6, 'west', 0.6, 'agir-energie'],
 ];
 /** Radius of the signal cable. */
 const r = 0.012;
@@ -24,6 +24,7 @@ export default {
     add(board('panneau-accueil', 'À essayer', [
       'Salle rouge et mur sud : 11 tables [E].',
       'Mur ouest : levier, manivelle [E].',
+      'Mur sud : CLERK et son conduit.',
       'Pédale à l’ouest : le « Programme ».',
       'Boîtes et cônes : [R], puis [G].',
       '[3] humanoïde : la grande boîte.',

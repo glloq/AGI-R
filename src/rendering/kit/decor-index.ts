@@ -46,4 +46,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   39: ['cabinet-door', 'cabinet-latch', 'din-breaker', 'part-sensor', 'safety-mat', 'utility-post', 'agv-dock', 'hydraulic-unit', 'vacuum-unit', 'dust-collector', 'count-display', 'part-drill', 'dice-stamper', 'cube-saw', 'cube-molder', 'laser-marker', 'part-labeller', 'carton-packer', 'carton-strapper', 'part-rounder', 'part-assembler', 'carton-opener', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift'],
   // Lot LOGIQUE-1 (docs/164): the components table.
   38: ['logic-table'],
+  // Lot CLERK-1 (docs/197): the clerk of transit at its counter.
+  40: ['clerk-station'],
 };

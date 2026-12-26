@@ -344,6 +344,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
       if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);
+      if (copy.mechanism?.type === 'clerk') copy.mechanism.exits = copy.mechanism.exits?.map(exit => ({ door: scoped(exit.door), when: scoped(exit.when) }));
       if (copy.parent) copy.parent = scoped(copy.parent);
       if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.mechanism?.type === 'part-station' && copy.mechanism.feeds) copy.mechanism.feeds = scoped(copy.mechanism.feeds);

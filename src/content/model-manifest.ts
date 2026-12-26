@@ -1,6 +1,7 @@
 import { particlesSchema } from './particles';
 import { grainZoneSchema } from './material-grain';
 import * as z from 'zod/mini';
+import { jointShare, jointTitle, kitJoints } from './kit-joints';
 import { positionAt, type Positions } from './positions';
 
 /**
@@ -195,7 +196,22 @@ export interface ModelMotion {
   readonly kind: 'part' | 'clip';
   readonly label: string;
   /** A part: its two ends as the author reads them (degrees or metres), share 0 at `from`. */
-  readonly range?: { readonly from: number; readonly to: number; readonly unit: '°' | 'm'; readonly axis: 'x' | 'y' | 'z' };
+  readonly range?: { readonly from: number; readonly to: number; readonly unit: '°' | 'm' | '%'; readonly axis: 'x' | 'y' | 'z' };
+  /** A joint of the kit (lot CLERK-2): its short name, the part of the body it is listed under, and its share at rest (0 for a model of Meshs). */
+  readonly name?: string;
+  readonly group?: string;
+  readonly rest?: number;
+  /** The name of its track in « Animer ». */
+  readonly title?: string;
+}
+
+/** The joints of a model of the kit, as an animation drives them. */
+export function kitMotions(model: string | undefined): ModelMotion[] | undefined {
+  return kitJoints(model)?.map(joint => ({
+    id: joint.id, kind: 'part' as const, name: joint.label, group: joint.group, rest: jointShare(joint, joint.rest), title: jointTitle(joint),
+    label: `${joint.group} — ${joint.label.toLowerCase()}, de ${joint.from} à ${joint.to} ${joint.unit}`,
+    range: { from: joint.from, to: joint.to, unit: joint.unit, axis: joint.axis },
+  }));
 }
 
 /** The parts, then the clips, of a model: what an animation track can drive (`track.part`). */

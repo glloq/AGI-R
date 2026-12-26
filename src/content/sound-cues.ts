@@ -37,6 +37,9 @@ export const ACTION_SOUNDS = {
 /** SLIME-2: what a slime sounds like, where it is; `soundCues` of the slime replaces each one. */
 export const SLIME_SOUNDS = { sees: 'detect', touches: 'thud', home: 'insert', jumps: 'hop', aims: 'unlock', fires: 'laser' } as const satisfies Record<string, Cue>;
 
+/** CLERK-1 (docs/197): the sounds of a counter besides that of its output; `soundCues` of the counter replaces each one. */
+export const CLERK_SOUNDS = { arrives: 'click', stamps: 'thud', denied: 'error' } as const satisfies Record<string, Cue>;
+
 export type ActionSound = keyof typeof ACTION_SOUNDS;
 
 export type VariantId = `son-${string}`;

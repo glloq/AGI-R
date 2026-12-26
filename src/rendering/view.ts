@@ -67,6 +67,16 @@ type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
 /** A machine of a production line (docs/161): its parts follow what it does. */
 const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
+/** Further than this from the camera (m), CLERK moves less often (docs/197). */
+const CLERK_FAR = 6;
+const clerkSphere = new T.Sphere(), clerkFrustum = new T.Frustum(), clerkMatrix = new T.Matrix4();
+function clerkWork(entity: Entity, world: World, camera: T.Camera, object: T.Object3D, still: boolean): RigWork | undefined {
+  const shown = world.clerk(entity.id);
+  if (!shown) return undefined;
+  clerkSphere.set(object.position, Math.hypot(...entity.size) / 2);
+  clerkFrustum.setFromProjectionMatrix(clerkMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return { on: true, clerk: { ...shown, robot: world.player, still, far: camera.position.distanceTo(object.position) > CLERK_FAR, hidden: !clerkFrustum.intersectsSphere(clerkSphere) } };
+}
 function workOf(entity: Entity, world: World): RigWork | undefined {
   if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
   const { parts } = world;
@@ -1340,9 +1350,11 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
-      if (object.visible && item.walker?.update(object, world.seconds, workOf(entity, world))) {
+      const clerk = entity.mechanism?.type === 'clerk';
+      if (object.visible && item.walker?.update(object, world.seconds, clerk ? clerkWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
         this.changes++;
-        this.shadowMoved(entity, object);
+        // The arms of CLERK leave its shadow as it is: drawn again ten times a second, it would cost more than it shows.
+        if (!clerk) this.shadowMoved(entity, object);
       }
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
       // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
@@ -2498,7 +2510,7 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count') ? kitRigs[entity.model] : undefined;
+    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || entity.mechanism?.type === 'clerk') ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });

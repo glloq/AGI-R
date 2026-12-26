@@ -8,6 +8,8 @@ import {
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
+import { isClerk } from '../../content/clerk';
+import { CLERK_GESTURES, clerkGestures, type ClerkGesture } from '../../content/clerk-gestures';
 import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
@@ -129,15 +131,24 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     box.dataset.animJoints = entity.id;
     box.append(el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
     if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
+    if (isClerk(entity)) {
+      const pick = selectInput('clerk.gesture', '', [['', 'Poser un geste tout fait…'], ...clerkGestures.map(gesture => [gesture, `${CLERK_GESTURES[gesture].label} (${tidy(CLERK_GESTURES[gesture].seconds)} s)`] as [string, string])],
+        gesture => { if (gesture) void bench.layGesture(entity, gesture as ClerkGesture); });
+      pick.title = clip ? 'Ses clés se posent à la tête de lecture ; elles se changent ensuite une à une' : 'En fait une nouvelle animation, dont les clés se changent une à une';
+      pick.dataset.animGestures = '';
+      box.append(el('div', { className: 'anim-row' }, pick));
+    }
     const shares = new Map(joints.map(joint => [joint.id, bench.partShare(entity.id, joint.id)]));
+    let group: string | undefined;
     for (const joint of joints) {
+      if (joint.group !== group) box.append(el('div', { className: 'anim-joint-group' }, group = joint.group ?? ''));
       const range = joint.range!;
       const fine = range.unit === 'm' ? 1000 : 1;
       const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
       const show = (share: number) => `${String(at(share)).replace('.', ',')} ${range.unit}`;
       const slider = el('input', { type: 'range', min: '0', max: '1', step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
       slider.disabled = !clip;
-      slider.setAttribute('aria-label', `${joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
+      slider.setAttribute('aria-label', `${joint.name ? `${joint.group}, ${joint.name}` : joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
       slider.dataset.animJoint = joint.id;
       const reading = el('output', { className: 'anim-joint-value' }, show(Number(slider.value)));
       slider.oninput = () => {
@@ -147,7 +158,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       };
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
-      const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, `${joint.id} · ${axis}`);
+      const name = el('span', { className: 'anim-prop-name', title: joint.name ? joint.label : `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, joint.name ?? `${joint.id} · ${axis}`);
       // ◆ as on every other property (ANIMER-8); filled when the joint has a key at the play head.
       const track = clip ? partTrack(clip, entity.id, joint.id) : undefined;
       const keyed = track?.keys.some(key => Math.abs(key.t - bench.time()) < 1e-3) === true;
