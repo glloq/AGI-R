@@ -1,6 +1,7 @@
-// Level 2, room 23, test 06: the legs R-01 has not got. Two lanes: west to east at full speed, stop
-// in the braking zone, back west between the cones, through a timed door, then a low passage. The
-// time is counted by the world (30 steps a second whatever the display does), from the green light.
+// Level 2, room 23, test 06: the legs R-01 has not got. Two lanes: west to east at full speed round
+// three barriers, stop in the braking zone, back west between the cones, through a timed door, then a
+// low passage. Two countdowns, on the player's screen: up to the stop, then up to the door. The time
+// is counted by the world (30 steps a second whatever the display does).
 import { piece, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { add as plus, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart } from '../niveau-1/commun';
@@ -19,9 +20,18 @@ export const BRAKE = { x0: 15.9, x1: 16.9 } as const;
 /** The six cones, all on the line of the timed door, and the four barriers that make R-01 go round them. */
 export const CONES = [15.4, 13.65, 11.9, 10.15, 8.4, 6.65] as const;
 export const BARRIERS = [[14.5, 'n'], [12.8, 's'], [11.05, 'n'], [9.3, 's']] as const;
+/** The three barriers of the sprint: the boost is held round them, or the time runs out. */
+export const HURDLES = [[7.2, 's'], [9.7, 'n'], [12.2, 's']] as const;
 /** State of the course: 0 waiting, 1 sprint, 2 slalom, 3 past the timed door, 4 arrived. */
-const STATE = 'course', CHRONO = 'chrono', LIMIT = 'chrono-limite', FIFTH = 'chrono-cinquieme';
+const STATE = 'course', CHRONO = 'chrono', LIMIT = 'chrono-limite', FIFTH = 'chrono-cinquieme', LEFT = 'temps-restant';
 const at = (value: number) => ({ memory: STATE, compare: 'equal', value }) as const;
+/** A new countdown: `tenths` from now. */
+const countFrom = (tenths: number) => [set(CHRONO, 0), set(FIFTH, 0), set(LIMIT, tenths), set(LEFT, tenths), ...TIME_LAMPS.map(k => turnOn(`chrono-${k}`))];
+/** The countdown of leg 0 (sprint) or 1 (slalom), longer after 3 failures, then after 6. */
+const leg = (rank: 0 | 1) => first([
+  [[{ memory: 'course-echecs', compare: 'at-least', value: 6 }], countFrom(COURSE_LIMITS[2][rank])],
+  [[{ memory: 'course-echecs', compare: 'at-least', value: 3 }], countFrom(COURSE_LIMITS[1][rank])],
+], countFrom(COURSE_LIMITS[0][rank]));
 const HIGH = 0.95, TIME_LAMPS = [1, 2, 3, 4, 5] as const;
 
 const wall = (id: string, label: string, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [y0, y1]: readonly [number, number], tint = '#cdd7dc'): Entity =>
@@ -35,7 +45,8 @@ export default {
     { id: 'boost-donne', label: 'Test 06 : l’accélération est installée', kind: 'flag', initial: false },
     { id: STATE, label: 'Test 06 : étape de la course', kind: 'counter', min: 0, max: 4, initial: 0 },
     { id: CHRONO, label: 'Test 06 : chronomètre (dixièmes)', kind: 'counter', min: 0, max: 9999, initial: 0 },
-    { id: LIMIT, label: 'Test 06 : temps accordé (dixièmes)', kind: 'counter', min: 0, max: 9999, initial: COURSE_LIMITS[0] },
+    { id: LIMIT, label: 'Test 06 : temps accordé (dixièmes)', kind: 'counter', min: 0, max: 9999, initial: COURSE_LIMITS[0][0] },
+    { id: LEFT, label: 'Temps restant', kind: 'counter', min: 0, max: 9999, initial: 0, hud: 'tenths' },
     { id: FIFTH, label: 'Test 06 : cinquièmes du temps écoulés', kind: 'counter', min: 0, max: 99, initial: 0 },
     { id: 'course-echecs', label: 'Test 06 : échecs', kind: 'counter', min: 0, max: 999, initial: 0 },
     { id: 'test06-pass', label: 'Test 06 réussi', kind: 'flag', initial: false },
@@ -65,7 +76,7 @@ export default {
       sign('portique-depart', 'ATTENDEZ LE FEU VERT', [3.92, 1.95, 15.65], 'west', [2.4, 0.3], { background: YELLOW, color: INK }),
       zone('zone-depart', 'Zone · départ', [START.x, 0.5, START.z], [1.3, 1, 2]),
       { ...painted('sol-depart', 'DÉPART', [START.x, START.z], [1.6, 0.42], YELLOW), yaw: 3 },
-      { ...painted('sol-sprint', 'SPRINT', [8.6, START.z], [2, 0.5], '#ffffff'), yaw: 3 },
+      { ...painted('sol-sprint', 'SPRINT', [5.4, 14.75], [1.6, 0.4], '#ffffff'), yaw: 3 },
       { ...painted('sol-frein', 'STOP', [(BRAKE.x0 + BRAKE.x1) / 2, START.z], [1.1, 0.42], '#ffffff'), yaw: 3 },
       zone('zone-freinage', 'Zone · freinage', [(BRAKE.x0 + BRAKE.x1) / 2, 0.5, 15.6], [BRAKE.x1 - BRAKE.x0, 1, 3]),
       zone('zone-porte-passee', 'Zone · porte temporisée passée', [2.45, 0.5, 19.15], [4.6, 1, 3.7]),
@@ -81,11 +92,12 @@ export default {
     for (const k of TIME_LAMPS) put('kit:signal-lamp', `chrono-${k}`, `Temps restant ${k}`, [west, TIMED.z], { position: [west, 2.01, TIMED.z + 1.1 - (k - 1) * 0.55], color: '#ffb000', mechanism: { type: 'lamp' } });
     CONES.forEach((x, k) => put('kit:traffic-cone', `cone-${k + 1}`, `Cône ${k + 1}`, [x, TIMED.z]));
     // Stopped as a whole: a folded R-01 would pass under its boards, so a kick board shows that it does not.
-    BARRIERS.forEach(([x, side], k) => {
-      const z = side === 'n' ? 17.94 : 20.47;
-      put('kit:site-barrier', `barriere-${k + 1}`, `Barrière ${k + 1}`, [x, z], { size: [0.3, 0.8, 1.3], position: [x, 0.4, z], colliders: undefined }, 1);
-      add(box(`barriere-bas-${k + 1}`, 'Plinthe de barrière', [x, 0.17, z], [0.04, 0.26, 1.14], YELLOW, { solid: false, surface: { material: 'hazard' } }));
-    });
+    const barrier = (id: string, label: string, x: number, z: number) => {
+      put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 1.3], position: [x, 0.4, z], colliders: undefined }, 1);
+      add(box(`${id}-bas`, 'Plinthe de barrière', [x, 0.17, z], [0.04, 0.26, 1.14], YELLOW, { solid: false, surface: { material: 'hazard' } }));
+    };
+    BARRIERS.forEach(([x, side], k) => barrier(`barriere-${k + 1}`, `Barrière ${k + 1}`, x, side === 'n' ? 17.94 : 20.47));
+    HURDLES.forEach(([x, side], k) => barrier(`haie-${k + 1}`, `Haie ${k + 1}`, x, side === 'n' ? 14.76 : 16.48));
     // ---- Around: what a gymnasium needs, and what R-01 does not.
     put('capsule-station', 'recharge-sport', 'Station de recharge', [7.4, 14.42]);
     put('kit:diagnostic-station', 'terminal-sport', 'Terminal du médecin du sport', [0.42, 16.55], {}, 1);
@@ -96,7 +108,7 @@ export default {
     const padded = ['rubber-floor', '#3b5468'] as const;
     add(
       sign('test-06', 'TEST 06 · APTITUDE SPORTIVE', [7.4, 2.85, 14.085], 'south', [4.4, 0.42], { background: NAVY }),
-      sign('test-06-regle', 'Sprint. Arrêt. Slalom.\nPorte temporisée. Passage compact.', [7.4, 2.4, 14.085], 'south', [4.4, 0.36], { background: PAPER, color: INK }),
+      sign('test-06-regle', 'Sprint accéléré. Arrêt. Slalom.\nPorte temporisée. Passage compact.', [7.4, 2.4, 14.085], 'south', [4.4, 0.36], { background: PAPER, color: INK }),
       ...mockDoor('vestiaires', 'human', 'VESTIAIRES\nCONDAMNÉS', 'east', [17.925, 22.4]),
       cladding('soubassement-nord-1', 'Soubassement renforcé', ROOMS.sport, 'north', [0.08, 10.43], [0, 0.7], padded),
       cladding('soubassement-nord-2', 'Soubassement renforcé', ROOMS.sport, 'north', [12.07, 17.92], [0, 0.7], padded),
@@ -115,24 +127,27 @@ export default {
         { do: 'say', text: 'Maintenez [Maj] ou le bouton d’accélération en avançant. Essayez dans la ligne droite, vers la gauche.', seconds: 8 }, wait(6),
         zia('Le chronomètre part au feu vert, sur la case DÉPART. Vous pouvez vous échauffer avant. Rien ne chauffera.', 'neutral')] },
     { id: 'course-depart', label: 'Test 06 : à vos marques', group: '23 Test 06', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-depart', is: true }, { memory: 'boost-donne', is: true }, { memory: 'test06-pass', is: false }, at(0)] } }],
-      do: [turnOff('portillon-retour'), turnOff('porte-chrono'), turnOff('feu-vert'), turnOn('feu-rouge'), ...TIME_LAMPS.map(k => turnOn(`chrono-${k}`)), { do: 'sound', cue: 'lamp' }, wait(1), { do: 'sound', cue: 'lamp' }, wait(1),
+      do: [turnOff('portillon-retour'), turnOff('porte-chrono'), turnOff('feu-vert'), turnOn('feu-rouge'), { do: 'sound', cue: 'lamp' }, wait(1), { do: 'sound', cue: 'lamp' }, wait(1),
         // Left the mark before the light: nothing starts, the mark is there to be taken again.
-        when([{ entity: 'zone-depart', is: true }], [set(CHRONO, 0), set(FIFTH, 0), set(STATE, 1), turnOff('feu-rouge'), turnOn('feu-vert'), { do: 'sound', cue: 'success' }, { do: 'say', text: 'Partez ! Jusqu’à la zone STOP, au bout.', seconds: 3 }],
+        when([{ entity: 'zone-depart', is: true }], [leg(0), set(STATE, 1), turnOff('feu-rouge'), turnOn('feu-vert'), { do: 'sound', cue: 'success' }, { do: 'say', text: 'Partez ! Accélérez jusqu’à la zone STOP.', seconds: 3 }],
           [turnOn('portillon-retour'), zia('Faux départ. Reprenez la case.', 'neutral')])] },
-    { id: 'chronometre', label: 'Test 06 : chronomètre', group: '23 Test 06', when: [{ on: 'every', seconds: 0.1 }], if: { mode: 'any', terms: [at(1), at(2), at(3)] },
-      do: [plus(CHRONO), { do: 'calc', memory: FIFTH, a: { memory: CHRONO }, op: 'multiply', b: 5 }, { do: 'calc', memory: FIFTH, a: { memory: FIFTH }, op: 'divide', b: { memory: LIMIT } }] },
+    { id: 'chronometre', label: 'Test 06 : chronomètre', group: '23 Test 06', when: [{ on: 'every', seconds: 0.1 }], if: { mode: 'any', terms: [at(1), at(2)] },
+      do: [plus(CHRONO), { do: 'calc', memory: FIFTH, a: { memory: CHRONO }, op: 'multiply', b: 5 }, { do: 'calc', memory: FIFTH, a: { memory: FIFTH }, op: 'divide', b: { memory: LIMIT } },
+        { do: 'calc', memory: LEFT, a: { memory: LIMIT }, op: 'subtract', b: { memory: CHRONO } }] },
+    // The last three seconds are heard, faster and faster.
+    ...[30, 20, 10, 5].map(tenths => ({ id: `chrono-bip-${tenths}`, label: `Test 06 : plus que ${String(tenths / 10).replace('.', ',')} s`, group: '23 Test 06', when: [{ on: 'memory-reaches' as const, memory: LEFT, compare: 'at-most' as const, value: tenths }], if: { mode: 'any' as const, terms: [at(1), at(2)] }, do: [{ do: 'sound' as const, cue: 'detect' as const }] })),
     ...TIME_LAMPS.map(k => ({ id: `chrono-eteint-${k}`, label: `Test 06 : ${k} cinquième(s) du temps`, group: '23 Test 06', when: [{ on: 'memory-reaches' as const, memory: FIFTH, compare: 'at-least' as const, value: k }], do: [turnOff(`chrono-${k}`)] })),
-    { id: 'freinage', label: 'Test 06 : arrêt dans la zone, la porte s’ouvre', group: '23 Test 06', when: [{ on: 'held', entity: 'zone-freinage', seconds: 0.8 }], if: { mode: 'all', terms: [at(1)] },
-      do: [set(STATE, 2), turnOn('porte-chrono'), { do: 'sound', cue: 'door-open' }, { do: 'say', text: 'Arrêt validé. Retour par le slalom, avant la fermeture !', seconds: 3 }] },
+    { id: 'freinage', label: 'Test 06 : arrêt dans la zone, la porte s’ouvre', group: '23 Test 06', when: [{ on: 'held', entity: 'zone-freinage', seconds: 0.5 }], if: { mode: 'all', terms: [at(1)] },
+      do: [set(STATE, 2), leg(1), turnOn('porte-chrono'), { do: 'sound', cue: 'door-open' }, { do: 'say', text: 'Arrêt validé. Retour par le slalom, avant la fermeture !', seconds: 3 }] },
     { id: 'course-echec', label: 'Test 06 : temps écoulé', group: '23 Test 06', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ a: { memory: CHRONO }, compare: 'at-least', b: { memory: LIMIT } }, { is: true, group: { mode: 'any', terms: [at(1), at(2)] } }] } }],
-      do: [set(STATE, 0), turnOff('porte-chrono'), turnOff('feu-vert'), turnOn('feu-rouge'), turnOn('portillon-retour'), { do: 'sound', cue: 'error' }, plus('course-echecs'),
+      do: [set(STATE, 0), set(LEFT, 0), turnOff('porte-chrono'), turnOff('feu-vert'), turnOn('feu-rouge'), turnOn('portillon-retour'), { do: 'sound', cue: 'error' }, plus('course-echecs'),
         first([
-          [[{ memory: 'course-echecs', compare: 'equal', value: 1 }], [zia('Temps écoulé. Le portillon jaune vous ramène au départ.', 'neutral')]],
-          [[{ memory: 'course-echecs', compare: 'equal', value: 2 }], [set(LIMIT, COURSE_LIMITS[1]), zia('Temps écoulé. Nous avons mal réglé le chronomètre. Il est maintenant réglé pour vous.', 'neutral')]],
-          [[{ memory: 'course-echecs', compare: 'equal', value: 4 }], [set(LIMIT, COURSE_LIMITS[2]), zia('Temps écoulé. La porte attendra davantage. Elle est en contrat à durée indéterminée.', 'neutral')]],
+          [[{ memory: 'course-echecs', compare: 'equal', value: 1 }], [zia('Temps écoulé. L’accélération n’était pas décorative. Reprenez au départ.', 'neutral')]],
+          [[{ memory: 'course-echecs', compare: 'equal', value: 3 }], [zia('Temps écoulé. Nous avons mal réglé le chronomètre. Il est maintenant réglé pour vous.', 'neutral')]],
+          [[{ memory: 'course-echecs', compare: 'equal', value: 6 }], [zia('Temps écoulé. La porte attendra davantage. Elle est en contrat à durée indéterminée.', 'neutral')]],
         ], [zia('Temps écoulé. Votre endurance à l’échec est notée.', 'neutral')])] },
     { id: 'porte-passee', label: 'Test 06 : porte temporisée passée', group: '23 Test 06', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(2), { entity: 'zone-porte-passee', is: true }] } }],
-      do: [set(STATE, 3), turnOn('portillon-retour'), { do: 'sound', cue: 'detect' }, { do: 'say', text: 'La porte reste ouverte. Repliez-vous pour le passage bas : [1].', seconds: 5 }] },
+      do: [set(STATE, 3), set(LEFT, 0), turnOn('portillon-retour'), { do: 'sound', cue: 'detect' }, { do: 'say', text: 'La porte reste ouverte. Repliez-vous pour le passage bas : [1].', seconds: 5 }] },
     { id: 'course-pass', label: 'Test 06 : arrivée', group: '23 Test 06', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(3), { entity: 'zone-arrivee', is: true }] } }], do: [set(STATE, 4), call('test06-pass')] },
     { id: 'test06-pass', label: 'Test 06 réussi : les résultats s’ouvrent', group: '23 Test 06', once: true, when: [],
       do: [set('test06-pass', true), ...TIME_LAMPS.map(k => turnOff(`chrono-${k}`)), { do: 'sound', cue: 'success' },
@@ -143,7 +158,7 @@ export default {
         turnOn('plan-door-resultats'), { do: 'sound', cue: 'door-open' }] },
   ],
   routes: [
-    { id: 'ligne-sprint', profile: 'floor-line', color: 'white', width: 0.08, arrows: 'forward', points: [[3.4, 14.95], [15.6, 14.95]] },
+    { id: 'ligne-sprint', profile: 'floor-line', color: 'white', width: 0.08, arrows: 'forward', points: [[3.4, 15.65], [5.6, 15.4], [7.2, 14.95], [9.7, 16.2], [12.2, 14.95], [14, 15.4], [15.6, 15.6]] },
     { id: 'bord-freinage', profile: 'floor-line', color: 'red', width: 0.14, style: 'hazard', points: [[BRAKE.x0, 14.2], [BRAKE.x1, 14.2], [BRAKE.x1, 17], [BRAKE.x0, 17], [BRAKE.x0, 14.2]] },
     { id: 'case-depart', profile: 'floor-line', color: 'yellow', width: 0.1, points: [[1.6, 14.6], [3, 14.6], [3, 16.7], [1.6, 16.7], [1.6, 14.6]] },
     { id: 'seuil-chrono', profile: 'floor-line', color: 'yellow', width: 0.14, style: 'hazard', points: [[5.2, 18.6], [5.2, 19.8]] },

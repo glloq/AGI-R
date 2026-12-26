@@ -21,8 +21,12 @@ export const INSPECTION = true;
 export const LEVEL_3_CODE = 'À DÉFINIR';
 /** The duct CLERK opens, out through the south wall. */
 export const WAY_OUT_DUCT = 'sortie';
-/** Test 06, tenths of a second allowed from the green light to the timed door: at first, after 2 failures, after 4. */
-export const COURSE_LIMITS = [300, 380, 560] as const;
+/**
+ * Test 06, tenths of a second allowed [from the green light to the stop, from the stop to the timed
+ * door]: at first, after 3 failures, after 6. A perfect line without the boost takes 116
+ * up to the stop; with it 75 to 95, then 110 to 150 up to the door (greg 2026-12-26: the boost must be needed, and the course tense).
+ */
+export const COURSE_LIMITS = [[105, 165], [120, 190], [145, 230]] as const;
 
 export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2b632';
 

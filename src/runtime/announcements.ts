@@ -39,6 +39,9 @@ export interface Announcement {
   readonly style?: 'title' | 'note' | 'party' | undefined;
 }
 
+/** Time left shown on the player's screen: a counter of the level (`hud` of a memory). */
+export interface Countdown { readonly id: string; readonly label: string; readonly seconds: number; readonly tenths: boolean }
+
 /**
  * Speakers and intercoms (docs/engine/30): an announcement starts on a rising edge of the input
  * or when R-01 presses E, lasts `announcementSeconds`, and cannot restart before it ends. Simulation

@@ -1229,6 +1229,15 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(640px, calc(100% - 32px)); padding: 10px 16px; border-radius: 8px; background: rgba(10, 14, 18, 0.86); color: #f4f1e8; text-align: center; pointer-events: none; font-size: 15px; line-height: 1.4; }
 .announcement[hidden] { display: none; }
 .announcement-speaker[hidden] { display: none !important; }
+.countdown { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; padding: 4px 16px 8px; border-radius: 10px; background: rgba(10, 14, 18, 0.8); color: #ffd166; text-align: center; pointer-events: none; }
+.stage:has(> .zia-notify:not([hidden])) > .countdown { top: 84px; }
+.stage:not([data-touch]):has(> .robot-head:not([hidden])) > .countdown { top: 132px; }
+.countdown[hidden] { display: none; }
+.countdown span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f4f1e8; }
+.countdown strong { display: block; min-width: 3.2ch; font: 800 38px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.countdown[data-urgent] { background: #b3261e; color: #fff; animation: countdown-beat 0.5s ease-in-out infinite alternate; }
+@keyframes countdown-beat { to { transform: translateX(-50%) scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .countdown[data-urgent] { animation: none; } }
 /* « En fête » (docs/183): bits of paper in front of the picture. */
 .paper-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
 .paper-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; animation: paper-fall 3s linear infinite; }

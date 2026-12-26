@@ -21,6 +21,7 @@ import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '.
 import type { DiskRecord } from '../rendering/robot-photo';
 import { robotPhoto } from '../rendering/no-photo';
 import { mountAnnouncementHud } from './announcement-hud';
+import { mountCountdownHud } from './countdown-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
@@ -265,6 +266,7 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  const countdownHud = mountCountdownHud(host);
   // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
   let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
   let keyHintsLoading = false;
@@ -2158,6 +2160,7 @@ export function startSession(
       const spoken = world.announcements();
       const announcements = spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
       expose('announcement', announcementHud.update(announcements));
+      countdownHud.update(world.countdowns());
       ziaUi?.update();
       if (playerHistory) {
         if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
@@ -2988,6 +2991,7 @@ export function startSession(
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();
+      countdownHud.dispose();
       ziaUi?.dispose();
       jumpLayer?.remove();
       chargeGauge.remove();

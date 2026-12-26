@@ -55,9 +55,15 @@ export const compareValue = (mode: Comparison, value: number, target: number) =>
 
 /** Z-11 (greg 2026-12-12): kept between the plays of the level, on the player's machine (a counter of tries, a flag « déjà vu »…). */
 const keep = z.optional(z.literal(true));
+/**
+ * A counter shown on the player's screen as a countdown while it is above zero (greg 2026-12-26):
+ * its value is the time left, in seconds or in tenths. The level makes it go down; zero hides it.
+ */
+export const hudUnits = ['seconds', 'tenths'] as const;
+const hud = z.optional(z.enum(hudUnits));
 const memorySchema = z.discriminatedUnion('kind', [
   z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false), keep }),
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep, hud }),
   /** The step of a puzzle: one of `values`; its signal is the number of the step (1 to N). */
   z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)), keep }),
 ]);

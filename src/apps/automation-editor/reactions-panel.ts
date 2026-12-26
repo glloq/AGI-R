@@ -1748,7 +1748,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       start.append(el('div', { class: 'rx-row' },
         el('label', { class: 'auto-field' }, 'de ', numberField('min', memory.min, min => changeMemory(item => ({ ...item, min: Math.round(min) }) as Memory), { step: 1, label: 'Minimum' })),
         el('label', { class: 'auto-field' }, 'à ', numberField('max', memory.max, max => changeMemory(item => ({ ...item, max: Math.round(max) }) as Memory), { step: 1, label: 'Maximum' })),
-        el('label', { class: 'auto-field' }, 'au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' }))));
+        el('label', { class: 'auto-field' }, 'au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' }))),
+        el('label', { class: 'auto-field', title: 'Tant qu’elle est au-dessus de zéro, le joueur la voit en grand comme un compte à rebours, sous le nom de la mémoire' }, 'à l’écran du joueur : ',
+          select('hud', [['', 'non'], ['seconds', 'compte à rebours en secondes'], ['tenths', 'compte à rebours en dixièmes']], memory.hud ?? '', value => changeMemory(item => {
+            const next = { ...item as Extract<Memory, { kind: 'counter' }>, hud: value as 'seconds' | 'tenths' };
+            if (!value) delete (next as { hud?: string }).hud;
+            return next;
+          }), 'À l’écran du joueur')));
     } else {
       start.append(el('label', { class: 'auto-field rx-wide' }, 'Étapes, dans l’ordre (séparées par des virgules) ',
         textField('values', memory.values.join(', '), text => {

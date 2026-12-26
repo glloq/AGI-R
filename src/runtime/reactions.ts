@@ -11,6 +11,7 @@ import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import type { ZiaMood, ZiaNetwork } from '../content/zia';
 import type { HistoryReader } from '../content/player-history';
 import type { StatId } from '../content/play-stats';
+import type { Countdown } from './announcements';
 import { commandSource, type ReactionState } from './reaction-state';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
@@ -207,6 +208,7 @@ export class Reactions {
   private readonly reactions: readonly Reaction[];
   private readonly programs: readonly Program[];
   private readonly memories: ReadonlyMap<string, Memory>;
+  private readonly timed: readonly Extract<Memory, { kind: 'counter' }>[];
   /** Signals the triggers compare from one tick to the next. */
   private readonly watched: readonly string[];
   private readonly clipsWatched: readonly string[];
@@ -227,6 +229,7 @@ export class Reactions {
     this.reactions = room.reactions ?? [];
     this.programs = this.reactions.map(reaction => compile(reaction.do));
     this.memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
+    this.timed = (room.memories ?? []).filter(memory => memory.kind === 'counter' && memory.hud !== undefined) as Extract<Memory, { kind: 'counter' }>[];
     this.inputs = inputs;
     const watched = new Set<string>();
     const clips = new Set<string>();
@@ -838,6 +841,14 @@ export class Reactions {
 
   memory(id: string): Signal | undefined {
     return this.state.memories[id];
+  }
+
+  /** The countdowns on the screen now: the counters shown to the player (`hud`) that are above zero. */
+  countdowns(): readonly Countdown[] {
+    return this.timed.flatMap(({ id, label, hud }) => {
+      const value = this.state.memories[id];
+      return typeof value === 'number' && value > 0 ? [{ id, label, seconds: hud === 'tenths' ? value / 10 : value, tenths: hud === 'tenths' }] : [];
+    });
   }
 
   snapshot(): ReactionState {

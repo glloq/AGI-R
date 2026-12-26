@@ -15,7 +15,7 @@ export const BOOTH = { x: [7, 9.2, 11.4], front: 1.25, height: 1.7 } as const;
 /** The slots [centre x, width, low, high]: high, only a raised head looks through it; low, only a folded one. */
 export const SLOTS = { high: [8.1, 0.9, 0.31, 0.4], low: [10.3, 1.1, 0, 0.26] } as const;
 /** The far chart: on the east wall, behind a barrier 3.5 m away that stops R-01 like a wall (it neither folds under it nor jumps over it), thin enough to see through: the chart is read with the zoom (greg, 2026-12-26). */
-export const CHART = { z: 1.7, y: 0.95, word: 0.31, barrier: 12.4 } as const;
+export const CHART = { z: 1.7, y: 0.95, word: 0.4, barrier: 12.4 } as const;
 const PANEL = '#cfe9e0';
 
 /** Front of a booth: a panel with a slot through it. */
@@ -55,8 +55,10 @@ export default {
     add(
       box('mire-fond', 'Planche 1', [15.91, CHART.y, CHART.z], [0.02, 1.5, 1.1], '#fdfdf8', { solid: false }),
       sign('mire-titre', 'PLANCHE 1', [15.895, 1.85, CHART.z], 'west', [1.1, 0.2], { background: NAVY }),
-      line('mire-1', 'Z', 1.4, 0.36, 0.5), line('mire-2', 'I N D', 1.08, 0.22, 0.8), line('mire-3', 'U S T R', 0.86, 0.13, 0.7), line('mire-4', 'I E S . R H', 0.7, 0.08, 0.6),
-      line('mire-5', 'M E R C I . D E', 0.57, 0.055, 0.6), line('mire-mot', WORDS.far, CHART.word, 0.02, 0.12),
+      line('mire-1', 'Z', 1.45, 0.34, 0.5), line('mire-2', 'I N D', 1.16, 0.2, 0.8), line('mire-3', 'U S T R', 0.95, 0.13, 0.7), line('mire-4', 'I E S . R H', 0.79, 0.09, 0.6),
+      line('mire-5', 'M E R C I . D E', 0.65, 0.07, 0.6),
+      // The word: on a yellow band that says where to aim, black and thick enough for a phone at full zoom.
+      sign('mire-mot', WORDS.far, [15.89, CHART.word, CHART.z], 'west', [0.3, 0.062], { background: '#ffe95e', color: '#000000', font: 'sans' }),
     );
     // ---- Charts 2 and 3: a word at the back of a booth, seen through its slot.
     for (const [k, x] of [x0, x1, x2].entries()) add(box(`cabine-cloison-${k + 1}`, 'Cloison d’examen', [x, BOOTH.height / 2, 0.075 + depth / 2 - 0.0125], [0.05, BOOTH.height, depth - 0.025], PANEL));
