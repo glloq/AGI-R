@@ -123,7 +123,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .photo-enlarged-frame:active { cursor: grabbing; }
 .photo-enlarged-frame img { display: block; width: auto; height: auto; min-width: min(60vmin, 80vw); max-width: 80vw; max-height: 68vh; object-fit: contain; transform-origin: 0 0; pointer-events: none; }
 .photo-enlarged-frame-tools { display: flex; justify-content: center; gap: 8px; }
-.photo-enlarged-frame-tools button { min-width: 44px; min-height: 36px; }
+.photo-enlarged-frame-tools button { min-width: 44px; min-height: 36px; color: #fff; }
 .photo-slot[aria-pressed="true"] { z-index: 2; outline: 2px solid #f2b632; outline-offset: 1px; }
 .photo-keep {
   position: absolute;
