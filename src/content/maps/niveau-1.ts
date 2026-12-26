@@ -16,7 +16,7 @@ const PLACES = Object.keys(RECTS) as Place[];
 /**
  * Level 1, « Recrutement Z Industries » (docs/183, ADR 0255; greg's design document, 2026-12-24):
  * R-01 wakes up in a store, is taken for a candidate by ZIA, passes three tests (the last one is
- * Rouge's question), is given a party, and leaves by the cupboard. Its own map at /AGI-R/Lab/niveau-1: the published game (N1) is not replaced
+ * Rouge's question), is given a party, and leaves by the cupboard, where CLERK opens a duct. Its own map at /AGI-R/Lab/niveau-1: the published game (N1) is not replaced
  * until greg has played it. Only ZIA speaks, and Rouge from test 3 on (greg, 2026-12-24).
  */
 export function niveau1Room(): Room {
@@ -29,7 +29,7 @@ export function niveau1Room(): Room {
       // A trainee until level 3 at least (greg, 2026-12-24): the arms stay under the straitjacket, so
       // everything here is done by rolling, pushing, pressing with the head, or on the screen.
       trainee: true,
-      // The jump comes with test 2 (its floppy, sent by ZIA); the head that rises, with the waiting room's.
+      // The jump comes with test 2 (its floppy, right behind the door); the head that rises, with the waiting room's.
       capabilities: { lamp: 'start', jump: 'disk', camera: 'off', projector: 'off', gripper: 'off', laser: 'off' },
       capabilityStates: { jump: { hidden: true } },
       robotModes: { allowed: ['compact', 'tall'], start: 'compact', locked: ['tall'] },
@@ -61,7 +61,7 @@ export function niveau1Room(): Room {
       { id: 'connexion', label: 'Se présenter à ZIA', signal: 'connecte', expected: true },
       { id: 'tete', label: 'Installer la tête relevée', signal: 'tank-debout', expected: true },
       { id: 'tri', label: 'Test 1 : le tri', signal: 'tri-reussi', expected: true },
-      { id: 'saut', label: 'Test 2 : la mobilité', signal: 'saut-installe', expected: true },
+      { id: 'saut', label: 'Test 2 : la mobilité', signal: 'mobilite-passee', expected: true },
       { id: 'code', label: 'Test 3 : l’observation', signal: 'question-reussie', expected: true },
       { id: 'mot', label: 'Rejoindre le niveau 02', signal: 'niveau-valide', expected: true },
     ] },

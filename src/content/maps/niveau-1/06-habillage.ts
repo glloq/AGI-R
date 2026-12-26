@@ -172,7 +172,7 @@ function fete({ add }: Kit) {
     sign('gateau-mot', 'BRAVO [NOM DU CANDIDAT]', [3.1, 0.24, 13.181], 'south', [0.76, 0.16], { background: '#d8452e' }),
     ...gift(1, 0.35, 16.9, 0.42, '#2f7fd0', '#f2b632'), ...gift(2, 0.75, 17.3, 0.3, '#d8452e', '#fff6ec'), ...gift(3, 0.2, 17.4, 0.26, '#3f9a4a', '#f2b632'),
     // The cupboard.
-    sign('cagibi-regle', 'PENSEZ À ÉTEINDRE\nLE CANDIDAT', [2.915, 1.35, 21.6], 'west', [0.8, 0.26], { background: '#e6dcc0', color: '#1b1f23' }),
+    sign('cagibi-regle', 'PENSEZ À ÉTEINDRE\nLE CANDIDAT', [0.085, 1.35, 22.6], 'east', [0.8, 0.26], { background: '#e6dcc0', color: '#1b1f23' }),
   );
 }
 

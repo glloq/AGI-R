@@ -447,6 +447,8 @@ export class World {
   readonly projector: RobotProjector;
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Exits taken by driving onto them (SORTIE-1). */
+  private readonly walkExits: Entity[];
   /** Robots of the kit that travel on a route: what a zone set on vehicles watches for. */
   private readonly vehicles: readonly Entity[];
   /** Hidden teleports between ducts (PL-11). */
@@ -767,6 +769,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.walkExits = this.room.entities.filter(entity => entity.mechanism?.type === 'exit' && entity.mechanism.walk);
     this.vehicles = this.room.entities.filter(entity => entity.route && mobileRobot(entity));
     this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.checkpoints = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.checkpoint);
@@ -4837,6 +4840,8 @@ export class World {
       // Lot Z-13 (greg's answer 660): a lit score board is read in large with E.
       const board = entity.screen?.show === 'scores' && this.stats.board(entity.id) !== undefined;
       if ((!interactive && !inspectable(entity) && !board) || !this.visible(entity)) continue;
+      // Taken by driving onto it (SORTIE-1): E has nothing to do there.
+      if (entity.mechanism?.type === 'exit' && entity.mechanism.walk) continue;
       if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       // A fixed projector answers E only when it can: give its floppy back, or take one.
       if (entity.mechanism?.type === 'photo-projector' &&
@@ -4990,6 +4995,19 @@ export class World {
   canExit(entity: Entity) {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
+
+  /** The open exit R-01 has just driven onto, among those taken without E (SORTIE-1); once each time it comes on it. */
+  takeWalkedExit(): Entity | undefined {
+    const [x, y, z] = this.player;
+    const on = this.walkExits.find(entity => {
+      const at = this.where(entity), [w, h, d] = entity.size;
+      return Math.abs(x - at[0]) <= w / 2 && Math.abs(z - at[2]) <= d / 2 && Math.abs(y - (at[1] - h / 2)) < 0.3 && this.canExit(entity);
+    });
+    const fresh = on && on.id !== this.walkedExit ? on : undefined;
+    this.walkedExit = on?.id;
+    return fresh;
+  }
+  private walkedExit: string | undefined;
 
   /** A photo of the matching clue projected on a photo reader (codes compared, never pixels). */
   readPhoto(target: Entity, code: string) {
