@@ -144,7 +144,7 @@ export default {
       sign('test-1', 'TEST 1 · CHAQUE CHOSE À SA PLACE', [24.6, 2.6, 2.085], 'south', [3.6, 0.36]),
       sign('test-1-age', 'DÈS 18 MOIS', [27.9, 2.55, 2.085], 'south', [1.5, 0.4], { background: '#f2b632', color: '#1d2730' }),
       paper('notice-jeu', 'NOTICE DU JEU', ['1. Prendre la forme.', '2. Trouver le trou.', '3. Pousser.', '4. Applaudir l’enfant.', '(étape 4 supprimée)'], [28, 1.75, 2.085], 'south', [0.56, 0.76]),
-      sign('test-1-regle', 'Poussez chaque pièce\ndans le trou qui convient.', [24.6, 2.25, 2.085], 'south', [3.6, 0.2], { background: '#e6ebee', color: '#22313c' }),
+      sign('test-1-regle', 'Poussez chaque pièce\ndans le trou qui convient.', [24.6, 2.235, 2.085], 'south', [2.4, 0.32], { background: '#e6ebee', color: '#22313c' }),
       paper('productivite', 'PRODUCTIVITÉ', ['Objectif : 100 %', 'Réalisé : 100 %', 'Conclusion : l’objectif', 'était trop bas.'], [22.8, 1.4, 2.085], 'south', [0.46, 0.62]),
       poster('affiche-cible', 'agir-cible', [26.3, 1.7, 2.085], 'south'),
       poster('affiche-cadence', 'agir-cadence-jaune', [23.2, 1.95, 9.915], 'north'),
