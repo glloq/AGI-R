@@ -5,20 +5,28 @@ import { atlasPoster } from '../../content/static-entity';
 type Decal = Extract<NonNullable<Entity['mechanism']>, { type: 'decal' }>;
 import { paintArtwork, paintDocument } from './artworks';
 import { fitPicture } from './board';
-import { decalExtent, paintMarking, SCREEN_GREY } from './marking';
+import { decalExtent, paintMarking, SCREEN_GREY, textResolution } from './marking';
 
 export { decalExtent, paintArtwork, paintMarking, SCREEN_GREY };
 
 /** Side of a page of the shared poster atlas, in cells, and side of a cell in pixels. */
 const ATLAS_CELLS = 4;
 const ATLAS_CELL = 256;
+const ATLAS_SIDE = ATLAS_CELLS * ATLAS_CELL;
 /** Border of a cell repeating the edge of its picture, so mipmaps never bleed a neighbour in. */
 const ATLAS_PAD = 6;
 /** Largest side of a poster's picture: a cell less its border (≈ 400 px per metre on a 0.6 m poster). */
 const ATLAS_PICTURE = ATLAS_CELL - 2 * ATLAS_PAD;
+/** A text this many times as wide as high goes to a strip: the longest then fits in the height of a cell. */
+const STRIP_ASPECT = ATLAS_CELLS + 0.2;
+/** Longest picture of a strip: the width of a page less its border. */
+const ATLAS_STRIP = ATLAS_SIDE - 2 * ATLAS_PAD;
 
 type Rect = readonly [number, number, number, number];
-type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; used: number };
+type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; used: number; /** Rows of cells taken from the bottom by the strips. */ bands: number };
+/** A row of cells given to the strips, filled line under line, and a line: long, low pictures side by side. */
+type Band = { page: Page; top: number; taken: number };
+type Line = { page: Page; x: number; y: number; high: number };
 /** Paints the picture of a cell once it is known: at once for an artwork, once loaded for an image. */
 type Fill = (picture: CanvasImageSource) => void;
 /** Hands over an image once loaded; `small`: a poster's cell is all it fills (`ATLAS_PICTURE`). */
@@ -33,25 +41,25 @@ type Later = (start: () => void) => void;
  * picture becomes a cell of 244 px at most). A map full of posters costs one texture and one
  * material per page, and the game merges the fixed ones into one draw call per page
  * (KitLibrary.buildStatic).
+ *
+ * A long, low text would use a sliver of its cell, its letters a few pixels high: it goes to a strip
+ * instead, as wide as its letters ask, several to a row of cells.
  */
 export class SharedDecals {
   private readonly pages: Page[] = [];
+  private readonly bands: Band[] = [];
+  private readonly lines: Line[] = [];
   private readonly cells = new Map<string, { page: Page; rect: Rect; /** Asks for its picture, while nobody has. */ start?: (() => void) | undefined }>();
 
   /** The page material and the UV rectangle of a poster's picture of aspect `aspect` (width / height). */
-  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false, later?: Later) {
+  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false, later?: Later, long = ATLAS_PICTURE) {
     let cell = this.cells.get(key);
     if (!cell) {
-      let page = this.pages.at(-1);
-      if (!page || page.used === ATLAS_CELLS * ATLAS_CELLS) this.pages.push(page = this.open());
-      const index = page.used++;
-      const width = Math.round(aspect >= 1 ? ATLAS_PICTURE : ATLAS_PICTURE * aspect);
-      const height = Math.round(aspect >= 1 ? ATLAS_PICTURE / aspect : ATLAS_PICTURE);
-      const x = (index % ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
-      const y = Math.floor(index / ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
-      const side = ATLAS_CELLS * ATLAS_CELL;
+      const width = Math.round(aspect >= 1 ? long : long * aspect);
+      const height = Math.round(aspect >= 1 ? long / aspect : long);
+      const { page, x, y } = width > ATLAS_PICTURE ? this.strip(width, height) : this.cell();
       // CanvasTexture flips Y: the top of the canvas is v = 1.
-      cell = { page, rect: [x / side, 1 - (y + height) / side, (x + width) / side, 1 - y / side] };
+      cell = { page, rect: [x / ATLAS_SIDE, 1 - (y + height) / ATLAS_SIDE, (x + width) / ATLAS_SIDE, 1 - y / ATLAS_SIDE] };
       this.cells.set(key, cell);
       const { canvas, texture } = page;
       const made = cell;
@@ -75,14 +83,45 @@ export class SharedDecals {
     return { material: cell.page.material, rect: cell.rect };
   }
 
+  /** The first page with so many cells left, between its cells and its strips. */
+  private withRoom(cells: number) {
+    let page = this.pages.find(item => item.used + cells <= (ATLAS_CELLS - item.bands) * ATLAS_CELLS);
+    if (!page) this.pages.push(page = this.open());
+    return page;
+  }
+
+  private cell() {
+    const page = this.withRoom(1);
+    const index = page.used++;
+    return { page, x: (index % ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD, y: Math.floor(index / ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD };
+  }
+
+  /** The place of a strip: after others on a line high enough, else on a line of its own. */
+  private strip(width: number, height: number) {
+    const [w, h] = [width + 2 * ATLAS_PAD, height + 2 * ATLAS_PAD];
+    let line = this.lines.find(item => item.x + w <= ATLAS_SIDE && h <= item.high);
+    if (!line) {
+      let band = this.bands.find(item => item.taken + h <= ATLAS_CELL);
+      if (!band) {
+        const page = this.withRoom(ATLAS_CELLS);
+        this.bands.push(band = { page, top: ATLAS_SIDE - ++page.bands * ATLAS_CELL, taken: 0 });
+      }
+      this.lines.push(line = { page: band.page, x: 0, y: band.top + band.taken, high: h });
+      band.taken += h;
+    }
+    const place = { page: line.page, x: line.x + ATLAS_PAD, y: line.y + ATLAS_PAD };
+    line.x += w;
+    return place;
+  }
+
   private open(): Page {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = ATLAS_CELLS * ATLAS_CELL;
+    canvas.width = canvas.height = ATLAS_SIDE;
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     const material = decalMaterial(texture, false, false);
     material.name = `marking:atlas-${this.pages.length + 1}`;
-    return { canvas, texture, material, used: 0 };
+    return { canvas, texture, material, used: 0, bands: 0 };
   }
 
   /** Frees the atlas with its library (KitLibrary.dispose): its pictures live as long as the view. */
@@ -92,6 +131,8 @@ export class SharedDecals {
       texture.dispose();
     }
     this.pages.length = 0;
+    this.bands.length = 0;
+    this.lines.length = 0;
     this.cells.clear();
   }
 }
@@ -303,9 +344,11 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
     const look = marking.content === 'document' ? marking.document : [marking.text, marking.symbol, marking.textStyle, frame, entity.color, marking.board];
     const key = `${marking.content}:${JSON.stringify(look)}:${size}`;
     const transparent = marking.content !== 'document' && !marking.textStyle?.background && !marking.support && !marking.board;
+    // Wide enough to be a strip, and not one side of a holder (both sides share a page: `atlasDecal`).
+    const long = extent[0] >= STRIP_ASPECT * extent[1] && !marking.support ? textResolution(marking, extent, ATLAS_PICTURE, ATLAS_STRIP) : ATLAS_PICTURE;
     return shared.acquire(key, extent[0] / extent[1], fill => {
-      fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, ATLAS_PICTURE));
-    }, transparent);
+      fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, long));
+    }, transparent, undefined, long);
   }
   // Same picture, frame and size: same cell.
   // An image keeps how it fills the surface (lot AF-6): stretched, whole on its board, or cropped.
@@ -344,7 +387,7 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture, s
     const picture = marking.content === 'artwork' && marking.artwork ? paintArtwork(marking.artwork, extent, marking.frame)
       : marking.content === 'document' && marking.document ? paintDocument(marking.document, extent)
         // Several lines of text get a sharper picture, so a text clue stays readable in every profile.
-        : marking.content === 'texture' ? undefined : paintMarking(marking, entity.color, extent, marking.text?.includes('\n') ? 512 : 256);
+        : marking.content === 'texture' ? undefined : paintMarking(marking, entity.color, extent, textResolution(marking, extent, marking.text?.includes('\n') ? 512 : 256, ATLAS_STRIP));
     const ownedTexture = picture ? new CanvasTexture(picture) : undefined;
     if (ownedTexture) ownedTexture.colorSpace = SRGBColorSpace;
     const map = ownedTexture ?? (marking.texture && imported ? imported(marking.texture) : undefined);

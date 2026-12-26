@@ -56,6 +56,18 @@ describe('portée du joueur : ce que rien ne permet d’atteindre reste hors du 
     expect(shut.reach.rooms[0]!.reason).toMatch(/hors d’atteinte/);
   });
 
+  it('un bloc appelé par une réaction agit : la porte qu’il ouvre et ce qui est derrière restent', () => {
+    const called = (caller: string) => level({
+      entities: [lever('commande', [1, 1, 1]), lever('dedans', [6, 1, 3])],
+      reactions: [
+        { id: 'appelle', label: 'Appelle', when: [{ on: 'activated', entity: caller }], do: [{ do: 'call', reaction: 'bloc' }] },
+        { id: 'bloc', label: 'Bloc', when: [], do: [{ do: 'set', entity: DOOR, input: 'in', value: true }] },
+      ],
+    });
+    expect(gone(called('commande'))).toMatchObject({ rooms: [], box: false });
+    expect(gone(called('dedans')).reach.reactions.has('bloc')).toBe(true);
+  });
+
   it('un ET dont une entrée ne viendra jamais ferme ; un OU s’en passe', () => {
     const gate = (type: string) => level({
       entities: [lever('levier', [1, 0.5, 1]), lever('autre', [7, 0.5, 1]), box('porte-logique', [1, 1, 1], { mechanism: { type } })],

@@ -1,6 +1,7 @@
 // TACTILE-2 (docs/142, greg 2026-12-22) : le jeu au doigt, téléphone couché puis debout.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { serveCampaignFixture } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
 
@@ -73,6 +74,8 @@ test('téléphone debout : invité à le tourner, jouable quand même, commandes
 
 test('le jeu publié : l’invitation vient avant l’écran de démarrage, les commandes après', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
   const invite = page.locator('[data-touch-invite]');
   await expect(invite).toBeVisible();
@@ -91,10 +94,10 @@ test('le jeu publié : l’invitation vient avant l’écran de démarrage, les 
 });
 
 test('vue rapprochée : « Fermer » visible et touchable, toucher à côté ferme aussi', async ({ page }) => {
-  // The published game with a poster to read beside the start.
-  const manifest = JSON.parse(readFileSync('public/game/campaign.json', 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
+  // A light game with a poster to read beside the start.
+  const manifest = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
   const level = manifest.levels[0]!;
-  const room = JSON.parse(readFileSync(`public/game/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
+  const room = JSON.parse(readFileSync(`tests/fixtures/jeu-n1/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
   const { spawn: [x, , z] } = room;
   const poster = { id: 'affiche', label: 'Affiche', position: [x, 0.5, z - 0.8], size: [0.5, 0.7, 0.03], color: '#d8c79a', solid: false, inspect: { title: 'Affiche', text: 'Règlement du labo. '.repeat(28) } };
   const body = JSON.stringify({ ...room, entities: [...room.entities.filter(entity => entity.mechanism?.type !== 'capsule'), poster] });
@@ -127,6 +130,8 @@ test('vue rapprochée : « Fermer » visible et touchable, toucher à côté fer
 test('sans plein écran (iPhone) : invité à tourner, et tourner suffit', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
   await page.setViewportSize({ width: 390, height: 844 });
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
   await expect(page.locator('[data-touch-invite]')).toBeVisible();
   await expect(page.locator('[data-touch-fullscreen]')).toHaveCount(0);

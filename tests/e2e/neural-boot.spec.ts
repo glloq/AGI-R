@@ -49,12 +49,14 @@ test('le mini-monde est dessiné avant que Three.js soit demandé, le cube reste
 });
 
 test('la zone autour du cube : on y attend, et on est envoyé seul dans le monde dès que la salle est prête (BOOT-2, docs/121)', async ({ page }) => {
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   // The room's file is held back: the boot waits, the player waits in the zone.
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route(/\/game\/levels\/[^/?]+\.json(\?.*)?$/, async route => {
     await held;
-    await route.continue();
+    await route.fallback();
   });
   await page.goto('./');
   await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
@@ -77,6 +79,8 @@ test('la zone autour du cube : on y attend, et on est envoyé seul dans le monde
 });
 
 test('la salle ne joue pas avant le transfert : le robot attend sous le mini-monde', async ({ page }) => {
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-held', 'true', { timeout: 60_000 });
@@ -89,7 +93,7 @@ test('la salle ne joue pas avant le transfert : le robot attend sous le mini-mon
 });
 
 test('une partie sauvegardée : l’accueil passe par-dessus le mini-monde, qui attend le choix', async ({ page }) => {
-  // A room whose start writes a checkpoint at once (N1's empty room has nothing to save yet).
+  // A room whose start writes a checkpoint at once (the empty room N1 has nothing to save yet).
   await serveCampaignFixture(page);
   await page.goto('./');
   await enterThroughBoot(page);
@@ -110,6 +114,8 @@ test('une partie sauvegardée : l’accueil passe par-dessus le mini-monde, qui 
 });
 
 test('?boot=classique garde l’ancien écran de démarrage et son accueil', async ({ page }) => {
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./?boot=classique');
   await expect(page.locator('#neural-boot')).toHaveCount(0);
   const home = page.locator('[data-game-home]');
@@ -136,7 +142,7 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
     }
     return JSON.stringify(room);
   };
-  // Two rooms are needed: the former seven-room campaign (the published game is N1 alone), patched.
+  // Two rooms are needed: the former seven-room campaign (the published game has one level), patched.
   const fixture = 'tests/fixtures/campagne-r01';
   await page.route('**/game/campaign.json', async route => {
     const manifest = JSON.parse(readFileSync(`${fixture}/campaign.json`, 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
@@ -185,13 +191,13 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
 
 test('derrière le Neural Boot, le niveau ne parle ni ne joue ; quitté, il se tait aussitôt', async ({ page }) => {
   // N1 with a humming speaker, and ZIA who speaks for long as soon as the level starts.
-  const level = JSON.parse(readFileSync('public/game/levels/niveau-n1.json', 'utf8'));
+  const level = JSON.parse(readFileSync('tests/fixtures/jeu-n1/levels/niveau-n1.json', 'utf8'));
   level.entities.push({ id: 'hp', label: 'HP', position: [1.5, 0.9, 2], size: [0.3, 0.2, 0.2], color: '#3a3f44', solid: false,
     soundLoop: { kind: 'machine', gain: 1 }, mechanism: { type: 'speaker', message: 'Bip.', tones: '12', seconds: 2 } });
   level.reactions = [{ id: 'accueil', label: 'Accueil', when: [{ on: 'level-starts' }], rerun: 'ignore',
     do: [{ do: 'zia', text: 'Bonjour R-01. Je te parle longtemps, pour que tu m’entendes encore quand le niveau recommence, et même un peu après cela.' }] }];
   const body = JSON.stringify(level);
-  const campaign = JSON.parse(readFileSync('public/game/campaign.json', 'utf8'));
+  const campaign = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8'));
   campaign.levels[0].bytes = Buffer.byteLength(body);
   await page.route(/\/game\/campaign\.json/, route => route.fulfill({ json: campaign }));
   await page.route(/\/game\/levels\/[^/]+\.json/, route => route.fulfill({ body, contentType: 'application/json' }));

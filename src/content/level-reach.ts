@@ -217,7 +217,8 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
         if (entity.mechanism?.type === 'teleport' && !entity.mechanism.lost) { eyes.push(body(entity.mechanism.target as Vec3)); refill = true; }
       }
     }
-    for (const reaction of reactions) if (!firing.has(reaction) && conditionMay(reaction.if) && reaction.when.some(triggerMay)) {
+    // A block has no trigger of its own: it runs when what may act names it (« Appeler un bloc », docs/173).
+    for (const reaction of reactions) if (!firing.has(reaction) && conditionMay(reaction.if) && (isSaid(reaction.id) || reaction.when.some(triggerMay))) {
       firing.add(reaction);
       changed = true;
       for (const { step } of walkSteps(reaction.do)) if (step.do === 'shot' && step.of !== undefined) {
