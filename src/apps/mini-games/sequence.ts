@@ -29,7 +29,7 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
   init(level, seed, tune) {
     const next = random(seed);
     const code = Array.from({ length: Math.min(20, tune?.goal ?? 4 + 2 * level) }, () => Math.floor(next() * 4));
-    return { phase: 'ready', code, length: 1, showing: true, clock: -0.6, index: 0, errors: 0, lives: tune?.lives ?? 3, lit: -1, litFor: 0, flash: 0.6 - 0.08 * level, wrong: 0 };
+    return { phase: 'ready', code, length: Math.min(code.length, tune?.from ?? 1), showing: true, clock: -0.6, index: 0, errors: 0, lives: tune?.lives ?? 3, lit: -1, litFor: 0, flash: 0.6 - 0.08 * level, wrong: 0 };
   },
   step(state, input, seconds) {
     state.litFor -= seconds;

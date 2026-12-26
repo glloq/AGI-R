@@ -73,7 +73,7 @@ export function statusParts(world: World, state: StatusState): { readonly act: s
     : world.can('camera') ? 'Vue du robot · E · Photographier le cadre' : 'Vue du robot · A · Vue extérieure';
   const failed = state.captureFailed ? ' · Capture indisponible, réessayez' : '';
   const message = state.touch ? cargo + failed : state.firstPerson
-    ? (world.can('camera') ? failed || (state.photos ? ' · Photo disponible · P · Projeter' : '') : '')
+    ? (world.can('camera') ? failed || (state.photos ? world.can('projector') ? ' · Photo disponible · P · Projeter' : ' · Photo disponible' : '') : '')
     : cargo + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
   const dragged = world.dragged?.entity;
   const held = [...world.heldObjects, ...(dragged ? [dragged] : [])].map(entity => entity.label + (entity.mechanism?.type === 'mirror' ? ` (${Math.round(world.angle(entity.id) * 180 / Math.PI)}°)` : ''));

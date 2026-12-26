@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import '../src/runtime/families-all';
+import { checkFloorPlan } from '../src/content/floor-plan';
+import { handIssues } from '../src/content/level-checks';
+import { niveau2Room } from '../src/content/maps/niveau-2';
+import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan } from '../src/content/maps/niveau-2/commun';
+import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
+import { freshHistory } from '../src/content/player-history';
+import { floorPlanSchema, type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { routeSchema } from '../src/content/route-schema';
+import { withRobotStart } from '../src/apps/robot-settings';
+import { inspectable } from '../src/runtime/affordance';
+import type { WorldAction } from '../src/runtime/world-snapshot';
+import { World } from '../src/runtime/world';
+import { drive, settle } from './complexe-kit';
+
+/** Level 2 (docs/198): its document, then the level played from the airlock to the door of level 03. */
+const room = niveau2Room();
+const direct = roomSchema.parse(withRobotStart(room, 'direct'));
+const start = () => {
+  const world = new World(direct);
+  world.useHistory({ ...freshHistory(), plays: 1 });
+  return world;
+};
+const said = (world: World) => world.zia.state.posts.map(post => post.text ?? '').join('\n');
+const open = (world: World, id: string) => world.active(`plan-door-${id}`);
+const memo = (world: World, id: string) => world.snapshot().reactions!.memories[id];
+const course = (world: World) => memo(world, 'course');
+/** R-01 goes to (x, z) by itself: near enough says the way is free. */
+const goes = (world: World, ...route: [number, number][]) => { drive(world, route); const [x, z] = route.at(-1)!; return Math.hypot(world.player[0] - x, world.player[2] - z) < 0.3; };
+const place = (world: World, x: number, z: number) => { world.player[0] = x; world.player[2] = z; };
+const type = (world: World, text: string, seconds = 4) => { expect(world.apply({ type: 'zia-type', text, to: 'zia' } as WorldAction), text).toBe(true); settle(world, seconds); };
+/** Answers the last question of ZIA with a choice. */
+const choose = (world: World, label: string) => {
+  const post = [...world.zia.state.posts].reverse().find(item => item.choices)!;
+  expect(world.apply({ type: 'zia-answer', seq: post.seq, choice: post.choices!.findIndex(choice => choice.label === label) }), label).toBe(true);
+  settle(world, 4);
+};
+const mode = (world: World, wanted: 'compact' | 'tall') => { if (world.body.mode !== wanted) expect(world.apply({ type: 'mode', mode: wanted })).toBe(true); settle(world, 0.6); };
+/** Rolls to a point at full boost, on its tracks, as a player does with Shift held. */
+const race = (world: World, points: [number, number][], boost = true, near = 0.35) => {
+  for (const [x, z] of points) for (let i = 0; i < 400; i++) {
+    const dx = x - world.player[0], dz = z - world.player[2];
+    if (Math.hypot(dx, dz) < near) break;
+    const wanted = Math.atan2(-dx, -dz), error = Math.atan2(Math.sin(wanted - world.heading), Math.cos(wanted - world.heading));
+    world.drive(Math.abs(error) > 1.2 ? 0 : 1, Math.max(-1, Math.min(1, -error * 3)), 1 / 30, boost && Math.abs(error) < 0.5);
+  }
+};
+const photo = (world: World) => world.apply({ type: 'photo', content: { images: [], throwRatio: 1.2, aspect: 4 / 3 } } as unknown as WorldAction);
+const press = (world: World, name: string) => {
+  expect(goes(world, [buttonX(SIGNS.indexOf(name as never)), 12.95]), name).toBe(true);
+  world.heading = Math.PI;
+  expect(world.apply({ type: 'interact', entity: `touche-${name}` }), name).toBe(true);
+  settle(world, 0.6);
+};
+
+const welcome = (world: World) => { expect(goes(world, [2.6, 2.9])).toBe(true); settle(world, 10); };
+const sight = (world: World) => {
+  expect(goes(world, [5, 2.9], [11.2, 3.4], [14.2, 5.3])).toBe(true);
+  settle(world, 6);
+  for (const word of ['obeir', 'PRODUIRE', 'Sourire']) type(world, word);
+};
+const memory = (world: World) => {
+  expect(goes(world, [14.2, 5.3], [11.15, 5.6], [11.15, 7.8])).toBe(true);
+  settle(world, 8);
+  mode(world, 'tall');
+  for (const name of MOTIF) press(world, name);
+  settle(world, 1);
+  expect(goes(world, [13.9, 12.6], [10.9, 12.3], [8.6, 12.3], [8.6, 9.8])).toBe(true);
+  settle(world, 2);
+  expect(photo(world)).toBe(true);
+  expect(goes(world, [8.6, 12.3], [10.9, 12.3], [13.9, 12.6])).toBe(true);
+  settle(world, 9);
+  choose(world, `Place ${CHANGED}`);
+  expect(goes(world, [12.6, 11.5], [14.6, 8.6])).toBe(true);
+  expect(world.apply({ type: 'answer', entity: 'borne-memoire', text: 'séquence' })).toBe('accepted');
+  settle(world, 6);
+};
+const SLALOM: [number, number][] = [[16.7, 18.4], [15.4, 18.6], [13.65, 19.75], [11.9, 18.65], [10.15, 19.75], [8.4, 18.65], [6.65, 19.75], [5.7, 19.3], [4, 19.2]];
+/** From the mark to the timed door, stopping in the zone. */
+const sprint = (world: World) => { expect(goes(world, [2.3, 15.65])).toBe(true); settle(world, 2.3); expect(course(world)).toBe(1); race(world, [[16.6, 15.6]]); settle(world, 1.2); };
+const sport = (world: World) => {
+  expect(goes(world, [12.4, 11], [11.25, 12.8], [11.25, 15.2])).toBe(true);
+  settle(world, 9);
+  sprint(world);
+  race(world, SLALOM, false);
+  settle(world, 0.5);
+  expect(course(world)).toBe(3);
+  mode(world, 'compact');
+  expect(goes(world, [2.5, 20.2], [2.5, 22.5])).toBe(true);
+  settle(world, 2);
+};
+
+describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
+  it('a un plan sans défaut, des tracés valides et tient dans les limites', () => {
+    expect(checkFloorPlan(floorPlanSchema.parse(niveau2Plan()))).toEqual([]);
+    for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
+    expect(room.entities.length).toBeLessThan(500);
+    expect(handIssues(room)).toEqual([]);
+  });
+
+  it('ne donne rien à lire avec E : les mires se lisent à l’œil', () => {
+    expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
+  });
+
+  it('garde la camisole, ne fait parler que ZIA et n’invente pas de code', () => {
+    expect(room.settings?.trainee).toBe(true);
+    expect(JSON.stringify([room.reactions, room.dialogues, room.entities])).not.toMatch(/"who":/);
+    expect(LEVEL_3_CODE).toBe('À DÉFINIR');
+  });
+
+  it('aucun meuble n’en traverse un autre', () => {
+    const flat = (entity: Entity) => ['zone', 'decal', 'light', 'door'].includes(entity.mechanism?.type ?? '') || entity.structure !== undefined || entity.id.startsWith('plan-') || Math.min(...entity.size) <= 0.015;
+    const things = room.entities.filter(entity => entity.solid && !flat(entity));
+    const crossed = things.flatMap((a, index) => things.slice(index + 1).filter(b =>
+      ([0, 1, 2] as const).every(axis => (a.size[axis] + b.size[axis]) / 2 - Math.abs(a.position[axis] - b.position[axis]) > 0.025)).map(b => `${a.id} × ${b.id}`));
+    expect(crossed).toEqual([]);
+  });
+
+  it('se joue du sas à la porte du niveau 03', () => {
+    const world = start();
+    expect(['camera', 'boost'].map(id => world.can(id as 'camera'))).toEqual([false, false]);
+    expect(open(world, 'test-04')).toBe(false);
+    welcome(world);
+    expect(open(world, 'test-04')).toBe(true);
+    sight(world);
+    expect([open(world, 'test-05'), open(world, 'test-06'), world.can('camera')]).toEqual([true, false, false]);
+    memory(world);
+    expect([world.can('camera'), open(world, 'test-06'), world.can('boost')]).toEqual([true, true, false]);
+    sport(world);
+    expect([world.can('boost'), open(world, 'resultats')]).toEqual([true, true]);
+    expect(goes(world, [2.5, 23.4], [2.5, 26.5])).toBe(true);
+    settle(world, 9);
+    expect(world.stats.state.values.objectives).toBe(5);
+    expect(goes(world, [2.5, 28.3])).toBe(true);
+    const door = world.interactables().find(entity => entity.id === 'sortie')!;
+    expect(world.canExit(door)).toBe(true);
+    expect(said(world)).toContain('instructions légèrement moins élémentaires');
+  });
+
+  it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {
+    const world = start();
+    welcome(world);
+    goes(world, [5, 2.9], [11.2, 3.4], [14.2, 5.3]);
+    settle(world, 6);
+    type(world, 'bonjour');
+    expect(said(world)).toContain('réglez votre zoom');
+    type(world, 'sourire');
+    expect(said(world)).toContain('Sur une autre planche');
+    expect(memo(world, 'acuite-1')).toBe(false);
+    // Answered from anywhere: R-01 may go back and look.
+    goes(world, [11.4, 2]);
+    for (const word of ['obéir', 'produire', 'sourire']) type(world, word);
+    expect(open(world, 'test-05')).toBe(true);
+  });
+
+  it('test 05 : une erreur au pupitre remet la combinaison à zéro, et la bonne passe ensuite', () => {
+    const world = start();
+    place(world, 12.5, 12);
+    settle(world, 8);
+    mode(world, 'tall');
+    press(world, MOTIF[0]!); press(world, MOTIF[1]!);
+    expect([memo(world, 'motif-rang'), world.active('motif-voyant-2')]).toEqual([2, true]);
+    press(world, MOTIF[0]!);
+    expect([memo(world, 'motif-rang'), world.active('motif-voyant-2')]).toEqual([0, false]);
+    for (const name of MOTIF) press(world, name);
+    expect(memo(world, 'motif-pass')).toBe(true);
+    // Back without a photo: nothing changes behind the shutter, ZIA asks for one.
+    goes(world, [10.9, 12.3], [8.6, 12.3], [8.6, 9.8]); settle(world, 2);
+    goes(world, [8.6, 12.3], [10.9, 12.3], [13.9, 12.6]); settle(world, 2);
+    expect(said(world)).toContain('sans photographie');
+    expect(world.active(`piece-${CHANGED}`)).toBe(false);
+    expect(photo(world)).toBe(true);
+    settle(world, 9);
+    expect(world.active(`piece-${CHANGED}`)).toBe(true);
+    choose(world, 'Place 2');
+    expect(memo(world, 'inspection-pass')).toBe(false);
+    choose(world, `Place ${CHANGED}`);
+    expect(memo(world, 'inspection-pass')).toBe(true);
+    expect(open(world, 'test-06')).toBe(false);
+  });
+
+  it('test 06 : le temps écoulé referme la porte, ouvre le retour, et la course se retente', () => {
+    const world = start();
+    place(world, 11.25, 15.2);
+    settle(world, 9);
+    sprint(world);
+    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour')]).toEqual([2, true, false]);
+    goes(world, [16.8, 18.6], [16.4, 19.6]);
+    settle(world, COURSE_LIMITS[0] / 10);
+    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour')]).toEqual([0, false, true]);
+    // Shut in front, open behind: the way back to the mark is free.
+    expect(goes(world, ...SLALOM.slice(1, 8))).toBe(true);
+    expect(goes(world, [4, 19.2])).toBe(false);
+    expect(goes(world, [5.9, 18.4], [5.9, 16], [3.6, 15.65])).toBe(true);
+    sprint(world);
+    race(world, SLALOM, false);
+    settle(world, 0.5);
+    expect(course(world)).toBe(3);
+    expect(world.active('porte-chrono')).toBe(true);
+  });
+
+  it('test 06 : traverser la zone STOP sans s’arrêter ne valide rien ; y revenir valide', () => {
+    const world = start();
+    place(world, 11.25, 15.2);
+    settle(world, 9);
+    goes(world, [2.3, 15.65]);
+    settle(world, 2.3);
+    race(world, [[17.4, 15.6]], true, 0.1);
+    expect(course(world)).toBe(1);
+    race(world, [[16.4, 15.6]], false); settle(world, 1.2);
+    expect(course(world)).toBe(2);
+  });
+
+  it('le chronomètre ne dépend pas des images par seconde', () => {
+    const time = (step: number) => {
+      const world = start();
+      place(world, 11.25, 15.2); settle(world, 9);
+      goes(world, [2.3, 15.65]); settle(world, 2.3);
+      const from = memo(world, 'chrono') as number;
+      for (let t = 0; t < 10; t += step) world.step(0, 0, step);
+      return (memo(world, 'chrono') as number) - from;
+    };
+    expect(Math.abs(time(1 / 20) - time(1 / 60))).toBeLessThanOrEqual(2);
+  });
+
+  it('une partie rechargée garde les épreuves réussies, les capacités et les portes', () => {
+    const world = start();
+    welcome(world); sight(world); memory(world);
+    const restored = World.restore(direct, JSON.parse(JSON.stringify(world.snapshot())))!;
+    settle(restored, 1);
+    expect([open(restored, 'test-05'), open(restored, 'test-06'), restored.can('camera'), memo(restored, 'test05-pass'), restored.active(`piece-${CHANGED}-bis`)]).toEqual([true, true, true, true, true]);
+    sport(restored);
+    expect(open(restored, 'resultats')).toBe(true);
+  });
+});

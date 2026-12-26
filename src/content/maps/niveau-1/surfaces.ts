@@ -3,22 +3,22 @@
 import { createFormPiece, withFormChange } from '../../forms';
 import type { Entity } from '../../room';
 import type { ProceduralMaterialId } from '../../surface-materials';
-import { box, flat, picture, RECTS, WALL, type Place, type Way } from './commun';
+import { box, flat, picture, RECTS, WALL, type Place, type Rect, type Way } from './commun';
 
 type Finish = readonly [material: ProceduralMaterialId, tint: string];
 type Side = 'north' | 'south' | 'east' | 'west';
 /** Side of a point of a route: the normal of the surface it lies on. */
 const NORMAL = { west: 1, east: 2, floor: 3, ceiling: 4, north: 5, south: 6 } as const;
 
-/** Where the inner face of a wall of a room stands, along its own axis. */
-export function face(place: Place, side: Side): number {
-  const [x, z, width, depth] = RECTS[place];
+/** Where the inner face of a wall of a room (of level 1, or any rectangle) stands, along its own axis. */
+export function face(place: Place | Rect, side: Side): number {
+  const [x, z, width, depth] = typeof place === 'string' ? RECTS[place] : place;
   return { west: x + WALL / 2, east: x + width - WALL / 2, north: z + WALL / 2, south: z + depth - WALL / 2 }[side];
 }
 const inward = (side: Side) => (side === 'west' || side === 'north' ? 1 : -1);
 
 /** Cladding on a wall, from `from` to `to` along it and from `low` to `high`: under the signs, nothing bumps into it. */
-export function cladding(id: string, label: string, place: Place, side: Side, [from, to]: readonly [number, number], [low, high]: readonly [number, number], [material, tint]: Finish, thick = 0.01): Entity {
+export function cladding(id: string, label: string, place: Place | Rect, side: Side, [from, to]: readonly [number, number], [low, high]: readonly [number, number], [material, tint]: Finish, thick = 0.01): Entity {
   const at = face(place, side) + inward(side) * (thick / 2 - 0.004), along = (from + to) / 2, y = (low + high) / 2;
   const long = side === 'north' || side === 'south';
   return box(id, label, long ? [along, y, at] : [at, y, along], long ? [to - from, high - low, thick] : [thick, high - low, to - from], tint, { solid: false, surface: { material, tint } });
@@ -29,12 +29,12 @@ export const covering = (id: string, label: string, [x0, x1]: readonly [number, 
 
 type Points = readonly (readonly [x: number, y: number, z: number, on?: number])[];
 /** Points along a wall at one height. */
-export function along(place: Place, side: Side, [from, to]: readonly [number, number], y: number): Points {
+export function along(place: Place | Rect, side: Side, [from, to]: readonly [number, number], y: number): Points {
   const at = face(place, side);
   return side === 'north' || side === 'south' ? [[from, y, at], [to, y, at]] : [[at, y, from], [at, y, to]];
 }
 /** The same round the corners of a room: one run a wall, each from its first bound to its second. */
-export const round = (place: Place, y: number, runs: readonly (readonly [side: Side, from: number, to: number])[]): Points =>
+export const round = (place: Place | Rect, y: number, runs: readonly (readonly [side: Side, from: number, to: number])[]): Points =>
   runs.flatMap(([side, from, to]) => along(place, side, [from, to], y).map(([x, height, z]) => [x, height, z, NORMAL[side]] as const));
 const laid = (points: Points, on: keyof typeof NORMAL) => points.map(([x, y, z, own]) => [x, y, z, own ?? NORMAL[on]]);
 /** A band painted on a wall. */

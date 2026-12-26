@@ -10,9 +10,9 @@ import { createFormPiece, withFormChange } from '../../forms';
 export const WALL = 0.15;
 const HEIGHT = 2.8;
 
-type Rect = readonly [x: number, z: number, width: number, depth: number];
+export type Rect = readonly [x: number, z: number, width: number, depth: number];
 type PlanRoom = FloorPlanInput['rooms'][number];
-const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: RoomTheme, extra: Partial<PlanRoom> & { light?: RoomLightMode } = {}): PlanRoom => ({
+export const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: RoomTheme, extra: Partial<PlanRoom> & { light?: RoomLightMode } = {}): PlanRoom => ({
   id, label, x, z, width, depth, theme,
   floor: ROOM_THEMES[theme].floor, ceiling: ROOM_THEMES[theme].ceiling, walls: ROOM_THEMES[theme].walls, ...extra,
 });
