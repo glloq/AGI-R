@@ -131,18 +131,10 @@ function observation({ put, add }: Kit) {
     cladding('boiserie-est-2', 'Boiserie', 'observation', 'east', [15.62, 17.91], [0, 1.05], wood),
     cladding('boiserie-ouest-1', 'Boiserie', 'observation', 'west', [12.09, 14.12], [0, 1.05], wood),
     cladding('boiserie-ouest-2', 'Boiserie', 'observation', 'west', [15.88, 17.91], [0, 1.05], wood),
-    ...[13.55, 16.45].map((x, k) => box(`rideau-${k + 1}`, 'Rideau de la direction', [x, 1.4, 12.13], [0.8, 2.7, 0.1], drape[1], { solid: false, surface: { material: drape[0], tint: drape[1] } })),
-    box('rideau-tringle', 'Cantonnière', [15, 2.72, 12.14], [3.9, 0.14, 0.13], '#c9992e', { solid: false }),
-    covering('tapis-entree', 'Tapis de la direction', [17.25, 19.9], [14.55, 15.45], ['carpet', '#d8404a']),
+    ...[13.4, 16.6].map((x, k) => box(`rideau-${k + 1}`, 'Rideau de la direction', [x, 1.75, 12.13], [0.8, 3.4, 0.1], drape[1], { solid: false, surface: { material: drape[0], tint: drape[1] } })),
+    box('rideau-tringle', 'Cantonnière', [15, 3.52, 12.14], [3.9, 0.14, 0.13], '#c9992e', { solid: false }),
+    covering('tapis-entree', 'Tapis de la direction', [15.95, 19.9], [14.55, 15.45], ['carpet', '#d8404a']),
     covering('tapis-sortie', 'Tapis de la direction', [10.1, 14.05], [14.55, 15.45], ['carpet', '#d8404a']),
-    // The jury, in front of its chairs.
-    box('jury-table', 'Table du jury', [15, 0.36, 16.88], [4.4, 0.72, 0.36], '#c08a5c', { surface: { material: 'wood', tint: '#c08a5c' } }),
-    ...([[13.4, 'JURÉ 1\nabsent'], [15, 'JURÉ 2\nexcusé'], [16.6, 'JURÉ 3\nautomatisé']] as const).map(([x, text], k) => sign(`jury-nom-${k + 1}`, text, [x, 0.42, 16.692], 'north', [0.8, 0.3], { background: '#e6dcc0', color: '#2a1d08', font: 'serif' })),
-    // The gallery of who sat here before.
-    ...([[11.7, '2011 - 2012'], [15.8, 'mars'], [18.4, 'l’actuelle']] as const).flatMap(([x, years], k) => [
-      framed(`directeur-${k + 1}`, `Portrait de direction · ${years}`, 'portrait', [x, 2.1, 17.913], 'north', [0.5, 0.64]),
-      sign(`directeur-nom-${k + 1}`, years, [x, 1.68, 17.913], 'north', [0.5, 0.1], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
-    ]),
     framed('courbe-recales', 'Candidats recalés, par heure', 'chart', [10.085, 1.8, 13.1], 'east', [1.2, 0.8], 'metal'),
     sign('courbe-recales-nom', 'CANDIDATS RECALÉS', [10.085, 1.3, 13.1], 'east', [1.2, 0.14], { background: '#7a2420', color: '#ffe9a8' }),
     sign('silence', 'SILENCE\nON VOUS JUGE', [10.085, 1.8, 16.9], 'east', [1.3, 0.5], { background: '#7a2420', color: '#ffe9a8' }),
@@ -172,7 +164,6 @@ function fete({ add }: Kit) {
     sign('gateau-mot', 'BRAVO [NOM DU CANDIDAT]', [3.1, 0.24, 13.181], 'south', [0.76, 0.16], { background: '#d8452e' }),
     ...gift(1, 0.35, 16.9, 0.42, '#2f7fd0', '#f2b632'), ...gift(2, 0.75, 17.3, 0.3, '#d8452e', '#fff6ec'), ...gift(3, 0.2, 17.4, 0.26, '#3f9a4a', '#f2b632'),
     // The cupboard.
-    sign('cagibi-regle', 'PENSEZ À ÉTEINDRE\nLE CANDIDAT', [0.085, 1.35, 22.6], 'east', [0.8, 0.26], { background: '#e6dcc0', color: '#1b1f23' }),
   );
 }
 
@@ -196,7 +187,7 @@ const MOCK_DOORS = [
 const lights = (rank: number, x0: number, x1: number, color: 'warm' | 'amber') => glow(`guirlande-lumiere-${rank}`, 'ceiling',
   [0, 1, 2, 3, 4, 5, 6].map(k => [x0 + (x1 - x0) * k / 6, 3.95 - 0.55 * Math.sin(Math.PI * k / 6), 10.12 + 9.76 * k / 6] as const), color, 0.03, 0.4);
 /** The ring of light round the stand of test 3. */
-const RING = Array.from({ length: 25 }, (_, k) => [15 + 0.99 * Math.cos(k * Math.PI / 12), 0.3, 15.2 + 0.99 * Math.sin(k * Math.PI / 12)] as const);
+const RING = Array.from({ length: 25 }, (_, k) => [15 + 1.08 * Math.cos(k * Math.PI / 12), 0.012, 15.2 + 1.08 * Math.sin(k * Math.PI / 12)] as const);
 
 export default {
   entities: kit => { for (const dress of [stockage, accueil, formes, mobilite, observation, fete]) dress(kit); kit.add(...MOCK_DOORS.flat()); },

@@ -13,7 +13,7 @@ import { form } from './surfaces';
 const CLERK = 'clerk-depart';
 /** Greg's ending (2026-12-26): CLERK, busy, opens the hatch of a duct; the duct ends the level and gives the answer. */
 const wayOut = clerkWayOut({
-  clerk: CLERK, at: [4.4, 23.95], turns: 2, duct: WAY_OUT_DUCT, exit: [1.5, 26.7], label: 'Conduit vers le niveau 02', group: '05 Fin',
+  clerk: CLERK, at: [1.7, 23], turns: 2, range: 1.1, view: 'vue-clerk', duct: WAY_OUT_DUCT, exit: [6.4, 20.9], stop: { at: [7.1, 20.9], size: [0.06, 0.7] }, label: 'Conduit vers le niveau 02', group: '05 Fin',
   note: 'Pour passer au niveau 02, écrivez dans le formulaire de Big Z :', answer: 'NIVEAU SUIVANT',
 });
 
@@ -55,6 +55,8 @@ const balloon = (rank: number, x: number, y: number, z: number, tint: string): E
 ];
 
 export default {
+  // From the corner across the hatch: the finger of CLERK and what it points at, in one picture.
+  cameras: [{ id: 'vue-clerk', label: 'CLERK montre la trappe', position: [0.3, 1.9, 20.4], target: [2.35, 0.98, 22.2], fov: 58 }],
   memories: [
     { id: 'fete-en-cours', label: 'La cérémonie est en cours', kind: 'flag', initial: false },
     { id: 'profil', label: 'Profil du candidat', kind: 'steps', values: ['non classé', 'fulgurant', 'rapide', 'standard', 'lent', 'très lent'] },
@@ -118,15 +120,11 @@ export default {
       painted('sol-applaudir', 'APPLAUDISSEZ ICI', [4.6, 13.9], [2.2, 0.3], '#7a5a34'),
       // ---- The cupboard: the only useful room, and the smallest.
       sign('cagibi-nom', 'CAGIBI', [1.5, 2.3, 19.915], 'north', [0.7, 0.18], { background: '#8d979c' }),
-      paper('fiche', 'CONTRAT PROVISOIRE', ['Employé : stagiaire R-01', 'Durée : provisoire', 'Fonction : à définir', '', 'Se présenter au guichet.', 'Le guichet est occupé.'], [2.4, 1.25, 24.915], 'north', [0.6, 0.76]),
-      { id: 'lumiere-cagibi', label: 'Ampoule du cagibi', position: [3, 2.4, 22], size: [0.08, 0.08, 0.08], color: '#ffe2a8', solid: false,
+      paper('fiche', 'CONTRAT PROVISOIRE', ['Employé : stagiaire R-01', 'Durée : provisoire', 'Fonction : à définir', '', 'Se présenter au guichet.', 'Le guichet est occupé.'], [0.085, 1.25, 20.9], 'east', [0.6, 0.76]),
+      { id: 'lumiere-cagibi', label: 'Ampoule du cagibi', position: [1.7, 2.4, 21.6], size: [0.08, 0.08, 0.08], color: '#ffe2a8', solid: false,
         mechanism: { type: 'light', kind: 'point', style: 'bulb', intensity: 3, range: 5, angle: 0.6, yaw: 0, pitch: -1.5, on: true, shadows: false } } as unknown as Entity,
     );
     wayOut.entities({ put });
-    // ---- The cupboard: what a ceremony leaves behind.
-    put('kit:mop-bucket', 'seau', 'Seau et serpillière', [0.4, 24.5]);
-    put('kit:stacked-boxes', 'confettis-reserve', 'Confettis biodégradables (périmés)', [5.55, 20.5]);
-    put('kit:shelf', 'etagere-cagibi', 'Étagère', [0.35, 21.3], { size: [0.4, 1.8, 0.7] }, 1);
   },
   links: wayOut.links,
   reactions: [

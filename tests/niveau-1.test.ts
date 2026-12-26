@@ -5,7 +5,7 @@ import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
 import { TABLE } from '../src/content/maps/niveau-1/02-formes';
 import { COURSE, LANDING, PARTITION } from '../src/content/maps/niveau-1/03-mobilite';
-import { SHUT } from '../src/content/maps/niveau-1/04-observation';
+import { SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema } from '../src/content/room';
@@ -78,8 +78,8 @@ const leave = (world: World) => {
   takeJump(world);
   expect(goes(world, [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
 };
-/** Up the ramp, to the middle of the stand. */
-const stand = (world: World) => { expect(goes(world, [17.6, 15.2], [15, 15.2])).toBe(true); };
+/** Onto the round: it takes R-01 near its middle, and turns it. */
+const stand = (world: World) => { goes(world, [17.6, 15.2], [15, 15.2]); talk(world, 1); expect(Math.hypot(world.player[0] - STAND.at[0], world.player[2] - STAND.at[1])).toBeLessThan(0.45); };
 /** Off the stand, by the west side, to the ceremony. */
 const party = (world: World) => goes(world, [13.4, 15], [11, 15], [6, 15]);
 
@@ -149,6 +149,9 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(['projecteur-1', 'projecteur-2', 'projecteur-3'].every(id => world.active(id))).toBe(true);
     expect(world.musicOn('tension')).toBe(true);
     expect(said(world)).toContain('Votre contrat dépend de ce que vous allez écrire');
+    // The round turned R-01 to the screen, then went up with it.
+    expect(world.heading).toBeCloseTo(0, 1);
+    expect(world.player[1]).toBeCloseTo(STAND.top + STAND.rise, 1);
     // Shut in: the swing doors no longer give way.
     expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
     say(world, 'la plante verte');
@@ -157,12 +160,12 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     talk(world, 1);
     expect(world.scoreBoardRows(world.room.entities.find(entity => entity.id === 'videoprojecteur')!)?.length).toBeGreaterThan(5);
     talk(world, 40);
-    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21])).toBe(true);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 20.6])).toBe(true);
     talk(world, 2);
     expect(said(world)).toContain('contrat le plus long');
     // CLERK does not look up at once: a few seconds, its display still says it is busy, the hatch stays shut.
     expect(world.clerk('clerk-depart')!.phase).toBe('work');
-    expect(goes(world, [4.2, 21.5])).toBe(true);
+    expect(goes(world, [1.7, 21.3])).toBe(true);
     talk(world, 1);
     expect(world.clerk('clerk-depart')!.text).toBe('OCCUPE');
     expect(world.active(HATCH)).toBe(false);
@@ -172,15 +175,19 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     talk(world, 3);
     expect(said(world)).toContain('repliez-vous');
     expect(world.takeWalkedExit()).toBeUndefined();
-    expect(goes(world, [1.5, 21.5], [1.5, 23.6])).toBe(true);
+    expect(goes(world, [1.7, 20.9], [2.3, 20.9])).toBe(true);
     expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
     talk(world, 1);
     let taken: string | undefined;
-    for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
+    for (let i = 0; i < 200 && !taken; i++) { world.step(1, 0, 1 / 30); taken = world.takeWalkedExit()?.id; }
     expect(taken).toBe('clerk-depart-sortie');
     // Once: staying on it does not end the level again.
     world.step(0, 0, 1 / 30);
     expect(world.takeWalkedExit()).toBeUndefined();
+    // Nothing shows the way out; the duct goes on round a corner, where R-01 cannot go (greg, 2026-12-26).
+    for (const id of ['clerk-depart-sortie', 'clerk-depart-bout']) expect(room.entities.find(entity => entity.id === id)!.mesh?.hidden).toBe(true);
+    expect(goes(world, [8.3, 20.9])).toBe(false);
+    expect(world.player[0]).toBeLessThan(7.1);
     // Only the end table gives the answer: nothing on the walls does any more.
     expect(exitWords(room.entities.find(entity => entity.id === taken))?.answer).toBe('NIVEAU SUIVANT');
     expect(JSON.stringify([room.reactions, room.entities.filter(entity => entity.id !== taken)]).toLowerCase()).not.toContain('niveau suivant');
@@ -188,11 +195,13 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
 
   it('la trappe du conduit reste fermée tant que CLERK n’a pas tamponné', () => {
     const world = start();
-    world.player[0] = 1.5; world.player[2] = 23.6;
+    world.player[0] = 2.2; world.player[2] = 20.9;
     world.apply({ type: 'mode', mode: 'compact' });
-    talk(world, 2);
-    expect(goes(world, [1.5, 25.5])).toBe(false);
+    // Less than CLERK takes to stamp: the room is so small that it sees R-01 at once.
+    let ticks = 0;
+    drive(world, [[4.2, 20.9]], () => ++ticks > 120);
     expect(world.active(HATCH)).toBe(false);
+    expect(world.player[0]).toBeLessThan(2.8);
   });
 
   it('le tri réussi, ZIA montre la porte suivante, à gauche en revenant des trous, et la rappelle à qui reste là (greg, 2026-12-26)', () => {
@@ -337,7 +346,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(said(world)).toContain('Vous. Encore.');
     say(world, 'plante');
     expect(party(world)).toBe(true);
-    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21])).toBe(true);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 20.6])).toBe(true);
     expect(world.stats.state.values.time).toBeLessThan(200);
     expect(said(world)).toContain('Félicitations');
   });

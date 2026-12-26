@@ -20,9 +20,9 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 /** Each room as a box, for its decor, its zone and the tests. */
 export const RECTS = {
   stockage: [0, 2, 6, 5], accueil: [6, 0, 14, 9], formes: [20, 2, 10, 8], mobilite: [20, 10, 12, 12],
-  observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 6, 5],
+  observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 3.4, 4],
 } as const satisfies Record<string, Rect>;
-/** The duct CLERK opens in the cupboard: out through its south wall, to a dead end that is the way out. */
+/** The duct CLERK opens in the cupboard: out through its east wall. It seems to go on round a corner; the level ends before. */
 export const WAY_OUT_DUCT = 'conduit-niveau-2';
 export type Place = keyof typeof RECTS;
 
@@ -47,7 +47,7 @@ export function niveau1Plan(): FloorPlanInput {
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
       room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),
     ],
@@ -61,7 +61,7 @@ export function niveau1Plan(): FloorPlanInput {
       { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'wood', motion: 'slide', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
     ],
-    ducts: [{ id: WAY_OUT_DUCT, points: [[1.5, 24.4], [1.5, 27.1]], hatch: [true, false], capped: [false, true], leds: true }],
+    ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [8.4, 20.9], [8.4, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
     lamps: [
       // The waiting room: warm bulbs over the old side, cold panels over the robots' one.
       { id: 'vieille-1', x: 9.5, z: 2, look: 'globe', color: '#ffc98a', intensity: 3.2 },
@@ -85,6 +85,8 @@ export interface NiveauPart {
   routes?: unknown[];
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  /** Virtual cameras, for the shots of its reactions. */
+  cameras?: NonNullable<Part<'animations'>>['cameras'];
 }
 
 // ---- Things on walls and floors --------------------------------------------------------------------
