@@ -5,6 +5,7 @@ import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY,
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
+import { EXIT_ANSWER, EXIT_NOTE } from './exit-words';
 import { CLERK_CODE, CLERK_EXITS, CLERK_REFUSAL, CLERK_TEXT } from './clerk';
 import { armPlaces, MAX_PARTS, PART_MARKS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
@@ -122,7 +123,12 @@ const positionsSchema = z.union([
 
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
-  z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
+  /**
+   * The way out of a level. `walk` (SORTIE-1, docs/183): taken by driving onto it, without E, a floor
+   * hatch at the end of a duct for instance. `note` and `answer`: what the end-of-level table says
+   * before its counters, a line then a word in large (the solution the next level asks for).
+   */
+  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)) }),
   z.strictObject({
     type: z.literal('door'), travel: position,
     /**

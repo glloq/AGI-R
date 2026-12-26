@@ -13,7 +13,7 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 | 02 Tri | `02-formes.ts` | Une grande table de jeu d'enfant : trois trous, trois pièces à pousser dedans. La pièce ne tombe que si R-01 est derrière la ligne. Tout dans le trou carré = réussi. Rangées par forme = ZIA recommence. |
 | 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. 15 étapes (`COURSE`) : marches, monte-charge, tremplin, plateau tournant, dalle minutée, navette, dalles, tour. Le dernier palier cède une seule fois. La sortie est une porte battante, à pousser. |
 | 04 Direction | `04-observation.ts` | La porte se ferme. Rouge fait monter R-01 sur l'estrade : trois projecteurs rouges, une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
-| 05 Cérémonie, cagibi | `05-fete.ts` | L'ancienne salle des fêtes devenue débarras. Scores projetés au mur du fond, fête coupée net, phrases selon le temps mis. Dans le cagibi : « niveau suivant », à écrire dans le formulaire de Big Z (qui est hors du jeu). |
+| 05 Cérémonie, cagibi | `05-fete.ts` | L'ancienne salle des fêtes devenue débarras. Scores projetés au mur du fond, fête coupée net, phrases selon le temps mis. Dans le cagibi, CLERK tient la trappe du conduit qui finit le niveau. |
 
 ## L'habillage
 
@@ -47,6 +47,16 @@ permis : ajouter encore du décor demande d'en retirer.
 - Test 1 : pas de guides sur la table. Une pièce au-dessus d'un trou se recentre, se redresse et tombe (`PushBlocks.settle`). Tombé dans le trou carré, R-01 sort par le sud et remonte par le toboggan (`SLIDE`), qui laisse 90 cm devant le mur.
 - Les formes peintes du test 1 ont toutes la couleur de leur trou ; aucun autre jouet ne dit une autre règle.
 - Portes de décor (`mockDoor`, `MOCK_DOORS`) : par pièce, une à taille humain et une à taille robot, sans collision ni mécanisme, avec un panneau qui dit qu'elle est fermée. Aucune ligne au sol n'y mène.
+
+## La fin : CLERK et le conduit (SORTIE-1)
+
+Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de conduit, a toujours l'air occupé et fait attendre un court instant ; entrer dans le conduit finit le niveau et affiche la solution pour le niveau 2.
+
+- Le cagibi mesure 6 × 5 m. CLERK y reçoit R-01 à 2,2 m, sans E. Il finit sa ligne (« OCCUPE », 2,4 s), dit « UN INSTANT », contrôle, tamponne : la trappe s'ouvre environ 6 s après l'arrivée. Puis il se remet au travail.
+- Au bout du conduit (`conduit-niveau-2`), une trappe au sol finit le niveau quand R-01 roule dessus.
+- L'écran de fin donne la solution en grand : « NIVEAU SUIVANT », à écrire dans le formulaire de Big Z, qui est hors du jeu. Elle n'est plus écrite nulle part dans le décor ni dite par ZIA.
+- Le montage est partagé : `clerkWayOut` (`src/content/maps/clerk-way-out.ts`) pose CLERK, son fil, la sortie et ses deux réactions ; la carte dessine le conduit.
+- **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Sortie », écrits dans Orchestrer.
 
 ## Valeurs choisies, à ajuster après essai
 

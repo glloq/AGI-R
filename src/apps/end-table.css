@@ -4,6 +4,10 @@
 .end-table-kicker { margin: 0; color: #a6ff3a; font: 700 12px/1 ui-monospace, monospace; letter-spacing: .2em; }
 .end-table-title { margin: 6px 0 4px; font-size: 22px; }
 .end-table-note { margin: 0 0 10px; color: #8fb59a; }
+/* SORTIE-1: what the exit leaves to the player, before the counters. */
+.end-table-words { margin: 10px 0 14px; padding: 12px 16px; border: 2px solid #ffd34d; border-radius: 8px; background: #1c1a08; text-align: center; }
+.end-table-words p { margin: 0; color: #f4e7b0; }
+.end-table-words strong { display: block; margin-top: 6px; color: #ffd34d; font-size: clamp(22px, 5vw, 34px); line-height: 1.15; letter-spacing: .04em; overflow-wrap: anywhere; user-select: text; }
 .end-table-grid { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
 .end-table-grid th, .end-table-grid td { padding: 4px 8px; text-align: right; border-bottom: 1px solid rgba(166, 255, 58, .12); white-space: nowrap; }
 .end-table-grid th:first-child { text-align: left; font-weight: 400; }

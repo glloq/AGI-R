@@ -136,6 +136,11 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
+    if (mechanism?.type === 'exit' && (mechanism.walk || mechanism.note || mechanism.answer)) {
+      kind ||= 'Sortie';
+      if (mechanism.walk) sentences.push(`Quand R-01 roule dessus${mechanism.locked ? ', une fois déverrouillée' : ''} : termine le niveau, sans E`);
+      if (mechanism.note || mechanism.answer) sentences.push(`À la fin du niveau : affiche ${[mechanism.note, mechanism.answer].filter(Boolean).map(words => `« ${words} »`).join(' puis ')}`);
+    }
     if (mechanism?.type === 'clerk') {
       kind ||= 'Guichet de CLERK';
       sentences.push(`Quand R-01 se tient devant le comptoir, à moins de ${n(mechanism.range)} m : ${mechanism.call ? `attend E, puis contrôle son dossier en ${s(CLERK_SECONDS.check)}` : `contrôle son dossier en ${s(CLERK_SECONDS.greet + CLERK_SECONDS.check)}`}`,

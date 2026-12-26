@@ -1,13 +1,21 @@
 // Level 1, room 05: the ceremony, in the party room that has become a store: the scores thrown big on
-// its end wall, the garlands still up, the shelves all round; cut off in the middle. Then a cupboard with one sheet
-// of paper and the hatch to level 02 (docs/183). Who came quickly is congratulated for it.
-import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
+// its end wall, the garlands still up, the shelves all round; cut off in the middle. Then the cupboard, where CLERK
+// keeps its counter and the hatch of the duct to level 02 (docs/183). Who came quickly is congratulated for it.
+import { piece, turnOff, turnOn } from '../../demos/demo-kit';
 import { dressedEntities } from '../../dressed-prefabs';
 import type { Entity } from '../../room';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Music } from '../../music';
-import { box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, when, zia, type NiveauPart, type Step } from './commun';
+import { box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, WAY_OUT_DUCT, when, zia, type NiveauPart, type Step } from './commun';
+import { clerkWayOut } from '../clerk-way-out';
 import { form } from './surfaces';
+
+const CLERK = 'clerk-depart';
+/** Greg's ending (2026-12-26): CLERK, busy, opens the hatch of a duct; the duct ends the level and gives the answer. */
+const wayOut = clerkWayOut({
+  clerk: CLERK, at: [4.4, 23.95], turns: 2, duct: WAY_OUT_DUCT, exit: [1.5, 26.7], label: 'Conduit vers le niveau 02', group: '05 Fin',
+  note: 'Pour passer au niveau 02, écrivez dans le formulaire de Big Z :', answer: 'NIVEAU SUIVANT',
+});
 
 /** How long the ceremony lasts before it is cut (s). */
 const PARTY = 24;
@@ -95,8 +103,8 @@ export default {
     put('kit:cleaning-cart', 'chariot-menage', 'Chariot de ménage (déjà prêt)', [3.4, 19.6]);
     // ---- What is left of the parties: balloons, a mirror ball.
     for (const [index, [x, z, y, tint]] of ([
-      [-3.3, 11.3, 1.9, '#d8452e'], [-3.05, 11.05, 2.15, '#f2b632'], [-3.4, 16.9, 2, '#2f7fd0'], [-3.15, 17.15, 1.75, '#3f9a4a'],
-      [2.2, 12.9, 1.7, '#d85fa0'], [6.3, 12.6, 1.95, '#f2b632'], [4.9, 17.6, 1.8, '#d8452e'], [8.6, 14.1, 1.7, '#2f7fd0'], [8.7, 16, 1.9, '#d85fa0'],
+      [-3.3, 11.3, 1.9, '#d8452e'], [-3.4, 16.9, 2, '#2f7fd0'],
+      [2.2, 12.9, 1.7, '#d85fa0'], [4.9, 17.6, 1.8, '#d8452e'], [8.6, 14.1, 1.7, '#2f7fd0'],
     ] as const).entries()) add(...balloon(index + 1, x, y, z, tint));
     add(form('boule-facettes', 'Boule à facettes', 'sphere', { r: 0.24 }, [4.6, 3.75, 15], '#dfe8ee', { surface: { material: 'brushed-metal', tint: '#dfe8ee' } }),
       box('boule-tige', 'Tige de la boule', [4.6, 4.2, 15], [0.02, 0.4, 0.02], '#5d666e', { solid: false }));
@@ -110,20 +118,17 @@ export default {
       painted('sol-applaudir', 'APPLAUDISSEZ ICI', [4.6, 13.9], [2.2, 0.3], '#7a5a34'),
       // ---- The cupboard: the only useful room, and the smallest.
       sign('cagibi-nom', 'CAGIBI', [1.5, 2.3, 19.915], 'north', [0.7, 0.18], { background: '#8d979c' }),
-      // What the player must send to be let through: the form of Big Z is outside the game.
-      sign('bigz-consigne', 'À ÉCRIRE DANS LE FORMULAIRE DE BIG Z', [2.08, 1.18, 22.315], 'north', [1.6, 0.16], { background: '#1d2730' }),
-      sign('bigz-mot', 'NIVEAU SUIVANT', [2.08, 0.82, 22.315], 'north', [1.6, 0.46], { background: '#f2b632', color: '#1d2730' }),
-      paper('fiche', 'ENTRETIEN · ÉTAPE 2', ['Candidat : stagiaire R-01', 'Étape 1 : validée', '', 'Pour valider l’étape 2,', 'envoyer à Big Z :', '« niveau suivant »'], [0.86, 0.82, 22.315], 'north', [0.72, 0.9]),
-      { id: 'lumiere-cagibi', label: 'Ampoule du cagibi', position: [1.5, 2.2, 21.3], size: [0.08, 0.08, 0.08], color: '#ffe2a8', solid: false,
-        mechanism: { type: 'light', kind: 'point', style: 'bulb', intensity: 2, range: 3, angle: 0.6, yaw: 0, pitch: -1.5, on: true, shadows: false } } as unknown as Entity,
+      paper('fiche', 'CONTRAT PROVISOIRE', ['Employé : stagiaire R-01', 'Durée : provisoire', 'Fonction : à définir', '', 'Se présenter au guichet.', 'Le guichet est occupé.'], [2.4, 1.25, 24.915], 'north', [0.6, 0.76]),
+      { id: 'lumiere-cagibi', label: 'Ampoule du cagibi', position: [3, 2.4, 22], size: [0.08, 0.08, 0.08], color: '#ffe2a8', solid: false,
+        mechanism: { type: 'light', kind: 'point', style: 'bulb', intensity: 3, range: 5, angle: 0.6, yaw: 0, pitch: -1.5, on: true, shadows: false } } as unknown as Entity,
     );
-    put('exit', 'sortie', 'Trappe vers le niveau 02', [1.5, 21.95], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
-    add(sign('niveau-2', 'NIVEAU 02 ↓', [1.5, 1.72, 22.315], 'north', [0.9, 0.2]));
+    wayOut.entities({ put });
     // ---- The cupboard: what a ceremony leaves behind.
-    put('kit:mop-bucket', 'seau', 'Seau et serpillière', [0.35, 21.9]);
-    put('kit:stacked-boxes', 'confettis-reserve', 'Confettis biodégradables (périmés)', [2.55, 20.6]);
-    put('kit:shelf', 'etagere-cagibi', 'Étagère', [0.35, 21], { size: [0.4, 1.8, 0.7] }, 1);
+    put('kit:mop-bucket', 'seau', 'Seau et serpillière', [0.4, 24.5]);
+    put('kit:stacked-boxes', 'confettis-reserve', 'Confettis biodégradables (périmés)', [5.55, 20.5]);
+    put('kit:shelf', 'etagere-cagibi', 'Étagère', [0.35, 21.3], { size: [0.4, 1.8, 0.7] }, 1);
   },
+  links: wayOut.links,
   reactions: [
     { id: 'fete-debut', label: 'La cérémonie commence', group: '05 Fin', once: true, when: [{ on: 'turns-on', entity: 'zone-fete' }],
       do: [set('fete-en-cours', true), turnOn('relais-fete'), turnOn('fanfare'), { do: 'scores' }, call('fete-lumieres'),
@@ -146,17 +151,19 @@ export default {
           [[{ memory: 'qualite', step: 'obéissance' }], [zia('Votre obéissance a été remarquée par quelqu’un qui nous a demandé de la remarquer.', 'happy')]],
         ], [zia('Vous aviez dit : « je roule ». Le jury a vérifié. Vous roulez.', 'happy')]),
         wait(PARTY - 11), call('fete-fin')] },
-    { id: 'sortie-ouverte', label: 'Bloc : le cagibi et la trappe s’ouvrent', group: '05 Fin', once: true, when: [], do: [set('niveau-valide', true), turnOn('plan-door-porte-cagibi'), turnOn('sortie'), { do: 'sound', cue: 'unlock' }] },
+    { id: 'sortie-ouverte', label: 'Bloc : le cagibi s’ouvre', group: '05 Fin', once: true, when: [], do: [turnOn('plan-door-porte-cagibi'), { do: 'sound', cue: 'unlock' }] },
     { id: 'fete-lumieres', label: 'Bloc : jeux de lumière', group: '05 Fin', when: [], rerun: 'ignore',
       do: [{ do: 'repeat', times: 60, until: { mode: 'all', terms: [{ memory: 'fete-en-cours', is: false }] }, steps: flash }, ...LIGHTS.map(id => turnOff(id))] },
     { id: 'fete-fin', label: 'Bloc : la cérémonie s’arrête net', group: '05 Fin', when: [],
       do: [set('fete-en-cours', false), turnOff('relais-fete'), turnOff('fanfare'), { do: 'sound', cue: 'shutter' }, wait(2.5),
 zia('Voilà. La salle est réservée à partir de maintenant.', 'neutral'), wait(4),
         zia('Le niveau 02 passe par le cagibi. Votre contrat y est rangé, avec les autres choses importantes.', 'neutral'), call('sortie-ouverte')] },
-    { id: 'cagibi-lu', label: 'La fiche du cagibi', group: '05 Fin', once: true, when: [{ on: 'turns-on', entity: 'zone-cagibi' }],
-      do: [wait(1.5), zia('Votre contrat est au mur. Vous êtes embauché, à titre provisoire. Le provisoire est notre contrat le plus long.', 'happy'), wait(5),
-        zia('Pour valider l’étape 2 de l’entretien, écrivez « niveau suivant » dans le formulaire de Big Z. En toutes lettres. Big Z n’aime pas deviner.', 'neutral'),
-        say('À envoyer à Big Z, dans son formulaire : « niveau suivant »', 14)] },
+    { id: 'cagibi-lu', label: 'Le cagibi : ZIA envoie R-01 au guichet', group: '05 Fin', once: true, when: [{ on: 'turns-on', entity: 'zone-cagibi' }],
+      do: [wait(0.8), zia('Votre contrat est au mur. Vous êtes embauché, à titre provisoire. Le provisoire est notre contrat le plus long.', 'happy'), wait(4),
+        when([{ entity: CLERK, is: false }], [zia('CLERK tient la trappe du niveau 02. Présentez-vous à son guichet. Il est occupé. Il l’est toujours.', 'neutral')])] },
+    { id: 'trappe-ouverte', label: 'CLERK a tamponné : ZIA montre le conduit', group: '05 Fin', once: true, when: [{ on: 'clerk', entity: CLERK, event: 'stamps' }],
+      do: [set('niveau-valide', true), wait(2), zia('Dossier tamponné sans avoir été lu. Félicitations. Le conduit est ouvert : repliez-vous, il est prévu pour les petits formats.', 'proud')] },
+    ...wayOut.reactions,
   ],
   routes: [
     // The garlands of the last party, from wall to wall.
