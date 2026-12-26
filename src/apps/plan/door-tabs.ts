@@ -3,9 +3,9 @@
  * look is only offered with the motions that fit it (an airlock never swings on hinges, a bulkhead
  * door never slides). Five tabs: « Battantes » (on hinges), « Coulissantes » (along the wall),
  * « Montantes » (up into the lintel or down into the floor), « Passages » (no leaf: passage, arch,
- * bricked doorway) and « Robot » (low passages: open, flap, grille, tilting hatch). Each tab shows its
- * models in large pictures, then, for the model chosen, the variants of the tab's motion (one or two
- * leaves, up or down) and the other way. The kind of the opening follows the tab (a door that slides
+ * bricked doorway) and « Robot » (low passages: open, flap, grille, tilting hatch). Each tab shows the
+ * variants of its motion (one or two leaves, up or down) and the other way, then its models in large
+ * pictures. The kind of the opening follows the tab (a door that slides
  * is a sliding door). Used by the « Portes et trappes » tool and the inspector of a door of the plan;
  * same hooks as `doorPicker` (`data-door-look`, `data-door-motion`, `data-door-flip`, `data-door-tint`).
  */
@@ -104,7 +104,11 @@ export function doorTabs(choose: (pick: DoorPick) => void, options: { readonly l
   tints.className = 'door-picker-row door-picker-tints';
   tints.setAttribute('role', 'group');
   tints.setAttribute('aria-label', 'Couleur');
-  element.append(bar, hint, looks, motionTitle, motions, tints);
+  // How it opens stands between the tab and its models, in one low row (docs/190): under the pictures it was out of sight.
+  const opening = document.createElement('div');
+  opening.className = 'door-tabs-opening';
+  opening.append(motionTitle, motions);
+  element.append(bar, hint, opening, tints, looks);
   let pick: DoorPick = { kind: 'door' };
   let where: boolean | undefined;
   /** The tab shown: the door's own, or another one the author looks through (nothing changes yet). */
@@ -179,19 +183,23 @@ export function doorTabs(choose: (pick: DoorPick) => void, options: { readonly l
     motions.replaceChildren();
     const leaf = (pick.kind === 'door' || pick.kind === 'sliding') && pick.look !== 'bricked';
     const robotLeaf = pick.kind === 'crawl' && (pick.look === 'flap' || pick.look === 'vent');
-    const offered = own === shown && where !== true && (leaf || robotLeaf)
-      ? doorMotionsFor(pick.look).filter(motion => robotLeaf || spec.motions?.includes(motion)) : [];
-    motions.hidden = motionTitle.hidden = !offered.length;
+    // Another tab of leaves looked through: its motions too, for the model kept when it takes one (else the plain
+    // panel), so that the row never comes and goes above the pictures.
+    const kept = own === shown || familyLooks(shown).includes(pick.look) ? pick.look : undefined;
+    const offered = where === true ? [] : own === shown && (leaf || robotLeaf)
+      ? doorMotionsFor(pick.look).filter(motion => robotLeaf || spec.motions?.includes(motion))
+      : spec.motions ? doorMotionsFor(kept).filter(motion => spec.motions!.includes(motion)) : [];
+    opening.hidden = !offered.length;
     if (offered.length) {
-      const current = doorMotion(pick, pick.look);
+      const current = own === shown ? doorMotion(pick, pick.look) : undefined;
       for (const motion of offered) {
         const button = tile(MOTION_NAMES[motion], `Ouverture : ${DOOR_MOTION_LABELS[motion]}`, motionPicture(motion));
         button.dataset.doorMotion = motion;
         button.setAttribute('aria-pressed', String(motion === current));
-        button.onclick = () => commit({ ...pick, motion });
+        button.onclick = () => commit(own === shown ? { ...pick, motion } : familyPick(shown, kept, { ...pick, motion }, where));
         motions.append(button);
       }
-      if (current !== 'up' && current !== 'down' && current !== 'slide2') {
+      if (current && current !== 'up' && current !== 'down' && current !== 'slide2') {
         const flip = tile('Autre sens', current.startsWith('swing') ? 'S’ouvrir vers l’autre pièce' : 'Coulisser de l’autre côté', motionPicture('flip'));
         flip.dataset.doorFlip = '';
         flip.setAttribute('aria-pressed', String(Boolean(pick.flip)));
