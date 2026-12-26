@@ -24,9 +24,9 @@ function onePlan(id: string, label: string): FloorPlanInput {
 }
 
 /**
- * « N1 », the published game's level until the level 01 took its place (greg, 2026-12-25): one empty room, R-01 starting
- * folded (« Tank compact ») in its capsule against the west wall, open towards the room. Kept as
- * the light game of the tests (tests/fixtures/jeu-n1, written by `npm run game:package`); the Lab opens it at /AGI-R/Lab/N1.
+ * « N1 », the level of the published game (greg, 2026-12-14): for now one empty room, R-01 starting
+ * folded (« Tank compact ») in its capsule against the west wall, open towards the room. The site's
+ * root plays it (public/game, written by `npm run game:package`); the Lab opens it at /AGI-R/Lab/N1.
  */
 export function n1Room(): Room {
   return demoRoom(onePlan('salle-n1', 'Salle N1'), 'niveau-n1', 'N1', {

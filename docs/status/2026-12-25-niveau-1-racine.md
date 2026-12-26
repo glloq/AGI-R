@@ -1,6 +1,6 @@
-# Le niveau 01 à la racine du site (2026-12-25)
+# Le niveau 01 à la racine du site : préparé, pas en place (2026-12-25)
 
-greg : « on remplacera l'ancien N1 par le nouveau niveau 1 ». Prêt ; en ligne quand il aura validé le niveau.
+greg : « on remplacera l'ancien N1 par le nouveau niveau 1 ». La racine garde N1 tant qu'il n'a pas validé le niveau ; annuler le commit « Racine : N1 reste… » met le remplacement en place. Ce qui suit décrit cet état.
 
 - `src/content/published-game.ts` publie `niveau-1-recrutement` (jeu `agi-r-niveau-1`). Une sauvegarde de l'ancien N1, une pièce vide, n'est pas reprise : l'accueil le dit et propose une nouvelle partie.
 - L'ancien N1 reste dans le Lab (« Ancien N1 · pièce vide », `/Lab/N1`) et sert de jeu léger aux tests (`tests/fixtures/jeu-n1/`).

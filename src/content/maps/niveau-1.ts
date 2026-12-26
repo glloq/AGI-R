@@ -16,8 +16,8 @@ const PLACES = Object.keys(RECTS) as Place[];
 /**
  * Level 1, « Recrutement Z Industries » (docs/183, ADR 0255; greg's design document, 2026-12-24):
  * R-01 wakes up in a store, is taken for a candidate by ZIA, passes three tests (the last one is
- * Rouge's question), is given a party, and leaves by the cupboard. The published game: the site's
- * root plays it (public/game, written by `npm run game:package`), the Lab opens it at /AGI-R/Lab/niveau-1. Only ZIA speaks, and Rouge from test 3 on (greg, 2026-12-24).
+ * Rouge's question), is given a party, and leaves by the cupboard. Its own map at /AGI-R/Lab/niveau-1: the published game (N1) is not replaced
+ * until greg has played it. Only ZIA speaks, and Rouge from test 3 on (greg, 2026-12-24).
  */
 export function niveau1Room(): Room {
   return demoRoom(niveau1Plan(), 'niveau-1-recrutement', 'Niveau 01 · Recrutement', {

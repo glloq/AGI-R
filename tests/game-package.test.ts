@@ -15,15 +15,15 @@ import { World } from '../src/runtime/world';
 
 /**
  * Game packages written by the Studio's export and kept equal to it here (lot G3, ADR 0103): the
- * published game (`public/game/`, the level 01, played at the site's root), the former one (`tests/fixtures/jeu-n1/`,
+ * published game (`public/game/`, the level N1, played at the site's root), the same one for the tests (`tests/fixtures/jeu-n1/`,
  * the empty room N1: a light game for the e2e tests that look at the player, not at a level) and the former campaign
  * « Complexe R-01 » (`tests/fixtures/campagne-r01/`, the engine's multi-room test package, served
  * in place of the published one by the e2e tests that cross rooms). After a change of a level or of
  * the export, `npm run game:package` writes them again (AGI_R_WRITE_GAME_PACKAGE=1).
  */
 const PACKAGES = [
-  { name: 'jeu publié (niveau 01)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
-  { name: 'ancien jeu publié (N1)', dir: 'tests/fixtures/jeu-n1', rooms: [n1Room()], manifest: { id: 'agi-r-n1', title: 'AGI-R', entry: 'niveau-n1', migratesFrom: [], routes: [] }, interactions: 0 },
+  { name: 'jeu publié (N1)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
+  { name: 'jeu léger des essais (N1)', dir: 'tests/fixtures/jeu-n1', rooms: [n1Room()], manifest: { id: 'agi-r-n1', title: 'AGI-R', entry: 'niveau-n1', migratesFrom: [], routes: [] }, interactions: 0 },
   { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
 ];
 const DIR = 'tests/fixtures/campagne-r01';
@@ -91,19 +91,19 @@ for (const { name, dir, rooms: sources, manifest: sourceManifest, interactions }
   });
 }
 
-describe('le jeu publié (greg, 2026-12-25)', () => {
-  it('est le niveau 01 : R-01 stagiaire, replié dans sa capsule de départ', () => {
+describe('le jeu publié (greg, 2026-12-14)', () => {
+  it('est le niveau N1 : une pièce, R-01 replié dans sa capsule de départ', () => {
     const manifest = readGamePackage(JSON.parse(readFileSync('public/game/campaign.json', 'utf8')));
-    expect(manifest.campaign).toMatchObject({ id: 'agi-r-niveau-1', entry: 'niveau-1-recrutement', routes: [] });
-    expect(manifest.levels.map(level => level.id)).toEqual(['niveau-1-recrutement']);
+    expect(manifest.campaign).toMatchObject({ id: 'agi-r-n1', entry: 'niveau-n1', routes: [] });
+    expect(manifest.levels.map(level => level.id)).toEqual(['niveau-n1']);
     const [room] = manifest.levels.map(entry => readPackagedLevel(entry, new Uint8Array(readFileSync(`public/game/${entry.file}`))).room);
     expect(room!.settings?.robotModes?.start).toBe('compact');
-    expect(room!.settings?.trainee).toBe(true);
-    // One start, whatever the other capsules of the store.
-    expect(room!.entities.filter(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)).toHaveLength(1);
-    // The export leaves nothing of it out but what no part ever starts.
-    expect(levelReach(niveau1Room())).toMatchObject({ rooms: [], entities: new Set(), reactions: new Set() });
+    expect(room!.entities.filter(entity => entity.mechanism?.type === 'capsule').map(entity => (entity.mechanism as { start?: boolean }).start)).toEqual([true]);
   });
+});
+
+it('l’export garde tout le niveau 01, blocs appelés par une réaction compris', () => {
+  expect(levelReach(niveau1Room())).toMatchObject({ rooms: [], entities: new Set(), reactions: new Set() });
 });
 
 describe('paquet de jeu : contrôles à la lecture', () => {
