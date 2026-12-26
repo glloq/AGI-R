@@ -33,6 +33,7 @@ export function useVerb(world: World, entity: Entity): string {
   if (mechanism.type === 'socket') return world.active(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'photo-projector') return world.slideDisk(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'exit' && !world.canExit(entity)) return 'Verrouillé';
+  if (mechanism.type === 'clerk') { const phase = world.clerk(entity.id)?.phase; return phase === 'check' ? 'Insister' : phase === 'open' ? 'Redemander' : 'Présenter'; }
   return VERBS[mechanism.type] ?? 'Utiliser';
 }
 

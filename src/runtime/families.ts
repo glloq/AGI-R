@@ -45,7 +45,7 @@ export interface MechanismFamilies {
   readonly jacks: typeof JackDecks;
   /** Pieces of the production lines (docs/161). */
   readonly parts: typeof PartFlow;
-  /** Lifts, conveyor belts, surveillance cameras and printers (lot OPTIM-5): small, so together. */
+  /** Lifts, conveyor belts, surveillance cameras, printers and counters (lot OPTIM-5): small, so together. */
   readonly machines: typeof MachineKit;
   /** What the AIs say (docs/72, 98; lots OPTIM-4 and OPTIM-5): messages, dialogues, keywords, ready-made lines. */
   readonly ai: typeof AiKit;
@@ -134,9 +134,9 @@ export const families = new Systems<MechanismFamilies>({
     needs: ({ text }) => PART_MECHANISM.test(text),
   },
   machines: {
-    label: 'ascenseurs, tapis roulants, caméras et imprimantes',
+    label: 'ascenseurs, tapis roulants, caméras, imprimantes et guichets',
     load: () => import('./machine-kit'),
-    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer)"/.test(text),
+    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer|clerk)"/.test(text),
   },
   ai: {
     label: 'messages et dialogues des IA',

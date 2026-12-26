@@ -5,6 +5,8 @@ import { hiddenTriangles, type Soup } from './solids';
 
 /** Hard per-asset budget: the kit must stay cheap enough for a 150-entity room on old iGPUs. */
 export const KIT_TRIANGLE_BUDGET = 600;
+/** An ensemble in one asset has its own: CLERK is a robot, its counter and its library, one per level as a rule (ADR 0269). */
+const ENSEMBLE_BUDGETS: Partial<Record<KitAssetId, number>> = { 'clerk-station': 2000 };
 
 /**
  * The two meshers of an asset as one rigid group. The light part may be drawn on its own, without
@@ -38,6 +40,6 @@ export function buildKitAsset(asset: KitAssetId, spec: KitSpec, raw = false, spl
     turn.remove(new Uint8Array(turn.triangles).fill(1));
   }
   const triangles = body.triangles + light.triangles + turn.triangles;
-  if (triangles > KIT_TRIANGLE_BUDGET) throw new Error(`Asset ${asset} hors budget : ${triangles} triangles.`);
+  if (triangles > (ENSEMBLE_BUDGETS[asset] ?? KIT_TRIANGLE_BUDGET)) throw new Error(`Asset ${asset} hors budget : ${triangles} triangles.`);
   return { body, light, turn, triangles };
 }

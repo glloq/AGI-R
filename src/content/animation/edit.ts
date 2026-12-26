@@ -594,7 +594,7 @@ export function partTrack(clip: AnimationClip, entity: string, part: string) {
  * of an entity's model, on the track of that part (made when missing, from its rest at 0 s, as
  * `keyPose` does), in `group` when given (the model's name). Undefined when the clip has no room left for a new track.
  */
-export function keyModelParts(clip: AnimationClip, entity: string, shares: ReadonlyMap<string, number>, time: number, group?: string): AnimationClip | undefined {
+export function keyModelParts(clip: AnimationClip, entity: string, shares: ReadonlyMap<string, number>, time: number, group?: string, joints?: ReadonlyMap<string, { readonly rest: number; readonly title: string }>): AnimationClip | undefined {
   let next = clip;
   const t = clampTime(time, clip.duration);
   for (const [part, raw] of shares) {
@@ -606,10 +606,38 @@ export function keyModelParts(clip: AnimationClip, entity: string, shares: Reado
       next = addTrack(next, {
         id: trackId(next, `${entity}-${part}`), type: 'keys', enabled: true, targets: [entity], property: 'model.part', part,
         // The joints of one model sit together in the timeline, folded under its name (ANIMER-3).
-        ...(group ? { group: group.slice(0, 40) } : {}),
-        keys: t > SAME_TIME ? [{ t: 0, v: 0 }, { t, v: share }] : [{ t: 0, v: share }],
+        ...(group ? { group: group.slice(0, 40) } : {}), ...(joints?.has(part) ? { label: joints.get(part)!.title } : {}),
+        keys: t > SAME_TIME ? [{ t: 0, v: Math.round((joints?.get(part)?.rest ?? 0) * 1000) / 1000 }, { t, v: share }] : [{ t: 0, v: share }],
       });
     }
+  }
+  return next;
+}
+
+/** Keys of one joint: seconds from the start of the gesture, share of its travel. */
+export interface PartKeys { readonly part: string; /** Name of its track. */ readonly title?: string; readonly keys: readonly (readonly [t: number, share: number])[] }
+
+/**
+ * Lays a gesture ready made (lot CLERK-2) at `time`: its keys take the place of those the joints of
+ * the entity had meanwhile, and the clip grows to hold it. Undefined when the clip has no room for it.
+ */
+export function layParts(clip: AnimationClip, entity: string, gesture: readonly PartKeys[], seconds: number, time: number, group?: string): AnimationClip | undefined {
+  const start = round(time), end = round(start + seconds);
+  if (end > ANIMATION_LIMITS.duration) return undefined;
+  let next: AnimationClip = clip.duration < end ? { ...clip, duration: end } : clip;
+  for (const { part, title, keys } of gesture) {
+    const laid = keys.map(([t, v]) => ({ t: round(start + t), v }));
+    const track = partTrack(next, entity, part);
+    if (track) {
+      const kept = track.keys.filter(key => key.t < start - SAME_TIME || key.t > end + SAME_TIME);
+      if (kept.length + laid.length > ANIMATION_LIMITS.keys) return undefined;
+      // One key alone holds during the whole gesture.
+      const held = laid.length === 1 && kept.length ? [laid[0]!, { t: end, v: laid[0]!.v }] : laid;
+      next = updateTrack(next, track.id, item => (item.type === 'keys' ? { ...item, keys: [...kept, ...held].sort((a, b) => a.t - b.t) } : item));
+      continue;
+    }
+    if (next.tracks.length >= ANIMATION_LIMITS.tracks) return undefined;
+    next = addTrack(next, { id: trackId(next, `${entity}-${part}`), type: 'keys', enabled: true, targets: [entity], property: 'model.part', part, ...(title ? { label: title } : {}), ...(group ? { group: group.slice(0, 40) } : {}), keys: laid });
   }
   return next;
 }

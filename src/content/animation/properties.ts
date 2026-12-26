@@ -1,3 +1,5 @@
+import { kitJoints } from '../kit-joints';
+
 /**
  * Central registry of what an animation may change. A track names a property by its id: never a
  * script path, never code. Each entry says what the value is, how the Studio edits it, whether
@@ -22,6 +24,7 @@ export interface AnimationTarget {
   readonly grippable?: boolean | undefined;
   readonly mount?: string | undefined;
   readonly importedModel?: string | undefined;
+  readonly model?: string | undefined;
   readonly parent?: string | undefined;
 }
 type Target = AnimationTarget;
@@ -147,10 +150,10 @@ const definitions = [
   },
   {
     id: 'model.part', label: 'Pièce articulée', type: 'number', min: -1, max: 1, step: 0.01, control: 'slider',
-    description: 'Course d’une pièce ou d’un clip du modèle importé (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
+    description: 'Course d’une pièce ou d’un clip du modèle (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',
     impact: { physics: false, shadows: true, puzzles: false }, neutral: 0, additive: false,
-    unavailable: entity => (entity.importedModel ? undefined : 'Réservé aux modèles importés articulés.'),
+    unavailable: entity => (entity.importedModel || kitJoints(entity.model) ? undefined : 'Réservé aux modèles articulés.'),
   },
 ] as const satisfies readonly PropertyDefinition[];
 

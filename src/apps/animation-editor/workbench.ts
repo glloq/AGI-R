@@ -8,6 +8,7 @@ import type { Locate } from '../../content/animation/camera-view';
 import type { CameraChange } from './camera-tool';
 import type { AnimationClip, Animations, AnimationTrack, CameraView } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
+import type { ClerkGesture } from '../../content/clerk-gestures';
 import type { ModelMotion } from '../../content/model-manifest';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
@@ -89,6 +90,8 @@ export interface Workbench {
   keyParts(entity: string, shares: ReadonlyMap<string, number>): boolean;
   /** Shows a joint at a share in the view while its slider moves (nothing written until `keyParts`). */
   previewPart(entity: string, part: string, share: number): void;
+  /** Lays a ready-made gesture of CLERK (lot CLERK-2) at the play head, as keys of its joints; makes an animation when none is open. */
+  layGesture(entity: Entity, gesture: ClerkGesture): Promise<void>;
   report(text: string): void;
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;

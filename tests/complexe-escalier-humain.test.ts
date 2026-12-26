@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import humanStairs, { STAIRS_FOOT } from './fixtures/maps/complexe-valides/99-escalier-humain';
+import { withoutClerk } from './fixtures/maps/complexe-valides';
 import { World } from '../src/runtime/world';
 import { complexeOf } from '../src/content/maps/complexe';
 import { complexePlan } from '../src/content/maps/complexe/commun';
@@ -8,10 +9,10 @@ import { roomSchema } from '../src/content/room-migrations';
 import { at, settle } from './complexe-kit';
 
 // Complexe, lot RIG-18 (greg 2026-12-24): three human steps, walked up in humanoid. Validated (docs/178): put back
-// alone on the current map, for the unboxing station stood where R-01 runs up.
+// alone on the current map, for the unboxing station stood where R-01 runs up; CLERK's counter (CLERK-1) stands there now, and steps aside too.
 describe('Complexe, marches humaines (RIG-18)', () => {
   const start = (mode: 'tall' | 'humanoid') => {
-    const world = new World(roomSchema.parse(withRobotStart(complexeOf(complexePlan(), 'complexe-marches', [humanStairs]), 'direct')));
+    const world = new World(roomSchema.parse(withRobotStart(withoutClerk(complexeOf(complexePlan(), 'complexe-marches', [humanStairs])), 'direct')));
     at(world, STAIRS_FOOT.x - 0.5, STAIRS_FOOT.z, -Math.PI / 2);
     world.apply({ type: 'mode', mode });
     settle(world);

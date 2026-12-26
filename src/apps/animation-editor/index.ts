@@ -10,14 +10,16 @@ import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
-  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, setKey, moveItems, neighbourTime, newClip, partTrack, pasteItems,
+  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, layParts, setKey, moveItems, neighbourTime, newClip, partTrack, pasteItems,
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type CameraView, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
-import { modelMotions, type ModelManifest } from '../../content/model-manifest';
+import { CLERK_GESTURES } from '../../content/clerk-gestures';
+import { gestureClip } from '../../content/clerk-moments';
+import { kitMotions, modelMotions, type ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { mountCameraTool } from './camera-tool';
@@ -374,6 +376,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     return next === current ? true : changeAnimations(updateClip(animations(), current.id, () => next), text);
   }
 
+  /** The joints of an object of the kit: the name of their track, where they are when nothing moves them (lot CLERK-2). */
+  const jointsOf = (entity: string) => { const motions = kitMotions(entityOf(entity)?.model); return motions && new Map(motions.map(motion => [motion.id, { rest: motion.rest ?? 0, title: motion.title ?? motion.id }])); };
+
   // ---- Preview ----------------------------------------------------------------------------------
   /** The clip with the waiting place of its camera written at `t`. */
   function withCamera(open: AnimationClip, t: number): AnimationClip {
@@ -386,7 +391,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size && !cameraDraft) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
-    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
+    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label, jointsOf(entity));
     if (posed) posed = withCamera(posed, time);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
@@ -1182,7 +1187,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     entityLabel: id => entityOf(id)?.label ?? id,
     modelMotions: entity => {
       const manifest = entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined;
-      return manifest ? modelMotions(manifest) : undefined;
+      return manifest ? modelMotions(manifest) : kitMotions(entity.model);
     },
     selected,
     valueOf,
@@ -1211,17 +1216,38 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (held !== undefined) return held;
       const current = clip();
       const track = current ? partTrack(current, entity, part) : undefined;
-      const value = track ? trackValueAt(track, time) : 0;
+      const value = track ? trackValueAt(track, time) : jointsOf(entity)?.get(part)?.rest;
       return typeof value === 'number' ? value : 0;
     },
     keyParts(entity, shares) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label);
+      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label, jointsOf(entity));
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
       if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
       return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
+    },
+    async layGesture(entity, gesture) {
+      const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
+      const current = clip(), { label, seconds } = CLERK_GESTURES[gesture];
+      if (current) {
+        const laid = layParts(current, entity.id, clerkGestureKeys(gesture), seconds, time, entity.label);
+        if (!laid) return report('Ce geste n’a plus de place dans l’animation : ouvrez-en une autre.');
+        pendingParts.delete(entity.id);
+        if (changeClip(() => laid, `« ${label} » posé à ${tidy(time)} s : chaque clé se déplace et se change.`)) seek(Math.min(laid.duration, time + seconds));
+        return;
+      }
+      const base = room();
+      if (!base) return;
+      if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
+      const made = gestureClip(base, entity, gesture, clerkGestureKeys(gesture));
+      if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de CLERK, « Gestes ».`)) {
+        const text = message.textContent ?? '';
+        openClip(made.clip);
+        showTab('timeline');
+        report(text);
+      }
     },
     previewPart(entity, part, share) {
       if (!clip()) return;

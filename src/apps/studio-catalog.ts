@@ -10,7 +10,7 @@ import type { KitAssetId } from '../content/asset-kit';
 const searchAliases: Readonly<Record<string, string>> = {
   'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon',
   // RANGEMENT-1 (docs/182): other words for what R-01 meets, and the room of a lamp now sorted with the lamps.
-  slime: 'ennemi monstre adversaire boule', capsule: 'début commencer apparition', exit: 'fin arrivée finir', checkpoint: 'sauvegarde respawn', 'capsule-station': 'batterie',
+  clerk: 'greffier contrôle robot fixe dossier tampon passage conduit bureau', slime: 'ennemi monstre adversaire boule', capsule: 'début commencer apparition', exit: 'fin arrivée finir', checkpoint: 'sauvegarde respawn', 'capsule-station': 'batterie',
   lift: 'plateforme élévatrice monte-charge', pit: 'vide piège chute', conveyor: 'tapis roulant', 'push-block': 'caisse à pousser', zone: 'détection présence', plate: 'dalle',
   'kit:quadruped': 'chien', 'kit:agv': 'chariot AGV', 'kit:drone': 'volant',
   'kit:desk-lamp': 'bureau', 'kit:architect-lamp': 'bureau', 'kit:exam-lamp': 'infirmerie', 'kit:safelight': 'laboratoire photo', 'kit:magnifier-lamp': 'atelier', 'kit:grow-lamp': 'serre', 'kit:hanging-neon': 'abandon',

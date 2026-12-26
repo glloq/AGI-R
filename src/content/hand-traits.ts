@@ -6,11 +6,11 @@ export type HandGesture = 'press' | 'flip' | 'turn' | 'wind' | 'pull' | 'insert'
 
 /** The mechanisms E acts on: a new one says its gesture here, or `null` (an exit, a screen, a block R-01 shoves). */
 type Handled = 'switch' | 'exit' | 'terminal' | 'lever' | 'crank' | 'item' | 'socket' | 'ai-console' | 'photo-projector' | 'push-block' |
-  'speaker' | 'counter' | 'timed-button' | 'selector' | 'step-button' | 'keypad';
+  'speaker' | 'clerk' | 'counter' | 'timed-button' | 'selector' | 'step-button' | 'keypad';
 const gestures: Record<Handled, HandGesture | null> = {
   switch: 'press', 'timed-button': 'press', 'step-button': 'press', counter: 'press', keypad: 'press', speaker: 'press',
   lever: 'flip', selector: 'turn', crank: 'wind', socket: 'insert', 'photo-projector': 'insert', item: 'take',
-  exit: null, terminal: null, 'ai-console': null, 'push-block': null,
+  exit: null, terminal: null, 'ai-console': null, 'push-block': null, clerk: null,
 };
 /** The kit models whose handle says another gesture than their mechanism. */
 const modelGestures: Readonly<Record<string, HandGesture>> = { 'pull-handle': 'pull', 'switch-box': 'flip' };

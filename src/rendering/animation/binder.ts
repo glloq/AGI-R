@@ -6,6 +6,7 @@ import type { AnimationValue } from '../../content/animation/properties';
 import { hexColor } from '../../content/animation/easing';
 import { followsParent } from '../../content/animation/validate';
 import type { ModelRig } from '../imported-model';
+import type { KitRig } from '../kit/rigs';
 import { castsShadow } from '../casts-shadow';
 import type { RoomLights } from '../room-lights';
 
@@ -23,6 +24,8 @@ export interface AnimatedItem {
   readonly entity: Entity;
   object: T.Object3D;
   rig?: ModelRig;
+  /** An object of the kit with joints (lot CLERK-2): what an animation leaves goes on by itself. */
+  walker?: Pick<KitRig, 'pose' | 'release'>;
   /** Final position of the visual, when an animation moves or turns it (the view places it there). */
   place?: [number, number, number] | undefined;
   /** False while an animation hides the visual. */
@@ -240,6 +243,14 @@ export class AnimationBinder {
           changed = true;
           this.written++;
         }
+      }
+      if (bound.item.walker?.pose) for (const group of bound.parts) {
+        const written = engine.written(group), value = written ? engine.evaluate(group, this.out) : undefined;
+        if (value === undefined ? !bound.last.has(group) : same(bound.last.get(group), value)) continue;
+        if (typeof value === 'number') { bound.last.set(group, value); bound.item.walker.pose(group.part ?? '', value); }
+        else { bound.last.delete(group); bound.item.walker.release?.(group.part ?? ''); }
+        changed = true;
+        this.written++;
       }
       if (bound.parts.length && bound.item.rig) {
         let posed = false;
@@ -467,6 +478,7 @@ export class AnimationBinder {
   private release() {
     for (const bound of this.bound) {
       this.restoreMaterials(bound);
+      for (const group of bound.parts) bound.item.walker?.release?.(group.part ?? '');
       if (bound.object) {
         bound.object.quaternion.copy(bound.baseQuaternion);
         bound.object.scale.copy(bound.baseScale);
