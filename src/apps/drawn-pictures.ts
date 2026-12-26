@@ -9,6 +9,8 @@ for (const kind of ['ventilation', 'machine', 'serveurs', 'eau', 'vent', 'bourdo
 }
 drawnPictures.set('slime', svgPicture('<circle cx="20" cy="21" r="15" fill="#ef1b17" stroke="#121010" stroke-width="2"/><path d="M16 6.5h8v29h-8z" fill="#43484d" stroke="#121010" stroke-width="2"/><g fill="#fffcf4" stroke="#121010" stroke-width="1.5"><ellipse cx="11" cy="18" rx="4" ry="6"/><ellipse cx="29" cy="18" rx="4" ry="6"/></g><circle cx="12" cy="18" r="2"/><circle cx="28" cy="18" r="2"/>'));
 drawnPictures.set('checkpoint', svgPicture('<ellipse cx="20" cy="26" rx="15" ry="7" fill="none" stroke="#35c9b0" stroke-width="4"/><path d="M20 6v18M20 6l9 4-9 4" stroke="#35c9b0" stroke-width="2" fill="#35c9b0"/>'));
+// FIN-1: the end of the level, a point the game never draws.
+drawnPictures.set('exit', svgPicture('<ellipse cx="20" cy="30" rx="15" ry="6" fill="#4be08a" fill-opacity=".2" stroke="#4be08a" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 30V5" stroke="#4be08a" stroke-width="2.5"/><path d="M15 5h16v11H15z" fill="#fff"/><path d="M15 5h5.3v5.5H15z M25.6 5H31v5.5h-5.4z M20.3 10.5h5.3V16h-5.3z" fill="#121010"/>'));
 // RANGEMENT-1 (docs/182): elements built by the engine, whose 3D thumbnail is only a plain box.
 const capsule = (mark: string) => svgPicture(`<rect x="8" y="5" width="24" height="31" rx="6" fill="#c9d1d6" stroke="#121010" stroke-width="2"/><rect x="13" y="11" width="14" height="19" rx="3" fill="#1b252b"/>${mark}`);
 drawnPictures.set('capsule', capsule('<path d="M17 15v11l8-5.5z" fill="#35c9b0"/>'));

@@ -77,4 +77,30 @@ test('SORTIE-1 : la fiche d’une sortie règle le roulage, la phrase et le mot 
   await answer.fill('NIVEAU SUIVANT');
   await answer.press('Tab');
   await expect(page.locator('[data-field="exit-answer"]')).toHaveValue('NIVEAU SUIVANT');
+  // FIN-1: the exit of an older level becomes the invisible point in one click.
+  await page.locator('[data-exit-point]').click();
+  await expect(page.locator('[data-exit-point]')).toHaveCount(0);
+  await expect(page.locator('[data-field="exit-answer"]')).toHaveValue('NIVEAU SUIVANT');
+});
+
+test('FIN-1 : un point « Fin du niveau » posé depuis Outils finit le niveau quand R-01 passe dessus', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Point de fin', stats: { show: [] } }, { edit: true });
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  await page.locator('[data-tool-tile="level"]').click();
+  await page.locator('[data-equipment-model="exit"]').click();
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');
+  await page.screenshot({ path: 'test-results/fin-lab.png' });
+  // Brought onto R-01's start: the test ends as soon as it plays, with no words nor statistics to show.
+  const at = page.locator('[data-edit-position]');
+  if (!await at.first().isVisible()) await page.locator('summary', { hasText: 'Place et taille' }).click();
+  for (const [axis, value] of [[0, fixture.spawn[0]], [2, fixture.spawn[2]]] as const) {
+    await at.nth(axis).fill(String(value));
+    await at.nth(axis).press('Enter');
+  }
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('[data-end-table]')).toContainText('NIVEAU TERMINÉ', { timeout: 60_000 });
 });

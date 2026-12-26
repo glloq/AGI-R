@@ -227,13 +227,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   level: {
     name: 'Départ et sortie',
     short: 'Où R-01 démarre, reprend, se recharge, est contrôlé et finit.',
-    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, la sortie qui finit le niveau, et le guichet où CLERK contrôle R-01 avant d’ouvrir un passage.',
+    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, le point « Fin du niveau », invisible en jeu, qui termine le niveau quand R-01 passe dessus, et le guichet où CLERK contrôle R-01 avant d’ouvrir un passage.',
     types: ['capsule', 'exit', 'clerk'],
     models: [
       { value: 'capsule', label: 'Capsule de départ' },
       { value: 'capsule-station', label: 'Station de recharge' },
       { value: 'checkpoint', label: 'Point de reprise' },
-      { value: 'exit', label: 'Sortie du niveau' },
+      { value: 'exit', label: 'Fin du niveau' },
       { value: 'clerk', label: 'Guichet de CLERK' },
     ],
     next: 'do',

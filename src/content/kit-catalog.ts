@@ -647,3 +647,11 @@ const kitAssetLabels = {
 export const kitAssets: Readonly<Record<KitAssetId, KitAssetInfo>> = Object.fromEntries(
   kitAssetIds.map(id => [id, { ...(kitAssetRules[id] as KitAssetRule), ...(kitAssetLabels[id] as KitAssetLabel) }]),
 ) as Record<KitAssetId, KitAssetInfo>;
+
+/**
+ * Drawn for the levels that hold it, never offered again: the hatch of the exits gave way to the
+ * invisible point « Fin du niveau » (FIN-1, greg 2026-12-26).
+ */
+const RETIRED_KIT: ReadonlySet<KitAssetId> = new Set(['exit-hatch']);
+/** The kit as the Lab offers it (library of Meshs, choice of a model). */
+export const offeredKitIds: readonly KitAssetId[] = kitAssetIds.filter(id => !RETIRED_KIT.has(id));

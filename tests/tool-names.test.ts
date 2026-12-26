@@ -12,7 +12,7 @@ describe('nom d’un objet posé depuis une vignette (FINITION-1)', () => {
   it('garde le nom de l’objet quand la vignette le raccourcit ou le précise', () => {
     expect(toolName('poster-alert', 'Affiche d’alerte')).toBe('Affiche d’alerte');
     expect(toolName('module', 'Module d’énergie')).toBe('Module d’énergie');
-    expect(toolName('exit', 'Sortie')).toBe('Sortie');
+    expect(toolName('exit', 'Fin du niveau')).toBe('Fin du niveau');
   });
 
   it('ne change rien à ce qui n’est pas une vignette d’outil', () => {

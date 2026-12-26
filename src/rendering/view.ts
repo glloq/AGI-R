@@ -12,7 +12,7 @@ import { fixedPosters } from '../content/static-entity';
 import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
-import { unseenVolume } from '../content/unseen-volumes';
+import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -2379,8 +2379,9 @@ export class View {
     }
     if (unseenVolume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
-      // translucent box with its edges (purple for a teleport).
-      const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
+      // translucent box with its edges (purple for a teleport, green with a flag for the end of the level).
+      const end = isLevelEnd(entity);
+      const colour = end ? 0x4be08a : entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
       const geometry = new T.BoxGeometry(...entity.size);
       const edges = new T.EdgesGeometry(geometry);
       let look = this.zoneLooks.get(colour);
@@ -2394,6 +2395,12 @@ export class View {
       const zone = new T.Group();
       zone.name = entity.id;
       zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
+      if (end && this.editable) {
+        const foot = -entity.size[1] / 2;
+        const flag = new T.BufferGeometry().setFromPoints([[0, foot, 0], [0, foot + 0.9, 0], [0, foot + 0.9, 0], [0.32, foot + 0.77, 0], [0.32, foot + 0.77, 0], [0, foot + 0.64, 0]].map(point => new T.Vector3(...point)));
+        this.zoneResources.push(flag);
+        zone.add(new T.LineSegments(flag, line));
+      }
       zone.position.set(...entity.position);
       this.dynamic.push({ entity, object: zone });
       this.scene.add(zone);

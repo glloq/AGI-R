@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { kitAssetIds } from '../src/content/asset-kit';
+import { offeredKitIds } from '../src/content/kit-catalog';
 import { kitGroupOf, kitGroups, noteRecent, readRecent, RECENT_MOST, searchEntries } from '../src/apps/mesh-editor/library-index';
 
 /** Bibliothèque de Meshs (docs/59 § 7): kit by the catalogue's sections, ranked search, recents. */
@@ -7,7 +7,8 @@ describe('bibliothèque', () => {
   test('chaque élément du kit est dans un seul groupe ; le bureau va avec le bureau', () => {
     const all = kitGroups().flatMap(group => group.items);
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(kitAssetIds.length);
+    expect(all.length).toBe(offeredKitIds.length);
+    expect(all).not.toContain('exit-hatch');
     expect(kitGroupOf('desk')).toBe('Décor › Bureau');
   });
 

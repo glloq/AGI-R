@@ -84,7 +84,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     const { solution, sure } = verdictOf(tableOf(mechanism.circuit));
     if (!solution && sure) items.push({ severity: 'warning', text: `« ${label} » n’a pas de solution : son résultat est impossible avec les composants du tiroir.`, entity: id });
   }
-  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
+  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez un point « Fin du niveau » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser la fin du niveau' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);
   reviews.set(room, items);
   return items;

@@ -11,6 +11,7 @@ import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
+import { isLevelEnd } from '../content/unseen-volumes';
 import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
@@ -969,8 +970,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;
     // A parametric form (lot FP-1) is edited by its parameters, in « Fonctionnement › Forme ».
-    // An ambience point (AMBIANCES-1) has no model to open: nothing is drawn of it.
-    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || isAmbiencePoint(current) || !host.openMeshes;
+    // An ambience point (AMBIANCES-1) and the end of the level (FIN-1) have no model to open: nothing is drawn of it.
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || isAmbiencePoint(current) || isLevelEnd(current) || !host.openMeshes;
     kind.hidden = !current || !openMeshes.hidden;
     q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
     openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';
@@ -1248,7 +1249,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
       })] : []),
       make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => beside('lamp', placeBeside)),
-      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', () => beside('exit', placeOnFloorNear)));
+      make('+ Fin du niveau', `Un point invisible en jeu, déverrouillé par « ${current.label} » : R-01 qui passe dessus finit le niveau`, 'exit', () => beside('exit', placeOnFloorNear)));
     return row;
   }
 
