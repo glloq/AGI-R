@@ -2,11 +2,12 @@ import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { CLERK_DISPLAY, CLERK_PRESS, type ClerkPhase } from '../../content/clerk';
 import { CLERK_GESTURES, type ClerkGesture } from '../../content/clerk-gestures';
 import { CLERK_JOINTS, jointShare, jointTitle, jointValue } from '../../content/kit-joints';
+import { clerkPartsOf, partShareOf, partValueOf } from '../../content/clerk-parts';
 import { HIDDEN, place, smooth, X } from './machine-rig';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { shades, skin, type Builder } from './parts';
 import { bake, PosedParts } from './posed';
-import type { KitRig, KitRigSpec, RigWork } from './rigs';
+import type { KitModel, KitRig, KitRigSpec, RigWork } from './rigs';
 import { hiddenTriangles } from './solids';
 
 /*
@@ -271,6 +272,20 @@ function build(color: string): Mesher[] {
     ...Array.from({ length: CLERK_DISPLAY }, () => NAMES.map(name => segment(BARS[name]!))).flat(),
   ];
 }
+
+/** Where the chain of its joints goes from, for its copy in Meshs (mesh-asset/clerk-source.ts). */
+export const CLERK_CHAIN = { home: HOME, back: -0.02, shift: SHIFT, neck: [0.485, 0.035], shoulder: [0.235, 0.225], upper: UPPER, fore: FORE, finger: [0.032, -0.054], cap: [-0.96, CAP, 0.12] } as const;
+/** The pieces of the robot and its counter, each in the frame of its joint, without what the game adds to a copy. */
+export function clerkPieces(color: string) {
+  const [counter, trunk, face, ...rest] = build(color);
+  const arms = [rest.slice(0, 6), rest.slice(6, 12)] as const;
+  // The three tubes go into each other as it goes up: one still column, hidden in the counter.
+  const column = new Mesher();
+  column.box([0, -0.35, 0], [0.187, 0.74, 0.161], metal);
+  return { counter: counter!, column, trunk: trunk!, face: face!, arms, cap: rest[12]! };
+}
+/** The parts of {@link build} the game adds to a copy: the sheet and the box (they change hands), the display. */
+const isAdded = (part: number) => part === 16 || part === 17 || part > 23;
 
 interface Arm { readonly yaw: Object3D; readonly upper: Object3D; readonly fore: Object3D; readonly hand: Object3D; readonly fingers: readonly Object3D[] }
 type Key = readonly number[];
@@ -627,12 +642,43 @@ const PASS = 0.6, RETURN = 1.1;
 /** Seconds between two poses: near, and from afar (docs/CLERK.md). */
 const NEAR = 0.1, FAR = 0.25, DRIVEN = 1 / 30;
 
+/**
+ * A copy of CLERK made in Meshs, at a counter of a level (lot CLERK-3): the game decides as for the
+ * model of the kit, the copy's own parts follow, each within the limits its author gave it.
+ */
+class Copy {
+  readonly parts;
+  constructor(private readonly model: KitModel) {
+    this.parts = clerkPartsOf(model.parts) ?? [];
+  }
+
+  /** The value of a joint an animation puts at `share` of a part. */
+  value(id: string, share: number): readonly [joint: string, value: number] | undefined {
+    const found = this.parts.find(({ part }) => part.id === id);
+    return found && [found.kit.joint.id, partValueOf(found.kit, found.part, share)];
+  }
+
+  /** A part that is not CLERK's, at `share`, or where it rests. */
+  own(id: string, share?: number) {
+    const part = this.model.parts.find(item => item.id === id);
+    if (part && !this.parts.some(item => item.part === part)) this.model.pose(id, share ?? part.rest ?? 0);
+  }
+
+  /** `held`: the parts an animation holds, left where it wants them. */
+  follow(values: ReadonlyMap<string, number>, held: ReadonlyMap<string, number>) {
+    for (const { part, kit } of this.parts) this.model.pose(part.id, held.get(part.id) ?? partShareOf(kit, part, values.get(kit.joint.id)!, true));
+  }
+}
+
 class ClerkRig implements KitRig {
   readonly geometry;
+  private readonly copy: Copy | undefined;
+  /** The shares an animation gives the parts of the copy. */
+  private readonly held = new Map<string, number>();
   private readonly joints = new Joints();
   private readonly frames: Matrix4[];
   private readonly body: PosedParts;
-  private readonly fit;
+  private readonly fit: { readonly matrix: Matrix4 };
   private readonly seen = { seconds: -Infinity, gesture: '', text: 'OCCUPE', driven: 0 };
   /** The way from the pose it had to the one it takes; `over`: an animation came or left, its joints go along. */
   private pass: { from: ReturnType<Joints['keep']>; at: number; lasts: number; over: boolean } | undefined;
@@ -645,10 +691,12 @@ class ClerkRig implements KitRig {
     const parts = build(spec.color);
     for (const part of parts.slice(0, 3)) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
     this.frames = parts.map(() => new Matrix4());
-    this.fit = fit(spec.size);
+    this.copy = spec.model && new Copy(spec.model);
+    this.fit = spec.model ? { matrix: spec.model.matrix.clone().multiply(new Matrix4().makeTranslation(0, 0, SHIFT)) } : fit(spec.size);
     this.joints.pose('type', 0);
     this.place('OCCUPE');
-    this.body = new PosedParts(parts, this.frames, spec.size[1]);
+    const drawn = (_: unknown, k: number) => !this.copy || isAdded(k);
+    this.body = new PosedParts(parts.filter(drawn), this.frames.filter(drawn), spec.size[1]);
     this.geometry = this.body.geometry;
   }
 
@@ -659,14 +707,24 @@ class ClerkRig implements KitRig {
   }
 
   pose(id: string, share: number) {
-    const joint = CLERK_JOINTS.find(item => item.id === id);
-    if (!joint) return;
-    this.driven.set(id, jointValue(joint, share));
+    const [name, value] = this.copy?.value(id, share) ?? [];
+    if (name === undefined) {
+      // Of a copy, the game still holds the sheet and the box; a part its author added has only the animation.
+      const joint = CLERK_JOINTS.find(item => item.id === id && (!this.copy || item.unit === '%'));
+      if (!joint) { this.copy?.own(id, share); return; }
+      this.driven.set(id, jointValue(joint, share));
+    } else {
+      this.held.set(id, share);
+      // Its two fingers are one joint: the first says it.
+      if (name === id) this.driven.set(name, value!);
+    }
     this.touched = true;
   }
 
   release(id: string) {
-    if (this.driven.delete(id)) this.touched = true;
+    const held = this.held.delete(id), driven = this.driven.delete(id);
+    if (held || driven) this.touched = true;
+    else this.copy?.own(id);
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {
@@ -701,6 +759,7 @@ class ClerkRig implements KitRig {
     if (this.pass && !this.pass.over) joints.blend(this.pass.from, smooth(share));
     if (driven.size) joints.drive(driven);
     if (this.pass?.over) joints.blend(this.pass.from, smooth(share));
+    this.copy?.follow(joints.values(), this.held);
     this.place(text);
     this.body.draw();
     return true;

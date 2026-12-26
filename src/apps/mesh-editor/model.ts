@@ -2715,6 +2715,13 @@ export class MeshEditorModel {
     return this.apply('Déplacer le pivot', asset => setPivot(asset, id, toNodeSpace(asset, id, delta)), key);
   }
 
+  /** Shows a whole pose in the view: the share of each part named. Never saved, never in the history. */
+  previewPose(shares: ReadonlyMap<string, number>) {
+    this.clipShown = undefined;
+    for (const [part, share] of shares) this.preview.set(part, share);
+    this.emit('preview');
+  }
+
   /** Every part back to its modelled pose in the view (« Tout au repos »); never saved. */
   restAll() {
     this.clipShown = undefined;

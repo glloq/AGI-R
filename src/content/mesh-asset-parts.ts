@@ -68,31 +68,34 @@ export function posedMatrices(asset: Pick<MeshAsset, 'nodes' | 'config'>, shares
   return result;
 }
 
+/** Where a part is (° or m from its modelled pose) when nothing moves it. */
+export const restAmount = (part: Pick<AssetPart, 'travel' | 'min' | 'rest' | 'input'>) => (part.rest && part.input === 'value' ? Math.round(partAmount(part, modelledShare(part)) * 1e6) / 1e6 || 0 : part.min ?? 0);
+
 /**
  * Liaisons (lot AR-1, docs/105): the asset as the published model holds it. A part with a `min`
- * rests there: its node is turned (or slid) by `min` once for all, and its travel becomes the
- * span from `min` to `travel`, so the room's rig (share × travel from the rest) needs nothing new.
- * The same asset when no part has a `min`.
+ * rests there, or at its modelled pose when `rest` says so (lot CLERK-3): its node is turned (or
+ * slid) to that place once for all, and its two ends are counted from it.
+ * The same asset when every part rests as it is modelled.
  */
 export function bakeLimits<T extends Pick<MeshAsset, 'nodes' | 'config'>>(asset: T): T {
-  const limited = asset.config.parts.filter(part => part.min);
-  if (!limited.length) return asset;
-  const moved = new Map(limited.map(part => [part.node, part]));
+  const moved = new Map(asset.config.parts.filter(restAmount).map(part => [part.node, part]));
+  if (!moved.size) return asset;
+  const near = (value: number) => Math.round(value * 1e6) / 1e6 || 0;
   return {
     ...asset,
     nodes: asset.nodes.map(node => {
       const part = moved.get(node.id);
       if (!part) return node;
-      const posed = decompose(multiply(compose(node.position, node.rotation, [1, 1, 1]), partMotion({ ...part, min: undefined, travel: part.min! }, 1)));
-      const round = (values: readonly number[]) => values.map(value => Math.round(value * 1e6) / 1e6 || 0) as Vec3;
-      return { ...node, position: round(posed.position), rotation: round(posed.rotation) };
+      const posed = decompose(multiply(compose(node.position, node.rotation, [1, 1, 1]), partMotion({ ...part, min: undefined, travel: restAmount(part) }, 1)));
+      return { ...node, position: posed.position.map(near) as Vec3, rotation: posed.rotation.map(near) as Vec3 };
     }),
     config: {
       ...asset.config,
       parts: asset.config.parts.map(part => {
-        if (!part.min) return part;
-        const { min, ...rest } = part;
-        return { ...rest, travel: Math.round((part.travel - min) * 1e6) / 1e6 };
+        const at = restAmount(part);
+        if (!at) return part;
+        const { min = 0, ...rest } = part, low = near(min - at);
+        return { ...rest, travel: near(part.travel - at), ...(low ? { min: low } : {}) };
       }),
     },
   };

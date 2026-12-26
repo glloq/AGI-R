@@ -11,7 +11,7 @@ import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
 import { mergedAssetObject, treeAssetObject, type PictureMaps } from './three-asset';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
-import { bakeLimits, partLayout } from '../../content/mesh-asset-parts';
+import { bakeLimits, modelledShare, partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
 import { assetAnimations } from './asset-clips';
 
@@ -58,7 +58,7 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
     // it by the span from `min` to its high end, `min` says where the author's scale starts.
     parts: asset.config.parts.filter(part => !clipped.has(part.id)).map(part => ({
       id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.min ? Math.round((part.travel - part.min) * 1e6) / 1e6 : part.travel,
-      ...(part.min ? { min: part.min } : {}), input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}),
+      ...(part.min ? { min: part.min } : {}), ...(part.rest && part.input === 'value' && modelledShare(part) ? { rest: Math.round(modelledShare(part) * 1e6) / 1e6 } : {}), input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}),
     })),
     ...(asset.config.particles?.length ? { particles: asset.config.particles.map(withoutSource) } : {}),
   });

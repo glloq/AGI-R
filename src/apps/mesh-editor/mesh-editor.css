@@ -288,7 +288,11 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-body.panel-columns > .mesh-left, .mesh-body.panel-columns > .mesh-right { border: 1px solid var(--line); }
 .mesh-body.panel-columns > .mesh-center { border-radius: 8px; overflow: hidden; }
 /* Articulations (lot AR-4): every joint of the assembly as one slider, its value beside it. */
-.mesh-joint { display: grid; grid-template-columns: minmax(4.5em, auto) minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.mesh-joint { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; align-items: center; gap: 2px 6px; margin-bottom: 4px; }
+.mesh-joint-name { grid-column: 1 / 3; }
+.mesh-joint input[type="number"] { width: 100%; min-width: 0; padding: 0 3px; font-size: 0.85em; }
+.mesh-joint-group { margin: 6px 0 2px; font-size: 0.85em; color: #ffb84d; }
+.mesh-part-folded > summary { cursor: pointer; font-size: 0.85em; padding: 3px 0; }
 .mesh-joint-name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-joint input[type="range"] { width: 100%; min-width: 0; }
 .mesh-part-value { font-variant-numeric: tabular-nums; color: #ffb84d; white-space: nowrap; min-width: 4.5em; text-align: right; }
