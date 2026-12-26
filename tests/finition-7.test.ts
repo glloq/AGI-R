@@ -10,7 +10,8 @@ import { primitives } from '../src/geometry/primitives';
 
 test('une chose du plan a un nom et un numéro, jamais son identifiant', () => {
   expect(numberedName('Ascenseur', 'ascenseur-1')).toBe('Ascenseur 1');
-  expect(numberedName('Passe-câble', 'cable-sol-12')).toBe('Passe-câble 12');
+  expect(numberedName('Passe-câble', 'cable-12')).toBe('Passe-câble 12');
+  expect(numberedName('Tuyau', 'sud-1')).toBe('Tuyau sud-1');
   expect(numberedName('Câble', 'cable-arrivee')).toBe('Câble cable-arrivee');
 });
 
