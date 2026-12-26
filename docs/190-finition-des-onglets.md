@@ -86,6 +86,11 @@ Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) mon
 - **Meshs** : la plateforme se règle par des mots ; le pinceau en mode Point dit quoi toucher.
 - **Fenêtres** : onglets de « Ressources » entiers, valeurs des curseurs à leur place, plan d'étage en lecture seule sans pied coupé, descriptions justes des réglages du niveau.
 
+## FINITION-8 : l'ouverture d'une porte à portée de main
+
+- Outil « Portes et trappes » : la rangée « Ouverture » (un ou deux vantaux, autre sens) est entre la famille et les modèles, et se choisit avant ou après le modèle.
+- Inspecteur d'une porte du plan : taille, encadrement, « S'ouvre à l'approche » et « Essayer l'ouverture » d'abord, puis « Ouverture et modèle ».
+
 ## Reste
 
 - Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.
