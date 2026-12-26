@@ -3,6 +3,15 @@ import { World } from '../src/runtime/world';
 import { UP } from '../src/content/maps/complexe/commun';
 import { at, direct, settle } from './complexe-kit';
 
+test('Complexe PLINTHES-1 : les plinthes de l’étage de ZIA sont bleues et hautes de 20 cm', () => {
+  const boards = direct().entities.filter(entity => entity.id.startsWith('plan-skirting-zia-'));
+  expect(boards.length).toBeGreaterThan(0);
+  for (const board of boards) {
+    expect(board.size[1]).toBeCloseTo(0.2);
+    expect(board.surface).toMatchObject({ material: 'resin', tint: '#2f6f8f' });
+  }
+});
+
 test('Complexe MURET-1 : deux murets à l’étage de ZIA, R-01 bute contre le droit et contre celui en biais', () => {
   const room = direct();
   expect(room.routes!.filter(route => route.kind === 'low-wall').map(route => route.id)).toEqual(['muret-angle', 'muret-biais']);

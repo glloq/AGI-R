@@ -10,6 +10,7 @@ import { miniGameSheet } from './mini-game-sheet';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { skirtingFields, skirtingText } from './skirting-fields';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -119,6 +120,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let surfaceTab: 'face' | 'room' = 'face';
   /** « Lumière » of « Toute la pièce », open once the author opened it. */
   let roomLightOpen = false;
+  /** « Plinthes » unfolded in a room's panel, from one render to the next. */
+  let skirtingOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -1170,6 +1173,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return custom;
       }) }), done), { room: () => editor.document })];
     };
+    /** The skirting boards of a room (PLINTHES-1), one line until opened; open when they are what was clicked. */
+    const skirtingOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'skirting';
+      const box = el('details', { className: 'plan-room-light', open: chosen || skirtingOpen }, el('summary', {}, 'Plinthes ', el('small', {}, skirtingText(target))));
+      box.dataset.planRoomSkirtings = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) skirtingOpen = box.open; };
+      box.append(skirtingFields(target, (make, done) => {
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
@@ -1196,6 +1211,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       facePane.hidden = surfaceTab !== 'face';
       roomPane.hidden = surfaceTab !== 'room';
       facePane.append(...surfaceOf(aimed.room, side, false));
+      if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
       const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
       facePane.prepend(where);
       if (aimed.other) {
@@ -1213,6 +1229,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const roomId of rooms) {
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
+      if (element.kind === 'room' && element.part === 'skirting') box.append(skirtingOf(target));
       const name = el('input', { value: target.label, maxLength: 40 });
       name.dataset.planRoomName = roomId;
       name.onchange = () => {
@@ -1266,6 +1283,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
+      if (side && side !== 'ceiling') box.append(skirtingOf(target));
       // Its light, the same picker as the « Pièces » tool's; one line until opened.
       const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
       light.dataset.planRoomLight = roomId;

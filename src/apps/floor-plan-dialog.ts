@@ -1,6 +1,6 @@
 import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, SKIRTING_STYLES, type SkirtingStyle, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { stairsShape, storeyCount, storeyElevation, storeyFall, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { ductEnds, ductMiddle } from '../content/floor-plan-ducts';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
@@ -23,6 +23,7 @@ import { planCorner } from './plan/plan-corner';
 import { planLayers } from './plan/plan-layers';
 import { el } from './dom';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { skirtingFields } from './skirting-fields';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -970,15 +971,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         return next;
       });
       // Skirting boards along the foot of the room's walls (PL-17): none or one of two styles.
-      const skirting = el('select', { ariaLabel: 'Plinthes de la pièce', title: 'Plinthes au pied des murs de la pièce : elles s’arrêtent aux ouvertures et autour des conduits' });
-      skirting.dataset.planRoomSkirting = '';
-      skirting.append(new Option('Sans plinthes', ''), ...Object.entries(SKIRTING_STYLES).map(([value, spec]) => new Option(`Plinthes ${spec.label.toLowerCase()}`, value)));
-      skirting.value = chosenRoom.skirting ?? '';
-      skirting.onchange = () => updateRoom(item => {
-        const next = { ...item, skirting: (skirting.value || undefined) as SkirtingStyle | undefined };
-        if (!next.skirting) delete next.skirting;
-        return next;
-      });
+      const skirting = skirtingFields(chosenRoom, make => updateRoom(make), { room: levelRoom });
       // ZIA's network in the room (lot Z-4): good by default; the icon of the player's corner shows it.
       const network = el('select', { ariaLabel: 'Réseau de ZIA dans la pièce', title: 'Qualité du réseau de ZIA dans la pièce : bon, moyen (lettres lentes), faible (pas de réponse), coupé (ZIA ne parle que par un haut-parleur)' });
       network.dataset.planRoomZia = '';

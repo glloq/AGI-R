@@ -53,14 +53,26 @@ export const ROOM_LIGHT_MODES: Record<RoomLightMode, { readonly label: string; r
 };
 
 /** Skirting styles of a room (PL-17): the boards along the foot of its walls. */
-export const SKIRTING_STYLES: Record<SkirtingStyle, { readonly label: string; readonly height: number; readonly thickness: number; readonly material: string; readonly tint: string; readonly fromFloor?: true }> = {
-  painted: { label: 'Peintes (blanches, 8 cm)', height: 0.08, thickness: 0.015, material: 'plaster', tint: '#f4f2ec' },
-  wood: { label: 'Bois (12 cm)', height: 0.12, thickness: 0.02, material: 'wood', tint: '#8a5d3b' },
+export const SKIRTING_STYLES: Record<SkirtingStyle, { readonly label: string; readonly short: string; readonly height: number; readonly thickness: number; readonly material: string; readonly tint: string; readonly fromFloor?: true }> = {
+  painted: { label: 'Peintes (blanches, 8 cm)', short: 'peintes', height: 0.08, thickness: 0.015, material: 'plaster', tint: '#f4f2ec' },
+  wood: { label: 'Bois (12 cm)', short: 'en bois', height: 0.12, thickness: 0.02, material: 'wood', tint: '#8a5d3b' },
   // The floor's mat rising up the wall (greg 2026-12-11, question 260): the floor's own finish,
   // so it joins the floor's batch (no material, no draw call more); one box per run, no new mesh.
-  cove: { label: 'En remontée du sol (12 cm)', height: 0.12, thickness: 0.012, material: 'plaster', tint: '#3a3f43', fromFloor: true },
+  cove: { label: 'En remontée du sol (12 cm)', short: 'en remontée du sol', height: 0.12, thickness: 0.012, material: 'plaster', tint: '#3a3f43', fromFloor: true },
 };
 export type SkirtingStyle = NonNullable<FloorPlan['rooms'][number]['skirting']>;
+/** Heights a room may give its skirting (m), the schema's: a taller one is a low wall (« Murets »). */
+export const SKIRTING_HEIGHT = { min: 0.03, max: 0.3 } as const;
+
+/** The skirting of a room: its style, with the height and finish the author gave it (lot PLINTHES-1). */
+export function skirtingLook(room: FloorPlan['rooms'][number]) {
+  if (!room.skirting) return undefined;
+  const style = SKIRTING_STYLES[room.skirting];
+  return {
+    thickness: style.thickness, fromFloor: style.fromFloor, height: room.skirtingHeight ?? style.height,
+    finish: room.skirtingFinish ?? (style.fromFloor ? room.floor : { material: style.material, tint: style.tint }),
+  };
+}
 
 /** Style presets of a room: its floor, ceiling and wall finishes (editable afterwards). */
 export const ROOM_THEMES: Record<RoomTheme, { readonly label: string; readonly floor: Finish; readonly ceiling: Finish; readonly walls: Finish }> = {

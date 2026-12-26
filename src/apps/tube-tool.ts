@@ -460,7 +460,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     plain.dataset.tubePlain = '';
     plain.setAttribute('aria-pressed', String(!finish));
     plain.onclick = () => apply({ finish: undefined } as AnySettings);
-    const picker = surfacePresetPicker('walls', finish ?? { material: 'none' }, next => apply({ finish: next } as AnySettings), { room: () => host.room(), hint: 'Tout le muret prend ce revêtement : les deux côtés, le dessus et les bouts.' });
+    const picker = surfacePresetPicker('walls', finish ?? { material: 'none' }, next => apply({ finish: next } as AnySettings), { room: () => host.room(), about: { title: 'Muret', hint: 'Tout le muret prend ce revêtement : les deux côtés, le dessus et les bouts.' } });
     // Nothing to set on a plain colour.
     if (!finish) picker.querySelector('.surface-preset-row')?.remove();
     finishBox.append(plain, picker);

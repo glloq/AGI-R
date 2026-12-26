@@ -31,9 +31,10 @@ const ROOMS = [
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
   // Jointed plastic mats rising up the walls (MS-1, MS-5), enamel shades hanging 90 cm (MS-3).
+  // Those mats, blue and 20 cm high instead of the floor's own 12 cm (PLINTHES-1).
   room('zia', 'Étage de ZIA', [0, 0, 9, 7], 'lab', 'cold', {
     storey: 1, height: UPSTAIRS_HEIGHT,
-    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
+    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', skirtingHeight: 0.2, skirtingFinish: { material: 'resin', tint: '#2f6f8f', relief: 0.6 }, fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
   }),
 ];
 

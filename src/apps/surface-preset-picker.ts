@@ -17,6 +17,9 @@ const USE_LABELS: Record<SurfaceUse, { readonly of: string; readonly the: string
   ceiling: { of: 'du plafond', the: 'le plafond', title: 'Plafond' },
 };
 
+/** What the walls' presets are given to when it is not a wall: a low wall, skirting boards. */
+export interface FinishAbout { readonly title: string; readonly hint: string }
+
 const thumbnails = new Map<string, string>();
 /** A small picture of a preset (painted once per page, as the inspector's material list does). */
 export function thumbnail(material: ProceduralMaterialId) {
@@ -51,7 +54,7 @@ function choose(finish: PlanFinish, material: ProceduralMaterialId): PlanFinish 
  * that opens the small dialog of its settings. A picture imported on the surface stays shown as
  * its own card (it may be a clue): choosing a preset replaces it.
  */
-export function surfacePresetPicker(use: SurfaceUse, finish: PlanFinish, change: (next: PlanFinish) => void, options: { room?: () => Room | undefined; hint?: string } = {}) {
+export function surfacePresetPicker(use: SurfaceUse, finish: PlanFinish, change: (next: PlanFinish) => void, options: { room?: () => Room | undefined; about?: FinishAbout } = {}) {
   const root = el('div', { className: 'surface-preset-picker' });
   root.dataset.surfacePresets = use;
   const grid = el('div', { className: 'surface-preset-grid', role: 'group' });
@@ -68,7 +71,7 @@ export function surfacePresetPicker(use: SurfaceUse, finish: PlanFinish, change:
   const name = el('span', { className: 'surface-preset-name' }, isPictureId(finish.material) ? 'Image importée' : presetLabel(finish.material));
   const tune = el('button', { type: 'button', className: 'surface-preset-tune', title: `Couleur, motif et finition ${USE_LABELS[use].of}` }, 'Régler…');
   tune.dataset.surfaceTune = use;
-  tune.onclick = () => openSurfaceFinish(use, finish, change, options.room, options.hint);
+  tune.onclick = () => openSurfaceFinish(use, finish, change, options.room, options.about);
   root.append(grid, el('div', { className: 'surface-preset-row' }, name, tune));
   return root;
 }
@@ -80,7 +83,7 @@ const ROTATIONS = [0, 90, 180, 270] as const;
  * finish. Each change is sent at once (one undo step each, on release for the sliders); the
  * dialog keeps its own copy, so the panel behind may redraw.
  */
-export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (next: PlanFinish) => void, room?: () => Room | undefined, hint?: string) {
+export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (next: PlanFinish) => void, room?: () => Room | undefined, about?: FinishAbout) {
   let finish = { ...start };
   const procedural = Object.hasOwn(surfaceMaterials, finish.material) ? finish.material as ProceduralMaterialId : undefined;
   const defaults = finishDefaults(finish.material);
@@ -147,7 +150,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   const preset = use === 'floor' ? floorPreset(finish.material) : undefined;
   const note = preset
     ? el('p', { className: 'hint' }, `Roulement de R-01 : ${ROLL_SOUNDS[preset.roll]}. Adhérence conseillée : ${PHYSICS_LABELS[preset.physics].toLowerCase()} (réglée dans « Physique » du sol).`)
-    : procedural ? el('p', { className: 'hint' }, hint ?? (use === 'walls' ? 'Les murs d’une pièce prennent tous ce revêtement, côté pièce.' : 'Tout le plafond de la pièce prend ce revêtement.'))
+    : procedural ? el('p', { className: 'hint' }, about?.hint ?? (use === 'walls' ? 'Les murs d’une pièce prennent tous ce revêtement, côté pièce.' : 'Tout le plafond de la pièce prend ce revêtement.'))
       : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
   const grain = el('select', { ariaLabel: 'Grain' });
   grain.dataset.finishGrain = '';
@@ -159,14 +162,14 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
   reset.onclick = () => {
     send({}, ['tint', 'scale', 'rotation', 'roughness', 'metalness', 'emission', 'relief', 'grain']);
     close();
-    openSurfaceFinish(use, finish, change, room, hint);
+    openSurfaceFinish(use, finish, change, room, about);
   };
   const done = el('button', { type: 'button', className: 'primary' }, 'Fermer');
   done.dataset.close = '';
   done.dataset.finishClose = '';
   done.onclick = () => close();
   dialog.append(
-    el('h3', {}, `${USE_LABELS[use].title} · ${presetLabel(finish.material)}`),
+    el('h3', {}, `${about?.title ?? USE_LABELS[use].title} · ${presetLabel(finish.material)}`),
     block('Couleur', el('div', { className: 'surface-finish-row' }, tint, plain)),
     block('Motif', el('label', {}, 'Taille (m) ', scale), turns),
     block('Finition',

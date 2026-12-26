@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities, SKIRTING_STYLES } from '../src/content/floor-plan';
+import { planElementLabel, planElementOf } from '../src/content/floor-plan-element';
 import { PLAN_PRESETS } from '../src/content/floor-plan-presets';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
@@ -35,6 +36,27 @@ describe('plinthes d’une pièce (PL-17)', () => {
   it('suit un sol surélevé et rien sans le choix', () => {
     expect(boards(box({ raise: 0.3 })).every(entity => Math.abs(entity.position[1] - 0.3 - SKIRTING_STYLES.wood.height / 2) < 1e-6)).toBe(true);
     expect(boards(box({ skirting: undefined }))).toEqual([]);
+  });
+
+  it('hauteur, couleur et matière choisies par l’auteur (PLINTHES-1)', () => {
+    const list = boards(box({ skirtingHeight: 0.25, skirtingFinish: { material: 'tiles', tint: '#2f6f8f' }, raise: 0.3 }));
+    expect(list).toHaveLength(4);
+    for (const entity of list) {
+      expect(entity.size[1]).toBeCloseTo(0.25);
+      expect(entity.position[1]).toBeCloseTo(0.3 + 0.125);
+      expect(entity.surface).toEqual({ material: 'tiles', tint: '#2f6f8f' });
+    }
+    // The floor's mat keeps the floor's finish, unless it is given one.
+    expect(boards(box({ skirting: 'cove' }))[0]!.surface).toEqual(finish.floor);
+    expect(boards(box({ skirting: 'cove', skirtingFinish: { material: 'brick' } }))[0]!.surface).toEqual({ material: 'brick' });
+    expect(() => box({ skirtingHeight: 0.5 })).toThrow();
+  });
+
+  it('choisies dans la vue, elles désignent leur pièce', () => {
+    const plan = box();
+    const element = planElementOf(plan, skirtingOf(plan)[0]!)!;
+    expect(element).toEqual({ kind: 'room', id: 'a', part: 'skirting' });
+    expect(planElementLabel(plan, element)).toBe('Plinthes · A');
   });
 
   it('contourne le coin rentrant d’une pièce en L', () => {
