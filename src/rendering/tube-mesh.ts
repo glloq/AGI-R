@@ -580,6 +580,9 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
     case 'paint':
       addPaint(builder, barrier, color);
       return;
+    case 'low-wall':
+      addBand(builder, base, height, radius, color);
+      return;
     case 'plinth': {
       // Against a wall (a point on a side face), the band stands a thickness off it, not in it.
       const off = barrier.points.map((point, index) => {

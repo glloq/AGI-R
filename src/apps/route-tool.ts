@@ -60,12 +60,12 @@ const EDIT_MINUS = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16"
 /** Sockets and boxes beside « Électrique » (greg 2026-12-10, point 74: decor only, nothing to wire). */
 const WALL_DECOR = [['kit:wall-outlet', 'Prise murale'], ['kit:industrial-socket', 'Prises industrielles'], ['kit:power-strip', 'Multiprise'],
   ['kit:junction-box', 'Boîte de dérivation'], ['kit:breaker-panel', 'Tableau électrique']] as const;
-const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Bordures et rambardes', glow: 'Tracés lumineux' };
+const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Murets et rambardes', glow: 'Tracés lumineux' };
 const TOOL_HELP: Record<RouteAsset, string> = {
   marking: 'Lignes peintes au sol : allées, zones, flèches',
   cable: 'Câbles, gaines et canalisations électriques',
   pipe: 'Tuyaux à angle droit, colliers, tés',
-  barrier: 'Rambardes, cordons et mains courantes : le robot bute dessus',
+  barrier: 'Murets, rambardes, cordons et mains courantes : le robot bute dessus',
   glow: 'Veilleuses et bandeaux qui brillent sans éclairer',
 };
 /** A small drawing per tool (lot TR-5): plain SVG, nothing rendered. */
@@ -194,7 +194,7 @@ function routeName(route: Route): string {
   if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
   if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
-  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind]} « ${route.id} »`;
+  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind]} « ${route.id} »`;
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return `${kind} « ${route.id} »`;
 }

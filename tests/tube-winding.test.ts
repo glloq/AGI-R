@@ -38,6 +38,7 @@ describe('orientation des faces des câbles et tuyaux', () => {
     ['gaine', cable({ points: air.map(p => [...p]) as Cable['points'], look: 'conduit' })],
     ['canalisation', cable({ points: wall.map(p => [...p]) as Cable['points'], look: 'busbar' })],
     ['rambarde', barrierSchema.parse({ id: 'b', profile: 'barrier', points: [[0, 0, 0, 3], [2, 0, 0, 3], [2, 0, 1.5, 3]] })],
+    ['muret', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'low-wall', height: 1, radius: 0.05, points: [[0, 0, 0, 3], [2, 0, 0, 3], [3, 0, 1, 3]] })],
     ['plinthe', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'plinth', height: 0.08, radius: 0.008, points: [[0, 0, 0, 5], [2, 0, 0, 5]] })],
     ['cordon', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'cord', points: [[0, 0, 0, 3], [1.5, 0, 0, 3]] })],
     ['main courante', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'handrail', points: [[0, 0.9, 0, 5], [3, 0.9, 0, 5]] })],
