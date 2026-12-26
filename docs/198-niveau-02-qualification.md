@@ -46,7 +46,7 @@ L'exercice B est la « variante à valider » du dossier : `INSPECTION = false` 
 ## Ajouts au moteur
 
 - Mini-jeu Séquence sur une borne G0, avec une « longueur au départ » (`grid.from`, réglable dans la fiche du mini-jeu).
-- Sans projecteur, un clic sur la dernière photo l'agrandit ; un clic ou Échap la range. Voir ADR 0270.
+- Sans projecteur, un clic sur la dernière photo l'agrandit. Deux doigts, la molette ou les boutons − et + la zooment, un glissé la déplace dans son cadre : ni la page ni la vue de R-01 ne bougent. « Fermer », Échap ou la vignette la rangent. Voir ADR 0270.
 
 ## Limites connues
 
