@@ -1,5 +1,6 @@
 import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
+import type { ClerkEvent } from '../content/clerk';
 import {
   calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
@@ -264,6 +265,10 @@ export class Reactions {
   }
 
   /** The player operated `entity` (E, a step, a number, an answer): « est actionné » on the next step. */
+  /** CLERK-1: a counter received R-01, turned it down or saw it leave. */
+  clerk(entity: string, event: ClerkEvent) {
+    this.activated.add(`clerk:${entity}:${event}`);
+  }
   /** HJ-5: a capsule started charging R-01, or filled its battery (read at the next tick). */
   capsule(entity: string, event: CapsuleEvent) {
     this.activated.add(`capsule:${entity}:${event}`);
@@ -481,6 +486,7 @@ export class Reactions {
       case 'activated': return activated.has(trigger.entity);
       case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
       case 'shot': return activated.has(`shot:${trigger.entity}`);
+      case 'clerk': return activated.has(`clerk:${trigger.entity}:${trigger.event}`);
       case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
       case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
       case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;

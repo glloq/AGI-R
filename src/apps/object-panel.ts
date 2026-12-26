@@ -33,6 +33,7 @@ import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { clerkExitsSection } from './clerk-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -1077,6 +1078,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
     const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
+      : mechanism.type === 'clerk' ? drivenBy(entity, 'Dossier en règle quand', 'Dossier toujours en règle : reliez une commande vers lui dans « Liens » pour poser une condition.')
       : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
         : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
           : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
@@ -2091,13 +2093,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const planElement = planElementSection(room, entity);
       // A parametric form (lot FP-1): its parameters, always editable, at the top as well.
       // Several objects in one step (a platform and its ramps, lot PF-4).
-      const form = formSection(entity, update, room, (change, select) => {
+      const editRoom = (change: (room: Room) => Room, select?: string) => {
         flush();
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
         // A button just pressed still has the focus: its sheet shows the new state all the same (TAPIS-4).
         if (document.activeElement instanceof HTMLButtonElement && (container.contains(document.activeElement) || actions.planSlot?.contains(document.activeElement))) void render(true);
-      }, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
+      };
+      const form = formSection(entity, update, room, editRoom, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
       // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
       const planDoor = planDoorSection(room, entity);
       const top = [planElement, form].filter(node => node !== undefined);
@@ -2127,6 +2130,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
+      if (exits) body.append(exits);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));

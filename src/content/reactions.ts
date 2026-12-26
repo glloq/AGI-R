@@ -1,3 +1,4 @@
+import { clerkEvents } from './clerk';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
@@ -310,6 +311,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  /** CLERK-1 (docs/197): a counter receives R-01, turns it down, or saw it leave by an exit. */
+  z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents) }),
   /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
   z.strictObject({ on: z.literal('shot'), entity: id }),
   /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
@@ -860,6 +863,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent du niveau.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
+        case 'clerk': if (entities.get(trigger.entity)?.mechanism?.type !== 'clerk') issue(where, 'Ce déclencheur nomme un guichet absent du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent du niveau.'); break;

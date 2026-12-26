@@ -25,6 +25,8 @@ import type { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
+import type { CLERK_SOUNDS } from '../content/sound-cues';
+import type { ClerkHost, Clerks } from './clerks';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
@@ -192,9 +194,9 @@ const NO_SLIDES = {
  */
 const NO_MACHINES = {
   count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length,
-  landings: () => [], points: () => [], offset: () => undefined, offsetOf: () => undefined, call: () => false,
+  landings: () => [], points: () => [], outputs: () => [], show: () => undefined, offset: () => undefined, offsetOf: () => undefined, call: () => false,
   speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
-} as unknown as Elevators & Conveyors & Cameras & Printers;
+} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
   active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
@@ -323,6 +325,8 @@ export class World {
   /** Surveillance cameras and printers (docs/engine/29). */
   private readonly cameras: Cameras;
   private readonly printers: Printers;
+  /** Counters of CLERK (docs/197). */
+  private readonly clerks: Clerks;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
@@ -639,7 +643,8 @@ export class World {
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
     const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();
-    const links: Room['links'] = [...this.room.links];
+    // An exit of a counter that asks for more than the file hears its own yes, not the counter's (docs/197).
+    const links: Room['links'] = [...families.of('machines', this.room)?.Clerks.wires(this.room.entities, this.room.links) ?? this.room.links];
     for (const key of commanded.keys()) {
       const [to, input] = key.split('/') as [string, string];
       links.push({ from: commandSource(key), to, input });
@@ -709,6 +714,7 @@ export class World {
     this.conveyors = machines ? new machines.Conveyors(this.room.entities) : NO_MACHINES;
     this.cameras = machines ? new machines.Cameras(this.room.entities) : NO_MACHINES;
     this.printers = machines ? new machines.Printers(this.room.entities) : NO_MACHINES;
+    this.clerks = machines ? new machines.Clerks(this.room.entities, this.room.links, this.clerkHost()) : NO_MACHINES;
     this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
     const ai = families.of('ai', this.room);
@@ -871,6 +877,7 @@ export class World {
     for (const zone of this.zones) this.outputs.set(zone.id, this.inZone(zone));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
+    for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
     this.refreshSignals();
     for (const { id, now } of this.edged) this.edges.set(id, now(this.signals));
     for (const { id, mechanism } of this.room.entities) {
@@ -1343,6 +1350,7 @@ export class World {
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
+      ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
@@ -1423,6 +1431,7 @@ export class World {
     if (!this.conveyors.restore(state.conveyors)) return false;
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
+    if (!this.clerks.restore(state.clerks)) return false;
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.capsules && !this.capsules.count) return false;
     if (!this.capsules.restore(state.capsules)) return false;
@@ -1500,6 +1509,7 @@ export class World {
     assign(this.elapsed, state.elapsed);
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
+    for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
     this.dialogues.restore(state.dialogues);
@@ -2844,6 +2854,23 @@ export class World {
   parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
   readonly slimeCues: { readonly entity: string; readonly event: SlimeEvent }[] = [];
+  /** What counters just did, for their sounds; the page takes them (CLERK-1). */
+  readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
+  private clerkHost(): ClerkHost {
+    return {
+      player: this.player,
+      input: (id, port) => this.inputValue(id, port),
+      signal: id => this.signals.get(id),
+      event: (entity, event) => {
+        if (event !== 'stamps') this.reactions?.clerk(entity, event);
+        if (event !== 'passed' && this.clerkCues.length < MAX_KNOCKS) this.clerkCues.push({ entity, event });
+      },
+    };
+  }
+  /** What a counter is doing and what its display says; undefined for anything else. */
+  clerk(id: string) {
+    return this.clerks.show(id);
+  }
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
@@ -4305,6 +4332,11 @@ export class World {
     if (this.cameras.count) this.watch(seconds);
     if (this.printers.count) {
       const { outputs, moved } = this.printers.advance(seconds, (id, port) => this.inputValue(id, port));
+      this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
+    if (this.clerks.count) {
+      const { outputs, moved } = this.clerks.step(seconds);
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }

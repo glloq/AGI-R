@@ -1,5 +1,6 @@
 import type { BufferGeometry, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
+import type { ClerkPhase } from '../../content/clerk';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -28,6 +29,8 @@ export interface RigWork {
   readonly on: boolean;
   /** Where the hand of an arm is, in the room. */
   readonly hand?: Readonly<Vec3> | undefined;
+  /** What CLERK does at its counter, what its display says, where R-01 is in the room; far from the camera, or out of its sight. */
+  readonly clerk?: { readonly phase: ClerkPhase; readonly seconds: number; readonly text: string; readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean };
   /** The number it shows (a counter). */
   readonly value?: number;
 }

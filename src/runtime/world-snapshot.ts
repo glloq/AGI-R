@@ -207,6 +207,8 @@ export const worldSnapshotSchema = z.strictObject({
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
   cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
+  /** Counters of CLERK (docs/197): their phase, their validation; absent without counters. */
+  clerks: z.optional(z.record(id, z.strictObject({ phase: z.enum(['work', 'greet', 'check', 'stamp', 'denied', 'open', 'next']), seconds: positive, granted: z.boolean(), crossing: z.boolean() }))),
   /** Printers: last input, seconds printed (−1 before the first page), printed; absent without printers. */
   printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
   /** Speakers: last input, seconds spoken (−1 when silent), announcements made; absent without speakers. */

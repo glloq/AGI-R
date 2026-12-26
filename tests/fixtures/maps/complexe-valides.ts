@@ -6,6 +6,7 @@
 // cleaner, the slime, the laser and its target, the particles. They left the map he tests on;
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
+import { CLERK_TEST } from '../../../src/content/maps/complexe/parties/99-clerk';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
 import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
 import { DRILL_LINE } from '../../../src/content/maps/complexe/parties/63-table-machine';
@@ -47,10 +48,14 @@ import store from './complexe-valides/99-reserve';
  * Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects.
  * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
  * they stand in the red room, where the crate, the arm and the components table are here; and the drill one of them starts
- * (TABLES-2), on the platforms' storey; the platform on jacks (VERINS-1) too: it lies where the drawn conveyor ends.
+ * (TABLES-2), on the platforms' storey; the platform on jacks (VERINS-1) too: it lies where the drawn conveyor ends. CLERK's counter
+ * (CLERK-1) as well: it stands where the human stairs and the unboxing station are here.
  */
 const withoutPropsToJudge = (room: Room): Room => ({ ...room, links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH), entities: room.entities.filter(entity => !([...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
-export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+/** CLERK, its form and their wires out of the map. */
+export const withoutClerk = (room: Room): Room => ({ ...room, links: room.links.filter(link => link.from !== CLERK_TEST.clerk && link.to !== CLERK_TEST.clerk), entities: room.entities.filter(entity => entity.id !== CLERK_TEST.clerk && entity.id !== CLERK_TEST.form) });
+
+export const complexeValidesRoom = (): Room => withoutClerk(withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
-  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));
+  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles])));

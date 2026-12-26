@@ -1,4 +1,5 @@
 import { inputHeld } from './approach-door';
+import { clerkEvents, clerkEventWords } from './clerk';
 import { logicMechanisms } from './asset-kit';
 import { leadOfBelt } from './belt-lead';
 import type { Animations } from './animation/schema';
@@ -68,7 +69,7 @@ export const isInteractive = (entity: Pick<Entity, 'mechanism'> | undefined) => 
 export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
   objectSignal(entity) === 'boolean' && !isInteractive(entity)
   // A camera has an input too: its power, not what it says (LIENS-17, docs/140).
-  && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs))
+  && (entity?.mechanism?.type === 'security-camera' || entity?.mechanism?.type === 'clerk' || !(entity?.mechanism && ports[entity.mechanism.type].inputs))
   // A display says whether it is seen, not whether something is there (LIENS-21).
   && entity?.mechanism?.type !== 'decal';
 /** A display always in sight never changes: it starts nothing (LIENS-21). A hidden one appears. */
@@ -92,6 +93,7 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
   lamp: lit, projector: lit, 'photo-projector': lit,
   light: ['s’allume', 's’éteint', 'est allumée', 'est éteinte'],
   conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
+  clerk: ['valide le dossier', 'reprend sa validation', 'a validé le dossier', 'n’a pas validé le dossier'],
   decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
   // LIENS-36: R-01's shot, or the beam of a laser.
   receiver: ['reçoit un rayon', 'ne reçoit plus de rayon', 'reçoit un rayon', 'ne reçoit pas de rayon'],
@@ -190,6 +192,9 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   if (entity.mechanism?.type === 'capsule') {
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }
+  if (entity.mechanism?.type === 'clerk') {
+    for (const event of clerkEvents) choices.push({ value: `clerk-${event}`, label: clerkEventWords[event], make: () => ({ on: 'clerk', entity: id, event }) });
+  }
   if (entity.slime) {
     for (const event of slimeEventsOf(entity.slime)) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
@@ -201,7 +206,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -262,6 +267,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
     case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
+    case 'clerk': return `${entityName(room, trigger.entity)} ${clerkEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'becomes-true': return `il devient vrai que ${conditionText(room, trigger.if)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;

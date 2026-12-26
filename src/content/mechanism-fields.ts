@@ -1,3 +1,4 @@
+import { CLERK_CODE } from './clerk';
 import type { Mechanism } from './room';
 
 /**
@@ -126,6 +127,12 @@ export const mechanismFields: MechanismFields = {
   printer: {
     sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) du niveau : caché jusqu’à l’impression.' },
     seconds: seconds('Durée de l’impression', 0.5, 30),
+  },
+  clerk: {
+    code: { kind: 'text', label: 'Code affiché', maxLength: CLERK_CODE, help: 'Montré sur son afficheur quand le dossier est validé, jusqu’au départ de R-01 : lettres sans accent et chiffres. Vide : pas de code.' },
+    range: metres('Distance d’accueil', 0.5, 4, { help: 'R-01 est reçu quand il se tient devant le comptoir, à moins de cette distance.' }),
+    shut: { kind: 'toggle', label: 'Referme derrière R-01', fallback: false, help: 'Une fois R-01 passé et éloigné de la porte ; il devra se présenter à nouveau. Décoché : le passage validé reste ouvert.' },
+    exits: custom('Sorties'),
   },
   speaker: {
     message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce.' },
@@ -369,6 +376,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   'animation-value': 'Donne au graphe de signaux un nombre de l’animation : avancement, temps, repères, boucles ou piste de signal.',
   'security-camera': 'Voit le robot dans son cône quand rien de solide ne les sépare. Entrée : in (alimentée). Sortie : le robot est vu.',
   printer: 'Imprime sa feuille quand son entrée s’allume, une seule fois. Sortie : la feuille est sortie.',
+  clerk: 'Contrôle le dossier de R-01 devant son comptoir, le tamponne et ouvre ses sorties. Entrée : in (dossier en règle ; sans fil, toujours). Sortie : dossier validé.',
   speaker: 'Annonce son message (sous-titre) et joue ses notes quand son entrée s’allume ou que le robot appuie sur E. Sortie : l’annonce est en cours.',
   'part-source': 'Laisse tomber ses pièces une à une sur ce qui est dessous. Entrée : marche (sans fil : toujours). Sortie : une pièce vient de partir.',
   'part-station': 'Retient chaque pièce qui passe dessous, la travaille, puis la laisse repartir. Entrée : marche (sans fil : toujours). Sortie : en plein travail.',

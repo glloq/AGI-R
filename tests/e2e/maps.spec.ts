@@ -1,7 +1,7 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
 // « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+import { face, faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
@@ -65,14 +65,24 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   await canvas.focus();
   await page.clock.runFor(500);
   await goTo(page, 2.2, 4);
-  // South of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
-  // Between the table's chairs and the human steps of the south wall (docs/178).
-  await goTo(page, 2.9, 5.83);
+  // CLERK holds the hatch (CLERK-1): the form of the west wall first, then its stamp at the counter.
+  await goTo(page, 0.5, 4.68);
+  await faceTowards(page, 0.095, 4.72, 'Formulaire de transit');
+  await page.keyboard.press('e');
+  await page.clock.runFor(300);
+  await goTo(page, 1.43, 4.7);
+  if (process.env.AGI_R_SAVE_PHOTOS) await face(page, Math.PI, true);
+  await page.clock.runFor(5000);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-clerk.png` });
+  await page.clock.runFor(4000);
+  // Past the counter, south of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
+  await goTo(page, 2.6, 4.3);
+  await goTo(page, 3.05, 5.75);
   await goTo(page, 5.8, 5.83);
   await goTo(page, 6.5, 6.3);
   await page.keyboard.press('Digit1');
   await page.clock.runFor(800);
-  // Its hatch opens by itself (CD-3); along the duct, out in the dark room.
+  // CLERK has opened its hatch; along the duct, out in the dark room.
   await goTo(page, 12.4, 6.3, 12000);
   expect((await robotPosition(page)).x).toBeGreaterThan(12);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-piece-sombre.png` });
