@@ -1,7 +1,7 @@
 import type { Entity, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
-import { PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
@@ -11,6 +11,8 @@ import { TUBE_HEX } from '../rendering/tube-mesh';
 import { FLOOR_LINE_ICON, mountFloorLineTool, type FloorLineHost } from './floor-line-tool';
 import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
+import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
+import { thumbnail } from './surface-preset-picker';
 import { mountTubeTool, type TubeProfile } from './tube-tool';
 import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
@@ -47,7 +49,18 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
 
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
 const profileOf = (asset: RouteAsset): RouteProfile => (asset === 'marking' ? 'floor-line' : asset);
-const ASSET_ICONS: Record<RouteAsset, string> = {
+/**
+ * The tools of the routes: one per asset, and the low walls (lot MURET-2, greg 2026-12-26), drawn as
+ * barriers but found with the rooms and walls whose materials they take.
+ */
+export type RouteFamily = RouteAsset | 'low-wall';
+/** The tool a route or a model is found in: a painted band is with « Marquage » (lot TR-7b). */
+const familyOf = (asset: RouteAsset, kind: unknown): RouteFamily => (asset !== 'barrier' ? asset : kind === 'paint' ? 'marking' : kind === 'low-wall' ? 'low-wall' : 'barrier');
+const presetFamily = (preset: RoutePreset) => familyOf(preset.asset, (preset.settings as { kind?: string }).kind);
+const assetOfFamily = (family: RouteFamily): RouteAsset => (family === 'low-wall' ? 'barrier' : family);
+const FAMILY_PRESETS: Readonly<Record<RouteFamily, readonly RoutePreset[]>> = { ...ROUTE_PRESETS, marking: [...ROUTE_PRESETS.marking, ...WEAR_PRESETS, ...PAINT_PRESETS], 'low-wall': LOW_WALL_PRESETS };
+const ASSET_ICONS: Record<RouteFamily, string> = {
+  'low-wall': '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 14.5h18M9 9v5.5M15 14.5V20"/></svg>',
   marking: FLOOR_LINE_ICON,
   cable: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6c5 0 4 12 9 12s4-12 9-12"/></svg>',
   pipe: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h10v12M3 15h4v6"/><path d="M2 8v8M12 21h8"/></svg>',
@@ -61,17 +74,19 @@ const EDIT_MINUS = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16"
 /** Sockets and boxes beside « Électrique » (greg 2026-12-10, point 74: decor only, nothing to wire). */
 const WALL_DECOR = [['kit:wall-outlet', 'Prise murale'], ['kit:industrial-socket', 'Prises industrielles'], ['kit:power-strip', 'Multiprise'],
   ['kit:junction-box', 'Boîte de dérivation'], ['kit:breaker-panel', 'Tableau électrique']] as const;
-const TOOL_NAMES: Record<RouteAsset, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Murets et rambardes', glow: 'Tracés lumineux' };
-const TOOL_HELP: Record<RouteAsset, string> = {
+const TOOL_NAMES: Record<RouteFamily, string> = { marking: 'Marquage', cable: 'Électrique', pipe: 'Tuyaux', barrier: 'Rambardes et cordons', 'low-wall': 'Murets', glow: 'Tracés lumineux' };
+const TOOL_HELP: Record<RouteFamily, string> = {
+  'low-wall': 'Petits murs de 30 cm à 1,5 m, droits ou en biais, avec les matières des murs',
   marking: 'Lignes peintes au sol : allées, zones, flèches',
   cable: 'Câbles, gaines et canalisations électriques',
   pipe: 'Tuyaux à angle droit, colliers, tés',
-  barrier: 'Murets, rambardes, cordons et mains courantes : le robot bute dessus',
+  barrier: 'Rambardes, cordons et mains courantes : le robot bute dessus',
   glow: 'Veilleuses et bandeaux qui brillent sans éclairer',
 };
 /** A small drawing per tool (lot TR-5): plain SVG, nothing rendered. */
 const svg = (body: string) => `<svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${body}</svg>`;
-const TOOL_PICTURES: Record<RouteAsset, string> = {
+const TOOL_PICTURES: Record<RouteFamily, string> = {
+  'low-wall': svg('<path d="M4 40 H68" stroke="#33454f" stroke-width="3"/><path d="M8 18 L16 12 H66 L58 18 Z" fill="#c9d1d6"/><rect x="8" y="18" width="50" height="20" fill="#b5654a"/><path d="M58 18 L66 12 V32 L58 38 Z" fill="#7d4433"/><path d="M8 25 H58 M8 31.5 H58 M20 18 V25 M38 18 V25 M29 25 V31.5 M47 25 V31.5 M20 31.5 V38 M38 31.5 V38" stroke="#e2cdbf" stroke-width="1.4"/>'),
   marking: svg('<path d="M4 38 L22 8 H70 L52 38 Z" fill="#33454f"/><path d="M14 30 H34 M40 30 H50" stroke="#f2c230" stroke-width="3.2"/><path d="M28 18 H56" stroke="#4fb36c" stroke-width="3"/><path d="M52 13 L60 18 L52 23 Z" fill="#4fb36c"/>'),
   cable: svg('<rect x="50" y="6" width="16" height="22" rx="2" fill="#5d6a72"/><circle cx="55" cy="14" r="1.6" fill="#1b252b"/><circle cx="61" cy="14" r="1.6" fill="#1b252b"/><path d="M58 28 C58 40 30 40 30 26 S8 12 6 38" fill="none" stroke="#1d1d1d" stroke-width="3.4"/><path d="M58 28 C58 40 30 40 30 26 S8 12 6 38" fill="none" stroke="#f2c230" stroke-width="1" stroke-dasharray="3 4"/>'),
   pipe: svg('<path d="M4 14 H40 V40" fill="none" stroke="#c8473d" stroke-width="7" stroke-linejoin="round"/><path d="M40 22 H68" fill="none" stroke="#c8473d" stroke-width="5"/><rect x="14" y="9" width="3" height="10" fill="#d8dde0"/><rect x="36" y="30" width="10" height="3" fill="#d8dde0"/><circle cx="58" cy="30" r="3" fill="#d8dde0"/><path d="M58 33 V38 M54 38 H62" stroke="#d8dde0" stroke-width="1.5"/>'),
@@ -110,7 +125,7 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
 
 /** One entry of the « Outils » tab: a route tool, an equipment family, or a tool to come. */
 export type ToolEntry = (
-  | { readonly kind: 'route'; readonly key: RouteAsset; readonly name: string; readonly help: string; readonly picture: string }
+  | { readonly kind: 'route'; readonly key: RouteFamily; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'equipment'; readonly key: EquipmentFamily; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'duct'; readonly key: 'ducts'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'doors'; readonly key: 'doors'; readonly name: string; readonly help: string; readonly picture: string }
@@ -122,7 +137,7 @@ export type ToolEntry = (
   readonly under?: string;
 };
 
-const route = (key: RouteAsset): ToolEntry => ({ kind: 'route', key, name: TOOL_NAMES[key], help: TOOL_HELP[key], picture: TOOL_PICTURES[key] });
+const route = (key: RouteFamily): ToolEntry => ({ kind: 'route', key, name: TOOL_NAMES[key], help: TOOL_HELP[key], picture: TOOL_PICTURES[key] });
 const family = (key: EquipmentFamily): ToolEntry => ({ kind: 'equipment', key, name: EQUIPMENT[key].name, help: EQUIPMENT[key].help, picture: EQUIPMENT_PICTURES[key] });
 
 /** The family buttons of the « Outils » tab (OUTILS-2): a picture and a short name, always on the left. */
@@ -145,6 +160,8 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     // Lot PIECES-1 (note 19): the rooms, walls and pillars of the floor plan, shaped in the view.
     { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<rect x="8" y="8" width="30" height="30"/><rect x="38" y="16" width="26" height="22"/><rect x="20" y="20" width="5" height="5" fill="#c9d1d6"/>') },
+    // MURET-2 (greg 2026-12-26): the low walls, with the walls' materials; the railings stay in « Déco ».
+    route('low-wall'),
     // LUMIERE-1b (notes 23, 28, 29): the lamps, and from their panel the glowing lines.
     family('light'), { ...route('glow'), under: 'light' },
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
@@ -177,14 +194,20 @@ const FIRST_COLOR = [0.45, 0.86, 0.81] as const;
 /** Whether a route is wear on the ground (docs/149), and the mark its swatch takes. */
 const wearOf = (route: { readonly profile: string; readonly style?: unknown }) => route.profile === 'floor-line' && (route.style === 'steps' || route.style === 'tracks');
 const wearMark = (route: { readonly profile: string; readonly style?: unknown }) => (wearOf(route) ? ` data-wear="${String(route.style)}"` : '');
-const swatchOf = (route: Pick<Route, 'profile' | 'color'> & { readonly style?: unknown }): string => wearOf(route) ? (route as { tint?: string }).tint ?? WEAR_HEX : route.profile === 'floor-line'
+/** The picture of a low wall's material, when it has one of the walls' presets (lot MURET-2). */
+const materialPicture = (finish: { readonly material: string } | undefined) => (finish && Object.hasOwn(surfaceMaterials, finish.material) ? thumbnail(finish.material as ProceduralMaterialId) : undefined);
+const colorOf = (route: Pick<Route, 'profile' | 'color'> & { readonly style?: unknown }): string => wearOf(route) ? (route as { tint?: string }).tint ?? WEAR_HEX : route.profile === 'floor-line'
   ? (ROUTE_HEX as Record<string, string>)[route.color] ?? '#888'
   : ((TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color]) ?? '#888';
-export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color, style: (preset.settings as { style?: string }).style } as Route);
+const swatchOf = (route: Route): string => {
+  const picture = materialPicture((route as { finish?: { material: string } }).finish);
+  return picture ? `url(${picture}) center / cover` : colorOf(route);
+};
+export const presetSwatch = (preset: RoutePreset) => colorOf({ profile: profileOf(preset.asset), color: preset.settings.color, style: (preset.settings as { style?: string }).style } as Route);
 
 /** The picture of a barrier or glow preset (lot TR-8). */
 function pictureOf(preset: RoutePreset): string {
-  if (preset.asset === 'barrier') return barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset));
+  if (preset.asset === 'barrier') return barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset), materialPicture(preset.settings.finish));
   if (preset.asset === 'glow') return glowPicture(preset.settings.kind, presetSwatch(preset), preset.rule.kind === 'walls');
   return '';
 }
@@ -222,6 +245,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let profile: RouteProfile = 'floor-line';
   let method: Method = 'draw';
   const presets: Record<RouteAsset, string | undefined> = { marking: undefined, cable: undefined, pipe: undefined, barrier: undefined, glow: undefined };
+  /** The model last used of each tool: the railings and the low walls share a drawing tool, not their models. */
+  const familyModels: Partial<Record<RouteFamily, string>> = {};
   let lineRoutes: readonly RouteData[] | undefined;
   let tubeRoutes: readonly RouteData[] | undefined;
   let lineGuides: readonly Guide[] = [];
@@ -361,6 +386,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     host.inspectTool(panel);
   }
   /** The model last used of each tool, or its first. */
+  const modelOf = (family: RouteFamily) => FAMILY_PRESETS[family].find(item => item.id === familyModels[family]) ?? FAMILY_PRESETS[family][0]!;
   const draw = (chosen: RouteAsset, presetId = presets[chosen] ?? ROUTE_PRESETS[chosen][0]!.id) => {
     if (host.draw) host.draw(chosen, presetId);
     else api.start(chosen, presetId);
@@ -561,9 +587,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     doorsOpen = false;
     roomsOpen = false;
     trapsOpen = false;
-    const chosen = button.dataset.routeTool as RouteAsset;
-    if (!active) return draw(chosen);
-    switchTo(profileOf(chosen));
+    const chosen = button.dataset.routeTool as RouteFamily;
+    if (!active) return draw(assetOfFamily(chosen), modelOf(chosen).id);
+    // Railings and low walls share their settings: each tool comes back with a model of its own.
+    switchTo(profileOf(assetOfFamily(chosen)), familyModels[chosen] || assetOfFamily(chosen) === 'barrier' ? modelOf(chosen) : undefined);
   };
   // « Tracé libre » and « Relier » (lot TR-11): the tool shown, with its last settings, in that method.
   for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.onclick = () => {
@@ -641,6 +668,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
 
   function usePreset(chosen: RoutePreset) {
     presets[chosen.asset] = chosen.id;
+    const family = presetFamily(chosen);
+    if (assetOfFamily(family) === chosen.asset) familyModels[family] = chosen.id;
     message = undefined;
     if (chosen.asset === 'marking') lines.usePreset((chosen as MarkingPreset).settings);
     else tubes.usePreset(chosen.asset, chosen.settings);
@@ -661,13 +690,12 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     render();
   }
 
-  function switchTo(next: RouteProfile) {
+  function switchTo(next: RouteProfile, model?: RoutePreset) {
     lines.select(undefined);
     tubes.select(undefined);
     setProfile(next);
-    // The asset's preset last picked, if any, is what the next route looks like.
-    const last = presets[assetOf(next)];
-    if (last) usePreset(presetOf(assetOf(next), last));
+    // The tool's model last picked, if any, is what the next route looks like.
+    if (model) usePreset(model);
   }
   function setMethod(next: Method) {
     method = next;
@@ -713,7 +741,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return {
         items: [
           first ? `Départ : « ${first.label} ».` : 'Cliquez le premier objet (ou un mur).',
-          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : asset() === 'barrier' ? 'bordure' : 'balisage'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
+          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : asset() === 'barrier' ? presetFamily(chosenPreset) === 'low-wall' ? 'muret' : 'bordure' : 'balisage'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
           'Ajustez-le s’il le faut : glissez ses croix, ou changez ses réglages.',
         ],
         now: first ? 1 : 0,
@@ -737,9 +765,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   function renderSide() {
     const room = host.room();
     const chosenId = lines.selected ?? tubes.selected;
-    // A painted band (lot TR-7b) belongs to « Marquage », though the barriers' tool draws it.
-    const paint = profile === 'barrier' && (tubes.settings as { kind?: string }).kind === 'paint';
-    const shownAsset = paint ? 'marking' : asset();
+    // A painted band belongs to « Marquage », a low wall to « Murets », though the barriers' tool draws them.
+    const shownAsset = familyOf(asset(), profile === 'barrier' ? (tubes.settings as { kind?: string }).kind : undefined);
     // The route tool turned on (key T, a model) shows the routes again.
     if (active) {
       equipment = undefined;
@@ -801,7 +828,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const settingsOf = (item: RoutePreset) => (item.asset === 'marking' ? (profile === 'floor-line' ? lines.settings : {}) : profile === 'floor-line' ? {} : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => {
       const shownSettings = settingsOf(item);
-      return Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
+      return Object.entries(item.settings).every(([key, value]) => key === 'avoid' || key === 'finish' || shownSettings[key] === value)
+      && (item.asset !== 'barrier' || JSON.stringify(shownSettings.finish) === JSON.stringify(item.settings.finish))
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid))
       && (item.asset !== 'barrier' || shownSettings.style === (item.settings as { style?: string }).style);
     };
@@ -810,9 +838,9 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     modelsTitle.textContent = 'Modèles';
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-free]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeFree === method));
     // Barriers and glows as pictures of their style (lot TR-8); the others as a colour swatch.
-    const pictured = shownAsset === 'barrier' || shownAsset === 'glow';
+    const pictured = shownAsset === 'barrier' || shownAsset === 'low-wall' || shownAsset === 'glow';
     presetBox.classList.toggle('route-presets-pictures', pictured);
-    const shownPresets: readonly RoutePreset[] = shownAsset === 'marking' ? [...ROUTE_PRESETS.marking, ...WEAR_PRESETS, ...PAINT_PRESETS] : ROUTE_PRESETS[shownAsset];
+    const shownPresets = FAMILY_PRESETS[shownAsset];
     // Marking in two groups (lot TR-11): on the floor, then on the walls and ceiling.
     const groupOf = (item: RoutePreset, index: number) => shownAsset !== 'marking' ? '' : index === 0 ? '<h5 class="route-group">Au sol</h5>' : item === WEAR_PRESETS[0] ? '<h5 class="route-group">Usure au sol</h5>' : item.asset === 'barrier' && shownPresets[index - 1]!.asset !== 'barrier' ? '<h5 class="route-group">Murs et plafond</h5>' : '';
     presetBox.innerHTML = shownPresets.map((item, index) => `${groupOf(item, index)}<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
@@ -829,13 +857,13 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     listTitle.textContent = `Tracés du niveau (${routes.length})`;
     // Those of the family shown first (lot TR-11, greg: the open tool shows the examples already
     // in the room), then the others; a painted band is with « Marquage ».
-    const familyOf = (route: typeof routes[number]) => (route.profile === 'barrier' && (route as { kind?: string }).kind === 'paint' ? 'marking' : assetOf(route.profile));
-    const same = routes.filter(route => familyOf(route) === shownAsset);
-    const others = routes.filter(route => familyOf(route) !== shownAsset);
+    const routeFamily = (route: typeof routes[number]) => familyOf(assetOf(route.profile), (route as { kind?: string }).kind);
+    const same = routes.filter(route => routeFamily(route) === shownAsset);
+    const others = routes.filter(route => routeFamily(route) !== shownAsset);
     // Folded until asked, unless the one chosen is among them.
     const othersShown = othersOpen || others.some(route => route.id === chosenId);
     const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
-      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"${wearMark(route)}></span><span class="route-item-name">${routeName(route)}</span></button>
+      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[routeFamily(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"${wearMark(route)}></span><span class="route-item-name">${routeName(route)}</span></button>
       <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${routeName(route)}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
     list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
       : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`

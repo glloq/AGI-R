@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BARRIER_KIND_STYLES, barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
-import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
+import { BARRIER_PRESETS, GLOW_PRESETS, LOW_WALL_PRESETS } from '../src/content/route-presets';
 import { BARRIER, GLOW, glowDots, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
 import { moveRoom, rebuiltByPlan } from '../src/content/floor-plan';
 import { n1Room } from '../src/content/maps/une-piece';
@@ -107,7 +107,8 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
   });
 
   it('les modèles du catalogue sont valides, et tous solides (choix du 2026-12-09)', () => {
-    for (const preset of BARRIER_PRESETS) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+    for (const preset of [...BARRIER_PRESETS, ...LOW_WALL_PRESETS]) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+    expect(LOW_WALL_PRESETS.every(preset => preset.settings.kind === 'low-wall' && preset.settings.solid === true)).toBe(true);
     expect(BARRIER_PRESETS.every(preset => preset.settings.solid === true)).toBe(true);
   });
 });

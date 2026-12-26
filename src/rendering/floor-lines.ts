@@ -9,6 +9,7 @@ import { glowDots, glowMesh, tubesMesh } from './tube-mesh';
 import { DOT_TRIANGLES, glowDotsMaterial, glowDotsMesh } from './glow-dots';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
+import { finishedWalls, isFinishedWall } from './low-wall-mesh';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
@@ -120,7 +121,7 @@ function wearObject(mesh: WearMesh, name: string, material: T.Material) {
  * checked here against their schema (`route-schema.ts`, kept out of the game's first download):
  * one that fails it is not drawn, and the console says so.
  */
-export function buildFloorLines(routes: readonly RouteData[], entities: readonly Entity[], rules: GroundRules, parent?: T.Object3D, canvas?: HTMLElement, supportOf: (id: string) => Support | undefined = () => undefined): FloorLines | undefined {
+export function buildFloorLines(routes: readonly RouteData[], entities: readonly Entity[], rules: GroundRules, parent?: T.Object3D, canvas?: HTMLElement, supportOf: (id: string) => Support | undefined = () => undefined, surface?: (key: string) => T.Material): FloorLines | undefined {
   const valid = routesOf(routes);
   if (valid.length < routes.length) console.warn(`Tracés ignorés : ${routes.length - valid.length} ne respectent pas leur schéma (docs/55).`);
   const built = floorLinesMesh(valid.filter(isFloorLine), entities, rules);
@@ -129,7 +130,9 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
   // Low walls (lot MURET-1): one mesh for them all, that casts its shadow; made only where there are some.
   const isLowWall = (tube: (typeof allTubes)[number]) => tube.profile === 'barrier' && tube.kind === 'low-wall';
-  const lowWallTubes = allTubes.filter(isLowWall);
+  // Those with a wall's material (lot MURET-2): one mesh per material, that of the room's walls (`surface`).
+  const finished = surface ? finishedWalls(allTubes.filter(isFinishedWall)) : [];
+  const lowWallTubes = allTubes.filter(tube => isLowWall(tube) && !(surface && isFinishedWall(tube)));
   const lowWalls = lowWallTubes.length ? tubesMesh(lowWallTubes) : undefined;
   const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube) && !isLowWall(tube)));
   const signalMeshes = signalTubes.map(tube => ({ tube, mesh: tubesMesh([tube]) }));
@@ -144,7 +147,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signalDots = signalGlows.map(tube => ({ tube, dots: glowDots([tube]) })).filter(item => item.dots.length);
   const dotCount = plainDots.length + signalDots.reduce((sum, item) => sum + item.dots.length, 0);
   const glowTriangles = (glows?.triangles ?? 0) + glowSignalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0) + dotCount * DOT_TRIANGLES;
-  const tubeTriangles = tubes.triangles + (lowWalls?.triangles ?? 0) + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
+  const tubeTriangles = tubes.triangles + (lowWalls?.triangles ?? 0) + finished.reduce((sum, item) => sum + item.triangles, 0) + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const wearTriangles = built.wear.triangles + built.wearMovers.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const triangles = lineTriangles + tubeTriangles + glowTriangles + wearTriangles;
@@ -197,6 +200,15 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
     lowWallMesh.castShadow = true;
     lowWallMesh.updateMatrix();
   }
+  const finishedMeshes = finished.map(({ key, geometry }) => {
+    const shared = surface!(key);
+    borrowed.add(shared);
+    const object = new T.Mesh(geometry, shared);
+    object.name = `low-walls:${key}`;
+    object.castShadow = object.receiveShadow = true;
+    object.matrixAutoUpdate = false;
+    return object;
+  });
   // Unlit: their colour is what they show, in the dark as in full light; no light of the engine.
   const glowMaterial = glows?.triangles ? new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: 'glow' }) : undefined;
   const glowObject = glows && glowMaterial ? meshOf(glows, 'glow', glowMaterial) : undefined;
@@ -259,7 +271,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...(wearLevel ? [wearLevel] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(lowWallMesh ? [lowWallMesh] : []), ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
+    meshes: [...(level ? [level] : []), ...(wearLevel ? [wearLevel] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(lowWallMesh ? [lowWallMesh] : []), ...finishedMeshes, ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
     movers,
     signals,
     light(glow) {
@@ -334,6 +346,9 @@ export interface FloorLines {
   light(glow: (id: string) => number): boolean;
 }
 
+/** Materials of the room's walls, lent by the view to the low walls: never freed here. */
+const borrowed = new WeakSet<T.Material>();
+
 /** Frees the meshes made by `buildFloorLines`. */
 export function disposeFloorLines(lines: FloorLines) {
   const { meshes } = lines;
@@ -343,6 +358,6 @@ export function disposeFloorLines(lines: FloorLines) {
   }
   // The lines' material (shared by the pieces on moving supports) and the tubes'; the wear's is shared.
   for (const material of new Set(meshes.map(mesh => mesh.material as T.Material))) {
-    if (!releaseWear(material)) material.dispose();
+    if (!borrowed.has(material) && !releaseWear(material)) material.dispose();
   }
 }

@@ -6,6 +6,7 @@ import { at, direct, settle } from './complexe-kit';
 test('Complexe MURET-1 : deux murets à l’étage de ZIA, R-01 bute contre le droit et contre celui en biais', () => {
   const room = direct();
   expect(room.routes!.filter(route => route.kind === 'low-wall').map(route => route.id)).toEqual(['muret-angle', 'muret-biais']);
+  expect(room.routes!.filter(route => route.kind === 'low-wall').map(route => (route as { finish?: { material: string } }).finish?.material)).toEqual(['brick', 'wood']);
   const push = (x: number, z: number, dx: number, dz: number) => {
     const world = new World(room);
     at(world, x, z);

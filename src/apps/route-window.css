@@ -305,3 +305,8 @@
 .way-bar { position: absolute; z-index: 6; left: 50%; top: 52px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 32px); padding: 6px 10px; border: 1px solid #3d7fb5; border-radius: 8px; background: rgba(16, 28, 37, 0.94); color: #e6eef2; font-size: 12px; }
 .way-bar[hidden] { display: none; }
 .way-bar button { flex: none; min-height: 26px; margin: 0; padding: 2px 8px; font-size: 12px; }
+/* Lot MURET-2: a low wall's material, in place of its colours. */
+.line-colors[hidden], .low-wall-finish[hidden] { display: none; }
+.low-wall-finish { display: grid; gap: 4px; flex-basis: 100%; min-width: 0; }
+.low-wall-finish .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+.low-wall-finish > button[aria-pressed='true'] { border-color: #f2c68f; }

@@ -937,7 +937,8 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({
+/** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
+export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
    * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the

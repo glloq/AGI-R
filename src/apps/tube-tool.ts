@@ -15,6 +15,7 @@ import { branchesOf, REACH, withSprinklers } from '../content/sprinklers';
 import { PROTECTOR, TRAY, TUBE_HEX } from '../rendering/tube-mesh';
 import { barrierPicture } from './barrier-pictures';
 import { icon } from './icons';
+import { surfacePresetPicker } from './surface-preset-picker';
 
 type Vec3 = readonly [number, number, number];
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
@@ -22,7 +23,7 @@ export type TubeProfile = Tube['profile'];
 type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 type Look = Cable['look'];
 type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
-type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] | undefined };
+type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] | undefined; finish?: Barrier['finish'] | undefined };
 type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
 type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color' | 'kind'> & Omit<GlowSettings, 'color' | 'kind'>> & { color?: string; signal?: string; kind?: string };
 /** Kinds of glowing lines (lot TR-3) and the spacings offered for night lights. */
@@ -41,7 +42,7 @@ const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
 const PAINT_RADII = [0.025, 0.04, 0.05] as const;
 /** Thicknesses of a low wall (half, m): 5 to 20 cm. */
 const LOW_WALL_RADII = [0.025, 0.05, 0.075, 0.1] as const;
-const BARRIER_HELP = 'Muret : petit mur plein · Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
+const BARRIER_HELP = 'Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
 export interface TubeHost extends Pick<ArrowHost, 'gizmo'> {
@@ -126,7 +127,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   bar.innerHTML = `
     <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
     <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
-    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' || kind === 'paint' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
+    <div class="low-wall-finish" data-tube-finish hidden></div>
+    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' || kind === 'paint' || kind === 'low-wall' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
     <span class="tube-styles" role="group" aria-label="Style de la bordure" data-tube-styles></span>
     <select data-tube-glow aria-label="Sorte de balisage" title="${GLOW_HELP}">${GLOW_KINDS.map(kind => `<option value="${kind}">${GLOW_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-height aria-label="Hauteur de la bordure" title="Hauteur de la bordure"></select>
@@ -151,6 +153,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const radiusSelect = q<HTMLSelectElement>('[data-tube-radius]');
   const lookSelect = q<HTMLSelectElement>('[data-tube-look]');
   const kindSelect = q<HTMLSelectElement>('[data-tube-kind]');
+  const finishBox = q<HTMLElement>('[data-tube-finish]');
   const styleBox = q<HTMLElement>('[data-tube-styles]');
   const heightSelect = q<HTMLSelectElement>('[data-tube-height]');
   const glowSelect = q<HTMLSelectElement>('[data-tube-glow]');
@@ -363,6 +366,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     kindSelect.hidden = heightSelect.hidden = styleBox.hidden = kind !== 'barrier';
     // A painted band (lot TR-7b) is chosen in « Marquage »: neither a kind nor a height of its own.
     if (paint) kindSelect.hidden = heightSelect.hidden = true;
+    // A low wall has its own tool, beside the rooms (lot MURET-2): its material in place of a kind.
+    if (lowWall) kindSelect.hidden = true;
+    const finish = lowWall ? (settings as BarrierSettings).finish : undefined;
+    colors.hidden = finish !== undefined;
+    showFinish(lowWall, finish);
     if (settings.profile === 'barrier') {
       // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
       kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
@@ -434,6 +442,28 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const from = tube?.profile === 'pipe' ? tube.from : undefined;
     hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis le ${numberedName('tuyau', from)} : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
     showPoints(tube && !draft ? tube : undefined);
+  }
+
+  let finishKey = '';
+  /** « Uni » (a plain colour) or a material of the walls, with the same cards and « Régler… » as a room's. */
+  function showFinish(shownNow: boolean, finish: Barrier['finish']) {
+    finishBox.hidden = !shownNow;
+    const key = shownNow ? JSON.stringify([selected, finish]) : '';
+    if (key === finishKey) return;
+    finishKey = key;
+    finishBox.replaceChildren();
+    if (!shownNow) return;
+    const plain = document.createElement('button');
+    plain.type = 'button';
+    plain.textContent = 'Couleur unie';
+    plain.title = 'Sans matière : une couleur à choisir';
+    plain.dataset.tubePlain = '';
+    plain.setAttribute('aria-pressed', String(!finish));
+    plain.onclick = () => apply({ finish: undefined } as AnySettings);
+    const picker = surfacePresetPicker('walls', finish ?? { material: 'none' }, next => apply({ finish: next } as AnySettings), { room: () => host.room(), hint: 'Tout le muret prend ce revêtement : les deux côtés, le dessus et les bouts.' });
+    // Nothing to set on a plain colour.
+    if (!finish) picker.querySelector('.surface-preset-row')?.remove();
+    finishBox.append(plain, picker);
   }
 
   /** The chosen tube's points (lot C4): coordinates to type, a point added after or removed. */
@@ -544,13 +574,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         if (next.signal === undefined) delete next.signal;
         if (!next.solid) delete next.solid;
         if ((next as { style?: string }).style === undefined) delete (next as { style?: string }).style;
+        if ((next as { finish?: unknown }).finish === undefined) delete (next as { finish?: unknown }).finish;
         return next;
       });
       // The signal belongs to that cable: the next one starts without.
       delete (change as { signal?: string }).signal;
       if (tube.profile === 'cable') cable = defined({ color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change }) as CableSettings;
       else if (tube.profile === 'pipe') pipe = defined({ color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change }) as PipeSettings;
-      else if (tube.profile === 'barrier') barrier = defined({ kind: tube.kind, style: tube.style, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
+      else if (tube.profile === 'barrier') barrier = defined({ kind: tube.kind, style: tube.style, finish: tube.finish, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
       else glow = defined({ kind: tube.kind, color: tube.color, radius: tube.radius, spacing: tube.spacing, ...change }) as GlowSettings;
     } else if (profile === 'cable') cable = defined({ ...cable, ...change }) as CableSettings;
     else if (profile === 'pipe') pipe = defined({ ...pipe, ...change }) as PipeSettings;
@@ -587,11 +618,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   kindSelect.onchange = () => {
     const kind = kindSelect.value as Barrier['kind'];
     const heights = BARRIER_HEIGHTS[kind];
-    // A low wall is thicker than posts and rails: its thickness comes and goes with the kind.
-    const from = shown();
-    const was = from.profile === 'barrier' && from.kind === 'low-wall';
-    const radius = was === (kind === 'low-wall') ? {} : { radius: was ? 0.02 : 0.05 };
-    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: true, style: undefined, ...radius } as AnySettings);
+    apply({ kind, height: heights[Math.min(1, heights.length - 1)]!, solid: true, style: undefined } as AnySettings);
   };
   heightSelect.onchange = () => apply({ height: Number(heightSelect.value) });
   glowSelect.onchange = () => apply({ kind: glowSelect.value });
@@ -770,8 +797,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         draft = undefined;
       }
       // A pipe preset says whether it is solid (absent: not); a cable has no such setting.
-      // A barrier preset says its style too (absent: the kind's own).
-      apply((next === 'cable' || next === 'glow' ? settings : { ...settings, solid: (settings as PipeSettings).solid, ...(next === 'barrier' ? { style: (settings as BarrierSettings).style } : {}) }) as AnySettings);
+      // A barrier preset says its style and its material too (absent: the kind's own, a plain colour).
+      apply((next === 'cable' || next === 'glow' ? settings : { ...settings, solid: (settings as PipeSettings).solid, ...(next === 'barrier' ? { style: (settings as BarrierSettings).style, finish: (settings as BarrierSettings).finish } : {}) }) as AnySettings);
     },
     /** A tube computed elsewhere (« Relier deux objets »): recorded like a drawn one. */
     place(points: readonly TubePoint[]): string | undefined {

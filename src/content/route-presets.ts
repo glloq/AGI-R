@@ -24,7 +24,7 @@ export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } 
 export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows' | 'strength' | 'tint' | 'bend'> & { avoid: boolean };
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 export type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
-export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] };
+export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style']; finish?: Barrier['finish'] };
 export type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
 
 interface PresetBase<A extends RouteAsset, S> {
@@ -86,7 +86,6 @@ export const PIPE_PRESETS: readonly PipePreset[] = [
  */
 export const BARRIER_PRESETS: readonly BarrierPreset[] = [
   { id: 'rambarde', asset: 'barrier', label: 'Rambarde', help: 'Poteaux et lisses à 1 m, solide : le robot bute mais voit à travers', settings: { kind: 'railing', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
-  { id: 'muret', asset: 'barrier', label: 'Muret', help: 'Petit mur plein à 1 m (de 30 cm à 1,5 m), droit ou en biais, solide : il cache, arrête R-01 et suit sa pièce', settings: { kind: 'low-wall', color: 'white', radius: 0.05, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-barreaux', asset: 'barrier', label: 'À barreaux', help: 'Barreaux serrés entre deux lisses, à 1 m', settings: { kind: 'railing', style: 'bars', color: 'black', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-tole', asset: 'barrier', label: 'Tôle perforée', help: 'Panneau de tôle percée entre les poteaux, à 1 m', settings: { kind: 'railing', style: 'panel', color: 'grey', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-cables', asset: 'barrier', label: 'Câbles tendus', help: 'Trois câbles tendus sous la lisse, à 1 m', settings: { kind: 'railing', style: 'cables', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
@@ -127,12 +126,27 @@ export const PAINT_PRESETS: readonly BarrierPreset[] = [
   { id: 'bande-plafond', asset: 'barrier', label: 'Bande au plafond', help: 'Tirets blancs de 8 cm peints au plafond : une allée vue d’en haut', settings: { kind: 'paint', style: 'dashes', color: 'white', radius: 0.04, height: 0.03, solid: false }, rule: { kind: 'ceiling' } },
 ];
 
+const lowWall = (id: string, label: string, help: string, settings: Partial<BarrierSettings> = {}): BarrierPreset =>
+  ({ id, asset: 'barrier', label, help, settings: { kind: 'low-wall', color: 'white', radius: 0.05, height: 1, solid: true, ...settings }, rule: FLOOR });
+/**
+ * Low walls (lots MURET-1 and MURET-2, greg 2026-12-26): barriers of kind `low-wall`, shown with the
+ * rooms and walls in « Architecture » for they take the walls' materials.
+ */
+export const LOW_WALL_PRESETS: readonly BarrierPreset[] = [
+  lowWall('muret', 'Uni', 'Petit mur plein à 1 m (de 30 cm à 1,5 m), droit ou en biais, solide : il cache, arrête R-01 et suit sa pièce'),
+  lowWall('muret-brique', 'Brique', 'Muret de brique de 20 cm d’épaisseur, à 1 m', { radius: 0.1, finish: { material: 'brick' } }),
+  lowWall('muret-beton', 'Béton', 'Muret de béton de 20 cm d’épaisseur, à 1 m', { radius: 0.1, finish: { material: 'concrete' } }),
+  lowWall('muret-pierre', 'Pierre', 'Muret bas en pierre, à 75 cm', { radius: 0.1, height: 0.75, finish: { material: 'stone' } }),
+  lowWall('muret-bois', 'Bois', 'Cloison basse en bois de 10 cm, à 1 m', { finish: { material: 'wood' } }),
+  lowWall('muret-carrele', 'Carrelage', 'Muret carrelé de 15 cm, à 1,25 m : vestiaire, cuisine', { radius: 0.075, height: 1.25, finish: { material: 'tiles' } }),
+];
+
 export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>> = { marking: MARKING_PRESETS, cable: CABLE_PRESETS, pipe: PIPE_PRESETS, barrier: BARRIER_PRESETS, glow: GLOW_PRESETS };
 
 /** The preset of an asset by id, or its first. */
 export function presetOf<A extends RouteAsset>(asset: A, id: string | undefined): Extract<RoutePreset, { asset: A }> {
   const list = ROUTE_PRESETS[asset] as readonly Extract<RoutePreset, { asset: A }>[];
-  // The painted bands of « Marquage » are barriers too.
-  const extra = (asset === 'barrier' ? PAINT_PRESETS : asset === 'marking' ? WEAR_PRESETS : []) as readonly Extract<RoutePreset, { asset: A }>[];
+  // The painted bands of « Marquage » and the low walls of « Murets » are barriers too.
+  const extra = (asset === 'barrier' ? [...PAINT_PRESETS, ...LOW_WALL_PRESETS] : asset === 'marking' ? WEAR_PRESETS : []) as readonly Extract<RoutePreset, { asset: A }>[];
   return list.find(preset => preset.id === id) ?? extra.find(preset => preset.id === id) ?? list[0]!;
 }
