@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
+import { levelReach } from '../src/content/level-reach';
+import { niveau1Room } from '../src/content/maps/niveau-1';
+import { n1Room } from '../src/content/maps/une-piece';
 import { publishedManifest, publishedRooms } from '../src/content/published-game';
 import { gamePackageOf } from '../src/content/game-export';
 import { GAME_PACKAGE_VERSION, readGamePackage, readPackagedLevel } from '../src/content/game-package';
@@ -12,13 +15,15 @@ import { World } from '../src/runtime/world';
 
 /**
  * Game packages written by the Studio's export and kept equal to it here (lot G3, ADR 0103): the
- * published game (`public/game/`, the level N1, played at the site's root) and the former campaign
+ * published game (`public/game/`, the level N1, played at the site's root), the same one for the tests (`tests/fixtures/jeu-n1/`,
+ * the empty room N1: a light game for the e2e tests that look at the player, not at a level) and the former campaign
  * « Complexe R-01 » (`tests/fixtures/campagne-r01/`, the engine's multi-room test package, served
  * in place of the published one by the e2e tests that cross rooms). After a change of a level or of
- * the export, `npm run game:package` writes both again (AGI_R_WRITE_GAME_PACKAGE=1).
+ * the export, `npm run game:package` writes them again (AGI_R_WRITE_GAME_PACKAGE=1).
  */
 const PACKAGES = [
   { name: 'jeu publié (N1)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
+  { name: 'jeu léger des essais (N1)', dir: 'tests/fixtures/jeu-n1', rooms: [n1Room()], manifest: { id: 'agi-r-n1', title: 'AGI-R', entry: 'niveau-n1', migratesFrom: [], routes: [] }, interactions: 0 },
   { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
 ];
 const DIR = 'tests/fixtures/campagne-r01';
@@ -95,6 +100,10 @@ describe('le jeu publié (greg, 2026-12-14)', () => {
     expect(room!.settings?.robotModes?.start).toBe('compact');
     expect(room!.entities.filter(entity => entity.mechanism?.type === 'capsule').map(entity => (entity.mechanism as { start?: boolean }).start)).toEqual([true]);
   });
+});
+
+it('l’export garde tout le niveau 01, blocs appelés par une réaction compris', () => {
+  expect(levelReach(niveau1Room())).toMatchObject({ rooms: [], entities: new Set(), reactions: new Set() });
 });
 
 describe('paquet de jeu : contrôles à la lecture', () => {

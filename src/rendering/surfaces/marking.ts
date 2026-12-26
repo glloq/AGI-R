@@ -166,6 +166,25 @@ function paintText(g: CanvasRenderingContext2D, text: string, style: Decal['text
   lines.forEach((line, index) => g.fillText(line, x, top + index * size * LINE_SPACING));
 }
 
+/** Height of the letters a text aims at in its picture (px): under about 15, words turn to dots. */
+const LETTER_PIXELS = 32;
+/** Beyond this many pixels a metre, a picture shows no more than the player can see. */
+const TEXT_DENSITY = 600;
+
+/**
+ * Pixels along the long side of a text's picture for its letters to be read, between `least` and
+ * `most`. A long, low sign shown at a fixed width would leave its lines a few pixels high.
+ */
+export function textResolution(marking: Decal, extent: readonly [number, number], least: number, most: number) {
+  if (marking.content !== 'text' || !marking.text) return least;
+  const [width, height] = extent;
+  const lines = marking.text.split('\n');
+  // The two limits of `paintText`: the lines' height, and the widest line (a letter is about half as wide as high).
+  const byHeight = LETTER_PIXELS * (lines.length * LINE_SPACING - (LINE_SPACING - 1)) / 0.8 * Math.max(1, width / height);
+  const byWidth = LETTER_PIXELS * 0.5 * Math.max(...lines.map(line => line.length)) / 0.92 * Math.max(1, height / width);
+  return Math.round(Math.max(least, Math.min(most, Math.max(width, height) * TEXT_DENSITY, Math.max(byHeight, byWidth))));
+}
+
 export function paintMarking(marking: Decal, color: string, extent: [number, number], resolution = 256) {
   const aspect = extent[0] / extent[1];
   const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
