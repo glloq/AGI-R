@@ -60,6 +60,8 @@ Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de condu
 
 - La disquette de saut est un objet, sur un carré jaune juste derrière la porte du test 2 ; E l'installe. ZIA la rappelle après 25 s (26 décembre 2026). L'étape « Test 2 » est validée en sortant par la porte battante, disquette prise ou non.
 
+- Arrêt d'urgence du test 1 (greg, 26 décembre 2026) : trop haut depuis le sol, il s'atteint en revenant avec le saut du test 2 (E en plein saut). Il n'arrête rien : l'avertisseur clignote et ZIA le commente, trois répliques puis plus rien. Ni le tri, ni les portes, ni les objectifs ne changent. Réaction `arret-urgence` de `02-formes.ts`.
+
 ## Valeurs choisies, à ajuster après essai
 
 | Réglage | Valeur | Où |

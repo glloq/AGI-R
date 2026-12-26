@@ -21,7 +21,7 @@ type Patch = Partial<Omit<Entity, 'mechanism'>> & { mechanism?: unknown };
 export function piece(room: Pick<Room, 'entities'>, choice: string, id: string, label: string, [x, z]: [number, number], patch: Patch = {}, turns = 0): Entity {
   const made = rotateEntity(createPiece(room, choice, x, z), turns);
   const mechanism = patch.mechanism === undefined ? made.mechanism
-    : made.mechanism ? { ...made.mechanism, ...(patch.mechanism as object) } : patch.mechanism;
+    : made.mechanism && ((patch.mechanism as { type?: string }).type ?? made.mechanism.type) === made.mechanism.type ? { ...made.mechanism, ...(patch.mechanism as object) } : patch.mechanism;
   return { ...made, ...patch, id, label, ...(mechanism ? { mechanism } : {}) } as Entity;
 }
 
