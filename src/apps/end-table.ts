@@ -9,6 +9,8 @@ import './end-table.css';
  */
 export interface EndTableInput {
   readonly title: string;
+  /** What the exit leaves to the player (SORTIE-1): a line, then a word in large. */
+  readonly words?: { readonly note?: string | undefined; readonly answer?: string | undefined } | undefined;
   readonly shown: readonly StatId[];
   readonly values: Partial<Record<StatId, number>>;
   /** The history after this play (totals, records), and the records before it. */
@@ -37,6 +39,13 @@ export function showEndTable(host: HTMLElement, input: EndTableInput, done: () =
   panel.append(el('p', 'end-table-kicker', 'NIVEAU TERMINÉ'), el('h2', 'end-table-title', input.title));
   const plays = input.history?.plays;
   if (plays && plays > 1) panel.append(el('p', 'end-table-note', `Partie n° ${plays} de ce niveau sur cette machine.`));
+  if (input.words) {
+    const words = el('div', 'end-table-words');
+    words.dataset.endWords = '';
+    if (input.words.note) words.append(el('p', '', input.words.note));
+    if (input.words.answer) words.append(el('strong', '', input.words.answer));
+    panel.append(words);
+  }
   const table = el('table', 'end-table-grid');
   const head = el('tr', '');
   for (const text of ['', 'Cette partie', 'Record', 'Toutes parties']) head.append(el('th', '', text));
@@ -79,7 +88,7 @@ export function showEndTable(host: HTMLElement, input: EndTableInput, done: () =
     }
   }
   table.append(body);
-  panel.append(table);
+  if (input.shown.length) panel.append(table);
   const go = el('button', 'end-table-go', 'Continuer');
   go.type = 'button';
   go.dataset.endTableContinue = '';

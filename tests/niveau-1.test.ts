@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
-import { niveau1Plan } from '../src/content/maps/niveau-1/commun';
+import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
 import { COURSE, LANDING } from '../src/content/maps/niveau-1/03-mobilite';
 import { SHUT } from '../src/content/maps/niveau-1/04-observation';
+import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -17,7 +18,9 @@ import type { WorldAction } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
 
-/** Level 1 (docs/183): its document, then the level played from the store to the hatch of level 02. */
+/** The hatch CLERK opens in the cupboard. */
+const HATCH = `plan-duct-${WAY_OUT_DUCT}-hatch-1`;
+/** Level 1 (docs/183): its document, then the level played from the store to the duct of level 02. */
 const room = niveau1Room();
 const direct = roomSchema.parse(withRobotStart(room, 'direct'));
 /** Played from the lane of the store; `plays`: this one included; the battery as the capsule leaves it. */
@@ -141,10 +144,42 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     talk(world, 1);
     expect(world.scoreBoardRows(world.room.entities.find(entity => entity.id === 'videoprojecteur')!)?.length).toBeGreaterThan(5);
     talk(world, 40);
-    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
-    talk(world, 3);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21])).toBe(true);
+    talk(world, 2);
     expect(said(world)).toContain('contrat le plus long');
+    // CLERK does not look up at once: a few seconds, its display still says it is busy, the hatch stays shut.
+    expect(world.clerk('clerk-depart')!.phase).toBe('work');
+    expect(goes(world, [4.2, 21.5])).toBe(true);
+    talk(world, 1);
+    expect(world.clerk('clerk-depart')!.text).toBe('OCCUPE');
+    expect(world.active(HATCH)).toBe(false);
+    talk(world, 7);
+    expect(world.active(HATCH)).toBe(true);
     expect(world.stats.state.values.objectives).toBe(6);
+    talk(world, 3);
+    expect(said(world)).toContain('repliez-vous');
+    expect(world.takeWalkedExit()).toBeUndefined();
+    expect(goes(world, [1.5, 21.5], [1.5, 23.6])).toBe(true);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    talk(world, 1);
+    let taken: string | undefined;
+    for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
+    expect(taken).toBe('clerk-depart-sortie');
+    // Once: staying on it does not end the level again.
+    world.step(0, 0, 1 / 30);
+    expect(world.takeWalkedExit()).toBeUndefined();
+    // Only the end table gives the answer: nothing on the walls does any more.
+    expect(exitWords(room.entities.find(entity => entity.id === taken))?.answer).toBe('NIVEAU SUIVANT');
+    expect(JSON.stringify([room.reactions, room.entities.filter(entity => entity.id !== taken)]).toLowerCase()).not.toContain('niveau suivant');
+  });
+
+  it('la trappe du conduit reste fermée tant que CLERK n’a pas tamponné', () => {
+    const world = start();
+    world.player[0] = 1.5; world.player[2] = 23.6;
+    world.apply({ type: 'mode', mode: 'compact' });
+    talk(world, 2);
+    expect(goes(world, [1.5, 25.5])).toBe(false);
+    expect(world.active(HATCH)).toBe(false);
   });
 
   it('Rouge critique chaque mauvaise réponse, puis ZIA rend la salle des sauts, pas l’accueil', () => {
@@ -178,7 +213,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(said(world)).toContain('Vous. Encore.');
     say(world, 'plante');
     expect(party(world)).toBe(true);
-    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21])).toBe(true);
     expect(world.stats.state.values.time).toBeLessThan(200);
     expect(said(world)).toContain('Félicitations');
   });

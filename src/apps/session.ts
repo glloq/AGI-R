@@ -25,6 +25,7 @@ import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
+import { exitWords } from '../content/exit-words';
 import { shownStats } from '../content/play-stats';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -691,13 +692,14 @@ export function startSession(
     world.won = true;
     playerHistory?.end('won');
     const shown = shownStats(world.room.stats);
-    if (options.editable || options.autopilot || !shown.length) { onExit?.(exit); return; }
+    const words = exitWords(entityById.get(exit));
+    if (options.editable || options.autopilot || (!shown.length && !words)) { onExit?.(exit); return; }
     ending = true;
     paused = true;
     void import('./end-table').then(({ showEndTable }) => {
       if (signal.aborted) return;
       showEndTable(host, {
-        title: world.room.title, shown, values: world.stats.state.values,
+        title: world.room.title, words, shown, values: world.stats.state.values,
         history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
         roomTimes: Object.entries(world.stats.state.roomTimes ?? {}).filter(([, seconds]) => seconds >= 0.5).sort((a, b) => b[1] - a[1])
           .map(([id, seconds]) => [world.room.floorPlan?.rooms.find(room => room.id === id)?.label ?? id, seconds] as const),
@@ -1751,6 +1753,8 @@ export function startSession(
       if (log.length < LOG_LIMIT) log.push({ tick: tickIndex, ...(drive[0] || drive[1] ? { drive } : {}), ...(logged.length ? { actions: logged } : {}) });
       else logTruncated = true;
     }
+    const walked = world.takeWalkedExit();
+    if (walked) leave(walked.id);
     presentLift();
     // A reaction may unlock or lock a mode while R-01 keeps its own (ADR 0255).
     presentMode();

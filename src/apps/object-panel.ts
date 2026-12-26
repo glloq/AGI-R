@@ -31,6 +31,7 @@ import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
 import { comparisonText, type Comparison } from '../content/signal-compare';
 import { lineOfPiece } from '../content/conveyor-line';
+import { EXIT_ANSWER, EXIT_NOTE } from '../content/exit-words';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
@@ -1493,10 +1494,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
+    const words = (key: 'note' | 'answer', label: string, maxLength: number) => {
+      const input = el('input', { type: 'text', value: mechanism[key] ?? '', maxLength, placeholder: 'Rien' });
+      input.dataset.field = `exit-${key}`;
+      input.onchange = () => withMechanism<typeof mechanism>(entity, { [key]: input.value.trim() || undefined });
+      return field(label, input);
+    };
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
-      el('p', { className: 'hint' }, 'À côté d’elle, E (« Sortir ») termine le niveau ; dans une campagne, elle mène au niveau suivant.'));
+      checkbox('Se prend en roulant dessus (sans E)', mechanism.walk === true, walk => withMechanism<typeof mechanism>(entity, { walk: walk || undefined })),
+      words('note', 'Phrase à la fin du niveau', EXIT_NOTE), words('answer', 'Mot en grand (la solution pour la suite)', EXIT_ANSWER),
+      el('p', { className: 'hint' }, `${mechanism.walk ? 'R-01 qui roule dessus' : 'À côté d’elle, E (« Sortir »)'} termine le niveau ; dans une campagne, elle mène au niveau suivant.`));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
   function ambienceSection(entity: Entity) {

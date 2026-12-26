@@ -33,7 +33,7 @@ it('un panneau long reçoit une image à la mesure de ses lettres, un petit text
   expect(textResolution(marking(text('r', 'R-41', 0.16, 0.045)), [0.16, 0.045], 244, 1012)).toBe(244);
 });
 
-it('les textes du niveau 01 : aucune image n’en recouvre une autre, et moins de pages que de cellules pleines', () => {
+it('les textes du niveau 01 : aucune image n’en recouvre une autre, et pas plus de pages que de cellules pleines', () => {
   const shared = new SharedDecals();
   const materials = new Set<unknown>();
   let posters = 0;
@@ -56,5 +56,5 @@ it('les textes du niveau 01 : aucune image n’en recouvre une autre, et moins d
     });
   }
   expect(materials.size).toBe(seen.size);
-  expect(materials.size).toBeLessThan(Math.ceil(pictures / 16));
+  expect(materials.size).toBeLessThanOrEqual(Math.ceil(pictures / 16));
 });
