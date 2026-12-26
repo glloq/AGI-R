@@ -137,7 +137,7 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
     if (mechanism?.type === 'exit' && (mechanism.walk || mechanism.note || mechanism.answer)) {
-      kind ||= 'Sortie';
+      kind ||= 'Fin du niveau';
       if (mechanism.walk) sentences.push(`Quand R-01 roule dessus${mechanism.locked ? ', une fois déverrouillée' : ''} : termine le niveau, sans E`);
       if (mechanism.note || mechanism.answer) sentences.push(`À la fin du niveau : affiche ${[mechanism.note, mechanism.answer].filter(Boolean).map(words => `« ${words} »`).join(' puis ')}`);
     }

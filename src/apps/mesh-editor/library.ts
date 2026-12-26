@@ -1,5 +1,5 @@
-import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
-import { kitAssets } from '../../content/kit-catalog';
+import type { KitAssetId } from '../../content/asset-kit';
+import { kitAssets, offeredKitIds } from '../../content/kit-catalog';
 import type { AssetNode } from '../../content/mesh-asset';
 import { primitives, type PrimitiveId } from '../../geometry/primitives';
 import { catalogImage } from '../plan/kit-pictures';
@@ -256,7 +256,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return [
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, kind: 'object' as const, make: () => primitiveItem(id) })),
       ...(['text', 'image'] as const).map(panel => ({ key: `panel:${panel}`, label: panel === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, kind: 'object' as const, make: () => panelItem(panel) })),
-      ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
+      ...offeredKitIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
       ...Object.keys(dressings).filter(key => !dressings[key]!.base.startsWith('form:')).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
       ...animatedAssemblies().filter(key => key !== 'robot-arm').map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
       ...MOVING_MACHINES.map(id => ({ key: `machine:${id}`, label: kitAssets[id].label, where: 'Machines et robots qui bougent mécanisme ligne de production usine kit', source: 'kit' as const, kind: 'animated' as const, make: () => machineItem(id) })),
@@ -359,7 +359,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
         return box;
       });
       if (filter === 'kit') open.add('kit');
-      const kit = section('kit', 'Kit AGI-R', [], kitAssetIds.length);
+      const kit = section('kit', 'Kit AGI-R', [], offeredKitIds.length);
       kit.querySelector('.mesh-items')!.replaceWith(h('div', { className: 'mesh-subsections' }, familyChips, ...groups));
       parts.push(kit);
     }

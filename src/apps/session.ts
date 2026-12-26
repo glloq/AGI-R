@@ -693,7 +693,10 @@ export function startSession(
     playerHistory?.end('won');
     const shown = shownStats(world.room.stats);
     const words = exitWords(entityById.get(exit));
-    if (options.editable || options.autopilot || (!shown.length && !words)) { onExit?.(exit); return; }
+    // Nothing else tells that R-01 went over an invisible point (FIN-1): its table always comes.
+    const taken = entityById.get(exit)?.mechanism;
+    const told = shown.length > 0 || words !== undefined || (taken?.type === 'exit' && taken.walk === true);
+    if (options.editable || options.autopilot || !told) { onExit?.(exit); return; }
     ending = true;
     paused = true;
     void import('./end-table').then(({ showEndTable }) => {

@@ -2,7 +2,7 @@ import { spectrum, type Entity, type Room } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { kitAssetFits, kitAssetFor, kitAssetIds } from '../content/asset-kit';
-import { kitAssets } from '../content/kit-catalog';
+import { kitAssets, offeredKitIds } from '../content/kit-catalog';
 import { rotateEntity } from '../content/room-edit';
 import { mountEntityFields, type Choice } from './entity-fields';
 
@@ -101,7 +101,7 @@ export function mountPlan(
     kitModel.replaceChildren();
     if (entity) {
       kitModel.add(new Option(`Automatique · ${kitAssets[kitAssetFor({ ...entity, model: undefined })].label}`, ''));
-      for (const asset of kitAssetIds) {
+      for (const asset of kitAssetIds.filter(id => id === entity.model || offeredKitIds.includes(id))) {
         if (kitAssetFits(asset, entity.mechanism?.type)) kitModel.add(new Option(kitAssets[asset].label, asset));
       }
       kitModel.value = entity.model ?? '';

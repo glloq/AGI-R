@@ -56,7 +56,15 @@ Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de condu
 - Au bout du conduit (`conduit-niveau-2`), une trappe au sol finit le niveau quand R-01 roule dessus.
 - L'écran de fin donne la solution en grand : « NIVEAU SUIVANT », à écrire dans le formulaire de Big Z, qui est hors du jeu. Elle n'est plus écrite nulle part dans le décor ni dite par ZIA.
 - Le montage est partagé : `clerkWayOut` (`src/content/maps/clerk-way-out.ts`) pose CLERK, son fil, la sortie et ses deux réactions ; la carte dessine le conduit.
-- **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Sortie », écrits dans Orchestrer.
+- **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Fin du niveau », écrits dans Orchestrer.
+
+### Le point « Fin du niveau » (FIN-1)
+
+Demande de greg (26 décembre 2026) : retirer du Lab l'objet 3D de sortie, poser un point à la place ; l'écran de fin s'affiche quand R-01 passe dessus.
+
+- **Où** : Outils › Interactions › « Départ et sortie » › « Fin du niveau », ou le Catalogue. Dans le Lab, un volume vert avec un drapeau ; en jeu, rien n'est dessiné.
+- **Données** : une sortie `walk: true` sans `model` (`isLevelEnd`, `src/content/unseen-volumes.ts`). Aucun champ nouveau, aucune migration. `size` règle la zone, `locked` attend un signal, `note` et `answer` remplissent l'écran de fin, qui s'affiche même sans eux.
+- **Anciens niveaux** : une sortie avec sa trappe (`exit-hatch`) reste visible et se prend comme avant. Sa fiche offre « En faire un point invisible ». La trappe n'est plus proposée ni dans le Catalogue, ni dans Outils, ni dans Meshs.
 
 - La disquette de saut est un objet, sur un carré jaune juste derrière la porte du test 2 ; E l'installe. ZIA la rappelle après 25 s (26 décembre 2026). L'étape « Test 2 » est validée en sortant par la porte battante, disquette prise ou non.
 

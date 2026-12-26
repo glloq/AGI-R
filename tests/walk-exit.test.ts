@@ -3,6 +3,10 @@ import '../src/runtime/families-all';
 import { builtinBehaviours } from '../src/content/builtin-logic';
 import { exitWords } from '../src/content/exit-words';
 import { roomSchema } from '../src/content/room-migrations';
+import { asLevelEnd } from '../src/content/level-end';
+import { kitAssets, offeredKitIds } from '../src/content/kit-catalog';
+import { createPiece } from '../src/content/pieces';
+import { unseenVolume } from '../src/content/unseen-volumes';
 import { World } from '../src/runtime/world';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 
@@ -33,5 +37,29 @@ describe('SORTIE-1 : sortie prise en roulant dessus', () => {
     const words = JSON.stringify(builtinBehaviours(level.entities, id => id));
     expect(words).toContain('Quand R-01 roule dessus');
     expect(words).toContain('« NIVEAU SUIVANT »');
+  });
+});
+
+describe('FIN-1 : point « Fin du niveau »', () => {
+  it('posé depuis le Lab, il n’est jamais dessiné en jeu et finit le niveau au passage de R-01', () => {
+    const point = createPiece(room({}), 'exit', 0, -2);
+    expect(point).toMatchObject({ label: 'Fin du niveau', solid: false, mechanism: { type: 'exit', walk: true } });
+    expect(unseenVolume(point)).toBe(true);
+    const level = room({});
+    expect(drive(new World(roomSchema.parse({ ...level, entities: [level.entities[0], point] })))).toBe(1);
+  });
+  it('la trappe d’un ancien niveau reste visible, et devient un point sur demande, au même endroit', () => {
+    const hatch = { ...room({ locked: true, answer: 'SUITE' }).entities[1]!, model: 'exit-hatch' as const };
+    expect(unseenVolume(hatch)).toBe(false);
+    expect(unseenVolume({ ...hatch, mechanism: { type: 'exit', locked: false, walk: true } })).toBe(false);
+    const point = asLevelEnd(hatch);
+    expect(unseenVolume(point)).toBe(true);
+    expect(point.model).toBeUndefined();
+    expect(point.position[1] - point.size[1] / 2).toBeCloseTo(0);
+    expect(point.mechanism).toEqual({ type: 'exit', locked: true, answer: 'SUITE', walk: true });
+  });
+  it('la trappe n’est plus proposée par le Lab', () => {
+    expect(offeredKitIds).not.toContain('exit-hatch');
+    expect(kitAssets['exit-hatch'].label).toBe('Trappe de sortie');
   });
 });

@@ -327,11 +327,14 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const now = summary();
     overview.draw(logicOverview(room?.floorPlan, lines, scope.places), { topics: now?.topics ?? [], sheets: now?.sheets ?? [] });
   }
+  /** Nothing is linked yet: no logic at all, or only what the point « Fin du niveau » does by itself (FIN-1). */
+  const unlinked = () => current!.sections.every(section => section.system === 'builtin'
+    ? section.lines.every(line => [...line.objects.keys()].every(id => room?.entities.some(entity => entity.id === id && entity.mechanism?.type === 'exit'))) : !section.lines.length);
   function draw() {
     if (!current) return;
     if (activeTab && activeTab !== OVERVIEW && !openTabs.includes(activeTab) && !production.some(line => 'line:' + line.id === activeTab)) activeTab = '';
     drawTabs();
-    const said = mode() === 'phrases' && activeTab !== OVERVIEW && !activeTab.startsWith('line:') && !!current.total && !!room;
+    const said = mode() === 'phrases' && activeTab !== OVERVIEW && !activeTab.startsWith('line:') && !unlinked() && !!room;
     root.toggleAttribute('data-phrases-on', said);
     document.querySelector('[data-logic-index]')?.toggleAttribute('data-phrases-on', mode() === 'phrases');
     phrases.element.hidden = !said;
@@ -424,8 +427,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       if (item?.mechanism && wire) box.append(el('span', { class: 'logic-port', 'data-graph-port': item.id, title: 'Tirer vers un autre objet : « tant que » (fil) ou « quand » (réaction)' }));
       return box;
     }
-    if (!lines.length && !current.total && make && room) result.replaceChildren(firstSteps(room, make));
-    else if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Rien n’est encore relié dans ce niveau.'
+    if (unlinked() && make && room) result.replaceChildren(firstSteps(room, make));
+    else if (!lines.length) result.replaceChildren(el('p', { text: unlinked() ? 'Rien n’est encore relié dans ce niveau.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     // ORCH-G1 (docs/131): no jump back to the top on a redraw (a click on a node); the graph keeps its place.
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
