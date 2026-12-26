@@ -898,7 +898,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const mechanisms = room.entities.filter(entity => entity.mechanism).length;
     section.append(el('p', { className: 'hint' }, [
       size ? `Pièce de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
-      `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
+      `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s), lampes comprises.`,
     ].filter(Boolean).join(' ')));
     if (actions.openLevel) {
       const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages du niveau…');

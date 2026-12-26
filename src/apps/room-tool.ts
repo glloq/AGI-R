@@ -14,6 +14,7 @@
  * - « Pilier » : a click in a room adds a pillar.
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
+import { numberedName } from '../content/numbered-name';
 import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
 import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
@@ -142,7 +143,7 @@ export function addHatch(plan: FloorPlan, storey: number, x: number, z: number):
   const hatches = plan.hatches ?? [];
   const id = nextId('trappe', hatches);
   const next = floorPlanSchema.parse({ ...plan, hatches: [...hatches, { id, storey, x: fixed(x), z: fixed(z) }] });
-  const issue = hatchProblems(next).find(item => item.startsWith(`Trappe ${id} `));
+  const issue = hatchProblems(next).find(item => item.startsWith(`${numberedName('Trappe', id)} :`));
   return issue ? { reason: issue } : { plan: next, id };
 }
 
@@ -848,7 +849,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       }
       // Taller than its storey of fixed height (PIECES-19): it goes up through the storey above.
       const crosses = whole && whole.storeys?.[storey]?.height !== undefined && storey + 1 < storeyCount(whole) && value + lifted > storeyHeight(whole, storey) + 0.05;
-      q<HTMLElement>('[data-room-size]').textContent = `${String(room.width).replace('.', ',')} × ${String(room.depth).replace('.', ',')} m${room.parts?.length ? ` (+ ${room.parts.length} partie(s))` : ''} · ${String(Math.round(area * 10) / 10).replace('.', ',')} m²${crosses ? ` · plus haute que l’étage : elle traverse « ${storeyLabel(whole, storey + 1)} »` : ''}`;
+      q<HTMLElement>('[data-room-size]').textContent = `${String(room.width).replace('.', ',')} × ${String(room.depth).replace('.', ',')} m${room.parts?.length ? ` et ${room.parts.length === 1 ? 'une autre partie' : `${room.parts.length} autres parties`}` : ''} · ${String(Math.round(area * 10) / 10).replace('.', ',')} m²${crosses ? ` · plus haute que l’étage : elle traverse « ${storeyLabel(whole, storey + 1)} »` : ''}`;
     }
     card.show(room && sp ? sp : undefined, room && sp ? room : undefined);
     levelPart.show();
@@ -903,8 +904,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       // ESC-3: the storeys it stops at on its way (checked: served), the floors of its panel out of reach.
       const between = Array.from({ length: Math.max(0, item.storey - liftFrom(item) - 1) }, (_, index) => liftFrom(item) + 1 + index);
       const served = new Set(servedStoreys(item));
-      return `<li class="room-hatch room-lift"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, liftFrom(item)))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
-      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement de ${escape(item.id)}"><option value="cycle">va-et-vient</option><option value="auto">à la demande (R-01 dessus, panneau d’étages)</option></select>
+      return `<li class="room-hatch room-lift"><span>${escape(numberedName('Ascenseur', item.id))} <small>${escape(storeyLabel(whole!, liftFrom(item)))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
+      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement : ${escape(numberedName('Ascenseur', item.id))}"><option value="cycle">va-et-vient</option><option value="auto">à la demande (R-01 dessus, panneau d’étages)</option></select>
       <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button>
       ${between.length ? `<span class="room-lift-stops">Arrêts : ${between.map(storey => `<label><input type="checkbox" data-room-lift-stop="${escape(item.id)}" value="${storey}"${served.has(storey) ? ' checked' : ''}> ${escape(storeyLabel(whole!, storey))}</label>`).join('')}</span>` : ''}
       <label class="room-lift-fake" title="Étages affichés sur son panneau mais jamais desservis : le bâtiment paraît plus grand. Séparés par des virgules, 8 au plus, du bas vers le haut ; « -1 », « Sous-sol » se rangent sous les étages desservis, les autres au-dessus.">Faux étages <input type="text" maxlength="140" placeholder="-2, -1, Toit" data-room-lift-fake="${escape(item.id)}" value="${escape((item.fake ?? []).join(', '))}"></label>
@@ -978,9 +979,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const wells = whole?.wells ?? [];
     q<HTMLElement>('[data-room-wells-box]').hidden = section !== 'rooms' || !wells.length;
     const wellList = q<HTMLUListElement>('[data-room-wells]');
-    wellList.innerHTML = wells.map(item => `<li class="room-hatch room-well"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, item.storey))}</small></span>
-      <input type="number" min="0.6" max="12" step="0.1" value="${item.width}" aria-label="Largeur de ${escape(item.id)} (m)" title="Largeur (m)" data-room-well-width="${escape(item.id)}">
-      <input type="number" min="0.6" max="12" step="0.1" value="${item.depth}" aria-label="Profondeur de ${escape(item.id)} (m)" title="Profondeur (m)" data-room-well-depth="${escape(item.id)}">
+    wellList.innerHTML = wells.map(item => `<li class="room-hatch room-well"><span>${escape(numberedName('Trémie', item.id))} <small>${escape(storeyLabel(whole!, item.storey))}</small></span>
+      <input type="number" min="0.6" max="12" step="0.1" value="${item.width}" aria-label="Largeur : ${escape(numberedName('Trémie', item.id))} (m)" title="Largeur (m)" data-room-well-width="${escape(item.id)}">
+      <input type="number" min="0.6" max="12" step="0.1" value="${item.depth}" aria-label="Profondeur : ${escape(numberedName('Trémie', item.id))} (m)" title="Profondeur (m)" data-room-well-depth="${escape(item.id)}">
       <label class="room-check" title="Garde-corps d’1 m autour du trou"><input type="checkbox" data-room-well-rail="${escape(item.id)}"${item.rail ? ' checked' : ''}> garde-corps</label>
       <button type="button" data-room-well-remove="${escape(item.id)}" title="Refermer le sol">Retirer</button></li>`).join('');
     const wellEdit = (id: string | undefined, patch: (item: (typeof wells)[number]) => (typeof wells)[number] | undefined, done: string) => {
@@ -989,7 +990,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         const next: Record<string, unknown> = { ...all, wells: rest };
         if (!rest.length) delete next.wells;
         const parsed = floorPlanSchema.parse(next);
-        const issue = checkFloorPlan(parsed).find(problem => problem.startsWith(`Trémie ${id} `));
+        const issue = checkFloorPlan(parsed).find(problem => problem.startsWith(numberedName('Trémie', id)));
         return issue ? { reason: issue } : { plan: parsed };
       })) say(done, 'info');
       refresh();
@@ -1370,11 +1371,17 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         return;
       }
       let split = false;
+      const before = new Set(plan()?.partitions.map(item => item.id));
       if (edit(sp => {
         const made = addPartition(sp, a, b);
         if ('plan' in made) split = made.split;
         return made;
-      })) say(split ? 'Pièce coupée en deux par la cloison.' : 'Cloison posée : elle se règle et se déplace dans le plan 2D.', 'info');
+      })) {
+        // Chosen at once, as a pillar is: its settings are in the inspector.
+        chosenPartition = plan()?.partitions.find(item => !before.has(item.id))?.id;
+        if (chosenPartition) selected = undefined;
+        say(split ? 'Pièce coupée en deux par la cloison.' : 'Cloison posée : avec « Choisir », glissez-la pour la déplacer ou retirez-la dans l’inspecteur.', 'info');
+      }
       return;
     }
     if ((done.what === 'stairs' || done.what === 'partition') && done.id) {
@@ -1577,14 +1584,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         if (mode === 'lift') {
           const [x, z] = snapped(at);
           const level = storey;
-          if (editWhole(all => addLift(all, level, x, z, used => nextId('ascenseur', used)))) say('Ascenseur posé : il va et vient entre les deux étages (réglable ci-dessous).', 'info');
+          if (editWhole(all => addLift(all, level, x, z, used => nextId('ascenseur', used)))) say('Ascenseur posé : il va et vient entre les deux étages (réglages dans la liste ci-dessous).', 'info');
           refresh();
           return true;
         }
         if (mode === 'well') {
           const [x, z] = snapped(at);
           const level = storey;
-          if (editWhole(all => addWell(all, level, x, z, nextId('tremie', all.wells ?? [])))) say('Trémie posée : le sol est ouvert sur l’étage du dessous, garde-corps autour (réglable ci-dessous).', 'info');
+          if (editWhole(all => addWell(all, level, x, z, nextId('tremie', all.wells ?? [])))) say('Trémie posée : le sol est ouvert sur l’étage du dessous, garde-corps autour (réglages dans la liste ci-dessous).', 'info');
           refresh();
           return true;
         }

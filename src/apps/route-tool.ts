@@ -1,4 +1,5 @@
 import type { Entity, RouteData } from '../content/room';
+import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
 import { PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
@@ -190,13 +191,13 @@ function pictureOf(preset: RoutePreset): string {
 
 /** The name of a route in the list: its kind, then its id. */
 function routeName(route: Route): string {
-  if (route.profile === 'floor-line' && isWear(route)) return `${route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé'} « ${route.id} »`;
-  if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
-  if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
-  if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
-  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind]} « ${route.id} »`;
+  if (route.profile === 'floor-line' && isWear(route)) return numberedName(route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé', route.id);
+  if (route.profile === 'floor-line') return numberedName('Marquage', route.id);
+  if (route.profile === 'pipe') return numberedName(route.solid ? 'Tuyau solide' : 'Tuyau', route.id);
+  if (route.profile === 'glow') return numberedName(route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
+  if (route.profile === 'barrier') return numberedName(({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind], route.id);
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
-  return `${kind} « ${route.id} »`;
+  return numberedName(kind, route.id);
 }
 
 /** The twelve edges of a box, a guide in the view. */
@@ -242,7 +243,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let ductGuides: readonly Guide[] = [];
   let roomGuides: readonly Guide[] = [];
   let conveyorGuides: readonly Guide[] = [];
-  const guides = () => host.guides([...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides, ...roomGuides, ...conveyorGuides]);
+  let trapGuides: readonly Guide[] = [];
+  const guides = () => host.guides([...trapGuides, ...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides, ...roomGuides, ...conveyorGuides]);
   // The balls of the three point editors (lot POINTS-1): one list for the view.
   let lineBalls: readonly PointHandle[] = [];
   let tubeBalls: readonly PointHandle[] = [];
@@ -495,6 +497,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     room: host.room,
     commit: room => host.commit(room),
     ray: host.ray,
+    guides: segments => { trapGuides = segments; guides(); },
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(teleportTool.element);
@@ -833,7 +836,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const othersShown = othersOpen || others.some(route => route.id === chosenId);
     const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
       <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"${wearMark(route)}></span><span class="route-item-name">${routeName(route)}</span></button>
-      <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
+      <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${routeName(route)}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
     list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
       : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`
         + (others.length ? `<li class="route-list-group" data-route-list-group="others"><button type="button" class="route-others" data-route-others aria-expanded="${othersShown}">Autres tracés (${others.length})</button></li>${othersShown ? others.map(item).join('') : ''}` : '');

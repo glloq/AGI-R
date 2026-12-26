@@ -1,4 +1,5 @@
 import { roomRects } from './floor-plan-data';
+import { numberedName } from './numbered-name';
 import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
 import type { Rect } from './plan-rects';
@@ -30,7 +31,7 @@ function roomHolding(plan: FloorPlan, storey: number, rect: Rect) {
 export function hatchProblems(plan: FloorPlan): string[] {
   const ids = new Set<string>();
   return (plan.hatches ?? []).flatMap(hatch => {
-    const name = `Trappe ${hatch.id}`;
+    const name = numberedName('Trappe', hatch.id);
     if (ids.has(hatch.id)) return [`Deux trappes portent l’identifiant « ${hatch.id} ».`];
     ids.add(hatch.id);
     if (hatch.storey >= storeyCount(plan)) return [`${name} : il n’y a pas d’${hatch.storey === 1 ? 'étage 1' : 'étage 2'}.`];
@@ -51,7 +52,7 @@ export function withFloorHatches(plan: FloorPlan, entities: Entity[]): Entity[] 
     const floor = round(storeyElevation(plan, hatch.storey) + (room.raise ?? 0));
     all = cutSlabs(all, rect, round(floor + 0.02), round(floor - 1.2));
     all.push({
-      id: `plan-hatch-${hatch.id}`, label: `Trappe · ${hatch.id}`, structure: 'floor', solid: true, ...LEAF_LOOK,
+      id: `plan-hatch-${hatch.id}`, label: numberedName('Trappe', hatch.id), structure: 'floor', solid: true, ...LEAF_LOOK,
       position: [hatch.x, round(floor - HATCH_LEAF / 2), hatch.z], size: [hatch.width, HATCH_LEAF, hatch.depth],
       trap: hatch.on ? { kind: 'signal', on: hatch.on, after: hatch.after ?? 1, back: hatch.back ?? 4 } : { kind: 'collapse', after: hatch.after ?? 1, back: hatch.back ?? 4 },
     } as Entity);

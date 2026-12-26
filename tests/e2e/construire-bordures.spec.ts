@@ -80,9 +80,9 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await page.keyboard.press('Control+z');
   await expect(window.getByLabel('Épaisseur du muret')).toHaveValue('0.1');
   // The list of the room names them.
-  await expect(left.getByRole('button', { name: /Rambarde « bordure-1 »/ })).toBeVisible();
-  await expect(left.getByRole('button', { name: /Cordon « bordure-2 »/ })).toBeVisible();
-  await expect(left.getByRole('button', { name: /Muret « bordure-3 »/ })).toBeVisible();
+  await expect(left.locator('[data-route-item="bordure-1"]')).toContainText('Rambarde 1');
+  await expect(left.locator('[data-route-item="bordure-2"]')).toContainText('Cordon 2');
+  await expect(left.locator('[data-route-item="bordure-3"]')).toContainText('Muret 3');
   await page.screenshot({ path: test.info().outputPath('bordures.png') });
 });
 
@@ -113,7 +113,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(window.getByLabel('Espacement des veilleuses')).toBeHidden();
   await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeLessThan(dots);
   await expect(view).toHaveAttribute('data-tubes', '828');
-  await expect(left.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
+  await expect(left.locator('[data-route-item="balisage-1"]')).toContainText('Bandeau LED 1');
 });
 
 test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint il reste lisible (lot TR-4)', async ({ page }) => {

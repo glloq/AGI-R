@@ -40,7 +40,7 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     const room = { entities: [], reactions: parsed } as never;
     expect(stepText(room, parsed[0]!.do[0]!)).toBe('ZIA écrit « Salut » (joyeuse, 1 réponse, une image)');
     expect(stepText(room, parsed[0]!.do[1]!)).toBe('ZIA dit de quoi féliciter');
-    expect(stepText(room, parsed[0]!.do[2]!)).toBe('Mettre le réseau de ZIA coupé partout');
+    expect(stepText(room, parsed[0]!.do[2]!)).toBe('Couper le réseau de ZIA partout');
     expect(() => reactionsSchema.parse([{ id: 'a', label: 'A', when: [{ on: 'level-starts' }], do: [{ do: 'zia', text: 'x', choices: [1, 2, 3, 4, 5].map(n => ({ label: `${n}`, send: 'x' })) }] }])).toThrow();
   });
 

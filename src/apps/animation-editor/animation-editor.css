@@ -137,6 +137,9 @@
 .anim-badge.is-held { border-color: #d7a464; color: #d7a464; }
 .anim-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .anim-row > button { min-width: 0; }
+/* X, Z and the heading: three fields that fit the column. */
+.anim-robot-start .anim-row { flex-wrap: wrap; }
+.anim-robot-start input[type="number"] { width: 58px; }
 .anim-row > input[type="text"], .anim-row > input[type="search"], .anim-row > select { flex: 1; min-width: 0; }
 .anim-row > input[type="number"] { width: 68px; }
 .anim-wrap, .anim-actions { flex-wrap: wrap; }

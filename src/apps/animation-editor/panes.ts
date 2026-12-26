@@ -88,7 +88,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
     side.append(
       selectField('quick.loop', 'Lecture', clip.loop, [['none', 'Une fois'], ['loop', 'En boucle'], ['ping-pong', 'Aller-retour']], loop => bench.changeClip(current => ({ ...current, loop }))),
       checkField('quick.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay }), autoplay ? undefined : 'Elle ne démarre plus seule : reliez un bouton ou un capteur dans l’onglet « Logique ».'),
-        'Décochée : l’animation attend un contrôleur (onglet « Logique ») ou une autre animation.'),
+        'Décochée : l’animation attend une commande (onglet « Logique ») ou une autre animation.'),
     );
     return side;
   }
@@ -354,19 +354,19 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         const room = bench.room();
         const clip = bench.clip();
         if (!room) return;
-        if (!clip) { root.append(hint('Ouvrez une animation pour la relier au graphe de signaux.')); return; }
+        if (!clip) { root.append(hint('Ouvrez une animation pour la relier au reste du niveau.')); return; }
         const users = clipUsers(room, clip.id);
         const controllers = users.filter(entity => entity.mechanism?.type === 'animation');
         const readers = users.filter(entity => entity.mechanism?.type !== 'animation');
         const left = el('div', { className: 'anim-logic-column' }, heading(`Ce qui commande « ${clip.label} »`));
         left.dataset.animControllers = '';
         left.append(checkField('logic.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay })),
-          'Cochée : l’animation part seule au début du niveau ; un contrôleur peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend un contrôleur ou une autre animation.'));
+          'Cochée : l’animation part seule au début du niveau ; une commande peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend une commande ou une autre animation.'));
         const started = (clipStarters(room).get(clip.id) ?? []).some(starter => !starter.off);
-        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : un contrôleur n’est utile que pour la relier à un bouton ou à un capteur.'));
+        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : une commande n’est utile que pour la relier à un bouton ou à un capteur.'));
         else if (!controllers.length) left.append(hint(clip.autoplay
-          ? 'Aucun contrôleur : rien ne l’arrête. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'
-          : 'Aucun contrôleur : rien ne la démarre. Ajoutez-en un et reliez « Démarrer » à un bouton ou à un capteur.'));
+          ? 'Rien ne l’arrête. Ajoutez une commande pour l’arrêter depuis un bouton ou un capteur.'
+          : 'Rien ne la démarre. Ajoutez une commande et reliez « Démarrer » à un bouton ou à un capteur.'));
         for (const entity of controllers) left.append(controller(room, clip, entity));
         // LIENS-8: launched by an object in one choice, without leaving for « Orchestrer ».
         const cues = clipCues(room);
@@ -378,12 +378,12 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
           cue.dataset.animCue = '';
           left.append(el('label', { className: 'anim-cue' }, 'La lancer quand… ', cue));
         }
-        const addController = button('Ajouter un contrôleur', () => add(clip, 'animation'));
+        const addController = button('Ajouter une commande', () => add(clip, 'animation'));
         addController.dataset.animAddController = '';
         left.append(addController);
-        const right = el('div', { className: 'anim-logic-column' }, heading('Ce que l’animation envoie au graphe'));
+        const right = el('div', { className: 'anim-logic-column' }, heading('Ce que l’animation envoie aux autres objets'));
         right.dataset.animReaders = '';
-        if (!readers.length) right.append(hint('Un bloc de lecture donne au graphe un état de l’animation (terminée, en cours…), un nombre (avancement, temps) ou une de ses pistes « Signal ».'));
+        if (!readers.length) right.append(hint('Un bloc de lecture envoie un état de l’animation (terminée, en cours…), un nombre (avancement, temps) ou une de ses pistes « Signal ».'));
         for (const entity of readers) right.append(reader(room, clip, entity));
         const addState = button('Lire un état (oui/non)', () => add(clip, 'animation-state'));
         addState.dataset.animAddState = '';

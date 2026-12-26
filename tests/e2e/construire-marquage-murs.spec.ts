@@ -44,7 +44,7 @@ test('Marquage : bande peinte posée sur un mur, changée en flèches, sans boî
   await window.locator('[data-tube-style="arrows"]').click();
   await expect(window.locator('[data-tube-style="arrows"]')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(tubes).not.toBe(plain);
-  await expect(left.getByRole('button', { name: /Bande peinte/ })).toBeVisible();
+  await expect(left.locator('[data-route-item="bordure-1"]')).toContainText('Bande peinte 1');
   await page.screenshot({ path: test.info().outputPath('marquage-murs.png') });
 });
 

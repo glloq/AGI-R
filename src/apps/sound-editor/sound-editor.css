@@ -29,6 +29,8 @@
 .sound-left, .sound-right { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .sound-left h2, .sound-right h2 { margin: 0 0 8px; font-size: .9rem; }
 .sound-left button[aria-pressed="true"], .sound-right button[aria-pressed="true"], .sound-dock button[aria-pressed="true"] { border-color: #e7ca78; color: #ffe19a; }
+/* The same size of text on every button of the two columns (docs/190). */
+.sound-left .sound-icon-button, .sound-right .sound-icon-button, .sound-right > button, .sound-right details > summary { font-size: .86rem; }
 .sound-tab-pane { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .sound-sources { display: flex; flex-direction: column; overflow: hidden; }
 .sound-sources > input { max-width: 100%; margin-bottom: 6px; }

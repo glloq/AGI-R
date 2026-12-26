@@ -387,7 +387,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         }, locked),
         selectField('track.kind', 'Type', track.kind, [['boolean', 'Oui / non'], ['number', 'Nombre']], kind => change(item => (item.type !== 'signal' ? item : {
           ...item, kind, keys: item.keys.map(key => ({ t: key.t, v: kind === 'boolean' ? (typeof key.v === 'number' ? key.v > 0 : key.v) : (typeof key.v === 'boolean' ? Number(key.v) : key.v) })),
-        })), 'Lu dans le graphe de signaux par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
+        })), 'Lu par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
       );
     } else if (track.type === 'camera') {
       box.append(selectField('track.camPath', 'Passage d’un plan au suivant', track.path, [['flow', 'Fluide, sans arrêt aux clés'], ['smooth', 'Courbe, arrêt à chaque clé'], ['linear', 'En ligne droite']], path => change(item => (item.type === 'camera' ? { ...item, path } : item)), '', locked));

@@ -25,6 +25,8 @@ output { position: absolute; color: #f3fafc; background: #101820eb; padding: 6px
 [data-hud] { top: 14px; right: 14px; font-variant-numeric: tabular-nums; }
 [data-status] { bottom: 16px; left: 16px; }
 output:empty { display: none; }
+/* In a window, a value stays beside its slider: never over the next setting (docs/190). */
+dialog output { position: static; padding: 0; background: none; }
 /* Nothing but the keys' acts, already on the things: kept for screen readers. */
 [data-status].status-quiet { padding: 0; background: none; }
 .controls { color: var(--muted); }
@@ -1154,6 +1156,8 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .floor-plan-row button { font-size: .76rem; padding: 3px 7px; }
 /* The plan takes the height left by the header, the pen bar and the footer (no scrolling). */
 .floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 170px), 820px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+/* Looked at only: the note and its two buttons take a second line of the footer. */
+.floor-plan[data-plan-read-only] canvas { height: clamp(260px, calc(100vh - 215px), 820px); }
 .floor-plan canvas[data-plan-tool='hand'] { cursor: grab; }
 .floor-plan-context { display: flex; flex-direction: column; align-items: stretch; gap: 8px; font-size: .82rem; }
 .floor-plan-context > span:first-child { font-weight: 700; font-size: .95rem; }

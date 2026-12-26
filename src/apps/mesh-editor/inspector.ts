@@ -723,7 +723,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     }
     const list = asset.config.parts.map(part => partEditor(part));
     return box(`Pièces mobiles (${asset.config.parts.length}/${ASSET_PART_LIMIT})`, ...head, ...list,
-      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: 'Aucune : l’asset est d’un seul bloc. Une pièce mobile est publiée comme nœud PIVOT_… du modèle.' })]));
+      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: 'Aucune : l’asset est d’un seul bloc. Choisissez un élément, puis faites-en une pièce qui tourne ou qui glisse.' })]));
   }
 
   function partEditor(part: AssetPart) {

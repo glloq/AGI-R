@@ -43,10 +43,10 @@ const TABS: readonly { id: LevelTab; label: string; hint: string; control?: bool
   { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons et vue de l’éditeur' },
   { id: 'objectives', label: 'Objectifs', hint: 'Étapes que le joueur doit prouver' },
   { id: 'loading', label: 'Chargement', hint: 'Écran de chargement et transmissions' },
-  { id: 'ghost', label: 'Ghost Protocol', hint: 'Fantôme de démonstration rejoué dans le niveau' },
-  { id: 'browser', label: 'Browser Protocol', hint: 'Navigateur ouvert depuis le terminal du niveau' },
+  { id: 'ghost', label: 'Ghost Protocol', hint: 'Anciens codes d’archives reconnus par les terminaux' },
+  { id: 'browser', label: 'Browser Protocol', hint: 'Messages de la console du navigateur et cookies du jeu' },
   { id: 'engine', label: 'Moteur & performances', hint: 'Ombres, profils, budget de rendu', control: true },
-  { id: 'stats', label: 'Statistiques', hint: 'Ce que le niveau contient et ce qu’il coûte', control: true },
+  { id: 'stats', label: 'Statistiques', hint: 'Ce que le jeu compte pendant une partie', control: true },
   { id: 'checks', label: 'Vérification', hint: 'Problèmes trouvés dans le niveau', control: true },
 ];
 
@@ -304,9 +304,9 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     nodes.push(el('h3', {}, 'Style du niveau'), field('Style du niveau', style), dress);
     const textures = new Set(JSON.stringify(room.entities).match(/"tex-[a-z0-9-]+"/g) ?? []);
     const lights = room.entities.filter(entity => entity.mechanism?.type === 'light').length;
-    const mechanisms = room.entities.filter(entity => entity.mechanism && entity.mechanism.type !== 'light').length;
+    const mechanisms = room.entities.filter(entity => entity.mechanism).length;
     const summary = el('ul', { className: 'level-summary' },
-      el('li', {}, `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s)`),
+      el('li', {}, `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s), lampes comprises`),
       el('li', {}, `${room.links.length} liaison(s) de signal`),
       el('li', {}, `${lights} lumière(s)`),
       el('li', {}, `${textures.size} texture(s) importée(s)`));

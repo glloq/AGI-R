@@ -1,3 +1,4 @@
+import { actionSeconds, onlyStarter, timeAfter } from '../../content/animation/robot-after';
 import { frontOf } from '../../content/animation/robot-start';
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';
@@ -30,18 +31,33 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
   const robotTrack = (clip: AnimationClip | undefined) => clip?.tracks.find((track): track is RobotTrack => track.type === 'robot');
   const round = (value: number) => Math.round(value * 100) / 100;
 
+  /** The animations an action was chosen for: their first reaction is then the author's own. */
+  const begun = new Set<string>();
+  /** Where the next action goes: in place of the starter reaction, else after the actions already there, never over one (docs/190). */
+  function nextTime(clip: AnimationClip) {
+    const track = robotTrack(clip);
+    if (!track || (bench.time() === 0 && !begun.has(clip.id) && onlyStarter(track))) return bench.time();
+    return timeAfter(track, bench.time(), bench.animations().gestures);
+  }
+
   function add(kind: RobotAction['do']) {
     const clip = bench.clip();
     if (!clip) return;
-    const t = bench.time();
+    const track = robotTrack(clip);
+    const t = nextTime(clip);
+    if (t > ANIMATION_LIMITS.duration) return bench.report('Plus de place après la dernière action : déplacez la tête de lecture.');
     const made = defaultAction(bench, kind, t);
     if (typeof made === 'string') return bench.report(made);
-    const track = robotTrack(clip);
     if (track) {
       if (track.locked) return bench.report('La piste « Robot » est verrouillée.');
       if (track.actions.length >= 32 && itemAt(track, t) < 0) return bench.report('Une piste « Robot » a au plus 32 actions.');
       const next = addItem(track, made);
-      if (bench.changeClip(current => updateTrack(current, track.id, () => next), `« ${ROBOT_LABELS[kind]} » ajoutée à ${tidy(t)} s.`)) bench.select(new Map([[track.id, new Set([itemAt(next, t)])]]), track.id);
+      const longer = Math.max(clip.duration, t + actionSeconds(made, bench.animations().gestures));
+      if (bench.changeClip(current => ({ ...updateTrack(current, track.id, () => next), duration: Math.min(ANIMATION_LIMITS.duration, round(longer)) }), `« ${ROBOT_LABELS[kind]} » ajoutée à ${tidy(t)} s.`)) {
+        begun.add(clip.id);
+        if (t !== bench.time()) bench.seek(t);
+        bench.select(new Map([[track.id, new Set([itemAt(next, t)])]]), track.id);
+      }
       return;
     }
     if (clip.tracks.length >= ANIMATION_LIMITS.tracks) return bench.report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`);
@@ -289,7 +305,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
 
   function palette(clip: AnimationClip) {
     const box = el('div', { className: 'anim-robot-palette' });
-    box.append(el('h3', { className: 'anim-heading' }, `Ajouter à ${tidy(bench.time())} s`));
+    box.append(el('h3', { className: 'anim-heading' }, `Ajouter à ${tidy(nextTime(clip))} s`));
     const list = el('div', { className: 'anim-robot-kinds' });
     for (const [kind, label] of Object.entries(ROBOT_LABELS) as [RobotAction['do'], string][]) {
       const control = button(label, () => add(kind), ROBOT_HINTS[kind]);
