@@ -1183,6 +1183,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       box.dataset.planRoomSkirtings = target.id;
       box.ontoggle = () => { if (box.isConnected && !chosen) skirtingOpen = box.open; };
       box.append(skirtingFields(target, (make, done) => {
+        // Changed, so open: « toggle » comes later than a quick change and is lost with the old panel.
+        if (!chosen) skirtingOpen = true;
         commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
         void render(true);
       }, { room: () => editor.document }));

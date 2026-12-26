@@ -20,8 +20,13 @@ test('inspecteur : les plinthes de la pièce, depuis un de ses murs', async ({ p
   await page.mouse.click(x, y);
   const box = page.locator('[data-plan-room-skirtings]:visible').first();
   await expect(box.locator('> summary')).toHaveText('Plinthes aucune');
-  await box.locator('> summary').click();
-  await box.locator('[data-skirting]').selectOption('painted');
+  // Opened and changed at once, before the browser says « toggle »: it stays open all the same.
+  await box.evaluate(node => {
+    node.querySelector('summary')!.click();
+    const style = node.querySelector<HTMLSelectElement>('[data-skirting]')!;
+    style.value = 'painted';
+    style.dispatchEvent(new Event('change'));
+  });
   await expect(box.locator('> summary')).toHaveText('Plinthes peintes, 8 cm');
   await box.locator('[data-skirting-height]').selectOption('0.2');
   await expect(box.locator('> summary')).toHaveText('Plinthes peintes, 20 cm');
