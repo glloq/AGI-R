@@ -58,6 +58,8 @@ Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de condu
 - Le montage est partagé : `clerkWayOut` (`src/content/maps/clerk-way-out.ts`) pose CLERK, son fil, la sortie et ses deux réactions ; la carte dessine le conduit.
 - **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Sortie », écrits dans Orchestrer.
 
+- La disquette de saut est un objet, sur un carré jaune juste derrière la porte du test 2 ; E l'installe. ZIA la rappelle après 25 s (26 décembre 2026). L'étape « Test 2 » est validée en sortant par la porte battante, disquette prise ou non.
+
 ## Valeurs choisies, à ajuster après essai
 
 | Réglage | Valeur | Où |

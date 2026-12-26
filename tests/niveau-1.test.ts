@@ -63,8 +63,20 @@ const sort = (world: World) => {
   for (let piece = 0; piece < 3; piece++) push(world);
   talk(world, 6);
 };
+/** The floppy in the lane, right behind the door: E takes it, the jump works at once. */
+const takeJump = (world: World) => {
+  expect(world.interactables()[0]?.id).toBe('disquette-saut');
+  expect(world.can('jump')).toBe(false);
+  expect(world.apply({ type: 'interact', entity: 'disquette-saut' })).toBe(true);
+  talk(world, 0.5);
+  expect(world.can('jump')).toBe(true);
+};
 /** Down the slide, through the jump room by its floor and out by leaning on the swing doors. */
-const leave = (world: World) => { expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true); };
+const leave = (world: World) => {
+  expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+  takeJump(world);
+  expect(goes(world, [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
+};
 /** Up the ramp, to the middle of the stand. */
 const stand = (world: World) => { expect(goes(world, [17.6, 15.2], [15, 15.2])).toBe(true); };
 /** Off the stand, by the west side, to the ceremony. */
@@ -222,6 +234,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     const world = start();
     world.player[0] = 25; world.player[2] = 11.2;
     talk(world, 3);
+    takeJump(world);
     const top = (id: string) => { const item = COURSE.find(deck => deck.id === id)!; const at = world.position(world.room.entities.find(entity => entity.id === id)!); return { ...item, at: [at[0], at[2]] as const }; };
     let last = '';
     /** Runs to the edge, `early` metres before it, and leaps to the next deck. */
