@@ -41,8 +41,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
-    // « Animer »: the alarm lamp of the red room.
-    expect(room.animations?.clips).toHaveLength(1);
+    // « Animer »: the alarm lamp of the red room, and CLERK looking for the next in line (CLERK-2).
+    expect(room.animations?.clips).toHaveLength(2);
     // R-01 leaves its capsule with free arms: the unboxing station is validated (docs/178).
     expect(room.settings?.trainee).toBeUndefined();
     expect(room.settings?.capabilities?.gripper).toBe('start');
@@ -150,6 +150,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     crawl.placeRobot(0.45, 4.68, 0);
     expect(crawl.apply({ type: 'interact', entity: 'clerk-formulaire' })).toBe(true);
     crawl.placeRobot(1.4, 4.6, 0);
+    crawl.step(0, 0, 1 / 30);
+    expect(crawl.apply({ type: 'interact', entity: 'clerk-guichet' })).toBe(true);
     for (let i = 0; i < 8 * 30; i++) crawl.step(0, 0, 1 / 30);
     crawl.placeRobot(6.4, 6.3, -Math.PI / 2);
     expect(crawl.apply({ type: 'mode', mode: 'compact' })).toBe(true);

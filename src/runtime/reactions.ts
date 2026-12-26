@@ -58,6 +58,8 @@ export interface ReactionHost {
   lose?(text: string | undefined): void;
   /** SLIME-2: a slime falls asleep, wakes up or goes home. */
   slime?(entity: string, order: SlimeOrder): void;
+  /** CLERK-2: a counter makes a gesture or writes on its display. */
+  clerk?(order: Extract<Step, { do: 'clerk' }>): void;
   /** ADR 0255: a mode of the robot unlocked or locked. */
   robotMode?(op: RobotModeOp, mode: RobotModeId): void;
   /** ADR 0255: a push-block sent to a marker's place, or back to its own. */
@@ -729,6 +731,7 @@ export class Reactions {
       case 'scores': this.host.scores?.(step.board); break;
       case 'lose': this.host.lose?.(step.text); break;
       case 'slime': this.host.slime?.(step.entity, step.order); break;
+      case 'clerk': this.host.clerk?.(step); break;
       case 'robot-mode': this.host.robotMode?.(step.op, step.mode); break;
       case 'place-block': this.host.placeBlock?.(step.entity, step.at); break;
       case 'capability': this.host.capability(step.op, step.capability); break;

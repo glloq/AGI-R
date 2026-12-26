@@ -7,15 +7,17 @@ import type { Entity, Mechanism, Room } from './room';
  */
 export type ClerkMechanism = Extract<Mechanism, { type: 'clerk' }>;
 /** What it tells the reactions; that it opened or shut is its output. */
-export const clerkEvents = ['arrives', 'denied', 'passed'] as const;
+export const clerkEvents = ['arrives', 'checks', 'stamps', 'denied', 'pestered', 'leaves', 'passed'] as const;
 export type ClerkEvent = (typeof clerkEvents)[number];
-export const clerkEventWords: Readonly<Record<ClerkEvent, string>> = { arrives: 'reçoit R-01 à son guichet', denied: 'refuse le dossier', passed: 'a vu R-01 passer une sortie' };
+export const clerkEventWords: Readonly<Record<ClerkEvent, string>> = { arrives: 'reçoit R-01 à son guichet', checks: 'commence le contrôle', stamps: 'tamponne', denied: 'refuse le dossier', pestered: 'est dérangé pendant le contrôle', leaves: 'voit R-01 quitter le guichet', passed: 'a vu R-01 passer une sortie' };
 
 /** Exits one counter may have, named A to D in the order of their wires. */
 export const CLERK_EXITS = 4;
 /** Characters of its display, and of the code the author gives it. */
 export const CLERK_DISPLAY = 12;
 export const CLERK_CODE = 7;
+/** Characters of what it says when it turns a file down. */
+export const CLERK_REFUSAL = 120;
 /** Letters its display can draw. */
 export const CLERK_TEXT = /^[A-Z0-9 -]*$/;
 
@@ -31,11 +33,11 @@ export const clerkExits = (id: string, links: Room['links']) => links.filter(lin
 export const exitCondition = (mechanism: ClerkMechanism, door: string) => mechanism.exits?.find(exit => exit.door === door)?.when;
 export const exitLetter = (index: number) => 'ABCD'[index] ?? '';
 
-/** What the display says. `open`: letters of the exits that are open. */
-export function clerkText(phase: ClerkPhase, seconds: number, code: string | undefined, open: string) {
+/** What the display says. `open`: letters of the exits that are open; `call`: it waits for R-01 to present itself (E). */
+export function clerkText(phase: ClerkPhase, seconds: number, code: string | undefined, open: string, call = false) {
   switch (phase) {
     case 'work': return 'OCCUPE';
-    case 'greet': return 'ATTENDRE';
+    case 'greet': return call ? (seconds % 2 < 1 ? 'SUIVANT' : 'PRESENTER') : 'ATTENDRE';
     case 'check': return 'CONTROLE';
     case 'stamp': return seconds < CLERK_PRESS ? 'APTE' : 'VALIDE';
     case 'denied': return 'REFUSE';

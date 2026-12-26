@@ -1,4 +1,4 @@
-import { CLERK_CODE } from './clerk';
+import { CLERK_CODE, CLERK_REFUSAL } from './clerk';
 import type { Mechanism } from './room';
 
 /**
@@ -131,6 +131,8 @@ export const mechanismFields: MechanismFields = {
   clerk: {
     code: { kind: 'text', label: 'Code affiché', maxLength: CLERK_CODE, help: 'Montré sur son afficheur quand le dossier est validé, jusqu’au départ de R-01 : lettres sans accent et chiffres. Vide : pas de code.' },
     range: metres('Distance d’accueil', 0.5, 4, { help: 'R-01 est reçu quand il se tient devant le comptoir, à moins de cette distance.' }),
+    call: { kind: 'toggle', label: 'Attend que R-01 se présente (E)', fallback: false, help: 'Le contrôle ne commence qu’à l’appui sur E devant le comptoir. Décoché : dès que R-01 arrive ; E relance alors un dossier refusé.' },
+    refusal: { kind: 'text', label: 'Ce qu’il dit quand il refuse', maxLength: CLERK_REFUSAL, help: 'Sous-titre du refus : dites au joueur ce qui manque. Vide : seulement « REFUSE » sur l’afficheur.' },
     shut: { kind: 'toggle', label: 'Referme derrière R-01', fallback: false, help: 'Une fois R-01 passé et éloigné de la porte ; il devra se présenter à nouveau. Décoché : le passage validé reste ouvert.' },
     exits: custom('Sorties'),
   },

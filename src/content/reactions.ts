@@ -1,4 +1,5 @@
-import { clerkEvents } from './clerk';
+import { CLERK_DISPLAY, CLERK_TEXT, clerkEvents } from './clerk';
+import { clerkGestures } from './clerk-gestures';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
@@ -459,6 +460,8 @@ const simpleSteps = [
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
   /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
+  /** CLERK-2 (docs/197 § 7): a counter makes a gesture, or shows a text on its display, for `seconds` (absent: as long as the gesture). */
+  step({ do: z.literal('clerk'), entity: id, gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_DISPLAY), z.regex(CLERK_TEXT))), seconds: z.optional(num(0.5, 60)) }),
   /** ADR 0255: a mode the level locks (`robotModes.locked`) is unlocked, or an allowed one locked (never the compact tank). */
   step({ do: z.literal('robot-mode'), mode: z.enum(robotModeIds), op: z.enum(robotModeOps) }),
   /** ADR 0255: a push-block goes to the place of `at` (its foot), or back to its own; it waits until that place is free. */
@@ -804,6 +807,10 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
+        case 'clerk':
+          if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
+          else if (!step.gesture && !step.text) issue(at, 'Choisissez un geste ou un texte.');
+          break;
         case 'robot-mode':
           if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
           else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');

@@ -71,6 +71,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   await page.keyboard.press('e');
   await page.clock.runFor(300);
   await goTo(page, 1.43, 4.7);
+  // CLERK waits for R-01 to present itself (CLERK-2).
+  await page.clock.runFor(300);
+  await page.keyboard.press('e');
   if (process.env.AGI_R_SAVE_PHOTOS) await face(page, Math.PI, true);
   await page.clock.runFor(5000);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-clerk.png` });

@@ -1,6 +1,8 @@
-import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { CLERK_DISPLAY, CLERK_PRESS, type ClerkPhase } from '../../content/clerk';
-import { bump, HIDDEN, place, smooth, X } from './machine-rig';
+import { CLERK_GESTURES, type ClerkGesture } from '../../content/clerk-gestures';
+import { CLERK_JOINTS, jointShare, jointTitle, jointValue } from '../../content/kit-joints';
+import { HIDDEN, place, smooth, X } from './machine-rig';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { shades, skin, type Builder } from './parts';
 import { bake, PosedParts } from './posed';
@@ -281,17 +283,54 @@ function track(t: number, keys: readonly Key[]): number[] {
 }
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 const vec = (x: number, y: number, z: number) => new Vector3(x, y, z);
+const DEGREE = Math.PI / 180;
+const SIDES = ['droit', 'gauche'] as const;
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 
 /** Its work: 12 s at the keyboard and reading a sheet, three times, then 24 s in the archives. */
 const WORK = 12, ARCHIVE = 24, ROUND = 3 * WORK + ARCHIVE;
-/** What its hands are at: one thing to the next is one movement, never a jump. */
-const doing = (phase: ClerkPhase, clock: number) => phase === 'work' || phase === 'next' ? clock % ROUND < 3 * WORK ? 'types' : 'files' : phase;
+/** What its body does by itself: one thing to the next is one movement, never a jump. */
+function doing(phase: ClerkPhase, seconds: number, clock: number): readonly [ClerkGesture | 'attend', number] {
+  switch (phase) {
+    case 'work': case 'next': {
+      const q = clock % ROUND;
+      return q < 3 * WORK ? ['type', q % WORK] : ['file', q - 3 * WORK];
+    }
+    case 'check': return ['check', seconds];
+    case 'stamp': return ['stamp', seconds];
+    case 'greet': return seconds < CLERK_GESTURES.wave.seconds ? ['wave', seconds] : ['attend', seconds];
+    case 'denied': return seconds < CLERK_GESTURES.refuse.seconds ? ['refuse', seconds] : ['attend', seconds];
+    case 'open': return seconds < CLERK_GESTURES.point.seconds ? ['point', seconds] : ['attend', seconds];
+  }
+}
+
+/**
+ * The gestures told by keys, in the frame of the trunk: time, its height (m) and turn (°), the head's
+ * turn and tilt (°, + down), the tips of the right and left hands (m), and how open each one is.
+ */
+const R = [-0.17, 0, 0.43] as const, L = [0.16, 0, 0.46] as const, IDLE = [0, 0, 0, 0, 12, ...R, ...L, 0.1, 0.1] as const;
+const KEYED: Partial<Record<ClerkGesture, { readonly keys: readonly Key[]; /** The head stays on R-01, its keys on top. */ readonly watch?: true }>> = {
+  refuse: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.2, 0, 0, 24, 0, ...R, ...L, 0.1, 0.1], [0.55, 0, 0, -24, 0, ...R, ...L, 0.1, 0.1], [0.9, 0, 0, 20, 0, ...R, ...L, 0.1, 0.1], [1.25, 0, 0, -12, 0, ...R, ...L, 0.1, 0.1], [1.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  wave: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.5, 0.06, 0, 0, -6, -0.62, 0.72, 0.18, ...L, 1, 0.1], [0.85, 0.06, 0, 0, 0, -0.34, 0.8, 0.18, ...L, 1, 0.1], [1.2, 0.06, 0, 0, -6, -0.62, 0.72, 0.18, ...L, 1, 0.1], [1.55, 0.06, 0, 0, 0, -0.34, 0.8, 0.18, ...L, 1, 0.1], [2.4, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  nod: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.3, 0, 0, 0, 22, ...R, ...L, 0.1, 0.1], [0.6, 0, 0, 0, -8, ...R, ...L, 0.1, 0.1], [0.95, 0, 0, 0, 20, ...R, ...L, 0.1, 0.1], [1.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  point: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.6, 0.08, 0, 0, 0, -0.68, 0.3, 0.44, ...L, 0, 0.1], [2, 0.08, 0, 0, 0, -0.68, 0.3, 0.44, ...L, 0, 0.1], [2.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  patience: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.45, 0.02, 0, 0, 8, -0.24, 0.42, 0.52, ...L, 1, 0.1], [0.9, 0.02, 0, 0, 2, -0.24, 0.36, 0.58, ...L, 1, 0.1], [1.35, 0.02, 0, 0, 8, -0.24, 0.42, 0.52, ...L, 1, 0.1], [2.2, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  knock: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.3, 0.05, 0, 0, 6, -0.34, 0.3, 0.44, ...L, 0, 0.1], [0.45, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [0.7, 0.03, 0, 0, 6, -0.34, 0.26, 0.44, ...L, 0, 0.1], [0.85, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [1.1, 0.03, 0, 0, 6, -0.34, 0.26, 0.44, ...L, 0, 0.1], [1.25, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [1.8, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  shrug: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.5, 0.07, 0, 12, -10, -0.62, 0.28, 0.34, 0.62, 0.28, 0.34, 1, 1], [1.2, 0.07, 0, -12, -10, -0.62, 0.32, 0.34, 0.62, 0.32, 0.34, 1, 1], [2, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  facepalm: { keys: [IDLE, [0.6, 0, 0, 0, 26, -0.03, 0.52, 0.34, ...L, 0.5, 0.1], [0.95, 0, 0, 14, 30, -0.05, 0.5, 0.33, ...L, 0.5, 0.1], [1.3, 0, 0, -14, 30, 0.02, 0.5, 0.33, ...L, 0.5, 0.1], [1.65, 0, 0, 10, 30, -0.05, 0.5, 0.33, ...L, 0.5, 0.1], [2.6, ...IDLE.slice(1)]] },
+  clap: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], ...[0.4, 0.65, 0.9, 1.15, 1.4, 1.65, 1.9].map((t, k): Key => [t, 0.05, 0, 0, k % 2 ? 6 : 0, ...(k % 2 ? [-0.05, 0.24, 0.5, 0.05, 0.24, 0.5] : [-0.24, 0.26, 0.5, 0.24, 0.26, 0.5]), 0.3, 0.3]), [2.4, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
+  search: { keys: [IDLE, [0.8, 0.32, 0, 0, 10, ...R, ...L, 0.1, 0.1], [1.5, 0.32, -35, -50, 14, ...R, ...L, 0.1, 0.1], [2.5, 0.32, 35, 50, 14, ...R, ...L, 0.1, 0.1], [3.2, 0.32, 0, 0, 10, ...R, ...L, 0.1, 0.1], [4, ...IDLE.slice(1)]] },
+  stretch: { keys: [IDLE, [1.1, 0.42, 0, 0, -34, -0.42, 0.9, 0.06, 0.42, 0.9, 0.06, 1, 1], [1.8, 0.5, 12, 10, -40, -0.5, 0.86, 0.02, 0.36, 0.95, 0.06, 1, 1], [2.5, 0.5, -12, -10, -40, -0.36, 0.95, 0.06, 0.5, 0.86, 0.02, 1, 1], [4, ...IDLE.slice(1)]] },
+  sleep: { keys: [[0, 0, 0, 14, 42, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3], [3, 0.025, 0, 14, 36, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3], [6, 0, 0, 14, 42, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3]] },
+  dance: { keys: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k): Key => [k / 2, k % 2 ? 0.02 : 0.16, k === 8 || !k ? 0 : k % 4 < 2 ? 32 : -32, k % 2 ? 20 : -20, k % 2 ? 10 : -12, ...(k % 4 < 2 ? [-0.5, 0.72, 0.2, 0.42, 0.16, 0.42] : [-0.42, 0.16, 0.42, 0.5, 0.72, 0.2]), 0.7, 0.7]) },
+};
 /** When it takes and puts down its sheet, then its box (twice). */
 const SHEET: readonly [number, number] = [6.15, 9.72], TAKES = [4.5, 13.8] as const, DROPS = [10.5, 20.5] as const;
 const ROOT: readonly Key[] = [[0, 0, 0], [0.5, 0, 0], [2.5, 0.6, 180], [5.5, 0.6, 180], [8.5, 0, 0], [15, 0, 0], [18, 0.6, 180], [21.5, 0.6, 180], [24, 0, 0]];
 const carry = [-0.12, 0.28, 0.37], low = [-0.32, -0.07, 0.4], shelf = [-0.12, 0.365, 0.5], desk = [-0.34, 0.035, 0.57];
 const HAND: readonly Key[] = [[0, ...low], [2.5, ...carry], [4, ...shelf], [4.5, ...shelf], [5.5, ...carry], [8.5, ...carry], [10.5, ...desk], [11, ...desk], [12, ...carry], [13.2, ...desk], [13.8, ...desk], [15, ...carry], [18, ...carry], [20, ...shelf], [20.5, ...shelf], [21.5, ...carry], [24, ...low]];
+/** Whom it looks at when nobody is there: someone in front of the counter. */
+const FACING = vec(0, 0.4, 2.2);
 /** Where its own little screen is, for its eye. */
 const SCREEN = vec(1.02, 1.1, 0.06);
 
@@ -308,14 +347,15 @@ class Joints {
   private readonly cap = this.node(this.root, -0.96, CAP, 0.12);
   private readonly paper = this.node(this.root, ...PAPER);
   private readonly box = this.node(this.root, ...BOX);
-  /** The box is on the counter, or nearer to it than to its shelf: it waits there while R-01 is received. */
-  private out = false;
+  /** Shares of what goes in its right hand: the sheet, the box; and whether the box lives on the counter now, not on its shelf. It waits there while R-01 is received. */
+  private readonly things = { sheet: 0, box: 0, desk: 0 };
   /** Everything that moves by itself, for the way from one pose to the next. */
   private readonly moving = [this.body, this.turn, this.head, ...this.arms.flatMap(arm => [arm.yaw, arm.upper, arm.fore, arm.hand, ...arm.fingers]), this.cap, this.paper, this.box];
   /** In the order of the parts of the model, after its furniture. */
   private readonly parts = [this.body, this.head, ...this.arms.flatMap(arm => [arm.yaw, arm.upper, arm.fore, arm.hand, ...arm.fingers]), this.cap, this.paper, this.box];
   /** Where the hand holds the sheet, then the box at each of its two journeys; the box on the counter. */
-  private readonly held: { sheet: Matrix4; box: Matrix4[]; put: Matrix4 };
+  private readonly held: { sheet: Matrix4; box: Matrix4; put: Matrix4 } | undefined;
+  private readonly robot = new Vector3();
 
   constructor() {
     const grasp = (thing: Matrix4) => this.arms[0]!.hand.matrixWorld.clone().invert().multiply(thing);
@@ -325,13 +365,11 @@ class Joints {
     const sheet = grasp(at(PAPER));
     this.filing(TAKES[0]);
     this.root.updateMatrixWorld(true);
-    const first = grasp(at(BOX));
+    const box = grasp(at(BOX));
     this.filing(DROPS[0]);
     this.root.updateMatrixWorld(true);
-    const put = this.arms[0]!.hand.matrixWorld.clone().multiply(first);
-    this.filing(TAKES[1]);
-    this.root.updateMatrixWorld(true);
-    this.held = { sheet, box: [first, grasp(put)], put };
+    this.held = { sheet, box, put: this.arms[0]!.hand.matrixWorld.clone().multiply(box) };
+    this.things.desk = 0;
   }
 
   private node(parent: Object3D, x: number, y: number, z: number) {
@@ -355,35 +393,73 @@ class Joints {
     return this.parts.length + 6;
   }
 
-  /** What it is doing: `work` seconds of its own round, or its phase before R-01, who stands at `robot` (the model's metres). */
-  pose(phase: ClerkPhase, seconds: number, clock: number, robot: Vector3 | undefined) {
-    this.paper.position.set(...PAPER); this.paper.quaternion.identity();
-    if (this.out && this.held) this.held.put.decompose(this.box.position, this.box.quaternion, this.box.scale);
-    else { this.box.position.set(...BOX); this.box.quaternion.identity(); }
+  /**
+   * One instant of a gesture, or `attend`: its hands on the counter, its eye on R-01, who stands at
+   * `robot` (the model's metres). `clock` keeps its fingers going; `exit`: where it points.
+   */
+  pose(gesture: ClerkGesture | 'attend', t: number, clock = t, robot: Vector3 | undefined = undefined, exit: Vector3 | undefined = undefined) {
+    const { things } = this;
+    things.sheet = things.box = 0;
     this.cap.position.y = CAP;
-    if (phase === 'work' || phase === 'next' || !robot) {
-      const q = clock % ROUND;
-      if (q < 3 * WORK) this.typing(q % WORK);
-      else this.filing(q - 3 * WORK);
-      return;
-    }
+    this.robot.copy(robot ?? FACING);
+    if (gesture === 'type') this.typing(t);
+    else if (gesture === 'file') this.filing(t);
+    else if (gesture === 'check' || gesture === 'stamp' || gesture === 'attend') this.receive(gesture, t, clock);
+    else this.keyed(gesture, t, exit);
+    this.hold();
+  }
+
+  /** Where it stands before R-01: it types while it checks, looks from the file to R-01 and back, then hits the red button. */
+  private receive(gesture: 'check' | 'stamp' | 'attend', t: number, clock: number) {
     this.stand(0, 0);
-    const [out = 0, press = 0] = phase === 'stamp' ? track(seconds, [[0, 0, 0], [CLERK_PRESS - 0.25, 1, 0], [CLERK_PRESS, 1, 1], [CLERK_PRESS + 0.15, 1, 1], [1.7, 0, 0]]) : [];
-    // It types while it checks, and looks from the file to R-01 and back.
-    const busy = phase === 'check' ? 1 : 0;
+    const [out = 0, press = 0] = gesture === 'stamp' ? track(t, [[0, 0, 0], [CLERK_PRESS - 0.25, 1, 0], [CLERK_PRESS, 1, 1], [CLERK_PRESS + 0.15, 1, 1], [1.7, 0, 0]]) : [];
+    const busy = gesture === 'check' ? 1 : 0;
     this.reach(0, vec(mix(-0.17, -0.91, out), mix(0.94 + busy * 0.03 * Math.sin(clock * 9), 1.0025 - 0.024 * press, out), mix(0.41, 0.14, out)), DOWN, 0.06);
     this.reach(1, vec(0.16, 0.94 + busy * 0.03 * Math.sin(clock * 9 + 2), 0.44), DOWN, 0.12);
     this.cap.position.y = CAP - 0.024 * press;
     if (out > 0.4) this.look(vec(-0.91, 1, 0.14));
-    else if (busy && seconds > 0.8 && seconds < 2.4) this.look(vec(0, 1.01, 0.44));
-    else this.look(robot);
-    if (phase === 'denied') this.turn.rotation.y += 0.4 * Math.sin(seconds * 9) * bump(seconds, 0, 1.6);
+    else if (busy && t > 0.8 && t < 2.4) this.look(vec(0, 1.01, 0.44));
+    else this.look(this.robot);
+  }
+
+  /** Its eye goes from what it does to `at`, by `share`. */
+  glance(at: Vector3, share: number) {
+    if (share <= 0) return;
+    const turn = this.turn.rotation.y, tilt = this.head.rotation.x;
+    this.look(at);
+    this.turn.rotation.y = mix(turn, this.turn.rotation.y, share);
+    this.head.rotation.x = mix(tilt, this.head.rotation.x, share);
+  }
+
+  private keyed(gesture: ClerkGesture, t: number, exit: Vector3 | undefined) {
+    const { keys, watch } = KEYED[gesture]!;
+    const [lift, yaw, side, tilt, rx, ry, rz, lx, ly, lz, right, left] = track(t, keys) as [number, number, number, number, number, number, number, number, number, number, number, number];
+    this.stand(lift, yaw * DEGREE);
+    if (watch) this.look(this.robot);
+    else { this.turn.rotation.set(0, 0, 0); this.head.rotation.set(0, 0, 0); }
+    this.turn.rotation.y += side * DEGREE;
+    this.head.rotation.x = clamp(this.head.rotation.x + tilt * DEGREE, -Math.PI / 4, Math.PI / 4);
+    const tips = [vec(rx, ry, rz), vec(lx, ly, lz)] as const;
+    if (gesture === 'point' && exit) {
+      // The arm on the side of the exit goes for it, as far as it can.
+      const to = this.body.worldToLocal(exit.clone()), index = to.x > 0 ? 1 : 0;
+      const amount = track(t, [[0, 0], [0.6, 1], [2, 1], [2.6, 0]])[0]!;
+      const shoulder = this.arms[index]!.yaw.position;
+      const aimed = to.sub(shoulder).normalize().multiplyScalar(0.72).add(shoulder);
+      if (index) tips[0].set(...R);
+      tips[index].fromArray(index ? L : R).lerp(aimed, amount);
+    }
+    tips.forEach((tip, k) => {
+      const index = k as 0 | 1, shoulder = this.arms[index]!.yaw.position;
+      // Low, the fingers point at the counter; raised, they go on along the arm.
+      const along = DOWN.clone().lerp(tip.clone().sub(shoulder).normalize(), smooth((tip.y - shoulder.y + 0.2) / 0.2)).normalize();
+      this.reach(index, this.body.localToWorld(tip), along.applyQuaternion(this.body.quaternion), index ? left : right);
+    });
   }
 
   /** The keyboard, then a sheet taken, read and put back. */
   private typing(q: number) {
-    this.out = false;
-    this.box.position.set(...BOX); this.box.quaternion.identity();
+    this.things.desk = 0;
     this.stand(0, 0);
     const taps = (shift: number) => 0.5 + 0.5 * Math.sin(q * 7 + shift);
     const blend = track(q, [[0, 0], [4.8, 0], [6.1, 1], [9.8, 1], [10.9, 0], [12, 0]])[0]!;
@@ -394,29 +470,99 @@ class Joints {
     this.reach(0, tip, DOWN.clone().lerp(read, blend).normalize(), holds ? 0.04 : mix(0.12, 0.75, blend), Math.PI / 2 * blend);
     this.reach(1, vec(0.16 + 0.026 * Math.cos(q * 1.2), 0.931 + 0.04 * taps(Math.PI), 0.44 + 0.024 * Math.cos(q * 2)), DOWN, 0.12);
     this.look(vec(0, 1.01, 0.44).lerp(SCREEN, 0.5 + 0.5 * Math.sin(q * 0.62)).lerp(tip, blend));
-    if (holds && this.held) this.follow(this.paper, this.held.sheet);
+    this.things.sheet = holds ? 1 : 0;
   }
 
   /** A box brought from its shelf to the counter, then back to the same shelf. */
   private filing(q: number) {
     const [lift, yaw] = track(q, ROOT) as [number, number];
     this.stand(lift, yaw * Math.PI / 180);
-    const journey = q >= TAKES[0] && q < DROPS[0] ? 0 : q >= TAKES[1] && q < DROPS[1] ? 1 : undefined;
+    const carries = (q >= TAKES[0] && q < DROPS[0]) || (q >= TAKES[1] && q < DROPS[1]);
     const tip = this.body.localToWorld(vec(...track(q, HAND) as Vec3));
-    this.reach(0, tip, vec(0, 0, 1).applyQuaternion(this.body.quaternion), journey === undefined ? 0.8 : 0.07);
+    this.reach(0, tip, vec(0, 0, 1).applyQuaternion(this.body.quaternion), carries ? 0.07 : 0.8);
     this.reach(1, this.body.localToWorld(vec(0.29, -0.015, 0.28)), DOWN, 0.15);
     this.look(tip);
-    if (!this.held) return;
-    this.out = q > 7.5 && q < 17;
-    if (!this.out) { this.box.position.set(...BOX); this.box.quaternion.identity(); }
-    if (journey !== undefined) this.follow(this.box, this.held.box[journey]!);
-    else if (q >= DROPS[0] && q < TAKES[1]) this.held.put.decompose(this.box.position, this.box.quaternion, this.box.scale);
+    this.things.box = carries ? 1 : 0;
+    this.things.desk = q > 7.5 && q < 17 ? 1 : 0;
   }
 
-  private follow(thing: Object3D, grip: Matrix4) {
-    const { hand } = this.arms[0]!;
+  /** The sheet and the box: where they live, or in its right hand. */
+  hold() {
+    if (!this.held) return;
+    const { hand } = this.arms[0]!, { things, held } = this;
     hand.updateWorldMatrix(true, false);
-    hand.matrixWorld.clone().multiply(grip).decompose(thing.position, thing.quaternion, thing.scale);
+    this.paper.position.set(...PAPER); this.paper.quaternion.identity();
+    this.carry(this.paper, hand.matrixWorld.clone().multiply(held.sheet), things.sheet);
+    this.box.position.set(...BOX); this.box.quaternion.identity();
+    this.carry(this.box, held.put, things.desk);
+    this.carry(this.box, hand.matrixWorld.clone().multiply(held.box), things.box);
+  }
+
+  private carry(thing: Object3D, to: Matrix4, share: number) {
+    if (share <= 0) return;
+    const position = new Vector3(), quaternion = new Quaternion();
+    to.decompose(position, quaternion, new Vector3());
+    thing.position.lerp(position, share);
+    thing.quaternion.slerp(quaternion, share);
+  }
+
+  /** The value of each joint of content/kit-joints.ts now, in its own unit, nearest to `near` when an angle has several. */
+  values(near?: ReadonlyMap<string, number>): Map<string, number> {
+    const out = new Map<string, number>();
+    const put = (id: string, value: number) => out.set(id, value);
+    const angle = (id: string, radians: number) => {
+      let value = radians / DEGREE;
+      const last = near?.get(id);
+      if (last !== undefined) for (const other of [value - 360, value + 360]) if (Math.abs(other) <= 180.5 && Math.abs(other - last) < Math.abs(value - last)) value = other;
+      out.set(id, value);
+    };
+    put('buste-monte', this.body.position.y - HOME);
+    angle('buste-tourne', this.body.rotation.y);
+    angle('tete-tourne', this.turn.rotation.y);
+    angle('tete-incline', this.head.rotation.x);
+    this.arms.forEach((arm, index) => {
+      const side = SIDES[index]!;
+      const wrist = new Euler().setFromQuaternion(arm.hand.quaternion, 'XZY');
+      angle(`epaule-${side}-tourne`, arm.yaw.rotation.y);
+      angle(`epaule-${side}-leve`, -arm.upper.rotation.x);
+      angle(`coude-${side}`, -arm.fore.rotation.x);
+      angle(`poignet-${side}-plie`, wrist.x);
+      angle(`poignet-${side}-cote`, wrist.z);
+      angle(`poignet-${side}-tourne`, wrist.y);
+      put(`pince-${side}`, arm.fingers[1]!.rotation.z / DEGREE);
+    });
+    put('bouton', CAP - this.cap.position.y);
+    put('feuille', this.things.sheet * 100);
+    put('classeur', this.things.box * 100);
+    put('classeur-pose', this.things.desk * 100);
+    return out;
+  }
+
+  /** Puts joints where an animation wants them, over the pose they have. */
+  drive(values: ReadonlyMap<string, number>) {
+    const { things } = this;
+    const with_ = (id: string, use: (value: number) => void) => { const value = values.get(id); if (value !== undefined) use(value); };
+    with_('buste-monte', value => { this.body.position.y = HOME + value; });
+    with_('buste-tourne', value => { this.body.rotation.set(0, value * DEGREE, 0); });
+    with_('tete-tourne', value => { this.turn.rotation.set(0, value * DEGREE, 0); });
+    with_('tete-incline', value => { this.head.rotation.set(value * DEGREE, 0, 0); });
+    this.arms.forEach((arm, index) => {
+      const side = SIDES[index]!;
+      with_(`epaule-${side}-tourne`, value => { arm.yaw.rotation.set(0, value * DEGREE, 0); });
+      with_(`epaule-${side}-leve`, value => { arm.upper.rotation.set(-value * DEGREE, 0, 0); });
+      with_(`coude-${side}`, value => { arm.fore.rotation.set(-value * DEGREE, 0, 0); });
+      const wrist = ['plie', 'tourne', 'cote'].map(name => values.get(`poignet-${side}-${name}`));
+      if (wrist.some(value => value !== undefined)) {
+        const now = new Euler().setFromQuaternion(arm.hand.quaternion, 'XZY');
+        arm.hand.quaternion.setFromEuler(new Euler(...(wrist.map((value, k) => (value === undefined ? [now.x, now.y, now.z][k]! : value * DEGREE)) as Vec3), 'XZY'));
+      }
+      with_(`pince-${side}`, value => { arm.fingers.forEach((finger, k) => finger.rotation.set(0, 0, (k ? 1 : -1) * value * DEGREE)); });
+    });
+    with_('bouton', value => { this.cap.position.y = CAP - value; });
+    with_('feuille', value => { things.sheet = value / 100; });
+    with_('classeur', value => { things.box = value / 100; });
+    with_('classeur-pose', value => { things.desk = value / 100; });
+    this.hold();
   }
 
   private stand(lift: number, yaw: number) {
@@ -470,7 +616,7 @@ const fit = (size: Readonly<Vec3>) => {
 const station: Builder = ({ body }, { size, color }) => {
   const parts = build(color), frames = parts.map(() => new Matrix4());
   const joints = new Joints();
-  joints.pose('work', 0, 0, undefined);
+  joints.pose('type', 0);
   write('OCCUPE', frames.slice(1 + joints.frames(frames.slice(1))));
   const { matrix } = fit(size);
   parts.forEach((part, k) => { if (frames[k]!.determinant() > 1e-6) bake(body, part, frames[k]!.premultiply(matrix)); });
@@ -479,7 +625,7 @@ const station: Builder = ({ body }, { size, color }) => {
 /** The seconds it takes to go from one thing to the next: longer out of the archives. */
 const PASS = 0.6, RETURN = 1.1;
 /** Seconds between two poses: near, and from afar (docs/CLERK.md). */
-const NEAR = 0.1, FAR = 0.25;
+const NEAR = 0.1, FAR = 0.25, DRIVEN = 1 / 30;
 
 class ClerkRig implements KitRig {
   readonly geometry;
@@ -487,9 +633,12 @@ class ClerkRig implements KitRig {
   private readonly frames: Matrix4[];
   private readonly body: PosedParts;
   private readonly fit;
-  private readonly seen = { seconds: -Infinity, mode: '', text: 'OCCUPE' };
-  private pass: { from: ReturnType<Joints['keep']>; at: number; lasts: number } | undefined;
-  private readonly robot = new Vector3();
+  private readonly seen = { seconds: -Infinity, gesture: '', text: 'OCCUPE', driven: 0 };
+  /** The way from the pose it had to the one it takes; `over`: an animation came or left, its joints go along. */
+  private pass: { from: ReturnType<Joints['keep']>; at: number; lasts: number; over: boolean } | undefined;
+  /** What an animation wants of its joints (lot CLERK-2), in their own units. */
+  private readonly driven = new Map<string, number>();
+  private touched = false;
   private readonly back = new Quaternion();
 
   constructor(spec: KitRigSpec) {
@@ -497,7 +646,7 @@ class ClerkRig implements KitRig {
     for (const part of parts.slice(0, 3)) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
     this.frames = parts.map(() => new Matrix4());
     this.fit = fit(spec.size);
-    this.joints.pose('work', 0, 0, undefined);
+    this.joints.pose('type', 0);
     this.place('OCCUPE');
     this.body = new PosedParts(parts, this.frames, spec.size[1]);
     this.geometry = this.body.geometry;
@@ -509,28 +658,49 @@ class ClerkRig implements KitRig {
     for (const frame of this.frames) frame.premultiply(this.fit.matrix);
   }
 
+  pose(id: string, share: number) {
+    const joint = CLERK_JOINTS.find(item => item.id === id);
+    if (!joint) return;
+    this.driven.set(id, jointValue(joint, share));
+    this.touched = true;
+  }
+
+  release(id: string) {
+    if (this.driven.delete(id)) this.touched = true;
+  }
+
   update(object: Object3D, seconds: number, work?: RigWork) {
-    const { seen } = this, clerk = work?.clerk;
-    const phase = clerk?.phase ?? 'work';
+    const { seen, joints, driven } = this, clerk = work?.clerk;
     // The world went back (a restart, a save): from there again.
     if (seconds < seen.seconds) { seen.seconds = -Infinity; this.pass = undefined; }
-    const mode = doing(phase, seconds), changed = mode !== seen.mode, text = mode === 'files' && phase === 'work' ? 'ARCHIVAGE' : clerk?.text ?? 'OCCUPE';
-    if (!changed && text === seen.text && seconds - seen.seconds < (clerk?.far ? FAR : NEAR) - 1e-6) return false;
+    const [own, t] = doing(clerk?.phase ?? 'work', clerk?.seconds ?? 0, seconds);
+    const gesture = clerk?.gesture?.id ?? own, at = clerk?.gesture ? clerk.gesture.seconds % CLERK_GESTURES[clerk.gesture.id].seconds : t;
+    const changed = gesture !== seen.gesture, text = clerk?.text || (gesture === 'file' ? 'ARCHIVAGE' : 'OCCUPE');
+    const pace = clerk?.far ? FAR : this.touched ? DRIVEN : NEAR;
+    if (!changed && !(this.touched && (clerk?.still || !driven.size)) && text === seen.text && seconds - seen.seconds < pace - 1e-6) return false;
     // Not in the picture: it goes on from where it will be seen next.
-    if (clerk?.hidden) return false;
-    const robot = clerk && this.robot.set(...clerk.robot as Vec3).sub(object.position).applyQuaternion(this.back.copy(object.quaternion).invert()).applyMatrix4(this.fit.matrix.clone().invert());
+    if (clerk?.hidden && !clerk.still) return false;
+    const inverse = this.fit.matrix.clone().invert();
+    this.back.copy(object.quaternion).invert();
+    const local = (point: readonly number[]) => new Vector3(...point as Vec3).sub(object.position).applyQuaternion(this.back).applyMatrix4(inverse);
     this.body.settle();
-    if (changed && Number.isFinite(seen.seconds)) {
-      const from = this.joints.keep();
-      this.pass = { from, at: seconds, lasts: from[0]!.position.y > HOME + 0.05 || Math.abs(from[0]!.quaternion.y) > 0.3 ? RETURN : PASS };
+    const over = driven.size > 0 !== seen.driven > 0;
+    if (clerk?.still) this.pass = undefined;
+    else if ((changed || over) && Number.isFinite(seen.seconds)) {
+      const from = joints.keep();
+      this.pass = { from, at: seconds, over, lasts: from[0]!.position.y > HOME + 0.05 || Math.abs(from[0]!.quaternion.y) > 0.3 ? RETURN : PASS };
     }
-    seen.seconds = seconds; seen.mode = mode; seen.text = text;
-    this.joints.pose(phase, clerk?.seconds ?? 0, seconds, robot);
-    if (this.pass) {
-      const share = (seconds - this.pass.at) / this.pass.lasts;
-      if (share < 1) this.joints.blend(this.pass.from, smooth(share));
-      else this.pass = undefined;
-    }
+    Object.assign(seen, { seconds, gesture, text, driven: driven.size });
+    this.touched = false;
+    const robot = clerk && local(clerk.robot);
+    joints.pose(gesture, at, seconds, robot, clerk?.exit && local(clerk.exit));
+    // R-01 walks by while it types: a glance now and then.
+    if (robot && gesture === 'type' && !clerk.gesture && !clerk.still && robot.z > 0.6 && robot.length() < 3.4) joints.glance(robot, track(seconds % 7, [[0, 0], [0.7, 1], [2.6, 1], [3.3, 0], [7, 0]])[0]!);
+    const share = this.pass ? (seconds - this.pass.at) / this.pass.lasts : 1;
+    if (share >= 1) this.pass = undefined;
+    if (this.pass && !this.pass.over) joints.blend(this.pass.from, smooth(share));
+    if (driven.size) joints.drive(driven);
+    if (this.pass?.over) joints.blend(this.pass.from, smooth(share));
     this.place(text);
     this.body.draw();
     return true;
@@ -539,6 +709,38 @@ class ClerkRig implements KitRig {
   dispose() {
     this.geometry.dispose();
   }
+}
+
+/** How far a key may be left out (in the unit of its joint), and the time between two looks at a gesture (s). */
+const LOOSE = { '°': 3, m: 0.006, '%': 2 } as const, SAMPLE = 0.05;
+/**
+ * A gesture as keys of its joints (lot CLERK-2): what « Animer » lays on the timeline for the author
+ * to change. Joints that keep still have one key. Shares of their travel, straight from key to key.
+ */
+export function clerkGestureKeys(gesture: ClerkGesture): { readonly part: string; readonly title: string; readonly keys: readonly (readonly [t: number, share: number])[] }[] {
+  const { seconds } = CLERK_GESTURES[gesture];
+  const joints = new Joints(), count = Math.round(seconds / SAMPLE);
+  const seen: Map<string, number>[] = [];
+  for (let k = 0; k <= count; k++) {
+    // The last instant of a round is that of its end, not of the next one.
+    joints.pose(gesture, Math.min(seconds - 1e-4, k * seconds / count));
+    seen.push(joints.values(seen[k - 1]));
+  }
+  return CLERK_JOINTS.map(joint => {
+    const values = seen.map(values => clamp(values.get(joint.id)!, joint.from, joint.to));
+    const kept = new Set([0, count]);
+    const cut = (a: number, b: number) => {
+      let worst = LOOSE[joint.unit] as number, at = 0;
+      for (let k = a + 1; k < b; k++) {
+        const off = Math.abs(values[k]! - mix(values[a]!, values[b]!, (k - a) / (b - a)));
+        if (off > worst) { worst = off; at = k; }
+      }
+      if (at) { kept.add(at); cut(a, at); cut(at, b); }
+    };
+    cut(0, count);
+    const keys = [...kept].sort((a, b) => a - b).map(k => [Math.round(k * seconds / count * 100) / 100, Math.round(jointShare(joint, values[k]!) * 1000) / 1000] as const);
+    return { part: joint.id, title: jointTitle(joint), keys: keys.every(key => key[1] === keys[0]![1]) ? keys.slice(0, 1) : keys };
+  });
 }
 
 export const decorLot40Builders = { 'clerk-station': station } as const;

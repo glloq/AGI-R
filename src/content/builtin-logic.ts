@@ -138,8 +138,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     if (mechanism?.type === 'clerk') {
       kind ||= 'Guichet de CLERK';
-      sentences.push(`Quand R-01 se tient devant le comptoir, à moins de ${n(mechanism.range)} m : contrôle son dossier en ${s(CLERK_SECONDS.greet + CLERK_SECONDS.check)}`,
-        `Quand le dossier est en règle : le tamponne${mechanism.code ? `, affiche « CODE ${mechanism.code} »` : ''} et ouvre ses sorties ; sinon affiche « REFUSE », et R-01 peut revenir`,
+      sentences.push(`Quand R-01 se tient devant le comptoir, à moins de ${n(mechanism.range)} m : ${mechanism.call ? `attend E, puis contrôle son dossier en ${s(CLERK_SECONDS.check)}` : `contrôle son dossier en ${s(CLERK_SECONDS.greet + CLERK_SECONDS.check)}`}`,
+        `Quand le dossier est en règle : le tamponne${mechanism.code ? `, affiche « CODE ${mechanism.code} »` : ''} et ouvre ses sorties ; sinon affiche « REFUSE »${mechanism.refusal ? `, dit « ${mechanism.refusal} »` : ''}, et R-01 peut revenir`,
+        'Quand on appuie sur E devant lui : contrôle de nouveau un dossier refusé, montre la sortie si elle est ouverte, s’impatiente pendant le contrôle',
         mechanism.shut ? 'Quand R-01 est passé et s’est éloigné : referme ses sorties' : 'Quand R-01 est passé : laisse ses sorties ouvertes',
         ...(mechanism.exits ?? []).map(exit => `Tant que ${quoted(exit.when)} n’est pas actif : garde ${quoted(exit.door)} fermée, dossier validé ou non`));
     }

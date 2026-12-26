@@ -7,20 +7,32 @@ import { direct, drive, settle } from './complexe-kit';
 it('joué : CLERK refuse R-01, puis tamponne son formulaire et lui ouvre le conduit', () => {
   const world = new World(direct());
   world.placeRobot(2.2, 4, 0);
-  // Out of the capsule, R-01 is not received before it comes to the counter.
+  // Out of the capsule, CLERK already sees it over its counter, and waits.
   settle(world, 2);
-  expect(world.clerk(CLERK_TEST.clerk)!.phase).toBe('work');
+  expect(world.clerk(CLERK_TEST.clerk)!.phase).toBe('greet');
   drive(world, [[CLERK_AT[0], 4.7]]);
-  settle(world, 6);
+  // It waits to be spoken to, then says what is missing (CLERK-2).
+  settle(world, 4);
+  expect(world.clerk(CLERK_TEST.clerk)!.phase).toBe('greet');
+  expect(world.interactables()[0]?.id).toBe(CLERK_TEST.clerk);
+  expect(world.apply({ type: 'interact', entity: CLERK_TEST.clerk })).toBe(true);
+  settle(world, 4);
   expect(world.clerk(CLERK_TEST.clerk)!.text).toBe('REFUSE');
+  expect(world.announcements()[0]?.message).toContain('formulaire de transit');
   expect(world.active(CLERK_TEST.hatch)).toBe(false);
   drive(world, [[0.45, 4.68]]);
   expect(world.apply({ type: 'interact', entity: CLERK_TEST.form })).toBe(true);
   drive(world, [[CLERK_AT[0], 4.7]]);
-  settle(world, 9);
+  settle(world, 0.5);
+  expect(world.apply({ type: 'interact', entity: CLERK_TEST.clerk })).toBe(true);
+  settle(world, 6);
   expect(world.clerk(CLERK_TEST.clerk)).toMatchObject({ phase: 'open' });
   expect(world.active(CLERK_TEST.hatch)).toBe(true);
-  drive(world, [[2.6, 4.3], [3.05, 5.75], [5.8, 5.83], [6.3, 6.3]]);
+  // R-01 leaves: CLERK looks for the next in line, an animation of its joints.
+  drive(world, [[2.6, 4.3], [3.05, 4.5]]);
+  settle(world, 0.2);
+  expect(world.animation?.status(CLERK_TEST.clip)).toBe('playing');
+  drive(world, [[3.05, 5.75], [5.8, 5.83], [6.3, 6.3]]);
   expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
   drive(world, [[12.6, 6.3]]);
   expect(world.player[0]).toBeGreaterThan(12.3);

@@ -1,4 +1,4 @@
-# 197 · CLERK, le guichet des conduits (CLERK-1)
+# 197 · CLERK, le guichet des conduits (CLERK-1, CLERK-2)
 
 Demande de greg (2026-12-26) : ajouter le robot CLERK au monde pour le contrôle des conduits, avec le modèle 3D de son prototype V12 dans le Lab. Personnage et contrat : `docs/CLERK.md`. Décision : ADR 0269.
 
@@ -9,7 +9,8 @@ R-01 arrive devant le comptoir. CLERK lève la tête, lit le dossier, puis tampo
 | Afficheur | Quand |
 |---|---|
 | OCCUPE, ARCHIVAGE | il travaille, personne devant lui |
-| ATTENDRE, CONTROLE | R-01 est arrivé, le dossier est lu |
+| ATTENDRE (ou SUIVANT, PRESENTER), CONTROLE | R-01 est arrivé (ou CLERK attend E), le dossier est lu |
+| PATIENCE, SILENCE, SOUPIR | E pressé pendant le contrôle |
 | APTE, puis CODE xxxx, ACCES, PASSER | dossier validé, sorties ouvertes |
 | REFUSE | dossier non validé ; R-01 peut revenir |
 | SUIVANT | R-01 a franchi une sortie |
@@ -33,11 +34,32 @@ Il se redessine 10 fois par seconde de près, 4 fois de loin, jamais hors de l'i
 
 ## 4. Dans Complexe
 
-CLERK est au mur sud de l'accueil et tient la trappe du conduit vers la pièce sombre, qui s'ouvrait seule avant. Son dossier est le bouton « Formulaire de transit », au mur ouest. Le Niveau 1 et le Niveau 2 ne changent pas (`docs/CLERK.md` demande une validation d'abord).
+CLERK attend E et dit ce qui manque quand il refuse. Quand R-01 s'en va, l'animation « CLERK : au suivant » (Animer) est lancée par une réaction (Orchestrer). Il est au mur sud de l'accueil et tient la trappe du conduit vers la pièce sombre, qui s'ouvrait seule avant. Son dossier est le bouton « Formulaire de transit », au mur ouest. Le Niveau 1 et le Niveau 2 ne changent pas (`docs/CLERK.md` demande une validation d'abord).
 
 ## 5. Limites
 
+- Les ombres de CLERK ne suivent pas ses gestes : les redessiner coûterait plus que cela ne montre.
+- La feuille et le classeur ne se prennent que dans la main droite.
 - Pas de modèle allégé pour le lointain.
 - Les modes FIN_NIVEAU, TRANSIT, ROUTAGE et SERVICE du contrat ne sont pas des réglages : ils viennent de ce qu'on relie aux sorties.
 - Le gabarit d'une sortie n'est pas vérifié par CLERK : c'est la porte ou le conduit qui le fixe.
 - Images par seconde sur le PC de greg : non mesurées.
+
+## 6. L'animer librement (CLERK-2)
+
+Demande de greg (2026-12-26) : CLERK doit pouvoir être animé de n'importe quelle façon.
+
+- **Articulations** : CLERK choisi dans Animer montre 22 curseurs. Buste (monte, tourne), tête (tourne, s'incline), et pour chaque bras épaule, coude, poignet, pince ; puis le bouton rouge, la feuille et le classeur. Un curseur relâché pose une clé, comme sur un modèle articulé de Meshs (`model.part`).
+- **Ce qu'une animation ne touche pas continue tout seul** : on peut ne tourner que la tête pendant qu'il tape. À la fin d'une animation « revient à l'état du niveau », il reprend son travail d'un seul mouvement.
+- **Gestes tout faits** : 17 (saluer, refuser, montrer, danser, dormir…), dans la liste en tête des articulations. Ils se posent en clés ordinaires à la tête de lecture, puis se changent une à une.
+- **Où c'est** : courses et noms dans `src/content/kit-joints.ts`, gestes dans `src/content/clerk-gestures.ts`, poses dans `assets-decor-40.ts`. Un autre objet du kit peut avoir ses articulations de la même façon : une ligne dans `kitJointsOf`, et `pose` / `release` dans son animation.
+- L'animation ne décide jamais d'une autorisation : un tampon animé n'ouvre rien.
+
+## 7. L'échange avec R-01 (CLERK-2)
+
+- **E devant le comptoir** : présente le dossier, le représente après un refus, fait remontrer la sortie et le code quand c'est ouvert. Pendant le contrôle, CLERK s'impatiente de plus en plus.
+- **« Attend que R-01 se présente (E) »** : le contrôle ne part plus tout seul.
+- **« Ce qu'il dit quand il refuse »** : sous-titre pour le joueur, écrit par l'auteur.
+- **Fiche, « Gestes »** : un geste ou une animation par moment (arrivée, contrôle, tampon, refus, dérangé, départ, sortie franchie). Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer.
+- **Orchestrer** : sept moments à écouter, et l'action « Geste : … » ou « Écrire sur l'afficheur ».
+- Il jette un œil à R-01 qui passe pendant qu'il tape, et tend le bras vers la sortie ouverte.

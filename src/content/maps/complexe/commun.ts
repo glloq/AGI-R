@@ -109,5 +109,6 @@ export interface ComplexePart {
   ziaKeywords?: Part<'ziaKeywords'>;
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  animations?: Pick<Part<'animations'>, 'clips'>;
   finish?: (room: Room) => Room;
 }

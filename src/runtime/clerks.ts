@@ -1,4 +1,5 @@
 import { CLERK_PRESS, CLERK_SECONDS, clerkExits, clerkText, exitCondition, exitLetter, isClerk, type ClerkEvent, type ClerkMechanism, type ClerkPhase } from '../content/clerk';
+import { CLERK_GESTURES, type ClerkGesture } from '../content/clerk-gestures';
 import type { Entity, Room } from '../content/room';
 import { frontYaw } from './facing';
 import { commandSource } from './reaction-state';
@@ -11,6 +12,12 @@ export interface ClerkState {
   granted: boolean;
   /** R-01 stands in one of its exits. */
   crossing: boolean;
+  /** R-01 presented itself (E). */
+  called?: true | undefined;
+  /** How many times E was pressed while it looked at the file. */
+  pestered?: number | undefined;
+  /** A gesture or words asked by a reaction, or its own answer to E (`own`: it ends with the phase). */
+  asked?: { gesture?: ClerkGesture | undefined; text?: string | undefined; seconds: number; lasts: number; own?: true | undefined } | undefined;
 }
 interface Exit { readonly door: Entity; readonly source: string; readonly when: string | undefined }
 interface Item { readonly entity: Entity; readonly config: ClerkMechanism; readonly exits: readonly Exit[]; state: ClerkState }
@@ -19,7 +26,9 @@ export interface ClerkHost {
   signal(id: string): boolean | number | undefined;
   /** Where R-01 is, live. */
   readonly player: readonly number[];
-  event(entity: string, event: ClerkEvent | 'stamps'): void;
+  event(entity: string, event: ClerkEvent): void;
+  /** Words the player reads. */
+  say(text: string): void;
 }
 
 /** Closer than this to the middle of a door, R-01 is in it; further than `LEFT`, it went through (m). */
@@ -72,9 +81,43 @@ export class Clerks {
   show(id: string) {
     const item = this.items.find(({ entity }) => entity.id === id);
     if (!item) return undefined;
-    const { phase, seconds } = item.state;
+    const { phase, seconds, asked } = item.state;
     const open = item.exits.length > 1 ? item.exits.map((exit, index) => (this.isOpen(item, exit) ? exitLetter(index) : '')).join('') : '';
-    return { phase, seconds, text: clerkText(phase, seconds, item.config.code, open) };
+    const exit = item.exits.find(other => this.isOpen(item, other))?.door.position;
+    return {
+      phase, seconds, text: asked?.text ?? clerkText(phase, seconds, item.config.code, open, item.config.call), exit,
+      ...(asked?.gesture ? { gesture: { id: asked.gesture, seconds: asked.seconds } } : {}),
+    };
+  }
+
+  /** A reaction asks for a gesture or words; the counter goes on with R-01's file meanwhile. */
+  order(id: string, { gesture, text, seconds }: { readonly gesture?: ClerkGesture | undefined; readonly text?: string | undefined; readonly seconds?: number | undefined }) {
+    const item = this.items.find(({ entity }) => entity.id === id);
+    if (!item) return false;
+    item.state.asked = { ...(gesture ? { gesture } : {}), ...(text ? { text } : {}), seconds: 0, lasts: seconds ?? (gesture ? CLERK_GESTURES[gesture].seconds : 3) };
+    return true;
+  }
+
+  /** Whether E does something here: R-01 stands before it, and it is not stamping. */
+  receives(id: string) {
+    const item = this.items.find(({ entity }) => entity.id === id);
+    return item !== undefined && item.state.phase !== 'stamp' && this.sees(item);
+  }
+
+  /** E: the file is presented, or again; the way out shown again; pressed during the check, it loses patience. */
+  call(id: string) {
+    if (!this.receives(id)) return false;
+    const { state } = this.items.find(({ entity }) => entity.id === id)!;
+    const answer = (gesture: ClerkGesture, text?: string) => { state.asked = { gesture, ...(text ? { text } : {}), seconds: 0, lasts: CLERK_GESTURES[gesture].seconds, own: true }; };
+    if (state.phase === 'open') {
+      state.seconds = 0;
+      answer('point');
+    } else if (state.phase === 'check') {
+      const times = state.pestered = (state.pestered ?? 0) + 1;
+      answer(times === 1 ? 'patience' : times === 2 ? 'knock' : 'facepalm', times === 1 ? 'PATIENCE' : times === 2 ? 'SILENCE' : 'SOUPIR');
+      this.host.event(id, 'pestered');
+    } else state.called = true;
+    return true;
   }
 
   /** R-01 stands before the counter, on its floor. */
@@ -99,8 +142,18 @@ export class Clerks {
       const seen = this.sees(item);
       const good = this.host.input(entity.id, 'in') !== false
         && (!item.exits.length || item.exits.some(exit => exit.when === undefined || this.host.signal(exit.when) === true));
-      const go = (phase: ClerkPhase) => { state.phase = phase; state.seconds = 0; moved = true; };
+      const go = (phase: ClerkPhase) => {
+        const left = !seen && !['work', 'next'].includes(state.phase);
+        Object.assign(state, { phase, seconds: 0 });
+        delete state.called;
+        delete state.pestered;
+        if (state.asked?.own) delete state.asked;
+        moved = true;
+        if (left) this.host.event(entity.id, 'leaves');
+        if (phase === 'check') this.host.event(entity.id, 'checks');
+      };
       state.seconds += seconds;
+      if (state.asked && (state.asked.seconds += seconds) >= state.asked.lasts) { delete state.asked; moved = true; }
       const over = (phase: keyof typeof CLERK_SECONDS) => state.seconds >= CLERK_SECONDS[phase] - 1e-9;
       switch (state.phase) {
         case 'work': case 'next':
@@ -109,12 +162,15 @@ export class Clerks {
             this.host.event(entity.id, 'arrives');
           } else if (state.phase === 'next' && over('next')) go('work');
           break;
-        case 'greet': if (!seen) go('work'); else if (over('greet')) go('check'); break;
+        case 'greet': if (!seen) go('work'); else if (state.called || (!config.call && over('greet'))) go('check'); break;
         case 'check':
           if (!seen) go('work');
           else if (over('check')) {
             go(good ? 'stamp' : 'denied');
-            if (!good) this.host.event(entity.id, 'denied');
+            if (!good) {
+              this.host.event(entity.id, 'denied');
+              if (config.refusal) this.host.say(config.refusal);
+            }
           }
           break;
         case 'stamp':
@@ -122,8 +178,8 @@ export class Clerks {
           if (!state.granted && state.seconds >= CLERK_PRESS - 1e-9) { state.granted = true; moved = true; this.host.event(entity.id, 'stamps'); }
           if (over('stamp')) go('open');
           break;
-        // Turned down: another look as soon as the file is good, else when R-01 comes back.
-        case 'denied': if (!seen && over('denied')) go('work'); else if (seen && good && over('denied')) go('check'); break;
+        // Turned down: another look as soon as the file is good (or at E), else when R-01 comes back.
+        case 'denied': if (!seen && over('denied')) go('work'); else if (seen && (state.called || (!config.call && good && over('denied')))) go('check'); break;
         case 'open': if (!seen) go('next'); break;
       }
       // Through an exit, then well clear of it: never shut on R-01.
@@ -141,13 +197,13 @@ export class Clerks {
   }
 
   get state(): Record<string, ClerkState> {
-    return Object.fromEntries(this.items.map(({ entity, state }) => [entity.id, { ...state }]));
+    return Object.fromEntries(this.items.map(({ entity, state }) => [entity.id, structuredClone(state)]));
   }
 
   /** Absent in a save made before the counter was put there: it starts afresh. */
   restore(state: Readonly<Record<string, ClerkState>> = {}) {
     if (!Object.keys(state).every(id => this.items.some(item => item.entity.id === id))) return false;
-    for (const item of this.items) if (state[item.entity.id]) item.state = { ...state[item.entity.id]! };
+    for (const item of this.items) if (state[item.entity.id]) item.state = structuredClone(state[item.entity.id]!);
     return true;
   }
 }

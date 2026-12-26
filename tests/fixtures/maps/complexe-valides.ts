@@ -54,7 +54,10 @@ import store from './complexe-valides/99-reserve';
 const withoutPropsToJudge = (room: Room): Room => ({ ...room, links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH), entities: room.entities.filter(entity => !([...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
 /** CLERK, its form and their wires out of the map. */
-export const withoutClerk = (room: Room): Room => ({ ...room, links: room.links.filter(link => link.from !== CLERK_TEST.clerk && link.to !== CLERK_TEST.clerk), entities: room.entities.filter(entity => entity.id !== CLERK_TEST.clerk && entity.id !== CLERK_TEST.form) });
+export const withoutClerk = (room: Room): Room => ({ ...room,
+  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== CLERK_TEST.clip) } } : {}),
+  ...(room.reactions ? { reactions: room.reactions.filter(reaction => reaction.id !== CLERK_TEST.reaction) } : {}),
+  links: room.links.filter(link => link.from !== CLERK_TEST.clerk && link.to !== CLERK_TEST.clerk), entities: room.entities.filter(entity => entity.id !== CLERK_TEST.clerk && entity.id !== CLERK_TEST.form) });
 
 export const complexeValidesRoom = (): Room => withoutClerk(withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,

@@ -192,8 +192,10 @@ const NO_SLIDES = {
  * A level without any lift, belt, surveillance camera or printer (family « machines », lot
  * OPTIM-5): what the world reads of them, answered empty.
  */
+/** How long the words of a counter that turns a file down stay (s). */
+const CLERK_REFUSAL_SECONDS = 5;
 const NO_MACHINES = {
-  count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length,
+  count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length, order: () => false, receives: () => false,
   landings: () => [], points: () => [], outputs: () => [], show: () => undefined, offset: () => undefined, offsetOf: () => undefined, call: () => false,
   speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
 } as unknown as Elevators & Conveyors & Cameras & Printers & Clerks;
@@ -1129,6 +1131,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
+      clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
       placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
@@ -1137,11 +1140,13 @@ export class World {
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       robot: (state: RobotState) => (state === 'lamp' ? this.body.lamp : state === 'arms' ? this.armsOut : state === 'holding' ? this.gripper.held !== undefined : this.body.mode === state),
-      say: (text: string, seconds: number, style?: SayStyle) => {
-        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
-        this.changes++;
-      },
+      say: (text: string, seconds: number, style?: SayStyle) => this.announce(text, seconds, style),
     };
+  }
+
+  private announce(text: string, seconds: number, style?: SayStyle) {
+    this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
+    this.changes++;
   }
 
   /** What the player may not do now: a cinematic's lock, or the strongest lock of the reactions running (v35). */
@@ -2862,9 +2867,10 @@ export class World {
       input: (id, port) => this.inputValue(id, port),
       signal: id => this.signals.get(id),
       event: (entity, event) => {
-        if (event !== 'stamps') this.reactions?.clerk(entity, event);
-        if (event !== 'passed' && this.clerkCues.length < MAX_KNOCKS) this.clerkCues.push({ entity, event });
+        this.reactions?.clerk(entity, event);
+        if ((event === 'arrives' || event === 'stamps' || event === 'denied') && this.clerkCues.length < MAX_KNOCKS) this.clerkCues.push({ entity, event });
       },
+      say: text => this.announce(text, CLERK_REFUSAL_SECONDS),
     };
   }
   /** What a counter is doing and what its display says; undefined for anything else. */
@@ -4840,7 +4846,8 @@ export class World {
       const point = this.interactionPoint(entity);
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       const hand = interactive && !this.directed && !this.terminals?.of(entity.id) ? handGesture(entity) : undefined;
-      if (hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
+      // CLERK answers whoever stands before its counter, wide as it is (CLERK-2).
+      if (entity.mechanism?.type === 'clerk' ? !this.clerks.receives(entity.id) : hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
       // A locked exit has nothing to offer E: a control beside it comes first (LIENS-33, docs/140).
@@ -5193,6 +5200,12 @@ export class World {
     keypad: () => false,
     // v30: E on a speaker or an intercom makes its announcement again (docs/engine/30).
     speaker: ({ id }) => this.speakers.start(id) && this.commitOutput(id, true),
+    // CLERK-2: E presents the file, or presses the one who looks at it.
+    clerk: ({ id }) => {
+      if (!this.clerks.call(id)) return false;
+      this.changes++;
+      return true;
+    },
   };
 
   private activate(id: string): boolean {

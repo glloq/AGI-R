@@ -33,7 +33,7 @@ import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
-import { clerkExitsSection } from './clerk-panel';
+import { clerkExitsSection, clerkGesturesSection } from './clerk-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -2132,6 +2132,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
+      const gestures = clerkGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      if (gestures) body.append(gestures);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));

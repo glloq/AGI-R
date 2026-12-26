@@ -1,6 +1,7 @@
 import type { BufferGeometry, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
 import type { ClerkPhase } from '../../content/clerk';
+import type { ClerkGesture } from '../../content/clerk-gestures';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -18,6 +19,9 @@ export interface KitRig {
    * picture changes. `seconds`: the world's clock. `work`: what a machine of a production line does.
    */
   update(object: Object3D, seconds: number, work?: RigWork): boolean;
+  /** Lot CLERK-2: puts joint `id` (content/kit-joints.ts) at a share of its travel, until {@link KitRig.release}. */
+  pose?(id: string, share: number): void;
+  release?(id: string): void;
   dispose(): void;
 }
 
@@ -30,7 +34,11 @@ export interface RigWork {
   /** Where the hand of an arm is, in the room. */
   readonly hand?: Readonly<Vec3> | undefined;
   /** What CLERK does at its counter, what its display says, where R-01 is in the room; far from the camera, or out of its sight. */
-  readonly clerk?: { readonly phase: ClerkPhase; readonly seconds: number; readonly text: string; readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean };
+  readonly clerk?: {
+    readonly phase: ClerkPhase; readonly seconds: number; readonly text: string; readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean;
+    /** The gesture asked of it, how long it has been at it (CLERK-2); where the exit it opened is; the Lab shows it at rest: no way between two poses. */
+    readonly gesture?: { readonly id: ClerkGesture; readonly seconds: number } | undefined; readonly exit?: readonly number[] | undefined; readonly still?: boolean;
+  };
   /** The number it shows (a counter). */
   readonly value?: number;
 }

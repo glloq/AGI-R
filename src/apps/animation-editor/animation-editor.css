@@ -273,6 +273,8 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-prop > .level-palette-swatches, .anim-field > .level-palette-swatches { grid-row: 2; grid-column: 1 / -1; margin: 0 0 2px; }
 /* Curseurs d'articulations (lot AR-3, docs/105): one slider per joint of the selected model. */
 .anim-joints { display: grid; gap: 4px; margin-top: 4px; }
+.anim-joint-group { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.anim-joint-group:empty { display: none; }
 .anim-joint input[type='range'] { width: 100%; min-width: 0; }
 .anim-prop.anim-joint { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 3.8em auto; }
 .anim-key.is-keyed { background: #d7a464; color: #132129; }

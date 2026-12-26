@@ -194,6 +194,67 @@ describe('CLERK à l’image', () => {
     }
   });
 
+  it('E présente le dossier, le représente après un refus, agace CLERK pendant le contrôle, remontre la sortie', () => {
+    const room = level({ call: true, refusal: 'Il manque le tampon bleu.' }, { links: [{ from: 'file', to: 'clerk', input: 'in' }, { from: 'clerk', to: 'door-a', input: 'in' }] });
+    const world = new World(room), press = () => world.apply({ type: 'interact', entity: 'clerk' }), counter = () => world.clerk('clerk')!;
+    run(world, 0.5);
+    expect(press()).toBe(false);
+    put(world, FRONT);
+    run(world, 4);
+    // It waits as long as it takes.
+    expect(counter()).toMatchObject({ phase: 'greet' });
+    expect(world.interactables().map(item => item.id)).toContain('clerk');
+    expect(press()).toBe(true);
+    run(world, 0.1);
+    expect(counter().phase).toBe('check');
+    for (const [text, gesture] of [['PATIENCE', 'patience'], ['SILENCE', 'knock'], ['SOUPIR', 'facepalm']]) {
+      expect(press()).toBe(true);
+      expect(counter()).toMatchObject({ text, gesture: { id: gesture } });
+    }
+    // Saved in the middle, the same goes on.
+    const twin = World.restore(room, world.snapshot())!;
+    expect(twin.clerk('clerk')).toEqual(counter());
+    run(world, CLERK_SECONDS.check);
+    expect(counter()).toMatchObject({ phase: 'denied', text: 'REFUSE' });
+    expect(world.announcements()[0]!.message).toBe('Il manque le tampon bleu.');
+    run(world, 4);
+    expect(counter().phase).toBe('denied');
+    world.apply({ type: 'interact', entity: 'file' });
+    run(world, 4);
+    expect(counter().phase).toBe('denied');
+    if (!world.active('file')) { put(world, [-1, 2.4]); world.apply({ type: 'interact', entity: 'file' }); put(world, FRONT); run(world, 0.1); }
+    expect(world.active('file')).toBe(true);
+    press();
+    run(world, CLERK_SECONDS.check + 0.2);
+    expect(counter().phase).toBe('stamp');
+    expect(press()).toBe(false);
+    run(world, CLERK_SECONDS.stamp);
+    expect(counter().phase).toBe('open');
+    run(world, 3);
+    press();
+    expect(counter()).toMatchObject({ text: 'CODE 0306', gesture: { id: 'point' }, exit: [4, 0.4, 3] });
+  });
+
+  it('ses moments déclenchent des réactions ; un geste ou un texte demandé passe devant le sien', () => {
+    const say = (event: string, step: object) => ({ id: `r-${event}`, label: event, when: [{ on: 'clerk', entity: 'clerk', event }], do: [step] });
+    const world = new World(level({}, { reactions: [
+      say('arrives', { do: 'clerk', entity: 'clerk', gesture: 'dance', text: 'BONJOUR', seconds: 2 }), say('stamps', { do: 'clerk', entity: 'clerk', gesture: 'nod' }), say('leaves', { do: 'clerk', entity: 'clerk', text: 'AU REVOIR' }),
+    ] }));
+    put(world, FRONT);
+    run(world, 0.5);
+    expect(world.clerk('clerk')).toMatchObject({ phase: 'greet', text: 'BONJOUR', gesture: { id: 'dance' } });
+    // The check starts all the same; the gesture ends when asked.
+    run(world, 1);
+    expect(world.clerk('clerk')).toMatchObject({ phase: 'check', gesture: { id: 'dance' } });
+    run(world, 1.5);
+    expect(world.clerk('clerk')!.gesture).toBeUndefined();
+    run(world, DONE - 3);
+    put(world, AWAY);
+    run(world, 0.3);
+    expect(world.clerk('clerk')!.text).toBe('AU REVOIR');
+    for (const step of [{ do: 'clerk', entity: 'file', gesture: 'nod' }, { do: 'clerk', entity: 'clerk' }]) expect(() => level({}, { reactions: [say('arrives', step)] })).toThrow();
+  });
+
   it('bouge dix fois par seconde, quatre de loin, pas du tout hors de l’image', () => {
     const rig = kitRigs['clerk-station']!(spec), object = new Object3D();
     const moves = (from: number, change: object) => {

@@ -21,3 +21,9 @@ Date : 2026-12-26. Lot CLERK-1 (docs/197).
 
 - Quatre sorties, douze caractères.
 - Une porte déjà commandée par autre chose n'est pas proposée comme sortie.
+
+## Complément CLERK-2 (2026-12-26)
+
+- Ses articulations passent par la piste `model.part` déjà là, ouverte aux objets du kit qui en déclarent (`content/kit-joints.ts`). Pas de second système d'animation, pas de montée de schéma.
+- Chaque articulation animée remplace celle du geste en cours, les autres continuent. La cinématique inverse ne sert qu'aux gestes tout faits, convertis en clés à la pose dans Animer.
+- Les gestes choisis dans sa fiche sont des réactions du niveau, pas des champs du mécanisme : aucune logique cachée.
