@@ -9,7 +9,7 @@ export const box = (id: string, label: string, position: readonly [number, numbe
 
 /** Each room as a box [x, z, width, depth], for its decor, its zone and the tests (greg's document, § 6). */
 export const ROOMS = {
-  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 5],
+  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 5], transit: [2.9, 30.6, 2.2, 2.2],
 } as const satisfies Record<string, Rect>;
 export type Room2 = keyof typeof ROOMS;
 
@@ -36,7 +36,7 @@ export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2
  *          │ 06 Sport                           │
  *     z 24 ├──↓───┬─────────────────────────────┘
  *          │ Bilan│
- *     z 29 └──────┘
+ *     z 29 └────↓─┘  CLERK's duct, then the shaft
  */
 export function niveau2Plan(): FloorPlanInput {
   const none = { fixtures: { kind: 'none' as const } };
@@ -51,7 +51,10 @@ export function niveau2Plan(): FloorPlanInput {
       room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { ...none, height: 3.5, floor: { material: 'tiles', tint: '#c9c5bb' }, walls: { material: 'plaster', tint: '#d6d0c3' } }),
       room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#b9bfc1' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
       room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
+      room('transit', 'Gaine de transit', ROOMS.transit, 'technical', { ...none, floor: concrete('#8d9698'), walls: { material: 'plaster', tint: '#9aa5a9' } }),
     ],
+    // The way out: CLERK holds its hatch (docs/197). The level ends inside, before the shaft it leads to.
+    ducts: [{ id: 'sortie', points: [[4.1, 28.6], [4.1, 31.2]], hatch: [true, false], light: true }],
     doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11.25, 14), door('resultats', 2.5, 24)],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],

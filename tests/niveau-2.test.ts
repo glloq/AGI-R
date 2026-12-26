@@ -4,6 +4,7 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan } from '../src/content/maps/niveau-2/commun';
+import { HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema, type Entity } from '../src/content/room';
@@ -104,7 +105,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
   });
 
-  it('garde la camisole, ne fait parler que ZIA et n’invente pas de code', () => {
+  it('garde la camisole, ne fait parler que ZIA (CLERK n’a pas de voix) et n’invente pas de code', () => {
     expect(room.settings?.trainee).toBe(true);
     expect(JSON.stringify([room.reactions, room.dialogues, room.entities])).not.toMatch(/"who":/);
     expect(LEVEL_3_CODE).toBe('À DÉFINIR');
@@ -118,7 +119,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(crossed).toEqual([]);
   });
 
-  it('se joue du sas à la porte du niveau 03', () => {
+  it('se joue du sas au conduit de CLERK', () => {
     const world = start();
     expect(['camera', 'boost'].map(id => world.can(id as 'camera'))).toEqual([false, false]);
     expect(open(world, 'test-04')).toBe(false);
@@ -130,12 +131,17 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect([world.can('camera'), open(world, 'test-06'), world.can('boost')]).toEqual([true, true, false]);
     sport(world);
     expect([world.can('boost'), open(world, 'resultats')]).toEqual([true, true]);
-    expect(goes(world, [2.5, 23.4], [2.5, 26.5])).toBe(true);
+    expect(goes(world, [2.5, 23.4], [2.5, 25])).toBe(true);
     settle(world, 9);
     expect(world.stats.state.values.objectives).toBe(5);
-    expect(goes(world, [2.5, 28.3])).toBe(true);
-    const door = world.interactables().find(entity => entity.id === 'sortie')!;
-    expect(world.canExit(door)).toBe(true);
+    // CLERK looks busy, checks the file, then opens the hatch: a short wait, never a refusal.
+    expect(world.active(HATCH)).toBe(false);
+    expect(goes(world, [2, 26.4])).toBe(true);
+    let wait = 0;
+    while (!world.active(HATCH) && wait < 15) { settle(world, 0.5); wait += 0.5; }
+    expect(wait).toBeGreaterThanOrEqual(3);
+    expect(wait).toBeLessThan(12);
+    expect(goes(world, [4.1, 27], [4.1, 29.4])).toBe(true);
     expect(said(world)).toContain('instructions légèrement moins élémentaires');
   });
 
