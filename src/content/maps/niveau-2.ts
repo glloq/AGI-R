@@ -51,6 +51,6 @@ export function niveau2Room(): Room {
       { id: 'test-06', label: 'Test 06 : sport', signal: 'test06-pass', expected: true },
       { id: 'bilan', label: 'Lire ses résultats', signal: 'level02-complete', expected: true },
     ] },
-    stats: { show: ['time', 'distance', 'photos', 'bumps', 'battery-left', 'zia-answers'] },
+    stats: { show: ['time', 'distance', 'bumps', 'photos', 'battery-left', 'zia-answers'] },
   });
 }

@@ -9,7 +9,7 @@ export const box = (id: string, label: string, position: readonly [number, numbe
 
 /** Each room as a box [x, z, width, depth], for its decor, its zone and the tests (greg's document, § 6). */
 export const ROOMS = {
-  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 5], transit: [2.9, 30.6, 2.2, 2.2],
+  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 6],
 } as const satisfies Record<string, Rect>;
 export type Room2 = keyof typeof ROOMS;
 
@@ -19,6 +19,8 @@ export const WORDS = { far: 'OBÉIR', high: 'PRODUIRE', low: 'SOURIRE' } as cons
 export const INSPECTION = true;
 /** The code of level 03: greg has not chosen it yet, so the last board says so. */
 export const LEVEL_3_CODE = 'À DÉFINIR';
+/** The duct CLERK opens, out through the south wall. */
+export const WAY_OUT_DUCT = 'sortie';
 /** Test 06, tenths of a second allowed from the green light to the timed door: at first, after 2 failures, after 4. */
 export const COURSE_LIMITS = [250, 320, 480] as const;
 
@@ -36,7 +38,7 @@ export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2
  *          │ 06 Sport                           │
  *     z 24 ├──↓───┬─────────────────────────────┘
  *          │ Bilan│
- *     z 29 └────↓─┘  CLERK's duct, then the shaft
+ *     z 30 └────↓─┘  CLERK's duct
  */
 export function niveau2Plan(): FloorPlanInput {
   const none = { fixtures: { kind: 'none' as const } };
@@ -51,10 +53,9 @@ export function niveau2Plan(): FloorPlanInput {
       room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { ...none, height: 3.5, floor: { material: 'tiles', tint: '#c9c5bb' }, walls: { material: 'plaster', tint: '#d6d0c3' } }),
       room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#b9bfc1' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
       room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
-      room('transit', 'Gaine de transit', ROOMS.transit, 'technical', { ...none, floor: concrete('#8d9698'), walls: { material: 'plaster', tint: '#9aa5a9' } }),
     ],
-    // The way out: CLERK holds its hatch (docs/197). The level ends inside, before the shaft it leads to.
-    ducts: [{ id: 'sortie', points: [[4.1, 28.6], [4.1, 31.2]], hatch: [true, false], light: true }],
+    // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`).
+    ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 32.3]], hatch: [true, false], capped: [false, true], leds: true }],
     doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11.25, 14), door('resultats', 2.5, 24)],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],

@@ -4,8 +4,9 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan } from '../src/content/maps/niveau-2/commun';
-import { HATCH } from '../src/content/maps/niveau-2/24-bilan';
+import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
+import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema, type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -136,13 +137,19 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(world.stats.state.values.objectives).toBe(5);
     // CLERK looks busy, checks the file, then opens the hatch: a short wait, never a refusal.
     expect(world.active(HATCH)).toBe(false);
-    expect(goes(world, [2, 26.4])).toBe(true);
+    expect(goes(world, [2, 27.4])).toBe(true);
     let wait = 0;
     while (!world.active(HATCH) && wait < 15) { settle(world, 0.5); wait += 0.5; }
     expect(wait).toBeGreaterThanOrEqual(3);
     expect(wait).toBeLessThan(12);
-    expect(goes(world, [4.1, 27], [4.1, 29.4])).toBe(true);
     expect(said(world)).toContain('instructions légèrement moins élémentaires');
+    expect(goes(world, [4.1, 28], [4.1, 29.2])).toBe(true);
+    expect(world.takeWalkedExit()).toBeUndefined();
+    // Driving down the duct ends the level; only its end table gives the solution, said to be undefined for now.
+    let taken: string | undefined;
+    for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
+    expect(taken).toBe(`${CLERK}-sortie`);
+    expect(exitWords(world.room.entities.find(entity => entity.id === taken))?.answer).toBe('À DÉFINIR');
   });
 
   it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {
