@@ -38,7 +38,7 @@ export function clerkWayOut({ clerk, at, turns, range = 2.2, view, duct, exit, s
   return {
     entities: ({ put }: Kit) => {
       put('clerk', clerk, 'CLERK, guichet des départs', [at[0], at[1]], { mechanism: { type: 'clerk', range } }, turns);
-      put('exit', `${clerk}-sortie`, label, [exit[0], exit[1]], { mesh: { hidden: true }, size: [0.46, 0.03, 0.46], position: [exit[0], 0.015, exit[1]], mechanism: { type: 'exit', locked: false, walk: true, note, answer } } as Partial<Entity>);
+      put('exit', `${clerk}-sortie`, label, [exit[0], exit[1]], { model: undefined, size: [0.46, 0.5, 0.46], position: [exit[0], 0.25, exit[1]], mechanism: { type: 'exit', locked: false, walk: true, note, answer } } as Partial<Entity>);
       if (stop) put('block', `${clerk}-bout`, 'Fond invisible du conduit', [stop.at[0], stop.at[1]], { mesh: { hidden: true }, solid: true, size: [stop.size[0], 0.5, stop.size[1]], position: [stop.at[0], 0.25, stop.at[1]] } as Partial<Entity>);
     },
     links: [{ from: clerk, to: `plan-duct-${duct}-hatch-1`, input: 'in' }] as Links,

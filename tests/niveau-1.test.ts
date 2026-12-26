@@ -1,3 +1,4 @@
+import { isLevelEnd } from '../src/content/unseen-volumes';
 import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
@@ -185,7 +186,8 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     world.step(0, 0, 1 / 30);
     expect(world.takeWalkedExit()).toBeUndefined();
     // Nothing shows the way out; the duct goes on round a corner, where R-01 cannot go (greg, 2026-12-26).
-    for (const id of ['clerk-depart-sortie', 'clerk-depart-bout']) expect(room.entities.find(entity => entity.id === id)!.mesh?.hidden).toBe(true);
+    expect(isLevelEnd(room.entities.find(entity => entity.id === 'clerk-depart-sortie')!)).toBe(true);
+    expect(room.entities.find(entity => entity.id === 'clerk-depart-bout')!.mesh?.hidden).toBe(true);
     expect(goes(world, [8.3, 20.9])).toBe(false);
     expect(world.player[0]).toBeLessThan(7.1);
     // Only the end table gives the answer: nothing on the walls does any more.
