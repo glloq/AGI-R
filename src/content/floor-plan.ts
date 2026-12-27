@@ -556,7 +556,9 @@ export function doorDrops(plan: FloorPlan, door: PlanDoor, segments: readonly Se
   });
 }
 
-/** The guard rail of an opening onto a drop (`rail`): 1 m high, on the outer face of the wall, so that a leaf still opens. */
+/** The bars of a guard rail, from its foot (m): closer than R-01 folded (28 cm) is high. */
+const RAIL_BARS = [0.08, 0.31, 0.54, 0.77, 0.96] as const;
+/** The guard rail of an opening onto a drop (`rail`): bars 1 m high one sees through, on the outer face of the wall, so that a leaf still opens. */
 function doorRail(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[]): Entity[] {
   if (!door.rail) return [];
   const pieces = segments.filter(item => item.door === door);
@@ -566,11 +568,17 @@ function doorRail(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[])
     const first = pieces[0]!;
     const line = round(first.line + (side ? 1 : -1) * (plan.wall / 2 + thickness / 2));
     const [middle, y, length] = [round((from + to) / 2), round(doorBase(door, segments) + 0.5), round(to - from + 0.1)];
+    const alongX = first.axis === 'x';
+    // One entity, a box each (its colliders, drawn box by box), as the rails of the stairs.
+    const box = (low: number, high: number, a: number, b: number) => (alongX ? { min: [a, low, 0], max: [b, high, 1] } : { min: [0, low, a], max: [1, high, b] });
+    const post = round(thickness / length);
+    const posts = Math.min(5, Math.ceil(length / 1.2));
     return {
       id: `plan-rail-${door.id}-${side + 1}`, label: nameOf(`Garde-corps · ${doorRooms(plan, door, segments)}`), structure: 'wall', solid: true, castShadow: false,
-      color: '#c9a227', surface: { material: 'painted', tint: '#c9a227' },
-      position: first.axis === 'x' ? [middle, y, line] : [line, y, middle], size: first.axis === 'x' ? [length, 1, thickness] : [thickness, 1, length],
-    } as Entity;
+      color: '#c9a227', surface: { material: 'plaster', tint: '#c9a227' },
+      position: alongX ? [middle, y, line] : [line, y, middle], size: alongX ? [length, 1, thickness] : [thickness, 1, length],
+      colliders: [...RAIL_BARS.map(at => box(at, round(at + 0.04), 0, 1)), ...Array.from({ length: posts + 1 }, (_, index) => { const at = round((1 - post) * index / posts); return box(0, 1, at, round(at + post)); })],
+    } as unknown as Entity;
   });
 }
 
