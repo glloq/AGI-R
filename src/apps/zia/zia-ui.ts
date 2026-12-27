@@ -17,8 +17,10 @@ import type { World } from '../../runtime/world';
  *   place to answer; with several AIs, a menu says who writes, what is unread and who waits for an
  *   answer (lot TEL-1, docs/187). A question opens it by itself on her conversation, once R-01 stands
  *   still (lot TEL-2, greg 2026-12-27), and it goes away when R-01 drives off, the question answered; An AI is listed once she wrote, or when the level lets the player write to her;
- * - without network, a bubble in the 3D view by the speaker she speaks through: no shadow, no
- *   button, it only floats a few seconds.
+ * - without network, nothing is notified, not even that a message waits: the messages and their
+ *   notification come with the network (lot TEL-3, greg 2026-12-27);
+ * - what she says by a speaker is a bubble in the 3D view: no shadow, no button, it only floats a few
+ *   seconds and never enters the phone, network or not (TEL-3).
  * Loaded on demand, only in a level that uses her; its DOM changes only when what it shows does.
  */
 
@@ -223,8 +225,6 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let seen = '';
   let network: ZiaNetwork | -1 = -1;
   let notifying: { post: ZiaPost; until: number } | undefined;
-  /** The player closed the notice of messages waiting for the network (until the network comes back). */
-  let dismissedWaiting = false;
   let notifyShown = '-';
   let phoneShown = '-';
   let badge = -1;
@@ -241,15 +241,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
 
   /** The faces of the menu, one canvas per AI, kept from one drawing to the next. */
   const faces = new Map<AiCastId, HTMLCanvasElement>();
-  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`): kept in her conversation. */
+  /** COMPLEXE-5: said by an AI set to speak by the speakers (`settings.voices[who].speaker`). */
   const spokenAloud = (post: ZiaPost) => world.room.settings?.voices?.[post.who ?? 'zia']?.speaker === true;
   /** Lot IA-3: the AI whose message the notification shows. */
   let speaking: AiCastId = 'zia';
   const faceOf = (who: AiCastId): FaceId => (network === 0 && who === 'zia' ? 'offline' : ZIA_MOODS[zia.moodOf(who)].face);
-  /** The conversation with an AI: her messages that came through the network, and what she said by the speakers. */
-  const thread = (who: AiCastId) => zia.state.posts.filter(post => (post.via === 'network' || spokenAloud(post)) && (post.who ?? 'zia') === who);
-  /** What came through the network and was not read: what a speaker said was heard. */
-  const unreadOf = (who: AiCastId) => thread(who).filter(post => post.via === 'network' && !read.has(post.seq)).length;
+  /** The conversation with an AI: her messages that came through the network, never what a speaker said (TEL-3). */
+  const thread = (who: AiCastId) => zia.state.posts.filter(post => post.via === 'network' && (post.who ?? 'zia') === who);
+  /** What came through the network and was not read. */
+  const unreadOf = (who: AiCastId) => thread(who).filter(post => !read.has(post.seq)).length;
   const unread = () => zia.state.posts.filter(post => post.via === 'network' && !read.has(post.seq)).length;
   /** The AIs the phone lists: those who wrote, and those the level lets the player write to. The others stay hidden. */
   const contacts = () => {
@@ -259,7 +259,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   };
   /** Whether her last message waits for an answer: a choice to pick, or words to write. */
   const waitsFor = (who: AiCastId) => {
-    const last = thread(who).filter(post => post.via === 'network').at(-1);
+    const last = thread(who).at(-1);
     return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined);
   };
   const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
@@ -314,7 +314,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   }
   wifi.onclick = () => setPhone(phone.hidden === true);
   notify.onclick = event => { if (event.target !== notifyClose) setPhone(true, notifying && (notifying.post.who ?? 'zia')); };
-  notifyClose.onclick = () => { if (!notifying) dismissedWaiting = true; notifying = undefined; renderNotify(); };
+  notifyClose.onclick = () => { notifying = undefined; renderNotify(); };
   phoneClose.onclick = () => setPhone(false);
   phoneBack.onclick = () => show('menu');
 
@@ -445,38 +445,26 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   function renderNotify() {
     const post = notifying?.post;
     const text = post ? typed(post, ziaText(post)) : '';
-    // Without network, messages waiting for it: the compact notification, its network icon red (answer 482).
-    const pending = !post && network === 0 && !dismissedWaiting ? zia.state.pending : [];
-    const waiting = pending.length;
     const count = post ? unreadOf(post.who ?? 'zia') : 0;
-    const key = post ? `${post.seq}|${text.length}|${count}|${network}` : waiting ? `waiting|${waiting}|${pending.at(-1)!.seq}` : '';
+    const key = post ? `${post.seq}|${text.length}|${count}|${network}` : '';
     if (key === notifyShown) return false;
     notifyShown = key;
-    notify.hidden = !post && !waiting;
+    notify.hidden = !post;
+    if (!post) return true;
     // Lot IA-3: the notification takes the colours of the AI that writes.
-    const from = post ?? pending.at(-1);
-    const member = aiCast[from?.who ?? 'zia'];
-    if (from?.who) notify.style.setProperty('--zia-ink', member.ink);
+    const member = aiCast[post.who ?? 'zia'];
+    if (post.who) notify.style.setProperty('--zia-ink', member.ink);
     else notify.style.removeProperty('--zia-ink');
     notify.dataset.who = member.id;
-    notify.dataset.compact = String(!post);
     notifyNet.innerHTML = bars(network);
     notifyNet.dataset.level = String(network);
     notifyNet.title = network >= 0 ? `Réseau de ZIA : ${ZIA_NETWORK_WORDS[network as ZiaNetwork]}` : '';
-    if (post) {
-      notifyText.textContent = text;
-      if (post.symbol) notifyText.dataset.symbol = post.symbol;
-      else delete notifyText.dataset.symbol;
-      notifyName.textContent = count > 1 ? `${member.name} · ${count} messages` : member.name;
-      speaking = member.id;
-      notifyReply.hidden = !post.choices || post.answered !== undefined;
-    } else if (waiting) {
-      notifyName.textContent = [...new Set(pending.map(item => aiCast[item.who ?? 'zia'].name))].join(', ');
-      speaking = member.id;
-      delete notifyText.dataset.symbol;
-      notifyText.textContent = waiting > 1 ? `${waiting} messages en attente du réseau` : 'Un message en attente du réseau';
-      notifyReply.hidden = true;
-    }
+    notifyText.textContent = text;
+    if (post.symbol) notifyText.dataset.symbol = post.symbol;
+    else delete notifyText.dataset.symbol;
+    notifyName.textContent = count > 1 ? `${member.name} · ${count} messages` : member.name;
+    speaking = member.id;
+    notifyReply.hidden = !post.choices || post.answered !== undefined;
     return true;
   }
 
@@ -559,7 +547,6 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       if (now !== network) {
         if (network === 0 && now > 0) options.sound('zia-network');
         network = now;
-        if (now > 0) dismissedWaiting = false;
         // The network is cut: the phone closes (no exchange without it).
         if (now === 0 && phone.hidden !== true) {
           phone.hidden = true;
@@ -597,7 +584,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       // Lot IA-3: the notification shows the face of the AI that writes, in her own mood.
       if (!notify.hidden) paintAvatar(notifyFace, speaking, faceOf(speaking), options.wake);
       if (!phone.hidden && renderPhone()) changed = true;
-      const count = unread();
+      // TEL-3: nothing is announced without network, the count comes back with it.
+      const count = now > 0 ? unread() : 0;
       if (count !== badge) {
         // Lot TEL-1: the messages not read yet stay counted on the network icon once the notification is gone.
         badge = count;
