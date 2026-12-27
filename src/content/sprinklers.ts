@@ -1,6 +1,5 @@
 import type { FloorPlan } from './room';
-import { roomHeight } from './floor-plan';
-import { roomRects } from './room-rects';
+import { roomCeilingY, roomRects } from './room-rects';
 import { storeyCount, storeyElevation } from './floor-plan-storeys';
 import { ROUTE_LIMITS, type Pipe } from './route-schema';
 
@@ -102,7 +101,7 @@ export function sprinklerBranches(main: Pipe, plan: FloorPlan | undefined, route
     .filter(entry => entry.near <= REACH)
     .slice(0, room);
   return served.flatMap(({ item, rect }, index) => {
-    const y = base + roomHeight(plan, item) - UNDER_CEILING;
+    const y = base + roomCeilingY(plan, item) - UNDER_CEILING;
     const rows = headRows(rect);
     const first = rows[0]![0]!;
     const start = closest(path, first[0], first[1]).at;

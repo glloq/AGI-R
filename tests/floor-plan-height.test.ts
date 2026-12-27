@@ -42,9 +42,9 @@ describe('hauteur des pièces (PL-15)', () => {
     for (const light of lights) expect(light.position[1]).toBeGreaterThan(3.5);
   });
 
-  it('withRoomHeight borne de 2 à 8 m et efface la valeur du plan ; une porte doit tenir sous le plafond le plus bas', () => {
+  it('withRoomHeight borne de 2 à 24 m et efface la valeur du plan ; une porte doit tenir sous le plafond le plus bas', () => {
     const plan = twoRooms();
-    expect(withRoomHeight(plan, plan.rooms[1]!, 12).height).toBe(8);
+    expect(withRoomHeight(plan, plan.rooms[1]!, 30).height).toBe(24);
     expect(withRoomHeight(plan, plan.rooms[1]!, 1).height).toBe(2);
     expect('height' in withRoomHeight(plan, { ...plan.rooms[1]!, height: 4 }, 2.6)).toBe(false);
     const low = floorPlanSchema.parse({ ...twoRooms(2), doors: [{ id: 'porte-1', x: 3, z: 0, kind: 'passage', width: 1, height: 2.1 }] });

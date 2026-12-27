@@ -1467,7 +1467,7 @@ export class View {
     this.robot.position.set(...world.player);
     this.sizeRobot(world.size.scale);
     if (this.renderer.clippingPlanes.length) {
-      const cut = this.roomMask.cutAbove(world.player[1]) ?? 1e6;
+      const cut = this.roomMask.cutAbove(world.player[1], world.player[0], world.player[2]) ?? 1e6;
       if (this.storeyCut.constant !== cut) {
         this.storeyCut.constant = cut;
         this.renderer.domElement.dataset.storeyCut = cut < 1e6 ? cut.toFixed(2) : 'none';

@@ -1051,10 +1051,17 @@ export const floorPlanSchema = z.strictObject({
      */
     raise: z.optional(num(0.05, 1)),
     /**
-     * Height of the room's ceiling above the ground (v69, PL-15), from 2 to 8 m; absent, the
+     * Height of the room's ceiling above its place (v69, PL-15), from 2 to 24 m (8 before PIECES-23); absent, the
      * plan's. A wall between two rooms rises to the higher ceiling.
      */
-    height: z.optional(num(2, 8)),
+    height: z.optional(num(0.3, 24)),
+    /**
+     * Room set up in the air (lot PIECES-23, docs/205, optional field: no new version): the whole room,
+     * floor and ceiling, that many metres above the floor of its storey, with no storey nor room to
+     * lay under it. Its `height` (and `raise`) count from there. Its openings give high up in the
+     * wall of the room beside it.
+     */
+    elevation: z.optional(num(0.05, 20)),
     /**
      * Light mode of the room (EX-1): the colour and strength of its lamps and of the ambience
      * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, green (v98), dim, or pitch
@@ -1393,6 +1400,13 @@ export const floorPlanSchema = z.strictObject({
     flip: z.optional(z.literal(true)),
     /** Colour of the leaf (lot AC-5, docs/93), the robot flaps above all; absent, its model's own. Optional, no migration. */
     tint: z.optional(color),
+    /**
+     * The way up to an opening whose sill is over a lower floor (lot PIECES-23, docs/205, optional): `true`
+     * a ramp or stairs, `false` none (R-01 falls, or comes by a lift). Absent: one up to 1 m, none higher.
+     */
+    climb: z.optional(z.boolean()),
+    /** A guard rail across an opening that gives onto a drop (PIECES-23), on the side of the void. */
+    rail: z.optional(z.literal(true)),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;

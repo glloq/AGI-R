@@ -314,8 +314,12 @@ function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | unde
   const like = model ?? plan.rooms.filter(item => !item.core).at(-1) ?? plan.rooms.at(-1)!;
   // A room whose lamps were edited one by one (PIECES-22) no longer has its grid: the new one, like it, is lit all the same.
   const lit = !like.lights && !like.fixtures && plan.lamps.some(lamp => roomAt(plan, lamp.x, lamp.z)?.id === like.id);
-  const base = { ...like, ...(lit ? { lights: true } : {}), id, label: `Pièce ${plan.rooms.length + 1}` };
+  const base = { ...like, ...(lit || like.open ? { lights: true } : {}), id, label: `Pièce ${plan.rooms.length + 1}` };
   delete (base as { parts?: unknown }).parts;
+  // On its storey's floor, under a ceiling of its storey, whatever the room it takes its look from (PIECES-23).
+  delete (base as { open?: unknown }).open;
+  delete (base as { elevation?: unknown }).elevation;
+  if (like.open || (like.height ?? 0) > plan.height * 1.6) delete (base as { height?: unknown }).height;
   // LIENS-12: drawn beside a lift or a stairwell, it is not a part of it (removed with it, lit like a shaft).
   if (like.core) { delete (base as { core?: unknown }).core; delete (base as { fixtures?: unknown }).fixtures; }
   const result = attempt(() => ({ ...plan, rooms: [...plan.rooms, withRects(base, rects)] }));

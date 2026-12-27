@@ -21,19 +21,19 @@ describe('Complexe, carte légère (CX-1)', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
     // The lift and the sealed store left with what is validated (docs/178).
-    expect(plan.rooms.map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1]]);
+    expect(plan.rooms.map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1], ['grand-hall', 'cold', 0], ['perche', 'warm', 0]]);
     expect(plan.rooms.find(item => item.id === 'zia')).toMatchObject({ x: 0, z: 0, width: 9, depth: 7, height: 4.5 });
     const room = complexeRoom();
-    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false]);
+    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false, false, false]);
     // The two doors of the hall open by hand: E on the button beside each (a link, no self-opening zone).
     for (const [door, button] of [['porte-rouge', 'bouton-rouge'], ['porte-sombre', 'bouton-sombre']]) {
       expect(plan.doors.find(item => item.id === door)).toMatchObject({ x: 9, kind: 'door', auto: false });
       expect(room.links).toContainEqual(expect.objectContaining({ from: button, to: `plan-door-${door}` }));
       expect(room.entities.some(entity => entity.id === `plan-zone-${door}`)).toBe(false);
     }
-    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193), 157 with the platform on jacks (docs/195) and the drill a table starts (TABLES-2). A new part adds its
+    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193), 157 with the platform on jacks (docs/195) and the drill a table starts (TABLES-2), 201 with the tall hall and the room set high (PIECES-23). A new part adds its
     // few objects under this limit; a validated one goes to tests/fixtures/maps/complexe-valides/.
-    expect(room.entities.length).toBeLessThanOrEqual(165);
+    expect(room.entities.length).toBeLessThanOrEqual(205);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.

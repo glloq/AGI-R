@@ -1,6 +1,8 @@
 import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
 import { storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { setRoomCeiling, setRoomElevation } from '../content/room-levels';
+import { roomFloorY } from '../content/room-rects';
 import { placeRoom, resizeRoom } from '../content/rooms-in-view';
 import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
@@ -57,7 +59,7 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { rebuiltByPlan, applyRoomTheme, doorBase, doorClimbs, doorDrops, MAX_ELEVATION, MAX_ROOM_HEIGHT, planSegments, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
@@ -1149,6 +1151,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         void render(true);
       }
     };
+    /** A plan operation's result, or its reason said. */
+    const madePlan = (made: { plan: unknown } | { reason: string }) => {
+      if ('reason' in made) throw new Error(made.reason);
+      return made.plan;
+    };
     const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: 'Ouvrir le plan d’étage sur cet élément, choisi' },
       el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, 'Voir dans le plan ›'));
     open.dataset.openPlanElement = '';
@@ -1258,10 +1265,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return withRoomRaise(current, item, Number(raise.value));
       }) }), 'Sol de la pièce changé');
       // A ceiling of its own (PL-15).
-      const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, target)) });
+      const ceiling = el('input', { type: 'number', min: '2', max: String(MAX_ROOM_HEIGHT), step: '0.1', value: String(roomHeight(plan, target)) });
       ceiling.dataset.planRoomHeight = roomId;
-      ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
-      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      ceiling.onchange = () => commitPlan(current => madePlan(setRoomCeiling(current, roomId, ceiling.valueAsNumber)), 'Plafond de la pièce changé');
+      // Set in the air over its storey (PIECES-23), as in the « Pièces » tool.
+      const place = el('input', { type: 'number', min: '0', max: String(MAX_ELEVATION), step: '0.1', value: String(target.elevation ?? 0), title: 'Toute la pièce posée à cette hauteur au-dessus du sol de l’étage : ses passages donnent en haut du mur des pièces voisines' });
+      place.dataset.planRoomElevation = roomId;
+      place.onchange = () => commitPlan(current => madePlan(setRoomElevation(current, roomId, place.valueAsNumber || 0)), 'Hauteur de pose changée');
+      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling), field('Posée à (m)', place));
       // Its size and place in figures (FINITION-4), the same operations as the « Pièces » tool's.
       const figure = (key: 'width' | 'depth' | 'x' | 'z', name: string, title: string, done: string) => {
         const input = el('input', { type: 'number', step: '0.05', value: String(target[key]), title, ariaLabel: name, ...(key === 'width' || key === 'depth' ? { min: '1', max: '60' } : {}) });
@@ -1400,7 +1411,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const plan = room.floorPlan;
     const door = plan ? planDoorOf(plan, entity.id) : undefined;
     if (!plan || !door) return undefined;
-    const nowhere = leadsNowhere(plan, door);
+    // Its own storey's plan: rooms of the other storeys share the same ground, the upper part of a tall room is there.
+    const level = storeyPlan(plan, door.storey ?? 0);
+    const here = level.doors.find(item => item.id === door.id) ?? door;
+    const nowhere = leadsNowhere(level, here);
     const commit = (change: (current: FloorPlan) => FloorPlan, said: string) => {
       const current = editor.document;
       if (!current?.floorPlan) return false;
@@ -1442,7 +1456,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return next as typeof item;
     }, 'Encadrement changé');
     // AC-5: a low passage shut by a robot flap or a grille opens like a door.
-    const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
+    const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(level, here);
     const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
@@ -1461,10 +1475,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     remove.onclick = () => {
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(plan, door)}` }, 'Portes et ouvertures'),
+    // PIECES-23: a floor lower on one side: the way up to it, or a drop with its guard rail.
+    const flip = (key: 'climb' | 'rail', value: boolean, said: string) => withDoor(item => {
+      const { [key]: _old, ...rest } = item;
+      void _old;
+      return (key === 'rail' && !value ? rest : { ...rest, [key]: value }) as typeof item;
+    }, said);
+    const segments = planSegments(level);
+    const sides = segments.filter(item => item.door === here).flatMap(item => [item.before, item.after]).filter(room => room !== undefined && !room.open);
+    const rise = doorBase(here, segments) - Math.min(...sides.map(room => roomFloorY(room)));
+    const climbs = doorClimbs(level, segments).some(item => item.door === here && item.steps.length > 0);
+    const heights: HTMLElement[] = [];
+    if (sides.length > 1 && rise > 0.3 && rise <= 4) {
+      const climb = checkbox('Marches jusqu’à l’ouverture', climbs, value => { flip('climb', value, value ? 'Des marches montent à l’ouverture' : 'Marches retirées : l’ouverture donne sur le vide'); });
+      climb.querySelector('input')!.dataset.inspectorDoorClimb = '';
+      heights.push(climb);
+    }
+    if (door.rail || doorDrops(level, here, segments).length) {
+      const rail = checkbox('Garde-corps côté vide', door.rail ?? false, value => { flip('rail', value, value ? 'Garde-corps posé' : 'Garde-corps retiré : R-01 peut tomber'); });
+      rail.querySelector('input')!.dataset.inspectorDoorRail = '';
+      heights.push(rail);
+    }
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(level, here)}` }, 'Portes et ouvertures'),
       ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
       // Its settings first, in sight; the models that replace it take the room below (docs/190).
-      el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame), ...heights,
       ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'), picker.element, remove);
     section.dataset.inspectorDoor = door.id;
     return section;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { inRoom, litShafts, roomRects, roomTint } from '../content/room-rects';
+import { inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
 import { LAMP_CORE } from '../content/light-shape';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
@@ -266,7 +266,7 @@ export interface Spill {
 /** The openings of a plan between two rooms of different light (pure). */
 export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT): Spill[] {
   const tints = roomTints(plan, dark);
-  const roomAt = (x: number, z: number, storey: number) => plan.rooms.findIndex(room => roomStorey(room) === storey && inRoom(room, x, z));
+  const roomAt = (x: number, z: number, storey: number) => plan.rooms.findIndex(room => reaches(plan, room, storey) && inRoom(room, x, z));
   const found: Spill[] = [];
   for (const door of plan.doors ?? []) {
     // The two sides: a little across the opening, whichever wall it is in, on its storey.
@@ -282,7 +282,7 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
     const acrossX = roomAt(door.x + 0.3, door.z, storey) !== roomAt(door.x - 0.3, door.z, storey);
     const width = door.width ?? 0.9;
     const height = door.height ?? 2.1;
-    const floor = storey ? storeyFloor(plan as Storeyed, storey) : 0;
+    const floor = (storey ? storeyFloor(plan as Storeyed, storey) : 0) + Math.max(...rooms.map(index => plan.rooms[index]!.elevation ?? 0));
     found.push({
       x: door.x, z: door.z + storey * fold.stride, y: floor + height / 2, half: acrossX ? [0, height / 2, width / 2] : [width / 2, height / 2, 0],
       reach: spillReach(Math.max(width, height)), tint: lit ? a : b, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}),
@@ -294,7 +294,7 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
 
 /** The rooms whose ambience is changed: the dark ones, and those given a light mode (EX-1). */
 const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
-  plan.rooms.flatMap((room, index) => dark[index] || roomTint(room) ? roomRects(room).map(item => ({ item, room, index })) : []).slice(0, MAX_DARK_RECTS);
+  plan.rooms.flatMap((room, index) => dark[index] || roomTint(room) ? Array.from({ length: topStorey(plan, room) - roomStorey(room) + 1 }, (_, up) => roomRects(room).map(item => ({ item, room, index, storey: roomStorey(room) + up }))).flat() : []).slice(0, MAX_DARK_RECTS);
 
 /** The room of each rectangle of `darkRects` (its index + 1): the light of an opening stays in the room it leads to. */
 export function darkRoomIds(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
@@ -303,7 +303,7 @@ export function darkRoomIds(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boole
 
 /** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat; each storey moved by `fold`. */
 export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = [], fold: StoreyFold = FLAT) {
-  return tinted(plan, dark).flatMap(({ item, room }) => [item.x + item.width / 2, item.z + item.depth / 2 + roomStorey(room) * fold.stride, item.width / 2, item.depth / 2]);
+  return tinted(plan, dark).flatMap(({ item, storey }) => [item.x + item.width / 2, item.z + item.depth / 2 + storey * fold.stride, item.width / 2, item.depth / 2]);
 }
 
 /**
@@ -416,11 +416,20 @@ export function storeyFloor(plan: Storeyed, storey: number) {
   let elevation = 0;
   for (let below = 0; below < storey; below++) {
     const height = plan.height ?? 2.6;
-    elevation += Math.max(height, ...plan.rooms.filter(room => roomStorey(room) === below).map(room => (room.height ?? height) + (room.raise ?? 0))) + 0.16;
+    elevation += (plan.storeys?.[below]?.height ?? Math.max(height, ...plan.rooms.filter(room => roomStorey(room) === below).map(room => roomCeilingY({ height }, room) + (room.raise ?? 0)))) + 0.16;
   }
   return Math.round(elevation * 10000) / 10000;
 }
 const roomStorey = (room: { readonly storey?: number | undefined }) => room.storey ?? 0;
+/** The highest storey a room goes up to: its own, or more for a tall room over storeys of a fixed height (PIECES-23). */
+function topStorey(plan: Storeyed, room: FloorPlan['rooms'][number]) {
+  let top = roomStorey(room);
+  if (plan.storeys?.[top]?.height === undefined) return top;
+  const ceiling = storeyFloor(plan, top) + roomCeilingY({ height: plan.height ?? 2.6 }, room);
+  while (top + 1 < plan.storeys.length && ceiling > storeyFloor(plan, top + 1) + 0.05) top++;
+  return top;
+}
+const reaches = (plan: Storeyed, room: FloorPlan['rooms'][number], storey: number) => roomStorey(room) <= storey && topStorey(plan, room) >= storey;
 type Storeyed = Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'storeys' | 'height'>>;
 
 /** The room grid of a floor plan (pure). */
@@ -442,8 +451,9 @@ export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): Ro
   } : FLAT;
   const data = new Uint8Array(columns * rows);
   plan.rooms.forEach((room, index) => {
-    const shift = roomStorey(room) * fold.stride;
-    for (const item of roomRects(room)) {
+    // A tall room fills its place on every storey it goes through.
+    for (let storey = roomStorey(room); storey <= topStorey(plan, room); storey++) for (const item of roomRects(room)) {
+      const shift = storey * fold.stride;
       // Cells whose centre lies in the rectangle.
       const c0 = Math.max(0, Math.round((item.x - x) / cell));
       const c1 = Math.min(columns, Math.round((item.x + item.width - x) / cell));
@@ -462,6 +472,25 @@ export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): Ro
     for (let row = r0; row < r1; row++) for (let column = c0; column < c1; column++) data[row * columns + column]! |= DUCT_CELL;
   }
   return { x, z, cell, columns, rows, data, fold };
+}
+
+/**
+ * The highest storey R-01 may see from each room (pure): the one its room goes up to (a tall room, or
+ * open rooms over it), or that of a room an opening of its own gives on.
+ */
+export function viewTops(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>>): number[] {
+  const tops = plan.rooms.map(room => topStorey(plan, room));
+  // Open rooms from the top down: the room under one sees as far as it does.
+  plan.rooms.map((room, index) => ({ room, index })).filter(({ room }) => room.open).sort((a, b) => roomStorey(b.room) - roomStorey(a.room)).forEach(({ room, index }) =>
+    plan.rooms.forEach((under, at) => {
+      if (roomStorey(under) === roomStorey(room) - 1 && roomRects(room).some(rect => inRoom(under, rect.x + rect.width / 2, rect.z + rect.depth / 2))) tops[at] = Math.max(tops[at]!, tops[index]!);
+    }));
+  const own = [...tops];
+  for (const door of plan.doors ?? []) {
+    const beside = plan.rooms.flatMap((room, index) => reaches(plan, room, roomStorey(door)) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([dx, dz]) => inRoom(room, door.x + dx!, door.z + dz!)) ? [index] : []);
+    for (const a of beside) for (const b of beside) tops[a] = Math.max(tops[a]!, own[b]!);
+  }
+  return tops;
 }
 
 /** The room index (+1) of a point in the grid (at height `y`: its storey), 0 outside every room. */
@@ -517,7 +546,7 @@ export const roomMaskUniforms = {
   /** The LED of R-01 in view space (xyz) and whether it is lit (w); where the head looks (view space). */
   agiLed: { value: new T.Vector4() },
   agiLedAim: { value: new T.Vector3(0, 0, -1) },
-  /** The storeys (`StoreyFold`): the levels of storeys 1 and 2, and the stride (0: one storey). */
+  /** The storeys (`StoreyFold`): the levels of storeys 1 to 3, and the stride (0: one storey). */
   agiStoreys: { value: new T.Vector4(1e6, 1e6, 1e6, 0) },
 };
 
@@ -541,7 +570,7 @@ const FLAT_DECLARATION = `#ifndef AGI_FLAT
 #define AGI_FLAT
 uniform vec4 agiStoreys;
 vec3 agiFlat( vec3 p ) {
-  return vec3( p.x, p.y, p.z + agiStoreys.w * ( step( agiStoreys.x, p.y ) + step( agiStoreys.y, p.y ) ) );
+  return vec3( p.x, p.y, p.z + agiStoreys.w * ( step( agiStoreys.x, p.y ) + step( agiStoreys.y, p.y ) + step( agiStoreys.z, p.y ) ) );
 }
 #endif
 `;
@@ -873,7 +902,9 @@ export class RoomLightMask {
   private readonly ductData = new Float32Array(0);
   private readonly ductSpillData = new Float32Array(0);
   private readonly ductSpillTints = new Float32Array(0);
-  /** The storeys for the shaders (`agiStoreys`): levels of storeys 1 and 2, and the stride. */
+  /** The highest storey seen from each room (`viewTops`). */
+  private views: readonly number[] = [];
+  /** The storeys for the shaders (`agiStoreys`): levels of storeys 1 to 3, and the stride. */
   private readonly storeys = new T.Vector4(1e6, 1e6, 1e6, 0);
 
   /**
@@ -882,9 +913,11 @@ export class RoomLightMask {
    * on the top storey or in a plan of one storey. The robot counts as upstairs from `REACH`
    * under its floor (on the last steps of the stairs).
    */
-  cutAbove(y: number) {
+  cutAbove(y: number, x?: number, z?: number) {
     const fold = this.grid?.fold ?? FLAT;
-    const level = fold.levels[storeyAt(fold, y + STOREY_REACH)];
+    // In a room open to the storeys above, or beside one, up to the top of that room (PIECES-23).
+    const room = this.grid && x !== undefined && z !== undefined ? gridRoom(this.grid, x, z, y + 0.1) : 0;
+    const level = fold.levels[Math.max(storeyAt(fold, y + STOREY_REACH), this.views[room - 1] ?? 0)];
     return level === undefined ? undefined : level + STOREY_SLACK - 0.005;
   }
 
@@ -915,7 +948,8 @@ export class RoomLightMask {
       this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint, 1 / item.reach ** 2]));
       this.spillShapes = new Float32Array(this.spills.flatMap(item => [item.y, ...item.half]));
     }
-    this.storeys.set(fold.levels[0] ?? 1e6, fold.levels[1] ?? 1e6, 1e6, fold.stride);
+    this.storeys.set(fold.levels[0] ?? 1e6, fold.levels[1] ?? 1e6, fold.levels[2] ?? 1e6, fold.stride);
+    this.views = viewTops(plan);
     const texture = new T.DataTexture(this.grid.data, this.grid.columns, this.grid.rows, T.RedFormat, T.UnsignedByteType);
     texture.magFilter = T.NearestFilter;
     texture.minFilter = T.NearestFilter;

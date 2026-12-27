@@ -1,6 +1,6 @@
 import { levelPaletteFields } from './palette-fields';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_ELEVATION, MAX_ROOM_HEIGHT, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, type DoorFrame, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { stairsShape, storeyCount, storeyElevation, storeyFall, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { ductEnds, ductMiddle } from '../content/floor-plan-ducts';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
@@ -995,8 +995,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       raise.dataset.planRoomRaise = '';
       for (const value of ROOM_RAISES) raise.append(el('option', { value: String(value), textContent: value ? `Sol à ${Math.round(value * 100)} cm` : 'Sol au niveau 0', selected: Math.abs(roomRaise(chosenRoom) - value) < 1e-6 }));
       raise.onchange = () => updateRoom(item => withRoomRaise(plan, item, Number(raise.value)));
-      // A ceiling of its own (PL-15): any height from 2 to 8 m, a few offered; the walls follow.
-      const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, chosenRoom)), ariaLabel: 'Hauteur sous plafond (m)',
+      // A ceiling of its own (PL-15): any height from 2 to 24 m, a few offered; the walls follow.
+      const ceiling = el('input', { type: 'number', min: '2', max: String(MAX_ROOM_HEIGHT), step: '0.1', value: String(roomHeight(plan, chosenRoom)), ariaLabel: 'Hauteur sous plafond (m)',
         title: 'Hauteur du plafond de la pièce (m) : un mur entre deux pièces monte au plafond le plus haut' });
       ceiling.dataset.planRoomHeight = '';
       ceiling.setAttribute('list', 'floor-plan-room-heights');
@@ -1012,6 +1012,17 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         chip.onclick = () => updateRoom(item => withRoomHeight(plan, item, value));
         chips.append(chip);
       }
+      // Set in the air over its storey (PIECES-23): its openings are high in the walls of the rooms beside it.
+      const place = el('input', { type: 'number', min: '0', max: String(MAX_ELEVATION), step: '0.1', value: String(chosenRoom.elevation ?? 0), ariaLabel: 'Pièce posée à (m)',
+        title: 'Toute la pièce posée à cette hauteur au-dessus du sol de l’étage : ses passages donnent en haut du mur des pièces voisines, sans étage à créer' });
+      place.dataset.planRoomElevation = '';
+      place.style.width = '4.5em';
+      place.onchange = () => updateRoom(item => {
+        const { elevation: _old, ...rest } = item;
+        void _old;
+        const at = Math.round(Math.min(MAX_ELEVATION, Math.max(0, place.valueAsNumber || 0)) * 100) / 100;
+        return (at >= 0.05 ? { ...rest, elevation: at } : rest) as PlanRoom;
+      });
       // What the room holds, at a glance.
       const rects = roomRects(chosenRoom);
       const area = rects.reduce((sum, item) => sum + item.width * item.depth, 0);
@@ -1035,7 +1046,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       actions.append(trash);
       context.append(el('span', {}, chosenRoom.label), stats,
         group('Nom', name), group('Style (sol, murs, plafond)', theme),
-        group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights)),
+        group('Hauteur sous plafond', chips, el('label', { title: ceiling.title }, 'Autre (m)', ceiling, heights), el('label', { title: place.title }, 'Posée à (m)', place)),
         group('Sol', floorPicker, raise), group('Murs', picker('walls')), group('Plafond', picker('ceiling')), group('Lumière', lit, mode), group('Plinthes', skirting), group('Réseau de ZIA', network), group('Ajouter, supprimer', actions));
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an

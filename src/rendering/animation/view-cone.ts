@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { FloorPlan } from '../../content/room';
-import { roomRects } from '../../content/room-rects';
+import { roomFloorY, roomRects } from '../../content/room-rects';
 import { storeyFloor } from '../room-mask';
 
 /** Opacity of the cone while the camera sees nothing, and while it sees R-01. */
@@ -25,7 +25,7 @@ export function coneBox(plan: FloorPlan | undefined, at: readonly number[]): Con
   const SLACK = 0.03;
   let best: ConeBox | undefined;
   for (const room of plan.rooms) {
-    const floor = storeyFloor(plan, room.storey ?? 0) + (room.raise ?? 0);
+    const floor = storeyFloor(plan, room.storey ?? 0) + roomFloorY(room);
     const top = floor + (room.height ?? plan.height ?? 2.6);
     if (y < floor - 0.2 || y > top + 0.2) continue;
     const rect = roomRects(room).find(item => x >= item.x && x <= item.x + item.width && z >= item.z && z <= item.z + item.depth);
