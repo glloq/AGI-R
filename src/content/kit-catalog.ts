@@ -286,7 +286,7 @@ const kitAssetLabels = {
   'robot-head': { label: 'Tête de robot démontée', size: [0.3, 0.28, 0.3], category: 'décor' },
   'servo-motor': { label: 'Servomoteur', size: [0.07, 0.055, 0.04], category: 'décor' },
   drone: { label: 'Drone quadrirotor', size: [0.56, 0.16, 0.56], category: 'décor' },
-  quadruped: { label: 'Robot quadrupède', size: [0.56, 0.5, 0.56], category: 'décor' },
+  quadruped: { label: 'Robot chien', size: [0.56, 0.5, 0.56], category: 'décor' },
   'lidar-scanner': { label: 'Scanner lidar sur trépied', size: [0.5, 1.6, 0.5], category: 'mécanisme' },
   'teach-pendant': { label: 'Pupitre d’apprentissage', size: [0.3, 0.06, 0.22], category: 'décor' },
   'ai-compute-rack': { label: 'Baie de calcul IA refroidie', size: [0.7, 2, 1], category: 'mécanisme' },

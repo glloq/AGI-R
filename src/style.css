@@ -38,6 +38,12 @@ dialog output { position: static; padding: 0; background: none; }
 .game-info { display: grid; gap: 2px; color: var(--muted); font-size: .85rem; text-align: right; margin-right: 6px; }
 .game-info:empty, .game-info > :empty { display: none; }
 .game-shell > .stage { height: clamp(360px, calc(100vh - 96px), 1400px); }
+/* A level being played: the view alone (greg, 2026-12-27). Its title stays for screen readers, the end of the game shows a moment over the view. */
+.game-shell--bare { position: relative; }
+.game-shell--bare > .game-bar { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.game-shell--bare > .game-completion { position: absolute; left: 50%; top: 64px; z-index: 4; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; pointer-events: none; animation: game-completion-out 1s 12s forwards; }
+@keyframes game-completion-out { to { opacity: 0; visibility: hidden; } }
+.game-menu .game-info { margin: 0 0 12px; text-align: left; }
 .game-completion { margin: 10px 0 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 8px; background: #12302b; color: #d8fff6; font-weight: 700; }
 .studio-modal h3 { margin: 14px 0 4px; font-size: 1rem; }
 .studio-modal label.inline { display: flex; align-items: center; gap: 8px; }
@@ -116,6 +122,14 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .photo-slot[hidden] { display: none; }
 .photo-slot img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .photo-slot-memory { transform: translate(28px, 16px); border-color: #d83a3a; }
+/* Docs/198: the only photo, enlarged by a click where no projector shows it. */
+.photo-enlarged { position: absolute; width: max-content; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 10px 6px; background: #f4f1e8; color: #22313c; box-shadow: 0 10px 40px #000a; display: grid; gap: 6px; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+.photo-open, .photo-enlarged, .photo-enlarged-frame { touch-action: none; }
+.photo-enlarged-frame { overflow: hidden; cursor: grab; }
+.photo-enlarged-frame:active { cursor: grabbing; }
+.photo-enlarged-frame img { display: block; width: auto; height: auto; min-width: min(60vmin, 80vw); max-width: 80vw; max-height: 68vh; object-fit: contain; transform-origin: 0 0; pointer-events: none; }
+.photo-enlarged-frame-tools { display: flex; justify-content: center; gap: 8px; }
+.photo-enlarged-frame-tools button { min-width: 44px; min-height: 36px; color: #fff; }
 .photo-slot[aria-pressed="true"] { z-index: 2; outline: 2px solid #f2b632; outline-offset: 1px; }
 .photo-keep {
   position: absolute;
@@ -297,7 +311,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-history { display: inline-flex; gap: 4px; flex: none; }
 .studio-file-status { position: absolute; left: 10px; right: 10px; top: 100%; z-index: 6; margin-top: 4px; padding: 4px 8px; border-radius: 5px;
   background: rgba(12, 17, 21, .92); color: #d8e3e8; font-size: .8rem; }
-.studio-file-status:empty { display: none; }
+.studio-file-status:empty, .studio-file-status[data-past] { display: none; }
 .studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-title h1.can-rename { cursor: text; }
 .studio-title h1.can-rename:hover { text-decoration: underline dotted; }
@@ -368,6 +382,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .catalog-route .route-swatch[data-hazard] { background: repeating-linear-gradient(135deg, #e5c430 0 4px, #111 4px 8px); }
 .catalog-groups [data-catalog-section^="routes/"] ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .catalog-route span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; font-size: .8rem; color: var(--muted); }
+.catalog-tools[hidden] { display: none; }
+.catalog-tools button { padding: 3px 8px; font-size: .78rem; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -915,9 +932,9 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
 
 /* TACTILE-2 (docs/142): the game on a phone. The view takes the whole screen; lying down, the thumbs
    hold the lower corners; standing up, the 3D view is above and the controls under it. */
-main:has(.stage[data-touch]) { padding: 0; max-width: none; }
+main:has(.stage[data-touch], .game-shell--bare) { padding: 0; max-width: none; }
 .game-shell:has(> .stage[data-touch]) { position: relative; -webkit-user-select: none; user-select: none; }
-.game-shell > .stage[data-touch] { height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+.game-shell > .stage[data-touch], .game-shell--bare > .stage { height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
 .game-shell:has(> .stage[data-touch]) > .game-bar { display: none; }
 .stage[data-touch] > .key-hints, .stage[data-touch] > .robot-hud > .capability-hud { display: none; }
 .stage[data-touch] > .robot-hud { display: grid; grid-template-columns: auto auto auto; place-items: start; gap: 6px; }
@@ -1231,6 +1248,20 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(640px, calc(100% - 32px)); padding: 10px 16px; border-radius: 8px; background: rgba(10, 14, 18, 0.86); color: #f4f1e8; text-align: center; pointer-events: none; font-size: 15px; line-height: 1.4; }
 .announcement[hidden] { display: none; }
 .announcement-speaker[hidden] { display: none !important; }
+.countdown { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; padding: 4px 16px 8px; border-radius: 10px; background: rgba(10, 14, 18, 0.8); color: #ffd166; text-align: center; pointer-events: none; }
+.stage:has(> .zia-notify:not([hidden])) > .countdown { top: 84px; }
+.stage:not([data-touch]):has(> .robot-head:not([hidden])) > .countdown { top: 132px; }
+.countdown[hidden] { display: none; }
+.countdown span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f4f1e8; }
+.countdown strong { display: block; min-width: 3.2ch; font: 800 38px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.countdown[data-urgent] { background: #b3261e; color: #fff; animation: countdown-beat 0.5s ease-in-out infinite alternate; }
+/* The photo lesson (docs/198): what its sentence speaks of is lit until it is done. */
+.announcement[data-style="lesson"] { font-size: 18px; background: rgba(16, 24, 30, 0.94); border: 2px solid #f5b21a; }
+[data-photo-lesson="stand"] [data-robot-mode="tall"], [data-photo-lesson="view"] [data-touch-button="view"], [data-photo-lesson="shoot"] :is([data-robot-shutter], .key-cap[data-key="E"] kbd), [data-photo-lesson="done"] [data-photo-slot="last"] { outline: 3px solid #f5b21a; outline-offset: 3px; animation: photo-lesson .9s ease-in-out infinite alternate; }
+[data-photo-lesson="shoot"] .photo-frame { --frame-ink: #f5b21a; }
+@keyframes photo-lesson { to { outline-offset: 8px; } }
+@keyframes countdown-beat { to { transform: translateX(-50%) scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .countdown[data-urgent] { animation: none; } }
 /* « En fête » (docs/183): bits of paper in front of the picture. */
 .paper-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
 .paper-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; animation: paper-fall 3s linear infinite; }
@@ -1239,6 +1270,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement-speaker { display: block; font-size: 12px; opacity: 0.75; letter-spacing: 0.02em; }
 .announcement-message { margin: 2px 0 0; white-space: pre-line; }
 .announcement[data-style="title"] { bottom: auto; top: 38%; padding: 14px 26px; font-size: 26px; font-weight: 700; letter-spacing: 0.01em; background: rgba(10, 14, 18, 0.72); }
+/* « En très grand » (docs/198): a count or one word, read without looking away from the way ahead. */
+.stage > .announcement.announcement[data-style="big"][data-style] { bottom: auto; top: 30%; padding: 0 28px 6px; font: 900 clamp(64px, 20vh, 150px)/1.05 system-ui, sans-serif; color: #ffd166; background: rgba(10, 14, 18, 0.6); }
 .announcement[data-style="note"] { left: auto; right: 16px; bottom: auto; top: 72px; transform: none; text-align: left; max-width: min(360px, calc(100% - 32px)); background: rgba(46, 38, 20, 0.92); color: #fff3d6; border-left: 3px solid #ffd166; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
 
@@ -1680,6 +1713,9 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-quality > button { flex: 1; display: grid; gap: 2px; padding: 7px 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
 .player-quality > button small { font-size: .66rem; opacity: .75; }
 .player-quality > button[aria-checked="true"] { background: #e8a23a; color: #111; }
+.player-keyboard { display: grid; gap: 4px; margin-bottom: 4px; }
+.player-keyboard[hidden] { display: none; }
+.player-keyboard small { font-size: .7rem; opacity: .75; }
 .player-help-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px; }
 .player-help-button svg { width: 18px; height: 18px; }
 /* Charging on a station (greg, 2026-12-11): a big battery in the middle of the view, every view. */

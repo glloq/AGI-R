@@ -5,6 +5,7 @@ import { nextPaint } from './loading/browser';
 import { mountLabLoader } from './loading/lab-loader';
 import { useAuthorTextures } from './loading/author-textures';
 import { useLabColorPicker } from './apps/color-picker/use-lab-color-picker';
+import { GAME_ADDRESSES } from './loading/game-addresses';
 
 // The Studio and the Lab show the textures imported in this browser; the game does not (src/game.ts).
 useAuthorTextures(async id => (await import('./loading/texture-store')).textureImage(id));
@@ -38,7 +39,15 @@ async function navigate() {
   cleanup = undefined;
   const current = ++revision;
   const hash = location.hash.slice(1).split('?')[0] ?? '';
-  const page = new URLSearchParams(location.search).get('page');
+  const params = new URLSearchParams(location.search);
+  const page = params.get('page');
+  // A real level is played as the exported game, Neural Boot first (greg, 2026-12-27): this page keeps the
+  // test maps. The dev server builds no level page.
+  const game = page === 'jouer' && import.meta.env.PROD ? GAME_ADDRESSES[params.get('scene') ?? ''] : undefined;
+  if (game !== undefined) {
+    location.replace(`${import.meta.env.BASE_URL}${game}`);
+    return;
+  }
   if (!page && hash === '/studio') {
     location.replace('./?page=studio');
     return;

@@ -22,7 +22,7 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
 
 /**
  * The folded head of the compact tank (ADR 0150): the telescopic neck retracted and folded 90°
- * forwards, the head lying on the front of the tank. It looks down about 30°, up about 85° and
+ * forwards, the head lying on the front of the tank. It looks down to 45° (greg, 2026-12-27), up about 85° and
  * only 12° to either side; it does not lean.
  */
 /**
@@ -31,7 +31,10 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
  */
 export const RAISED_AIM = { yaw: Math.PI / 2, pitch: Math.PI * 80 / 180, roll: Math.PI / 4, down: Math.PI * 50 / 180 } as const;
 
-export const FOLDED_AIM = { yaw: Math.PI / 15, pitch: Math.PI * 85 / 180, roll: 0, down: Math.PI / 6 } as const;
+export const FOLDED_AIM = { yaw: Math.PI / 15, pitch: Math.PI * 85 / 180, roll: 0, down: Math.PI / 4 } as const;
+
+/** How far R-01 looks down in a start capsule that opens at the front (ADR 0150), short of the folded head's limit. */
+export const CAPSULE_LOOK_DOWN = Math.PI / 6;
 
 /**
  * Neck lift of the humanoid mode (ADR 0092): the eyes at table height (0.34 + 0.42 = 0.76 m), the

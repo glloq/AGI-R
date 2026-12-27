@@ -415,6 +415,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     dragStart: value => { dragged = value; fromTile = false; },
     dragEnd: () => { dragged = undefined; tools.clear(); },
     add: value => catalogAdd(value),
+    openTool,
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
   // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a

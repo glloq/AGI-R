@@ -22,7 +22,7 @@ import { gripHeight, robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import type { Conveyors } from './animation/conveyors';
-import { Speakers } from './announcements';
+import { Speakers, type Countdown } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
@@ -67,7 +67,7 @@ import type { Air } from './flight';
 import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
+import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -204,7 +204,7 @@ const NO_MACHINES = {
 } as unknown as Elevators & Conveyors & Cameras & Printers & Clerks & ZPets;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
-  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
+  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], waits: () => false, step: () => false, snapshot: () => undefined, restore: () => undefined,
 } as unknown as Dialogues;
 /** A level where R-01 has neither camera nor projector, nor any photo (family « photo », lot OPTIM-5). */
 const NO_PROJECTOR = {
@@ -316,8 +316,12 @@ export interface JacketGesture {
   /** `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
+  /** `tug`: the good pull, twice as far. */
+  readonly hard?: boolean;
   /** `drop`: how high it comes to lie (world y, m); absent, it falls and is gone. */
   readonly rest?: number;
+  /** `drop`: thrown in a high arc to there (x, z). */
+  readonly into?: readonly [number, number];
 }
 
 type SafePlace = { position: Position; heading: number };
@@ -942,7 +946,8 @@ export class World {
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
-      player: this.player, locate: entity => this.where(entity, this.companionScratch), event: (entity, event) => this.reactions?.companion(entity, event),
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
+      clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
@@ -967,7 +972,7 @@ export class World {
       if (wanted !== 'compact' && this.robotModes.includes('compact')) {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
-        this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
+        this.body.aim = clampAimFor('compact', [0, -CAPSULE_LOOK_DOWN, 0]);
         if (!this.collides(x, z, y)) {
           if ((capsule.mechanism as CapsuleMechanism).standUp !== false) this.capsuleMode = wanted;
           return;
@@ -975,7 +980,7 @@ export class World {
         this.body.mode = wanted;
         this.body.head = ROBOT_MODES[wanted].neck.rest;
       }
-      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down, 0]);
+      this.body.aim = clampAimFor(this.body.mode, [0, -CAPSULE_LOOK_DOWN, 0]);
     }
     if (!this.collides(x, z, y)) return;
     for (const mode of (['tall', 'compact'] as const)) {
@@ -1016,7 +1021,7 @@ export class World {
     const opened = this.capsules.advance(seconds);
     if (raising) {
       const t = this.capsules.state(this.capsules.start!.id)!.progress;
-      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down * (1 - t * t * (3 - 2 * t)), 0]);
+      this.body.aim = clampAimFor(this.body.mode, [0, -CAPSULE_LOOK_DOWN * (1 - t * t * (3 - 2 * t)), 0]);
     }
     for (const id of opened) this.commitOutput(id, true);
     if (this.capsules.light(seconds, opened)) this.changes++;
@@ -1644,11 +1649,19 @@ export class World {
   }
 
   /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
-  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string, rest?: number) {
+  private jacketMove(mode: JacketGesture['mode'], more: Omit<JacketGesture, 'mode' | 'at'>) {
     if (mode === 'take') this.wearJacket(false);
-    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}), ...(rest ? { rest } : {}) };
+    this.gesture = { mode, at: this.time, ...more };
     this.changes++;
     return true;
+  }
+
+  /** Where the straitjacket ends: thrown into `into` (its bottom, unless `rest` says higher), or straight down to `rest`. */
+  private jacketBin(rest: number, into: string): Pick<JacketGesture, 'rest' | 'into'> {
+    const bin = this.entities.get(into);
+    if (!bin) return rest ? { rest } : {};
+    const [x, y, z] = this.position(bin);
+    return { rest: rest || Math.max(0.01, y - bin.size[1] / 2), into: [x, z] };
   }
 
   /**
@@ -1826,7 +1839,7 @@ export class World {
     // view of the carried photo floppies (see `projector` above).
     // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
     if ((action.type === 'photo' || action.type === 'projector') && !familyLoaded('photo')) return false;
-    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
+    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) { this.stats.add('photos'); this.capabilities.learnt('camera'); } return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
@@ -3117,9 +3130,9 @@ export class World {
           // It puts down what R-01 holds, whatever lies in front (one thing at a time, as when it was written).
           case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(this.gripper.held?.id); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
-          case 'jacket-tug': return this.jacketMove('tug');
-          case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
-          case 'jacket-drop': return this.jacketMove('drop', undefined, undefined, action.rest);
+          case 'jacket-tug': return this.jacketMove('tug', action.hard ? { hard: true } : {});
+          case 'jacket-take': return this.jacketMove('take', { entity: action.entity, part: action.part });
+          case 'jacket-drop': return this.jacketMove('drop', this.jacketBin(action.rest, action.into));
           case 'arms': return this.setArms(action.out);
           case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about, action.centre);
           default: return false;
@@ -3292,6 +3305,9 @@ export class World {
     const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds), style: item.style }));
     return [...said.reverse(), ...this.speakers.current];
   }
+
+  /** Countdowns shown to the player: counters of the level marked for the screen, while above zero. */
+  countdowns(): readonly Countdown[] { return this.reactions?.countdowns() ?? []; }
 
   /** Speed of a conveyor belt now, in m/s (0 when stopped; the sound of its motor follows it, A5). */
   beltSpeed(id: string) {

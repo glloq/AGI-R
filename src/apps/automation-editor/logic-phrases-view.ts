@@ -88,8 +88,9 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
     }
     const summary = box.querySelector('summary')!;
     summary.replaceChildren(el('strong', { text: title }), el('small', { text: count }), warned ? el('small', { class: 'phrase-warned', text: `⚠ ${warned}` }) : '');
+    // A click comes before the fold turns: what is remembered is the state it goes to.
     // Only a click of the author is remembered, not what a search or a card opens.
-    summary.onclick = () => { if (!fixed) folded.set(id, box!.open); };
+    summary.onclick = () => { if (!fixed) folded.set(id, !box!.open); };
     box.open = open;
     return box;
   }
@@ -177,7 +178,7 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
         const holds = !!card && lines.some(line => `${line.system}:${line.key}` === card.key);
         const id = 'part:' + system;
         const fixed = !!words || near || holds;
-        const box = section(id, system === 'builtin' ? 'Mécanismes automatiques des objets' : logicSystemTitles[system], String(lines.length), 0, fixed || (folded.get(id) ?? false), fixed);
+        const box = section(id, system === 'builtin' ? 'Mécanismes automatiques des objets' : logicSystemTitles[system], String(lines.length), 0, fixed || (folded.get(id) ?? (system === 'builtin' && !chains.length)), fixed);
         box.dataset.part = system;
         const inside: HTMLElement[] = [];
         for (const line of lines) {

@@ -1,7 +1,9 @@
 // Level 1, room 00: the store where R-01 wakes up, folded in its capsule, in the dark (docs/183).
-// Nobody speaks here: the player learns to roll, to light the lamp, and to leave by the low opening.
+// The player learns to roll, to light the lamp, and to leave by the low opening. ZIA says one thing here, by
+// the loudspeaker over that opening, to an R-01 that stays in its capsule (greg, 2026-12-27).
+import { CAPSULE_SIZE } from '../../capsule';
 import { say } from '../../demos/demo-kit';
-import { box, openBox, paper, poster, sign, wait, type NiveauPart } from './commun';
+import { box, openBox, paper, poster, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** The other capsules, asleep on their shelves: [x, height of the shelf, z]. */
 const SHELVES = [0.42, 0.98, 1.54] as const;
@@ -11,6 +13,9 @@ const WEST = [
   ['43', 0.98, 3.88], ['44', 0.98, 4.5], ['45', 0.98, 5.12],
   ['46', 1.54, 3.88], ['47', 1.54, 4.5], ['48', 1.54, 5.12],
 ] as const;
+
+/** Seconds from the start before ZIA calls an R-01 that has not moved: the boot opens the capsule before the first one, the Lab in the first 1.6. */
+export const CALL_AFTER = 4;
 
 export default {
   entities: ({ put, add }) => {
@@ -47,10 +52,12 @@ export default {
     put('kit:robot-crate', 'caisse-expedition', 'Caisse d’expédition, à remplir', [1.55, 5.9], {}, 2);
     add(
       ...openBox('carton-vide-1', 'Carton ouvert, vide', [3.3, 0, 3.05], [0.46, 0.34, 0.38]),
-      ...openBox('carton-vide-2', 'Carton ouvert, vide', [2.45, 0, 5.95], [0.4, 0.26, 0.4], '#a87c48'),
       ...openBox('carton-vide-3', 'Carton ouvert, vide', [4.45, 0, 5.85], [0.5, 0.4, 0.42]),
     );
     put('kit:scattered-papers', 'notices', 'Notices « À déballer avec égards »', [3.5, 3.55], {}, 1);
+    // ZIA's only way in: no network here, a loudspeaker over the way out, in sight of the capsule.
+    put('speaker', 'voix-stockage', 'Haut-parleur du stockage', [5.88, 4.5], { position: [5.88, 1.15, 4.5], mechanism: { type: 'speaker', message: 'Avancez jusqu’à l’écran, dans la pièce suivante.', tones: '2464', seconds: 5 } }, 3);
+    add(zone('zone-capsule', 'Zone · R-01 dans sa capsule', [0.47, 0.3, 4.5], [CAPSULE_SIZE[2], 0.6, CAPSULE_SIZE[0]]));
     // What feeds them: chargers, a cabinet, a panel.
     put('kit:battery-rack', 'chargeur-1', 'Module de charge', [5.55, 2.75], {}, 3);
     put('kit:battery-rack', 'chargeur-2', 'Module de charge', [5.55, 3.55], {}, 3);
@@ -69,6 +76,8 @@ export default {
   reactions: [
     // No network yet: the phone stays silent until ZIA connects R-01 in the waiting room.
     { id: 'depart', label: 'Départ : aucun réseau', group: '00 Stockage', when: [{ on: 'level-starts' }], do: [{ do: 'zia-network', value: 0 }] },
+    { id: 'reveil', label: 'R-01 reste dans sa capsule : ZIA l’appelle', group: '00 Stockage', once: true, when: [{ on: 'level-starts' }],
+      do: [wait(CALL_AFTER), when([{ entity: 'zone-capsule', is: true }], [zia('Candidat R-01, votre capsule est ouverte. Avancez : je vous attends à l’écran, dans la pièce suivante.', 'neutral')])] },
     { id: 'lampe', label: 'Aide : la lampe', group: '00 Stockage', once: true, when: [{ on: 'level-starts' }],
       do: [wait(14), { do: 'if', if: { mode: 'all', terms: [{ entity: 'zone-stockage', is: true }, { robot: 'lamp', is: false }] }, then: [say('[F] : lampe. Le règlement recommande de voir où l’on roule.', 5)] }] },
   ],

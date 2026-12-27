@@ -10,9 +10,10 @@ const SERVICE: Dialogue = {
   id: 'bleu-service', label: 'Bleu demande un coup de main', who: 'bleu',
   nodes: [
     { kind: 'start', id: 'depart', next: 'demande' },
+    // REPLIQUES-3 (docs/192): without an answer, she asks again.
     { kind: 'choice', id: 'demande', text: 'Tu m’aides à vérifier les commandes de l’accueil ?', choices: [
       { label: 'Oui', next: 'merci' }, { label: 'Non', next: 'tant-pis' },
-    ] },
+    ], nudge: { after: 20, times: 2 } },
     { kind: 'say', id: 'merci', channel: 'notify', text: 'Merci ! Essaie le levier et la manivelle, au mur ouest.', mood: 'happy', next: 'fin' },
     { kind: 'say', id: 'tant-pis', channel: 'notify', text: 'Tant pis, je les vérifierai plus tard.', mood: 'concerned', next: 'fin' },
     { kind: 'end', id: 'fin' },
@@ -35,7 +36,7 @@ export default {
   reactions: [
     { id: 'bleu-bonjour', label: 'Bleu se présente', group: 'IA', once: true, when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 22 }, { do: 'zia', who: 'bleu', text: 'Ici Bleu, à la maintenance. ZIA parle dans les haut-parleurs, moi j’écris.', mood: 'happy' },
-        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), puis ma conversation, « Bleu ».', mood: 'happy' }] },
+        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), puis ma conversation, « Bleu ». Demande-moi une devinette, tiens.', mood: 'happy' }] },
     { id: 'bleu-service', label: 'Bleu demande un coup de main', group: 'IA', once: true, when: [{ on: 'message', message: 'zia-oui' }],
       do: [{ do: 'wait', seconds: 6 }, { do: 'dialogue', dialogue: 'bleu-service' }] },
   ],

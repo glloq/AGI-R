@@ -24,9 +24,9 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   react: 'Une réaction visible : oui, non, surprise, victoire…',
   gesture: 'Un geste composé dans le volet « Robot » › Gestes (tête, cou, coque, chenilles). Visuel seulement : l’animation n’attend pas sa fin.',
   straitjacket: 'Retire la camisole d’un R-01 stagiaire (ses bras et sa pince reviennent) ou la remet. Le moment où d’autres robots la lui ôtent.',
-  'jacket-tug': 'Un essai raté : la camisole s’étire vers l’arrière, échappe à la pince au bout d’une seconde et revient d’un coup (le gag du premier essai).',
+  'jacket-tug': 'La camisole s’étire vers l’arrière, échappe à la pince au bout d’une seconde et revient d’un coup (le gag du premier essai). « À fond » : trois à-coups, deux fois plus loin ; « Camisole prise » la fait alors céder d’un coup.',
   'jacket-take': 'La camisole est prise par une pièce d’un modèle articulé (une pince) : elle la suit, R-01 retrouve ses bras et sa pince.',
-  'jacket-drop': 'La camisole tenue est lâchée : elle tombe en gardant son élan, puis reste au fond du bac à la hauteur choisie (0 : elle tombe et disparaît).',
+  'jacket-drop': 'La camisole tenue est lâchée : elle tombe en gardant son élan, puis reste au fond du bac à la hauteur choisie (0 : elle tombe et disparaît). « Lancée dans » un objet : elle y va en cloche, en tournant sur elle-même.',
   arms: 'R-01 sort ses bras, ou les range, comme le joueur avec R. Sans effet avec la camisole.',
   carried: 'R-01 tourne avec ce qui le porte (un plateau tournant) : son cap tourne jusqu’au cap demandé (par le plus court) et sa place tourne autour d’un point, sans rouler. Mêmes durée et courbe que la rotation du plateau.',
 };
@@ -56,9 +56,9 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'react': return { t, do: 'react', mood: 'yes' };
     case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }
     case 'straitjacket': return { t, do: 'straitjacket', on: false };
-    case 'jacket-tug': return { t, do: 'jacket-tug' };
+    case 'jacket-tug': return { t, do: 'jacket-tug', hard: false };
     case 'jacket-take': { const model = models(bench)[0]; return model ? { t, do: 'jacket-take', entity: model.id, part: 'pince' } : 'Posez d’abord un modèle articulé (Meshs › Publier) : sa pièce tiendra la camisole.'; }
-    case 'jacket-drop': return { t, do: 'jacket-drop', rest: 0 };
+    case 'jacket-drop': return { t, do: 'jacket-drop', rest: 0, into: '' };
     case 'arms': return { t, do: 'arms', out: true };
     case 'carried': { const start = bench.robotStart().position; return { t, do: 'carried', heading: 180, seconds: 2, ease: 'ease-in-out', about: [start[0], start[2]], centre: false }; }
   }
@@ -81,9 +81,9 @@ export function actionSummary(bench: Workbench, action: RobotAction): string {
     case 'react': return MOODS[action.mood];
     case 'gesture': return `« ${bench.animations().gestures?.find(gesture => gesture.id === action.gesture)?.label ?? `${action.gesture} (absent)`} »`;
     case 'straitjacket': return action.on ? 'remise' : 'retirée';
-    case 'jacket-tug': return 'essai raté';
+    case 'jacket-tug': return action.hard ? 'à fond' : 'essai raté';
     case 'jacket-take': return `prise par « ${bench.entityLabel(action.entity)} » (${action.part})`;
-    case 'jacket-drop': return action.rest ? `lâchée, posée à ${action.rest} m` : 'lâchée';
+    case 'jacket-drop': return action.into ? `lancée dans « ${bench.entityLabel(action.into)} »` : action.rest ? `lâchée, posée à ${action.rest} m` : 'lâchée';
     case 'arms': return action.out ? 'sortis' : 'rangés';
     case 'carried': return `tourne jusqu’au cap ${action.heading}° en ${action.seconds} s autour de X ${action.about[0]} · Z ${action.about[1]}`;
   }
@@ -151,10 +151,16 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
       );
       break;
     }
-    case 'jacket-tug': break;
-    case 'jacket-drop':
+    case 'jacket-tug': box.append(checkField(`${prefix}.hard`, 'Tirée à fond', action.hard, hard => set({ ...action, hard }), 'Elle s’étire deux fois plus, en trois à-coups ; prise à ce moment-là, elle cède d’un coup.', locked)); break;
+    case 'jacket-drop': {
+      const items = (bench.room()?.entities ?? []).map(entity => [entity.id, entity.label] as const);
+      const known = !action.into || items.some(([id]) => id === action.into);
+      box.append(
+        selectField(`${prefix}.into`, 'Lancée dans', action.into, [['', '(simplement lâchée)'], ...items, ...(known ? [] : [[action.into, `${action.into} (absent)`] as const])], into => set({ ...action, into }), 'Elle y va en cloche, d’où qu’elle parte.', locked),
+      );
       box.append(numberField(`${prefix}.rest`, 'Se pose à (0 : disparaît)', action.rest, { min: 0, max: 50, step: 0.05, unit: 'm', disabled: locked }, rest => set({ ...action, rest })));
       break;
+    }
     case 'arms': box.append(checkField(`${prefix}.out`, 'Bras sortis', action.out, out => set({ ...action, out }), '', locked)); break;
     case 'carried':
       box.append(

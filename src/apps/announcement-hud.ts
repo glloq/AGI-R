@@ -1,3 +1,4 @@
+import { keyText } from '../core/keyboard';
 import { tuneText, type Announcement } from '../runtime/announcements';
 
 /** Bits of paper falling in front of the picture (style « party », docs/183): plain boxes moved by CSS, on no layer of the 3D view. */
@@ -49,9 +50,9 @@ export function mountAnnouncementHud(host: HTMLElement) {
       confetti = latest?.style === 'party' ? paperConfetti() : undefined;
       if (confetti) host.append(confetti);
       if (latest) {
-        speaker.hidden = latest.style === 'title' || latest.style === 'party';
+        speaker.hidden = latest.style !== undefined && latest.style !== 'note';
         speaker.textContent = `🔊 ${latest.entity.label}`;
-        message.textContent = latest.message;
+        message.textContent = keyText(latest.message);
         tune.textContent = tuneText(latest.tones);
         tune.hidden = !latest.tones;
       }

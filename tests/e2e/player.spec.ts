@@ -285,11 +285,22 @@ test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
-  // Only the game's buttons: restart, help, settings.
-  await expect(page.locator('.game-actions button')).toHaveText(['Recommencer', 'Aide', 'Réglages']);
+  // The game view alone, over the whole window (greg, 2026-12-27): no button around it.
+  await expect(page.locator('.game-shell > :not(.stage, dialog) button')).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+  expect(await canvas.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth])).toEqual([0, 0]);
   await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-why]')).toHaveCount(0);
   await canvas.focus();
-  await page.getByRole('button', { name: 'Recommencer' }).click();
+  // Restart, help and the other settings are in the gear of the view.
+  await page.locator('[data-game-settings-button]').click();
+  await expect(page.locator('[data-commands-help]')).toBeVisible();
+  await expect(page.locator('[data-more-settings]')).toBeVisible();
+  await expect(page.locator('[data-open-menu]')).toHaveCount(0);
+  const first = await canvas.elementHandle();
+  await page.locator('[data-restart-room]').click();
+  await page.locator('[data-restart-room]').click();
+  await expect.poll(() => first!.evaluate(node => node.isConnected)).toBe(false);
   await expect(canvas).toHaveCount(1);
 });
 

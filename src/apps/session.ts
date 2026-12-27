@@ -11,6 +11,7 @@ import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/limits';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
+import { PhotoLesson, photoLessonText } from '../runtime/photo-lesson';
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
@@ -21,6 +22,7 @@ import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '.
 import type { DiskRecord } from '../rendering/robot-photo';
 import { robotPhoto } from '../rendering/no-photo';
 import { mountAnnouncementHud } from './announcement-hud';
+import { mountCountdownHud } from './countdown-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
@@ -35,7 +37,7 @@ import { signalText } from './signal-text';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { GRAPHICS_PROFILES, graphicsProfileOf } from '../core/graphics-profiles';
-import { controlKey } from './controls';
+import { controlKey, keyboardKind, keyCap, learnKeyboard, onKeyboard } from '../core/keyboard';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 /** The third-person camera's rest height: above it the head looks down, below it up (JOUEUR-1). */
 const REST_ORBIT_PITCH = defaultOrbit().pitch;
@@ -104,7 +106,7 @@ const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
 
-const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+const movement = new Set(['z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
 const REST_SLEEP_MIN = 17;
 /** B2: a console speaking closer than this to the robot (m) makes it listen (docs/36 § 6.1). */
@@ -143,6 +145,9 @@ export function startSession(
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Game over (empty battery): restarts the level from zero; the screen's button calls it. */
     onRestart?: () => void;
+    /** Pages of the game: what the gear also opens, the page having no bar (`playLayout`). */
+    onSettings?: () => void;
+    onMenu?: () => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
@@ -214,6 +219,7 @@ export function startSession(
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
   /** A sound the puzzle needs, heard from an object that is not a speaker: said on the screen too (docs/03). */
+  const photoLesson = new PhotoLesson();
   let heardClue: { readonly entity: Entity; readonly message: string; readonly until: number } | undefined;
   const pressed = new Set<string>();
   let frame = 0;
@@ -268,6 +274,7 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  const countdownHud = mountCountdownHud(host);
   // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
   let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
   let keyHintsLoading = false;
@@ -1209,6 +1216,8 @@ export function startSession(
       return (select?.value ?? 'normal') as Quality;
     },
     ...(options.onRestart ? { restart: options.onRestart } : {}),
+    ...(options.onSettings ? { settings: options.onSettings } : {}),
+    ...(options.onMenu ? { menu: options.onMenu } : {}),
   });
   if (usesZia) {
     void import('./zia/zia-ui').then(({ mountZiaUi }) => {
@@ -1482,7 +1491,7 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head (ADR 0092): folded (compact), 30° down, 85° up, 12° aside (ADR 0150).
+    // The mode bounds the head (ADR 0092): folded (compact), 45° down, 85° up, 12° aside (ADR 0150).
     const range = aimRange(world.body.mode);
     aimGoal[0] = clamp(aimGoal[0] + yaw, ...range.yaw);
     aimGoal[1] = clamp(aimGoal[1] + pitch, ...range.pitch);
@@ -1607,7 +1616,7 @@ export function startSession(
     }
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
-    const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
+    const z = held('s', 'arrowdown') - held('z', 'arrowup');
     const throttle = clamp(touchDrive[0] - z, -1, 1);
     const steering = clamp(touchDrive[1] + x, -1, 1);
     if (charging) charging.ticks++;
@@ -1681,11 +1690,11 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
-      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
+      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ` · Saut : lâchez d’abord ce que R-01 traîne (${keyCap('G')})` : ' · Saut : l’objet porté est trop lourd';
       else if (action.type === 'jump' && result === false && world.can('jump') && !world.airborne) capabilityNotice = ' · Saut : pas la place, c’est trop bas au-dessus de R-01';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
         const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
-        gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
+        gripNotice = why === 'held' ? ` · Bras : posez d’abord l’objet (${keyCap('G')})`
           : why === 'space' ? ' · Bras : pas la place de se redresser ici'
             : why === 'battery' ? ' · Bras : batterie trop faible, R-01 reste replié' : '';
       }
@@ -1720,7 +1729,7 @@ export function startSession(
         capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
-      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${action.back ? 'E' : 'T'} dans l’autre sens`;
+      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${keyCap(action.back ? 'E' : 'T')} dans l’autre sens`;
       if (action.type === 'laser' && result === 'behind') capabilityNotice = ' · Tir laser : la cible est dans le dos de R-01';
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
@@ -2218,8 +2227,12 @@ export function startSession(
       expose('photos', String(photo.revision));
       if (heardClue && performance.now() >= heardClue.until) heardClue = undefined;
       const spoken = world.announcements();
-      const announcements = spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
+      const lesson = photoLesson.step({ taught: world.capabilities.isTaught('camera'), usable: world.can('camera') && cinematicLock() === 'none' && !terminalUi?.busy, folded: Boolean(ROBOT_MODES[world.body.mode].folded) && world.robotModes.includes('tall'), firstPerson, photos: world.stats.value('photos'), seconds: world.seconds });
+      // The buttons the lesson speaks of light up (style.css).
+      if ((host.dataset.photoLesson ?? '') !== (lesson ?? '')) { if (lesson) host.dataset.photoLesson = lesson; else delete host.dataset.photoLesson; }
+      const announcements = lesson && !spoken.length ? [{ entity: { id: 'photo-lesson', label: 'Appareil photo' }, message: photoLessonText(lesson, touch), tones: '', progress: 0, style: 'lesson' as const }] : spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
       expose('announcement', announcementHud.update(announcements));
+      countdownHud.update(world.countdowns());
       ziaUi?.update();
       if (playerHistory) {
         if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
@@ -2312,7 +2325,7 @@ export function startSession(
         can: (id: CapabilityId) => presence(id) === 'ready', jump: jumpView() && presence('jump') === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
         arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') + keyboardKind() : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2379,7 +2392,7 @@ export function startSession(
       // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).
       if (actionSpotsHud) {
         const offered = !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy && cinematicLock() === 'none' && !world.capsules.starting;
-        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}` : '';
+        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}|${keyboardKind()}` : '';
         if (key !== spotsKey) {
           spotsKey = key;
           const fold = target || firstPerson ? undefined : world.foldOffer();
@@ -2421,6 +2434,7 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
+  onKeyboard(wake, signal);
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = tossing = undefined; lampRelease(); laser?.cancel(); wind(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
@@ -2434,6 +2448,7 @@ export function startSession(
   let turnedAt = 0;
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
+    learnKeyboard(event);
     const key = controlKey(event);
     // Editor: movement keys slide the view over the room instead of driving.
     // (An arrow already used by the editor moves the selection instead.)
@@ -2441,7 +2456,7 @@ export function startSession(
       event.preventDefault();
       const step = Math.max(0.1, orbit.distance * 0.06);
       panFocus(key === 'd' || key === 'arrowright' ? step : key === 'q' || key === 'arrowleft' ? -step : 0,
-        key === 'z' || key === 'w' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
+        key === 'z' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
       return;
     }
     // Maj: the boost while held (lot ROBOT); it drives nothing by itself.
@@ -2541,7 +2556,7 @@ export function startSession(
         else if (world.foldOffer()) queue.push({ type: 'fold' });
         else {
           const why = world.handRefusal();
-          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? `mains prises, posez d’abord (${keyCap('G')})` : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
           // E5: nothing within reach.
           react('reach');
         }
@@ -3064,6 +3079,7 @@ export function startSession(
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();
+      countdownHud.dispose();
       ziaUi?.dispose();
       jumpLayer?.remove();
       throwGauge.remove();

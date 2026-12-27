@@ -43,8 +43,8 @@ const close = (a: Box3, b: Box3, within: number) => {
 };
 
 describe('machines et robots du kit dans Meshs', () => {
-  // CLERK and the Z-PET have gestures in place of a cycle: tests/clerk-copy.test.ts, tests/z-pet-copy.test.ts.
-  test.each(MOVING_MACHINES.filter(id => id !== 'clerk-station' && id !== 'z-pet'))('%s : la pose de repos est celle du kit, chaque pièce bouge', id => {
+  // CLERK, the Z-PET and the quadruped have gestures in place of a cycle: tests/clerk-copy.test.ts, tests/z-pet-copy.test.ts, tests/quadruped-copy.test.ts.
+  test.each(MOVING_MACHINES.filter(id => id !== 'clerk-station' && id !== 'z-pet' && id !== 'quadruped'))('%s : la pose de repos est celle du kit, chaque pièce bouge', id => {
     for (const size of [[...kitAssets[id].size], kitAssets[id].size.map((value, k) => value * [1.5, 1.2, 1.1][k]!)]) {
       const asset = make(id, size);
       const { body } = buildKitAsset(id, { size: size as [number, number, number], color: '#5b8bb0' });
@@ -54,8 +54,7 @@ describe('machines et robots du kit dans Meshs', () => {
       const [clip] = asset.config.clips;
       expect(clip!.parts).toHaveLength(asset.config.parts.length);
       expect(asset.config.parts.length).toBeGreaterThan(0);
-      // A part the cycle leaves alone (the head of the quadruped, CHIEN-1) only moves by hand, from where it is modelled.
-      clip!.parts.forEach((_, k) => asset.config.parts[k]!.rest === 'model' || expect(Math.max(...clip!.keys.map(key => key.shares[k]!)) - Math.min(...clip!.keys.map(key => key.shares[k]!))).toBeGreaterThan(0.2));
+      clip!.parts.forEach((_, k) => expect(Math.max(...clip!.keys.map(key => key.shares[k]!)) - Math.min(...clip!.keys.map(key => key.shares[k]!))).toBeGreaterThan(0.2));
       if (clip!.input === 'loop') {
         // Its end is its start: whole turns, or the same place.
         const [first, last] = [0, clipDuration(clip!)].map(time => box(asset, posedMatrices(asset, clipShares(clip!, time))));

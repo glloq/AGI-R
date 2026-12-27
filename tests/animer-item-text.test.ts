@@ -19,7 +19,7 @@ describe('Noms des éléments de la timeline (ANIMER-2b, ANIMER-9)', () => {
   it('dit la camisole et le plateau de la sortie de boîte (SORTIE-3)', () => {
     expect(itemText({ do: 'jacket-take', entity: 'bras', part: 'poignet' } as never, names)).toBe('Camisole prise par « objet bras »');
     expect(itemText({ do: 'carried', heading: -41 } as never, names)).toBe('Porté, cap -41°');
-    expect(itemText({ do: 'jacket-tug' }, names)).toBe('Camisole tirée');
+    expect(itemText({ do: 'jacket-tug', hard: false } as never, names)).toBe('Camisole tirée');
   });
 
   it('coupe un nom trop long avec « … » (repères rapprochés)', () => {

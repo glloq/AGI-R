@@ -6,8 +6,8 @@
 
 export type StartChoice = 'continue' | 'new';
 
-/** Markup of the home screen and of the pause menu, placed in the page by `mountPlayer`. */
-export const gameMenuMarkup = (title: string) => `
+/** Markup of the home screen and of the pause menu (with the state of the visit, `info`), placed in the page by `mountPlayer`. */
+export const gameMenuMarkup = (title: string, info: string) => `
   <section class="game-home" data-game-home aria-label="Accueil" hidden>
     <p class="mode">AGI-R</p>
     <h2></h2>
@@ -22,6 +22,7 @@ export const gameMenuMarkup = (title: string) => `
   <dialog class="studio-modal game-menu" data-game-menu aria-label="Pause">
     <h2>Pause</h2>
     <p class="hint">${title} : la partie attend, la progression est gardée.</p>
+    ${info}
     <div class="game-home-actions">
       <button type="button" data-menu-resume>Reprendre</button>
       <button type="button" data-menu-help>Aide</button>

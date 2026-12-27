@@ -14,7 +14,7 @@ Décision : [ADR 0254](adr/0254-ranger-par-fonction.md).
 
 | Objet | Avant | Maintenant |
 | --- | --- | --- |
-| Slime | Catalogue › Décor › Robotique | Parcours, robots › Ennemis |
+| Slime | Catalogue › Décor › Robotique | Parcours, robots › Personnages |
 | Robots mobiles | Décor › Robotique (dont deux cachés en variantes) | Parcours, robots › Robots mobiles |
 | Tapis, ascenseur, trou noir, point de reprise | Commandes › Plaques, zones et blocs | Parcours, robots |
 | Capsules | Commandes | Parcours, robots › Départ, reprise et sortie |

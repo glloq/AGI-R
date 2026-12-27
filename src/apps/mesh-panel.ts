@@ -102,22 +102,22 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       const resolved = effectiveLod(active);
       const options = lods.map(id => [id, id === 'auto' ? `${lodLabels.auto} (${lodLabels[resolved]})` : lodLabels[id]] as [string, string]);
       const locked = entities.some(entity => entity.mesh?.lock);
-      const lodField = select('Collision LOD', options, chosen, value => apply(entity => {
+      const lodField = select('Précision des collisions', options, chosen, value => apply(entity => {
         if (entity.mesh?.lock || meshKind(entity) !== kind) return undefined;
         const lod = value as Exclude<CollisionLod, 'none'>;
         const boxes = lodBoxes(entity, lod);
-        if (lod !== 'primitive' && lod !== 'auto' && !boxes) throw new Error(`« ${entity.label} » : pas de boîtes pour ce LOD.`);
+        if (lod !== 'primitive' && lod !== 'auto' && !boxes) throw new Error(`« ${entity.label} » : pas de boîtes pour cette précision.`);
         return toLod(entity, lod, boxes);
-      }, 'Collision LOD'), many && new Set(entities.map(chosenLod)).size > 1);
+      }, 'Précision des collisions'), many && new Set(entities.map(chosenLod)).size > 1);
       const lodSelect = lodField.querySelector('select')!;
       lodSelect.disabled = active.mesh?.lock === true;
       lodSelect.dataset.meshSetting = 'lod';
-      const lock = el('button', { type: 'button', className: 'icon-button has-icon mesh-lock', title: 'Verrouiller le LOD : objet critique pour une énigme. Ni un groupe, ni une sélection multiple, ni un changement de modèle ne le change.' });
+      const lock = el('button', { type: 'button', className: 'icon-button has-icon mesh-lock', title: 'Verrouiller cette précision : objet critique pour une énigme. Ni un groupe, ni une sélection multiple, ni un changement de modèle ne le change.' });
       lock.innerHTML = icon('lock');
-      lock.setAttribute('aria-label', 'Verrouiller le Collision LOD');
+      lock.setAttribute('aria-label', 'Verrouiller la précision des collisions');
       lock.setAttribute('aria-pressed', String(locked));
       lock.dataset.meshSetting = 'lock';
-      lock.onclick = () => apply(entity => (meshSettings(entity, room).lock ? withMesh(entity, { lock: locked ? undefined : true }) : undefined), 'Verrouillage du LOD');
+      lock.onclick = () => apply(entity => (meshSettings(entity, room).lock ? withMesh(entity, { lock: locked ? undefined : true }) : undefined), 'Verrouillage de la précision');
       const boxes = active.colliders?.length ?? 1;
       nodes.push(el('div', { className: 'mesh-lod-row' }, lodField, lock));
       nodes.push(hint(resolved === 'primitive' ? 'Collision : la boîte de l’objet.' : `Collision : ${boxes} boîte(s)${kind === 'geometric' ? ' calculée(s) depuis le maillage' : ' du modèle'}.${kind === 'geometric' && !geometry ? ' Pas de maillage du kit : recalcul impossible.' : ''}`));

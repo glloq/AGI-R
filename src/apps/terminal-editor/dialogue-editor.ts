@@ -14,9 +14,9 @@ import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
 import { paintCastFace } from './cast-bar';
 import { playerPreview } from './player-preview';
-import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
+import { DIALOGUE_MODEL_GROUPS, DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
 import { conditionText } from '../../content/reaction-words';
-import { casesFields, exitsTable, ifFields, launchFields, loopFields, message, typedFields } from './dialogue-fields';
+import { casesFields, exitsTable, ifFields, launchFields, loopFields, nudgeFields, message, typedFields } from './dialogue-fields';
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
 import { badge, calledNode, lookOf, LOOKS, nodeTitle, outline, toolOf, TOOLS } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
@@ -235,8 +235,13 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   linkTo.setAttribute('aria-label', 'Relier le nœud choisi à…');
   linkTo.title = 'Relier une sortie libre du nœud choisi à un nœud déjà posé (plusieurs réponses peuvent mener à la même suite)';
   linkTo.dataset.dlgLinkTo = '';
+  // Three questions are three « Mots »: what each one says tells them apart (docs/200).
+  const saidNode = (of: Dialogue, node: DialogueNode) => {
+    const text = 'text' in node && node.text ? node.text : '';
+    return text ? `${calledNode(of, node.id)} · « ${text.length > 32 ? `${text.slice(0, 31)}…` : text} »` : calledNode(of, node.id);
+  };
   const linkable = chosenNode && nodeOuts(chosenNode).length ? chosenNode : undefined;
-  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(calledNode(dialogue, node.id), node.id)) : []));
+  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(saidNode(dialogue, node), node.id)) : []));
   linkTo.disabled = !linkable;
   linkTo.onchange = () => {
     if (!dialogue || !linkable || !linkTo.value) return;
@@ -786,9 +791,10 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
         node.choices.length > 1 ? button('✕', () => set({ ...node, choices: node.choices.filter((_, index) => index !== at) }), 'Retirer cette réponse') : '')));
       box.append(h('h4', { textContent: 'Réponses (une sortie chacune)' }), rows);
       if (node.choices.length < DIALOGUE_LIMITS.choices) box.append(button('+ Réponse', () => set({ ...node, choices: [...node.choices, { label: `Réponse ${node.choices.length + 1}` }] }), 'Une réponse de plus', { dlgAddChoice: '' }));
+      box.append(...nudgeFields(node, set));
       break;
     }
-    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set, speaker, next => host.commit(next))); break; }
+    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set, speaker, next => host.commit(next)), ...nudgeFields(node, set)); break; }
     case 'wait':
       box.append(
         field('Secondes', input(node.seconds, value => { const seconds = Number(value); if (seconds >= 0.1 && seconds <= DIALOGUE_LIMITS.wait) patch('seconds', seconds); }, 'number', 'Secondes', 'dlg-seconds')),
@@ -895,8 +901,14 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
  */
 export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEditorState, panel: HTMLElement, settings?: HTMLElement) {
   const who = host.who?.() ?? 'zia';
-  const cards = h('div', { className: 'dlg-models' });
-  cards.dataset.dlgModels = who;
+  const list = h('div');
+  list.dataset.dlgModels = who;
+  // REPLIQUES-3: eighteen models, sorted by what they are for.
+  const groups = new Map(Object.entries(DIALOGUE_MODEL_GROUPS).map(([group, label]) => {
+    const cards = h('div', { className: 'dlg-models' });
+    list.append(h('h4', { textContent: label }), cards);
+    return [group, cards] as const;
+  }));
   for (const template of DIALOGUE_TEMPLATES) {
     const make = button(`Créer pour ${aiCast[who].name}`, () => {
       const current = host.room();
@@ -917,14 +929,14 @@ export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEd
       chip.style.background = LOOKS[lookOf(node)].colour;
       return chip;
     }));
-    const card = h('article', { className: 'dlg-model' }, h('h4', { textContent: template.label }), strip, h('p', { className: 'term-hint', textContent: template.summary }), make);
+    const card = h('article', { className: 'dlg-model' }, h('h5', { textContent: template.label }), strip, h('p', { className: 'term-hint', textContent: template.summary }), make);
     card.dataset.dlgModel = template.id;
-    cards.append(card);
+    groups.get(template.group)!.append(card);
   }
   panel.append(
     h('h3', { textContent: `Modèles de dialogue pour ${aiCast[who].name}` }),
     h('p', { className: 'term-hint', textContent: 'Une conversation toute faite, en nœuds, dans la voix de l’IA choisie en haut à gauche. Elle s’ouvre dans le graphe : changez ses phrases, ajoutez des branches.' }),
-    cards);
+    list);
   // Right: the level's dialogues, to see what is there already.
   const room = host.room();
   if (settings && room) settings.append(levelDialogues(room, room.dialogues ?? [], id => {

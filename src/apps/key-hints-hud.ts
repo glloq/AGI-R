@@ -1,15 +1,17 @@
+import { keyCap } from '../core/keyboard';
 import type { RobotModeId } from '../content/robot-modes';
 
 /**
  * Keyboard hints of the robot view (docs/69, redrawn as a keyboard in HJ-3, greg 2026-12-11): the
  * PC keys in the two lower corners, each cap at its place on the keyboard (1 2 3 above A Z E,
- * Q S D under them), its use written under it. Left: modes, view, driving, photo; right: lamp,
+ * Q S D under them; the letters of the player's own keyboard are drawn there), its use written under it. Left: modes, view, driving, photo; right: lamp,
  * gripper, head, projector. Only what the level allows now is drawn: no lamp in the
  * level, no lamp key. Shown in the robot view only, and only when the player keeps « Touches à
  * l'écran » on (`body[data-key-hints]`). Written only when the list changes, never per frame; the
  * hints let the pointer through to the view. Loaded on demand, at the first robot view.
  */
 export interface KeyHint {
+  /** The command's AZERTY letter; `keyCap` gives the one drawn. */
   readonly key: string;
   readonly label: string;
   /** Keyboard row (0: digits, 1: A Z E…, 2: Q S D…, 3: W X C…) and column, in key widths (staggered as on a keyboard). */
@@ -69,10 +71,10 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
   if (source.jump) notes.push('Espace : sauter');
-  if (source.can('projector') && source.photo) notes.push('P : projeter');
-  if (source.zia) notes.push('C : téléphone');
-  if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
-  if (source.can('laser')) notes.push('X maintenu : viser, lâché : tirer (ou clic)');
+  if (source.can('projector') && source.photo) notes.push(`${keyCap('P')} : projeter`);
+  if (source.zia) notes.push(`${keyCap('C')} : téléphone`);
+  if (source.can('lamp')) notes.push(`${keyCap('F')} maintenu : boost 8 m`);
+  if (source.can('laser')) notes.push(`${keyCap('X')} maintenu : viser, lâché : tirer (ou clic)`);
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');
   if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };
@@ -102,7 +104,7 @@ export function mountKeyHints(host: HTMLElement) {
       item.dataset.key = hint.key;
       item.style.setProperty('--x', String(hint.col - start));
       item.style.setProperty('--y', String(rows.indexOf(hint.row)));
-      item.append(Object.assign(document.createElement('kbd'), { textContent: hint.key }), Object.assign(document.createElement('small'), { textContent: hint.label }));
+      item.append(Object.assign(document.createElement('kbd'), { textContent: keyCap(hint.key) }), Object.assign(document.createElement('small'), { textContent: hint.label }));
       return item;
     }));
     block.replaceChildren(board, ...notes.map(note => Object.assign(document.createElement('p'), { textContent: note })));

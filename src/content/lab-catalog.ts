@@ -26,8 +26,10 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/noir').then(module => module.noirRoom()) },
   { key: 'niveau-1', label: 'Niveau 01 · Recrutement', roomId: 'niveau-1-recrutement', guide: 'Le premier niveau, celui du jeu publié : R-01 se réveille dans une capsule de stockage de Z Industries, ZIA le prend pour un candidat et lui fait passer trois tests (trier, monter, répondre à Rouge), puis une cérémonie trop grande. Recommencez : ZIA s’en souvient.',
     load: () => import('./maps/niveau-1').then(module => module.niveau1Room()) },
+  { key: 'niveau-2', label: 'Niveau 02 · Qualification', roomId: 'niveau-2-qualification', guide: 'Première version jouable du deuxième niveau : trois tests d’aptitude. Acuité visuelle (trois mots à lire : au zoom, debout, replié), mémoire (appareil photo à une image, symboles, pièce remplacée ; SIMONE en option dans la réserve), sport (grand circuit au boost, arrêt, porte temporisée, passage compact), puis le bilan.',
+    load: () => import('./maps/niveau-2').then(module => module.niveau2Room()) },
   // A scene kept for a level between 3 and 5 (docs/189): R-01 loses its straitjacket.
-  { key: 'camisole', label: 'Retrait de la camisole', roomId: 'retrait-camisole', guide: 'La scène à regarder : avancez tout droit sur le plateau. Des cales bloquent les chenilles, le plateau lève et tourne R-01, le bras tire la camisole, la lâche une fois, la reprend, la montre et la jette dans le chariot à linge. « Recommencer » la rejoue. Elle servira entre les niveaux 3 et 5.',
+  { key: 'camisole', label: 'Retrait de la camisole', roomId: 'retrait-camisole', guide: 'La scène à regarder : avancez tout droit sur le plateau. Des cales bloquent les chenilles, le plateau lève et tourne R-01, le bras tire la camisole, la lâche une fois, la reprend, l’étire à fond jusqu’à ce qu’elle cède, la montre et la lance dans la poubelle comme au basket. « Recommencer » la rejoue. Elle servira entre les niveaux 3 et 5.',
     load: () => import('./maps/camisole').then(module => module.camisoleRoom()) },
   // The bench of the sound engine (audio v2), last of the example maps.
   { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
@@ -81,7 +83,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'acoustic-lab', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

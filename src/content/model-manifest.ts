@@ -1,7 +1,8 @@
 import { particlesSchema } from './particles';
 import { grainZoneSchema } from './material-grain';
 import * as z from 'zod/mini';
-import { jointShare, jointTitle, kitJoints } from './kit-joints';
+import { kitJoints } from './kit-joint-list';
+import { jointShare, jointTitle } from './kit-joints';
 import { positionAt, type Positions } from './positions';
 
 /**

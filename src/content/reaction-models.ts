@@ -1,5 +1,6 @@
+import { CLERK_GESTURES, type ClerkGesture } from './clerk-gestures';
 import type { Entity } from './room';
-import type { Memory, Reaction, Step } from './reactions';
+import type { Memory, Reaction, Step, Term } from './reactions';
 import { commandedInputs } from './reactions';
 import { commandableInputs, detects, freshId, isInteractive, reactionObjects, roomIds, type ReactionRoom } from './reaction-words';
 
@@ -8,9 +9,9 @@ import { commandableInputs, detects, freshId, isInteractive, reactionObjects, ro
  * hidden, with the objects of the room it found suitable (the selection first). The author then
  * changes them in the card like any other. A closed list of the repository, not code in a room.
  */
-type Need = 'command' | 'sensor' | 'target' | 'hunter';
-/** `prefer`: kinds of objects tried first (a « Porte » slot takes a door before a lamp). */
-interface Slot { readonly key: string; readonly need: Need; readonly label: string; readonly prefer?: readonly string[] }
+type Need = 'command' | 'sensor' | 'target' | 'hunter' | 'clerk';
+/** `prefer`: kinds of objects tried first (a « Porte » slot takes a door before a lamp); `near`: the slot whose object it should be beside (absent: the first one). */
+interface Slot { readonly key: string; readonly need: Need; readonly label: string; readonly prefer?: readonly string[]; readonly near?: string }
 export interface ReactionModel {
   readonly id: string;
   readonly label: string;
@@ -22,17 +23,26 @@ export interface ReactionModel {
 const fits: Readonly<Record<Need, (room: ReactionRoom, entity: Entity) => boolean>> = {
   command: (_room, entity) => isInteractive(entity),
   sensor: (_room, entity) => detects(entity),
+  clerk: (_room, entity) => entity.mechanism?.type === 'clerk',
   hunter: (_room, entity) => entity.slime?.temper === 'hunter',
   target: (room, entity) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
 };
 const needNames: Readonly<Record<Need, string>> = {
   command: 'une commande du joueur (interrupteur, bouton, levier…)',
   sensor: 'un capteur (plaque, zone, caméra…)',
+  clerk: 'un guichet CLERK',
   hunter: 'un slime réglé en « Chasseur »',
   target: 'un objet à commander (porte, lampe, lumière…) dont l’entrée n’est pas déjà reliée',
 };
 const doors = ['door', 'exit'];
 const lights = ['lamp', 'light'];
+/** What a hand or a head presses: a crate is « actionnée » too, but is no key. */
+const keys = ['timed-button', 'step-button', 'switch', 'lever'];
+const zones = ['zone'];
+/** Seconds of the timed run, before the author changes them. */
+const RUN_SECONDS = 20;
+/** The four keys of the Simon. */
+const SIMON = ['a', 'b', 'c', 'd'] as const;
 const on = (entity: string): Step => ({ do: 'set', entity, input: 'in', value: true });
 const off = (entity: string): Step => ({ do: 'set', entity, input: 'in', value: false });
 
@@ -97,6 +107,85 @@ export const reactionModels: readonly ReactionModel[] = [
     },
   },
   {
+    id: 'timed-run', label: 'Une course chronométrée', hint: '« 3, 2, 1, GO ! » au départ, le temps restant à l’écran. L’arrivée rejointe avant la fin ouvre la porte. Trop tard, on reprend au départ.',
+    slots: [{ key: 'start', need: 'sensor', label: 'Départ', prefer: zones }, { key: 'finish', need: 'sensor', label: 'Arrivée', prefer: zones }, { key: 'target', need: 'target', label: 'Porte', prefer: doors }],
+    build: (o, fresh) => {
+      const state = fresh('etape-de-la-course'), left = fresh('temps-restant'), group = 'Course';
+      const is = (step: string) => ({ memory: state, step });
+      const running = { mode: 'all' as const, terms: [is('en course')] };
+      const say = (text: string, seconds = 2): Step => ({ do: 'say', text, seconds });
+      const go = (value: string): Step => ({ do: 'set-memory', memory: state, value });
+      // The player sees the time left while it is above zero: nothing on the screen before « GO ! » nor after the run.
+      const time = (value: number): Step => ({ do: 'set-memory', memory: left, value });
+      const count = (text: string): Step => ({ do: 'say', text, seconds: 0.8, style: 'big' });
+      return {
+        memories: [
+          { id: state, label: 'Course', kind: 'steps', values: ['attente', 'en course', 'gagnée'] },
+          { id: left, label: 'Temps restant', kind: 'counter', min: 0, max: 999, initial: 0, hud: 'seconds' },
+        ],
+        reactions: [
+          { id: fresh('course-depart'), label: 'Course : départ', group, when: [{ on: 'turns-on', entity: o.start!.id }], if: { mode: 'all', terms: [is('attente')] }, rerun: 'ignore', do: [
+            ...['3', '2', '1'].flatMap((digit): Step[] => [count(digit), { do: 'sound', cue: 'lamp' }, { do: 'wait', seconds: 0.8 }]),
+            // Left too early: nothing starts, the mark is there to be taken again.
+            { do: 'if', if: { mode: 'all', terms: [{ entity: o.start!.id, is: true }] }, then: [time(RUN_SECONDS), go('en course'), { do: 'sound', cue: 'success' }, count('GO !')], else: [say('Faux départ : revenez sur la marque.')] },
+          ] },
+          { id: fresh('course-temps'), label: 'Course : une seconde passe', group, when: [{ on: 'every', seconds: 1 }], if: running, rerun: 'ignore', do: [{ do: 'add-memory', memory: left, value: -1 }] },
+          { id: fresh('course-bientot-fini'), label: 'Course : les trois dernières secondes', group, when: [3, 2, 1].map(value => ({ on: 'memory-reaches' as const, memory: left, compare: 'at-most' as const, value })), if: running, rerun: 'ignore',
+            do: [{ do: 'sound', cue: 'detect' }] },
+          { id: fresh('course-perdue'), label: 'Course : temps écoulé', group, when: [{ on: 'memory-reaches', memory: left, compare: 'at-most', value: 0 }], if: running, rerun: 'ignore',
+            do: [go('attente'), { do: 'sound', cue: 'error' }, say('Temps écoulé. Reprenez au départ.', 3)] },
+          { id: fresh('course-arrivee'), label: 'Course : arrivée', group, when: [{ on: 'turns-on', entity: o.finish!.id }], if: running, rerun: 'ignore',
+            do: [go('gagnée'), time(0), on(o.target!.id), { do: 'sound', cue: 'success' }, say('Arrivée !', 3)] },
+        ],
+      };
+    },
+  },
+  {
+    id: 'simon', label: 'Un Simon à quatre touches', hint: 'Quatre lampes montrent une suite tirée au hasard, à refaire avec quatre boutons ; elle s’allonge de 2 à 4, puis la porte s’ouvre.',
+    slots: [
+      ...SIMON.map((key, index): Slot => ({ key, need: 'command', label: `Bouton ${index + 1}`, prefer: keys })),
+      ...SIMON.map((key, index): Slot => ({ key: `lamp-${key}`, need: 'target', label: `Lampe ${index + 1}`, prefer: lights, near: key })),
+      { key: 'target', need: 'target', label: 'Porte', prefer: doors },
+    ],
+    build: (o, fresh) => {
+      const state = fresh('simon-etat'), length = fresh('simon-longueur'), rank = fresh('simon-rang'), group = 'Simon';
+      const notes = SIMON.map((_, index) => fresh(`simon-note-${index + 1}`));
+      const show = fresh('simon-montre'), begin = fresh('simon-nouvelle-suite'), right = fresh('simon-juste'), wrong = fresh('simon-faux');
+      const flash = SIMON.map((_, index) => fresh(`simon-eclat-${index + 1}`));
+      const is = (step: string) => ({ memory: state, step });
+      const equal = (memory: string, value: number) => ({ memory, compare: 'equal' as const, value });
+      const put = (memory: string, value: number | string): Step => ({ do: 'set-memory', memory, value });
+      const wait = (seconds: number): Step => ({ do: 'wait', seconds });
+      const when = (terms: Term[], then: Step[], other?: Step[]): Step => ({ do: 'if', if: { mode: 'all', terms }, then, ...(other ? { else: other } : {}) });
+      const call = (reaction: string, waits = false): Step => ({ do: 'call', reaction, ...(waits ? { wait: true } : {}) });
+      return {
+        memories: [
+          { id: state, label: 'Simon', kind: 'steps', values: ['attend', 'montre', 'écoute', 'gagné'] },
+          { id: length, label: 'Simon : longueur de la suite', kind: 'counter', min: 2, max: SIMON.length, initial: 2 },
+          { id: rank, label: 'Simon : touches justes', kind: 'counter', min: 0, max: SIMON.length, initial: 0 },
+          ...notes.map((id, index): Memory => ({ id, label: `Simon : touche ${index + 1} de la suite`, kind: 'counter', min: 1, max: SIMON.length, initial: 1 })),
+        ],
+        reactions: [
+          ...SIMON.map((key, index): Reaction => ({ id: fresh(`simon-touche-${index + 1}`), label: `Simon : bouton ${index + 1}`, group, when: [{ on: 'activated', entity: o[key]!.id }], rerun: 'ignore', do: [
+            // The first press only asks for a sequence.
+            when([is('attend')], [call(begin)], [when([is('écoute')], [call(flash[index]!),
+              { do: 'choose', by: 'first', cases: notes.map((note, at) => ({ if: { mode: 'all' as const, terms: [equal(rank, at), equal(note, index + 1)] }, steps: [{ do: 'add-memory' as const, memory: rank, value: 1 }, call(right)] })), else: [call(wrong)] }])]),
+          ] })),
+          { id: begin, label: 'Bloc Simon : nouvelle suite', group, when: [], rerun: 'ignore', do: [put(state, 'montre'), put(length, 2), ...notes.map((memory): Step => ({ do: 'calc', memory, a: { random: [1, SIMON.length] } })), call(show)] },
+          { id: show, label: 'Bloc Simon : montrer la suite', group, when: [], rerun: 'restart', do: [put(state, 'montre'), put(rank, 0), wait(1),
+            ...notes.map((note, at) => when([{ memory: length, compare: 'at-least', value: at + 1 }], [
+              { do: 'choose', by: 'first', cases: flash.map((reaction, index) => ({ if: { mode: 'all' as const, terms: [equal(note, index + 1)] }, steps: [call(reaction, true)] })) }, wait(0.2)])),
+            put(state, 'écoute')] },
+          ...SIMON.map((key, index): Reaction => ({ id: flash[index]!, label: `Bloc Simon : lampe ${index + 1}`, group, when: [], rerun: 'restart', do: [on(o[`lamp-${key}`]!.id), { do: 'sound', cue: 'lamp' }, wait(0.45), off(o[`lamp-${key}`]!.id)] })),
+          { id: right, label: 'Bloc Simon : la suite est-elle finie ?', group, when: [], rerun: 'ignore', do: [when([{ a: { memory: rank }, compare: 'at-least', b: { memory: length } }], [
+            when([{ memory: length, compare: 'at-least', value: SIMON.length }], [put(state, 'gagné'), wait(0.6), on(o.target!.id), { do: 'sound', cue: 'success' }],
+              [put(state, 'montre'), wait(0.8), { do: 'add-memory', memory: length, value: 1 }, call(show)])])] },
+          { id: wrong, label: 'Bloc Simon : erreur, elle remontre', group, when: [], rerun: 'ignore', do: [put(state, 'montre'), { do: 'sound', cue: 'error' }, wait(0.8), call(show)] },
+        ],
+      };
+    },
+  },
+  {
     id: 'two-plates', label: 'Deux plaques ensemble', hint: 'La porte s’ouvre quand les deux plaques détectent, se ferme sinon.',
     slots: [{ key: 'a', need: 'sensor', label: 'Plaque A' }, { key: 'b', need: 'sensor', label: 'Plaque B' }, { key: 'target', need: 'target', label: 'Porte', prefer: doors }],
     build: (o, fresh) => ({ memories: [], reactions: [
@@ -128,6 +217,21 @@ export const reactionModels: readonly ReactionModel[] = [
     build: (o, fresh) => ({ memories: [], reactions: [
       { id: fresh(`attrape-${o.slime!.label}`), label: `Attrapé : ${o.slime!.label}`.slice(0, 80), when: [{ on: 'slime', entity: o.slime!.id, event: 'touches' }], do: [{ do: 'sound', cue: 'error' }, { do: 'lose', text: 'Attrapé' }], rerun: 'ignore' },
     ] }),
+  },
+  {
+    id: 'clerk-way-out', label: 'CLERK fait attendre, puis montre la sortie', hint: 'Occupé à l’arrivée de R-01 ; le dossier validé, il montre la sortie, chasse R-01 et se remet au travail. La sortie qu’il ouvre se choisit sur lui, dans Construire.',
+    slots: [{ key: 'clerk', need: 'clerk', label: 'Guichet CLERK' }],
+    build: (o, fresh) => {
+      const entity = o.clerk!.id, group = 'CLERK';
+      const act = (gesture: ClerkGesture, text: string, seconds?: number): Step => ({ do: 'clerk', entity, gesture, text, ...(seconds ? { seconds } : {}) });
+      const wait = (seconds: number): Step => ({ do: 'wait', seconds });
+      return { memories: [], reactions: [
+        { id: fresh('clerk-occupe'), label: 'CLERK : finit sa ligne avant de lever la tête', group, when: [{ on: 'clerk', entity, event: 'arrives' }], rerun: 'restart',
+          do: [act('type', 'OCCUPE', 2.4), wait(2.4), act('patience', 'UN INSTANT')] },
+        { id: fresh('clerk-montre-la-sortie'), label: 'CLERK : montre la sortie, chasse R-01, se remet au travail', group, when: [{ on: 'clerk', entity, event: 'stamps' }], rerun: 'restart',
+          do: [wait(0.6), act('point', 'SORTIE'), wait(CLERK_GESTURES.point.seconds), act('shoo', 'OUSTE'), wait(CLERK_GESTURES.shoo.seconds), act('type', 'OCCUPE', 60)] },
+      ] };
+    },
   },
   {
     id: 'countdown', label: 'Un compte à rebours', hint: 'Une minute pour réussir ; sinon la partie est perdue.', slots: [],
@@ -217,17 +321,25 @@ export function applyModel<R extends ReactionRoom>(room: R, model: ReactionModel
     const leaves = free.filter(entity => fillable(room, model.slots.slice(index + 1), objects, new Set([...used, entity.id])));
     const suitable = leaves.length ? leaves : free;
     // The selection first, then the kind the slot asks for, a free object, the nearest to the first one chosen.
-    const anchor = Object.values(chosen)[0]?.position;
+    const anchor = (slot.near && chosen[slot.near] || Object.values(chosen)[0])?.position;
     const score = (entity: Entity) => (preferred.includes(entity.id) && !(slot.need === 'command' && doors.includes(entity.mechanism?.type ?? '')) ? -1e4 : 0) + (slot.need === 'command' && doors.includes(entity.mechanism?.type ?? '') ? 1e3 : 0) + (slot.prefer && !slot.prefer.includes(entity.mechanism?.type ?? '') ? 1e3 : 0)
+      // The volume of a staircase or a duct, a pit, a checkpoint: zones of their own, not places of a puzzle.
+      + (entity.mechanism?.type === 'zone' && (entity.structure === 'trigger' || entity.mechanism.pit || entity.mechanism.checkpoint) ? 1e3 : 0)
+      // A ceiling lamp of the plan lights its room before it says anything; the way out of the level is no ordinary door.
+      + (entity.mechanism?.type === 'light' && entity.id.startsWith('plan-') ? 200 : 0) + (slot.need === 'target' && entity.mechanism?.type === 'exit' ? 200 : 0)
       + (busy.has(entity.id) ? 100 : 0) + (anchor ? Math.hypot(entity.position[0] - anchor[0], entity.position[2] - anchor[2]) : 0);
     const pick = [...suitable].sort((a, b) => score(a) - score(b))[0];
-    if (!pick) return { refusal: `Le modèle « ${model.label} » demande ${needNames[slot.need]} : posez-en ${model.slots.filter(item => item.need === slot.need).length > 1 ? 'assez' : 'un'} dans « Construire », puis recommencez.` };
+    if (!pick) return { refusal: `Le modèle « ${model.label} » demande ${needNames[slot.need]} : posez-en ${model.slots.filter(item => item.need === slot.need).length > 1 ? 'assez' : 'un'} dans « Construire », puis recommencez. Il manque : ${missingForModel(room, model).join(', ') || slot.label}.` };
     used.add(pick.id);
     chosen[slot.key] = pick;
   }
   const taken = new Set(roomIds(room));
   const fresh = (base: string) => { const id = freshId(base, taken); taken.add(id); return id; };
   const made = model.build(chosen, fresh);
+  // Written a second time, a puzzle keeps a name of its own: « Course », then « Course 2 ».
+  const groups = new Set((room.reactions ?? []).map(item => item.group));
+  const groupOf = (name: string) => { let own = name; for (let n = 2; groups.has(own); n++) own = `${name} ${n}`; return own; };
+  made.reactions = made.reactions.map(item => (item.group ? { ...item, group: groupOf(item.group) } : item));
   const names = model.slots.map(slot => `${slot.label} : « ${chosen[slot.key]!.label} »`).join(', ');
   // A slot filled for want of the kind it asks for (a lamp in « Porte ») is said, not left to be found (docs/190).
   const odd = model.slots.filter(slot => slot.prefer && !slot.prefer.includes(chosen[slot.key]!.mechanism?.type ?? '') && !preferred.includes(chosen[slot.key]!.id));

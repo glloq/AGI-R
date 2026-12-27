@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { MASTER_GAIN, SoundPlayer } from '../src/audio/sound-player';
+import { ceilingLevel, MASTER_GAIN, SoundPlayer } from '../src/audio/sound-player';
 import { masterVolume, MAX_VOLUME, playedVolume, soundMuted, SPEECH_LEVEL, speechGain, voiceVolume } from '../src/audio/volume';
 
 class Node {
@@ -32,6 +32,7 @@ function audio() {
     destination = destination;
     createGain = make('gain');
     createDynamicsCompressor = make('limiter');
+    createWaveShaper = make('ceiling');
     createBiquadFilter = make('filter');
     createOscillator = make('oscillator');
     createBufferSource = make('buffer');
@@ -43,6 +44,15 @@ function audio() {
 
 afterEach(() => { vi.unstubAllGlobals(); soundMuted(false); masterVolume(1); voiceVolume(1); });
 
+test('Plafond des sons forts : rien ne change sous 0,8, et rien ne dépasse 1', () => {
+  for (const level of [0, 0.3, -0.5, 0.8]) expect(ceilingLevel(level)).toBe(level);
+  for (const level of [0.9, 1, 1.14, 2]) {
+    expect(ceilingLevel(level)).toBeGreaterThan(0.8);
+    expect(ceilingLevel(level)).toBeLessThan(1);
+    expect(ceilingLevel(-level)).toBe(-ceilingLevel(level));
+  }
+});
+
 test('Volume général : le maître vaut MASTER_GAIN × volume, passe par un limiteur, et suit le réglage', () => {
   masterVolume(1);
   const { made, destination } = audio();
@@ -53,7 +63,11 @@ test('Volume général : le maître vaut MASTER_GAIN × volume, passe par un lim
   expect(MASTER_GAIN).toBeGreaterThan(1);
   expect(master.gain.value).toBeCloseTo(MASTER_GAIN);
   expect(master.feeds).toEqual([limiter]);
-  expect(limiter.feeds).toEqual([destination]);
+  // The peaks the limiter lets through are rounded, not cut (FINITION-9).
+  const ceiling = made.find(node => node.kind === 'ceiling')!;
+  expect(limiter.feeds[0]!.gain.value).toBe(0.5);
+  expect(limiter.feeds[0]!.feeds).toEqual([ceiling]);
+  expect(ceiling.feeds).toEqual([destination]);
 
   masterVolume(1.5);
   expect(master.gain.target).toBeCloseTo(MASTER_GAIN * 1.5);

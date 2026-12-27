@@ -178,6 +178,8 @@ const mechanisms = z.discriminatedUnion('type', [
       /** MJ-3 (answer 566): lives (misses, errors, balls…) and the score to reach, instead of the level's. */
       lives: z.optional(int(1, 9)),
       goal: z.optional(int(1, 99)),
+      /** Docs/198: « Séquence » starts with this many lights instead of one (at most its length). */
+      from: z.optional(int(1, 20)),
       /** MJ-3 (docs/86): a multi-game borne: the player chooses among these games (any one won solves it). */
       choice: z.optional(list(z.enum(ALL_MINI_GAME_IDS), 2, ALL_MINI_GAME_IDS.length)),
       /** MJ-6: never offer « Plus facile » after two losses (an arcade game offers it otherwise). */
@@ -2301,7 +2303,7 @@ export const roomDocumentSchema = z.strictObject({
       }
     }
     if (room.entities[index]!.companion && !canCompanion(room.entities[index]!)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot quadrupède réagit ainsi à R-01.' });
+      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot chien réagit ainsi à R-01.' });
     }
     if (room.entities[index]!.spring) {
       const where = ['entities', index, 'spring'];

@@ -10,6 +10,8 @@ Date : 2026-12-27. Lot SORTIE-4 (docs/189).
 - La camisole a son module, chargé avec son modèle quand le niveau a un stagiaire.
 - Dans un clip, les actions d'un même instant sont écartées d'un millionième de seconde à la compilation, dans leur ordre.
 
+- SORTIE-5 : la traction à fond (`haulPull`) et le vol jusqu'à la poubelle (`tossFlight`) suivent la même règle ; la carte en tire l'instant de la chute (son, choc de la poubelle). Le vol est calculé vers sa cible : il ne dépend ni de la cadence d'images ni de l'élan exact du bras, donc le panier est toujours réussi.
+
 ## Pourquoi
 
 - Une pince et un tissu réglés chacun de leur côté se traversent : c'était le défaut de SORTIE-3.

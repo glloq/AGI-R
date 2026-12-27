@@ -858,6 +858,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let shownReaction: Reaction | undefined;
   const reactionsPanel = mountReactionsPanel(q('[data-auto-reactions]'), {
     shown: reaction => { shownReaction = reaction; },
+    ...(lab.dialogue ? { openDialogue: (id: string) => lab.dialogue?.(id) } : {}),
     room,
     editing: () => editor.editing,
     report,

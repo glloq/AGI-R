@@ -1,5 +1,5 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type BufferAttribute, type Object3D } from 'three';
-import { JACKET_GRIP, TUG, tugPull, tugShare } from '../content/jacket';
+import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type BufferAttribute, type Object3D } from 'three';
+import { HAUL, haulPull, JACKET_GRIP, snapBack, tossFlight, TOSS, TUG, tugPull, tugShare } from '../content/jacket';
 import { patchTones } from './bd-tones';
 import { DOFF_MS, mergeParts, toFloat } from './robot-beta';
 import type { JacketDrawn } from './robot-rig';
@@ -23,6 +23,20 @@ const GRAVITY = 9.81;
 const FALL_SECONDS = 0.8;
 /** Landed on an edge, it flops flat in about this long (s). */
 const FLOP_SECONDS = 0.12;
+/** In the bin: how far it leans from upright (rad), how long it bounces there (s). */
+const BIN_LEAN = 0.24;
+const BIN_SECONDS = 0.7;
+const UP = new Vector3(0, 1, 0);
+
+/** On its way into a bin (SORTIE-5): its middle, how it is turned, from and to. */
+interface Toss {
+  readonly from: Vector3; readonly to: Vector3;
+  readonly turned: Quaternion; readonly upright: Quaternion;
+  /** Level, across its way: it somersaults about it. */
+  readonly across: Vector3;
+  readonly scale: Vector3;
+  readonly up: number; readonly seconds: number;
+}
 
 const step = (from: number, to: number, value: number) => {
   const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
@@ -32,6 +46,8 @@ const step = (from: number, to: number, value: number) => {
 export class RobotJacket {
   readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
   private readonly rest: Float32Array;
+  /** The box around it at rest. */
+  private readonly shape: Box3;
   /** Start of its flight off the robot (ms, `performance.now`), while it flies (lot SORTIE-1). */
   private doffing: number | undefined;
   private worn = true;
@@ -39,7 +55,12 @@ export class RobotJacket {
   /** When the gesture being drawn started, and when it was last drawn (ms). */
   private start = 0;
   private last = 0;
-  private stretched = false;
+  /** Its stretch as drawn (1: the failed try's), and the one it had when it was taken. */
+  private pull = 0;
+  private taken = 0;
+  private toss: Toss | undefined;
+  /** What holds it: a throw leaves from where that is now, not from the last image. */
+  private holder: Object3D | undefined;
   private tugging = false;
   /** Held or falling: its place against its holder, where that puts it, and how it swings. */
   private held: { readonly offset: Matrix4; readonly place: Matrix4; readonly from: Vector3; readonly axis: Vector3 } | undefined;
@@ -69,6 +90,7 @@ export class RobotJacket {
     print.setIndex([0, 1, 2, 0, 2, 3]);
     const geometry = mergeParts([jacket, print]);
     this.rest = Float32Array.from(geometry.getAttribute('position').array);
+    this.shape = new Box3().setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute);
     const material = new MeshStandardMaterial({ color: CLOTH, roughness: 0.95, metalness: 0 });
     const texture = printed((high - low) / (2 * x));
     if (texture) {
@@ -146,48 +168,65 @@ export class RobotJacket {
       this.start = this.last = now;
       if (gesture?.mode === 'take') this.take(holder);
       this.falling = gesture?.mode === 'drop' && this.held !== undefined;
+      if (this.falling && this.holder) this.follow(this.holder);
+      this.toss = this.falling && gesture?.into ? this.aim(gesture.into, gesture.rest ?? 0) : undefined;
       if (!gesture && !this.lying) this.held = undefined;
     }
     const seconds = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const t = (now - this.start) / 1000;
-    this.tugging = gesture?.mode === 'tug' && this.worn && t < TUG.seconds;
-    this.stretch(this.tugging ? tugPull(t) : 0);
+    this.tugging = gesture?.mode === 'tug' && this.worn && t < (gesture.hard ? HAUL : TUG).seconds;
+    if (this.tugging) this.stretch(gesture?.hard ? haulPull(t) : tugPull(t));
+    // Out of R-01 at full stretch: the tips catch up with the jaws, past them, and back.
+    else if (gesture?.mode === 'take' && this.taken && t < 1) this.stretch(this.taken * snapBack(t) * (1 - t), true);
+    else this.stretch(0);
     if (!this.held || this.lying) return;
-    if (this.falling) this.fall(seconds, t, gesture?.rest ?? 0);
+    if (this.toss) this.fly(this.toss, t);
+    else if (this.falling) this.fall(seconds, t, gesture?.rest ?? 0);
     else {
-      if (holder) {
-        holder.updateWorldMatrix(true, false);
-        this.held.place.multiplyMatrices(holder.matrixWorld, this.held.offset);
-      }
+      if (holder) this.follow(holder);
       this.swing(seconds);
     }
     if (this.held) this.put();
   }
 
-  /** The cloth between what is pulled and the two front tips, that stay on R-01's arms. */
-  private stretch(pull: number) {
-    if (!pull && !this.stretched) return;
-    this.stretched = pull !== 0;
+  /** The cloth between what is pulled and the two front tips, that stay on R-01's arms; `held`, what is pulled stays instead. */
+  private stretch(pull: number, held = false) {
+    if (!pull && !this.pull) return;
+    this.pull = pull;
+    const kept = held ? pull : 0;
     const position = this.mesh.geometry.getAttribute('position') as BufferAttribute;
     for (let i = 0; i < position.count; i++) {
       const [x, y, z] = [this.rest[i * 3]!, this.rest[i * 3 + 1]!, this.rest[i * 3 + 2]!];
       const share = tugShare(z) * pull;
       // Longer, so a little narrower where it gives (between the tips and the hands of the gripper).
       const thin = 4 * tugShare(z) * (1 - tugShare(z)) * pull;
-      position.setXYZ(i, x * (1 - 0.06 * share - 0.1 * thin), y + TUG.up * share, z + TUG.back * share);
+      position.setXYZ(i, x * (1 - 0.06 * Math.min(1, share) - 0.1 * thin), y + TUG.up * (share - kept), z + TUG.back * (share - kept));
     }
     position.needsUpdate = true;
+  }
+
+  /** It goes where the part that holds it goes. */
+  private follow(holder: Object3D) {
+    holder.updateWorldMatrix(true, false);
+    this.held!.place.multiplyMatrices(holder.matrixWorld, this.held!.offset);
+    this.world.copy(this.held!.place);
+    this.gripAt(this.held!.place, this.grip);
+    this.held!.axis.set(1, 0, 0).transformDirection(this.held!.place);
+    this.tilt(this.angle);
   }
 
   /** Held where it is now: its world place against the holder's, kept as long as it holds. */
   private take(holder: Object3D | undefined) {
     this.doffing = undefined;
+    this.holder = holder;
     this.worn = false;
     this.mesh.visible = true;
     this.chassis.updateWorldMatrix(true, true);
     holder?.updateWorldMatrix(true, false);
-    const place = this.mesh.matrixWorld.clone();
+    // Stretched, what the jaws hold is already on its way.
+    this.taken = this.pull;
+    const place = this.mesh.matrixWorld.clone().multiply(this.scratch.makeTranslation(0, TUG.up * this.taken, TUG.back * this.taken));
     const offset = holder ? holder.matrixWorld.clone().invert().multiply(place) : new Matrix4();
     this.angle = this.spin = 0;
     const from = this.gripAt(place, new Vector3());
@@ -238,6 +277,45 @@ export class RobotJacket {
       .premultiply(this.scratch.makeTranslation(x, y, z));
   }
 
+  /** From where it is let go to the bin at `x, z`: it ends upright in it, its print up, its lowest point at `rest`. */
+  private aim([x, z]: readonly [number, number], rest: number): Toss {
+    const box = this.shape;
+    const [spot, turned, scale] = [new Vector3(), new Quaternion(), new Vector3()];
+    this.world.decompose(spot, turned, scale);
+    const from = box.getCenter(new Vector3()).applyMatrix4(this.world);
+    const to = new Vector3(x, rest + (box.max.z - box.min.z) / 2 * scale.z, z);
+    const way = new Vector3(x - from.x, 0, z - from.z);
+    if (way.lengthSq() < 1e-6) way.set(1, 0, 0);
+    way.normalize();
+    const across = new Vector3().crossVectors(UP, way);
+    // Its length (z) up, its print read from the right of its way.
+    const upright = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(way, across, UP)).premultiply(this.turn.setFromAxisAngle(way, BIN_LEAN));
+    return { from, to, turned, upright, across, scale, ...tossFlight(from.y, to.y) };
+  }
+
+  /** In the air, turning over; then in the bin, squashed by its fall and up again. */
+  private fly(toss: Toss, t: number) {
+    const share = Math.min(1, t / toss.seconds);
+    const after = t - toss.seconds;
+    const middle = this.push.copy(toss.from).lerp(toss.to, share);
+    if (share < 1) middle.y = toss.from.y + toss.up * t - TOSS.gravity / 2 * t * t;
+    const size = this.scratch.identity();
+    const centre = this.shape.getCenter(new Vector3());
+    const turned = toss.turned.clone().slerp(toss.upright, share * share * (3 - 2 * share))
+      .premultiply(this.turn.setFromAxisAngle(toss.across, TOSS.turns * 2 * Math.PI * share));
+    let [wide, long] = [1, 1];
+    if (after > 0) {
+      const left = Math.max(0, 1 - after / BIN_SECONDS);
+      const squash = 0.4 * Math.sin(after * 17) * Math.exp(-4 * after) * left;
+      [wide, long] = [1 + squash * 0.25, 1 - squash];
+      middle.y -= (this.shape.max.z - this.shape.min.z) / 2 * toss.scale.z * squash;
+      turned.premultiply(this.turn.setFromAxisAngle(toss.across, 0.1 * Math.sin(after * 13) * Math.exp(-4 * after) * left));
+    }
+    this.world.compose(middle, turned, new Vector3(toss.scale.x * wide, toss.scale.y * wide, toss.scale.z * long))
+      .multiply(size.makeTranslation(-centre.x, -centre.y, -centre.z));
+    if (after >= BIN_SECONDS) this.land();
+  }
+
   /** Thrown as it was let go: its way and its swing go on, its weight takes it down to `rest`. */
   private fall(seconds: number, t: number, rest: number) {
     this.speed.y -= GRAVITY * seconds;
@@ -247,7 +325,7 @@ export class RobotJacket {
     if (rest > 0) {
       let low = Infinity;
       const point = new Vector3();
-      const box = this.mesh.geometry.boundingBox ?? (this.mesh.geometry.computeBoundingBox(), this.mesh.geometry.boundingBox!);
+      const box = this.shape;
       for (let k = 0; k < 8; k++) low = Math.min(low, point.set(k & 1 ? box.min.x : box.max.x, k & 2 ? box.min.y : box.max.y, k & 4 ? box.min.z : box.max.z).applyMatrix4(this.world).y);
       if (low > rest) return;
       this.world.premultiply(this.scratch.makeTranslation(0, rest - low, 0));
@@ -273,6 +351,7 @@ export class RobotJacket {
   private land() {
     this.lying = true;
     this.falling = false;
+    this.toss = undefined;
     let root: Object3D = this.chassis;
     while (root.parent) root = root.parent;
     root.add(this.mesh);

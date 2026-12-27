@@ -1,4 +1,4 @@
-import { inputHeld } from './approach-door';
+import { inputHeld, isSecondLeaf } from './approach-door';
 import { clerkEvents, clerkEventWords } from './clerk';
 import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
 import { COMPANION_GESTURES, companionEvents, companionEventWords, companionGestures } from './companion';
@@ -58,8 +58,8 @@ const objectCompared = (entity: Pick<Entity, 'mechanism'> | undefined, mode: Com
 
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
-/** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
-export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || item.companion || (item.mechanism && !isLogic(item.mechanism.type)));
+/** Objects of the room a reaction may name: not the logic blocks of the advanced wiring, nor the second leaf of a door. */
+export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => !isSecondLeaf(item.id) && (item.slime || item.companion || (item.mechanism && !isLogic(item.mechanism.type))));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
 export const firesLaser = (room: Pick<ReactionRoom, 'settings'> & Partial<Pick<ReactionRoom, 'entities'>>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off') || Boolean(room.entities?.some(item => item.slime?.laser));
@@ -358,7 +358,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
+    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'big' ? ' en très grand' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;
@@ -440,9 +440,9 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
     case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
     case 'grip': return 'R-01 saisit ou pose';
     case 'straitjacket': return action.on ? 'R-01 remet sa camisole (pince refusée)' : 'La camisole de R-01 est retirée (bras et pince rendus)';
-    case 'jacket-tug': return 'La camisole de R-01 est tirée sans succès';
+    case 'jacket-tug': return action.hard ? 'La camisole de R-01 est tirée à fond, elle s’étire' : 'La camisole de R-01 est tirée sans succès';
     case 'jacket-take': return `${entityName(room, action.entity)} prend la camisole de R-01 (bras et pince rendus)`;
-    case 'jacket-drop': return 'La camisole est lâchée';
+    case 'jacket-drop': return action.into ? `La camisole est lancée dans ${entityName(room, action.into)}` : 'La camisole est lâchée';
     case 'arms': return action.out ? 'R-01 sort ses bras' : 'R-01 range ses bras';
     case 'carried': return `R-01 tourne jusqu’au cap ${plainNumber(action.heading)}° avec ce qui le porte`;
     case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;

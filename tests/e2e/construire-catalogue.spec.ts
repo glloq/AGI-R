@@ -42,8 +42,8 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   // RANGEMENT-1 (docs/182): the enemy is with what R-01 meets, not in the decor; other words find it.
   await parts.getByRole('button', { name: 'Objets' }).click();
   await left.locator('[data-catalog-family="course"]').click();
-  await left.locator('[data-catalog-section="course/ennemis"] > summary').click();
-  await expect(left.locator('[data-catalog-section="course/ennemis"] [data-catalog-item="slime"]')).toBeVisible();
+  await left.locator('[data-catalog-section="course/personnages"] > summary').click();
+  await expect(left.locator('[data-catalog-section="course/personnages"] [data-catalog-item="slime"]')).toBeVisible();
   await left.locator('[data-catalog-search]').fill('ennemi');
   await expect(left.locator('[data-catalog-item]:visible')).toHaveCount(1);
   await left.locator('[data-catalog-search]').fill('');
@@ -61,7 +61,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   const row = home.locator('.tools-group:visible');
   await expect(row.getByRole('button')).toHaveText(['Pièces', 'Murets', 'Lampes', 'Conduits', 'Portes et trappes', 'Escaliers et ascenseurs']);
   await families.nth(2).click();
-  await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Ennemis', 'Pièges de téléportation']);
+  await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Personnages', 'Pièges de téléportation']);
   await families.nth(3).click();
   await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Rambardes et cordons', 'Marquage']);
   // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.

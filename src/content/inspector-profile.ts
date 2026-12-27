@@ -98,7 +98,7 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
       : type !== 'light' && !entity.surface,
     marking: type === 'decal',
     // A slime starts and obeys reactions without a mechanism (SLIME-2).
-    signals: Boolean(entity.slime || descriptor && (descriptor.interactive || descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
+    signals: Boolean(entity.slime || entity.companion || descriptor && (descriptor.interactive || descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
     reading: !entity.structure && type !== 'light',
   };
 }

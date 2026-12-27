@@ -15,7 +15,7 @@ test('aide au saut : cotes de la plateforme choisie, vert ou rouge', async ({ pa
   await expect(canvas).toHaveAttribute('data-jump-guides', '4');
   await expect(label('floor')).toHaveText('↓ 40 cm · montée : saut simple');
   await expect(label('marche')).toHaveText('↓ 28 cm · ↔ 10 cm · montée : saut simple');
-  await expect(label('palier')).toHaveText('↑ 50 cm · ↔ 50 cm · descente seule');
+  await expect(label('palier')).toHaveText('↑ 50 cm · ↔ 50 cm · trop haut pour y monter');
   await expect(label('tour')).toHaveText('↑ 80 cm · ↔ 100 cm · trop loin');
   await expect(label('palier')).toHaveCSS('border-top-color', 'rgb(235, 56, 51)');
   await expect(label('floor')).toHaveCSS('border-top-color', 'rgb(51, 199, 89)');

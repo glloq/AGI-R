@@ -1,7 +1,7 @@
 import type { AiCastId } from '../../content/ai-cast';
 import { consoleFaces } from '../../content/console-faces';
 import { comesBack, dialogueStarters, nodeOuts, type NodeOut } from '../../content/dialogue-edit';
-import { DIALOGUE_LIMITS, DIALOGUE_LOOPS, DIALOGUE_WAIT_LOOKS, exitTargets, speakerOf, type Dialogue, type DialogueNode } from '../../content/dialogues';
+import { DIALOGUE_LIMITS, DIALOGUE_LOOPS, DIALOGUE_WAIT_LOOKS, exitTargets, speakerOf, type Dialogue, type DialogueNode, type DialogueNudge } from '../../content/dialogues';
 import { conditionText, triggerText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { artworkNames } from '../../content/surface-materials';
@@ -63,6 +63,9 @@ export function heardWords(room: Pick<Room, 'ziaKeywords'>, out: Extract<Dialogu
   return heard.length ? how + heard.join(', ') : 'aucun mot';
 }
 
+/** REPLIQUES-3: « ⏰ relance après 20 s, 2 fois ». */
+const nudged = (nudge: DialogueNudge | undefined) => (nudge ? [`⏰ relance après ${String(nudge.after).replace('.', ',')} s, ${nudge.times} fois`] : []);
+
 export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, speaker: AiCastId = speakerOf(dialogue, 'who' in node ? node : {})): NodeText {
   const said = (text: string, max = 3) => wrap(`« ${text} »`, CHARS, max);
   let lines: string[] = [];
@@ -92,12 +95,13 @@ export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, spe
     }
     case 'choice':
       full = far = node.text;
-      lines = said(node.text, 2);
+      lines = [...said(node.text, 2), ...nudged(node.nudge)];
       break;
     case 'typed':
       full = node.text ?? 'écoute ce que le joueur écrit';
       far = `${node.text ?? 'Écoute :'} ${node.outs.map(out => out.label).join(' / ')}`;
       lines = node.text === undefined ? ['écoute, sans rien demander'] : said(node.text, 2);
+      lines = [...lines, ...nudged(node.nudge)];
       details.push(...node.outs.map(out => heardWords(room, out)), ...(node.chat ? ['autre chose : elle répond, puis attend encore'] : []));
       if (node.outs.some(out => !out.words.length && !out.families?.length)) warning = 'un groupe n’écoute aucun mot';
       break;

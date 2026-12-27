@@ -8,6 +8,7 @@
 import { complexeOf } from '../../../src/content/maps/complexe';
 import { GESTURE_TEST } from '../../../src/content/maps/complexe/parties/99-geste-bras';
 import { CLERK_TEST } from '../../../src/content/maps/complexe/parties/99-clerk';
+import { ORANGE_ARM } from '../../../src/content/maps/complexe/parties/99-bras-orange';
 import { DOG_TEST } from '../../../src/content/maps/complexe/parties/99-chien';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
 import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
@@ -51,14 +52,15 @@ import store from './complexe-valides/99-reserve';
  * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
  * they stand in the red room, where the crate, the arm and the components table are here; and the drill one of them starts
  * (TABLES-2), on the platforms' storey; the platform on jacks (VERINS-1) too: it lies where the drawn conveyor ends. The robot dog
- * (CHIEN-1) too: it trots where a conveyor is here. CLERK's counter
+ * (CHIEN-1) too: it trots where a conveyor is here; and the orange arm with its pedal (JOINTS-1). CLERK's counter
  * (CLERK-1) as well: it stands where the human stairs and the unboxing station are here.
  * The tall hall (PIECES-23) too: the lift's shaft is there.
  */
 const withoutPropsToJudge = (room: Room): Room => ({ ...room,
-  ...(room.reactions ? { reactions: room.reactions.filter(({ when: [first] }) => first?.on !== 'companion') } : {}),
+  ...(room.reactions ? { reactions: room.reactions.filter(({ id, when: [first] }) => first?.on !== 'companion' && id !== 'bras-orange-lance') } : {}),
+  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== ORANGE_ARM.clip) } } : {}),
   links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH),
-  entities: room.entities.filter(entity => !([DOG_TEST.dog, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
+  entities: room.entities.filter(entity => !([DOG_TEST.dog, ORANGE_ARM.arm, ORANGE_ARM.pedal, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
 /** CLERK, its form, what R-01 does when it stamps and their wires out of the map. */
 export const withoutClerk = (room: Room): Room => ({ ...room,

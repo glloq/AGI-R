@@ -13,7 +13,7 @@ import { type KeywordMatch } from './zia-keywords';
  * starts a dialogue (`{ do: 'dialogue', dialogue }`), and the outputs of the nodes send the level's
  * messages it listens to (`send`). Optional field of the level, no schema bump.
  */
-export const DIALOGUE_LIMITS = { dialogues: 32, nodes: 64, choices: 4, outs: 6, words: 12, word: 40, wait: 120, cases: 6, turns: 99, also: 5 } as const;
+export const DIALOGUE_LIMITS = { dialogues: 32, nodes: 64, choices: 4, outs: 6, words: 12, word: 40, wait: 120, cases: 6, turns: 99, also: 5, nudges: 5 } as const;
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/));
 const message = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,62}$/));
@@ -61,6 +61,13 @@ export const DIALOGUE_WAIT_LOOKS = { none: 'rien', thinking: 'réfléchit', scan
 const waitLooks = Object.keys(DIALOGUE_WAIT_LOOKS) as [keyof typeof DIALOGUE_WAIT_LOOKS, ...(keyof typeof DIALOGUE_WAIT_LOOKS)[]];
 
 const who = z.optional(z.enum(aiCastIds));
+/** REPLIQUES-3 (docs/192): while a question has no answer, she writes again after `after` seconds, `times` times at most. */
+const nudge = z.optional(z.strictObject({
+  after: z.number().check(z.gte(5), z.lte(DIALOGUE_LIMITS.wait)), times: z.int().check(z.gte(1), z.lte(DIALOGUE_LIMITS.nudges)),
+  /** Absent: her typical reply « relancer le joueur ». */
+  text: z.optional(line),
+}));
+export type DialogueNudge = NonNullable<z.infer<typeof nudge>>;
 const nodeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('start'), id, at, ...exit }),
   z.strictObject({
@@ -68,13 +75,13 @@ const nodeSchema = z.discriminatedUnion('kind', [
     text: z.optional(line), say: z.optional(id), mood: z.optional(z.enum(ziaMoods)), image: z.optional(z.enum(artworkIds)), direction: z.optional(z.enum(ziaDirections)),
   }),
   z.strictObject({
-    kind: z.literal('choice'), id, at, who, text: line,
+    kind: z.literal('choice'), id, at, who, text: line, nudge,
     choices: z.array(z.strictObject({ label, ...exit })).check(z.minLength(1), z.maxLength(DIALOGUE_LIMITS.choices)),
   }),
   z.strictObject({
     kind: z.literal('typed'), id, at, who,
     /** Her question; absent, she only listens to what the player writes. */
-    text: z.optional(line),
+    text: z.optional(line), nudge,
     outs: z.array(z.strictObject({
       label, words: z.array(z.string().check(z.minLength(1), z.maxLength(DIALOGUE_LIMITS.word))).check(z.maxLength(DIALOGUE_LIMITS.words)),
       families: z.optional(z.array(id).check(z.minLength(1), z.maxLength(4))),

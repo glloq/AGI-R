@@ -17,6 +17,7 @@
 .term-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .term-head select { max-width: 240px; height: auto; padding: 3px 4px; }
 .term-dock input:not([type="checkbox"]):not([type="file"]), .term-dock textarea { padding: 3px 5px; }
+:where(.term-dock) input:where(:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"])) { color: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; }
 .term-spring { flex: 1; }
 .term-title { color: #e3ecf1; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-menu { position: relative; }
@@ -471,8 +472,9 @@
 .dlg-list-head .dlg-list-all { margin-left: auto; padding: 1px 6px; font-size: 11px; }
 .dlg-new .dlg-tool-main { border-color: var(--cast-ink, var(--accent)); }
 .dlg-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.dlg-nudge { margin: 10px 0 6px; }
 .dlg-model { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #263844; border-radius: 6px; background: #0c151b; }
-.dlg-model h4 { margin: 0; font-size: 13px; }
+.dlg-model h5 { margin: 0; font-size: 13px; }
 .dlg-model p { margin: 0; flex: 1; }
 .dlg-model-strip { display: flex; flex-wrap: wrap; gap: 3px; }
 .dlg-model-chip { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 3px; font-size: 11px; color: #0b141a; }

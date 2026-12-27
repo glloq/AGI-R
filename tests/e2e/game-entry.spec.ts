@@ -20,9 +20,11 @@ test('le jeu, à la racine, joue le niveau 01 : vue, progression, sans en-tête 
   // R-01 starts folded, and has no other shape to choose before the raised head of the waiting room.
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-modes', '');
   await expect(page.locator('#boot')).toBeHidden();
-  // The player's own controls only: help, settings.
-  await expect(page.getByRole('button', { name: 'Aide' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Réglages', exact: true })).toBeVisible();
+  // The game view alone, over the whole window (greg, 2026-12-27): its controls are in its gear.
+  await expect(page.locator('.game-shell > :not(.stage, dialog) button')).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+  expect(await page.locator('canvas[data-robot-model]').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  await expect(page.locator('[data-game-settings-button]')).toBeVisible();
   for (const name of ['Exporter', 'Charger', 'Éditer', 'Studio']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.locator('a[href*="page="]')).toHaveCount(0);
   // No chunk of the Studio or the Lab is downloaded (the level's own objects aside: « lab-stool »).
@@ -49,17 +51,22 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await enterThroughBoot(page);
   await untilPlayable(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
-  // Pause: the menu is modal, the session waits, « Reprendre » gives the view back.
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const openMenu = async () => {
+    await page.locator('[data-game-settings-button]').click();
+    await page.locator('[data-open-menu]').click();
+  };
+  // Pause: the menu is modal, says where the visit is, the session waits, « Reprendre » gives the view back.
+  await openMenu();
   const menu = page.getByRole('dialog', { name: 'Pause' });
   await expect(menu).toBeVisible();
+  await expect(menu.locator('[data-checkpoint]')).toBeVisible();
   await menu.getByRole('button', { name: 'Aide' }).click();
   await expect(page.getByRole('dialog', { name: 'Aide' })).toBeVisible();
   await page.getByRole('dialog', { name: 'Aide' }).getByRole('button', { name: 'Fermer' }).click();
   await menu.getByRole('button', { name: 'Reprendre' }).click();
   await expect(menu).toBeHidden();
   // Back to the home screen: the visit was saved, « Continuer » is offered and resumes it.
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await openMenu();
   await menu.getByRole('button', { name: 'Retour à l’accueil' }).click();
   const home = page.locator('[data-game-home]');
   await expect(home.getByRole('button', { name: 'Continuer' })).toBeVisible();

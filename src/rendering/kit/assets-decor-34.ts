@@ -1,5 +1,10 @@
-import { Matrix4, Vector3, type Object3D } from 'three';
+import { BufferGeometry, Matrix4, Vector3, type Object3D } from 'three';
 import type { KitAssetId } from '../../content/asset-kit';
+import { kitPartsIn, partShareOf, partValueOf } from '../../content/clerk-parts';
+import { jointShare } from '../../content/kit-joints';
+import { QUADRUPED_PARTS } from '../../content/quadruped-parts';
+import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
+import { JointDrive } from './joint-drive';
 import { Mesher, rgb, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
 import { cyan, place, REST, rubber, shell, visor, X, Y, type Model, type Motion } from './mobile-robot';
@@ -158,7 +163,10 @@ const JUMP = 0.5;
 
 class Rig implements KitRig {
   readonly geometry;
-  private readonly body: PosedParts;
+  /** Absent for a copy made in Meshs, which has its own body (lot CHIEN-2). */
+  private readonly body: PosedParts | undefined;
+  /** The parts of that copy which are its joints. */
+  private readonly copied;
   private readonly frames: Matrix4[];
   private readonly fit = new Matrix4();
   private readonly motion: Motion;
@@ -168,27 +176,49 @@ class Rig implements KitRig {
   /** Its joints, when gestures and animations move them one by one (lot CHIEN-1). */
   private readonly joints: QuadrupedBody | undefined;
   private readonly robot = new Vector3();
+  /** The wheels, propellers… an animation holds, once one does (lot JOINTS-1). */
+  private held: JointDrive | undefined;
 
-  constructor(private readonly model: Model, private readonly spec: KitRigSpec) {
+  constructor(private readonly model: Model, private readonly turning: readonly MachineJoint[], private readonly spec: KitRigSpec) {
+    this.copied = spec.model && (kitPartsIn(QUADRUPED_PARTS, spec.model.parts) ?? []);
     const parts = model.build(spec.color);
     this.frames = parts.map(() => new Matrix4());
-    this.joints = model === quadruped ? new QuadrupedBody() : undefined;
+    this.joints = model === quadruped ? new QuadrupedBody(this.copied && new Set(this.copied.map(({ part }) => part.id))) : undefined;
     this.motion = { ...REST, air: spec.takesOff ? 0 : 1 };
     this.scale = scaleOf(model, spec.size);
     this.fit.makeScale(this.scale, this.scale, this.scale).setPosition(0, -spec.size[1] / 2, 0);
     model.pose(REST, this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit);
-    this.body = new PosedParts(parts, this.frames, spec.size[1]);
-    this.geometry = this.body.geometry;
+    this.body = this.copied ? undefined : new PosedParts(parts, this.frames, spec.size[1]);
+    this.geometry = this.body?.geometry ?? new BufferGeometry();
     if (!spec.takesOff) this.draw();
   }
 
   pose(id: string, share: number) {
-    this.joints?.drive(id, share);
+    if (this.joints) {
+      const own = this.copied?.find(({ part }) => part.id === id);
+      // A part its author added has only the animation.
+      if (this.copied && !own) { this.added(id, share); return; }
+      this.joints.drive(id, own ? jointShare(own.kit.joint, partValueOf(own.kit, own.part, share)) : share);
+      return;
+    }
+    if (!this.held) {
+      const rest = this.frames.map(() => new Matrix4());
+      this.model.pose(REST, rest);
+      this.held = new JointDrive(this.turning, rest);
+    }
+    this.held.drive(id, share);
+  }
+
+  private added(id: string, share?: number) {
+    const part = this.spec.model!.parts.find(item => item.id === id);
+    if (part) this.spec.model!.pose(id, share ?? part.rest ?? 0);
   }
 
   release(id: string) {
+    if (this.copied && !this.copied.some(({ part }) => part.id === id)) this.added(id);
     this.joints?.drive(id);
+    this.held?.drive(id);
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {
@@ -224,7 +254,7 @@ class Rig implements KitRig {
     // R-01 in its own frame, the ground at 0, metres at the size it is modelled.
     const robot = companion?.watch ? this.robot.fromArray(companion.robot).sub(object.position).applyAxisAngle(Y, -heading).divideScalar(this.scale) : undefined;
     if (robot) robot.y += this.spec.size[1] / 2 / this.scale;
-    const lively = this.joints?.update(motion, passed, robot, companion?.gesture);
+    const lively = this.joints?.update(motion, passed, robot, companion?.gesture) || this.held?.step(passed);
     if (!going && !settling && !hovers && !lively) return false;
     this.draw();
     return true;
@@ -232,11 +262,19 @@ class Rig implements KitRig {
 
   /** Puts every vertex where its part is. */
   private draw() {
-    this.body.settle();
+    const { joints, copied } = this;
+    if (joints && copied) {
+      for (const { part, kit } of copied) this.spec.model!.pose(part.id, partShareOf(kit, part, joints.value(kit.joint.id), true));
+      return;
+    }
+    this.body?.settle();
     if (this.joints) this.joints.place(this.frames);
-    else this.model.pose(this.motion, this.frames);
+    else {
+      this.model.pose(this.motion, this.frames);
+      this.held?.apply(this.frames);
+    }
     for (const frame of this.frames) frame.premultiply(this.fit);
-    this.body.draw();
+    this.body?.draw();
   }
 
   dispose() {
@@ -248,4 +286,4 @@ export const decorLot34Builders = {
   agv: still(agv), 'robot-vacuum': still(vacuum), quadruped: still(quadruped), drone: still(drone),
 } satisfies Partial<Record<KitAssetId, Builder>>;
 
-export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => new Rig(model, spec)]));
+export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => new Rig(model, id === 'quadruped' ? [] : MACHINE_JOINTS[id as Exclude<keyof typeof models, 'quadruped'>], spec)]));

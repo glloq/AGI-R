@@ -54,6 +54,7 @@ const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
+import { COMPANION_MARK } from '../content/companion';
 import { kitRigs, type KitModel, type KitRig, type RigWork } from './kit/rigs';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/facing';
@@ -1599,7 +1600,7 @@ export class View {
     // Lot SORTIE-3: pulled in vain, held by a part of an articulated model, let go.
     const gesture = world.jacketGesture;
     const holder = gesture?.mode !== 'tug' && gesture?.entity && gesture.part ? this.dynamic.find(item => item.entity.id === gesture.entity)?.rig?.partNode(gesture.part) : undefined;
-    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.rest ? { rest: gesture.rest } : {}) } : undefined, holder);
+    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.hard ? { hard: true } : {}), ...(gesture.rest ? { rest: gesture.rest } : {}), ...(gesture.into ? { into: gesture.into } : {}) } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
     if (this.renderer.domElement.dataset.robotVest !== vest) {
@@ -1994,7 +1995,7 @@ export class View {
 
   /** Lot CLERK-3: a counter drawn by a copy of CLERK made in Meshs. The game's CLERK moves its parts, and adds what it holds and its display. A copy of the Z-PET is moved the same way. */
   private puppetCopy(entity: Entity, object: T.Object3D, model: KitModel | undefined): KitRig | undefined {
-    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : model?.parts.some(part => part.id === 'bascule') ? kitRigs['z-pet'] : undefined;
+    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : model?.parts.some(part => part.id === 'bascule') ? kitRigs['z-pet'] : model?.parts.some(part => part.id === COMPANION_MARK) ? kitRigs.quadruped : undefined;
     if (!make) return undefined;
     const walker = make({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: false, model });
     if (!walker.geometry.getAttribute('position')) return walker;

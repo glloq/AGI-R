@@ -2,6 +2,7 @@ import type { Entity } from '../content/room';
 import { manyTurns } from '../content/hand-traits';
 import { actionSpots, type ActionSpot, type SpotAct } from '../runtime/action-spots';
 import type { World } from '../runtime/world';
+import { keyboardKind, keyCap } from '../core/keyboard';
 import { iconSvg, PLAY_PATHS } from './icons-play';
 
 /**
@@ -64,7 +65,7 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
     element.setAttribute('aria-label', label);
     element.innerHTML = iconSvg(glyph);
     element.append(Object.assign(document.createElement('span'), { textContent: name }));
-    if (key) element.append(Object.assign(document.createElement('kbd'), { textContent: key }));
+    if (key) element.append(Object.assign(document.createElement('kbd'), { textContent: keyCap(key) }));
     // The canvas keeps the keyboard: a click must not take the focus from it.
     element.addEventListener('pointerdown', event => event.preventDefault());
     element.addEventListener('click', run);
@@ -140,7 +141,7 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
     update(state: { readonly targets: readonly Entity[]; readonly target?: Entity; readonly firstPerson: boolean; readonly fold?: string } | undefined) {
       const { buttons, dots } = state ? actionSpots(world, state) : { buttons: [], dots: [] };
       const text = [...buttons.map(spot => `${spot.act}:${spot.entity.id}:${spot.verb}`), ...(state?.fold ? [`fold:${state.fold}`] : []), ...dots.map(entity => `dot:${entity.id}`)].join(' ');
-      const key = `${text}|${state?.target?.id ?? ''}`;
+      const key = `${text}|${state?.target?.id ?? ''}|${keyboardKind()}`;
       if (key !== shown) {
         shown = key;
         build(buttons, dots, state?.target, state?.fold);

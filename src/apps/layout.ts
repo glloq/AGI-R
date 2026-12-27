@@ -1,15 +1,27 @@
 import { masterVolume, MAX_VOLUME, voiceVolume } from '../audio/volume';
+import { keyCap, onKeyboard } from '../core/keyboard';
 import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
 
 /** The game controls, shown in the « Aide » window of every page. */
-export const controlsHelp = `
+export const controlsHelp = `<div data-robot-keys>
   <h3>Conduire et regarder</h3>
   <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · <kbd>A</kbd> : vue du robot · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd>, molette ou curseur en vue du robot : zoom · <kbd>Espace</kbd> : sauter (un rebord de 40 cm) ; maintenu jusqu’à 2 s, un peu plus haut (50 cm).</p>
   <h3>Forme et tête</h3>
   <p><kbd>1</kbd> compact, <kbd>2</kbd> tank, <kbd>3</kbd> humanoïde (au-dessus des touches de conduite ; clic molette : compact, puis mode d’avant) · <kbd>H</kbd>/<kbd>B</kbd> : monter, baisser la tête · <kbd>V</kbd>/<kbd>N</kbd> (de chaque côté de <kbd>B</kbd>) : tourner la tête de 5° à gauche, à droite ; elle revient droite seule après 45 s sans rien toucher · pencher la tête : boutons sous le cadran de la vue du robot.</p>
   <h3>Agir</h3>
   <p><kbd>E</kbd> : interagir ou ouvrir le panneau de l’objet (en vue du robot : photographier, ou prendre si le niveau n’a pas d’appareil photo) · clic sur un objet proche : même effet · <kbd>Tab</kbd> : cible suivante · <kbd>Échap</kbd> : refermer le panneau · <kbd>R</kbd> : sortir ou ranger les bras · <kbd>G</kbd> : saisir ou poser (bras sortis) · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> ou clic droit : lampe, maintenu : boost 8 m (10 s au plus) · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection.</p>
-  <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit et <kbd>Q</kbd> change de vue.</p>`;
+  <p class="hint">Les lettres sont celles de votre clavier ; pour en changer : engrenage de la vue, « Clavier ».</p></div>`;
+
+/** Writes the letters of the player's keyboard in the help (its text is written for an AZERTY). */
+function fitHelp(host: HTMLElement) {
+  const caps = [...host.querySelectorAll<HTMLElement>('[data-robot-keys] kbd')].map(kbd => [kbd, kbd.textContent] as const);
+  const write = () => {
+    if (caps[0] && !caps[0][0].isConnected) return stop();
+    for (const [kbd, key] of caps) kbd.textContent = keyCap(key);
+  };
+  const stop = onKeyboard(write);
+  write();
+}
 
 const metricsKey = 'agi-r-show-metrics';
 
@@ -200,6 +212,7 @@ export function wirePreferences(host: HTMLElement) {
     box.checked = value();
     box.onchange = () => value(box.checked);
   }
+  fitHelp(host);
   wireVolume(host, 'volume', masterVolume);
   // VOIX-3 (greg 2026-12-20): the AIs' voices on their own.
   wireVolume(host, 'voice-volume', voiceVolume);
@@ -223,14 +236,33 @@ function wireVolume(host: HTMLElement, name: string, keep: (set?: number) => num
  * under the view.
  */
 export function layout(host: HTMLElement, title: string, mode: string, controls = '', actions = '') {
+  return page(host, title, mode, controls, `<div class="game-actions">${actions}
+          <button type="button" data-open-help>Aide</button>
+          <button type="button" data-open-settings>Réglages</button>
+        </div>`);
+}
+
+/**
+ * Page of a level being played (the game, its export, the player pages): the game view alone, over
+ * the whole window, with no button around it (greg, 2026-12-27). The title and the state of the play
+ * (`info`) stay for screen readers; what a player needs is in the gear of the view. `controls` lie
+ * over the view.
+ */
+export function playLayout(host: HTMLElement, title: string, mode: string, controls = '', info = '') {
+  const stage = page(host, title, mode, controls, info);
+  stage.parentElement!.classList.add('game-shell--bare');
+  return stage;
+}
+
+/** « Autres réglages » of the gear: the page's « Réglages » window (volume, look, measures). */
+export const openPlaySettings = (host: HTMLElement) => host.querySelector<HTMLDialogElement>('[data-settings]')!.showModal();
+
+function page(host: HTMLElement, title: string, mode: string, controls: string, bar: string) {
   host.innerHTML = `
     <section class="workspace game-shell">
       <div class="toolbar game-bar">
         <div class="studio-title"><p class="mode"></p><h1></h1></div>
-        <div class="game-actions">${actions}
-          <button type="button" data-open-help>Aide</button>
-          <button type="button" data-open-settings>Réglages</button>
-        </div>
+        ${bar}
       </div>
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
@@ -253,7 +285,8 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   host.querySelector('h1')!.textContent = title;
   host.querySelector('.mode')!.textContent = mode;
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
-    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+    const opener = host.querySelector<HTMLButtonElement>(button);
+    if (opener) opener.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
   wirePreferences(host);
   return host.querySelector<HTMLElement>('.stage')!;

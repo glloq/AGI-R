@@ -32,9 +32,11 @@ type Vec3 = [number, number, number];
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
 
 /** The words of a door of the plan in the list: its kind, look and motion. */
-function doorWords(door: FloorPlan['doors'][number]): string {
+function doorWords(door: FloorPlan['doors'][number], nowhere: boolean): string {
   const kind = OPENING_DEFAULTS[door.kind].label;
   if (door.kind !== 'door' && door.kind !== 'sliding') return kind;
+  // Nothing behind its wall: it never opens, whatever it asks for (docs/200).
+  if (nowhere) return `${kind} · condamnée`;
   return `${kind} · ${DOOR_MOTION_LABELS[doorMotion(door, doorLook(door, false))].toLowerCase()}${door.auto ? ', automatique' : ', sur signal'}`;
 }
 
@@ -131,7 +133,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const name = (id: string) => escape(names.get(id)!);
     element.querySelector('[data-door-tool-title]')!.textContent = `Portes et ouvertures du niveau (${doors.length})`;
     const list = element.querySelector<HTMLUListElement>('[data-door-tool-list]')!;
-    list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${name(door.id)} » dans la vue"><span class="route-item-name">${name(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${name(door.id)} » : le mur redevient plein" aria-label="Supprimer ${name(door.id)}">✕</button></li>`).join('')
+    list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${name(door.id)} » dans la vue"><span class="route-item-name">${name(door.id)}<small>${escape(doorWords(door, leadsNowhere(whole!, door)))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${name(door.id)} » : le mur redevient plein" aria-label="Supprimer ${name(door.id)}">✕</button></li>`).join('')
       : '<li class="route-empty">Aucune encore : cliquez sur un mur.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-item]')) {
       button.onclick = () => choose(button.dataset.doorToolItem!);
@@ -220,7 +222,9 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const leaf = added && host.room()?.entities.some(entity => entity.id === `plan-door-${added.id}`);
     say(result.note ? `${result.note}.` : leaf ? 'Porte posée : réglez-la dans l’inspecteur (aspect, ouverture), glissez-la le long du mur.'
       : 'Ouverture posée : elle est dans la liste ci-dessous, où un clic la choisit pour changer de modèle.', 'info');
+    // An opening with no leaf is chosen by its frame, or as in the list below.
     if (leaf) host.select?.(`plan-door-${added.id}`);
+    else if (added) choose(added.id);
   }
 
   return {

@@ -427,10 +427,9 @@ const trashBin: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const r = 0.5 * Math.min(w, d);
   body.prism([0, 0, 0], 1, -h / 2, h / 2 - 0.06 * h, 0.8 * r, 8, c.base, 0.95 * r);
-  body.prism([0, 0, 0], 1, h / 2 - 0.06 * h, h / 2, r, 8, c.dark);
-  // Crumpled paper just below the rim.
-  body.box([0.15 * r, h / 2 - 0.1 * h, 0.1 * r], [0.5 * r, 0.12 * h, 0.45 * r], white);
-  body.box([-0.25 * r, h / 2 - 0.12 * h, -0.2 * r], [0.4 * r, 0.1 * h, 0.4 * r], rgb('#f4e285'));
+  body.prism([0, 0, 0], 1, h / 2 - 0.06 * h, h / 2 - skin, r, 8, c.dark);
+  // Its mouth, dark (the crumpled paper drawn there was under the lid: nobody saw it).
+  body.disc([0, h / 2, 0], 1, 0.88 * r, 8, black, 1);
 };
 
 export const decorLot1Builders: Partial<Record<KitAssetId, Builder>> = {

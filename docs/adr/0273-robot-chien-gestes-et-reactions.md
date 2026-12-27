@@ -20,3 +20,15 @@ Date : 2026-12-27. Lot CHIEN-1 (docs/201).
 
 - Réservé au modèle `quadruped` du kit.
 - Une sauvegarde plus ancienne se recharge : le robot chien repart attentif, sans geste en cours.
+
+## Suite (JOINTS-1, 2026-12-27)
+
+- Les autres modèles qui bougent passent par la même piste `model.part`. Une seule liste de données (`content/machine-joints.ts`) remplace celle que Meshs tenait pour lui.
+- `rendering/kit/joint-drive.ts` recouvre la pose habituelle, pièce par pièce, sans la connaître : une machine nouvelle n'a que sa liste à écrire.
+- Contrepartie : le schéma connaît ces articulations, donc +2,0 ko au chargement du jeu (`tools/budget-notes/joints-1.md`).
+
+## Suite (CHIEN-2, 2026-12-27)
+
+- L'écart de chaque patte devient une vraie articulation : sans elle, une copie ne pouvait pas garder ses pieds au sol quand le corps penche ou tourne.
+- Une copie se reconnaît à sa pièce `corps-cabre`. Une copie d'avant ne l'a pas : la bouger par ses seules pattes aurait donné une marche fausse.
+- La vue de R-01 passe par le même rayon que le slime (`World.obstruction`), lancé seulement à portée.

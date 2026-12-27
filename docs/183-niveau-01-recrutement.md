@@ -82,7 +82,7 @@ Demande de greg (27 décembre 2026) : avec le nouveau saut, la montée était tr
 | 2 | Navette, plateforme montante, plateau tournant | Palier 2, 3,35 m |
 | 3 | Dalles qui tombent, corniche pour souffler, dalles intermittentes | Palier 3, 4,5 m |
 | 4 | Tapis à contresens, tapis de travers, tremplin | Palier 4, 5,35 m |
-| Final | Une étape de chaque, puis le dernier palier qui cède une fois | Sommet, 6 m |
+| Final | Une étape de chaque, puis le dernier palier qui cède une fois | Sommet, 6 m ; une plaque y dit que la porte du bas était ouverte depuis le début |
 
 - **Reprise** : un palier traversé devient le point de reprise. Tomber dans la fosse y ramène.
 - **Fosse** (`PIT`) : elle n'est pas sous les bords des paliers ni au pied de la tour. On peut donc toujours redescendre pour prendre la vraie sortie. Tombé à côté, R-01 roule dans la fosse et retrouve son palier.

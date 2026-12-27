@@ -29,7 +29,7 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo'>> {
+export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo' | 'addObject'>> {
   /** Says a refusal over the view too, where the author is clicking (docs/190). */
   refused?(text: string): void;
   /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
@@ -468,6 +468,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     grid: host.grid,
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
+    ...(host.addObject ? { addObject: host.addObject } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
     ...(host.inspectTool ? { inspect } : {}),
     ...arrows('duct'),
