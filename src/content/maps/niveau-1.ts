@@ -56,6 +56,7 @@ export function niveau1Room(): Room {
         do: PLACES.map(place => ({ do: 'if' as const, if: { mode: 'all' as const, terms: [{ entity: `zone-${place}`, is: true }] }, then: [add(`temps-${place}`)] })) },
     ],
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
+    animations: { cameras: PARTS.flatMap(part => part.cameras ?? []) },
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
       { id: 'connexion', label: 'Se présenter à ZIA', signal: 'connecte', expected: true },

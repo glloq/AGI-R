@@ -12,6 +12,7 @@ export const CLERK_GESTURES = {
   wave: { label: 'Saluer', seconds: 2.4 },
   nod: { label: 'Approuver', seconds: 1.6 },
   point: { label: 'Montrer la sortie', seconds: 2.6 },
+  shoo: { label: 'Chasser de la main', seconds: 2.4 },
   patience: { label: 'Faire patienter', seconds: 2.2 },
   knock: { label: 'Taper sur le comptoir', seconds: 1.8 },
   shrug: { label: 'Hausser les épaules', seconds: 2 },
