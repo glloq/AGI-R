@@ -255,7 +255,7 @@ describe('CLERK à l’image', () => {
     for (const step of [{ do: 'clerk', entity: 'file', gesture: 'nod' }, { do: 'clerk', entity: 'clerk' }]) expect(() => level({}, { reactions: [say('arrives', step)] })).toThrow();
   });
 
-  it('bouge dix fois par seconde, quatre de loin, pas du tout hors de l’image', () => {
+  it('bouge à chaque image de près, dix fois par seconde de loin, pas du tout hors de l’image', () => {
     const rig = kitRigs['clerk-station']!(spec), object = new Object3D();
     const moves = (from: number, change: object) => {
       let count = 0;
@@ -263,9 +263,8 @@ describe('CLERK à l’image', () => {
       return count;
     };
     moves(0, {});
-    expect(moves(2, {})).toBeGreaterThanOrEqual(15);
-    expect(moves(2 + 2, {})).toBeLessThanOrEqual(21);
-    expect(moves(6, { far: true })).toBeLessThanOrEqual(9);
+    expect(moves(2, {})).toBe(60);
+    expect(moves(6, { far: true })).toBeLessThanOrEqual(21);
     expect(moves(8, { hidden: true })).toBe(0);
     rig.dispose();
   });
