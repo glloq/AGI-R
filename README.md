@@ -21,7 +21,7 @@ AGI-R (à lire « agir ») est un jeu d'énigmes en 3D dans le navigateur, livr�
 | Acoustic Lab | Le banc du moteur sonore | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=acoustic-lab) · [Lab](https://glloq.github.io/AGI-R/Lab/acoustic-lab) |
 | Campagne R‑01 | Sept salles enchaînées, avec sauvegarde | [Jouer](https://glloq.github.io/AGI-R/studio/#/play) |
 
-Le niveau 1 s'ouvre aussi [dans le Lab](https://glloq.github.io/AGI-R/Lab/niveau-1). La [racine du site](https://glloq.github.io/AGI-R/) joue pour l'instant N1, une simple pièce vide.
+Le niveau 1 s'ouvre aussi [dans le Lab](https://glloq.github.io/AGI-R/Lab/niveau-1). La [racine du site](https://glloq.github.io/AGI-R/) joue ce niveau.
 
 ## Commandes
 
