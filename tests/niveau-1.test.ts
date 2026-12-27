@@ -6,7 +6,7 @@ import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
 import { TABLE } from '../src/content/maps/niveau-1/02-formes';
 import { COURSE, LANDINGS, LIFT_UP, PARTITION, PIT, TRIPS } from '../src/content/maps/niveau-1/03-mobilite';
-import { SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
+import { QUIET, SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema } from '../src/content/room';
@@ -364,13 +364,46 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     say(world, 'ZIA');
     expect(said(world)).toContain('ZIA est une dépense');
     expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
-    talk(world, SHUT + 15);
+    talk(world, QUIET + SHUT + 15);
     expect(said(world)).toContain('Je me souviendrai de vous');
     expect(goes(world, [18.5, 15], [21.4, 15], [23.6, 15], [23.6, 11.4], [25, 11.4])).toBe(true);
     expect(goes(world, [25.2, 8.5])).toBe(false);
     // The answer still opens the way.
     goes(world, [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15]);
     say(world, 'Une PLANTE !');
+    expect(party(world)).toBe(true);
+  });
+
+  it('plusieurs erreurs d’affilée : l’estrade reste en haut et ZIA se tait tant que R-01 répond (greg, 2026-12-27)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    leave(world); talk(world, 20); stand(world); talk(world, 14);
+    const height = () => world.player[1], up = STAND.top + STAND.rise;
+    expect(height()).toBeCloseTo(up, 1);
+    for (const text of ['le grille-pain', 'robert', 'ZIA', 'moi', 'le grille-pain', 'robert', 'jsp', 'la cafetière']) {
+      say(world, text); talk(world, 12);
+      expect(height()).toBeCloseTo(up, 1);
+    }
+    expect(said(world)).not.toContain('La réponse est à l’accueil');
+    // It stops writing: ZIA says what comes, the stand does not move, the room is not given back under it.
+    talk(world, QUIET);
+    expect(said(world)).toContain('La réponse est à l’accueil');
+    talk(world, SHUT + 15);
+    expect(height()).toBeCloseTo(up, 1);
+    expect(said(world)).not.toContain('je vous rends la salle des sauts');
+    // Off the round, the stand takes it down; back on it, up again.
+    goes(world, [15.6, 15.2]);
+    talk(world, 2);
+    expect(height()).toBeLessThan(0.1);
+    goes(world, [15, 15.2]); talk(world, 3);
+    expect(height()).toBeCloseTo(up, 1);
+    goes(world, [17.6, 15.2]); talk(world, 12);
+    expect(height()).toBeLessThan(0.1);
+    expect(said(world)).toContain('je vous rends la salle des sauts');
+    // The right answer still opens the way, down from the stand.
+    goes(world, [15, 15.2]); talk(world, 3);
+    say(world, 'la plante verte');
+    expect(height()).toBeLessThan(0.1);
     expect(party(world)).toBe(true);
   });
 

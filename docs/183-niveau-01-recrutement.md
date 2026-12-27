@@ -38,7 +38,7 @@ permis : ajouter encore du décor demande d'en retirer.
 - Camisole de stagiaire portée tout le niveau (`trainee`) : rien ne se fait avec les mains.
 - Seules ZIA et Rouge parlent, Rouge à partir du test 3.
 - Pas de code à 4 chiffres. Le test 3 est une question dont la réponse est sur une affiche de l'accueil (« Employé du mois : la plante verte »). Rien ne le signale au joueur.
-- Mauvaise réponse : Rouge critique la mémoire du robot, avec une phrase différente à chaque fois. ZIA dit que la réponse est à l'accueil. La porte reste fermée environ 3 minutes, puis la salle des sauts est rendue. Son entrée reste fermée.
+- Mauvaise réponse : Rouge critique la mémoire du robot, avec une phrase différente à chaque fois. ZIA dit que la réponse est à l'accueil. La porte reste fermée environ 3 minutes, comptées depuis la dernière réponse, puis la salle des sauts est rendue. L'estrade reste en haut tant que R-01 est dessus ; ZIA n'annonce le délai qu'après 25 s sans réponse (`QUIET`), et ne rend la salle qu'une fois R-01 descendu (greg, 27 décembre 2026). Son entrée reste fermée.
 - Relire l'affiche demande de recommencer le niveau. ZIA le sait (condition « Le joueur… parties commencées ») : pas d'entretien, attentes réduites, et félicitations pour la rapidité à la fin.
 
 - Affiches, panneaux et flèches se regardent, ils ne se lisent pas : aucun n'a de vue de lecture ni n'est un « indice » (25 décembre 2026).

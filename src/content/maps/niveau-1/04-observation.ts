@@ -9,9 +9,13 @@ import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Dialogue } from '../../dialogues';
 import { box, call, first, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
 
-/** How long the room stays shut after the first wrong answer (s): the first time, and for who has played before. */
+/** How long the room stays shut after the last wrong answer (s): the first time, and for who has played before. */
 export const SHUT = 165;
 export const SHUT_AGAIN = 30;
+/** Without an answer for so long (s), ZIA takes the exchange with Rouge as over, and says what comes next. */
+export const QUIET = 25;
+/** How long the stand takes to go up or down (s). */
+const LIFT = 1.6;
 
 type Typed = Extract<Dialogue['nodes'][number], { kind: 'typed' }>;
 /** What R-01 may write: the right answer (with the usual slips of the keyboard), and the wrong ones Rouge has words for. */
@@ -79,6 +83,8 @@ export default {
     { id: 'convocation', label: 'Test 3 : Rouge attend R-01 sur l’estrade', kind: 'flag', initial: false },
     { id: 'question-posee', label: 'Test 3 : la question est posée', kind: 'flag', initial: false },
     { id: 'question-repondue', label: 'Test 3 : une première réponse est donnée', kind: 'flag', initial: false },
+    { id: 'delai-dit', label: 'Test 3 : ZIA a annoncé le délai', kind: 'flag', initial: false },
+    { id: 'delai-ecoule', label: 'Test 3 : le délai est passé', kind: 'flag', initial: false },
     { id: 'question-reussie', label: 'Test 3 réussi', kind: 'flag', initial: false },
   ],
   entities: ({ structure, put, add }) => {
@@ -162,15 +168,22 @@ export default {
     { id: 'estrade-vue', label: 'Bloc : la caméra montre R-01 face à l’écran de Rouge', group: '04 Test 3', when: [], do: [{ do: 'shot', camera: 'vue-rouge', framing: 'medium', seconds: 6 }] },
     { id: 'direction-presse', label: 'Bloc : Rouge met la pression tant que rien n’est écrit', group: '04 Test 3', when: [], rerun: 'ignore', do: pressure },
     { id: 'question-repondue', label: 'Une réponse est écrite : Rouge cesse de presser', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-fausse' }, { on: 'message', message: 'reponse-juste' }], do: [set('question-repondue', true)] },
-    // Shut in for a while; then the climb is open again, the waiting room is not.
-    { id: 'mauvaise-reponse', label: 'Mauvaise réponse : la salle reste fermée', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-fausse' }],
-      do: [set('reponse-fausse', true), { do: 'sound', cue: 'error' }, wait(12), when([{ memory: 'question-reussie', is: false }], [turnOff('projecteur-2'),
-        zia('La réponse est à l’accueil. Elle y était déjà à votre arrivée. La porte reste fermée : c’est le délai légal de réflexion.', 'mischief'),
-        when([REPLAY], [wait(SHUT_AGAIN)], [wait(SHUT)]),
-        when([{ memory: 'question-reussie', is: false }], [
-          zia('Pour relire l’accueil, recommencez le niveau depuis les réglages. Je me souviendrai de vous : nous irons plus vite.', 'neutral'), wait(7),
-          zia('Sinon, je vous rends la salle des sauts. Son sommet vous attend, et n’attend que vous.', 'happy'),
-          set('passage-libre', true), turnOff('tension'), { do: 'sound', cue: 'door-open' }])])] },
+    // Up as long as R-01 stands there, however many times it is wrong; down when it leaves, up again when it comes back (greg, 2026-12-27).
+    { id: 'estrade-quittee', label: 'R-01 quitte le rond : l’estrade le redescend', group: '04 Test 3', lock: 'move', when: [{ on: 'turns-off', entity: 'zone-estrade' }], if: { mode: 'all', terms: [{ memory: 'question-posee', is: true }, { entity: 'projecteur-2', is: true }] },
+      do: [turnOff('projecteur-2'), wait(LIFT)] },
+    { id: 'estrade-reprise', label: 'R-01 revient répondre : l’estrade remonte', group: '04 Test 3', lock: 'move', when: [{ on: 'turns-on', entity: 'zone-estrade' }], if: { mode: 'all', terms: [{ memory: 'question-posee', is: true }, { memory: 'question-reussie', is: false }, { entity: 'projecteur-2', is: false }] },
+      do: [turnOn('projecteur-2'), wait(LIFT)] },
+    // Shut in for a while, counted from the last answer.
+    { id: 'mauvaise-reponse', label: 'Mauvaise réponse : la salle reste fermée', group: '04 Test 3', rerun: 'restart', when: [{ on: 'message', message: 'reponse-fausse' }], if: { mode: 'all', terms: [{ memory: 'delai-ecoule', is: false }] },
+      do: [set('reponse-fausse', true), { do: 'sound', cue: 'error' }, wait(QUIET), when([{ memory: 'question-reussie', is: false }], [
+        when([{ memory: 'delai-dit', is: false }], [set('delai-dit', true), zia('La réponse est à l’accueil. Elle y était déjà à votre arrivée. La porte reste fermée : c’est le délai légal de réflexion. Descendez du rond quand vous aurez fini.', 'mischief')]),
+        when([REPLAY], [wait(SHUT_AGAIN)], [wait(SHUT)]), set('delai-ecoule', true)])] },
+    // Then the climb is open again, the waiting room is not: told once R-01 is no longer up there, answering.
+    { id: 'salle-rendue', label: 'Délai passé, R-01 descendu du rond : ZIA rend la salle des sauts', group: '04 Test 3', once: true,
+      when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'delai-ecoule', is: true }, { entity: 'zone-estrade', is: false }, { memory: 'question-reussie', is: false }] } }],
+      do: [zia('Pour relire l’accueil, recommencez le niveau depuis les réglages. Je me souviendrai de vous : nous irons plus vite.', 'neutral'), wait(7),
+        when([{ memory: 'question-reussie', is: false }], [zia('Sinon, je vous rends la salle des sauts. Son sommet vous attend, et n’attend que vous.', 'happy'),
+          set('passage-libre', true), turnOff('tension'), { do: 'sound', cue: 'door-open' }])] },
     { id: 'bonne-reponse', label: 'Bonne réponse : la salle de cérémonie s’ouvre', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-juste' }],
       do: [set('question-reussie', true), turnOff('tension'), { do: 'sound', cue: 'success' }, turnOff('projecteur-2'), wait(0.4), turnOff('projecteur-3'), wait(0.6), turnOn('plan-door-porte-fete')] },
   ],
