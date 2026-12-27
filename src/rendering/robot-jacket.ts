@@ -179,6 +179,8 @@ export class RobotJacket {
       this.key = gesture?.key;
       this.start = this.last = now;
       // Held where it is now: before R-01 or the part has moved.
+      holder?.updateWorldMatrix(true, false);
+      this.chassis.updateWorldMatrix(true, false);
       this.hand = gesture?.mode === 'tug' && holder ? this.gripAt(this.chassis.matrixWorld, new Vector3()).applyMatrix4(holder.matrixWorld.clone().invert()) : this.hand;
       this.loose = undefined;
       if (gesture?.mode === 'take') this.take(holder);
