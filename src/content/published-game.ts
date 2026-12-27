@@ -1,5 +1,6 @@
 import type { CampaignManifest } from './campaign-manifest';
 import { niveau1Room } from './maps/niveau-1';
+import { niveau2Room } from './maps/niveau-2';
 
 /**
  * The game the site publishes at its root (public/game, written by `npm run game:package`): the
@@ -13,6 +14,17 @@ export const publishedManifest: CampaignManifest = {
   id: 'agi-r-niveau-1',
   title: 'AGI-R',
   entry: 'niveau-1-recrutement',
+  migratesFrom: [],
+  routes: [],
+};
+
+/** The level 02 « Qualification », played alone at niveau-2/ (`src/loading/game-addresses.ts`), its package in public/niveau-2/game. */
+export const niveau2Rooms = (): unknown[] => [niveau2Room()];
+
+export const niveau2Manifest: CampaignManifest = {
+  id: 'agi-r-niveau-2',
+  title: 'AGI-R',
+  entry: 'niveau-2-qualification',
   migratesFrom: [],
   routes: [],
 };

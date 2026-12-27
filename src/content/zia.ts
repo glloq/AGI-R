@@ -57,6 +57,15 @@ export const ZIA_INTENTS = {
   sulk: 'bouder',
   direction: 'montrer une direction',
   'big-z': 'renvoyer au formulaire de BIG Z',
+  /** REPLIQUES-3 (docs/192): the meanings of the ready-made dialogues. */
+  welcome: 'accueillir dans un lieu',
+  offer: 'proposer son aide',
+  nudge: 'relancer le joueur',
+  warn: 'mettre en garde',
+  comfort: 'rassurer',
+  surprise: 's’étonner',
+  thanks: 'remercier',
+  sorry: 's’excuser',
 } as const;
 export type ZiaIntent = keyof typeof ZIA_INTENTS;
 export const ziaIntents = Object.keys(ZIA_INTENTS) as [ZiaIntent, ...ZiaIntent[]];

@@ -472,8 +472,9 @@
 .dlg-list-head .dlg-list-all { margin-left: auto; padding: 1px 6px; font-size: 11px; }
 .dlg-new .dlg-tool-main { border-color: var(--cast-ink, var(--accent)); }
 .dlg-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.dlg-nudge { margin: 10px 0 6px; }
 .dlg-model { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #263844; border-radius: 6px; background: #0c151b; }
-.dlg-model h4 { margin: 0; font-size: 13px; }
+.dlg-model h5 { margin: 0; font-size: 13px; }
 .dlg-model p { margin: 0; flex: 1; }
 .dlg-model-strip { display: flex; flex-wrap: wrap; gap: 3px; }
 .dlg-model-chip { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 3px; font-size: 11px; color: #0b141a; }

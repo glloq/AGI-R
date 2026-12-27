@@ -1,15 +1,27 @@
 import { layerVolume, masterVolume, MAX_VOLUME, voiceVolume, type SoundLayer } from '../audio/volume';
+import { keyCap, onKeyboard } from '../core/keyboard';
 import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
 
 /** The game controls, shown in the « Aide » window of every page. */
-export const controlsHelp = `
+export const controlsHelp = `<div data-robot-keys>
   <h3>Conduire et regarder</h3>
   <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · <kbd>A</kbd> : vue du robot · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd>, molette ou curseur en vue du robot : zoom · <kbd>Espace</kbd> : sauter (un rebord de 40 cm) ; maintenu jusqu’à 2 s, un peu plus haut (50 cm).</p>
   <h3>Forme et tête</h3>
   <p><kbd>1</kbd> compact, <kbd>2</kbd> tank, <kbd>3</kbd> humanoïde (au-dessus des touches de conduite ; clic molette : compact, puis mode d’avant) · <kbd>H</kbd>/<kbd>B</kbd> : monter, baisser la tête · <kbd>V</kbd>/<kbd>N</kbd> (de chaque côté de <kbd>B</kbd>) : tourner la tête de 5° à gauche, à droite ; elle revient droite seule après 45 s sans rien toucher · pencher la tête : boutons sous le cadran de la vue du robot.</p>
   <h3>Agir</h3>
   <p><kbd>E</kbd> : interagir ou ouvrir le panneau de l’objet (en vue du robot : photographier, ou prendre si le niveau n’a pas d’appareil photo) · clic sur un objet proche : même effet · <kbd>Tab</kbd> : cible suivante · <kbd>Échap</kbd> : refermer le panneau · <kbd>R</kbd> : sortir ou ranger les bras · <kbd>G</kbd> : saisir ou poser (bras sortis) · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> ou clic droit : lampe, maintenu : boost 8 m (10 s au plus) · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection.</p>
-  <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit et <kbd>Q</kbd> change de vue.</p>`;
+  <p class="hint">Les lettres sont celles de votre clavier ; pour en changer : engrenage de la vue, « Clavier ».</p></div>`;
+
+/** Writes the letters of the player's keyboard in the help (its text is written for an AZERTY). */
+function fitHelp(host: HTMLElement) {
+  const caps = [...host.querySelectorAll<HTMLElement>('[data-robot-keys] kbd')].map(kbd => [kbd, kbd.textContent] as const);
+  const write = () => {
+    if (caps[0] && !caps[0][0].isConnected) return stop();
+    for (const [kbd, key] of caps) kbd.textContent = keyCap(key);
+  };
+  const stop = onKeyboard(write);
+  write();
+}
 
 const metricsKey = 'agi-r-show-metrics';
 
@@ -204,8 +216,14 @@ export const volumeFields = `${volumeField('volume', 'Volume général')}
 export const preferenceFields = `${volumeFields}
         ` + PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
 
-/** Shows each preference as it is kept and keeps what the player changes. */
+/** The preferences of a page and the letters of its help: once per page. */
 export function wirePreferences(host: HTMLElement) {
+  fitHelp(host);
+  readPreferences(host);
+}
+
+/** Shows each preference as it is kept and keeps what the player changes; again when another panel may have changed one. */
+export function readPreferences(host: HTMLElement) {
   for (const { data, value } of PREFERENCES) {
     const box = host.querySelector<HTMLInputElement>(`[data-${data}]`)!;
     box.checked = value();

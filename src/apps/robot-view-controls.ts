@@ -1,3 +1,4 @@
+import { keyCap } from '../core/keyboard';
 import { icon } from './icons';
 import { LENS, type ControlPresence, type RobotViewActions, type RobotViewState } from './robot-view-hud';
 
@@ -23,7 +24,7 @@ export function mountRobotViewControls(host: HTMLElement, actions: RobotViewActi
     return node;
   };
   const right = el('div', { className: 'robot-view-controls robot-view-right', hidden: true });
-  const shutter = el('button', { type: 'button', className: 'robot-shutter has-icon', title: 'Prendre la photo (E)', ariaLabel: 'Prendre la photo' }, icon('camera'));
+  const shutter = el('button', { type: 'button', className: 'robot-shutter has-icon', title: `Prendre la photo (${keyCap('E')})`, ariaLabel: 'Prendre la photo' }, icon('camera'));
   shutter.dataset.robotShutter = '';
   // Zoom: a vertical slider, the strongest lens at the top.
   const slider = el('div', { className: 'zoom-slider', tabIndex: 0, title: 'Zoom (molette, + / −)' });
@@ -41,7 +42,7 @@ export function mountRobotViewControls(host: HTMLElement, actions: RobotViewActi
   slider.append(
     el('span', { className: 'zoom-tick zoom-tick-max', textContent: `×${magnification(LENS.min).toFixed(0)}` }), rail,
     el('span', { className: 'zoom-tick zoom-tick-min', textContent: `×${magnification(LENS.max).toFixed(1).replace('.', ',')}` }), value);
-  const projector = el('button', { type: 'button', className: 'robot-projector has-icon', title: 'Projecteur (P) : projette la photo choisie en haut à droite', ariaLabel: 'Projecteur' }, icon('projector'));
+  const projector = el('button', { type: 'button', className: 'robot-projector has-icon', title: `Projecteur (${keyCap('P')}) : projette la photo choisie en haut à droite`, ariaLabel: 'Projecteur' }, icon('projector'));
   projector.dataset.robotProjector = '';
   const padlock = () => el('span', { className: 'control-lock', ariaHidden: 'true' }, icon('lock'));
   shutter.append(padlock());

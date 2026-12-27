@@ -1,5 +1,7 @@
 import type { CapabilityId } from '../content/level-settings';
 import { robotModeLabels, type RobotModeId } from '../content/robot-modes';
+import { foundKeyboard, KEYBOARD_LABELS, keyboardChoice, keyCap, type KeyboardChoice, type KeyboardKind } from '../core/keyboard';
+import { fingerDriven } from '../loading/phone';
 import { icon } from './icons';
 import { capsuleRecharges } from '../content/capsule';
 import { batteryFactor } from '../runtime/robot-body';
@@ -21,7 +23,7 @@ interface Command { readonly label: string; readonly keys: readonly string[]; re
 type HelpSource = Omit<CornerSource, 'world'>;
 const modeRow = (mode: RobotModeId, label: string, key: string): Command => ({ label, keys: [key], when: source => source.modes.length > 1 && source.modes.includes(mode) });
 
-/** The robot's commands in three short columns (HJ-3 keys; AZERTY shown, read by position). */
+/** The robot's commands in three short columns (HJ-3 keys, by their AZERTY letters; `keyCap` writes the player's). */
 const COMMANDS: readonly { readonly title: string; readonly rows: readonly Command[] }[] = [
   { title: 'Se déplacer', rows: [
     { label: 'Avancer, pivoter', keys: ['Z', 'Q', 'S', 'D'], also: 'flèches' },
@@ -149,6 +151,23 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
   };
   sound.onclick = () => { soundMuted(!soundMuted()); showSound(); };
   showSound();
+  // The keyboard (greg, 2026-12-27): found alone, or chosen; the keys keep their place, their letters follow.
+  const keyboard = Object.assign(document.createElement('label'), { className: 'player-keyboard', hidden: fingerDriven() });
+  const kinds = document.createElement('select');
+  kinds.dataset.keyboard = '';
+  const drives = document.createElement('small');
+  const showKeyboard = () => {
+    kinds.replaceChildren(new Option(`Automatique (${foundKeyboard().toUpperCase()})`, 'auto'), ...(Object.keys(KEYBOARD_LABELS) as KeyboardKind[]).map(kind => new Option(KEYBOARD_LABELS[kind], kind)));
+    kinds.value = keyboardChoice();
+    drives.textContent = `Conduire : ${['Z', 'Q', 'S', 'D'].map(key => keyCap(key)).join(' ')} · Vue : ${keyCap('A')}`;
+  };
+  kinds.onchange = () => {
+    keyboardChoice(kinds.value as KeyboardChoice);
+    showKeyboard();
+    // The keys go back to R-01.
+    kinds.blur();
+  };
+  keyboard.append('Clavier', kinds, drives);
   const helpButton = button('player-help-button', 'Aide : commandes du robot');
   helpButton.dataset.commandsHelp = '';
   helpButton.innerHTML = `${icon('help')}<span>Aide : commandes du robot</span>`;
@@ -177,7 +196,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     element.onclick = () => { close(); act(); };
     return [element];
   };
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen,
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, keyboard, sound, screen,
     ...pageButton('moreSettings', playIcon('settings'), 'Autres réglages', actions.settings), helpButton, restart,
     ...pageButton('openMenu', icon('pause'), 'Pause, accueil', actions.menu));
   // The help: three columns of the commands R-01 has here, written when it opens.
@@ -188,8 +207,8 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     close();
     const columns = commandColumns(source());
     help.innerHTML = `<h2>Commandes du robot</h2><div class="commands-grid">${columns.map(column => `<section><h3>${column.title}</h3>${column.rows.map(row =>
-      `<p><span>${row.label}</span><span>${row.keys.map(key => `<kbd>${key}</kbd>`).join('')}${row.also ? ` ${row.also}` : ''}</span></p>`).join('')}</section>`).join('')}</div>
-      <p class="hint">Seulement ce que R-01 sait faire ici. Touches lues par position (QWERTY : W A S D).</p><form method="dialog"><button data-close>Fermer</button></form>`;
+      `<p><span>${row.label}</span><span>${row.keys.map(key => `<kbd>${keyCap(key)}</kbd>`).join('')}${row.also ? ` ${row.also}` : ''}</span></p>`).join('')}</section>`).join('')}</div>
+      <p class="hint">Seulement ce que R-01 sait faire ici. Lettres d’un autre clavier ? Réglages du jeu, « Clavier ».</p><form method="dialog"><button data-close>Fermer</button></form>`;
     help.showModal();
   };
   corner.append(panel);
@@ -198,7 +217,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     panel,
     batteryLines,
     /** The panel opens: the quality the page uses now. */
-    show() { showQuality(actions.quality()); showSound(); askRestart(false); },
+    show() { showQuality(actions.quality()); showSound(); showKeyboard(); askRestart(false); },
     dispose() {
       document.removeEventListener('fullscreenchange', showScreen);
       panel.remove();

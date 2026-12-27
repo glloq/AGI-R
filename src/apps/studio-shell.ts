@@ -1,7 +1,7 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { controlsHelp, labRobotBoot, preferenceFields, profileField, wirePreferences } from './layout';
+import { controlsHelp, labRobotBoot, preferenceFields, profileField, readPreferences, wirePreferences } from './layout';
 import { closeOutside } from './color-picker/field-palette';
 import { icon } from './icons';
 import { tabStep } from './dom';
@@ -271,12 +271,13 @@ ${floorPlanMarkup}
   // Read again at each opening: « Contrôles du test » changes the same volumes and brightness.
   const settings = host.querySelector<HTMLDialogElement>('[data-settings]')!;
   const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
-  const readPreferences = () => {
-    wirePreferences(settings);
+  const readAgain = () => {
+    readPreferences(settings);
     light.value = String(brightness());
   };
-  readPreferences();
-  host.querySelector('[data-open-settings]')!.addEventListener('click', readPreferences);
+  wirePreferences(host);
+  readAgain();
+  host.querySelector('[data-open-settings]')!.addEventListener('click', readAgain);
   const robotBoot = host.querySelector<HTMLInputElement>('[data-lab-robot-boot]')!;
   robotBoot.checked = labRobotBoot();
   robotBoot.onchange = () => labRobotBoot(robotBoot.checked);
