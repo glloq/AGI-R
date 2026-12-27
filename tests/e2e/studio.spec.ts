@@ -146,7 +146,12 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await approachPrompt(page, east, 'Bouton temporisé');
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
-  await expect(page.locator('[data-trace]')).toContainText('gate · inactif', { timeout: 8000 });
+  // The 4 s of the button are simulated ones: under 5 images a second the clock plays 0.1 s per image
+  // (EngineClock), so a slow runner takes over 8 real seconds. Counted in ticks (30 a second), 5 s.
+  const ticks = async () => Number(await canvas.getAttribute('data-simulation-ticks'));
+  const pressed = await ticks();
+  await expect.poll(ticks, { timeout: 40_000 }).toBeGreaterThan(pressed + 150);
+  await expect(page.locator('[data-trace]')).toContainText('gate · inactif');
 });
 
 test('importe une salle JSON validée et exporte le schéma pour l’éditeur', async ({ page }) => {
