@@ -59,6 +59,45 @@ test('téléphone couché : tout l’écran, le manche conduit, la vue du robot 
   await expect(page.locator('.game-bar')).toBeHidden();
 });
 
+test('cou au doigt : sous les formes, un cran par appui, maintenu jusqu’au bout, absent en compact', async ({ page }) => {
+  await play(page);
+  const view = page.locator(canvas);
+  const [up, down] = [page.locator('[data-touch-button="up"]'), page.locator('[data-touch-button="down"]')];
+  const height = async () => Number(await view.getAttribute('data-head-height'));
+  await page.locator('[data-robot-mode="tall"]').tap();
+  await expect(up).toBeVisible();
+  await expect.poll(height).toBe(0.02);
+  // Under the modes, above the stick, over nothing else that is touched.
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const [modes, neck, stick] = [await box('[data-mode-selector]'), await box('.touch-neck'), await box('[data-touch-stick]')];
+  expect(neck.y).toBeGreaterThanOrEqual(modes.y + modes.height);
+  expect(neck.y + neck.height).toBeLessThan(stick.y);
+
+  await up.tap();
+  await expect.poll(height).toBe(0.04);
+  const press = async (button: typeof up, end: number) => {
+    const at = (await button.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await expect.poll(height).toBe(end);
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await page.mouse.up();
+  };
+  await press(up, 0.12);
+  await press(down, -0.1);
+  await up.tap();
+  await expect.poll(height).toBe(-0.08);
+
+  // In the robot view the neck keeps its place, clear of the head's own buttons.
+  await page.locator('[data-touch-button="view"]').tap();
+  await expect(view).toHaveAttribute('data-view-mode', 'robot');
+  expect(await box('.touch-neck')).toEqual(neck);
+  expect((await box('.head-leans')).y).toBeGreaterThanOrEqual(neck.y + neck.height);
+  // Folded, the neck is fixed: no button.
+  await page.locator('[data-robot-mode="compact"]').tap();
+  await expect(up).toBeHidden();
+});
+
 test('téléphone debout : invité à le tourner, jouable quand même, commandes sous la 3D', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await play(page);

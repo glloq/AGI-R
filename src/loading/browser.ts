@@ -60,7 +60,7 @@ export function loadingSlot(signal: AbortSignal, economy: boolean): Promise<bool
 export type LevelLoading = { readonly title?: string; readonly mode: 'mix' | 'level'; readonly texts: readonly string[] };
 
 export type BootUpdate =
-  | { state: 'loading'; text: string; level?: LevelLoading }
+  | { state: 'loading'; text: string; level?: LevelLoading; /** How far this step is, 0 to 1, when it is known. */ progress?: number }
   | { state: 'ready' }
   | { state: 'error'; text: string };
 
