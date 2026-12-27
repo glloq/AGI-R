@@ -79,6 +79,14 @@ export type Gate =
   | { readonly t: number; readonly kind: 'wait-clip'; readonly clip: number; readonly timeout: number; readonly stop: boolean }
   | { readonly t: number; readonly kind: 'robot'; readonly action: RobotAction };
 
+/** Each gate is handled once, by its time: those of one instant are set a hair apart, in their order (SORTIE-4; the second one was lost). */
+function spread(gates: Gate[], end: number) {
+  const hair = 1e-6;
+  const move = (index: number, t: number) => { gates[index] = { ...gates[index]!, t }; };
+  for (let k = 1; k < gates.length; k++) if (gates[k]!.t < gates[k - 1]!.t + hair) move(k, gates[k - 1]!.t + hair);
+  for (let k = gates.length - 1, last = end; k >= 0 && gates[k]!.t > last; k--, last -= hair) move(k, last);
+}
+
 export interface CompiledClip {
   readonly index: number;
   readonly clip: AnimationClip;
@@ -234,6 +242,7 @@ export function compileAnimations(animations: Animations | undefined, entities: 
     visit(clip, [], 0);
     events.sort((a, b) => a.t - b.t);
     gates.sort((a, b) => a.t - b.t);
+    spread(gates, clip.duration);
     const plays = clip.loop === 'none' ? 1 : clip.repeat ?? Infinity;
     const ambient = clip.autoplay && clip.loop !== 'none' && clip.repeat === undefined && clip.delay === 0 && !referenced.has(clip.id) &&
       !functionalGroups.size && !channels.length && !events.length && !gates.length && !shots && !clip.cinematic && !clip.exclusive;

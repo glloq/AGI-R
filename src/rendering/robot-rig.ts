@@ -21,12 +21,15 @@ export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple
 /** A hand on a control (MAINS-6): where it touches it, in the world. */
 export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple; /** Both hands (MAINS-7), this far apart (m). */ readonly apart?: number }
 
+/** A gesture of the straitjacket to draw; `rest`: how high it comes to lie once let go (m), 0: it falls and is gone. */
+export interface JacketDrawn { readonly mode: 'tug' | 'take' | 'drop'; readonly key: string; readonly rest?: number }
+
 export interface RobotRig {
   readonly group: Group;
   readonly triangles: number;
   setPose(pose: SuspensionPose): void;
   crouch(seconds: number): void;
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>): void;
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger' | 'arms' | 'legs'>): void;
   closeEyes(closed: number): void;
   fold(folded: boolean): void;
   /** The robot mode, for a model that changes shape with it (the low-poly one only folds its head). */
@@ -42,8 +45,8 @@ export interface RobotRig {
   balance?(pitch: number, roll: number): void;
   /** RIG-18: the legs of that gait, asked last in the image. */
   walkLegs?(): void;
-  /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
-  deploy?(out: boolean): void;
+  /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`); `seconds`: in that time, 0 at once. */
+  deploy?(out: boolean, seconds?: number): void;
   /** RIG-13: a small movement of the arms is due at rest: a still picture has to be drawn again. */
   restless?(calm: boolean): boolean;
   holdObject(held: boolean): void;
@@ -54,6 +57,8 @@ export interface RobotRig {
   /** G is held on that thing (MAINS-8): the arms wind up to throw it; nothing: they are let go. Called at each image. */
   cock?(id: string | undefined): void;
   /** Where the carried thing is drawn now (world); nothing: where the game puts it. */
+  /** Where a hand is drawn (world), for the editor's « Poser » (docs/202). */
+  handAt?(side: 'L' | 'R'): Vector3Tuple | undefined;
   heldPoint?(id?: string): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
@@ -70,7 +75,7 @@ export interface RobotRig {
   /** The straitjacket is flying off (lot SORTIE-1): every frame is drawn until it is gone. */
   readonly vestFlying?: boolean;
   /** Lot SORTIE-3: the straitjacket's gesture (pulled in vain, held by `holder`, let go); `key` changes with each gesture. */
-  jacketGesture?(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined): void;
+  jacketGesture?(gesture: JacketDrawn | undefined, holder: Object3D | undefined): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

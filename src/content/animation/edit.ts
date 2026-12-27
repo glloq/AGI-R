@@ -615,7 +615,7 @@ export function keyModelParts(clip: AnimationClip, entity: string, shares: Reado
 }
 
 /** Keys of one joint: seconds from the start of the gesture, share of its travel. */
-export interface PartKeys { readonly part: string; /** Name of its track. */ readonly title?: string; readonly keys: readonly (readonly [t: number, share: number])[] }
+export interface PartKeys { readonly part: string; /** Name of its track. */ readonly title?: string; /** How each key is reached; absent: straight. */ readonly ease?: 'smoothstep'; readonly keys: readonly (readonly [t: number, share: number])[] }
 
 /**
  * Lays a gesture ready made (lot CLERK-2) at `time`: its keys take the place of those the joints of
@@ -625,8 +625,8 @@ export function layParts(clip: AnimationClip, entity: string, gesture: readonly 
   const start = round(time), end = round(start + seconds);
   if (end > ANIMATION_LIMITS.duration) return undefined;
   let next: AnimationClip = clip.duration < end ? { ...clip, duration: end } : clip;
-  for (const { part, title, keys } of gesture) {
-    const laid = keys.map(([t, v]) => ({ t: round(start + t), v }));
+  for (const { part, title, ease, keys } of gesture) {
+    const laid = keys.map(([t, v]) => ({ t: round(start + t), v, ...(ease ? { ease } : {}) }));
     const track = partTrack(next, entity, part);
     if (track) {
       const kept = track.keys.filter(key => key.t < start - SAME_TIME || key.t > end + SAME_TIME);

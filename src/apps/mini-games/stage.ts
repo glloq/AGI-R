@@ -21,6 +21,18 @@ export interface Palette {
   readonly bad: string;
 }
 
+/** JEUX-4 (docs/188): what the window shows over the board while the game is not being played. */
+export interface MiniCard {
+  readonly kind: 'ready' | 'pause' | 'won' | 'lost';
+  /** « Facile », « 4 × 4 ». */
+  readonly level: string;
+  /** The result, once won or lost. */
+  readonly text?: string;
+  readonly record?: string;
+  /** « Jouer », « Reprendre » or « Rejouer »; absent: a solved grid is not played again. */
+  readonly go?: () => void;
+}
+
 export interface MiniGameContext {
   /** The screen's entity: the game keeps its state by it while the level runs. */
   readonly id: string;
@@ -36,6 +48,8 @@ export interface MiniGameContext {
   status(text: string): void;
   /** MJ-6: shows (or hides) « Plus facile » in the window; a click calls `easier`. */
   easier?(easier: (() => void) | undefined): void;
+  /** JEUX-4: the card over the board, none while playing. Absent (the Lab's sheet): the game draws its own. */
+  card?(card: MiniCard | undefined): void;
 }
 
 export interface MiniGame {
@@ -43,6 +57,8 @@ export interface MiniGame {
   focus(): void;
   /** The « Recommencer » button. */
   restart(): void;
+  /** JEUX-4: the window's « Pause et aide » button. */
+  pause?(): void;
   dispose(): void;
 }
 
@@ -60,11 +76,38 @@ export function stageCanvas(width: number, height: number, game: string) {
   return canvas;
 }
 
+/** Pixels per drawing unit of the boards drawn finer than their drawing size (JEUX-4). */
+const density = new WeakMap<HTMLCanvasElement, number>();
+
+/**
+ * JEUX-4: draws the board with two pixels per unit when it is shown larger than its drawing size, so
+ * that lines and texts stay sharp. Whole numbers only: the cells of a board keep clean edges.
+ * Returns what stops watching.
+ */
+export function sharpen(canvas: HTMLCanvasElement, redraw: () => void) {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const width = canvas.width, height = canvas.height;
+  const observer = new ResizeObserver(() => {
+    const shown = Math.min(canvas.clientWidth / width, canvas.clientHeight / height) * (window.devicePixelRatio || 1);
+    if (!shown) return;
+    const wanted = shown > 1.15 ? 2 : 1;
+    if (wanted === (density.get(canvas) ?? 1)) return;
+    density.set(canvas, wanted);
+    canvas.width = width * wanted;
+    canvas.height = height * wanted;
+    canvas.getContext('2d')?.scale(wanted, wanted);
+    redraw();
+  });
+  observer.observe(canvas);
+  return () => observer.disconnect();
+}
+
 /** The pointer in the canvas's own units, the letterbox of object-fit: contain taken away. */
 export function canvasPoint(canvas: HTMLCanvasElement, event: { clientX: number; clientY: number }) {
   const box = canvas.getBoundingClientRect();
-  const scale = Math.min(box.width / canvas.width, box.height / canvas.height) || 1;
-  const left = box.left + (box.width - canvas.width * scale) / 2, top = box.top + (box.height - canvas.height * scale) / 2;
+  const pixels = density.get(canvas) ?? 1, width = canvas.width / pixels, height = canvas.height / pixels;
+  const scale = Math.min(box.width / width, box.height / height) || 1;
+  const left = box.left + (box.width - width * scale) / 2, top = box.top + (box.height - height * scale) / 2;
   return { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale };
 }
 

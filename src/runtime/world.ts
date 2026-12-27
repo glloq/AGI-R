@@ -26,6 +26,7 @@ import { Speakers, type Countdown } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
+import type { Companions } from './companions';
 import type { ClerkHost, Clerks } from './clerks';
 import type { ZPetHost, ZPets } from './z-pets';
 import type { ZPetGesture } from '../content/z-pet';
@@ -315,6 +316,8 @@ export interface JacketGesture {
   /** `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
+  /** `drop`: how high it comes to lie (world y, m); absent, it falls and is gone. */
+  readonly rest?: number;
 }
 
 type SafePlace = { position: Position; heading: number };
@@ -439,7 +442,7 @@ export class World {
   /** The straitjacket's last gesture (lot SORTIE-3): pulled in vain, taken by a part, dropped; the view draws it. */
   private gesture: JacketGesture | undefined;
   /** R-01 turned by what carries it (a turntable, lot SORTIE-3): heading and place turn over time. */
-  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
+  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number]; slide: number | undefined } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   body: RobotBody;
@@ -938,6 +941,9 @@ export class World {
       throwUp: speed => { this.fall = speed; },
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
+    if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), event: (entity, event) => this.reactions?.companion(entity, event),
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.findRests();
@@ -1153,6 +1159,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
+      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
@@ -1378,6 +1385,7 @@ export class World {
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
+      ...(this.companions ? { companions: this.companions.snapshot() } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.zPets.count ? { zPets: this.zPets.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
@@ -1483,6 +1491,7 @@ export class World {
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.jacks && !this.jacks?.restore(state.jacks)) return false;
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
+    if (!(this.companions?.restore(state.companions) ?? !state.companions)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
     if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
     this.lasers?.restore(state.laser);
@@ -1635,9 +1644,9 @@ export class World {
   }
 
   /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
-  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string) {
+  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string, rest?: number) {
     if (mode === 'take') this.wearJacket(false);
-    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}) };
+    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}), ...(rest ? { rest } : {}) };
     this.changes++;
     return true;
   }
@@ -1645,12 +1654,13 @@ export class World {
   /**
    * R-01 turned by what carries it (lot SORTIE-3: the turntable of the unboxing station): its
    * heading turns to `heading` degrees (the shortest way) in `seconds`, and its place turns around
-   * `about` (x, z) with it, as the turntable's visual turns. It drives nothing; it never holds a clip.
+   * `about` (x, z) with it, as the turntable's visual turns. `centre`: it also ends right on `about`
+   * (chocks that push it into place). It drives nothing; it never holds a clip.
    */
-  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number]) {
+  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number], centre: boolean) {
     const wanted = heading * Math.PI / 180 - this.heading;
     const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
-    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about };
+    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about, slide: centre ? 0 : undefined };
     return true;
   }
 
@@ -1662,8 +1672,11 @@ export class World {
     spin.done += delta;
     // Heading 0 faces −Z and grows to the left (atan2(−x, −z)): a turn of +delta turns the place the same way.
     const [cx, cz] = spin.about;
-    const dx = this.player[0] - cx;
-    const dz = this.player[2] - cz;
+    // Recentred as it turns (SORTIE-4): what is left of its way to `about` shrinks with the share done.
+    const left = spin.slide === undefined ? 1 : share >= 1 ? 0 : (1 - share) / (1 - spin.slide);
+    if (spin.slide !== undefined) spin.slide = share;
+    const dx = (this.player[0] - cx) * left;
+    const dz = (this.player[2] - cz) * left;
     const cos = Math.cos(delta);
     const sin = Math.sin(delta);
     this.player[0] = cx + dx * cos + dz * sin;
@@ -2881,6 +2894,9 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
+  companions: Companions | undefined;
+  private readonly companionScratch: Position = [0, 0, 0];
   /** Pieces of the production lines (docs/161); undefined in a room without one. */
   parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
@@ -3025,6 +3041,7 @@ export class World {
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return true;
+        if (this.companions?.stays(id)) return true;
         // Called for every moving solid at every tick: nothing is allocated here beyond positions.
         const [sx, sy, sz] = current;
         let riding = false;
@@ -3043,6 +3060,7 @@ export class World {
           // The robot stays where it is: only the solid that moves can come onto it.
           for (const body of bodies) hit ||= this.hits(body, px, pz, py);
         }
+        if (hit) this.companions?.stopped(id);
         if (!hit && pushables.length) {
           for (const body of bodies) {
             if (!body.solid) continue;
@@ -3101,8 +3119,9 @@ export class World {
           case 'straitjacket': this.wearJacket(action.on); return true;
           case 'jacket-tug': return this.jacketMove('tug');
           case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
-          case 'jacket-drop': return this.jacketMove('drop');
-          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about);
+          case 'jacket-drop': return this.jacketMove('drop', undefined, undefined, action.rest);
+          case 'arms': return this.setArms(action.out);
+          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about, action.centre);
           default: return false;
         }
       },
@@ -4297,6 +4316,7 @@ export class World {
     }
     if (this.jacks?.step(seconds)) this.changes++;
     if (this.slimes?.step(seconds)) this.changes++;
+    if (this.companions?.step(seconds)) this.changes++;
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;
     this.borne[1] = this.player[2] - startZ;

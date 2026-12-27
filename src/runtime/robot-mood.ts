@@ -1,4 +1,5 @@
 import type { AnimationCue } from '../content/animation/cues';
+import type { ARM_CHANNELS, LEG_CHANNELS } from '../content/animation/gesture';
 
 /** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v53). */
 export interface GestureSound {
@@ -32,7 +33,15 @@ export interface MoodPose {
   readonly eyes: number;
   /** Dizzy (RIG-16, robot-dizzy.ts): the part of the lean that also sways a standing body, and how much the arms flail (0 to 1). */
   readonly stagger?: { readonly roll: number; readonly pitch: number; readonly arms: number; readonly phase: number };
+  /**
+   * docs/202: what a gesture adds to the arms held out and to the legs, by channel (radians, metres,
+   * shares of 1). Absent: the gesture leaves them alone; there, even at rest, the arms come out.
+   */
+  readonly arms?: Limbs<typeof ARM_CHANNELS[number]>;
+  readonly legs?: Limbs<typeof LEG_CHANNELS[number]>;
 }
+
+export type Limbs<Channel extends string> = Readonly<Record<Channel, number>>;
 
 export interface MoodTrack {
   readonly lift: number;
@@ -405,9 +414,23 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
 }
 
 /** Blend of two poses (0: `a`, 1: `b`). */
+/** Arms or legs between two poses; the one that has none is at rest. */
+function mixLimbs<Channel extends string>(a: Limbs<Channel> | undefined, b: Limbs<Channel> | undefined, k: number): Limbs<Channel> | undefined {
+  const some = a ?? b;
+  if (!some) return undefined;
+  const out = {} as Record<Channel, number>;
+  for (const id of Object.keys(some) as Channel[]) {
+    const from = a?.[id] ?? 0;
+    out[id] = from + ((b?.[id] ?? 0) - from) * k;
+  }
+  return out;
+}
+
 export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
   const at = (x: number, y: number) => x + (y - x) * k;
+  const arms = mixLimbs(a.arms, b.arms, k), legs = mixLimbs(a.legs, b.legs, k);
   return {
+    ...(arms && { arms }), ...(legs && { legs }),
     lift: at(a.lift, b.lift), pitch: at(a.pitch, b.pitch), roll: at(a.roll, b.roll), shift: at(a.shift, b.shift),
     tracks: [
       { lift: at(a.tracks[0].lift, b.tracks[0].lift), pitch: at(a.tracks[0].pitch, b.tracks[0].pitch) },
@@ -653,8 +676,10 @@ export class RobotMood {
       // A held pose continues the animation exactly: no blend needed.
       this.playing = { ...playing, id: next, start: now };
     } else {
+      // An author's gesture may end away from rest (an arm still up): the robot comes back from there.
+      const last = playing.id === 'gesture' ? this.at(now) : undefined;
       this.playing = undefined;
-      this.from = { pose: this.at(now), start: now };
+      this.from = { pose: last ?? this.at(now), start: now };
     }
   }
 

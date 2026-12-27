@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
@@ -12,7 +12,8 @@ import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
-import type { GripEvent, RobotRig, UseEvent } from './robot-rig';
+import type { GripEvent, JacketDrawn, RobotRig, UseEvent } from './robot-rig';
+import type { RobotJacket } from './robot-jacket';
 import { THROW_AT, THROW_SECONDS, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, USE_SECONDS, useSteps, type GripKey } from './robot-grip';
 import { BodyLife, type BodyOffsets } from './robot-body-life';
 import { newStairPose, stairWalk, type StairFlight, type StairPose } from './robot-stair-walk';
@@ -24,9 +25,6 @@ export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
 export const BETA_VEST_FILE = 'robot/r01-vest.glb';
 /** How long the straitjacket takes to fly off R-01 when other robots free its arms (lot SORTIE-1), ms. */
 export const DOFF_MS = 900;
-/** Lot SORTIE-3: the straitjacket pulled in vain (stretch, beat, snap back), and falling once let go (s). */
-export const TUG_SECONDS = 0.9;
-export const DROP_SECONDS = 0.6;
 /** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
 export const BETA_ROBOT_BUDGET = 3000;
 
@@ -101,6 +99,18 @@ const JUMP_DROP = 0.08;
 const JUMP_LEAN = 0.18;
 /** RIG-11b (greg 2026-12-21 5 h 53): standing, how far the hull drops (m) and bows (rad) to pick up. */
 const PICK = { drop: 0.2, bow: 0.6, lean: 0.5 };
+/** docs/202: standing, the knees of a gesture bent all the way: as low as that, the back straighter. */
+const SQUAT = { drop: 0.16, bow: 0.3 };
+/** docs/202: how fast an arm joins or leaves a gesture (share per second), how far its fingers spread (degrees each). */
+const GESTURE_JOIN = 10;
+const HAND_WIDE = 80;
+/** How far behind its rest a standing arm swings (degrees). */
+const ARM_BACK = 45;
+/** A lifted foot: the part its telescope takes, the knee bending for the rest. */
+const FOOT_SHARE = 0.6;
+/** How far a shin leans forward for a lifted foot (rad); knees already bent, a foot rises less (down to this share). */
+const KNEE_AHEAD = -1;
+const FOOT_LOW = 0.4;
 /**
  * The tall tank's legs (lot ROBOT, greg 2026-12-16): the thighs a little relaxed (rad, the knees
  * lower) and the shins a little longer (m); the hull rises by what that takes, the neck's piston
@@ -248,12 +258,6 @@ const SHOULDER_AIM: Record<RobotModeId, readonly [number, number]> = { compact: 
 const SHOULDER_JOIN: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [-25, 75], humanoid: [140, 200] };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
-/** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
-const VEST_CLOTH = '#e6e0cf';
-const VEST_INK = '#26292c';
-/** The print on the flat back panel of the jacket (hull's frame, m: +Z is the back). */
-const VEST_PRINT = { x: 0.086, low: -0.016, high: 0.13, z: 0.2435 };
-
 export class BetaRobot implements RobotRig {
   readonly group = new Group();
   readonly triangles: number;
@@ -293,6 +297,8 @@ export class BetaRobot implements RobotRig {
   private crouchLegs: Legs | undefined;
   /** The knees bent to take a thing off the floor, standing (RIG-11b). */
   private pickLegs: Legs | undefined;
+  /** docs/202: the knees of a gesture, bent all the way. */
+  private squatLegs: Legs | undefined;
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
@@ -394,7 +400,7 @@ export class BetaRobot implements RobotRig {
   /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
   private hullCount = 0;
   /** The trainee's straitjacket over the arms (lot ROBOT-3b), fetched the first time. */
-  private vest: Mesh | undefined;
+  private vest: RobotJacket | undefined;
   private vestLoading = false;
   private trainee_ = false;
   /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
@@ -584,7 +590,7 @@ export class BetaRobot implements RobotRig {
     let eyes: Mesh | undefined;
     const parts: RobotPart[] = [], belts: RobotPart[] = [];
     for (const bin of bins.values()) {
-      const geometry = merge(bin.geometries);
+      const geometry = mergeParts(bin.geometries);
       this.geometries.add(geometry);
       triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
       if (!bin.glow) {
@@ -849,6 +855,7 @@ export class BetaRobot implements RobotRig {
     this.crouchLegs = kneel(JUMP_DROP, JUMP_LEAN, JUMP_FOLD);
     // RIG-11b: to take a small thing off the floor, lower still and bowing forward, shins all in.
     this.pickLegs = kneel(PICK.drop, PICK.bow, 1);
+    this.squatLegs = kneel(SQUAT.drop, SQUAT.bow, 1);
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
     return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, neck: HUMANOID_NECK, stand: 1 };
@@ -880,9 +887,7 @@ export class BetaRobot implements RobotRig {
 
   settle() {
     this.snap();
-    if (this.doffing === undefined) return;
-    this.doffing = -Infinity;
-    this.trainee(false);
+    this.vest?.settle();
   }
 
   get moving() {
@@ -1051,6 +1056,8 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
+  /** What `fitLegs` was last asked, for the legs that come back together after a gesture. */
+  private readonly fitted = { lean: 0, slide: 0 };
   /**
    * The legs follow the hull wherever it is (RIG-1, greg 2026-12-20: « tout doit être mieux lié »):
    * the knee (front end of the thigh) is put back on the top of its shin, whatever moved the hull
@@ -1062,6 +1069,8 @@ export class BetaRobot implements RobotRig {
    */
   private fitLegs(asked = this.pose.lean, slideWant = this.pose.shin) {
     if (!this.upperBase.length) return;
+    this.fitted.lean = asked;
+    this.fitted.slide = slideWant;
     this.ankles();
     // The sway from the feet (RIG-6) leans the shins with the hull.
     const want = asked + this.footSway;
@@ -1138,6 +1147,9 @@ export class BetaRobot implements RobotRig {
   // ---- RIG-18: the humanoid walks up human steps (robot-stair-walk.ts). ----
   private readonly stairPose = newStairPose();
   private stairNow: StairPose | undefined;
+  /** docs/202: the feet of a gesture (no flight under it), followed by the legs as on the stairs. */
+  private readonly gestureFeet = newStairPose();
+  private feetAsked: StairPose | undefined;
   private stairWeight = 0;
   private readonly trackPitch = [0, 0];
   private readonly flatPose = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
@@ -1225,6 +1237,35 @@ export class BetaRobot implements RobotRig {
   }
 
   /**
+   * docs/202: one leg of a gesture, its knee always ahead: whatever the author asks, a small change
+   * of the keys is a small change of the leg (no jump from one way of reaching to another). The
+   * telescope keeps `slideWant`, comes out when the foot is too far, and works at the end of the lean.
+   */
+  private kneeAhead(py: number, pz: number, hy: number, hz: number, slideWant: number) {
+    const top = this.upperTop.y, tz = this.upperTop.z;
+    const length = Math.hypot(this.knee.y, this.knee.z);
+    const dy = hy - py, dz = hz - pz;
+    const far = Math.hypot(dy, dz);
+    const longest = Math.sqrt(Math.max(0, (far - length) ** 2 - tz * tz)) - top;
+    let slide = Math.max(0, Math.min(this.stroke, far > length ? Math.max(slideWant, longest) : slideWant));
+    const u = Math.hypot(top + slide, tz);
+    const bend = Math.acos(Math.max(-1, Math.min(1, (u * u + far * far - length * length) / (2 * u * far))));
+    let lean = Math.atan2(dz, dy) - bend - Math.atan2(tz, top + slide);
+    if (lean < KNEE_AHEAD) {
+      lean = KNEE_AHEAD;
+      // Along the shin at its end, the crossing with the thigh's circle nearest to the slide asked.
+      const wy = -dy - tz * Math.sin(lean), wz = -dz + tz * Math.cos(lean);
+      const b = Math.cos(lean) * wy + Math.sin(lean) * wz;
+      const root = Math.sqrt(Math.max(0, b * b - (wy * wy + wz * wz - length * length)));
+      const near = (one: number, other: number) => (Math.abs(one - slide) <= Math.abs(other - slide) ? one : other);
+      slide = Math.max(0, Math.min(this.stroke, near(-b + root - top, -b - root - top)));
+    }
+    lean = Math.min(LEAN_RANGE[1], lean);
+    const ky = (top + slide) * Math.cos(lean) - tz * Math.sin(lean) - dy, kz = (top + slide) * Math.sin(lean) + tz * Math.cos(lean) - dz;
+    return { lean, slide, miss: Math.abs(Math.hypot(ky, kz) - length) };
+  }
+
+  /**
    * The legs of the gait, asked LAST in the image (after the moods and the head): each leg is solved
    * alone for its own foot, each track follows its foot. Off the flight, the legs as they are posed
    * (both alike), their vertices put back once.
@@ -1233,7 +1274,7 @@ export class BetaRobot implements RobotRig {
     const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
     if (!mesh || !this.upperBase.length) return;
     const position = mesh.geometry.getAttribute('position');
-    const pose = this.stairNow;
+    const pose = this.stairNow ?? this.feetAsked;
     if (!pose) {
       if (!this.walking) return;
       this.walking = false;
@@ -1245,7 +1286,7 @@ export class BetaRobot implements RobotRig {
       // Every vertex written again by the pose of both legs.
       this.slideNow = NaN;
       this.feetMoved = true;
-      this.fitLegs();
+      this.fitLegs(this.fitted.lean, this.fitted.slide);
       return;
     }
     if (!this.upperZ) {
@@ -1257,6 +1298,7 @@ export class BetaRobot implements RobotRig {
     const c = this.chassis.position, a = this.chassis.rotation.x;
     const p = this.shins.position;
     const node = this.shins.rotation.x;
+    const gestured = pose === this.feetAsked, shin = this.slideNow;
     const cos0 = Math.cos(node), sin0 = Math.sin(node);
     const top = this.upperTop.y, tz = this.upperTop.z;
     const length = Math.hypot(this.knee.y, this.knee.z);
@@ -1271,7 +1313,7 @@ export class BetaRobot implements RobotRig {
         const foot = pose.feet[side];
         const py = p.y + foot.up, pz = p.z - foot.ahead;
         // Each leg close to its lean of the last image: no jump between two ways of reaching.
-        const { lean, slide, miss } = this.legAt(py, pz, hy, hz, this.walkLean[side]!, this.pose.shin);
+        const { lean, slide, miss } = gestured ? this.kneeAhead(py, pz, hy, hz, Math.max(0, shin - foot.up * FOOT_SHARE)) : this.legAt(py, pz, hy, hz, this.walkLean[side]!, this.pose.shin);
         const ky = py + (top + slide) * Math.cos(lean) - tz * Math.sin(lean);
         const kz = pz + (top + slide) * Math.sin(lean) + tz * Math.cos(lean);
         const far = Math.hypot(ky - hy, kz - hz);
@@ -1389,7 +1431,8 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>) {
+  express(mood: Parameters<RobotRig['express']>[0]) {
+    this.gestureArms(mood.arms);
     for (const [index, track] of this.tracks.entries()) {
       track.position.y += mood.tracks[index]!.lift;
       track.rotation.x += mood.tracks[index]!.pitch;
@@ -1405,7 +1448,72 @@ export class BetaRobot implements RobotRig {
       this.chassis.rotation.x += mood.stagger.pitch * this.pose.stand;
       this.chassis.rotation.z += mood.stagger.roll * this.pose.stand;
     }
-    this.fitLegs();
+    this.gestureLegs(mood.legs);
+  }
+
+  /** docs/202: how much of a gesture each arm follows: not one that carries, takes or is folded away. */
+  private readonly gestureShare: Record<'L' | 'R', number> = { L: 0, R: 0 };
+  private gestureAt = 0;
+  /** What the gesture under way adds to each arm's joints, drawn on top of its pose. */
+  private gestured: Record<'L' | 'R', ArmPose> | undefined;
+
+  /** The arms of a gesture (docs/202), from the arms held out in the mode. */
+  private gestureArms(asked: MoodPose['arms']) {
+    if (!asked && !this.gestured) return;
+    const now = performance.now();
+    // At rest in the editor, the pose asked at once; in play, an arm that lets go joins the gesture smoothly.
+    const step = this.posed ? 1 : 1 - Math.exp(-Math.min(0.1, (now - this.gestureAt) / 1000) * GESTURE_JOIN);
+    this.gestureAt = now;
+    // On their way out, the arms join it as they come.
+    const path = this.armPath;
+    const out = path && path.seconds > 0 ? Math.min(1, (now - path.start) / 1000 / path.seconds) : 1;
+    const stand = this.current === 'humanoid' ? 1 : -1;
+    const next = (side: 'L' | 'R'): ArmPose => {
+      const busy = !asked || this.current === 'compact' || this.trainee_ || this.carries(side) || [...this.gestures.values()].some(gesture => gesture.sides.includes(side));
+      this.gestureShare[side] += ((busy ? 0 : out) - this.gestureShare[side]) * step;
+      const share = this.gestureShare[side], turn = share * 180 / Math.PI;
+      if (!asked || !share) return {};
+      const [raise, open, elbow, reach, wrist, hand] = side === 'L'
+        ? [asked.leftRaise, asked.leftOpen, asked.leftElbow, asked.leftReach, asked.leftWrist, asked.leftHand]
+        : [asked.rightRaise, asked.rightOpen, asked.rightElbow, asked.rightReach, asked.rightWrist, asked.rightHand];
+      const { reach: upper, ram } = ARM_JOINTS;
+      const long = share * reach / (upper.max + ram.max);
+      return {
+        plate: raise * turn, shoulder: -stand * open * turn, elbow: -elbow * turn, wrist: wrist * turn,
+        reach: long * upper.max, ram: long * ram.max,
+        fingerA1: hand * share * HAND_WIDE, fingerB1: -hand * share * HAND_WIDE,
+      };
+    };
+    this.gestured = asked ? { L: next('L'), R: next('R') } : undefined;
+    if (!asked) this.gestureShare.L = this.gestureShare.R = 0;
+    if (this.arms) this.arms.dirty = true;
+    this.placeArms();
+  }
+
+  /** The legs of a gesture (docs/202): knees bent as for a jump, then lower; standing, each foot off its ground. */
+  private gestureLegs(asked: MoodPose['legs']) {
+    this.feetAsked = undefined;
+    const up = this.pose.stand;
+    if (!asked || this.current === 'compact') return this.fitLegs();
+    if (this.current === 'tall' || !this.squatLegs) {
+      this.chassis.position.y -= CROUCH * asked.knees;
+      return this.fitLegs();
+    }
+    const at = (key: (typeof LEG_KEYS)[number]) => (this.squatLegs![key] - this.pose[key]) * asked.knees * up;
+    this.chassis.position.y += at('lift');
+    this.chassis.position.z += at('ahead');
+    this.chassis.rotation.x += at('tilt');
+    // The head keeps its attitude: the author's own keys tilt it.
+    this.level.rotation.x -= at('tilt');
+    if (asked.leftFoot || asked.leftStep || asked.rightFoot || asked.rightStep) {
+      const { feet: [left, right] } = this.feetAsked = this.gestureFeet;
+      const rise = up * (1 - (1 - FOOT_LOW) * asked.knees);
+      left.up = asked.leftFoot * rise;
+      left.ahead = asked.leftStep * up;
+      right.up = asked.rightFoot * rise;
+      right.ahead = asked.rightStep * up;
+    }
+    this.fitLegs(this.pose.lean + at('lean'), this.pose.shin + at('shin'));
   }
 
   closeEyes(closed: number) {
@@ -1540,11 +1648,21 @@ export class BetaRobot implements RobotRig {
     return this.armsOut ? ARM_OUT[mode] : ARM_STOWED;
   }
 
-  /** Brings the arms out or stows them (RIG-12); asked at each image, it waits for a gesture's end. */
-  deploy(out: boolean) {
+  /** docs/202: the arms are put where they are asked at once (a still picture, in the editor). */
+  private posed = false;
+
+  /**
+   * Brings the arms out or stows them (RIG-12); asked at each image, it waits for a gesture's end.
+   * `seconds`: the whole way in that time (docs/202: an author's gesture that uses them; 0: at once).
+   */
+  deploy(out: boolean, seconds?: number) {
+    this.posed = seconds === 0;
     if (out === this.armsOut || this.gestures.size) return;
     this.armsOut = out;
     this.armsTo(this.current);
+    if (seconds === undefined || !this.armPath) return;
+    this.armPath.seconds = seconds;
+    if (!seconds) this.stepArms(performance.now());
   }
 
   /** Poses an arm (RIG-5), within the limits of the mode (`joined`: the hinge a little past them, both hands together); returns the pose kept. */
@@ -1606,6 +1724,10 @@ export class BetaRobot implements RobotRig {
     const first = at('fingerA1').add(at('fingerB1')).multiplyScalar(0.5);
     const second = at('fingerA2').add(at('fingerB2')).multiplyScalar(0.5);
     return second.add(second.clone().sub(first).multiplyScalar(0.6));
+  }
+
+  handAt(side: 'L' | 'R'): Vector3Tuple | undefined {
+    return this.arms && !this.trainee_ ? this.handPoint(side).applyMatrix4(this.hullFrame()).toArray() : undefined;
   }
 
   /** A hand's place for a pose of its arm, in the hull's frame (the nodes are posed back after). */
@@ -2009,7 +2131,8 @@ export class BetaRobot implements RobotRig {
   private stepLife(now: number) {
     const arms = this.arms;
     if (!arms) return;
-    const still = !this.armsOut || !!this.armPath || this.gestures.size > 0 || !!this.trainee_;
+    // Neither for a still picture: in the editor, a gesture's keys are seen exactly (docs/202).
+    const still = this.posed || !this.armsOut || !!this.armPath || this.gestures.size > 0 || !!this.trainee_;
     const free = (side: 'L' | 'R') => !still && !this.carries(side);
     const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion, this.stagger);
     const live = this.bodyNow;
@@ -2040,7 +2163,8 @@ export class BetaRobot implements RobotRig {
     const lively = this.lively?.[side];
     const steady = this.steady.get(side);
     const others = steady ? this.gripBend - this.ownBend[side] : 0;
-    if (!lively && others <= 0) return pose;
+    const gestured = this.gestured?.[side];
+    if (!lively && others <= 0 && !gestured) return pose;
     const out = { ...pose };
     if (steady && others > 0) for (const [joint, turn] of Object.entries(steady) as [ArmJoint, number][]) out[joint] = (pose[joint] ?? 0) + turn * others;
     // The hand that reaches a thing arrives exactly: no small movement left over it.
@@ -2049,6 +2173,14 @@ export class BetaRobot implements RobotRig {
       const { min, max } = ARM_JOINTS[joint];
       const own = out[joint]!;
       out[joint] = Math.max(Math.min(min, own), Math.min(Math.max(max, own), own + offset * share));
+    }
+    if (gestured) {
+      const limits = this.armLimits(side);
+      for (const [joint, offset] of Object.entries(gestured) as [ArmJoint, number][]) {
+        const limit = limits[joint];
+        // Standing, the arm at rest is at its plate's end: a little further back is the other way round.
+        if (limit) out[joint] = Math.max(joint === 'plate' && limit[0] === ARM_JOINTS.plate.min ? limit[0] - ARM_BACK : limit[0], Math.min(limit[1], out[joint]! + offset));
+      }
     }
     return out;
   }
@@ -2325,14 +2457,17 @@ export class BetaRobot implements RobotRig {
     this.trainee_ = on;
     if (on && !this.vest && !this.vestLoading && this.vestBytes) {
       this.vestLoading = true;
-      void this.vestBytes()
-        .then(async bytes => {
+      void Promise.all([this.vestBytes(), import('./robot-jacket')])
+        .then(async ([bytes, { RobotJacket }]) => {
           if (!bytes) return;
           const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
           const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
           let source: Mesh | undefined;
           gltf.scene.traverse(child => { if (child instanceof Mesh && !source) source = child; });
-          if (source) this.wearVest(source.geometry as BufferGeometry);
+          if (source) this.vest = new RobotJacket(source.geometry as BufferGeometry, this.chassis);
+          this.trainee(this.trainee_);
+          // Taken off while it was on its way: never seen.
+          this.vest?.settle();
           gltf.scene.traverse(child => { if (child instanceof Mesh) child.geometry.dispose(); });
         })
         .catch(() => undefined)
@@ -2340,139 +2475,13 @@ export class BetaRobot implements RobotRig {
     }
     const worn = on && !!this.vest;
     if (this.hullMesh && this.hullCount) for (const skin of this.skins) skin.cut(this.hullMesh, worn ? this.hullCount : Infinity);
-    if (!this.vest) return;
-    // Lot SORTIE-1: taken off while worn, the jacket flies up off the robot and shrinks away in
-    // DOFF_MS (the arms are drawn at once, under it). Presentation only: the World freed them already.
-    if (on) {
-      this.doffing = undefined;
-      this.vest.position.set(0, 0, 0);
-      this.vest.scale.setScalar(1);
-      this.vest.rotation.set(0, 0, 0);
-      this.vest.visible = true;
-      return;
-    }
-    if (!this.vest.visible || this.gripped) return;
-    const now = performance.now();
-    this.doffing ??= now;
-    const t = Math.min(1, (now - this.doffing) / DOFF_MS);
-    if (t >= 1) {
-      this.doffing = undefined;
-      this.vest.visible = false;
-      this.vest.position.set(0, 0, 0);
-      this.vest.scale.setScalar(1);
-      this.vest.rotation.set(0, 0, 0);
-      return;
-    }
-    // Pulled up (eased in), a quarter turn, smaller as it goes.
-    this.vest.position.set(0, 0.55 * t * t, -0.05 * t);
-    this.vest.rotation.set(0, t * Math.PI / 2, 0.2 * t);
-    this.vest.scale.setScalar(1 - 0.6 * t);
+    // Taken off, its arms are drawn at once; the jacket goes its own way (SORTIE-1, robot-jacket.ts).
+    this.vest?.wear(on);
   }
 
-  /** Start of the jacket's flight off the robot (ms, `performance.now`), while it flies. */
-  private doffing: number | undefined;
-  /** Lot SORTIE-3: the straitjacket's gesture being drawn, when it started (ms), and its hold. */
-  private gestureKey: string | undefined;
-  private gestureStart = 0;
-  private gripped: { readonly offset: Matrix4; readonly world: Matrix4 } | undefined;
-  private dropping = false;
-  private readonly scratch = new Matrix4();
-
-  /**
-   * Lot SORTIE-3 (greg's unboxing scene): a gesture of the straitjacket. `tug`: pulled backwards in
-   * vain, it stretches and snaps back (the gag of the first try; the only time it bends). `take`:
-   * held by `holder` (a part of another model), it follows it rigidly as it was when taken. `drop`:
-   * let go, it falls and is gone. Presentation only, on its own clock (TUG_MS, DROP_MS).
-   */
-  jacketGesture(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined) {
-    const vest = this.vest;
-    if (!vest) return;
-    const now = performance.now();
-    if (gesture?.key !== this.gestureKey) {
-      this.gestureKey = gesture?.key;
-      this.gestureStart = now;
-      if (gesture?.mode === 'take') {
-        // Held where it is now: its world place against the holder's, kept as long as it holds.
-        this.doffing = undefined;
-        vest.visible = true;
-        this.chassis.updateWorldMatrix(true, true);
-        holder?.updateWorldMatrix(true, false);
-        const world = vest.matrixWorld.clone();
-        const offset = holder ? holder.matrixWorld.clone().invert().multiply(world) : new Matrix4();
-        this.gripped = { offset, world };
-      }
-      this.dropping = gesture?.mode === 'drop' && this.gripped !== undefined;
-      if (!gesture) this.gripped = undefined;
-    }
-    const t = (now - this.gestureStart) / 1000;
-    if (gesture?.mode === 'tug' && this.trainee_) {
-      // Stretched backwards (+z, the back), held a beat, then snapped back with a small wobble.
-      const pull = t < TUG_SECONDS * 0.45 ? Math.sin((t / (TUG_SECONDS * 0.45)) * Math.PI / 2)
-        : t < TUG_SECONDS ? Math.cos(((t - TUG_SECONDS * 0.45) / (TUG_SECONDS * 0.55)) * Math.PI * 2.5) * Math.exp(-4 * (t - TUG_SECONDS * 0.45)) : 0;
-      vest.position.set(0, 0.025 * pull, 0.07 * pull);
-      vest.rotation.set(-0.12 * pull, 0, 0);
-      vest.scale.set(1 - 0.04 * pull, 1 + 0.05 * pull, 1 + 0.3 * pull);
-      this.tugging = t < TUG_SECONDS;
-      return;
-    }
-    this.tugging = false;
-    if (!this.gripped) return;
-    const place = this.gripped.world;
-    if (gesture?.mode === 'take' && holder) {
-      holder.updateWorldMatrix(true, false);
-      place.multiplyMatrices(holder.matrixWorld, this.gripped.offset);
-    }
-    if (this.dropping) {
-      const fall = Math.min(t, DROP_SECONDS);
-      // Straight down from where it was let go, a little turn as it falls; gone at the end.
-      this.scratch.makeTranslation(0, -4.9 * fall * fall, 0).multiply(place);
-      if (t >= DROP_SECONDS) {
-        vest.visible = false;
-        this.gripped = undefined;
-        this.dropping = false;
-        return;
-      }
-    } else this.scratch.copy(place);
-    vest.visible = true;
-    // Back into the chassis' frame, which carries the vest.
-    this.chassis.updateWorldMatrix(true, false);
-    this.scratch.premultiply(this.chassis.matrixWorld.clone().invert());
-    this.scratch.decompose(vest.position, vest.quaternion, vest.scale);
-  }
-
-  private tugging = false;
-
-  /** Builds the straitjacket's mesh: the jacket and its print, one geometry, one draw call. */
-  wearVest(source: BufferGeometry) {
-    if (this.vest) return;
-    const jacket = toFloat(source.clone());
-    jacket.deleteAttribute('uv');
-    const count = jacket.getAttribute('position').count;
-    // The cloth reads a plain corner of the canvas; the print quad maps the whole canvas.
-    const uvs = new Float32Array(count * 2).fill(0.01);
-    jacket.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-    const { x, low, high, z } = VEST_PRINT;
-    const print = new BufferGeometry();
-    print.setAttribute('position', new Float32BufferAttribute([-x, low, z, x, low, z, x, high, z, -x, high, z], 3));
-    print.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    print.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    print.setIndex([0, 1, 2, 0, 2, 3]);
-    const geometry = merge([jacket, print]);
-    this.geometries.add(geometry);
-    const material = new MeshStandardMaterial({ color: VEST_CLOTH, roughness: 0.95, metalness: 0 });
-    const texture = vestPrint((high - low) / (2 * x));
-    if (texture) {
-      material.color.set(0xffffff);
-      material.map = texture;
-    }
-    patchTones(material);
-    this.materials.push(material);
-    this.vest = new Mesh(geometry, material);
-    this.vest.name = 'trainee_vest';
-    this.vest.castShadow = true;
-    this.vest.receiveShadow = true;
-    this.chassis.add(this.vest);
-    this.trainee(this.trainee_);
+  /** Lots SORTIE-3 and 4: the straitjacket pulled in vain, held by `holder` (a part of another model), or let go. */
+  jacketGesture(gesture: JacketDrawn | undefined, holder: Object3D | undefined) {
+    this.vest?.play(gesture, holder);
   }
 
   get isTrainee() {
@@ -2480,7 +2489,7 @@ export class BetaRobot implements RobotRig {
   }
 
   get vestFlying() {
-    return this.doffing !== undefined || this.tugging || this.gripped !== undefined;
+    return this.vest?.busy === true;
   }
 
   get vestWorn() {
@@ -2490,6 +2499,7 @@ export class BetaRobot implements RobotRig {
   dispose() {
     if (this.led) disposeLed(this.led);
     this.cells?.dispose();
+    this.vest?.dispose();
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const skin of this.skins) skin.dispose();
@@ -2501,43 +2511,8 @@ export class BetaRobot implements RobotRig {
   }
 }
 
-/**
- * The straitjacket's canvas: cloth all over, TRAINEE in large stencil letters and SUPERVISED
- * TRAINING under it, as printed on the back of a work jacket. `aspect`: height / width of the
- * back panel. Undefined without a DOM (unit tests): the jacket is then plain cloth.
- */
-function vestPrint(aspect: number) {
-  if (typeof document === 'undefined') return undefined;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = Math.round(256 * aspect);
-  const context = canvas.getContext('2d');
-  if (!context) return undefined;
-  const { width, height } = canvas;
-  context.fillStyle = VEST_CLOTH;
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = VEST_INK;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const fit = (text: string, size: number, y: number, weight: string) => {
-    context.font = `${weight} ${size}px Impact, 'Arial Black', sans-serif`;
-    const scale = Math.min(1, (width * 0.9) / context.measureText(text).width);
-    context.save();
-    context.translate(width / 2, y);
-    context.scale(scale, 1);
-    context.fillText(text, 0, 0);
-    context.restore();
-  };
-  fit('TRAINEE', Math.round(height * 0.36), height * 0.4, '900');
-  context.fillRect(width * 0.08, height * 0.63, width * 0.84, Math.max(2, height * 0.025));
-  fit('SUPERVISED TRAINING', Math.round(height * 0.13), height * 0.77, '700');
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
 /** Plain float positions and normals (the quantized ones merge badly and patch no shader). */
-function toFloat(geometry: BufferGeometry) {
+export function toFloat(geometry: BufferGeometry) {
   for (const name of ['position', 'normal', 'color'] as const) {
     const attribute = geometry.getAttribute(name);
     if (!attribute) continue;
@@ -2564,7 +2539,7 @@ function toFloat(geometry: BufferGeometry) {
 }
 
 /** One indexed geometry from several with the same attributes (no addon import for a dozen meshes). */
-function merge(geometries: BufferGeometry[]) {
+export function mergeParts(geometries: BufferGeometry[]) {
   if (geometries.length === 1) return geometries[0]!;
   const first = geometries[0]!;
   const names = Object.keys(first.attributes);

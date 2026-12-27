@@ -160,7 +160,7 @@ export default {
     // On the round: the stand turns R-01, and the camera behind it, to the screen of Rouge.
     { id: 'estrade-arrivee', label: 'Sur le rond : l’estrade se tourne vers Rouge', group: '04 Test 3', when: [{ on: 'turns-on', entity: 'zone-estrade' }], if: { mode: 'all', terms: [{ memory: 'question-posee', is: false }] }, do: [call('estrade-tourne')] },
     { id: 'estrade-tourne', label: 'Bloc : l’estrade tourne avec R-01', group: '04 Test 3', when: [], rerun: 'ignore', lock: 'move',
-      do: [{ do: 'sound', cue: 'thud' }, { do: 'robot', action: { do: 'carried', heading: 0, seconds: TURN, ease: 'ease-in-out', about: [...STAND.at] } }, wait(TURN)] },
+      do: [{ do: 'sound', cue: 'thud' }, { do: 'robot', action: { do: 'carried', heading: 0, seconds: TURN, ease: 'ease-in-out', about: [...STAND.at], centre: false } }, wait(TURN)] },
     { id: 'estrade-montee', label: 'Face à Rouge : l’estrade monte, les projecteurs s’allument, puis la question', group: '04 Test 3', once: true, lock: 'move',
       when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'convocation', is: true }, { entity: 'zone-estrade', is: true }] } }],
       do: [call('estrade-tourne'), wait(TURN + 0.1), turnOn('tension'), turnOn('projecteur-2'), call('estrade-vue'), { do: 'sound', cue: 'thud' }, wait(0.6), turnOn('projecteur-3'), { do: 'sound', cue: 'thud' }, when([REPLAY], [wait(0.3)], [wait(1.8)]),

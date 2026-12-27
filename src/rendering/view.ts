@@ -84,6 +84,8 @@ function puppetWork(entity: Entity, world: World, camera: T.Camera, object: T.Ob
 }
 function workOf(entity: Entity, world: World): RigWork | undefined {
   if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
+  const companion = entity.companion && world.companions?.show(entity.id);
+  if (companion) return { on: true, companion: { ...companion, robot: world.player } };
   const { parts } = world;
   if (!parts || !lineMachine(entity)) return undefined;
   const { id } = entity;
@@ -161,6 +163,8 @@ import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 /** From the hand to its flight, a thing thrown takes this long to join (s). */
 const TOSS_JOIN = 0.15;
+/** docs/202: the arms come out for an author's gesture in this many seconds. */
+const GESTURE_ARMS_SECONDS = 0.5;
 /** Both hands side by side on one handle: from one to the other (m). */
 const HANDS_TOGETHER = 0.06;
 
@@ -1366,7 +1370,7 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
       const puppet = isPuppet(entity);
-      if (object.visible && item.walker?.update(object, world.seconds, puppet ? puppetWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
+      if (object.visible && item.walker?.update(object, world.seconds, puppet ? puppetWork(entity, world, this.camera, object, this.still) : this.still && entity.companion ? undefined : workOf(entity, world))) {
         this.changes++;
         // The gestures of CLERK or of a Z-PET leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
         if (!puppet) this.shadowMoved(entity, object);
@@ -1581,7 +1585,9 @@ export class View {
     this.rig.cock?.(look.toss?.id);
     this.rig.holdObject(Boolean(world.heldObject ?? world.dragged));
     // The arms just asked out or in: the images after this one follow their way.
-    this.rig.deploy?.(world.arms && !this.editable);
+    // docs/202: a gesture that uses them brings them out by itself, faster; in the editor, at once.
+    const gestured = look.mood?.arms !== undefined && !world.straitjacket;
+    this.rig.deploy?.(gestured || (world.arms && !this.editable), this.editable ? 0 : gestured ? GESTURE_ARMS_SECONDS : undefined);
     if (this.rig.moving) this.changes++;
     this.drawHeld(world);
     this.rig.battery?.(world.body.level);
@@ -1593,7 +1599,7 @@ export class View {
     // Lot SORTIE-3: pulled in vain, held by a part of an articulated model, let go.
     const gesture = world.jacketGesture;
     const holder = gesture?.mode !== 'tug' && gesture?.entity && gesture.part ? this.dynamic.find(item => item.entity.id === gesture.entity)?.rig?.partNode(gesture.part) : undefined;
-    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}` } : undefined, holder);
+    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.rest ? { rest: gesture.rest } : {}) } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
     if (this.renderer.domElement.dataset.robotVest !== vest) {
@@ -1643,6 +1649,7 @@ export class View {
         for (const mood of this.ghostMoods) {
           this.rig.setPose(pose);
           express(mood);
+          this.rig.walkLegs?.();
           this.rig.outline(points);
         }
         this.rig.setPose(pose);
@@ -2554,7 +2561,7 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
+    const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
@@ -3326,6 +3333,11 @@ export class View {
     const y = back < 0 ? height : (1 - ndc.y) / 2 * height;
     const held = [Math.max(margin.side, Math.min(width - margin.side, x)), Math.max(margin.top, Math.min(height - margin.bottom, y))] as const;
     return { x: held[0], y: held[1], inside: back > 0 && held[0] === x && held[1] === y };
+  }
+
+  /** Where a hand of R-01 is drawn (world); none: the model on screen has none to pose. */
+  robotHand(side: 'L' | 'R') {
+    return this.rig.handAt?.(side);
   }
 
   /** Client coordinates of a world point seen by the last frame's camera. */

@@ -2865,7 +2865,20 @@ export function startSession(
         editPose = pose;
         // Visible to tests and diagnostics: head turn and pitch shown (degrees), or rest.
         expose('editRobotPose', pose ? `${Math.round(pose.yaw * 180 / Math.PI)},${Math.round(pose.headPitch * 180 / Math.PI)},${Math.round(pose.headRoll * 180 / Math.PI)}` : 'rest');
+        const arms = pose?.arms, legs = pose?.legs;
+        expose('editRobotLimbs', arms || legs ? [arms?.leftRaise, arms?.rightRaise].map(turn => Math.round((turn ?? 0) * 180 / Math.PI)).concat(Math.round((legs?.knees ?? 0) * 100)).join(',') : 'rest');
         expose('editRobotEyes', pose ? String(Math.round(pose.eyes * 100)) : 'rest');
+        drawnSignature = undefined;
+        wake();
+      },
+      /** The editor's R-01 in another of its forms, to see a gesture there (docs/202); none: the level's. */
+      robotForm(mode?: RobotModeId) {
+        if (mode) {
+          world.body.mode = mode;
+          world.body.head = ROBOT_MODES[mode].neck.rest;
+        } else world.editRobot(world.room);
+        view.settleRobot(world);
+        expose('editRobotForm', world.body.mode);
         drawnSignature = undefined;
         wake();
       },
@@ -2975,6 +2988,7 @@ export function startSession(
       },
       get lent() { return lent; },
       project: (point: readonly [number, number, number]) => view.project(point),
+      robotHand: (side: 'L' | 'R') => view.robotHand(side),
       canvas,
     },
     /** Debug layers drawn over the room (collision boxes, lights, zones). */

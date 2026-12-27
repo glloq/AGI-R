@@ -1,6 +1,7 @@
 import { inputHeld } from './approach-door';
 import { clerkEvents, clerkEventWords } from './clerk';
 import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
+import { COMPANION_GESTURES, companionEvents, companionEventWords, companionGestures } from './companion';
 import { zPetEvents, zPetEventWords, zPetOrders, zPetOrderWords, zPetGestures } from './z-pet';
 import { Z_PET_GESTURES } from './z-pet-gestures';
 import { logicMechanisms } from './asset-kit';
@@ -58,7 +59,7 @@ const objectCompared = (entity: Pick<Entity, 'mechanism'> | undefined, mode: Com
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
 /** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
-export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || (item.mechanism && !isLogic(item.mechanism.type)));
+export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || item.companion || (item.mechanism && !isLogic(item.mechanism.type)));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
 export const firesLaser = (room: Pick<ReactionRoom, 'settings'> & Partial<Pick<ReactionRoom, 'entities'>>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off') || Boolean(room.entities?.some(item => item.slime?.laser));
@@ -82,8 +83,8 @@ const alwaysShown = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.typ
 const isExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit';
 const openExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit' && !entity.mechanism.locked;
 /** What an author would first start a reaction from: a control, a sensor, a slime, a hidden display. */
-export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime'>) =>
-  entity.slime !== undefined || (isInteractive(entity) && !openExit(entity)) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
+export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime' | 'companion'>) =>
+  entity.slime !== undefined || entity.companion !== undefined || (isInteractive(entity) && !openExit(entity)) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
 
 /**
  * The yes and no of an object, in the words of what the player sees (LIENS-21, docs/140):
@@ -132,9 +133,10 @@ export const linkedInputs = (room: ReactionRoom, entity: Pick<Entity, 'id' | 'me
 export interface Choice<T> { readonly value: string; readonly label: string; make(): T }
 
 /** The actions an object offers, as the verbs of the game (« Ouvrir », « Fermer », « Basculer »…). */
-export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>): Choice<Step>[] {
+export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'companion'>): Choice<Step>[] {
   const choices: Choice<Step>[] = [];
   if (entity.slime) for (const order of slimeOrders) choices.push({ value: `slime:${order}`, label: slimeOrderWords[order], make: () => ({ do: 'slime', entity: entity.id, order }) });
+  if (entity.companion) for (const gesture of companionGestures) choices.push({ value: `companion:${gesture}`, label: `Geste : ${COMPANION_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'companion', entity: entity.id, gesture }) });
   if (entity.mechanism?.type === 'clerk') choices.push(
     ...clerkGestures.map((gesture): Choice<Step> => ({ value: `clerk:${gesture}`, label: `Geste : ${CLERK_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'clerk', entity: entity.id, gesture }) })),
     { value: 'clerk:', label: 'Écrire sur l’afficheur', make: () => ({ do: 'clerk', entity: entity.id, text: 'BONJOUR', seconds: 3 }) });
@@ -168,14 +170,15 @@ export function actionKey(step: Step): string {
     case 'set-number': return `number:${step.input}`;
     case 'slime': return `slime:${step.order}`;
     case 'clerk': return `clerk:${step.gesture ?? ''}`;
+    case 'companion': return `companion:${step.gesture}`;
     case 'z-pet': return step.order ? `z-pet!${step.order}` : `z-pet:${step.gesture}`;
     default: return step.do;
   }
 }
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
-export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'solid'>) {
-  const available = item.slime || (item.mechanism && !isLogic(item.mechanism.type));
+export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'companion' | 'solid'>) {
+  const available = item.slime || item.companion || (item.mechanism && !isLogic(item.mechanism.type));
   return {
     starts: available && startsReactions(item) ? objectTriggers(item)[0] : item.mechanism ? undefined : objectTriggers(item, room)[0],
     commands: available ? objectActions(room, item)[0] : undefined,
@@ -183,7 +186,7 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 }
 
 /** What can trigger a reaction from an object, with the words of its family (§ 9.3); `room`: what the level adds. */
-export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
+export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'companion' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
   if (isInteractive(entity) && !isExit(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
@@ -208,6 +211,9 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   if (entity.mechanism?.type === 'clerk') {
     for (const event of clerkEvents) choices.push({ value: `clerk-${event}`, label: clerkEventWords[event], make: () => ({ on: 'clerk', entity: id, event }) });
   }
+  if (entity.companion) {
+    for (const event of companionEvents) choices.push({ value: `companion-${event}`, label: companionEventWords[event], make: () => ({ on: 'companion', entity: id, event }) });
+  }
   if (entity.mechanism?.type === 'z-pet') {
     // « est touché » is already there, as for any control.
     for (const event of zPetEvents) if (event !== 'pressed' && event !== 'wakes' && event !== 'sleeps') choices.push({ value: `z-pet-${event}`, label: zPetEventWords[event], make: () => ({ on: 'z-pet', entity: id, event }) });
@@ -223,7 +229,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -284,6 +290,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
     case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
+    case 'companion': return `${entityName(room, trigger.entity)} ${companionEventWords[trigger.event]}`;
     case 'clerk': return `${entityName(room, trigger.entity)} ${clerkEventWords[trigger.event]}`;
     case 'z-pet': return `${entityName(room, trigger.entity)} ${zPetEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
@@ -389,6 +396,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'zia': return ziaStepText(room, step);
     case 'dialogue': return `Lancer le dialogue ${quoted(room.dialogues?.find(item => item.id === step.dialogue)?.label ?? step.dialogue)}`;
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
+    case 'companion': return `${entityName(room, step.entity)} : ${COMPANION_GESTURES[step.gesture].label.toLowerCase()}`;
     case 'clerk': return `${entityName(room, step.entity)} : ${[step.gesture && CLERK_GESTURES[step.gesture].label.toLowerCase(), step.text && `affiche « ${step.text} »`].filter(Boolean).join(', ')}`;
     case 'z-pet': return `${entityName(room, step.entity)} : ${[step.order && zPetOrderWords[step.order].toLowerCase(), step.gesture && Z_PET_GESTURES[step.gesture].label.toLowerCase()].filter(Boolean).join(', ')}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
@@ -435,6 +443,7 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
     case 'jacket-tug': return 'La camisole de R-01 est tirée sans succès';
     case 'jacket-take': return `${entityName(room, action.entity)} prend la camisole de R-01 (bras et pince rendus)`;
     case 'jacket-drop': return 'La camisole est lâchée';
+    case 'arms': return action.out ? 'R-01 sort ses bras' : 'R-01 range ses bras';
     case 'carried': return `R-01 tourne jusqu’au cap ${plainNumber(action.heading)}° avec ce qui le porte`;
     case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
     case 'gesture': return `R-01 fait le geste « ${room.animations?.gestures?.find(gesture => gesture.id === action.gesture)?.label ?? action.gesture} »`;
@@ -594,7 +603,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
 export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'clerk': case 'z-pet': case 'place-block': return 'object';
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'clerk': case 'z-pet': case 'companion': case 'place-block': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
     case 'robot': case 'capability': case 'robot-mode': return 'robot';

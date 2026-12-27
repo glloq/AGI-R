@@ -815,7 +815,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     // They all had the same model until now.
     const [{ importedModel }] = changed as [Entity], puppet = puppetOf(changed[0]!);
     const manifest = importedModel ? knownModel(importedModel)?.manifest : undefined;
-    const before = manifest ? publishedEnds(manifest) : puppet && !importedModel ? kitEnds(puppet.parts) : undefined;
+    const before = manifest ? publishedEnds(manifest) : puppet?.parts.length && !importedModel ? kitEnds(puppet.parts) : undefined;
     const animations = room.animations && before ? refitParts(room.animations, new Set(changed.map(({ id }) => id)), before, after) : room.animations;
     if (!editor.commit({ ...room, entities, ...(animations ? { animations } : {}) })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
     return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
