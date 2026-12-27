@@ -2,7 +2,6 @@
 // room, on its walls, its floor and its ceiling. Nothing here is played, and the path of R-01 stays free: what is solid
 // stands along the walls or beside what already stopped it.
 import { SLIDE, TABLE } from './02-formes';
-import { LANDING } from './03-mobilite';
 import { box, painted, picture, sign, type NiveauPart } from './commun';
 import { along, band, cladding, covering, floorSymbol, form, framed, glow, mockDoor, rail, round, symbol } from './surfaces';
 
@@ -96,18 +95,15 @@ function mobilite({ add }: Kit) {
     cladding('rembourrage-sud', 'Mur rembourré', 'mobilite', 'south', [20.09, 31.91], [0, 1.2], pad),
     cladding('rembourrage-ouest-1', 'Mur rembourré', 'mobilite', 'west', [10.09, 14.38], [0, 1.2], pad),
     cladding('rembourrage-ouest-2', 'Mur rembourré', 'mobilite', 'west', [15.62, 21.91], [0, 1.2], pad),
-    ...([[28.4, 19.7, 2.9, 2.6], [30.7, 16.9, 1.8, 2.6]] as const).map(([x, z, w, d], k) => covering(`tapis-chute-${k + 1}`, 'Tapis de réception', [x - w / 2, x + w / 2], [z - d / 2, z + d / 2], ['plaster', '#b8574a'], 0.012)),
-    // Under every slab that gives way: one mat, in two pieces round the foot of the tower.
-    ...LANDING.map(([x0, x1, z0, z1], k) => covering(`tapis-dalles-${k + 1}`, 'Tapis de réception des dalles', [x0, x1], [z0, z1], ['plaster', '#b8574a'], 0.012)),
-    ...[2, 3, 4].flatMap(y => [
+    ...[2, 4, 6].flatMap(y => [
       sign(`hauteur-est-${y}`, `${y} m`, [31.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
       sign(`hauteur-sud-${y}`, `${y} m`, [23, y + 0.17, 21.915], 'north', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
     ]),
-    ...[13, 16.4, 19.8].map((z, k) => box(`poutre-${k + 1}`, 'Poutre du gymnase', [26, 5.36, z], [11.84, 0.3, 0.14], '#3a444c', { solid: false })),
+    ...[13, 16.4, 19.8].map((z, k) => box(`poutre-${k + 1}`, 'Poutre du gymnase', [26, 7.56, z], [11.84, 0.3, 0.14], '#3a444c', { solid: false })),
     // The motto of the house.
     ...([[29.3, 13, 'PLUS HAUT'], [21.6, 13, 'PLUS VITE'], [27.6, 16.4, 'PLUS REMPLAÇABLE']] as const).flatMap(([x, z, text], k) => [
-      box(`banniere-${k + 1}`, 'Bannière', [x, 4.75, z], [2.5, 0.56, 0.03], '#1d2730', { solid: false }),
-      ...([['north', -0.022], ['south', 0.022]] as const).map(([way, dz]) => sign(`banniere-${way}-${k + 1}`, text, [x, 4.75, z + dz], way, [2.44, 0.5], { background: ['#d8452e', '#2f7fd0', '#3f9a4a'][k]! })),
+      box(`banniere-${k + 1}`, 'Bannière', [x, 7.2, z], [2.5, 0.56, 0.03], '#1d2730', { solid: false }),
+      ...([['north', -0.022], ['south', 0.022]] as const).map(([way, dz]) => sign(`banniere-${way}-${k + 1}`, text, [x, 7.2, z + dz], way, [2.44, 0.5], { background: ['#d8452e', '#2f7fd0', '#3f9a4a'][k]! })),
     ]),
     // The score so far.
     box('marque-fond', 'Tableau de marque', [20.095, 2.5, 12.4], [0.04, 1.2, 2.2], '#14181b', { solid: false }),
@@ -117,7 +113,6 @@ function mobilite({ add }: Kit) {
     ...[23.2, 24.2, 25.2].map((x, k) => box(`espalier-montant-${k + 1}`, 'Espalier', [x, 1.25, 21.87], [0.06, 2.5, 0.1], '#c79a62', { solid: false, surface: { material: 'wood', tint: '#c79a62' } })),
     box('banc-assise', 'Banc des remplaçants', [20.42, 0.4, 12.2], [0.34, 0.05, 2], '#c79a62', { surface: { material: 'wood', tint: '#c79a62' } }),
     ...[11.4, 13].map((z, k) => box(`banc-pied-${k + 1}`, 'Pied du banc', [20.42, 0.19, z], [0.28, 0.37, 0.06], '#5d666e')),
-    symbol('mire-cible', 'Cible de réception', 'circle', [27.8, 1.05, 21.03], 'north', 0.42, '#d8452e'),
   );
 }
 
@@ -207,11 +202,10 @@ export default {
     band('frise-formes-2', 'south', round('formes', 0.84, [['south', 24.33, 20.1], ['west', 9.9, 6.67]]), 'white', 0.04),
     glow('sous-table-nord', 'north', [[24.7, 0.44, 2.56], [29.1, 0.44, 2.56]], 'warm', 0.015),
     // ---- Test 2: heights on the walls, lines of the court, wall bars.
-    ...[2, 3, 4].map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 21.9], ['south', 31.9, 20.1]]), 'white', 0.02, 'dashes')),
+    ...[2, 4, 6].map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 21.9], ['south', 31.9, 20.1]]), 'white', 0.02, 'dashes')),
     { id: 'terrain-bord', profile: 'floor-line', color: 'white', width: 0.06, points: [[20.7, 10.7], [31.3, 10.7], [31.3, 21.3], [20.7, 21.3], [20.7, 10.7]] },
-    { id: 'terrain-rond', profile: 'floor-line', color: 'blue', width: 0.06, points: Array.from({ length: 25 }, (_, k) => [26 + 1.8 * Math.cos(k * Math.PI / 12), 16 + 1.8 * Math.sin(k * Math.PI / 12)]) },
     ...[0.4, 1, 1.6, 2.2].map((y, k) => rail(`espalier-barre-${k + 1}`, 'south', [[23.2, y, 21.925], [25.2, y, 21.925]], 'wood')),
-    ...[13, 16.4, 19.8].map((z, k) => glow(`poutre-led-${k + 1}`, 'ceiling', [[20.4, 5.21, z], [31.6, 5.21, z]], 'white', 0.03)),
+    ...[13, 16.4, 19.8].map((z, k) => glow(`poutre-led-${k + 1}`, 'ceiling', [[20.4, 7.41, z], [31.6, 7.41, z]], 'white', 0.03)),
     // ---- Test 3: a gold line on the panelling, a red glow at its foot, the ring of the stand.
     band('filet-nord', 'north', along('observation', 'north', [10.1, 19.9], 1.08), 'yellow', 0.012), band('filet-sud', 'south', along('observation', 'south', [10.1, 19.9], 1.08), 'yellow', 0.012),
     glow('lueur-nord', 'north', along('observation', 'north', [10.1, 19.9], 0.05), 'red', 0.012), glow('lueur-sud', 'south', along('observation', 'south', [10.1, 19.9], 0.05), 'red', 0.012),

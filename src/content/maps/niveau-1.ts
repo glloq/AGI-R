@@ -41,7 +41,7 @@ export function niveau1Room(): Room {
     entities: structure => {
       const kit = content(structure);
       for (const part of PARTS) part.entities({ ...kit, structure });
-      kit.add(...PLACES.map(place => roomZone(place, place === 'mobilite' ? 5 : 1)));
+      kit.add(...PLACES.map(place => roomZone(place, place === 'mobilite' ? 7.6 : 1)));
       return kit.entities as Entity[];
     },
     links: PARTS.flatMap(part => part.links ?? []),
@@ -66,6 +66,6 @@ export function niveau1Room(): Room {
       { id: 'code', label: 'Test 3 : l’observation', signal: 'question-reussie', expected: true },
       { id: 'mot', label: 'Rejoindre le niveau 02', signal: 'niveau-valide', expected: true },
     ] },
-    stats: { show: ['time', 'distance', 'jumps', 'drops', 'bumps', 'battery-left', 'rooms', 'zia-answers'] },
+    stats: { show: ['time', 'distance', 'jumps', 'drops', 'bumps', 'pit-falls', 'battery-left', 'rooms', 'zia-answers'] },
   });
 }
