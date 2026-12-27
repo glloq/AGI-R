@@ -2,6 +2,7 @@ import type { BufferGeometry, Matrix4, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
 import type { ClerkPhase } from '../../content/clerk';
 import type { ClerkGesture } from '../../content/clerk-gestures';
+import type { ZPetGesture } from '../../content/z-pet';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -38,6 +39,11 @@ export interface RigWork {
     readonly phase: ClerkPhase; readonly seconds: number; readonly text: string; readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean;
     /** The gesture asked of it, how long it has been at it (CLERK-2); where the exit it opened is; the Lab shows it at rest: no way between two poses. */
     readonly gesture?: { readonly id: ClerkGesture; readonly seconds: number } | undefined; readonly exit?: readonly number[] | undefined; readonly still?: boolean;
+  };
+  /** What a Z-PET does (docs/199): awake or not, R-01 within its sight or not, its gesture; the rest as for CLERK. */
+  readonly pet?: {
+    readonly awake: boolean; readonly near: boolean; readonly gesture?: { readonly id: ZPetGesture; readonly seconds: number } | undefined;
+    readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean; readonly still?: boolean;
   };
   /** The number it shows (a counter). */
   readonly value?: number;

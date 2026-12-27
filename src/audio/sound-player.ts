@@ -535,6 +535,39 @@ export class SoundPlayer {
     return true;
   }
 
+  /** The voices made sample by sample playing now (docs/199), by the object that speaks. */
+  private readonly clips = new Map<string, AudioBufferSourceNode>();
+
+  /**
+   * What an object says in a voice of its own (a Z-PET, docs/199): its samples, played once; it cuts
+   * what the same object was saying. No samples: it only falls silent.
+   */
+  clip(origin: string, samples?: Float32Array, rate = 8000, volume = 1, muffled = false) {
+    const before = this.clips.get(origin);
+    if (before) {
+      this.clips.delete(origin);
+      try { before.stop(); } catch { /* already stopped */ }
+    }
+    if (!samples?.length || volume <= 0 || !this.enabled()) return false;
+    const context = this.ensure();
+    if (!context || !this.master) return false;
+    wake(context);
+    const buffer = context.createBuffer(1, samples.length, rate);
+    buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const gain = context.createGain();
+    gain.gain.value = Math.min(1, volume);
+    source.connect(gain).connect(this.out(context, muffled));
+    source.onended = () => {
+      gain.disconnect();
+      if (this.clips.get(origin) === source) this.clips.delete(origin);
+    };
+    source.start();
+    this.clips.set(origin, source);
+    return true;
+  }
+
   stopSpeech() {
     const source = this.speaking;
     this.speaking = undefined;
@@ -1456,6 +1489,7 @@ export class SoundPlayer {
   stop() {
     this.cancelTunes();
     this.stopSpeech();
+    for (const origin of [...this.clips.keys()]) this.clip(origin);
     this.stopRolling();
     this.stopMotors();
     this.stopLoops();
