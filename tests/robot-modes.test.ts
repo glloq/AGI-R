@@ -51,17 +51,17 @@ describe('contrat de données (schéma v44)', () => {
 });
 
 describe('profils des modes', () => {
-  it('compact : tête repliée à l’avant, fixe, 30° en bas, 85° en haut, 12° de côté ; humanoïde : yeux à hauteur de table', () => {
+  it('compact : tête repliée à l’avant, fixe, 45° en bas, 85° en haut, 12° de côté ; humanoïde : yeux à hauteur de table', () => {
     expect(ROBOT_MODES.compact.neck).toEqual({ min: HEAD.min, max: HEAD.min, rest: HEAD.min });
     expect(ROBOT_MODES.compact.folded).toBe(true);
     expect(ROBOT_MODES.compact.ahead).toBeGreaterThan(0.1);
     expect(ROBOT_MODES.tall.folded).toBe(false);
     const degrees = (value: number) => Math.round(value * 180 / Math.PI);
     const range = aimRange('compact');
-    expect(range.pitch.map(degrees)).toEqual([-30, 85]);
+    expect(range.pitch.map(degrees)).toEqual([-45, 85]);
     expect(range.yaw.map(degrees)).toEqual([-12, 12]);
     expect(range.roll).toEqual([-0, 0]);
-    expect(clampAimFor('compact', [1, -1, 0.5])).toEqual([0.209, -0.524, 0]);
+    expect(clampAimFor('compact', [1, -1, 0.5])).toEqual([0.209, -0.785, 0]);
     expect(clampAimFor('compact', [0, 1.6, 0])).toEqual([0, 1.484, 0]);
     // Standing, the head still bounds both ways alike.
     // greg (2026-12-14): the raised head looks 50° down and up to 80° (the ceiling).
@@ -100,12 +100,12 @@ describe('dans le monde', () => {
     expect(world.body.head).toBeCloseTo(HUMANOID_HEAD - HEAD.step, 6);
     expect(world.apply({ type: 'aim', yaw: 0.8, pitch: 0.3, roll: 0.2 })).toBe(true);
     expect(world.body.aim).toEqual([0.8, 0.3, 0.2]);
-    // Compact: the head folds down on the front (ADR 0150): 12° aside, 30° down at most, no lean.
+    // Compact: the head folds down on the front (ADR 0150): 12° aside, 45° down at most, no lean.
     expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
     expect(world.body.head).toBe(HEAD.min);
     expect(world.body.aim).toEqual([0.209, 0.3, 0]);
-    world.apply({ type: 'aim', yaw: 1, pitch: -0.7, roll: 0.4 });
-    expect(world.body.aim).toEqual([0.209, -0.524, 0]);
+    world.apply({ type: 'aim', yaw: 1, pitch: -1, roll: 0.4 });
+    expect(world.body.aim).toEqual([0.209, -0.785, 0]);
     expect(world.apply({ type: 'head', direction: 1 })).toBe(false);
     // Tall: as before the modes, the neck moves again.
     expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(true);

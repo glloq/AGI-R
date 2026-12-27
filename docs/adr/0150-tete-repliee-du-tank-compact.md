@@ -14,6 +14,10 @@ Design validé par le concepteur pour le mode replié : la tête est sur un vér
 4. **Capsule façade** : au départ, R-01 prend le mode compact si le niveau l'autorise (puis le mode de départ une fois sorti, comme l'ADR 0148) ; sinon il garde son mode, la tête baissée de 30°. Pas de plan de caméra extérieur pour cette capsule : on voit par les yeux de R-01 jusqu'à la sortie (`world.capsuleView`).
 5. **Dessin** : `fold()` du modèle low poly : vérin couché vers l'avant depuis le centre du pont, tête posée devant (3 cm au-delà du pare-chocs) ; elle tourne et se lève dans ses limites.
 
+## Révision du 2026-12-27
+
+La tête repliée regarde jusqu'à 45° vers le bas (demande de greg), au lieu de 30°. Le départ en capsule façade reste à 30° (`CAPSULE_LOOK_DOWN`).
+
 ## Conséquences
 
 - Les anciens instantanés en compact avec une tête tournée restaient à 0 de lacet : toujours valides. Un instantané en compact qui regarde plus bas que 30° (permis jusqu'à 45° avant) est refusé à la restauration.
