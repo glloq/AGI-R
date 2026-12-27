@@ -253,6 +253,8 @@ const BUMP_PROBE = 0.08;
 const MAX_KNOCKS = 8;
 /** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
 const HEAD_DIP = 0.24;
+/** Height above the floor (m) from which the folded head no longer follows its slope: under a plain jump. */
+const HEAD_FREE = 0.3;
 /** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
 export const PIT_CONTACT = 0.8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
@@ -3931,7 +3933,21 @@ export class World {
    */
   get headDip() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
-    return folded && this.layers.slopes.length ? this.player[1] - this.rampLevel(ahead * this.size.scale) : 0;
+    if (!folded || !this.layers.slopes.length) return 0;
+    const [floor, share] = this.headGround;
+    return share && share * (floor - this.rampLevel(ahead * this.size.scale, floor));
+  }
+
+  /**
+   * The floor the folded head follows, and how much (1: on it). In a jump it is the one under the
+   * tank, less and less as R-01 rises, not at all from `HEAD_FREE` on: the view leaves a slope and
+   * comes back to it without a jolt.
+   */
+  private get headGround(): readonly [floor: number, share: number] {
+    const [x, y, z] = this.player;
+    if (!this.fall) return [y, 1];
+    const floor = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, y, this.barred);
+    return [floor, Math.max(0, Math.min(1, 1 - (y - floor) / HEAD_FREE))];
   }
 
   /**
@@ -3944,7 +3960,8 @@ export class World {
     if (folded && this.deck) return this.groundPitch();
     if (!folded || !this.layers.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
-    return Math.atan2(this.rampLevel(front) - this.rampLevel(-rear), front + rear);
+    const [floor, share] = this.headGround;
+    return share && share * Math.atan2(this.rampLevel(front, floor) - this.rampLevel(-rear, floor), front + rear);
   }
 
   /** Where the head looks once it leans with the slope: the aim of the lamp and the camera. */
@@ -3953,9 +3970,9 @@ export class World {
     return [yaw, leanPitch(pitch, this.headTilt), roll];
   }
 
-  /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own floor elsewhere. */
-  private rampLevel(along: number) {
-    const [x, floor, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[1], this.player[2] - Math.cos(this.heading) * along];
+  /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own `floor` elsewhere. */
+  private rampLevel(along: number, floor: number) {
+    const [x, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[2] - Math.cos(this.heading) * along];
     const deepest = floor - HEAD_DIP * this.size.scale;
     const support = this.contact.entity;
     // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.

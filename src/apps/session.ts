@@ -1013,7 +1013,7 @@ export function startSession(
         },
         jump: held => {
           if (!held) releaseJump();
-          else if (readyToSimulate() && !paused && cinematicLock() === 'none' && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+          else if (readyToSimulate() && !paused && cinematicLock() === 'none' && jumpView() && !charging && allowed('jump')) charging = { ticks: 0 };
           presentActivity();
           wake();
         },
@@ -1494,6 +1494,11 @@ export function startSession(
     firstPerson = value;
     if (!value) orbit = { ...orbit, yaw: clamp(world.body.aim[0], -AIM.yaw, AIM.yaw) };
   }
+  /**
+   * Whether R-01 jumps from this view: from outside, and folded up (greg, 2026-12-27), its robot view
+   * being the only one it has; not from the robot view it took standing, nor in its start capsule.
+   */
+  const jumpView = () => !firstPerson || (ROBOT_MODES[world.body.mode].folded && !world.capsuleView);
   /** Space released: the jump, as strong as the charge (a short press: the plain jump). */
   function releaseJump() {
     if (!charging) return;
@@ -1669,6 +1674,7 @@ export function startSession(
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
       if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
+      else if (action.type === 'jump' && result === false && world.can('jump') && !world.airborne) capabilityNotice = ' · Saut : pas la place, c’est trop bas au-dessus de R-01';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
         const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
         gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
@@ -2281,10 +2287,10 @@ export function startSession(
       const mode = ROBOT_MODES[world.body.mode];
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
-        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
+        can: (id: CapabilityId) => presence(id) === 'ready', jump: jumpView() && presence('jump') === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
         arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2361,7 +2367,7 @@ export function startSession(
       }
       laser?.draw((world.lasers?.wait ?? 0) > 0);
       touchControls?.update({
-        firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
+        firstPerson, jumps: jumpView(), away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
         jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp, laser: laser ? presence('laser') : 'hidden', laserOut: Boolean(laser?.open),
         neck: mode.neck.min === mode.neck.max ? 'fixed' : world.body.head >= mode.neck.max ? 'top' : world.body.head <= mode.neck.min ? 'bottom' : 'free',
       });
@@ -2526,7 +2532,7 @@ export function startSession(
     if (key === ' ') {
       // Space jumps (and never scrolls the page while playing); held, it charges a slightly higher one.
       event.preventDefault();
-      if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+      if (!event.repeat && jumpView() && !charging && allowed('jump')) charging = { ticks: 0 };
     }
     // C: ZIA's phone, in a level that uses her (lot Z-6).
     if (key === 'c' && !event.repeat && ziaUi) {
