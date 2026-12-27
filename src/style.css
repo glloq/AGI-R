@@ -928,9 +928,13 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .game-shell > .stage[data-touch] { height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
 .game-shell:has(> .stage[data-touch]) > .game-bar { display: none; }
 .stage[data-touch] > .key-hints, .stage[data-touch] > .robot-hud > .capability-hud { display: none; }
-.stage[data-touch] > .robot-hud { display: grid; grid-template-columns: auto auto; justify-items: start; gap: 6px; }
+.stage[data-touch] > .robot-hud { display: grid; grid-template-columns: auto auto auto; place-items: start; gap: 6px; }
 .stage[data-touch] > .robot-hud > .robot-modes { flex-direction: row; }
 .stage[data-touch] > .robot-hud > .robot-modes:first-of-type { grid-column: 1 / -1; }
+.stage[data-touch] > .robot-hud > .touch-neck { flex-direction: column; touch-action: none; }
+.touch-neck > .robot-mode { color: var(--cap-ready); touch-action: none; }
+.touch-neck > .robot-mode[data-held] { color: var(--cap-active); background: rgba(255, 179, 71, .14); }
+.touch-neck > .robot-mode[aria-disabled="true"] { color: var(--cap-off); }
 .stage[data-touch] .robot-mode { width: 44px; height: 44px; }
 .stage[data-touch] .robot-mode .icon { width: 28px; height: 28px; }
 .stage[data-touch] .capability-tip { display: none !important; }
@@ -970,7 +974,7 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .stage[data-touch] .robot-projector-row { position: absolute; right: 112px; bottom: calc(16px + min(160px, 42%) + 10px); }
 .stage[data-touch] > .photo-slots { top: 66px; right: 40px; width: 84px; }
 .stage[data-touch] .photo-slot-memory { transform: translate(24px, 14px); }
-.stage[data-touch] > .robot-head { left: 12px; top: 122px; transform: none; }
+.stage[data-touch] > .robot-head { left: 12px; top: 180px; transform: none; }
 .stage[data-touch] > .robot-head > .head-dial { display: none; }
 .stage[data-touch] :is(.head-lean, .head-readout) { height: 36px; min-width: 36px; }
 .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { right: auto; left: 152px; bottom: 16px; width: 52px; height: 52px; }
@@ -1004,6 +1008,8 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
   .touch-invite strong { flex: 0 0 100%; font-size: 1.1rem; }
 }
 @media (orientation: landscape) { .touch-invite[data-touch-invite="upright"] { display: none; } }
+/* A very short screen: no room between the neck and the stick. */
+@media (orientation: landscape) and (max-height: 350px) { .stage[data-touch] > .robot-head { left: 186px; top: 70px; } }
 @media (orientation: portrait) {
   .game-shell > .stage[data-touch] { padding-bottom: 236px; background: #0b1418; }
   .stage[data-touch] > [data-status] { bottom: 206px; max-width: calc(100% - 16px); }
