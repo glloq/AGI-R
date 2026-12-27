@@ -49,6 +49,8 @@ export interface AiVoice {
   readonly volume?: number | undefined;
   /** COMPLEXE-5 (docs/178) : elle parle par le haut-parleur proche de R-01, même avec du réseau (absent : par le réseau). */
   readonly speaker?: boolean | undefined;
+  /** TEL-2 (docs/187) : ses questions restent une notification (absent : elles ouvrent le téléphone). */
+  readonly quiet?: true | undefined;
   /** Muette : ses messages restent écrits, sans voix. */
   readonly mute?: boolean | undefined;
 }

@@ -1527,6 +1527,8 @@ export const roomDocumentSchema = z.strictObject({
       mood: z.optional(num(...VOICE_LIMITS.mood)),
       /** COMPLEXE-5 (docs/178): her plain words come out of the speaker near R-01, even with her network. */
       speaker: z.optional(z.boolean()),
+      /** TEL-2 (docs/187): her questions stay a notification; absent, they open the phone. */
+      quiet: z.optional(z.literal(true)),
       /** VOIX-3: her loudness (absent: 1). */
       volume: z.optional(num(...VOICE_LIMITS.volume)),
     }))),
