@@ -1028,6 +1028,10 @@ export function startSession(
           wake();
         },
         view: () => { if (heldView === undefined && !world.capsules.starting) setFirstPerson(!firstPerson); wake(); },
+        neck: direction => {
+          if (readyToSimulate() && !paused && cinematicLock() === 'none') queue.push({ type: 'head', direction });
+          wake();
+        },
         pinch: ratio => {
           if (!firstPerson) turnOrbit({ distance: orbit.distance * (1 / ratio - 1) });
           else if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom / ratio, LENS.min, LENS.max);
@@ -2359,6 +2363,7 @@ export function startSession(
       touchControls?.update({
         firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
         jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp, laser: laser ? presence('laser') : 'hidden', laserOut: Boolean(laser?.open),
+        neck: mode.neck.min === mode.neck.max ? 'fixed' : world.body.head >= mode.neck.max ? 'top' : world.body.head <= mode.neck.min ? 'bottom' : 'free',
       });
       focusPanel.refresh();
       terminalUi?.refresh(time);
