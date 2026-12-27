@@ -1,15 +1,17 @@
 import { withoutEntities } from './entity-uses';
 import { dropOf, withoutDrop } from './line-drop';
+import { withoutSupply } from './fitting-supply';
+import { tableOfMachine } from './line-table';
 import { stopperOf } from './line-stopper';
 import { sensorAt, SENSOR_ENDS, type SensorEnd } from './part-sensors';
 import type { Entity, Room } from './room';
 
 /**
  * What one click added to a machine (lot USINE-3, docs/172): its sensors, its counter, the button of
- * its line, its breakdown, its mat and its stopper, found again in the room so that one click takes each off. Pure.
+ * its line, its breakdown, its mat, its stopper and its Grafcet table, found again in the room so that one click takes each off. Pure.
  */
 
-export type Addition = SensorEnd | 'stopper' | 'drop' | 'counter' | 'stop' | 'fault' | 'guard';
+export type Addition = SensorEnd | 'stopper' | 'drop' | 'counter' | 'stop' | 'fault' | 'guard' | 'table';
 
 /** The object of each addition this machine has. */
 export function additionsOf(room: Room, machine: Entity): Partial<Record<Addition, string>> {
@@ -22,6 +24,8 @@ export function additionsOf(room: Room, machine: Entity): Partial<Record<Additio
   if (stopper) found.stopper = stopper;
   const drop = dropOf(room, machine.id);
   if (drop) found.drop = drop;
+  const table = tableOfMachine(room, machine.id);
+  if (table) found.table = table;
   const byId = new Map(room.entities.map(entity => [entity.id, entity]));
   const counter = room.links.find(link => link.from === found.out && link.input === 'up' && byId.get(link.to)?.model === 'count-display');
   if (counter) found.counter = counter.to;
@@ -40,5 +44,7 @@ export function withoutAddition(room: Room, machine: Entity, addition: Addition)
   if (!id) return room;
   if (addition === 'drop') return withoutDrop(room, machine.id);
   if ((addition === 'in' || addition === 'out') && room.links.some(link => link.from === id)) return 'Ce capteur commande encore quelque chose (compteur, panne, voyant…) : retirez-le d’abord, ou supprimez le capteur dans la vue.';
-  return withoutEntities(room, new Set([id]));
+  // Its wire first: a gate « ET » left with a single command goes with it.
+  const freed = addition === 'table' ? withoutSupply(room, machine.id, id) : room;
+  return withoutEntities(typeof freed === 'string' ? room : freed, new Set([id]));
 }

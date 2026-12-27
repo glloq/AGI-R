@@ -37,7 +37,7 @@ test('porte du plan : aspect bois, mouvement battant puis double, déplacée le 
   await expect.poll(() => entityCount(page, 'plan-leaf-porte-reunion')).toBe(1);
   // AC-3b: « Essayer l'ouverture » draws both leaves part-way open, the document unchanged.
   const canvas = page.locator('canvas[data-robot-model]');
-  const trial = page.locator('[data-inspector-door-picker] ~ label [data-door-trial]');
+  const trial = page.locator('[data-inspector-door] [data-door-trial]');
   await trial.fill('0.5');
   await expect(canvas).toHaveAttribute('data-edit-trial', 'plan-door-porte-reunion:0.50,plan-leaf-porte-reunion:0.50');
   await trial.fill('0');
@@ -82,8 +82,8 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   await selectEntity(page, '');
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
-  // greg's order (2026-12-18): rooms, lights, ducts, then doors and hatches.
-  await expect(left.locator('[data-tools-home] button:visible').nth(3)).toHaveAccessibleName(/Portes et trappes/);
+  // greg's order (2026-12-18): rooms, low walls (MURET-2), lights, ducts, then doors and hatches.
+  await expect(left.locator('[data-tools-home] button:visible').nth(4)).toHaveAccessibleName(/Portes et trappes/);
   await openTool(left, 'Portes et trappes');
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();
@@ -91,6 +91,9 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   // PORTES-1: the glass doors that slide are in « Coulissantes »; the bulkhead door is not there.
   await side.locator('[data-door-family="slide"]').click();
   await expect(side.locator('[data-door-look="bulkhead"]')).toHaveCount(0);
+  // FINITION-8: how it opens is offered before the model, above the pictures.
+  await expect(side.locator('[data-door-motion]')).toHaveCount(2);
+  expect((await side.locator('[data-door-motion]').first().boundingBox())!.y).toBeLessThan((await side.locator('[data-door-look]').first().boundingBox())!.y);
   await side.locator('[data-door-look="glass"]').click();
   await expect(side.locator('[data-door-motion="up"]')).toHaveCount(0);
   await side.locator('[data-door-motion="slide2"]').click();

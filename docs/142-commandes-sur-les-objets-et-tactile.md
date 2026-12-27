@@ -24,6 +24,9 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
 - Un appareil qui se conduit au doigt (`loading/phone.ts` : `pointer: coarse`, ou petit écran tactile) active la disposition :
   la 3D prend tout l'écran, les touches PC disparaissent. Un PC à écran tactile garde l'affichage PC.
 - **En haut à gauche** : les trois formes, les bras, le passage en vue du robot.
+  Sous les formes aussi, le **cou télescopique** (greg, 2026-12-27) : monter, baisser la tête, comme H
+  et B. Un appui = un cran de 2 cm ; maintenu, il va jusqu'au bout en une seconde. Le bouton pâlit en
+  bout de course. En compact, où le cou est fixe, les deux boutons disparaissent et rien ne bouge.
 - **À droite au centre** : la lampe (maintenue : faisceau boost). **En bas à droite** : saut (maintenu :
   plus haut) et boost. **En bas à gauche** : le manche, progressif. Glisser sur la vue tourne la
   caméra, deux doigts la rapprochent ou zooment.
@@ -61,3 +64,4 @@ le carnet montrait, s'affiche maintenant trois secondes en sous-titre.
 
 - **TACTILE-1** (fait) : boutons sur les objets, PC et téléphone.
 - **TACTILE-2** (fait) : commandes tactiles, vue du robot au téléphone, orientation.
+- **TACTILE-3** (fait) : le cou télescopique au doigt.

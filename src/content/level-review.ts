@@ -30,6 +30,10 @@ export interface ReviewItem extends Omit<LevelIssue, 'severity'> {
 export const withHold = (room: Room, { entity: id, seconds }: NonNullable<ReviewItem['hold']>): Room => ({ ...room,
   entities: room.entities.map(entity => entity.id === id && entity.mechanism?.type === 'timed-button' ? { ...entity, mechanism: { ...entity.mechanism, seconds } } : entity) });
 
+/** The level where this control is brought down to R-01's hands. */
+export const withLowered = (room: Room, { entity: id, height }: NonNullable<LevelIssue['lower']>): Room => ({ ...room,
+  entities: room.entities.map(entity => entity.id === id ? { ...entity, position: [entity.position[0], height, entity.position[2]] } : entity) });
+
 /** The last document read: the inspector and the settings ask for the same one, many times. */
 const reviews = new WeakMap<Room, readonly ReviewItem[]>();
 
@@ -80,7 +84,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     const { solution, sure } = verdictOf(tableOf(mechanism.circuit));
     if (!solution && sure) items.push({ severity: 'warning', text: `« ${label} » n’a pas de solution : son résultat est impossible avec les composants du tiroir.`, entity: id });
   }
-  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
+  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez un point « Fin du niveau » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser la fin du niveau' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);
   reviews.set(room, items);
   return items;

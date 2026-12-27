@@ -57,7 +57,7 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   // ES-5: its flights as moving belts.
   await dialog.locator('[data-plan-stairs-belt]').check();
   await expect(dialog.locator('[data-plan-stairs-belt]')).toBeChecked();
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   // Opened again: the two storeys are there.
   await page.locator(hooks.open.plan).click();

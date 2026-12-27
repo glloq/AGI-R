@@ -35,3 +35,5 @@ La recherche du Catalogue trouve aussi par nom de famille et par d'autres mots (
 dessinée au lieu d'un cube.
 
 Aucun identifiant ni champ de salle ne change : les niveaux existants s'ouvrent tels quels.
+
+Depuis FIN-1 (26 décembre 2026), la sortie est le point « Fin du niveau », au même endroit (`docs/183`).

@@ -4,7 +4,7 @@ import { affectionTone, ZIA_ANSWER_NETWORK, ZIA_LIMITS, type ZiaReply } from '..
 import { ziaSays } from '../content/zia-lines';
 import { ZiaMemory, type PlanRooms, type Vec3, type ZiaPost, type ZiaStep } from './zia-memory';
 import { ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
-import { answerTyped, remember } from '../content/zia-answers';
+import { families } from './families';
 import type { TermReader } from '../content/reactions';
 import type { AiCastId } from '../content/ai-cast';
 
@@ -34,6 +34,12 @@ export class Zia extends ZiaMemory {
     super(plan);
     this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
   }
+
+  /** Her states alone, in a level without any reaction to read. */
+  private readonly reader: TermReader = {
+    signal: () => undefined, memory: () => undefined, declared: () => undefined, clip: () => undefined,
+    ziaMood: who => this.moodOf(who ?? 'zia'), ziaAffection: who => this.affectionOf(who ?? 'zia'), ziaHeard: (id, who) => this.heard(id, who),
+  };
 
   /** The speaker that carries her voice to R-01 without network: the nearest of its room, `SPEAKER_REACH` at most. */
   speakerFor(robot: Vec3) {
@@ -91,8 +97,11 @@ export class Zia extends ZiaMemory {
   }
 
   private keep(post: ZiaPost) {
-    this.state.posts.push(post);
-    if (this.state.posts.length > ZIA_LIMITS.history) this.state.posts.shift();
+    const { posts } = this.state;
+    posts.push(post);
+    // Lot TEL-1: each AI has her own conversation, a talkative one never erases another's.
+    const own = posts.filter(item => item.who === post.who);
+    if (own.length > ZIA_LIMITS.history) posts.splice(posts.indexOf(own[0]!), 1);
     return true;
   }
 
@@ -106,6 +115,13 @@ export class Zia extends ZiaMemory {
   /** Lot DG-1: the answer picked for message `seq`, once the player answered it. */
   answered(seq: number) {
     return this.state.posts.find(item => item.seq === seq)?.answered;
+  }
+
+  /** Lot TEL-1: the player's own words to a dialogue's question, kept under it (under her last message when the question had no words). */
+  replied(who: AiCastId, seq: number, text: string) {
+    const own = this.state.posts.filter(item => item.via === 'network' && (item.who ?? 'zia') === who);
+    const post = own.find(item => item.seq === seq) ?? own.at(-1);
+    if (post) post.replied = (post.replied ? `${post.replied}\n${text}` : text).slice(0, ZIA_LIMITS.replied);
   }
 
   /**
@@ -129,7 +145,9 @@ export class Zia extends ZiaMemory {
    */
   type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader, to: AiCastId = 'zia') {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
-    if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
+    // docs/192: without the family of the player's words, the level listens to none.
+    const kit = families.loaded('talk');
+    if (!kit || !text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
     // Lot ALL-IA: the player writes to one AI of the cast; her entries, counters and affection answer.
     const other = to === 'zia' ? undefined : to;
     const memory = { heard: (other ? this.state.heardBy?.[other] : this.state.heard) ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
@@ -137,13 +155,13 @@ export class Zia extends ZiaMemory {
       ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: (who?: AiCastId) => this.affectionOf(who ?? 'zia'),
       ziaHeard: (id: string, who?: AiCastId) => this.heard(id, who),
     };
-    const answer = answerTyped(keywords, text, memory, reading, to);
-    const next = remember(memory, answer);
+    const answer = kit.answerTyped(keywords, text, memory, reading ?? this.reader, to, families.loaded(`talk_${to}`)?.talk, keywords?.talk && families.loaded('talk_typos')?.mend);
+    const next = kit.remember(memory, answer);
     if (Object.keys(next.heard).length) {
       if (other) this.state.heardBy = { ...this.state.heardBy, [other]: next.heard };
       else this.state.heard = next.heard;
     }
-    if (answer.entry) this.state.lastKeyword = answer.entry.id;
+    if (next.last) this.state.lastKeyword = next.last;
     else delete this.state.lastKeyword;
     const step: ZiaStep = {
       do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}),
@@ -151,7 +169,7 @@ export class Zia extends ZiaMemory {
     };
     this.post(step, time, robot, text);
     // Lot Z-13: no keyword answered (or only « n'importe quoi »): she babbled, the message was for nothing.
-    this.babbled = !answer.entry || answer.entry.match === 'anything';
+    this.babbled = !next.last || answer.entry?.match === 'anything';
     return answer.send ?? '';
   }
 }

@@ -2,6 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadStudioDecor } from '../src/apps/studio-decor';
 import { withRobotStart } from '../src/apps/robot-settings';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { COMPLEXE_CODE, UP } from '../src/content/maps/complexe/commun';
+import { SCORES } from '../src/content/maps/complexe/parties/45-scores-projetes';
+import { at, settle } from './complexe-kit';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { statIds } from '../src/content/play-stats';
 import { stepText } from '../src/content/reaction-words';
 import { roomDocumentSchema } from '../src/content/room';
@@ -49,7 +53,7 @@ describe('tableau des scores (lot Z-13)', () => {
   });
 
   it('schéma : un écran plat montre le tableau sans image ; l’action vise un tableau posé', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     expect(roomDocumentSchema.safeParse(room).success).toBe(true);
     const board = room.entities.find(entity => entity.id === 'tableau-scores')!;
     expect(board.screen?.show).toBe('scores');
@@ -63,7 +67,7 @@ describe('tableau des scores (lot Z-13)', () => {
   });
 
   it('dans Complexe : noir loin, allumé à l’approche, suit la partie ; le code le rallume ; sauvegardé', () => {
-    const world = new World(roomSchema.parse(withRobotStart(complexeRoom(), 'direct')));
+    const world = new World(roomSchema.parse(withRobotStart(complexeValidesRoom(), 'direct')));
     const board = world.room.entities.find(entity => entity.id === 'tableau-scores')!;
     for (let t = 0; t < 30; t++) world.step(0, 0, 1 / 30);
     expect(world.scoreBoardRows(board)).toBeUndefined();
@@ -94,8 +98,23 @@ describe('tableau des scores (lot Z-13)', () => {
     expect(world.snapshot().stats?.boards?.['tableau-scores']).toBe(world.stats.board('tableau-scores'));
   });
 
+  it('dans Complexe : projeté en grand sur le mur sud de l’étage, noir loin, allumé près du terminal, rallumé par le code (docs/178)', () => {
+    const world = new World(roomSchema.parse(withRobotStart(complexeRoom(), 'direct')));
+    const projector = world.room.entities.find(entity => entity.id === SCORES)!;
+    settle(world, 1);
+    expect(world.scoreBoardRows(projector)).toBeUndefined();
+    at(world, 7.9, 3.4);
+    world.player[1] = UP;
+    settle(world, 1);
+    expect(world.scoreBoardRows(projector)![0]![0]).toBe('Temps total');
+    const lit = world.stats.board(SCORES)!;
+    expect(world.submitAnswer('terminal', COMPLEXE_CODE)).toBe('accepted');
+    settle(world, 1);
+    expect(world.stats.board(SCORES)).toBeGreaterThan(lit);
+  });
+
   it('écrire à ZIA pour rien : compté quand aucun mot-clé ne répond', () => {
-    const world = new World(complexeRoom());
+    const world = new World(complexeValidesRoom());
     world.zia.setNetwork(3);
     world.apply({ type: 'zia-type', text: 'Quel est le code ?' });
     expect(world.stats.value('zia-babble')).toBe(0);

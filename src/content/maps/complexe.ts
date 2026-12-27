@@ -1,4 +1,5 @@
 import { roomSchema } from '../room-migrations';
+import { CAPSULE_BATTERY } from '../capsule';
 import type { FloorPlanInput, Room } from '../room';
 import type { RouteData } from '../room';
 import type { ZiaKeywords } from '../zia-keywords';
@@ -23,7 +24,7 @@ export { COMPLEXE_CODE, complexePlan };
  *
  * R-01 starts in its capsule open only at the front (the robot view held, a boot of its eyes),
  * drives out and raises its head. Two doors of the hall open by hand: E on the button beside each.
- * The red room: push the crate onto the plate. The dark room: lamp on (F), the code on the floor.
+ * The red room: eight puzzle tables (docs/194), three more in the hall. The dark room: lamp on (F), the code on the floor.
  * Up the tank's stairwell (switchbacks on belts): the terminal wants the code, the hatch opens.
  *
  * What greg has validated leaves the map (docs/178): it only holds what is still his to judge.
@@ -46,10 +47,10 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     // In front of the capsule's exit (« Directement en mode robot » puts R-01 here).
     spawn: [1.7, 0, 4],
     // A battery for the HUD and the capsule's recharge (HJ-1, HJ-2, CA-2): ample for the whole tour.
-    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
+    battery: { ...CAPSULE_BATTERY },
     settings: {
-      // boost (lot ROBOT): in the bar, so that a phone has its button too; the oil puddle is in parties/70-boost.
-      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'start' },
+      // boost (lot ROBOT): in the bar, so that a phone has its button too. The laser left with its target (docs/178).
+      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       // COMPLEXE-5 (greg 2026-12-24, docs/178): ZIA speaks by the speakers of the rooms; her questions stay on the phone.
@@ -85,11 +86,11 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: parts.flatMap(part => part.memories ?? []),
     reactions: parts.flatMap(part => part.reactions ?? []),
+    ...(parts.some(part => part.animations) ? { animations: { clips: parts.flatMap(part => part.animations?.clips ?? []) } } : {}),
     objectives: {
       order: 'any',
       steps: [
         { id: 'rouge', label: 'Ouvrir la salle rouge', signal: 'bouton-rouge', expected: true },
-        { id: 'plaque', label: 'Charger la plaque de la salle rouge', signal: 'plaque-rouge', expected: true },
         { id: 'sombre', label: 'Ouvrir la pièce sombre', signal: 'bouton-sombre', expected: true },
         { id: 'code', label: 'Taper le code de la pièce sombre', signal: 'terminal', expected: true },
       ],
@@ -107,8 +108,10 @@ function ziaKeywordsOf(parts: readonly (ZiaKeywords | undefined)[]): ZiaKeywords
   const families = given.flatMap(item => item.families ?? []);
   const fallback = given.find(item => item.fallback !== undefined)?.fallback;
   const fallbacks = Object.assign({}, ...given.map(item => item.fallbacks ?? {})) as NonNullable<ZiaKeywords['fallbacks']>;
+  const talk = Object.assign({}, ...given.map(item => item.talk ?? {})) as NonNullable<ZiaKeywords['talk']>;
   return {
     entries: given.flatMap(item => item.entries),
+    ...(Object.keys(talk).length ? { talk } : {}),
     ...(families.length ? { families } : {}),
     ...(fallback !== undefined ? { fallback } : {}),
     ...(Object.keys(fallbacks).length ? { fallbacks } : {}),

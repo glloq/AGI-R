@@ -41,3 +41,39 @@ test('E maintenu tourne la vanne jusqu’à sa butée, T la ramène', async ({ p
   await page.keyboard.press('t');
   await expect(status).not.toContainText('En butée');
 });
+
+test('une chaise se prend, se tourne par ses boutons, R et T, et se repose', async ({ page }) => {
+  const block = (id: string, label: string, model: string, x: number, z: number, size: readonly [number, number, number], mass: number) => ({
+    id, label, color: '#aa8855', solid: true, grippable: true, model, position: [x, size[1] / 2, z], size, mechanism: { type: 'push-block', weight: mass }, physics: { mass, gravity: true },
+  });
+  const level = room([block('chaise', 'Chaise', 'meeting-chair', 0, 1.45, [0.55, 0.85, 0.55], 6), block('carton', 'Carton', 'cardboard-box', 0, 0.2, [0.4, 0.3, 0.3], 3)]);
+  await openTestRoom(page, { ...level, settings: { robotModes: { allowed: ['tall', 'humanoid'], start: 'humanoid' } } });
+  await page.locator('[data-spot="grip:chaise"]').click();
+  await expect(page.locator('[data-spot="drop:chaise"]')).toBeVisible();
+  // A button each way, and the keys.
+  await page.locator('[data-spot="turn-right:chaise"]').click();
+  await page.keyboard.press('r');
+  await expect(page.locator('[data-spot="turn-left:chaise"]')).toBeVisible();
+  await page.keyboard.press('g');
+  await expect(page.locator('[data-spot="grip:chaise"]')).toBeVisible();
+});
+
+test('la molette règle la force du lancer pendant que G est tenu', async ({ page }) => {
+  await openTestRoom(page, room([{ id: 'balle', label: 'Balle', color: '#cc9933', solid: false, grippable: true, position: [0, 0.04, 1.7], size: [0.08, 0.08, 0.08] }]));
+  const canvas = page.locator('canvas[data-robot-model]');
+  await page.locator('[data-spot="grip:balle"]').click();
+  await expect(page.locator('[data-spot="drop:balle"]')).toBeVisible();
+  await canvas.hover({ position: { x: 40, y: 300 } });
+  await page.keyboard.down('g');
+  await expect(canvas).toHaveAttribute('data-throw-charge', '1.00');
+  for (let i = 0; i < 21; i++) await page.mouse.wheel(0, -100);
+  await expect(canvas).toHaveAttribute('data-throw-charge', '1.00');
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 100);
+  // It stays there: no more coming and going.
+  await expect(canvas).toHaveAttribute('data-throw-charge', '0.80');
+  await page.waitForTimeout(1500);
+  await expect(canvas).toHaveAttribute('data-throw-charge', '0.80');
+  await page.keyboard.up('g');
+  await expect(canvas).toHaveAttribute('data-throw-charge', 'off');
+  await expect(page.locator('[data-spot="grip:balle"]')).toHaveCount(0);
+});

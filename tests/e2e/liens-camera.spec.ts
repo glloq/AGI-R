@@ -16,9 +16,9 @@ test('caméra : posée au mur en hauteur, « + Quand il détecte… », puis l�
   await expect(page.locator('[data-links]')).toContainText('+ Quand il détecte…');
   await page.locator('[data-left-tab="tree"]').click();
   // Carried by a wall, not by the floor.
-  await expect(page.locator('[data-tree-item*="wall"], [data-tree-item*="mur"]').filter({ hasText: 'Caméra de surveillance' })).not.toHaveCount(0);
+  await expect(page.locator('[data-tree-item*="wall"], [data-tree-item*="mur"]').filter({ hasText: 'Caméra orientable' })).not.toHaveCount(0);
   await page.locator(hooks.atelier.orchestrer).click();
   await page.locator('[data-mixed-first-model="spotted"]').click();
-  await expect(page.locator('[data-auto-mixed]')).toContainText('Repéré : Caméra de surveillance');
+  await expect(page.locator('[data-auto-mixed]')).toContainText('Repéré : Caméra orientable');
   await expect(page.getByLabel('Raison affichée').first()).toHaveValue('Repéré');
 });

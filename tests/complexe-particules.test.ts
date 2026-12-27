@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 import { builtinBehaviours } from '../src/content/builtin-logic';
-import { complexePlan } from '../src/content/maps/complexe/commun';
-import { CONFETTI_BUTTON, CONFETTI_CHAIR, leakingWall } from '../src/content/maps/complexe/parties/99-zz-particules';
-import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
-import { LASER_TARGET } from '../src/content/maps/complexe/parties/99-tir-laser';
-import { WAVING_ARM } from '../src/content/maps/complexe/parties/93-bras-anime';
+import { complexeValidesPlan } from './fixtures/maps/complexe-valides-plan';
+import { CONFETTI_BUTTON, CONFETTI_CHAIR, leakingWall } from './fixtures/maps/complexe-valides/99-zz-particules';
+import { ROBOTS } from './fixtures/maps/complexe-valides/99-robots-mobiles';
+import { LASER_TARGET } from './fixtures/maps/complexe-valides/99-tir-laser';
+import { WAVING_ARM } from './fixtures/maps/complexe-valides/93-bras-anime';
 import { applyFloorPlan } from '../src/content/floor-plan';
-import { direct } from './complexe-kit';
+import { directValides } from './complexe-kit';
 
 // Complexe, particules sur n'importe quel objet (docs/175).
-const room = direct();
+const room = directValides();
 const names = new Map(room.entities.map(entity => [entity.id, entity.label]));
 
 it('Complexe : un mur, un robot, une cible, une chaise et un bras laissent sortir des particules, chacun à son moment', () => {
@@ -27,5 +27,5 @@ it('Complexe : Orchestrer dit quand elles sortent, sans rien cacher', () => {
 });
 
 it('Complexe : le mur garde ses particules quand le plan est refait', () => {
-  expect(leakingWall(applyFloorPlan(room, complexePlan()))!.particles).toEqual(leakingWall(room)!.particles);
+  expect(leakingWall(applyFloorPlan(room, complexeValidesPlan()))!.particles).toEqual(leakingWall(room)!.particles);
 });

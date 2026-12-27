@@ -154,3 +154,20 @@ test('jeu : le clic molette replie R-01 en tank compact, le suivant lui rend son
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   await expect(canvas).toHaveAttribute('data-head-height', '0.52');
 });
+
+// greg, 2026-12-25 (niveau 1 au téléphone) : la disquette débloque la tête levée pendant que R-01
+// reste compact ; sans clavier, son bouton est le seul moyen de la lever.
+test('jeu : un mode débloqué en cours de partie donne tout de suite son bouton', async ({ page }) => {
+  const room = fixtureRoom('salles/modes') as ReturnType<typeof fixtureRoom> & { settings?: object };
+  await openTestRoom(page, {
+    ...room,
+    settings: { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact', locked: ['tall'] } },
+    reactions: [{ id: 'tete', label: 'Tête débloquée', when: [{ on: 'level-starts' }], do: [{ do: 'wait', seconds: 1 }, { do: 'robot-mode', mode: 'tall', op: 'unlock' }] }],
+  }, { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const tall = page.locator('[data-mode-selector] [data-robot-mode="tall"]');
+  await expect(tall).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall');
+  await tall.click();
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
+});

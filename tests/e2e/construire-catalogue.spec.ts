@@ -59,11 +59,11 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   expect(Math.abs(last.x - first.x)).toBeLessThan(2);
   // A family shows its tools on top, the others hidden; the glowing lines are in « Lampes ».
   const row = home.locator('.tools-group:visible');
-  await expect(row.getByRole('button')).toHaveText(['Pièces', 'Lampes', 'Conduits', 'Portes et trappes', 'Escaliers et ascenseurs']);
+  await expect(row.getByRole('button')).toHaveText(['Pièces', 'Murets', 'Lampes', 'Conduits', 'Portes et trappes', 'Escaliers et ascenseurs']);
   await families.nth(2).click();
   await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Ennemis', 'Pièges de téléportation']);
   await families.nth(3).click();
-  await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
+  await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Rambardes et cordons', 'Marquage']);
   // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.
   await families.nth(1).click();
   await expect(row.getByRole('button')).toHaveText(['Affiches et papiers', 'Écrans', 'Projecteurs', 'Haut-parleurs', 'Caméras', 'Ambiances sonores']);
@@ -77,13 +77,13 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-tool-tile="marking"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(left.locator('[data-tools-hint]')).toBeHidden();
   await expect(left.locator('.route-rail')).toBeHidden();
-  await expect(left.locator('[data-route-tool]')).toHaveCount(5);
+  await expect(left.locator('[data-route-tool]')).toHaveCount(6);
   await expect(left.locator('[data-route-tool="cable"]')).toHaveAttribute('aria-label', 'Électrique');
   await expect(left.locator('[data-route-family]')).toHaveText('Marquage');
   await expect(left.locator('[data-route-free]')).toHaveCount(2);
   await expect(left.locator('[data-catalog-route]')).toHaveCount(12);
   await expect(left.locator('.route-group')).toHaveText(['Au sol', 'Usure au sol', 'Murs et plafond']);
-  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
+  await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés du niveau (24)');
   // INSPECTEUR-7: the routes of the other tools wait in one line until asked.
   await expect(left.locator('[data-route-others]')).toHaveAttribute('aria-expanded', 'false');
   await left.locator('[data-route-others]').click();
@@ -104,6 +104,6 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(view).toHaveAttribute('data-tube-selected', /^tuyau-/);
   await expect.poll(async () => Number(await view.getAttribute('data-tubes'))).toBeGreaterThan(828);
   // « Ranger l’outil » (lot TT-1, no window any more): back to « Sélection ».
-  await win.locator('[data-route-leave]').click();
+  await page.locator('[data-route-leave]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'select');
 });

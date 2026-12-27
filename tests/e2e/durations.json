@@ -296,7 +296,7 @@
  "robot-route-blocked.spec.ts › Animer : « Aller à » à travers une caisse — trait rouge, remarque, « Contourner » en une étape": 20.3,
  "robot-route-monkey.spec.ts › Animer : le volet Robot et son trajet résistent à 120 actions au hasard": 29.8,
  "robot-start.spec.ts › Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l’objet), testé et enregistré depuis là, dans un solide dit et réglé, suivi par les « Aller à » nouveaux ; retiré ; Ctrl+Z": 21.2,
- "robot-view.spec.ts › saut chargé : appui court = petit saut, trois secondes d’appui = saut d’environ 45 cm": 25.8,
+ "robot-view.spec.ts › saut : un appui = environ 35 cm, deux secondes d’appui = un peu plus haut, sans jauge à l’écran": 25.8,
  "robot-view.spec.ts › vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée dans la mémoire photo rouge": 32.8,
  "room-cycles.spec.ts › Qualité : deux allers-retours de salles sans objet graphique de plus, reflets construits une fois": 34.1,
  "room-recovery.spec.ts › Lab : brouillon de secours — un geste créé dans Animer survit au rechargement ; Reprendre, Exporter, Écarter": 58.8,

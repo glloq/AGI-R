@@ -1,4 +1,5 @@
 import './robot-settings.css';
+import { autonomyText } from './battery-autonomy';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, offeredCapabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import type { GivenCapability } from '../content/level-checks';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
@@ -175,7 +176,20 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       };
       const standUpField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.' }, standUp, ' Se relever à la sortie');
       standUpField.hidden = current.mechanism.opening !== 'facade';
-      body.push(field('Ouverture', opening), standUpField,
+      const raiseHead = el('input', { type: 'checkbox', checked: current.mechanism.raiseHead === true });
+      raiseHead.dataset.robotCapsuleRaiseHead = '';
+      raiseHead.onchange = () => {
+        const level = latest();
+        commit({ ...level, entities: level.entities.map(entity => {
+          if (entity.id !== current.id || !isCapsule(entity)) return entity;
+          const mechanism = { ...entity.mechanism };
+          if (raiseHead.checked) mechanism.raiseHead = true; else delete mechanism.raiseHead;
+          return { ...entity, mechanism } as Entity;
+        }) });
+      };
+      const raiseHeadField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 lève la tête tout seul pendant que la façade s’ouvre ; décoché, il regarde le sol et le joueur la lève.' }, raiseHead, ' Lever la tête à l’ouverture');
+      raiseHeadField.hidden = current.mechanism.opening !== 'facade';
+      body.push(field('Ouverture', opening), standUpField, raiseHeadField,
         hint('La capsule fixe l’endroit et la direction du départ : déplacez-la et tournez-la dans la vue.'));
     } else {
       if (host.placeStart) {
@@ -308,6 +322,15 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       commit(withSettings(latest(), { trainee: trainee.checked ? true : undefined }));
       host.refresh();
     };
+    // VERINS-1 (greg 2026-12-25): what a leaning deck does to R-01, off for a level that wants it steady.
+    const balance = el('input', { type: 'checkbox', checked: room.settings?.deckBalance !== false });
+    balance.dataset.robotDeckBalance = '';
+    balance.onchange = () => {
+      commit(withSettings(latest(), { deckBalance: balance.checked ? undefined : false }));
+      host.refresh();
+    };
+    const leaning = el('label', { className: 'inline', title: 'Sur une plateforme à vérins. Coché : le corps se penche pour compenser, et R-01 trébuche si la pente ou la secousse est trop forte (l’humanoïde d’abord, puis le tank debout ; le tank compact tient). Décoché : il tient toujours, sans réagir.' },
+      balance, ' Réagit aux plateformes qui penchent');
     // MAINS-7: hands that hold something are not free for the controls.
     const busy = el('input', { type: 'checkbox', checked: room.settings?.hands?.busy === true });
     busy.dataset.robotHandsBusy = '';
@@ -321,7 +344,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       trainee, ' Robot stagiaire (sans pince)');
     return group('modes', 'Modes du robot',
       'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',
-      grid, folding, taken, apprentice);
+      grid, folding, leaning, taken, apprentice);
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start' | 'lock' | 'unlock') {
@@ -506,7 +529,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     };
     enabled.onchange = change;
     for (const input of [...Object.values(numbers), compact, start, ...postureInputs]) input.onchange = change;
-    const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite (${Math.round(battery.capacity / battery.perMetre / ((battery.compactFactor ?? COMPACT_BATTERY_FACTOR) || 1))} m replié), sans action ni lampe.` : '';
+    const reach = battery ? autonomyText(battery) : '';
     return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
       'Le tank debout paie 100 % de chaque coût (rouler, lampe, repos, actions) ; les autres formes paient leur pourcentage, les bras sortis et un objet porté s’y ajoutent. Lampe en boost : ×6. Le joueur voit sa consommation sous l’icône de batterie. « Par seconde au repos » à 0 : rester immobile sans lampe ne coûte rien dans aucune forme. Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.',
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),

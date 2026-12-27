@@ -184,7 +184,7 @@ export const isLogicBlock = (entity: Pick<Entity, 'mechanism'> | undefined) =>
  */
 export function removeBlock<T extends RoomLike>(room: T, id: string): { readonly room: T; readonly healed: number; readonly text: string } | { readonly refusal: string } {
   const block = room.entities.find(entity => entity.id === id);
-  if (!block || !isLogicBlock(block)) return { refusal: 'Seul un bloc logique se retire ici ; un objet de la salle se supprime depuis « Construire ».' };
+  if (!block || !isLogicBlock(block)) return { refusal: 'Seul un bloc logique se retire ici ; un objet du niveau se supprime depuis « Construire ».' };
   const name = (other: string) => room.entities.find(entity => entity.id === other)?.label ?? other;
   const into = room.links.filter(link => link.to === id);
   const out = room.links.filter(link => link.from === id);

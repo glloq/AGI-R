@@ -1,5 +1,5 @@
 import { compactModel } from '../content/arcade-variants';
-import type { Wiring } from '../content/logic-table';
+import type { LaidBoard } from '../content/tables/kinds';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { ceilingsOf, shellOf } from './ink-feet';
@@ -12,7 +12,7 @@ import { fixedPosters } from '../content/static-entity';
 import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
-import { unseenVolume } from '../content/unseen-volumes';
+import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -28,6 +28,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
+import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
@@ -46,10 +47,14 @@ installSpecularReflections();
 /** How long the warm-up works in one go, and how often it looks whether its draws are done (ms). */
 const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
+/** Longest warm-up before the game shows; what is left is paid frame by frame, as it was (ms). */
+const WARM_AHEAD_MS = 30_000;
+/** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
+const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
-import { kitRigs, type KitRig, type RigWork } from './kit/rigs';
+import { kitRigs, type KitModel, type KitRig, type RigWork } from './kit/rigs';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/facing';
 import { animatedEntities } from '../content/animation/validate';
@@ -64,6 +69,16 @@ type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
 /** A machine of a production line (docs/161): its parts follow what it does. */
 const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
+/** Further than this from the camera (m), CLERK moves less often (docs/197). */
+const CLERK_FAR = 6;
+const clerkSphere = new T.Sphere(), clerkFrustum = new T.Frustum(), clerkMatrix = new T.Matrix4();
+function clerkWork(entity: Entity, world: World, camera: T.Camera, object: T.Object3D, still: boolean): RigWork | undefined {
+  const shown = world.clerk(entity.id);
+  if (!shown) return undefined;
+  clerkSphere.set(object.position, Math.hypot(...entity.size) / 2);
+  clerkFrustum.setFromProjectionMatrix(clerkMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return { on: true, clerk: { ...shown, robot: world.player, still, far: camera.position.distanceTo(object.position) > CLERK_FAR, hidden: !clerkFrustum.intersectsSphere(clerkSphere) } };
+}
 function workOf(entity: Entity, world: World): RigWork | undefined {
   if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
   const { parts } = world;
@@ -106,6 +121,7 @@ import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
+import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
@@ -142,6 +158,8 @@ import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 /** From the hand to its flight, a thing thrown takes this long to join (s). */
 const TOSS_JOIN = 0.15;
+/** Both hands side by side on one handle: from one to the other (m). */
+const HANDS_TOGETHER = 0.06;
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -151,7 +169,7 @@ export interface RobotLook extends PhotoAim {
   /** Seconds Space has been held to charge a jump (0: not charging). */
   charge?: number;
   /** MAINS-8: the thing G is about to throw. */
-  toss?: { readonly id: string; readonly power: number } | undefined;
+  toss?: { readonly id: string; /** Nothing: G was only just pressed. */ readonly power: number | undefined } | undefined;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
   /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
@@ -231,7 +249,7 @@ export class View {
     /** Lot CM-1: the plate and arm under a camera head, still while the head turns. */
     mount?: CameraMount;
     /** Wheels, legs or propellers of a mobile robot that travels (lot ROBOTS-1). */
-    walker?: KitRig;
+    walker?: KitRig | undefined;
     /** A slime (docs/147): drawn by the room's lot, not by its object. */
     slime?: true;
     /** Share of its particles an animation lets out (docs/175). */
@@ -301,7 +319,7 @@ export class View {
   private glowing: readonly Parameters<typeof indicatorGlow>[0][] = [];
   /** The visible beam of the head lamp, seen from outside (GR-14): one draw call, loaded when the lamp is first lit. */
   private lampBeam?: LampBeam;
-  private beamLoading = false;
+  private beamLoading?: Promise<void>;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
   /** The plane under the storey above the robot (lot GR-12): kept below it, far up on the top storey. */
@@ -650,6 +668,12 @@ export class View {
   private warmRun = 0;
   /** Light sets to warm (set by the session), kept for the robot model that arrives later. */
   private warmPlan?: { lamp: boolean; spots: number };
+  /** The head lamp counts among the lights of the room, lit or not: one set of programs for both. */
+  private lampSteady = false;
+  /** The lamp's shadow map once something was drawn in it. */
+  private lampMap: T.LightShadow['map'] = null;
+  /** The warm-up runs before the game shows (`warmAhead`): it draws by itself, no frame around it. */
+  private warmFirst: { progress(share: number): void; end(): void } | undefined;
   /** What the warm-up has drawn once already (material, kind of mesh, set of lights). */
   private readonly warmed = new Set<string>();
   /** The sets of the projector were compiled once: not again for a robot model or another profile. */
@@ -966,6 +990,10 @@ export class View {
         leanShadowMap(this.renderer, light as T.Light & { shadow: T.LightShadow });
         light.shadow.autoUpdate = false;
         light.shadow.needsUpdate = this.shadowQueue ? light === next || (this.dirtyLights.has(light) && !this.shadowQueue.includes(light)) : this.shadowsDirty || this.dirtyLights.has(light);
+        // The lamp is off: nobody reads its map, drawn again when it is lit (`lampShadowKey`). Drawn
+        // once all the same: some drivers finish a program again when a real map replaces none.
+        if (light === this.lamp && !this.lamp.intensity && light.shadow.map === this.lampMap) light.shadow.needsUpdate = false;
+        if (light === this.lamp && light.shadow.needsUpdate) this.lampMap = light.shadow.map;
       }
       this.shadowsWarm = true;
       if (this.shadowQueue) {
@@ -1001,6 +1029,12 @@ export class View {
    * no gain, and ten more frames before the room is playable).
    */
   async precompile(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook): Promise<void> {
+    // Behind a Neural Boot (docs/196): R-01 in the scene first, or its first draw would come cold in
+    // the room's first frame, a freeze of the mini-world. A slow network is not waited for long.
+    if (bootPacing() && !this.editable) {
+      await Promise.race([this.robotArrival, new Promise<void>(resolve => { setTimeout(resolve, ROBOT_ARRIVAL_MS); })]);
+      if (this.disposed) return;
+    }
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
@@ -1143,13 +1177,14 @@ export class View {
     }
     for (const lot of this.beltLots) if (lot.update(id => world.beltTravel(id), entity => world.visible(entity))) this.changes++;
     this.slimes?.begin();
+    this.jacks?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) && (!this.live || (!unseenVolume(entity) && world.visible(entity))) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
-      let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
+      let [x, y, z] = this.still ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
       if (dragged) {
         // Dragged from its place in the room: an animated pose moves by the same amount.
@@ -1183,7 +1218,7 @@ export class View {
         this.shadowMoved(entity, object);
         this.changes++;
       }
-      if (!this.editable && !item.place && mechanism?.type === 'door') {
+      if (!this.still && !item.place && mechanism?.type === 'door') {
         // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
         const open = world.active(entity.id);
         item.door ??= { motion: new DoorMotion(open, world.seconds), rest: object.quaternion.clone(), turn: 0 };
@@ -1201,7 +1236,7 @@ export class View {
         }
         if (moving) this.changes++;
       }
-      if (!this.editable && !item.place && mechanism?.type === 'decal') {
+      if (!this.still && !item.place && mechanism?.type === 'decal') {
         // A printed sheet is drawn coming out of its printer while the page prints (docs/engine/29).
         const printer = world.printerOf(entity.id);
         const progress = printer ? world.printProgress(printer.id) : 0;
@@ -1212,7 +1247,7 @@ export class View {
           this.changes++;
         }
       }
-      if (this.editable && !item.place && mechanism?.type === 'security-camera') {
+      if (this.still && !item.place && mechanism?.type === 'security-camera') {
         // Lot CM-1: in the editor the head looks where it is aimed (the middle of its sweep, its pitch).
         const yaw = frontYaw(entity) + mechanism.yaw;
         const pitch = cameraHeadPitches(entity.model) ? mechanism.pitch : 0;
@@ -1221,7 +1256,7 @@ export class View {
           this.changes++;
         }
       }
-      if (!this.editable && !item.place && mechanism?.type === 'security-camera') {
+      if (!this.still && !item.place && mechanism?.type === 'security-camera') {
         // The head turns about its centre: yaw of the sweep, then pitch down (docs/engine/29).
         const pose = world.cameraPose(entity.id);
         const pitch = pose && cameraHeadPitches(entity.model) ? pose.pitch : 0;
@@ -1241,13 +1276,14 @@ export class View {
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
-        if (!this.editable && mechanism?.type === 'push-block') {
+        if (!this.still && mechanism?.type === 'push-block') {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowMoved(entity, object);
       }
       // A pushed block that pivoted turns its model about the vertical (ADR 0151), from its own turn.
-      if (!this.editable && mechanism?.type === 'push-block') {
-        const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+      if (!this.still && mechanism?.type === 'push-block') {
+        // Its authored angle is in the model's own turn as well as in the block's.
+        const base = (object.userData.agiBaseYaw ??= object.rotation.y - (entity.angle ?? 0) * Math.PI / 180) as number;
         const yaw = base + world.blockAngle(entity);
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
@@ -1255,7 +1291,7 @@ export class View {
         }
       }
       // A bulky thing in both hands turns with R-01, and stays as it was put down (MAINS-3).
-      if (!this.editable && entity.grippable && !mechanism) {
+      if (!this.still && !mechanism && entity.grippable) {
         const base = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
         const yaw = base + world.angle(entity.id);
         if (object.rotation.y !== yaw) {
@@ -1265,12 +1301,25 @@ export class View {
         }
       }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
-        const angle = world.angle(entity.id);
+        let angle = world.angle(entity.id);
         // A control drawn with its own handle (lot ACT-2) turns the handle alone; its mount stays.
         // The handle lives in the frame of the turned model: a quarter turn swaps the world's x and z.
         const handle = object.userData[TURNING_PART] as T.Object3D | undefined;
         const turning = handle ?? object;
         const axis = handle && mechanism.axis !== 'y' && visualQuarterTurns(entity) % 2 ? (mechanism.axis === 'x' ? 'z' : 'x') : mechanism.axis;
+        // Without a handle it turns whole: what it stands on turns it about the vertical first (PORTER-2).
+        const under = !handle && !this.still && world.carriesDecor ? world.riderAngle(entity.id) : 0;
+        if (axis === 'y') angle += under;
+        else if (under || object.userData.agiRiderTurn) {
+          const rest = (object.userData.agiBaseYaw ??= object.rotation.y) as number;
+          object.userData.agiRiderTurn = under;
+          if (object.rotation.y !== rest + under) {
+            object.rotation.order = 'YXZ';
+            object.rotation.y = rest + under;
+            this.shadowMoved(entity, object);
+            this.changes++;
+          }
+        }
         if (turning.rotation[axis] !== angle) {
           turning.rotation[axis] = angle;
           this.shadowMoved(entity, object);
@@ -1285,7 +1334,24 @@ export class View {
           }
         }
       }
-      if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
+      // What goes along with something R-01 moves turns with it, whatever way it lies (PORTER-1, PORTER-2).
+      // A control without a handle of its own turns whole, just above.
+      const whole = mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates && !object.userData[TURNING_PART];
+      if (!this.still && !whole && world.carriesDecor && world.riderOn(entity.id) !== undefined) {
+        const turn = world.riderAngle(entity.id);
+        if (((object.userData.agiRiderTurn as number | undefined) ?? 0) !== turn) {
+          const rest = (object.userData.agiRiderRest ??= object.quaternion.clone()) as T.Quaternion;
+          object.userData.agiRiderTurn = turn;
+          object.quaternion.setFromAxisAngle(WORLD_AXES[1], turn).multiply(rest);
+          this.shadowMoved(entity, object);
+          this.changes++;
+        }
+      }
+      if (entity.jacks && this.jacks?.pose(entity, object, this.still ? undefined : world.jacks?.pose(entity.id))) {
+        this.shadowMoved(entity, object);
+        this.changes++;
+      }
+      if (item.slime && this.slimes?.pose(entity, object, this.still ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.still)) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
         if (pose && item.capsule.update(pose)) {
@@ -1295,10 +1361,12 @@ export class View {
         }
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
-      item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
-      if (object.visible && item.walker?.update(object, world.seconds, workOf(entity, world))) {
+      item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
+      const clerk = entity.mechanism?.type === 'clerk';
+      if (object.visible && item.walker?.update(object, world.seconds, clerk ? clerkWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
         this.changes++;
-        this.shadowMoved(entity, object);
+        // The arms of CLERK leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
+        if (!clerk) this.shadowMoved(entity, object);
       }
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
       // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
@@ -1314,12 +1382,12 @@ export class View {
         }
       }
       const shown = this.editable || (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone && world.inputValue(entity.id, 'in') !== false);
-      if (item.cone?.update(object, object.visible && !!shown, !this.editable && world.cameraSees(entity.id))) {
+      if (item.cone?.update(object, object.visible && !!shown, !this.still && world.cameraSees(entity.id))) {
         this.changes++;
         // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
         this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
       }
-      if (item.rig && !item.posed) {
+      if (item.rig && !item.posed && !(clerk && item.walker)) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
         const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds, workOf(entity, world));
@@ -1340,6 +1408,7 @@ export class View {
       }
     }
     this.slimes?.end(this.comic);
+    this.jacks?.end();
     this.drawPieces(world);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
@@ -1416,6 +1485,7 @@ export class View {
       this.stairFlight.steps = flight.steps;
       this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
+    if (this.jacks?.lean(this.placeholder.quaternion, this.editable ? undefined : world.deckNormal, this.heading, world.room.settings?.deckBalance === false ? undefined : this.rig)) this.changes++;
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
@@ -1428,6 +1498,11 @@ export class View {
       this.lamp.shadow.camera.far = distance;
       this.lamp.shadow.camera.updateProjectionMatrix();
       this.lampShadowKey = '';
+    }
+    if (!this.editable && world.carriesDecor) {
+      const carried = this.roomLights.carry(world);
+      if (carried !== 'none') this.changes++;
+      if (carried === 'casting') this.pushedShadows.slid();
     }
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) {
       this.shadowsDirty = true;
@@ -1482,7 +1557,7 @@ export class View {
     const { scale: size } = world.size;
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player), size);
+      : this.roomLights.towardsNearestLit(world.player), size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -1518,7 +1593,12 @@ export class View {
     this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.rest ? { rest: gesture.rest } : {}) } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
-    if (this.renderer.domElement.dataset.robotVest !== vest) this.renderer.domElement.dataset.robotVest = vest;
+    if (this.renderer.domElement.dataset.robotVest !== vest) {
+      this.renderer.domElement.dataset.robotVest = vest;
+      // The jacket comes after the robot: its program is made ready now, not in the middle of play, when
+      // a camera first shows R-01 from outside (level 1, in front of CLERK: half a second on a slow PC).
+      if (vest === 'true') this.rewarm();
+    }
     // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
     if (world !== this.strikeWorld) {
       this.strikeWorld = world;
@@ -1591,7 +1671,10 @@ export class View {
         this.dirtyLights.add(this.lamp);
       }
     }
-    this.lamp.visible = lamp;
+    // In play, a lamp the level may use stays among the lights even when off (black, it costs no
+    // lighting nor shadow lookup): lighting it changes no program (docs/196).
+    this.lampSteady ||= !this.editable && world.capability('lamp') !== 'off';
+    this.lamp.visible = lamp || this.lampSteady;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
     const glide = look.slowTransition ? INTRO_TRANSITION : VIEW_TRANSITION;
@@ -1722,6 +1805,11 @@ export class View {
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
+    const toss = look.toss?.power === undefined || this.editable ? undefined : look.toss;
+    if (this.throwAim) {
+      const held = toss && world.heldObjects.find(thing => thing.id === toss.id);
+      if (this.throwAim.update(held && world.throwPath(held.id, toss.power!), held ? held.size[1] / 2 : 0)) this.changes++;
+    } else if (look.toss) void this.loadThrowAim();
     const shots = world.lasers?.shots;
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
@@ -1749,10 +1837,10 @@ export class View {
   }
 
   private animateObjects(world: World) {
-    const engine = this.editable ? this.previewEngine : world.animation;
+    const engine = this.still ? this.previewEngine : world.animation;
     if (!engine && !this.boundEngine) return;
     if (this.bindingDirty || engine !== this.boundEngine) {
-      this.binder.bind(engine, this.dynamic, this.editable);
+      this.binder.bind(engine, this.dynamic, this.still);
       this.boundEngine = engine;
       this.bindingDirty = false;
       this.changes++;
@@ -1760,7 +1848,7 @@ export class View {
       this.renderer.domElement.dataset.animatedVisuals = String(this.binder.count);
     }
     if (!engine) return;
-    const { changed, shadows } = this.binder.update(this.editable ? 0 : world.seconds);
+    const { changed, shadows } = this.binder.update(this.still ? 0 : world.seconds);
     if (changed) this.changes++;
     if (shadows) for (const { entity, object } of this.binder.moved) if (object) this.shadowMoved(entity, object);
     // Diagnostic for tests (lot AR-3): the pose of articulated models the animations hold.
@@ -1772,6 +1860,27 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.previewEngine = engine;
     this.changes++;
+  }
+
+  /** Edit mode: a world runs in the view (« Voir tourner » of « Animer »), drawn as in play. */
+  private live = false;
+  /** The document is drawn, not a world that runs. */
+  private get still() {
+    return this.editable && !this.live;
+  }
+
+  /** Edit mode: the view shows the world given to `draw` running, or the document again (what moved is made anew). */
+  setLive(on: boolean) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    if (on === this.live) return;
+    this.live = on;
+    // The links and the zones would cover what runs.
+    this.setEditLines(this.editLines);
+    if (on) return;
+    this.leaves.clear();
+    const moved = this.dynamic.filter(({ entity, object, ...item }) => entity.mechanism || entity.route || entity.jacks || entity.grippable || entity.parent !== undefined || item.rig || item.walker || item.capsule || item.place
+      || entity.position.some((value, axis) => Math.abs(value - object.position.getComponent(axis)) > 1e-6));
+    for (const { entity } of moved) this.upsertEntity(entity);
   }
 
   /**
@@ -1791,7 +1900,7 @@ export class View {
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
-          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('low-walls') ? 'Murets' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
         ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D, zones: this.zonesOfObject(hull) })),
@@ -1854,7 +1963,7 @@ export class View {
   }
 
   /** CIRCUIT-3 (docs/164): a components table with what the player laid on it: the same object rebuilt, nothing more to draw. */
-  setBoard(id: string, board: Wiring) {
+  setBoard(id: string, board: LaidBoard) {
     const item = this.dynamic.find(({ entity, imported, own }) => entity.id === id && entity.model === 'logic-table' && !imported && !own);
     if (!item) return;
     const old = item.object;
@@ -1869,11 +1978,22 @@ export class View {
     this.scene.add(object);
     if (outlinedEntity(item.entity)) this.outlines.add(object, this.inkKey(item.entity));
     this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
-    this.renderer.domElement.dataset.board = `${id}:${board.chips.join(',')}`;
+    this.renderer.domElement.dataset.board = `${id}:${'chips' in board ? board.chips.join(',') : `${board.laid.length} posées`}`;
     this.changes++;
   }
 
-  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig } | undefined, own: boolean) {
+  /** Lot CLERK-3: a counter drawn by a copy of CLERK made in Meshs. The game's CLERK moves its parts, and adds what it holds and its display. */
+  private clerkCopy(entity: Entity, object: T.Object3D, model: KitModel | undefined): KitRig | undefined {
+    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : undefined;
+    if (!make) return undefined;
+    const walker = make({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: false, model });
+    const added = this.kit.instantiate(entity).object.children[0] as T.Mesh;
+    added.geometry = walker.geometry;
+    object.add(added);
+    return walker;
+  }
+
+  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig; model?: KitModel } | undefined, own: boolean) {
     let count = 0;
     const prepare = (entity: Entity, object: T.Object3D) => {
       const replacement = this.lease.adopt(object);
@@ -1895,6 +2015,8 @@ export class View {
       this.outlines.forget(item.object);
       item.object.removeFromParent();
       item.rig?.dispose();
+      item.walker?.dispose();
+      item.walker = this.clerkCopy(item.entity, replacement, made.model);
       const screen = this.screens.get(item.entity.id)?.screen ?? this.ziaScreens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
       item.object = replacement;
@@ -2174,6 +2296,21 @@ export class View {
     else void visuals.loadOne('slimes').then(build, () => undefined);
   }
 
+  /** The jacks under the platforms that lean (docs/195), drawn together. */
+  private jacks?: JackLot;
+  private drawJacks() {
+    if (this.jacks) return;
+    const build = () => {
+      if (this.disposed || this.jacks) return;
+      this.jacks = new (visuals.get('jacks').JackLot)(this.scene, this.kit.body('metal'));
+      this.zoneResources.push(this.jacks);
+      this.rewarm();
+      this.changes++;
+    };
+    if (visuals.loaded('jacks')) build();
+    else void visuals.loadOne('jacks').then(build, () => undefined);
+  }
+
   /** The pieces of the production lines (docs/161), drawn together; their module comes with the first ones. */
   private pieces?: PartsLot | undefined;
   private piecesAsked = false;
@@ -2262,8 +2399,9 @@ export class View {
     }
     if (unseenVolume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
-      // translucent box with its edges (purple for a teleport).
-      const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
+      // translucent box with its edges (purple for a teleport, green with a flag for the end of the level).
+      const end = isLevelEnd(entity);
+      const colour = end ? 0x4be08a : entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
       const geometry = new T.BoxGeometry(...entity.size);
       const edges = new T.EdgesGeometry(geometry);
       let look = this.zoneLooks.get(colour);
@@ -2277,6 +2415,12 @@ export class View {
       const zone = new T.Group();
       zone.name = entity.id;
       zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
+      if (end && this.editable) {
+        const foot = -entity.size[1] / 2;
+        const flag = new T.BufferGeometry().setFromPoints([[0, foot, 0], [0, foot + 0.9, 0], [0, foot + 0.9, 0], [0.32, foot + 0.77, 0], [0.32, foot + 0.77, 0], [0, foot + 0.64, 0]].map(point => new T.Vector3(...point)));
+        this.zoneResources.push(flag);
+        zone.add(new T.LineSegments(flag, line));
+      }
       zone.position.set(...entity.position);
       this.dynamic.push({ entity, object: zone });
       this.scene.add(zone);
@@ -2297,6 +2441,7 @@ export class View {
       this.scene.add(object);
       return true;
     }
+    if (entity.jacks) this.drawJacks();
     if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
     const compact = source ? undefined : compactModel(entity);
     let object: T.Object3D;
@@ -2405,10 +2550,11 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count') ? kitRigs[entity.model] : undefined;
+    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || entity.mechanism?.type === 'clerk') ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
+    const mover = walker ?? this.clerkCopy(entity, object, own?.model);
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(mover ? { walker: mover } : {}) });
     this.scene.add(object);
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
@@ -2602,7 +2748,7 @@ export class View {
     // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
     // Edit mode: the routes hidden in the editor are left out (« Étage seul »).
     const shown = this.editable && this.hiddenIds.size ? this.routes.filter(route => !this.hiddenIds.has(route.id)) : this.routes;
-    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
+    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id), key => this.surfaces.material(key));
     this.linesBuilt = JSON.stringify(this.routes);
     canvas.dataset.routeBuilds = String(++this.lineBuilds);
     this.changes++;
@@ -2678,8 +2824,8 @@ export class View {
   }
 
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
-  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
-    this.gizmo.set(mode, center, hot);
+  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) {
+    this.gizmo.set(mode, center, hot, flat);
     // Read by the browser tests: the tool shown and the handle under the pointer.
     this.expose('editGizmo', this.gizmo.mode ? `${this.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;
@@ -2691,7 +2837,8 @@ export class View {
   }
 
   private noCachedShadow(object: T.Object3D) {
-    object.traverse(node => { node.castShadow = false; });
+    // R-01's lamp keeps its own: it follows the shadow plan, and its programs with it.
+    object.traverse(node => { if (!(node as T.Light).isLight) node.castShadow = false; });
   }
 
   /**
@@ -2778,7 +2925,7 @@ export class View {
     this.wires.geometry.dispose();
     this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.wires.visible = this.editLines && segments.length > 0;
+    this.wires.visible = this.still && this.editLines && segments.length > 0;
     this.changes++;
   }
 
@@ -2787,10 +2934,10 @@ export class View {
   setEditLines(on: boolean) {
     this.editLines = on;
     const drawn = (lines: T.LineSegments) => (lines.geometry.getAttribute('position')?.count ?? 0) > 0;
-    this.wires.visible = on && drawn(this.wires);
-    this.jumps.visible = this.editable && on && drawn(this.jumps);
-    this.aims.visible = this.editable && on && drawn(this.aims);
-    this.guides.visible = this.editable && on && drawn(this.guides);
+    this.wires.visible = this.still && on && drawn(this.wires);
+    this.jumps.visible = this.still && on && drawn(this.jumps);
+    this.aims.visible = this.still && on && drawn(this.aims);
+    this.guides.visible = this.still && on && drawn(this.guides);
     this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
   }
@@ -2813,7 +2960,7 @@ export class View {
     this.jumps.geometry.dispose();
     this.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.jumps.visible = this.editable && this.editLines && positions.length > 0;
+    this.jumps.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.jumpGuides = String(links.length);
     this.changes++;
   }
@@ -2831,7 +2978,7 @@ export class View {
     this.aims.geometry.dispose();
     this.aims.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.aims.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.aims.visible = this.editable && this.editLines && positions.length > 0;
+    this.aims.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.cameraAims = String(positions.length / 6);
     this.changes++;
   }
@@ -2853,7 +3000,7 @@ export class View {
     this.guides.geometry.dispose();
     this.guides.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.guides.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.guides.visible = this.editable && this.editLines && positions.length > 0;
+    this.guides.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
     this.changes++;
   }
@@ -3090,7 +3237,7 @@ export class View {
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
   private screenOf(world: World, entity: Entity) {
-    return visuals.get('screens').flatScreenView(entity, world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
+    return visuals.get('screens').flatScreenView(this.editable ? entity : world.standing(entity), world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
   }
 
   /** Lot PROJ-1: lit by its command in play; always in the Lab, where its author places the picture. */
@@ -3193,6 +3340,18 @@ export class View {
     return { origin: caster.ray.origin.toArray(), direction: caster.ray.direction.toArray() };
   }
 
+  private throwAim?: ThrowAim;
+  private aimLoading = false;
+  /** The dots of a throw: with the first one charged. */
+  private async loadThrowAim() {
+    if (this.aimLoading) return;
+    this.aimLoading = true;
+    const { ThrowAim } = await import('./throw-aim');
+    if (this.disposed) return;
+    this.throwAim = new ThrowAim(this.scene);
+    this.changes++;
+  }
+
   private laserShow?: LaserShow;
   private laserLoading = false;
   private laserTicks = 1;
@@ -3207,10 +3366,16 @@ export class View {
     this.changes++;
   }
 
-  /** The beam's module: comes with the warm-up when the level has the lamp, else with the first lit lamp. */
-  private async loadBeam() {
-    if (this.beamLoading) return;
-    this.beamLoading = true;
+  /**
+   * The beam's module: comes with the warm-up when the level has the lamp, else with the first lit
+   * lamp. One load, awaited by all: a warm-up started again meanwhile (the robot model arrived)
+   * would otherwise end without the beam, left to the frame that lights the lamp.
+   */
+  private loadBeam() {
+    return this.beamLoading ??= this.addBeam();
+  }
+
+  private async addBeam() {
     const { LampBeam } = await import('./lamp-beam');
     if (this.disposed) return;
     this.lampBeam = new LampBeam(ROBOT_LAMP.angle);
@@ -3232,19 +3397,52 @@ export class View {
     this.rewarm();
   }
 
+  /**
+   * The same warm-up done whole before R-01 opens its eyes (docs/196): each program that the driver
+   * finishes at its first draw freezes the page, and twenty of them in the four seconds of the
+   * capsule made its opening a slide show. No frame of the room is drawn meanwhile. Resolves when
+   * it is through, or after WARM_AHEAD_MS (the frames then pay what is left).
+   */
+  async warmAhead(plan: { lamp: boolean; spots: number }, progress: (share: number) => void) {
+    // R-01 first: arriving later, it would need a pass of its own, in the middle of the opening.
+    await Promise.race([this.robotArrival, new Promise<void>(resolve => { setTimeout(resolve, ROBOT_ARRIVAL_MS); })]);
+    if (this.disposed) return;
+    await new Promise<void>(resolve => {
+      const end = () => {
+        clearTimeout(limit);
+        this.warmFirst = undefined;
+        resolve();
+      };
+      const limit = setTimeout(end, WARM_AHEAD_MS);
+      this.warmFirst = { progress, end };
+      this.warmShaders(plan);
+    });
+  }
+
   private rewarm() {
     if (!this.warmPlan || this.editable || this.disposed) return;
     const run = ++this.warmRun;
     this.warmOwed = [];
     this.warmMissed = false;
     this.expose('shaderWarmup', 'en cours');
-    void this.warmSteps(run, this.warmPlan).catch(() => undefined);
+    void this.warmSteps(run, this.warmPlan).catch(() => undefined).finally(() => { if (run === this.warmRun) this.warmFirst?.end(); });
   }
 
   private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
     if (plan.lamp) await this.loadBeam().catch(() => undefined);
     const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
     if (!live()) return;
+    // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
+    // first draw does it all.
+    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
+    if (this.warmFirst) {
+      // R-01 came after the room was compiled.
+      if (this.reflectionsDirty) this.applyReflections();
+      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
+      this.roomLights.prepare(this.scene);
+      if (parallel) await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      if (!live()) return;
+    }
     const spots = this.projection.lights.slice(0, Math.max(0, plan.spots));
     const lamp = this.lamp.visible;
     const shown = spots.map(spot => spot.visible);
@@ -3252,7 +3450,7 @@ export class View {
     // view then was never drawn), lamp, projector, both, then the images in mirrors.
     const sets: [boolean, number][] = [[lamp, shown.filter(Boolean).length]];
     for (let count = 0; count <= (this.warmedSpots ? 0 : spots.length); count++) {
-      for (const withLamp of plan.lamp ? [false, true] : [false]) {
+      for (const withLamp of this.lampSteady ? [true] : plan.lamp ? [false, true] : [false]) {
         if (withLamp === lamp && count === shown.filter(Boolean).length) continue;
         sets.push([withLamp, count]);
       }
@@ -3288,9 +3486,6 @@ export class View {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       if (materials.some(material => !(this.renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram)) undrawn.set(`${id}|${kind}`, mesh);
     }
-    // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
-    // first draw does it all.
-    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
     let since = performance.now();
     for (const [withLamp, count] of sets) {
       const lights = [[this.lamp, withLamp] as const, ...spots.map((spot, index) => [spot, index < count] as const)];
@@ -3300,6 +3495,12 @@ export class View {
         this.warmOwed.push({ id, mesh, lights, caster });
         this.changes++;
       };
+      if (withLamp && !count) {
+        // What only the lit lamp draws: its shadow map and its beam. The map first: some drivers
+        // finish a program again once it reads a real map instead of none.
+        if (this.lamp.castShadow) for (const [key, mesh] of casters) owe(`ombre|${key}`, mesh, this.lamp);
+        if (this.lampBeam) owe('faisceau', this.lampBeam.mesh);
+      }
       // Unlit: the set on screen is enough, the lights change nothing for them.
       for (const [key, mesh] of sets[0]![0] === withLamp && sets[0]![1] === count ? [...meshes, ...undrawn] : meshes) {
         if (!count && this.warmed.has(`${this.profile}|${key}|${withLamp}`)) continue;
@@ -3326,10 +3527,14 @@ export class View {
         // The projector's sets are many (one per image in a mirror): compiled only.
         if (!count) owe(key, mesh);
       }
-      if (!withLamp || count) continue;
-      // What only the lit lamp draws: its shadow map and its beam.
-      if (this.lamp.castShadow) for (const [key, mesh] of casters) owe(`ombre|${key}`, mesh, this.lamp);
-      if (this.lampBeam) owe('faisceau', this.lampBeam.mesh);
+    }
+    // Before the game shows, no frame to wait for.
+    const { length } = this.warmOwed;
+    while (this.warmFirst && this.warmOwed.length) {
+      this.payWarmDraws(BOOT_SLICE_MS);
+      this.warmFirst.progress(1 - this.warmOwed.length / length);
+      await (bootPacing() ? sliceGap() : nextPaint());
+      if (!live()) return;
     }
     // The frames draw them, a few each; a game that does not draw (paused) is not waited for.
     for (let left = Infinity; this.warmOwed.length && this.warmOwed.length < left;) {
@@ -3351,7 +3556,7 @@ export class View {
    * The first draws owed, just before the frame that covers them: one at least, more while they
    * take little (the pixel read waits for the driver, so a program it finishes only now counts).
    */
-  private payWarmDraws() {
+  private payWarmDraws(slice = WARM_SLICE) {
     if (!this.warmOwed.length) return;
     this.camera.updateMatrixWorld();
     const gl = this.renderer.getContext();
@@ -3367,14 +3572,17 @@ export class View {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       this.warmed.add(owed.id);
       // The lamp was lit meanwhile: its map is drawn again whole, by the frame that follows.
-      if (owed.caster && this.lamp.visible) this.dirtyLights.add(this.lamp);
+      if (owed.caster && this.lamp.intensity) this.dirtyLights.add(this.lamp);
       // The first read also waits for the frame before.
       since ??= performance.now();
-    } while (this.warmOwed.length && (since === undefined || performance.now() - since < WARM_SLICE));
+    } while (this.warmOwed.length && (since === undefined || performance.now() - since < slice));
     if (this.warmOwed.length) this.changes++;
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  /** R-01 is in the scene, whichever model it wears. */
+  private robotArrival: Promise<void> = Promise.resolve();
+
   /**
    * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
    * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
@@ -3388,7 +3596,7 @@ export class View {
       return;
     }
     this.expose('robotSkin', 'loading');
-    void import('./robot-beta')
+    this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
       .then(robot => {
         if (!robot) throw new Error('R-01 bêta introuvable');
@@ -3408,6 +3616,8 @@ export class View {
         }
         this.outlines.forget(this.lowPoly.group);
         this.lowPoly.group.removeFromParent();
+        // Drawn or not before this moment (a slow PC draws it), it leaves nothing behind.
+        this.lowPoly.freeShapes();
         this.placeholder.add(robot.group);
         this.noCachedShadow(robot.group);
         this.outlines.add(robot.group, ROBOT_INK);
@@ -3579,6 +3789,7 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.laserShow?.dispose();
+    this.throwAim?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();
     // Its shadow map: the warm-up draws it at every visit, lamp lit or not (LAMPE-1).
@@ -3623,7 +3834,7 @@ export class View {
     const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
     // The middle of the control, or of the part of it within the hands' height.
     const top = feet + (world.body.mode === 'humanoid' ? 1 : 0.45) * world.size.scale;
-    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: Math.min(0.3, Math.max(w, d) * 0.8) } : {}) })) {
+    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: gesture === 'wind' || gesture === 'turn' ? Math.min(0.3, Math.max(w, d) * 0.8) : HANDS_TOGETHER } : {}) })) {
       this.handAt = performance.now();
       this.changes++;
     }
@@ -3678,6 +3889,11 @@ export class View {
         item.object.position.copy(this.heldAt);
         this.shadowsDirty ||= castsShadow(item.entity);
         this.changes++;
+      }
+      // What stands on it stays on it (PORTER-1): the hand is a little off the place the game gives.
+      if (world.carriesDecor) for (const rider of this.dynamic) if (world.riderOn(rider.entity.id) === id) {
+        const [x, y, z] = world.position(rider.entity), [hx, hy, hz] = world.position(item.entity);
+        rider.object.position.set(point[0] + x - hx, point[1] + y - hy, point[2] + z - hz);
       }
     }
   }

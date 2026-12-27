@@ -70,6 +70,8 @@ export function createFloatingWindow(stage: HTMLElement, options: { key: string;
     }
   };
   const place = () => {
+    // A stage not laid out yet would push the window into its corner for good.
+    if (!stage.clientHeight) return;
     const maxX = Math.max(MARGIN, stage.clientWidth - root.offsetWidth - MARGIN);
     const maxY = Math.max(MARGIN, stage.clientHeight - head.offsetHeight - MARGIN);
     x = Math.min(maxX, Math.max(MARGIN, x));

@@ -3,6 +3,7 @@ import { emptyWiring, gateAt, lampPin, tableOf, type Gate } from '../../content/
 import { logicTableLayout } from '../../content/terminal-screen';
 import { rgb, type Vec3 } from './mesher';
 import { darkSteel, fitted, shades, steel, type Builder } from './parts';
+import { puzzleTable } from './puzzle-tables';
 
 /*
  * Lot 38 of the kit (lot LOGIQUE-1, docs/164, greg 2026-12-23): the components table. A workbench
@@ -20,6 +21,9 @@ const CHIPS: Readonly<Record<Gate, string>> = { and: '#4f9be0', or: '#5cc07a', x
 const MIDDLE = 0.1;
 
 const logicTable: Builder = ({ body, light }, { size, color, mechanism, board }) => {
+  // TABLES-1, TABLES-3: a puzzle table has its own bench and its own apparatus.
+  const puzzle = mechanism?.type === 'terminal' ? mechanism.table : undefined;
+  if (puzzle) return puzzleTable(body, light, size, color, puzzle.kind, board && 'laid' in board ? board : undefined);
   const [w, h] = size;
   const c = shades(color);
   const put = fitted(size);
@@ -42,7 +46,7 @@ const logicTable: Builder = ({ body, light }, { size, color, mechanism, board })
   // CIRCUIT-3: the player's board. Components not laid yet wait in the tray at the front, the others
   // are on their socket, and every wire is a golden track.
   const table = tableOf((mechanism?.type === 'terminal' ? mechanism.circuit : undefined) ?? { level: 1, seed: 1 });
-  const wiring = board ?? emptyWiring(table);
+  const wiring = board && 'chips' in board ? board : emptyWiring(table);
   const rows = table.sockets > 2 ? 2 : 1, columns = Math.ceil(table.sockets / rows);
   const socketAt = (socket: number): readonly [number, number] => {
     const alone = rows === 2 && socket === table.sockets - 1 && table.sockets % 2 === 1;

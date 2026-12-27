@@ -43,7 +43,7 @@ test('Mes gestes : garder un geste, le mettre dans une autre salle, deux fois (r
   await expect(section.locator('[data-key="gesture.kept"]')).toContainText('Clin d’œil');
   await section.locator('[data-anim-gesture-kept-put]').click();
   await expect(section).toHaveAttribute('data-anim-gestures', '1');
-  await expect(message).toContainText('mis dans la salle');
+  await expect(message).toContainText('mis dans le niveau');
   await expect(section.locator('[data-key="gesture.chosen"]')).toHaveValue('clin-d-oeil');
   await section.locator('[data-anim-gesture-kept-put]').click();
   await expect(section).toHaveAttribute('data-anim-gestures', '2');

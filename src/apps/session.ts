@@ -25,6 +25,7 @@ import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
+import { exitWords } from '../content/exit-words';
 import { shownStats } from '../content/play-stats';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
@@ -39,6 +40,7 @@ import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection
 /** The third-person camera's rest height: above it the head looks down, below it up (JOUEUR-1). */
 const REST_ORBIT_PITCH = defaultOrbit().pitch;
 import { robotDimensions } from '../runtime/robot';
+import { robotTarget } from '../runtime/action-spots';
 import { World } from '../runtime/world';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, lampPower } from '../runtime/lighting';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
@@ -71,7 +73,7 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
-import { SLIME_SOUNDS } from '../content/sound-cues';
+import { CLERK_SOUNDS, SLIME_SOUNDS } from '../content/sound-cues';
 import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
@@ -240,12 +242,14 @@ export function startSession(
   /** When the player last touched a key, the mouse or the wheel (seconds, page clock). */
   let lastInputAt = performance.now() / 1000;
   let aimSmooth: [number, number, number] = [...world.body.aim];
+  /** R-01 raises its head by itself out of its start capsule: the goal follows it until it is up. */
+  let headRising = world.raisingHead;
   /** Mode the head goal was last bounded for (a mode change re-bounds it, and redraws the selector). */
   let aimMode: RobotModeId | undefined;
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   /** MAINS-8: G (or « Lancer », `button`) held on a thing in hand: let go, it is thrown; a tap of G puts it down. */
-  let tossing: { readonly entity: string; readonly button: boolean; ticks: number } | undefined;
+  let tossing: { readonly entity: string; readonly button: boolean; ticks: number; /** Set by the wheel: it no longer comes and goes. */ power?: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
   /**
@@ -286,11 +290,11 @@ export function startSession(
       if (next) queue.push({ type: 'projector', disk: next });
     },
   }, () => wake());
-  // Jump charge gauge: shown while Space is held.
-  const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
-  chargeGauge.setAttribute('aria-hidden', 'true');
-  chargeGauge.append(document.createElement('i'));
-  host.append(chargeGauge);
+  // Throw gauge (MAINS-8): shown while G charges a throw. A jump charges with nothing on screen (greg, 2026-12-26).
+  const throwGauge = Object.assign(document.createElement('span'), { className: 'throw-charge', hidden: true });
+  throwGauge.setAttribute('aria-hidden', 'true');
+  throwGauge.append(document.createElement('i'));
+  host.append(throwGauge);
   /** Lens of the robot view when it opens (vertical field of view, degrees). */
   const DEFAULT_VIEW_ZOOM = 52;
   let viewZoom = DEFAULT_VIEW_ZOOM;
@@ -329,6 +333,8 @@ export function startSession(
   let left = false;
   /** The optional work of the first frame, kept while the session is held. */
   let afterRelease: (() => void) | undefined;
+  /** The shaders finish behind the loading screen, before R-01's boot: nothing runs nor is drawn. */
+  let warming = false;
   /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
   let gameHold = false;
   let awaitingRestore = false;
@@ -407,11 +413,13 @@ export function startSession(
   const loopSources = world.room.entities.filter(playsLoop);
   // One level per source, kept from one update to the next (A1: no allocation per update).
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
-  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
+  // What goes along with a piece of furniture is heard from where it is now (PORTER-2).
+  const soundPlace = (entity: Entity) => (world.riderOn(entity.id) ? world.position(entity) : entity.position);
+  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio, undefined, soundPlace);
   const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: loopKindOf(entity), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // The musics of the speakers (MUSIQUE-1): the loudest one playing where R-01 stands, one at a time.
   const musicSources = world.room.entities.flatMap(entity => entity.mechanism?.type === 'speaker' && entity.mechanism.music ? [{ entity, music: entity.mechanism.music, since: -1 }] : []);
-  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio);
+  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio, undefined, soundPlace);
   let musicAt = 0;
   const followMusic = (hearing: boolean) => {
     if (hearing) hearingMusic.update(world.player);
@@ -435,7 +443,7 @@ export function startSession(
   const machinePhase = (entity: Entity, running: boolean) => {
     const sound = running ? entity.soundEvents?.start : entity.soundEvents?.stop;
     if (!sound || options.editable || options.autopilot) return;
-    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio);
+    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio, soundPlace(entity));
     if (gain > 0 && sounds.play(sound, undefined, gain, undefined, muffled, { source: entity.id, ...(entity.soundClue ? { priority: 0 } : {}) })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
   };
   let loopsAt = -Infinity;
@@ -548,7 +556,7 @@ export function startSession(
     const speaking = mechanism?.type === 'speaker' && value === true;
     // What the robot hears of it: how loud, and muffled when a wall stands in the way.
     const { gain, muffled } = changed && (assigned || (speaking && mechanism.tones)) && !options.editable && !options.autopilot
-      ? soundPath(changed, world.player, audioBarriers, openForAudio) : { gain: 0, muffled: false };
+      ? soundPath(changed, world.player, audioBarriers, openForAudio, soundPlace(changed)) : { gain: 0, muffled: false };
     if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
@@ -688,13 +696,17 @@ export function startSession(
     world.won = true;
     playerHistory?.end('won');
     const shown = shownStats(world.room.stats);
-    if (options.editable || options.autopilot || !shown.length) { onExit?.(exit); return; }
+    const words = exitWords(entityById.get(exit));
+    // Nothing else tells that R-01 went over an invisible point (FIN-1): its table always comes.
+    const taken = entityById.get(exit)?.mechanism;
+    const told = shown.length > 0 || words !== undefined || (taken?.type === 'exit' && taken.walk === true);
+    if (options.editable || options.autopilot || !told) { onExit?.(exit); return; }
     ending = true;
     paused = true;
     void import('./end-table').then(({ showEndTable }) => {
       if (signal.aborted) return;
       showEndTable(host, {
-        title: world.room.title, shown, values: world.stats.state.values,
+        title: world.room.title, words, shown, values: world.stats.state.values,
         history: playerHistory?.history(), previous: playerHistory?.previousRecords(), rooms: world.room.floorPlan?.rooms.length,
         roomTimes: Object.entries(world.stats.state.roomTimes ?? {}).filter(([, seconds]) => seconds >= 0.5).sort((a, b) => b[1] - a[1])
           .map(([id, seconds]) => [world.room.floorPlan?.rooms.find(room => room.id === id)?.label ?? id, seconds] as const),
@@ -844,7 +856,7 @@ export function startSession(
    * Handles of a moving platform's points (lot P-2b, greg answer 210): round blue dots on the
    * points, in the same layer; pressing one hands the gesture to the editor (it drags the point).
    */
-  function showRouteHandles(points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) {
+  function showRouteHandles(points: readonly (readonly [number, number, number])[], middles: readonly (readonly [number, number, number])[], chosen: number | undefined, grab: (index: number, insert: boolean, event: PointerEvent) => void) {
     for (const handle of routeHandles) handle.element.remove();
     routeHandles = [];
     if (!points.length && !jumpLayer) return;
@@ -854,16 +866,22 @@ export function startSession(
       jumpLayer.dataset.jumpLabels = '';
       host.append(jumpLayer);
     }
-    routeHandles = points.map((at, index) => {
+    routeHandles = [...points, ...middles].map((at, order) => {
+      const insert = order >= points.length;
+      const index = insert ? order - points.length : order;
       const element = document.createElement('span');
       element.className = 'route-handle';
-      element.dataset.routeHandle = String(index);
-      element.title = `Point ${index + 1} : tirer pour le déplacer, Maj pour le monter ou le descendre`;
-      element.textContent = String(index + 1);
+      if (insert) element.dataset.routePlus = String(index);
+      else element.dataset.routeHandle = String(index);
+      if (!insert && index === chosen) element.dataset.chosen = '';
+      element.title = insert ? 'Tirer pour ajouter un point ici' : `Point ${index + 1} : tirer pour le déplacer, Maj pour le monter ou le descendre ; ses flèches X, Y, Z ; Suppr pour le retirer`;
+      element.textContent = insert ? '+' : String(index + 1);
       element.onpointerdown = event => {
         event.preventDefault();
         event.stopPropagation();
-        grab(index, event);
+        grab(index, insert, event);
+        // The keys then act on that point.
+        view.renderer.domElement.focus({ preventScroll: true });
       };
       jumpLayer!.append(element);
       return { element, at };
@@ -1010,6 +1028,10 @@ export function startSession(
           wake();
         },
         view: () => { if (heldView === undefined && !world.capsules.starting) setFirstPerson(!firstPerson); wake(); },
+        neck: direction => {
+          if (readyToSimulate() && !paused && cinematicLock() === 'none') queue.push({ type: 'head', direction });
+          wake();
+        },
         pinch: ratio => {
           if (!firstPerson) turnOrbit({ distance: orbit.distance * (1 / ratio - 1) });
           else if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom / ratio, LENS.min, LENS.max);
@@ -1058,7 +1080,7 @@ export function startSession(
   /**
    * Capability HUD (ADR 0087): the World's capability manager announces every change of state
    * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
-   * is in use (robot view, zoom, jump charge, projection from the floppy). The bar is
+   * is in use (robot view, zoom, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
   // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
@@ -1072,7 +1094,7 @@ export function startSession(
   overheatLed.setAttribute('aria-label', 'Voyant de surchauffe de la lampe');
   host.append(overheatLed);
   const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }), () => queue.push({ type: 'arms' }));
-  /** Writes the mode selector when the mode changed (after a tick, never per frame). */
+  /** Asked after each tick; writes the mode selector when the mode or the modes open to R-01 changed. */
   function presentMode() {
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
@@ -1139,7 +1161,6 @@ export function startSession(
   function presentActivity(flush = true) {
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
-    capabilities.setActive('jump', charging !== undefined);
     capabilities.setActive('laser', Boolean(laser?.open));
     capabilities.setActive('boost', pressed.has('shift') || touchBoost);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
@@ -1196,7 +1217,7 @@ export function startSession(
         sound: (event, from) => {
           // Through a speaker (SO-U7), her beep comes out of it: its reach and the walls count.
           const speaker = from ? entityById.get(from) : undefined;
-          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio, soundPlace(speaker)) : { gain: 1, muffled: false };
           if (gain > 0 && sounds.play(resolvedActionSound(world.room, event), undefined, gain, undefined, muffled)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
         },
         speak: (post, from) => {
@@ -1206,13 +1227,17 @@ export function startSession(
           const text = post.text;
           if (voice.mute || !text || options.editable || options.autopilot || !soundEnabled()) return;
           const speaker = from ? entityById.get(from) : undefined;
-          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio, soundPlace(speaker)) : { gain: 1, muffled: false };
           if (gain <= 0) return;
           void import('../audio/speech').then(({ renderSpeech, SPEECH_RATE }) => {
             if (signal.aborted) return;
             // VOIX-2 (docs/112): the level's lexicon, and her mood in her voice.
             const samples = renderSpeech(text, voice, { mood: post.mood ?? world.zia.moodOf(who), lexicon: world.room.settings?.lexicon });
-            if (samples && sounds.speech(samples, SPEECH_RATE, gain * (voice.volume ?? 1), muffled, 0.25)) expose('ziaSpoken', `${sounds.spoken}:${who}`);
+            if (samples && sounds.speech(samples, SPEECH_RATE, gain * (voice.volume ?? 1), muffled, 0.25)) {
+              expose('ziaSpoken', `${sounds.spoken}:${who}`);
+              // VOIX-4: a slower voice keeps her words on screen until she has said them.
+              ziaUi?.holdWhileSpoken(post.seq, 0.25 + samples.length / SPEECH_RATE);
+            }
           });
         },
         expose: value => expose('zia', value),
@@ -1366,6 +1391,8 @@ export function startSession(
    */
   let previewTick: ((seconds: number) => void) | undefined;
   const previewClock = new EngineClock();
+  /** Edit mode: the world that runs in the view instead of the still one (« Voir tourner » of « Animer »). */
+  let liveWorld: (() => World) | undefined;
   /** The start capsule's shot (ADR 0148), placed once. */
   let introShot: { position: [number, number, number]; target: [number, number, number] } | undefined;
   let introDone = false;
@@ -1431,7 +1458,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() ?? 0 }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1467,7 +1494,7 @@ export function startSession(
     firstPerson = value;
     if (!value) orbit = { ...orbit, yaw: clamp(world.body.aim[0], -AIM.yaw, AIM.yaw) };
   }
-  /** Space released: the jump, as strong as the charge (a short press hops). */
+  /** Space released: the jump, as strong as the charge (a short press: the plain jump). */
   function releaseJump() {
     if (!charging) return;
     const power = jumpPower(chargeSeconds());
@@ -1481,7 +1508,7 @@ export function startSession(
     if (held && !world.gripTarget && !world.dragged && cinematicLock() === 'none') tossing ??= { entity: held.id, button: false, ticks: 0 };
     else queue.push({ type: 'grip' });
   }
-  const tossPower = () => tossing && (throwPower(tossing.ticks / 30) ?? (tossing.button ? 0 : undefined));
+  const tossPower = () => tossing && (tossing.power ?? throwPower(tossing.ticks / 30) ?? (tossing.button ? 0 : undefined));
   function releaseGrip() {
     if (!tossing) return;
     const { entity } = tossing, power = tossPower();
@@ -1597,6 +1624,10 @@ export function startSession(
       // The head turns back straight by itself when the player has let it be (greg, answer 342).
       aimGoal[0] = 0;
       aimGoal[2] = 0;
+    }
+    if (headRising) {
+      aimGoal[1] = aimSmooth[1] = world.body.aim[1];
+      headRising = world.raisingHead;
     }
     const damping = 1 - Math.exp(-18 * seconds);
     const slow = 1 - Math.exp(-HEAD_BACK_RATE * seconds);
@@ -1727,7 +1758,6 @@ export function startSession(
       const range = aimRange(aimMode);
       aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
       if (!editorCamera()) orbit = { ...orbit, yaw: orbitYaw(orbit.yaw) };
-      presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
     for (const cue of world.reactionCues) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
@@ -1737,7 +1767,11 @@ export function startSession(
       if (log.length < LOG_LIMIT) log.push({ tick: tickIndex, ...(drive[0] || drive[1] ? { drive } : {}), ...(logged.length ? { actions: logged } : {}) });
       else logTruncated = true;
     }
+    const walked = world.takeWalkedExit();
+    if (walked) leave(walked.id);
     presentLift();
+    // A reaction may unlock or lock a mode while R-01 keeps its own (ADR 0255).
+    presentMode();
     presentArms();
     tickIndex++;
   }
@@ -1759,7 +1793,7 @@ export function startSession(
     };
   }
   function readyToSimulate() {
-    return firstPlayableMs !== undefined && !held && !unavailable && !awaitingRestore && !document.hidden;
+    return firstPlayableMs !== undefined && !warming && !held && !unavailable && !awaitingRestore && !document.hidden;
   }
 
   /**
@@ -1888,6 +1922,11 @@ export function startSession(
       run();
       return;
     }
+    // The shaders finish behind the loading screen: a frame drawn meanwhile would only slow them.
+    if (warming) {
+      run();
+      return;
+    }
     if (previewTick) previewClock.advance(time, rate, previewTick);
     if (eyesBoot?.holding && !paused) openCapsuleUnderBoot(time);
     else bootOpenedAt = undefined;
@@ -1981,6 +2020,17 @@ export function startSession(
       }
       world.blockKnocks.length = 0;
     }
+    // CLERK-1: a counter receives R-01, stamps its file or turns it down.
+    if (world.clerkCues.length) {
+      for (const { entity: id, event } of world.clerkCues) {
+        const clerk = entityById.get(id);
+        if (!running || !clerk || options.editable || options.autopilot) continue;
+        const cue = CLERK_SOUNDS[event];
+        const { gain, muffled } = soundPath(clerk, world.player, audioBarriers, openForAudio, clerk.position);
+        if (gain > 0 && sounds.play(resolveCue(cue, clerk.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+      world.clerkCues.length = 0;
+    }
     // SLIME-2: a slime sees R-01, touches it or is back home; its own sounds (« Sons ») replace these.
     if (world.slimeCues.length) {
       for (const { entity: id, event } of world.slimeCues) {
@@ -2028,23 +2078,24 @@ export function startSession(
       view.comic = comicMode();
       // Animated values of this instant, before deciding whether a picture is due: the view's
       // revision moves only when one really changed.
-      if (world.animation) world.animation.calm = reducedAnimations();
-      view.animate(world);
+      const drawn = liveWorld?.() ?? world;
+      if (drawn.animation) drawn.animation.calm = reducedAnimations();
+      view.animate(drawn);
       updatePivot();
       const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? lensAngle() : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
+        drawn.revision, view.revision, view.consoleKey(drawn), view.blinkKey(drawn), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, tossing?.power ?? tossing?.ticks ?? -1, world.flights.length, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
         gpuTimer?.begin();
         try {
-          view.draw(world, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
+          view.draw(drawn, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
           gpuTimer?.end(drawnFrames);
         } catch (error) {
           unavailable = true;
@@ -2079,13 +2130,13 @@ export function startSession(
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         // Ready once this first frame is on screen (the next frame callback), then the optional
         // work: background shader warm-up, focused panels (docs/32 § 6, C2).
-        requestAnimationFrame(() => {
+        const ready = () => {
           if (signal.aborted) return;
           reportBoot(host, { state: 'ready' });
           if (!awaitingRestore) canvas.dataset.robotModel = 'lowpoly';
           const optional = () => {
             browserEvent('enter');
-            if (!options.editable) view.warmShaders(warmPlan());
+            if (!options.editable && !eyesBoot) view.warmShaders(warmPlan());
             focusPanel.preload();
             loadActionSpots();
             loadTouchControls();
@@ -2093,7 +2144,22 @@ export function startSession(
           };
           if (held) afterRelease = optional;
           else optional();
-        });
+        };
+        // R-01's boot and its capsule last four seconds by the clock: the shaders are finished
+        // before them, not under them (docs/196).
+        if (eyesBoot) {
+          warming = true;
+          const text = 'Préparation des lumières…';
+          reportBoot(host, { state: 'loading', text });
+          void view.warmAhead(warmPlan(), progress => reportBoot(host, { state: 'loading', text, progress }))
+            .catch(() => undefined)
+            .then(() => {
+              if (signal.aborted) return;
+              warming = false;
+              clock.resetSimulation();
+              ready();
+            });
+        } else requestAnimationFrame(ready);
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
@@ -2168,11 +2234,10 @@ export function startSession(
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
       exposeNumbers('headAim', () => fixed(2, world.body.aim), ...world.body.aim);
       const thrown = tossPower() ?? -1;
-      const power = charging ? jumpPower(chargeSeconds()) : thrown;
-      expose('jumpCharge', !charging ? 'off' : power.toFixed(2));
+      expose('jumpCharge', charging ? jumpPower(chargeSeconds()).toFixed(2) : 'off');
       expose('throwCharge', thrown < 0 ? 'off' : thrown.toFixed(2));
-      if (gaugeHidden !== power < 0) chargeGauge.hidden = gaugeHidden = power < 0;
-      if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
+      if (gaugeHidden !== thrown < 0) throwGauge.hidden = gaugeHidden = thrown < 0;
+      if (thrown >= 0) (throwGauge.firstChild as HTMLElement).style.width = `${Math.max(4, thrown * 100)}%`;
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       if (draw) {
@@ -2290,7 +2355,7 @@ export function startSession(
         if (key !== spotsKey) {
           spotsKey = key;
           const fold = target || firstPerson ? undefined : world.foldOffer();
-          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
+          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target: firstPerson && !world.can('camera') ? robotTarget(world, list, target) : target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
         }
         if (draw) actionSpotsHud.move();
       }
@@ -2298,6 +2363,7 @@ export function startSession(
       touchControls?.update({
         firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
         jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp, laser: laser ? presence('laser') : 'hidden', laserOut: Boolean(laser?.open),
+        neck: mode.neck.min === mode.neck.max ? 'fixed' : world.body.head >= mode.neck.max ? 'top' : world.body.head <= mode.neck.min ? 'bottom' : 'free',
       });
       focusPanel.refresh();
       terminalUi?.refresh(time);
@@ -2337,6 +2403,7 @@ export function startSession(
     if (key === 'f') lampRelease();
     if (key === 'x') laser?.release();
   }, { signal });
+  let turnedAt = 0;
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
     const key = controlKey(event);
@@ -2423,10 +2490,17 @@ export function startSession(
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
     if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
     else if (key === 't' && !event.repeat && !world.heldObject && targets().list.some(manyTurns)) wind(targets().list.find(manyTurns), true);
-    else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    // MAINS-9: held down, the key keeps turning it, 15° at a time.
+    else if ((key === 'r' || key === 't') && (!event.repeat || (world.heldObject && event.timeStamp - turnedAt >= 120))) {
+      turnedAt = event.timeStamp;
+      queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    }
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
-        if (allowed('camera')) capturePending = true;
+        // Where the level gives no camera, E acts on what the robot view offers (a floppy, a button), as its button says.
+        const { list, target } = targets(), used = world.can('camera') ? undefined : robotTarget(world, list, target);
+        if (used) direct(used);
+        else if (allowed('camera')) capturePending = true;
         return;
       }
       // E opens the target's panel (or acts at once on a single-action control); E again closes it.
@@ -2450,7 +2524,7 @@ export function startSession(
     // X: held, the laser comes out and aims at the centre of the view; let go, it fires (docs/165).
     if (key === 'x' && !event.repeat) laserPress();
     if (key === ' ') {
-      // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
+      // Space jumps (and never scrolls the page while playing); held, it charges a slightly higher one.
       event.preventDefault();
       if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
@@ -2578,6 +2652,12 @@ export function startSession(
   }, { signal, capture: true });
   window.addEventListener('pointerup', event => { if (event.button === 2) lampRelease(); }, { signal });
   canvas.addEventListener('wheel', event => {
+    if (tossing) {
+      // A throw in hand: the wheel sets its strength, and keeps it there.
+      event.preventDefault();
+      tossing.power = clamp(Math.round((tossPower() ?? 0) * 20 - Math.sign(event.deltaY)) / 20, 0, 1);
+      return;
+    }
     if (firstPerson) {
       // Robot view: the wheel zooms the lens, anywhere on the view (silent when there is no zoom).
       event.preventDefault();
@@ -2660,8 +2740,8 @@ export function startSession(
       },
       /** Lines of the chosen camera (lot CM-1): range, field, sweep left and right, tilt. */
       aims: (segments: Parameters<View['setAimGuides']>[0]) => view.setAimGuides(segments),
-      routeHandles: (points: readonly (readonly [number, number, number])[], grab: (index: number, event: PointerEvent) => void) => showRouteHandles(points, grab),
-      gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
+      routeHandles: showRouteHandles,
+      gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) => view.setGizmo(mode, center, hot, flat),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
@@ -2723,9 +2803,21 @@ export function startSession(
        * Without argument the view shows the document again.
        */
       animation(engine?: AnimationEngine, tick?: (seconds: number) => void) {
+        this.live();
         view.setAnimationPreview(engine);
         previewTick = engine ? tick : undefined;
         previewClock.pause();
+        wake();
+      },
+      /** Shows a level that runs in the edit view, as in play; `tick` advances it. None: the document again. */
+      live(running?: () => World, tick?: () => void) {
+        if (!running && !liveWorld) return;
+        liveWorld = running;
+        view.setLive(running !== undefined);
+        expose('editLive', String(running !== undefined));
+        previewTick = tick;
+        previewClock.pause();
+        drawnSignature = undefined;
         wake();
       },
       /**
@@ -2932,7 +3024,7 @@ export function startSession(
       announcementHud.dispose();
       ziaUi?.dispose();
       jumpLayer?.remove();
-      chargeGauge.remove();
+      throwGauge.remove();
       actionSpotsHud?.dispose();
       touchControls?.dispose();
       laser?.dispose();

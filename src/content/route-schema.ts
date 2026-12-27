@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { planFinish } from './room';
 
 /**
  * Routes of a level (docs/54, docs/55; ADR 0129, ADR 0131): paths drawn from point to point and
@@ -52,7 +53,8 @@ export const CABLE_LOOKS = ['bare', 'conduit', 'busbar', 'tray', 'protector'] as
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 /** Kinds of barriers (docs/60 § 6): what is generated along the points. */
 /** (v84, lot TR-7b) `paint`: a band painted on a wall or a ceiling (its points on it), not solid. */
-export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper', 'paint'] as const;
+/** `low-wall` (lot MURET-1): a plain low wall, a plinth as tall as a parapet; it casts a shadow and follows its room. */
+export const BARRIER_KINDS = ['plinth', 'low-wall', 'railing', 'cord', 'handrail', 'bumper', 'paint'] as const;
 /**
  * Styles of barriers (v79, lot TR-8, docs/67): absent, the kind's first look (railing: rails;
  * cord: a rope; handrail: a round rail). Railing: `bars`, `panel` (perforated sheet), `cables`,
@@ -63,7 +65,7 @@ export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail', 'bumper',
 export const BARRIER_STYLES = ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks', 'square', 'double', 'belt', 'chain', 'dashes', 'hazard', 'arrows'] as const;
 /** The styles each kind may take (the first, absent from the room, is the kind's own). */
 export const BARRIER_KIND_STYLES = {
-  plinth: [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [], paint: ['dashes', 'hazard', 'arrows'],
+  plinth: [], 'low-wall': [], railing: ['bars', 'panel', 'cables', 'glass', 'tube', 'frame', 'mesh', 'planks'], cord: ['belt', 'double', 'chain'], handrail: ['square', 'double'], bumper: [], paint: ['dashes', 'hazard', 'arrows'],
 } as const satisfies Record<(typeof BARRIER_KINDS)[number], readonly (typeof BARRIER_STYLES)[number][]>;
 /** Colours of barriers: painted metal, bare metal and wood. */
 export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood', 'green', 'blue'] as const;
@@ -159,7 +161,7 @@ export const pipeSchema = z.strictObject({
  * A barrier along its points (v71, docs/60 § 6, lot TR-2). Its points lie on the surfaces (no
  * radius off them): on the floor for a plinth, a railing or a rope barrier, on a wall for a
  * handrail. `height`: of the plinth, of the railing's top rail, of the rope's posts; the handrail
- * is at its points' height. `radius`: of the posts and rails (half the plinth's thickness). A
+ * is at its points' height. `radius`: of the posts and rails (half the thickness of a plinth or a low wall). A
  * solid barrier stops the robot like a wall, by boxes computed by the Studio (`tube-solid.ts`).
  */
 export const barrierSchema = z.strictObject({
@@ -169,8 +171,10 @@ export const barrierSchema = z.strictObject({
   /** Look within the kind (v79, lot TR-8): absent, the kind's own. */
   style: z.optional(z.enum(BARRIER_STYLES)),
   color: z._default(z.enum(BARRIER_COLORS), 'metal'),
+  /** A low wall's material (lot MURET-2), a wall finish of the floor plan: brick, concrete, wood… Absent: the plain `color`. */
+  finish: z.optional(planFinish),
   height: z._default(num(0.03, 1.6), 1),
-  radius: z._default(num(0.005, 0.05), 0.02),
+  radius: z._default(num(0.005, 0.1), 0.02),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
   attach,
   solid: z.optional(z.boolean()),
@@ -234,7 +238,7 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
   let signals = 0;
   (routes ?? []).forEach((raw, index) => {
     if (index >= ROUTE_LIMITS.routes) {
-      issues.push({ index, path: ['routes', index], message: `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` });
+      issues.push({ index, path: ['routes', index], message: `Un niveau a au plus ${ROUTE_LIMITS.routes} tracés.` });
       return;
     }
     const parsed = routeSchema.safeParse(raw);
@@ -258,7 +262,7 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
       if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
     });
     if ((route.profile === 'cable' || route.profile === 'glow') && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
-      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles ou balisages de signal.` });
+      issues.push({ index, path: ['routes', index, 'signal'], message: `Un niveau a au plus ${ROUTE_LIMITS.signals} câbles ou balisages de signal.` });
     }
     if (isTube(route)) {
       const held = new Set<number>();

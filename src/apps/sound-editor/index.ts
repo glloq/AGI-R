@@ -47,6 +47,7 @@ import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
 import { robotSoundsPane } from './material-sounds-pane';
 import { slotPanel } from './slot-panel';
+import { freshLabel } from '../../content/fresh-label';
 import { loadBank, soundBrowser } from './sound-browser';
 import { slotFamily, slotOrigin, slotSound, slotTakesCues, slotValue, withSlot, type SoundSlot } from './sound-slots';
 import type { AvailableSound } from './catalogue/available';
@@ -429,6 +430,22 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     return !!source && !!listener && soundPath(source, listener.position, barriers, isPreviewDoorOpen).muffled;
   }
 
+  /** « Préécoute · … » and « Arrêter » leave with the sound (read at least two seconds). */
+  let previewEnd: ReturnType<typeof setInterval> | undefined;
+  function previewing(text: string) {
+    status.textContent = text;
+    clearInterval(previewEnd);
+    const since = performance.now();
+    previewEnd = setInterval(() => {
+      if (status.textContent === text && (performance.now() - since < 2000 || player.effectsPlaying)) return;
+      clearInterval(previewEnd);
+      if (status.textContent !== text) return;
+      status.textContent = '';
+      // A music tried meanwhile still plays: « Arrêter » is its.
+      stop.disabled = !musicTried;
+    }, 250);
+  }
+
   function listen(key: SoundKey, settings: CueSettings | undefined = recipeOf(key), source?: Entity) {
     const cue = isVariant(key) ? variantOf(key)?.base : key;
     if (!cue) return;
@@ -447,12 +464,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       void player.prepare().then(() => {
         if (player.play(key, performance.now(), gain, undefined, muffled)) {
           if (gain > 0) stop.disabled = false;
-          status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+          previewing(`Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`);
         }
       });
     } else if (player.play(cue, performance.now(), gain, settings, muffled)) {
       if (gain > 0) stop.disabled = false;
-      status.textContent = `Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`;
+      previewing(`Préécoute · ${soundLabel(key)}${muffled ? ' · assourdi par un mur' : ''}`);
     }
   }
 
@@ -740,7 +757,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     void player.prepare().then(() => {
       if (!player.play(key, performance.now(), level.valueAsNumber / 100)) return;
       stop.disabled = false;
-      status.textContent = `Préécoute · ${sound.label}`;
+      previewing(`Préécoute · ${sound.label}`);
     });
   }
 
@@ -907,7 +924,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   /** The inspector of the place chosen, on the right: its sound, and the whole library for another. */
   const chooser = slotPanel({
     room: () => editor.document, labels, listen: audition, favourites: favouriteSounds,
-    slot: () => slot, value: slotText, play: listenSlot, set: setSlot, select: selectSlot,
+    slot: () => robot && scripted ? undefined : slot, value: slotText, play: listenSlot, set: setSlot, select: selectSlot,
     edit: place => { const room = editor.document; const sound = room && slotSound(room, place); if (sound) editCue(sound); },
     // SONS-2: the object on the plan (its storey, centred).
     locate: id => { editor.select(id); locate.click(); },
@@ -1218,7 +1235,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       closePops(pop);
       pop.hidden = !pop.hidden;
       opener.setAttribute('aria-expanded', String(!pop.hidden));
-      if (!pop.hidden) opened?.();
+      if (pop.hidden) return;
+      opened?.();
+      // Its button far to the left (the bar on two lines): the panel stays over the plan.
+      pop.style.right = '';
+      const hidden = dock.getBoundingClientRect().left + 4 - pop.getBoundingClientRect().left;
+      if (hidden > 0) pop.style.right = `${-hidden}px`;
     });
     opener.classList.add('sound-pop-tool');
     opener.dataset[data] = '';
@@ -1227,7 +1249,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     return el('span', { className: 'sound-pop-anchor' }, opener, pop);
   };
   const addTool = popTool('Ajouter un point sonore', 'plus', addPane, 'soundAdd');
-  const diagnosticTool = popTool('Diagnostic', 'sliders', diagnosticPop, 'soundDiagnostic', () => showDiagnostic());
+  const diagnosticTool = popTool('Diagnostic', 'sliders', diagnosticPop, 'soundDiagnostic', () => { budgetLine.close(); showDiagnostic(); });
   // The diagnostic says what the sounds cost: its button sits on the line « Sons » of the budget.
   diagnosticTool.classList.add('sound-diagnostic-anchor');
   budgetLine.element.append(diagnosticTool);
@@ -1430,7 +1452,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           return [...heading, node];
         }));
         sources.scrollTop = listScroll;
-        if (!entries.length) sources.textContent = 'Aucune source correspondante.';
+        if (!entries.length) sources.textContent = query ? 'Aucune source correspondante.' : 'Aucun objet sonore dans ce niveau. « + », au-dessus du plan, en pose un ; portes, boutons et machines de Construire arrivent ici avec leur son.';
       }
       // Leaving the source closes the choice of its sound; so does an object taken out of the level.
       if (slot && ((slot.at === 'cue' && (robot || selected?.id !== slot.id)) || (slot.at === 'object' && !room.entities.some(entity => slot?.at === 'object' && entity.id === slot.id)))) slot = undefined;
@@ -1609,11 +1631,20 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           if (!kind) return;
           player.loops([{ id: 'preview', kind, gain: (active.soundLoop?.gain ?? 1) * level.valueAsNumber / 100, muffled: false }]);
           stop.disabled = false;
-          status.textContent = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
-          window.setTimeout(() => player.loops([]), 3000);
+          const told = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
+          status.textContent = told;
+          window.setTimeout(() => {
+            player.loops([]);
+            if (status.textContent !== told) return;
+            status.textContent = '';
+            stop.disabled = !musicTried;
+          }, 3000);
         }), 'loop-play');
         tryLoop.disabled = !playsLoop(active) || (!active.soundLoop && !!active.soundEvents?.run);
-        inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
+        const background = [el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop)];
+        // A sound point is there for its background noise: first, over the sounds it may also play.
+        if (active.mechanism?.type === 'speaker' && active.soundLoop) eventActions.prepend(...background);
+        else inspector.append(...background);
         // The three phases of a machine (audio v2, A5): made from an industrial component.
         if (active.mechanism && active.mechanism.type !== 'speaker') {
           const phases = Object.keys(active.soundEvents ?? {}).length;
@@ -2072,10 +2103,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     if (entity.mechanism?.type !== 'speaker') return;
     const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
       ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}),
+      // Each use its own name: the plan and the list tell them apart (docs/190).
+      ...(existing ? {} : { label: freshLabel(new Set(room.entities.map(item => item.label)), placingKind === 'continuous' ? 'Son continu' : placingKind === 'ambience' ? 'Haut-parleur d’ambiance' : 'Annonce') }),
       // A sound point: nothing to see nor to bump into, only its background noise (SO-U6).
-      ...(!existing && placingNoise ? { label: 'Point sonore', solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
+      ...(!existing && placingNoise ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Point sonore'), solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
       // A background music (MUSIQUE-1): the ready-made piece, to hear it at once.
-      ...(!existing && placingMusic ? { label: 'Musique', soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
+      ...(!existing && placingMusic ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Musique'), soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
     // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
     const loop = !existing && placingKind === 'continuous' && !placingNoise && !placingMusic && entity.mechanism.type === 'speaker'

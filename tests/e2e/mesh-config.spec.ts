@@ -20,7 +20,7 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
 
   // « Niveau » is the root (lot C5): its plan and settings, then the robot, the global light and
   // the salle (open: the document has no floor plan).

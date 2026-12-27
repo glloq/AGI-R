@@ -783,7 +783,7 @@ test.describe('atelier d’animation', () => {
     // 4. The gesture of the second remark: its track, opened on the timeline, says the same where it is set.
     await advice.nth(1).locator('[data-advice-fix="open"]').click();
     await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-anim-track-advice="solid-turn"]')).toContainText('son obstacle reste où la salle le pose');
+    await expect(page.locator('[data-anim-track-advice="solid-turn"]')).toContainText('son obstacle reste où le niveau le pose');
 
     // 5. A key between the two, selected: its interpolation is drawn next to the choice and follows it.
     await seek(page, 1);

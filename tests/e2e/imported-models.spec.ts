@@ -22,7 +22,7 @@ async function newEmptyRoom(page: Page) {
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
-  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.getByLabel('Largeur (m)').fill('4');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();

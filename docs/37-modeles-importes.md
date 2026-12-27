@@ -18,7 +18,7 @@ Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose 
 ## 2. Contrat du fichier
 
 - GLB 2.0 autonome (aucune URI externe), 25 Mio au plus. 1 unité = 1 m, axe Y vers le haut après l’export glTF de Blender (ne pas réappliquer la conversion).
-- Budgets (`MODEL_LIMITS`, `src/content/model-manifest.ts`) : 8 000 triangles, 24 maillages ou matériaux (appels de rendu), textures de 2 048 px, 64 os, 8 clips de 30 s au plus, 8 pièces mobiles, 12 boîtes de collision, côtés de 1 cm à 10 m. Au plus 32 modèles dans le navigateur.
+- Budgets (`MODEL_LIMITS`, `src/content/model-manifest.ts`) : 8 000 triangles, 24 maillages ou matériaux (appels de rendu), textures de 2 048 px, 64 os, 8 clips de 30 s au plus, 24 pièces mobiles (8 avant CLERK-3), 12 boîtes de collision, côtés de 1 cm à 10 m. Au plus 32 modèles dans le navigateur.
 - Conventions de noms, ou propriétés personnalisées (extras glTF) `agirRole` qui priment :
 
 | Nom ou `agirRole` | Effet |

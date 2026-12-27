@@ -1,5 +1,5 @@
-// Complexe, lot RIG-11 (greg 2026-12-21): R-01 takes things with its arms. Next to the unboxing
-// station, where the robot is freed and gets its gripper: a small box (one hand) and a wide one
+// Complexe, lot RIG-11 (greg 2026-12-21): R-01 takes things with its arms. North of the way out
+// of the capsule: a small box (one hand) and a wide one
 // (both hands). « R » brings the arms out (RIG-12), « G » takes the thing in front, « G » again puts it down: watch the arm reach, the
 // hand shut on it, the thing carried in the hand, then put down where R-01 faces.
 import type { Entity } from '../../../room';
@@ -7,8 +7,8 @@ import type { ComplexePart } from '../commun';
 
 export const SMALL_BOX = 'prise-petite-boite';
 export const WIDE_BOX = 'prise-grande-boite';
-export const SMALL_AT: [number, number] = [1.6, 5.0];
-export const WIDE_AT: [number, number] = [1.95, 5.65];
+export const SMALL_AT: [number, number] = [1.9, 3.1];
+export const WIDE_AT: [number, number] = [2.45, 3.1];
 
 export default {
   entities: ({ add }) => {

@@ -1,7 +1,8 @@
 // Lot POUSSE-1 (greg 2026-12-21): small props of the kit pushed by R-01, their presets, the budget per room.
 import { describe, expect, it } from 'vitest';
 import { kitAssetFits } from '../src/content/asset-kit';
-import { meshSettings, toPhysics } from '../src/content/mesh-config';
+import { handlingRefusals } from '../src/content/handling';
+import { toPhysics } from '../src/content/mesh-config';
 import { pushPreset, pushPresetAssets, PUSHED_PER_ROOM } from '../src/content/push-presets';
 import { compileLevel } from '../src/content/level-manifest';
 import { complexeRoom } from '../src/content/maps/complexe';
@@ -21,15 +22,15 @@ describe('POUSSE-1 : petits objets poussables', () => {
 
   it('un cône du catalogue (sans collision) se coche « Poussable » et garde son modèle', () => {
     const cone: Entity = { id: 'c', label: 'Cône', position: [0, 0.25, 0], size: [0.3, 0.5, 0.3], color: '#f07a2a', solid: false, model: 'traffic-cone' };
-    expect(meshSettings(cone).pushChoice).toBe(true);
+    expect(handlingRefusals(cone)).toEqual({});
     const pushed = toPhysics(cone, 'dynamic');
     expect(pushed).toMatchObject({ solid: true, model: 'traffic-cone', mechanism: { type: 'push-block', weight: 2 }, physics: { material: 'plastic', mass: 2, gravity: true } });
     // Unticked: decor again, the material kept, the block's dynamics dropped.
     const back = toPhysics(pushed, 'static');
     expect(back.mechanism).toBeUndefined();
     expect(back.physics).toEqual({ material: 'plastic' });
-    // A prop the kit does not push (a shelf, without collision) is not offered.
-    expect(meshSettings({ ...cone, model: 'shelf' }).pushChoice).toBe(false);
+    // Any prop is offered since PORTER-1, and keeps its look.
+    expect(toPhysics({ ...cone, model: 'shelf' }, 'dynamic').model).toBe('shelf');
   });
 
   it('au-delà de 15 objets poussables dans une pièce, l’analyse prévient', () => {

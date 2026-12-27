@@ -29,10 +29,10 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   const sheet = page.locator('[data-form-settings="platform"]');
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('[data-platform-kind="square"]')).toHaveAttribute('aria-pressed', 'true');
-  // 30 cm: a charged jump from the floor, on the jump aid.
+  // 30 cm: a plain jump from the floor, on the jump aid.
   await sheet.locator('[data-platform-height="0.3"]').click();
   await expect(sheet.locator('[data-platform-height="0.3"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-jump-labels] [data-jump-label="floor"]')).toHaveText('↓ 30 cm · montée : saut chargé');
+  await expect(page.locator('[data-jump-labels] [data-jump-label="floor"]')).toHaveText('↓ 30 cm · montée : saut simple');
 
   // Steps of wood with a railing: the box grows by the railing, the deck stays at 30 cm.
   await sheet.locator('[data-platform-kind="steps"]').click();
@@ -41,7 +41,7 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   await sheet.locator('[data-platform-edge="rail"]').click();
   await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-edit-size]').nth(1)).toHaveValue(/^0\.8/);
-  await expect(page.locator('[data-jump-labels] [data-jump-label="floor"]')).toHaveText('↓ 30 cm · montée : saut chargé');
+  await expect(page.locator('[data-jump-labels] [data-jump-label="floor"]')).toHaveText('↓ 30 cm · montée : saut simple');
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-marches.png` });
 
@@ -221,7 +221,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await left.locator('[data-platform-tab="belt"]').click();
   await side.locator('[data-equipment-model="floor-belt"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
-  await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis roulant au sol');
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis au sol');
 });
 
 // Lot P-5: a course in one click, each part listed and changed in its own sheet.

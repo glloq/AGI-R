@@ -5,7 +5,7 @@ import type { Entity } from '../../../room';
 
 /** The big posters of the hall (greg: five at most in the arrival room): where along which wall, share of its height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number, string][] = [
-  [2.2, 'south', 0.75, 'agir-z'], [6.4, 'south', 0.5, 'agir-recharger'], [1.6, 'west', 0.6, 'agir-energie'],
+  [4.2, 'south', 0.75, 'agir-z'], [6.4, 'south', 0.5, 'agir-recharger'], [1.6, 'west', 0.6, 'agir-energie'],
 ];
 /** Radius of the signal cable. */
 const r = 0.012;
@@ -22,13 +22,16 @@ export default {
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
     // What is still to judge on the ground floor (docs/178), nearest first.
     add(board('panneau-accueil', 'À essayer', [
+      'Salle rouge et mur sud : 11 tables [E].',
       'Mur ouest : levier, manivelle [E].',
+      'Mur sud : CLERK et son conduit.',
       'Pédale à l’ouest : le « Programme ».',
-      'Petites boîtes : [R], puis [G].',
-      '[3] humanoïde : les marches au sud.',
-      '[E] bouton rouge : les particules.',
-      'Pièce sombre : virage au boost [Maj].',
+      'Boîtes et cônes : [R], puis [G].',
+      '[3] humanoïde : la grande boîte.',
+      'Mur nord : la plateforme à vérins.',
       'La cage du tank monte à l’étage.',
+      'Là-haut : ZIA, Bleu, le terminal',
+      'et le tableau des scores.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));
     // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
     // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north

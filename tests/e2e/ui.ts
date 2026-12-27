@@ -57,7 +57,7 @@ export const hooks = {
   /** Buttons of the « Exporter » window. */
   exportNiveau: '[data-room-export]',
   exportJeu: '[data-room-game-export]',
-  /** « Créer et éditer » of the « Nouvelle scène » window (room from a 3D template). */
+  /** « Créer et éditer » of the « Nouveau niveau » window (room from a 3D template). */
   creerEtEditer: '[data-new-room-form] [type="submit"]',
   /** Tabs of the Lab's left panel (Construire, Animer, Orchestrer). */
   leftTab: {

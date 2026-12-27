@@ -24,12 +24,12 @@ export function materialRefusal(entity: Entity): string | undefined {
 
 /** Readable name of each mechanism type: the type line under the name in the inspector. */
 export const mechanismNames: Record<Mechanism['type'], string> = {
-  switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
+  switch: 'Interrupteur', exit: 'Fin du niveau', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
   'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Valeur', lamp: 'Voyant', articulated: 'Modèle articulé',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Terminal de ZIA',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
   sum: 'Calcul', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence', teleport: 'Téléportation cachée', capsule: 'Capsule de R-01',
-  'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser', 'security-camera': 'Caméra de surveillance', printer: 'Imprimante', speaker: 'Haut-parleur',
+  'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser', 'security-camera': 'Caméra de surveillance', printer: 'Imprimante', clerk: 'Guichet de CLERK', speaker: 'Haut-parleur',
   'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur', count: 'Compteur de signaux', 'game-state': 'État du jeu',
   'timed-button': 'Bouton temporisé', selector: 'Sélecteur rotatif', 'step-button': 'Bouton à crans', keypad: 'Clavier à chiffres', projector: 'Projecteur de rayon', 'photo-projector': 'Projecteur à disquette', receiver: 'Détecteur de rayon',
   'optical-filter': 'Filtre optique', splitter: 'Séparateur de faisceau', prism: 'Prisme', aperture: 'Diaphragme',
@@ -114,13 +114,14 @@ export function isConstruction(entity: Entity): boolean {
 
 /**
  * The kind under which the inspector remembers its folds (docs/103) : every wall shares its folds,
- * every screen its own, and nothing selected (the level) its own as well.
+ * every screen its own, and nothing selected (the level) its own as well. A chair stays a chair
+ * once R-01 may carry it (PORTER-1): the folds do not jump when the author chooses.
  */
 export function foldKind(entity: Entity | undefined): string {
   if (!entity) return 'level';
   if (entity.structure) return `structure-${entity.structure}`;
   if (entity.form) return `form-${entity.form.shape}`;
-  if (entity.mechanism) return `mechanism-${entity.mechanism.type}`;
+  if (entity.mechanism && !(entity.mechanism.type === 'push-block' && (entity.model || entity.importedModel))) return `mechanism-${entity.mechanism.type}`;
   if (entity.importedModel) return 'imported';
   if (entity.model) return 'decor';
   if (entity.slime) return 'slime';

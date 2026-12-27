@@ -1,4 +1,4 @@
-import type { DialogueChannel, DialogueNode, DialogueNodeKind } from '../../content/dialogues';
+import type { Dialogue, DialogueChannel, DialogueNode, DialogueNodeKind } from '../../content/dialogues';
 
 /**
  * ZN-2 (docs/166, greg 2026-12-23): one shape, one colour and one sign per kind of node, so that a
@@ -83,4 +83,22 @@ export function badge(look: NodeLook) {
   sign.textContent = LOOKS[look].icon;
   icon.append(shape, sign);
   return icon;
+}
+
+/** The ids the editor gives by itself (dialogue-edit.ts): they say no more than the kind. */
+const GIVEN = new Set(['depart', 'message', 'question', 'question-texte', 'attente', 'humeur', 'animation', 'condition', 'fin']);
+
+/** The band of a node: « Départ », « Téléphone 2 », or its own name when the author gave one (docs/190). */
+export function nodeTitle(look: NodeLook, id: string, room = 14): string {
+  const { short } = LOOKS[look];
+  const plain = (text: string) => text.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
+  const number = /-(\d+)$/.exec(id)?.[1];
+  if (plain(id) === plain(short) || GIVEN.has(id.replace(/-\d+$/, ''))) return number ? `${short} ${number}` : short;
+  return `${short} · ${id.length > room ? `${id.slice(0, room - 1)}…` : id}`;
+}
+
+/** What the messages and the lists call a node: the same words as its band, whole. */
+export function calledNode(dialogue: Dialogue, id: string): string {
+  const node = dialogue.nodes.find(item => item.id === id);
+  return node ? nodeTitle(lookOf(node), id, 80) : id;
 }

@@ -16,6 +16,8 @@ const HOT = 0xffe066;
 export class TransformGizmo {
   readonly group = new T.Group();
   private current: GizmoMode | undefined;
+  /** X and Z only: a point of the floor has no height to change. */
+  private flat = false;
   private readonly owned: { dispose(): void }[] = [];
 
   constructor(renderOrder = 4) {
@@ -56,7 +58,8 @@ export class TransformGizmo {
   get mode() { return this.current; }
 
   /** Shows the arrows, rings or handles of `mode` at `center` (no centre: hidden); `hot` is highlighted. */
-  set(mode: GizmoMode | undefined, center?: readonly number[], hot?: Axis) {
+  set(mode: GizmoMode | undefined, center?: readonly number[], hot?: Axis, flat = false) {
+    this.flat = flat;
     this.current = center ? mode : undefined;
     this.group.visible = Boolean(this.current);
     if (center) this.group.position.set(center[0]!, center[1]!, center[2]!);
@@ -79,7 +82,7 @@ export class TransformGizmo {
     const from = eye.toArray() as Vec3;
     const center = this.group.position.toArray() as Vec3;
     for (const child of this.group.children) {
-      if (child.name.startsWith(this.current ?? '-')) child.visible = !endOn(from, center, child.name.slice(-1) as Axis);
+      if (child.name.startsWith(this.current ?? '-')) child.visible = !(this.flat && child.name.endsWith('-y')) && !endOn(from, center, child.name.slice(-1) as Axis);
     }
   }
 

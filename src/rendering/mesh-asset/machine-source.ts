@@ -12,6 +12,8 @@ import { models as moreMachines } from '../kit/assets-decor-39';
 import { fitTo, REST, type Pose } from '../kit/machine-rig';
 import type { Mesher, Vec3 } from '../kit/mesher';
 import { hiddenTriangles } from '../kit/solids';
+import { CLERK_PARTS } from '../../content/clerk-parts';
+import { clerkAsset } from './clerk-source';
 
 /*
  * MESHS-9 (greg 2026-12-23, docs/169): the machines of a production line (kit lot 37) and the mobile
@@ -214,7 +216,7 @@ function amount(joint: Joint, rest: Matrix4, now: Matrix4, scale: Readonly<Vec3>
 }
 
 /** How many moving parts a machine takes in an asset. */
-export const machineParts = (id: MovingMachine) => (id in machineCycles ? machineCycles[id as keyof typeof machineCycles] : robotCycles[id as keyof typeof robotCycles]).joints.length;
+export const machineParts = (id: MovingMachine) => (id === 'clerk-station' ? CLERK_PARTS.length : (id in machineCycles ? machineCycles[id as keyof typeof machineCycles] : robotCycles[id as keyof typeof robotCycles]).joints.length);
 
 /**
  * The machine or robot `id` of the kit as a new mechanism asset, standing on the ground: its fixed
@@ -222,6 +224,7 @@ export const machineParts = (id: MovingMachine) => (id in machineCycles ? machin
  * adds to it and the asset does not hold.
  */
 export function machineAsset(id: MovingMachine, assetId: string, now: string, spec: { size?: readonly number[]; color: string; solid: boolean; shape?: PartShape }): { asset: MeshAsset; notes: string[] } {
+  if (id === 'clerk-station') return clerkAsset(assetId, now, spec);
   const info = kitAssets[id];
   const source = sourceOf(id, [...(spec.size ?? info.size)] as Vec3, spec.color, spec.shape);
   const { parts, cycle, scale } = source;

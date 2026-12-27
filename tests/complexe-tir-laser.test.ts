@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
-import { SLIME } from '../src/content/maps/complexe/parties/99-slime';
-import { LASER_TARGET } from '../src/content/maps/complexe/parties/99-tir-laser';
+import { SLIME } from './fixtures/maps/complexe-valides/99-slime';
+import { LASER_TARGET } from './fixtures/maps/complexe-valides/99-tir-laser';
 import { LASER } from '../src/runtime/laser';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 
 // Complexe, laser of R-01 (docs/165).
 it('Complexe : la cible du hall s’allume, visée depuis la sortie de la capsule', () => {
-  const world = new World(direct());
+  const world = new World(directValides());
   settle(world, 1);
   at(world, 1.7, 4, -Math.PI / 2);
   const target = world.room.entities.find(entity => entity.id === LASER_TARGET)!;
@@ -22,7 +22,7 @@ it('Complexe : la cible du hall s’allume, visée depuis la sortie de la capsul
 });
 
 it('Complexe : le slime touché s’endort, puis se réveille', () => {
-  const world = new World(direct());
+  const world = new World(directValides());
   world.slimes!.order(SLIME, 'wake');
   at(world, 10, 5.6, -Math.PI / 2);
   settle(world, 0.2);

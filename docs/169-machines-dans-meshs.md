@@ -22,7 +22,7 @@ Le jeu dessine une machine (`kit/assets-decor-37.ts`) ou un robot (`assets-decor
 
 - On les trouve dans Bibliothèque › Animés › « Machines et robots du kit », par la recherche, ou en ouvrant l'objet du niveau. Le mouvement est joué dès l'ouverture, jusqu'à « Arrêter ».
 - Depuis « Objets », la machine s'ouvre de même quand rien n'est commencé ; ajoutée à un travail en cours, elle est un seul bloc fixe (le message le dit).
-- Un assemblage (« Petite ligne de production ») garde les pièces mobiles de ses machines, dans la limite de 8 par asset ; au-delà, une note le dit.
+- Un assemblage (« Petite ligne de production ») garde les pièces mobiles de ses machines, dans la limite de 24 par asset ; au-delà, une note le dit.
 - Une copie publiée à la place d'une machine de la ligne suit son travail (`ModelRig.update`, part du cycle).
 
 ## 3. Limites
@@ -36,3 +36,5 @@ Deux causes :
 2. **Volumes que le jeu ne dessine jamais** (zones, téléportations, jonction et sortie d'une ligne ; `content/unseen-volumes.ts`), convertis en vrais blocs bleus quand un assemblage s'ouvrait dans Meshs. Ils n'y entrent plus et ne sont plus proposés à l'accueil. Dans Construire, le bouton « Zones de détection » (ZONES-1) cache aussi ceux de la ligne.
 
 **Suite (USINE-2, docs/161)** : la presse gagne deux mâchoires et deux portes, la cabine de peinture trois bras, et le tunnel de refroidissement s'ouvre avec ses trois ventilateurs.
+
+**Suite (CLERK-3, docs/197 § 8)** : CLERK s'ouvre avec ses 21 pièces mobiles. Il n'a pas de clip « cycle » : ses gestes s'essaient dans « Gestes de CLERK ».

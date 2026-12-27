@@ -22,7 +22,7 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
       return on ? 'door-open' : 'door-close';
     case 'exit':
       return on ? 'unlock' : undefined;
-    case 'terminal': case 'ai-console':
+    case 'terminal': case 'ai-console': case 'clerk':
       return on ? 'success' : undefined;
     case 'plate': case 'weight-plate':
       return on ? 'thud' : undefined;

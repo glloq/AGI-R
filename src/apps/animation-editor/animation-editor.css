@@ -77,8 +77,8 @@
 .anim-tabs button[aria-selected="true"] { background: #273942; color: var(--accent); font-weight: 700; }
 .anim-bar button[aria-pressed="true"] { background: #273942; color: var(--accent); }
 /* One line of feedback under the panes, always in the same place: what was just done, what to do next. */
-.anim-status { flex: none; display: flex; align-items: center; height: 22px; border-top: 1px solid var(--line); background: #111c24; }
-.anim-message { margin: 0; flex: 1; min-width: 0; line-height: 22px; padding: 0 10px; color: #f0d9a8; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anim-status { flex: none; display: flex; align-items: center; min-height: 22px; border-top: 1px solid var(--line); background: #111c24; }
+.anim-message { margin: 0; flex: 1; min-width: 0; line-height: 18px; padding: 2px 10px; color: #f0d9a8; font-size: .78rem; }
 /* The level's cost, always in sight (budget.ts): same colours as the behaviours' cost classes. */
 .anim-budget { flex: none; height: 18px; margin: 0 6px; padding: 0 8px; line-height: 16px; font-size: .74rem; border-radius: 9px; border: 1px solid var(--line); border-left-width: 4px; background: transparent; color: var(--text, #dfe8ee); white-space: nowrap; }
 .anim-budget[hidden] { display: none; }
@@ -137,6 +137,9 @@
 .anim-badge.is-held { border-color: #d7a464; color: #d7a464; }
 .anim-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .anim-row > button { min-width: 0; }
+/* X, Z and the heading: three fields that fit the column. */
+.anim-robot-start .anim-row { flex-wrap: wrap; }
+.anim-robot-start input[type="number"] { width: 58px; }
 .anim-row > input[type="text"], .anim-row > input[type="search"], .anim-row > select { flex: 1; min-width: 0; }
 .anim-row > input[type="number"] { width: 68px; }
 .anim-wrap, .anim-actions { flex-wrap: wrap; }
@@ -270,6 +273,8 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-prop > .level-palette-swatches, .anim-field > .level-palette-swatches { grid-row: 2; grid-column: 1 / -1; margin: 0 0 2px; }
 /* Curseurs d'articulations (lot AR-3, docs/105): one slider per joint of the selected model. */
 .anim-joints { display: grid; gap: 4px; margin-top: 4px; }
+.anim-joint-group { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.anim-joint-group:empty { display: none; }
 .anim-joint input[type='range'] { width: 100%; min-width: 0; }
 .anim-prop.anim-joint { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 3.8em auto; }
 .anim-key.is-keyed { background: #d7a464; color: #132129; }
@@ -304,6 +309,8 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 /* Pane « Cycles » (LOGIQUE-1, docs/163). */
 .anim-pane.anim-cycles:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 320px); gap: 10px; min-height: 0; overflow: hidden; }
 .anim-cycles > * { min-height: 0; overflow-y: auto; }
+.cycle-run { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 0 6px; background: var(--panel, #131c27); }
+.cycle-clock { min-width: 3.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .anim-cycles h4 { margin: 8px 0 3px; color: #8fa3b8; font-size: .78rem; }
 .cycle-row { display: grid; grid-template-columns: minmax(90px, 170px) minmax(0, 1fr) 4.2rem; gap: 8px; align-items: center; width: 100%; padding: 3px 6px; border: 1px solid transparent; background: none; text-align: left; }
 .cycle-row:hover { background: #1d2a39; }

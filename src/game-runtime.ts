@@ -34,11 +34,13 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     'Décor et modèles du niveau': 0.65,
     'Validation de la salle et préparation WebGL…': 0.8,
     'Préparation des shaders…': 0.9,
+    'Préparation des lumières…': 0.95,
   };
   /** The page's own words for a step, shortened to fit the boot's log (three lines of 36 signs). */
   const SHORT: Record<string, string> = {
     'Validation de la salle et préparation WebGL…': 'Salle et contexte WebGL',
     'Préparation des shaders…': 'Compilation des shaders',
+    'Préparation des lumières…': 'Lumières et effets',
     'Chargement de la campagne…': 'Lecture de la campagne',
   };
   /** Rooms checked so far (`… 3/7`) fill 0.1 to 0.5. */

@@ -61,6 +61,17 @@ describe('taille en chiffres (PIECES-13)', () => {
     expect(resizeRoom(plan, id, { width: 0.5 })).toHaveProperty('reason');
   });
 
+  it('place une pièce par son coin, la refuse sur une autre (FINITION-4)', async () => {
+    const { placeRoom } = await import('../src/content/rooms-in-view');
+    const { plan, first, second } = twoRooms();
+    const other = plan.rooms.find(item => item.id === second)!;
+    const moved = placeRoom(plan, first, { x: -20 });
+    if ('reason' in moved) throw new Error(moved.reason);
+    expect(moved.plan.rooms.find(item => item.id === first)).toMatchObject({ x: -20 });
+    expect(placeRoom(plan, first, { x: other.x + 0.5 })).toHaveProperty('reason');
+    expect(placeRoom(plan, 'absente', { x: 1 })).toHaveProperty('reason');
+  });
+
   it('une pièce collée suit le mur déplacé', async () => {
     const { resizeRoom } = await import('../src/content/rooms-in-view');
     const { plan, first, second } = twoRooms();

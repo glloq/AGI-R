@@ -162,7 +162,7 @@ export function draftFromPackage(files: ReadonlyMap<string, Uint8Array>, read: R
     const bytes = files.get(entry.file);
     if (!bytes) throw new Error(`Niveau « ${entry.id} » absent du paquet (${entry.file}).`);
     const opened = openLevel(bytes, read);
-    if (opened.room.id !== entry.id) throw new Error(`Niveau « ${entry.id} » : le fichier contient la salle « ${opened.room.id} ».`);
+    if (opened.room.id !== entry.id) throw new Error(`Niveau « ${entry.id} » : le fichier contient le niveau « ${opened.room.id} ».`);
     return { room: opened.room, images: opened.images, models: opened.models };
   });
   const { campaign } = manifest;

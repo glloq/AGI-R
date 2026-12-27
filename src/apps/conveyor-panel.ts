@@ -1,5 +1,5 @@
 import type { Entity, Room } from '../content/room';
-import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineOfPiece, withConveyorLine, withLineCommand, type ConveyorLine } from '../content/conveyor-line';
+import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineName, lineOfPiece, withConveyorLine, withLineCommand, type ConveyorLine } from '../content/conveyor-line';
 import { CONVEYOR_FORMATS, CONVEYOR_LIMITS, conveyorFormat, conveyorSize, withConveyorSize, withConveyorTurned, type ConveyorSize } from '../content/conveyor-size';
 import { withBeltStyle } from '../content/conveyor-look';
 import { beltLookRow } from './belt-look-panel';
@@ -97,16 +97,16 @@ export function commandRow(together: boolean, set: (together: boolean) => void):
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 
 /**
- * « Convoyeur tracé » of the inspector (lot CONVOYEURS-1, docs/132): a piece of a line laid by
+ * « Tapis tracé » of the inspector (lot CONVOYEURS-1, docs/132): a piece of a line laid by
  * points in « Outils › Plateformes › Tapis ». What it changes is the whole line's: dressing of its edges,
  * width, speed and way; its points are moved in the tool, where they show in the view.
  */
 export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefined, openTool?: (line: string) => void): HTMLElement {
   const line = lineOfPiece(room, entity)!;
-  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Convoyeur tracé'));
+  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Tapis tracé'));
   section.dataset.formSettings = 'conveyor-line';
   const count = Math.max(0, line.points.length - 1);
-  section.append(el('p', { className: 'hint' }, `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count} de la ligne « ${line.id} » : ce qui suit vaut pour toute la ligne.`));
+  section.append(el('p', { className: 'hint' }, `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count} de « ${lineName(line)} » : ce qui suit vaut pour toute la ligne.`));
   // From the line as it is now: this sheet may show an earlier state while one of its sliders is used.
   const redraw = (make: (now: ConveyorLine) => ConveyorLine) => edit?.(current => {
     const now = current.conveyorLines?.find(item => item.id === line.id);

@@ -232,8 +232,17 @@ function appearClip(entity: string): AnimationClip {
   };
 }
 
+/** The clip of a turntable (`spin`, degrees a second): its picture goes round for ever; the world carries R-01. */
+function spinClip(entity: string, spin: number): AnimationClip {
+  const duration = round(360 / Math.abs(spin));
+  return {
+    id: routeClipId(entity), label: `Plateau tournant ${entity}`, duration, delay: 0, speed: 1, loop: 'loop', end: 'hold', autoplay: true, phase: 0, priority: 0,
+    tracks: [{ id: 'tour', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys: [{ t: 0, v: [0, 0, 0] }, { t: duration, v: [0, 360 * Math.sign(spin), 0] }] }],
+  };
+}
+
 interface RouteRoom {
-  readonly entities: readonly (Traveller & { readonly id: string; readonly route?: Route | undefined; readonly trap?: Trap | undefined })[];
+  readonly entities: readonly (Traveller & { readonly id: string; readonly spin?: number | undefined; readonly route?: Route | undefined; readonly trap?: Trap | undefined })[];
 }
 
 interface Carried {
@@ -269,7 +278,7 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
   return carried;
 }
 
-/** The clips of every route and trap of the room. */
+/** The clips of every route, trap and turntable of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : entity.spin ? [spinClip(entity.id, entity.spin)] : []);
 }

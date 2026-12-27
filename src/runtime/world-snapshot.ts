@@ -1,4 +1,5 @@
 import { aiCastIds, type AiCastId } from '../content/ai-cast';
+import { clerkGestures } from '../content/clerk-gestures';
 import { faceIds } from '../content/console-faces';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
@@ -84,7 +85,7 @@ export const worldSnapshotSchema = z.strictObject({
     /** The block dragged along (lot MAINS-5); absent: none. */
     drag: z.optional(z.strictObject({ held: id, by: z.enum(['L', 'R', 'both']) })),
     /** The things thrown, still in the air (lot MAINS-8); absent: none. */
-    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(2))),
+    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(64))),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
@@ -149,6 +150,14 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** The platforms on jacks (docs/195), and R-01's footing on them: seconds out of balance, speed of the deck under it. */
+  jacks: z.optional(z.strictObject({
+    decks: z.record(id, z.strictObject({
+      pose: z.array(z.number()).check(z.length(6)), before: z.array(z.number()).check(z.length(6)),
+      phase: z.number().check(z.gte(0)), clock: z.number().check(z.gte(0)), up: z.boolean(),
+    })),
+    unsteady: z.number(), lift: z.number(),
+  })),
   /** The slimes (docs/147): their clock, whose turn it is to decide, and where each one is and what it is after. */
   slimes: z.optional(z.strictObject({
     tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
@@ -199,6 +208,10 @@ export const worldSnapshotSchema = z.strictObject({
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
   cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
+  /** Counters of CLERK (docs/197): their phase, their validation; absent without counters. */
+  clerks: z.optional(z.record(id, z.strictObject({ phase: z.enum(['work', 'greet', 'check', 'stamp', 'denied', 'open', 'next']), seconds: positive, granted: z.boolean(), crossing: z.boolean(),
+    called: z.optional(z.literal(true)), pestered: z.optional(z.int().check(z.gte(0))),
+    asked: z.optional(z.strictObject({ gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string()), seconds: positive, lasts: positive, own: z.optional(z.literal(true)) })) }))),
   /** Printers: last input, seconds printed (−1 before the first page), printed; absent without printers. */
   printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
   /** Speakers: last input, seconds spoken (−1 when silent), announcements made; absent without speakers. */
@@ -228,7 +241,7 @@ export const worldSnapshotSchema = z.strictObject({
     affections: z.optional(z.partialRecord(z.enum(otherCast), z.int().check(z.gte(0), z.lte(100)))),
     heardBy: z.optional(z.partialRecord(z.enum(otherCast), heardSchema)),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
-    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
+    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))), replied: z.optional(z.string().check(z.maxLength(ZIA_LIMITS.replied))) })).check(z.maxLength(ZIA_LIMITS.history * aiCastIds.length)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
   })),
   /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */

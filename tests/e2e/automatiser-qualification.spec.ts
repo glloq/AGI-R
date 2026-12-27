@@ -327,8 +327,8 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   expect(allTargets.length).toBeGreaterThan(1);
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const scope = page.locator('.auto-preview .auto-scope');
-  await selectEntity(page, 'caisse');
-  await expect(scope).toContainText('Salle rouge');
+  await selectEntity(page, 'sombre-cartons');
+  await expect(scope).toContainText('Pièce sombre');
   await expect.poll(hidden).toBeGreaterThan(before);
   expect(await keys()).toEqual(initial);
   await page.screenshot({ path: info.outputPath('piece.jpg') });

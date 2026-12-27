@@ -13,13 +13,13 @@ import { announcementSeconds, Speakers, TUNE_DELAY } from '../src/runtime/announ
 import { soundBudget } from '../src/apps/sound-editor/sound-budget';
 import { soundKindOf } from '../src/apps/sound-editor/source-kind';
 import { pictureKey } from '../src/apps/picture-key';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { World } from '../src/runtime/world';
 import type { Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { readRoom } from '../src/content/room-migrations';
 import { levelFile, packLevelContainer, unpackLevelContainer } from '../src/content/level-container';
-import { direct, settle } from './complexe-kit';
+import { directValides, settle } from './complexe-kit';
 import { fakeAudioContext } from './fake-audio';
 
 /** A MIDI file from its tracks of raw events. */
@@ -287,7 +287,7 @@ test('un haut-parleur en boucle suit son entrée sans rien annoncer ; une fois, 
 });
 
 test('Complexe : l’interrupteur de l’accueil allume et éteint la musique, comptée dans la ligne « Sons »', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const radio = room.entities.find(entity => entity.id === 'musique-accueil')!;
   expect(soundKindOf(room, radio)).toBe('continuous');
   const line = soundBudget(room).lines.find(item => item.id === 'music')!;
@@ -295,7 +295,7 @@ test('Complexe : l’interrupteur de l’accueil allume et éteint la musique, c
   expect(line.percent).toBeLessThan(100);
   // The edit view never builds anything again for a note.
   expect(pictureKey({ ...radio, mechanism: { ...radio.mechanism, music: CHORDS } } as Entity)).toBe(pictureKey(radio));
-  const world = new World(direct());
+  const world = new World(directValides());
   settle(world);
   expect(world.musicOn('musique-accueil')).toBe(false);
   world.player[0] = 8.5; world.player[2] = 3.5;

@@ -1,3 +1,4 @@
+import { LEVEL_END_SIZE } from './level-end';
 import { defaultProjection, isProjector } from './projectors';
 import { kitAssetFor, kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
@@ -46,6 +47,9 @@ const pieces = {
     mechanism: { type: 'capsule', start: true, opening: 'full', openSeconds: 1.6, reserve: 100000, rechargeSeconds: 8, light: true } },
   'capsule-station': { label: 'Station de recharge (capsule)', solid: true, size: [0.57, 0.48, 0.6], y: 0.24,
     mechanism: { type: 'capsule', start: false, opening: 'facade', openSeconds: 1.6, reserve: 100000, rechargeSeconds: 8, light: true } },
+  // Lot CLERK-1 (docs/197): a robot fixed to its counter; the doors it opens are wired to it.
+  clerk: { label: 'CLERK, guichet de transit', solid: true, size: [2.66, 2.23, 1.82], y: 1.115, color: '#e9ad20', model: 'clerk-station',
+    mechanism: { type: 'clerk', range: 1.6 } },
   lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
     mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
   'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,
@@ -164,7 +168,8 @@ const pieces = {
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
   plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
   'weight-plate': { label: 'Plaque de poids', solid: false, size: [0.6, 0.04, 0.6], y: 0.02, mechanism: { type: 'weight-plate', threshold: 10 } },
-  exit: { label: 'Sortie', solid: false, size: [0.65, 0.08, 0.3], y: 0.04, mechanism: { type: 'exit', locked: false } },
+  // FIN-1 (greg, 2026-12-26): a point the game never draws; driving onto it ends the level.
+  exit: { label: 'Fin du niveau', solid: false, size: LEVEL_END_SIZE, y: LEVEL_END_SIZE[1] / 2, color: '#4be08a', mechanism: { type: 'exit', locked: false, walk: true } },
   and: { label: 'Porte ET', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'and' } },
   or: { label: 'Porte OU', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'or' } },
   xor: { label: 'Porte OU exclusif', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'xor' } },

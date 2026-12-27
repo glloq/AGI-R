@@ -1,4 +1,4 @@
-import { HOLD_MAX } from './robot-modes';
+import { carriable } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
@@ -55,7 +55,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring' | 'slime'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spin' | 'jacks' | 'spring' | 'slime'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -107,7 +107,7 @@ export function physicsMode(entity: MeshEntity, room?: MovingRoom): PhysicsMode 
   const type = entity.mechanism?.type;
   if (type === 'push-block') return 'dynamic';
   if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
-  if (animated(entity, room) || entity.route || entity.trap || entity.slime) return 'kinematic';
+  if (animated(entity, room) || entity.route || entity.trap || entity.spin || entity.jacks || entity.slime) return 'kinematic';
   return 'static';
 }
 
@@ -134,12 +134,12 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   // An animated prop (by « Animer » or by a reaction) keeps a visual for its tracks.
   // A moving platform (lot P-2) stays solid: it carries R-01; so do a trap and a springboard (P-4).
   if (entity.slime) return ['simple'];
-  if (decor(entity) && (entity.route || entity.trap || entity.spring)) return ['simple', 'geometric'];
+  if (decor(entity) && (entity.route || entity.trap || entity.spring || entity.jacks)) return ['simple', 'geometric'];
   if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
   const type = entity.mechanism?.type;
   // A lectern or a roll-up (lot AF-5) is a display standing like furniture: it may block the robot.
   const standing = entity.mechanism?.type === 'decal' && (entity.mechanism.support === 'stand' || entity.mechanism.support === 'rollup');
-  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.grippable || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type) && !standing)) return ['visual'];
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || (entity.grippable && type !== 'push-block') || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type) && !standing)) return ['visual'];
   if (type && SOLID_ONLY.has(type)) return ['simple'];
   return ['visual', 'simple'];
 }
@@ -166,18 +166,10 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     /** Static decor may become a pushed block (dynamic) and back. */
     physics: collides,
     physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic' && !entity.spring,
-    /**
-     * « Poussable par R-01 » (POUSSE-1): the same choice, also for a small prop of the kit drawn
-     * without collision (a cone from the catalogue), that pushing makes solid.
-     */
-    pushChoice: !entity.structure && !entity.angle && !entity.tilt && !entity.spring && physicsMode(entity, room) !== 'kinematic'
-      && (entity.mechanism?.type === 'push-block' || (isDecor && (collides || (kind === 'visual' && !!entity.model && kitAssetFits(entity.model, 'push-block'))))),
     robot: collides,
     camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
-    /** R-01 takes light props (validation decides which). */
-    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= HOLD_MAX.both,
     shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
     visibility: kind !== 'trigger' && !entity.backstage,
   };
@@ -291,17 +283,18 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
   if (mode === 'dynamic') delete (rest as { projection?: unknown }).projection;
   if (mode === 'dynamic') {
     // A prop of POUSSE-1 weighs what the real thing weighs, the first time (the author's values stay).
-    const preset = entity.physics ? undefined : pushPreset(entity.model);
+    const preset = entity.physics && !(Object.keys(entity.physics).length === 1 && entity.physics.material) ? undefined : pushPreset(entity.model);
     const mass = preset?.mass;
     const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
-    // A light one is dragged too (MAINS-5): a cone, a chair, a bin.
-    const handy = mass !== undefined && mass <= DRAG_PRESET ? { hold: { how: 'drag' as const } } : {};
-    return fitted(withMesh(preset ? { ...pushed, physics: preset, ...handy } : pushed, { geometric: undefined, lod: undefined }));
+    // A light one is carried too (MAINS-9: a cone, a chair), or dragged when it is too large for the hands (MAINS-5).
+    const handy = mass === undefined || mass > DRAG_PRESET ? {} : carriable(entity.size) ? { grippable: true as const } : { hold: { how: 'drag' as const } };
+    return fitted(withMesh(preset ? { ...pushed, physics: { ...preset, ...entity.physics }, ...handy } : pushed, { geometric: undefined, lod: undefined }));
   }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };
   delete next.mechanism;
   delete (next as { hold?: unknown }).hold;
+  delete (next as { grippable?: unknown }).grippable;
   return fitted(next);
 }
 

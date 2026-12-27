@@ -1,6 +1,7 @@
+import { JACK_DIALS } from './jacks';
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
-import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
+import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, puzzleTablePrefab, slidingPrefab, tablePrefabs } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { linePrefabs } from './line-prefabs';
 import { robotArmPrefabs } from './robot-arm-prefabs';
@@ -81,6 +82,10 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...cabinetPrefabs,
   // Lot LOGIQUE-1 (docs/164): the components table.
   'logic-table': logicTablePrefab,
+  // Lots TABLES-1 and TABLES-3: the other puzzle tables of the family, one each. `table-puzzle` was
+  // their only card: no longer offered, kept for the levels built with it.
+  ...tablePrefabs,
+  'table-puzzle': puzzleTablePrefab(),
   // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
   'electric-cabinet': electricCabinetPrefab,
   console: {
@@ -339,11 +344,14 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
       if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);
+      if (copy.mechanism?.type === 'clerk') copy.mechanism.exits = copy.mechanism.exits?.map(exit => ({ door: scoped(exit.door), when: scoped(exit.when) }));
       if (copy.parent) copy.parent = scoped(copy.parent);
       if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.mechanism?.type === 'part-station' && copy.mechanism.feeds) copy.mechanism.feeds = scoped(copy.mechanism.feeds);
       if (copy.mechanism?.type === 'conveyor' && copy.mechanism.lead) copy.mechanism.lead = scoped(copy.mechanism.lead);
       if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
+      if (copy.jacks?.on) copy.jacks.on = scoped(copy.jacks.on);
+      for (const dial of JACK_DIALS) { const source = copy.jacks?.dials?.[dial]; if (source) copy.jacks!.dials![dial] = scoped(source); }
       for (const jet of copy.particles ?? []) if (jet.on) jet.on = scoped(jet.on);
       if (copy.route?.on) copy.route.on = scoped(copy.route.on);
       for (const leg of copy.route?.legs ?? []) if (leg.on) leg.on = scoped(leg.on);

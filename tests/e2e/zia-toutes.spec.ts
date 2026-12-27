@@ -17,17 +17,17 @@ test('ALL-IA : Bleu a ses échanges, ses mots-clés dans sa voix, ses humeurs et
   // Quand le joueur écrit : sa personnalité de base, dans sa voix, et l'essai lui répond.
   await page.locator('[data-term-tab="keywords"]').click();
   await expect(page.locator('[data-zia-keywords]')).toHaveAttribute('data-zia-keywords', 'bleu');
-  await page.locator('[data-zia-common-keywords="bleu"]').click();
-  await expect(page.locator('[data-zia-keyword="bleu-merci"]')).toBeVisible();
+  await page.locator('[data-zia-talk-on="bleu"]').check();
+  await expect(page.locator('[data-zia-talk-group]').first()).toBeVisible();
   await page.locator('[data-zia-keyword-try]').fill('merci beaucoup');
   await page.locator('[data-zia-keyword-try]').press('Enter');
-  await expect(page.locator('[data-zia-keyword-log]')).toContainText('bleu-merci');
+  await expect(page.locator('[data-zia-keyword-log]')).toContainText('base, sujet');
 
   // Humeurs et affection : les siennes.
   await page.locator('[data-term-tab="moods"]').click();
   await expect(page.locator('[data-zia-affection-summary]')).toHaveAttribute('data-zia-affection-summary', 'bleu');
   await expect(page.locator('[data-zia-affection-summary]')).toContainText('Affection de Bleu');
-  await expect(page.locator('[data-zia-affection-summary]')).toContainText('mot-clé « merci »');
+  await expect(page.locator('[data-zia-affection-summary]')).toContainText('base de discussion');
 
   // Échanges : un nouvel échange est écrit par Bleu, avec son affection.
   await page.locator('[data-term-tab="exchanges"]').click();
@@ -39,5 +39,5 @@ test('ALL-IA : Bleu a ses échanges, ses mots-clés dans sa voix, ses humeurs et
   await page.locator('[data-cast-who="zia"]').click();
   await page.locator('[data-term-tab="keywords"]').click();
   await expect(page.locator('[data-zia-keywords]')).toHaveAttribute('data-zia-keywords', 'zia');
-  await expect(page.locator('[data-zia-keyword="bleu-merci"]')).toHaveCount(0);
+  await expect(page.locator('[data-zia-talk-on="zia"]')).not.toBeChecked();
 });

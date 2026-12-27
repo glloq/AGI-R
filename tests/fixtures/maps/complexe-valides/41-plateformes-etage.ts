@@ -3,7 +3,7 @@
 // that carries R-01. They left the map greg tests on; this part puts them back for their tests.
 import { piece } from '../../../../src/content/demos/demo-kit';
 import { platform, up, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
-import { robot } from '../../../../src/content/maps/complexe/parties/99-robots-mobiles';
+import { robot } from './99-robots-mobiles';
 import type { Entity } from '../../../../src/content/room';
 
 export const AGV = 'robot-agv';

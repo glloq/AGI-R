@@ -125,14 +125,14 @@ export function checkLevelParts(
   const room = read(roomInput);
   const used = new Set(textureIdsOf(room));
   const checkedImages = images.map(image => {
-    if (!used.has(image.id)) throw new Error(`Image ${image.id} jointe mais pas utilisée par la salle.`);
+    if (!used.has(image.id)) throw new Error(`Image ${image.id} jointe mais pas utilisée par le niveau.`);
     if (image.bytes.byteLength > MAX_TEXTURE_BYTES) throw new Error(`Image ${image.label} : plus de 8 Mio.`);
     if (!sniffImage(image.bytes)) throw new Error(`Image ${image.label} : PNG, JPEG ou WebP attendu.`);
     return { id: image.id, label: image.label, bytes: image.bytes };
   });
   const usedModels = new Set(modelIdsOf(room));
   const checkedModels = models.map(model => {
-    if (!usedModels.has(model.id)) throw new Error(`Modèle ${model.id} joint mais pas utilisé par la salle.`);
+    if (!usedModels.has(model.id)) throw new Error(`Modèle ${model.id} joint mais pas utilisé par le niveau.`);
     if (model.bytes.byteLength > MODEL_LIMITS.bytes) throw new Error(`Modèle ${model.label} : plus de 25 Mio.`);
     readGlbJson(model.bytes);
     return { id: model.id, label: model.label, bytes: model.bytes, manifest: modelManifestSchema.parse(model.manifest) };

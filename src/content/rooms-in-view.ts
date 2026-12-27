@@ -1,4 +1,4 @@
-import { checkFloorPlan, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
+import { checkFloorPlan, moveRoom, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
 import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
@@ -107,6 +107,47 @@ export function snapToWalls(plan: FloorPlan, rect: Rect, reach = 0.45, step = 0)
   x0 = set(nearest('z', x0, z0, z1), x0);
   x1 = set(nearest('z', x1, z0, z1), x1);
   return { rect: { x: fixed(x0), z: fixed(z0), width: fixed(x1 - x0), depth: fixed(z1 - z0) }, snapped };
+}
+
+/**
+ * A room slid near others (FINITION-1, docs/190), as a rectangle drawn near them: within `reach` of a
+ * wall facing it, it is set against that wall, and its other sides line up with the room it now
+ * touches. Left 5 cm apart, two rooms look joined and the door between them leads nowhere.
+ * Gives the shift to apply.
+ */
+export function glueRoomMove(plan: FloorPlan, roomId: string, shift: Point, step = 0, reach = 0.45): { shift: Point; glued: boolean } {
+  const room = plan.rooms.find(item => item.id === roomId);
+  const others = plan.rooms.filter(item => item.id !== roomId).flatMap(roomRects);
+  if (!room || !others.length) return { shift, glued: false };
+  const own = roomRects(room);
+  const at = [shift[0], shift[1]] as [number, number];
+  const start = ['x', 'z'] as const;
+  const size = ['width', 'depth'] as const;
+  /** The smallest shift along `axis` that brings a side onto a side of a room facing it; `flush`: sides of the same hand, of a room touched. */
+  const nearest = (axis: 0 | 1, flush: boolean) => {
+    const across = axis === 0 ? 1 : 0;
+    let best: number | undefined;
+    for (const part of own) for (const other of others) {
+      const from = part[start[across]] + at[across];
+      const gap = Math.max(from, other[start[across]]) - Math.min(from + part[size[across]], other[start[across]] + other[size[across]]);
+      if (flush ? Math.abs(gap) > 1e-3 : gap > -EPS) continue;
+      const [low, high] = [part[start[axis]] + at[axis], part[start[axis]] + at[axis] + part[size[axis]]];
+      const [otherLow, otherHigh] = [other[start[axis]], other[start[axis]] + other[size[axis]]];
+      for (const move of flush ? [otherLow - low, otherHigh - high] : [otherHigh - low, otherLow - high]) {
+        if (Math.abs(move) <= reach && (best === undefined || Math.abs(move) < Math.abs(best))) best = move;
+      }
+    }
+    return best;
+  };
+  // The nearest wall first; then a second one it still faces (the corner of an L), else the sides line up.
+  const [x, z] = [nearest(0, false), nearest(1, false)];
+  if (x === undefined && z === undefined) return { shift, glued: false };
+  const first = z === undefined || (x !== undefined && Math.abs(x) <= Math.abs(z)) ? 0 : 1;
+  const second = first === 0 ? 1 : 0;
+  at[first] = fixed(at[first] + (first === 0 ? x : z)!);
+  const line = nearest(second, false) ?? nearest(second, true);
+  at[second] = fixed(line === undefined ? snap(at[second], step) : at[second] + line);
+  return { shift: at, glued: true };
 }
 
 /** The walls a room shares with the other rooms of its storey's plan, longest first. */
@@ -238,6 +279,16 @@ export function resizeRoom(plan: FloorPlan, roomId: string, size: { width?: numb
   }
   const before = new Set(checkFloorPlan(plan));
   const added = checkFloorPlan(next).find(problem => !before.has(problem));
+  return added ? { reason: added } : { plan: next };
+}
+
+/** A room put at `x`, `z` (its north-west corner) with its doors, pillars and lamps; refused as `resizeRoom` is. */
+export function placeRoom(plan: FloorPlan, roomId: string, at: { x?: number; z?: number }): { plan: FloorPlan } | { reason: string } {
+  const room = plan.rooms.find(item => item.id === roomId);
+  if (!room) return { reason: 'Cette pièce n’existe plus.' };
+  const next = moveRoom(plan, roomId, at.x ?? room.x, at.z ?? room.z);
+  const before = new Set(checkFloorPlan({ ...plan, stairs: [] }));
+  const added = checkFloorPlan({ ...next, stairs: [] }).find(problem => !before.has(problem));
   return added ? { reason: added } : { plan: next };
 }
 

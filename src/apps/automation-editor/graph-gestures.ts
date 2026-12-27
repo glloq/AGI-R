@@ -186,9 +186,9 @@ export function mountGraphGestures(host: GesturesHost, signal: AbortSignal) {
           { id: 'isolate', text: 'Isoler le montage et ses voisins', run: () => host.isolate() },
           { id: 'preview-copy', text: 'Aperçu de la copie…', run: () => host.previewCopy() }] : []),
         { id: 'copy', text: several ? 'Dupliquer avec leurs fils' : 'Dupliquer avec ses fils', key: 'Ctrl+D', run: () => host.duplicate() },
-        { id: 'locate', text: 'Montrer dans la salle', run: () => host.locate(item.id) },
+        { id: 'locate', text: 'Montrer dans le niveau', run: () => host.locate(item.id) },
         ...(several ? [] : animate),
-        { id: 'remove', text: several ? 'Retirer les blocs logiques' : 'Retirer le bloc', key: 'Suppr', ...(host.selected().some(id => host.isBlock(id)) ? {} : { disabled: 'Un objet de la salle se supprime depuis « Construire ».' }), run: () => host.remove() },
+        { id: 'remove', text: several ? 'Retirer les blocs logiques' : 'Retirer le bloc', key: 'Suppr', ...(host.selected().some(id => host.isBlock(id)) ? {} : { disabled: 'Un objet du niveau se supprime depuis « Construire ».' }), run: () => host.remove() },
       ] };
     }
     if (item) {

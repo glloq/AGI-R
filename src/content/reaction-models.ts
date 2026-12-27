@@ -229,9 +229,12 @@ export function applyModel<R extends ReactionRoom>(room: R, model: ReactionModel
   const fresh = (base: string) => { const id = freshId(base, taken); taken.add(id); return id; };
   const made = model.build(chosen, fresh);
   const names = model.slots.map(slot => `${slot.label} : « ${chosen[slot.key]!.label} »`).join(', ');
+  // A slot filled for want of the kind it asks for (a lamp in « Porte ») is said, not left to be found (docs/190).
+  const odd = model.slots.filter(slot => slot.prefer && !slot.prefer.includes(chosen[slot.key]!.mechanism?.type ?? '') && !preferred.includes(chosen[slot.key]!.id));
+  const lacking = odd.map(slot => ` Rien de libre pour « ${slot.label} » : « ${chosen[slot.key]!.label} » en tient lieu.`).join('');
   return {
     room: { ...room, reactions: [...room.reactions ?? [], ...made.reactions], ...(made.memories.length || room.memories ? { memories: [...room.memories ?? [], ...made.memories] } : {}) },
     reactions: made.reactions,
-    text: `Modèle « ${model.label} » écrit${names ? ` avec ${names}` : ''}. Changez les objets dans la fiche si ce ne sont pas les bons.`,
+    text: `Modèle « ${model.label} » écrit${names ? ` avec ${names}` : ''}.${lacking} Changez les objets dans la fiche si ce ne sont pas les bons.`,
   };
 }

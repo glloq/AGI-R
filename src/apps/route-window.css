@@ -149,12 +149,17 @@
 .route-edit-panel { display: grid; gap: 6px; margin: 6px 0 8px; padding: 8px; border: 1px solid #33454f; border-radius: 6px; background: #16222a; }
 .route-edit-panel[hidden] { display: none; }
 .route-edit-panel .route-edit { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
-.route-leave { height: 26px; margin: 0; font-size: 12px; }
+.route-leave { height: 26px; min-height: 0; margin: 0; padding: 0 8px; font-size: 12px; }
 .route-edit-panel { min-width: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
 .route-edit-panel .route-settings .line-bar { flex-wrap: wrap; width: 100%; }
 .route-edit-panel .route-settings .line-bar > * { max-width: 100%; }
 .route-edit-panel .route-edit button span { display: none; }
 .route-edit-panel .route-edit button { padding: 0 2px; }
+/* FINITION-4: in the inspector for the chosen route, wide enough to say what each button does. */
+[data-tool-inspector] .route-edit-panel { margin: 0; padding: 0; border: 0; background: none; }
+[data-tool-inspector] .route-edit-panel .route-edit { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-tool-inspector] .route-edit-panel .route-edit button { gap: 4px; }
+[data-tool-inspector] .route-edit-panel .route-edit button span { display: inline; font-size: 12px; }
 .route-edit-panel .tube-points li { grid-template-columns: 20px repeat(3, minmax(0, 1fr)) 16px 16px; gap: 2px; }
 .route-edit-panel .tube-points li > button:not(.tube-point-pick) { font-size: 12px; }
 .route-edit-panel .tube-points input { padding: 0 2px; font-size: 10.5px; }
@@ -169,8 +174,8 @@
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }
 .route-model-tiles img { width: 40px; height: 40px; border-radius: 3px; background: #20262b; object-fit: contain; }
 /* BORNES-1: the four cabinets, large enough to tell their bodies apart. */
-[data-equipment-group="Bornes"] .route-model-tiles { grid-template-columns: 1fr 1fr; }
-[data-equipment-group="Bornes"] img { width: 84px; height: 84px; }
+:is([data-equipment-group="Bornes"], [data-equipment-group="Tables d’énigme"]) .route-model-tiles { grid-template-columns: 1fr 1fr; }
+:is([data-equipment-group="Bornes"], [data-equipment-group="Tables d’énigme"]) img { width: 84px; height: 84px; }
 .route-model-tiles small { display: block; margin-top: 1px; opacity: .75; }
 /* CONDUITS-1: the draw button is the step to take, shown first. */
 /* Lot CD-7: how to lay a duct, first; the next duct's settings folded under its kind. */
@@ -300,3 +305,8 @@
 .way-bar { position: absolute; z-index: 6; left: 50%; top: 52px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 32px); padding: 6px 10px; border: 1px solid #3d7fb5; border-radius: 8px; background: rgba(16, 28, 37, 0.94); color: #e6eef2; font-size: 12px; }
 .way-bar[hidden] { display: none; }
 .way-bar button { flex: none; min-height: 26px; margin: 0; padding: 2px 8px; font-size: 12px; }
+/* Lot MURET-2: a low wall's material, in place of its colours. */
+.line-colors[hidden], .low-wall-finish[hidden] { display: none; }
+.low-wall-finish { display: grid; gap: 4px; flex-basis: 100%; min-width: 0; }
+.low-wall-finish .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+.low-wall-finish > button[aria-pressed='true'] { border-color: #f2c68f; }

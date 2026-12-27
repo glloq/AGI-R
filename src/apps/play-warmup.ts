@@ -1,5 +1,6 @@
 import type { GraphicsProfile } from '../core/graphics-profiles';
 import type { Room } from '../content/room';
+import type { BootUpdate } from '../loading/browser';
 import { warmPlayPrograms, warmupKey } from '../rendering/play-warmup';
 
 /** Without a gesture for this long, the author is thinking (ms). */
@@ -7,6 +8,8 @@ const IDLE_MS = 2000;
 /** Once started, a gesture holds it for this long only: each step is short (ms). */
 const HOLD_MS = 500;
 const CHECK_MS = 1000;
+/** After a level comes on screen: its robot, pictures and panels are still arriving (ms). */
+const SETTLE_MS = 2000;
 const GESTURES = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
 
 /**
@@ -23,7 +26,14 @@ export function mountPlayWarmup(stage: HTMLElement, room: () => Room | undefined
   let run: AbortController | undefined;
   let seen: Room | undefined;
   let done = '';
-  const gesture = () => { last = performance.now(); };
+  /** The level is on screen: an opening is no rest, preparing under it made it longer (docs/196). */
+  let opened = false;
+  const gesture = () => { last = Math.max(last, performance.now()); };
+  const boot = (event: Event) => {
+    opened = (event as CustomEvent<BootUpdate>).detail.state === 'ready';
+    if (opened) last = performance.now() + SETTLE_MS;
+  };
+  stage.addEventListener('agi-boot', boot);
   for (const name of GESTURES) window.addEventListener(name, gesture, { capture: true, passive: true });
   const thinking = (since = IDLE_MS) => performance.now() - last >= since && !document.hidden;
   const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
@@ -33,7 +43,7 @@ export function mountPlayWarmup(stage: HTMLElement, room: () => Room | undefined
   };
   const check = () => {
     const current = room();
-    if (run || !current || current === seen || !thinking()) return;
+    if (run || !opened || !current || current === seen || !thinking()) return;
     seen = current;
     const look = profile();
     const key = warmupKey(current, look);
@@ -65,6 +75,7 @@ export function mountPlayWarmup(stage: HTMLElement, room: () => Room | undefined
     dispose() {
       stop();
       clearInterval(timer);
+      stage.removeEventListener('agi-boot', boot);
       for (const name of GESTURES) window.removeEventListener(name, gesture, { capture: true });
     },
   };

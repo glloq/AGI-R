@@ -104,7 +104,7 @@ test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l�
   // « Départ de la salle » takes it away: the room's start again.
   await page.locator('[data-anim-robot-from="room"]').click();
   await expect(page.locator('[data-anim-robot-start]')).toHaveAttribute('data-anim-robot-start', 'room');
-  await expect(page.locator('.anim-status')).toContainText('le départ de la salle');
+  await expect(page.locator('.anim-status')).toContainText('le départ du niveau');
 
   // A start inside the crate: the diagnostic says so; « Devant l’objet » puts it in front, facing it.
   await page.locator('[data-anim-robot-start] [data-key="robot.from.x"]').fill('0');

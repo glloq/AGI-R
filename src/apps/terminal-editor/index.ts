@@ -79,7 +79,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const room = () => editor.document ?? undefined;
   function commitRoom(candidate: Room) {
     if (editor.commit(candidate)) return true;
-    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'la salle ne serait plus valide.'}`);
+    report(`Refusé — ${host.querySelector('[data-edit-message]')?.textContent || 'le niveau ne serait plus valide.'}`);
     return false;
   }
 
@@ -122,7 +122,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   const sectionButtons = new Map<Tab, HTMLButtonElement>();
   for (const item of ziaSections) {
-    const entry = button(item.label, () => { tab = item.id; render(); }, item.hint, { termTab: item.id });
+    const entry = button(item.label, () => { if (tab !== item.id) report(''); tab = item.id; render(); }, item.hint, { termTab: item.id });
     sectionButtons.set(item.id, entry);
     ziaNav.append(entry);
   }

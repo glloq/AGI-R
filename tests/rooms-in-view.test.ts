@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, roomAt, singleRoomPlan } from '../src/content/floor-plan';
 import { storeyCount, storeyPlan } from '../src/content/floor-plan-storeys';
-import { addStoreyOnTop, linkRoom, rectBetween, removeTopStorey, roomBeside, sharedWalls, snapToWalls } from '../src/content/rooms-in-view';
+import { addStoreyOnTop, glueRoomMove, linkRoom, rectBetween, removeTopStorey, roomBeside, sharedWalls, snapToWalls } from '../src/content/rooms-in-view';
 
 const base = () => singleRoomPlan(6, 5, 2.6);
 
@@ -43,6 +43,22 @@ describe('pièces dans la vue', () => {
     expect(rect.width).toBe(4);
     expect(rect.x).toBe(east);
     expect(snapped).toBeGreaterThan(0);
+  });
+
+  it('colle une pièce glissée près d’une autre, bords alignés (FINITION-1)', () => {
+    const plan = base();
+    const room = plan.rooms[0]!;
+    const east = room.x + room.width;
+    const far = roomBeside(plan, [east + 2, room.z + 1], [east + 6, room.z + 4], 0, 'none');
+    if (!far || 'reason' in far) throw new Error('pièce refusée');
+    // 1,95 m to the west: 5 cm from the wall, 1 m too low; the sides are too far to line up.
+    expect(glueRoomMove(far.plan, far.id, [-1.95, 0], 0.05)).toEqual({ shift: [-2, 0], glued: true });
+    // Slightly inside the wall, and 10 cm from lining up with the north side.
+    expect(glueRoomMove(far.plan, far.id, [-2.2, -0.9], 0.05)).toEqual({ shift: [-2, -1], glued: true });
+    // Near the corner only: against the wall, never corner to corner.
+    expect(glueRoomMove(far.plan, far.id, [-2.1, 3.7], 0.05).glued).toBe(true);
+    // Too far: moved freely.
+    expect(glueRoomMove(far.plan, far.id, [-1, 0], 0.05)).toEqual({ shift: [-1, 0], glued: false });
   });
 
   it('crée une pièce collée à une autre, reliée par un passage, sans l’entailler', () => {

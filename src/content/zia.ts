@@ -117,7 +117,7 @@ export function affectionTone(affection: number, mood: ZiaMood): ZiaMood {
 }
 
 /** Choices one message offers at most; messages kept in her conversation. */
-export const ZIA_LIMITS = { choices: 4, history: 30, pending: 8 } as const;
+export const ZIA_LIMITS = { choices: 4, history: 30, pending: 8, replied: 250 } as const;
 
 /**
  * The typical replies a level offers, as the Lab lists them: the author's first (theirs replace

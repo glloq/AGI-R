@@ -10,6 +10,8 @@ import { insertPrefab } from '../src/content/prefabs';
 import { EQUIPMENT } from '../src/content/equipment';
 import { catalogue } from '../src/content/mini-games';
 import { cabinetKey, GENERATIONS } from '../src/content/mini-game-generations';
+import { TABLE_KINDS } from '../src/content/tables/kinds';
+import { TABLE_WORDS } from '../src/content/tables/words';
 import { roomSchema } from '../src/content/room-migrations';
 
 for (const id of ['g0', 'g2', 'g3'] as const) {
@@ -45,7 +47,9 @@ for (const id of ['g0', 'g2', 'g3'] as const) {
 }
 
 it('BORNES-1 · une borne par génération, sur un jeu de sa génération', () => {
-  expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual([...GENERATIONS.map(id => `prefab:${cabinetKey(id)}`), 'prefab:logic-table']);
+  // TABLES-3: then the components table and one card for each of the eleven other puzzle tables.
+  expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual([...GENERATIONS.map(id => `prefab:${cabinetKey(id)}`), 'prefab:logic-table', ...TABLE_KINDS.map(kind => `prefab:table-${kind}`)]);
+  expect(EQUIPMENT.minigame.models.slice(-TABLE_KINDS.length).map(model => model.label)).toEqual(TABLE_KINDS.map(kind => TABLE_WORDS[kind].label));
   const room = GENERATIONS.reduce((level, id, i) => insertPrefab(level, cabinetKey(id), [i * 1.5 - 2, 0, 0]),
     createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }));
   const read = roomSchema.parse(JSON.parse(JSON.stringify(room)));

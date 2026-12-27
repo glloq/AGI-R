@@ -15,17 +15,20 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
   // A duct's roof too (CONDUITS-13c, greg 2026-12-21): its inside is seen from above with the rooms'.
   const ceilings = entities.filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' || isDuctRoof(entity.id) ||
     (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
-  // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
-  return [...new Set([...ceilings.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
+  // With what hangs from them (ceiling lights): the inside of the rooms is seen from above. A lamp of
+  // the plan is on its ceiling, even once the plan was redrawn and lost the link (FINITION-6).
+  const lamps = entities.filter(entity => entity.structure === 'light' && entity.id.startsWith('plan-light-'));
+  return [...new Set([...ceilings.map(entity => entity.id), ...lamps.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
 }
 
 /**
  * A volume that detects R-01 (doors, screens, announcements, ducts), drawn as a translucent box in
  * the editor only (« Zones de détection »), and where a production line merges or takes its parts
- * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports stay shown.
+ * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports and the
+ * end of the level stay shown.
  */
-export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model'>) {
-  return unseenVolume(entity) && entity.mechanism?.type !== 'teleport';
+export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model' | 'importedModel'>) {
+  return unseenVolume(entity) && entity.mechanism?.type !== 'teleport' && entity.mechanism?.type !== 'exit';
 }
 
 export interface ViewAids {

@@ -6,11 +6,11 @@ export type HandGesture = 'press' | 'flip' | 'turn' | 'wind' | 'pull' | 'insert'
 
 /** The mechanisms E acts on: a new one says its gesture here, or `null` (an exit, a screen, a block R-01 shoves). */
 type Handled = 'switch' | 'exit' | 'terminal' | 'lever' | 'crank' | 'item' | 'socket' | 'ai-console' | 'photo-projector' | 'push-block' |
-  'speaker' | 'counter' | 'timed-button' | 'selector' | 'step-button' | 'keypad';
+  'speaker' | 'clerk' | 'counter' | 'timed-button' | 'selector' | 'step-button' | 'keypad';
 const gestures: Record<Handled, HandGesture | null> = {
   switch: 'press', 'timed-button': 'press', 'step-button': 'press', counter: 'press', keypad: 'press', speaker: 'press',
   lever: 'flip', selector: 'turn', crank: 'wind', socket: 'insert', 'photo-projector': 'insert', item: 'take',
-  exit: null, terminal: null, 'ai-console': null, 'push-block': null,
+  exit: null, terminal: null, 'ai-console': null, 'push-block': null, clerk: null,
 };
 /** The kit models whose handle says another gesture than their mechanism. */
 const modelGestures: Readonly<Record<string, HandGesture>> = { 'pull-handle': 'pull', 'switch-box': 'flip' };
@@ -47,9 +47,18 @@ export function handGets(mode: RobotModeId, far: number, low: number, high: numb
 /** A crank E keeps turning while it is held (MAINS-7). */
 export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | undefined }) => mechanism?.type === 'crank' && mechanism.perTurn !== undefined;
 
-/** Whether a thing in hand may be thrown (MAINS-8): its author says so, else all but the optical parts. */
+/** Whether a thing in hand may be thrown (MAINS-8): its author says so, else all but the optical parts. A block R-01 carries too (MAINS-9). */
 export const canThrow = ({ hold, mechanism }: { readonly hold?: { readonly throw?: boolean | undefined } | undefined; readonly mechanism?: Mechanism | undefined }) =>
-  hold?.throw ?? !mechanism;
+  hold?.throw ?? (!mechanism || mechanism.type === 'push-block');
+
+/**
+ * The kit models with a flat top as wide as they are: a thing may be piled on them (MAINS-9). Of
+ * the others (a cone, a chair, a fan), nothing says where a thing would stand.
+ */
+const FLAT = new Set(['cardboard-box', 'stacked-boxes', 'cargo-crate', 'robot-crate', 'archive-boxes', 'bread-crates', 'harvest-crates', 'footlocker', 'office-safe', 'tray-stack', 'medical-waste-bin']);
+/** Whether things may be piled on something R-01 moves. */
+export const flatTop = (entity: { readonly mechanism?: Mechanism | undefined; readonly model?: string | undefined; readonly importedModel?: unknown; readonly form?: unknown }) =>
+  (!entity.mechanism || entity.mechanism.type === 'push-block') && !entity.importedModel && !entity.form && (entity.model === undefined || FLAT.has(entity.model));
 
 /** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
 export const USE_TICKS = 15;

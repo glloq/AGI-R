@@ -50,7 +50,7 @@ test('insère et retire un filtre coloré, même en profil économique', async (
 test('règle le spectre d’un détecteur du banc optique depuis Studio', async ({ page }) => {
   await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Créer le niveau fermé' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('filter');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
   await page.getByLabel('Entité', { exact: true }).selectOption('filter-1-receiver');

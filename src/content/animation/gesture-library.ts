@@ -51,7 +51,7 @@ export function keepGesture(records: readonly GestureRecord[], gesture: RobotGes
  */
 export function gestureFromLibrary(gestures: Gestures, kept: RobotGesture): { gestures: RobotGesture[]; id: string } | string {
   const list = gestures ?? [];
-  if (list.length >= GESTURE_LIMITS.gestures) return `Une salle a au plus ${GESTURE_LIMITS.gestures} gestes.`;
+  if (list.length >= GESTURE_LIMITS.gestures) return `Un niveau a au plus ${GESTURE_LIMITS.gestures} gestes.`;
   const taken = new Set(list.map(gesture => gesture.id));
   const id = taken.has(kept.id) ? gestureIdOf(kept.id, taken) : kept.id;
   const label = id === kept.id ? kept.label : `${kept.label.slice(0, 36)} (${id.match(/-(\d+)$/)?.[1] ?? '2'})`;

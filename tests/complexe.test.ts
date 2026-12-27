@@ -31,9 +31,9 @@ describe('Complexe, carte légère (CX-1)', () => {
       expect(room.links).toContainEqual(expect.objectContaining({ from: button, to: `plan-door-${door}` }));
       expect(room.entities.some(entity => entity.id === `plan-zone-${door}`)).toBe(false);
     }
-    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4. A new part adds its
+    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193), 157 with the platform on jacks (docs/195) and the drill a table starts (TABLES-2). A new part adds its
     // few objects under this limit; a validated one goes to tests/fixtures/maps/complexe-valides/.
-    expect(room.entities.length).toBeLessThanOrEqual(155);
+    expect(room.entities.length).toBeLessThanOrEqual(165);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
@@ -41,7 +41,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
-    // « Animer »: the alarm lamp of the red room, the waving arm (ANIMER-3).
+    // « Animer »: the alarm lamp of the red room, and CLERK looking for the next in line (CLERK-2).
     expect(room.animations?.clips).toHaveLength(2);
     // R-01 leaves its capsule with free arms: the unboxing station is validated (docs/178).
     expect(room.settings?.trainee).toBeUndefined();
@@ -73,7 +73,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(world.body.mode).toBe('tall');
   });
 
-  it('se joue de bout en bout : boutons des portes, caisse sur la plaque, code sous la lampe, cage du tank, terminal, sortie', () => {
+  it('se joue de bout en bout : boutons des portes, passage en salle rouge, code sous la lampe, cage du tank, terminal, sortie', () => {
     const world = new World(direct());
     settle(world);
     for (const door of ['porte-rouge', 'porte-sombre']) expect(world.active(`plan-door-${door}`)).toBe(false);
@@ -81,20 +81,11 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(use(world, 'bouton-rouge')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-rouge')).toBe(true);
-    // The crate pushed east then south onto the plate.
-    const crateAt = () => world.position(world.room.entities.find(entity => entity.id === 'caisse')!);
-    for (let push = 0; push < 120 && crateAt()[0] < 12.15; push++) {
-      const crate = crateAt();
-      at(world, crate[0] - 0.55, crate[2], -Math.PI / 2);
-      expect(use(world, 'caisse'), `poussée est ${push + 1}`).toBe(true);
-    }
-    for (let push = 0; push < 120 && !world.active('plaque-rouge'); push++) {
-      const crate = crateAt();
-      at(world, crate[0], crate[2] - 0.55, Math.PI);
-      expect(use(world, 'caisse'), `poussée sud ${push + 1}`).toBe(true);
-    }
+    // R-01 seen in the red room: ZIA and Bleu hear of it (docs/178, in place of the plate).
+    expect(world.active('rouge-presence')).toBe(false);
+    at(world, 10.5, 1.75);
     settle(world, 1);
-    expect(world.active('plaque-rouge')).toBe(true);
+    expect(world.active('rouge-presence')).toBe(true);
     // The dark room: its button, then the code shows only under the robot's lamp.
     at(world, 8.4, 4.35, -Math.PI / 2);
     expect(use(world, 'bouton-sombre')).toBe(true);
@@ -152,14 +143,19 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (let i = 0; i < 400 && fall.player[1] > 0.05; i++) fall.step(1, 0, 1 / 30);
     expect(fall.player[1]).toBeLessThan(0.05);
     expect(fall.player[0]).toBeGreaterThan(9);
-    // The hall's duct: its hatch opens by itself as R-01 comes (CD-3); it leads into the dark room.
-    const wire = { from: 'plan-duct-conduit-sombre-approach-1', to: 'plan-duct-conduit-sombre-hatch-1' };
-    expect(room.links).toContainEqual(expect.objectContaining(wire));
-    expect(applyFloorPlan(room, room.floorPlan!).links.filter(link => link.from === wire.from)).toHaveLength(1);
+    // The hall's duct leads into the dark room once CLERK has opened its hatch (docs/197); its wire outlives a change of the plan.
+    const wire = { from: 'clerk-guichet', to: 'plan-duct-conduit-sombre-hatch-1' };
+    expect(applyFloorPlan(room, room.floorPlan!).links.filter(link => link.from === wire.from && link.to === wire.to)).toHaveLength(1);
     const crawl = new World(room);
+    crawl.placeRobot(0.45, 4.68, 0);
+    expect(crawl.apply({ type: 'interact', entity: 'clerk-formulaire' })).toBe(true);
+    crawl.placeRobot(1.4, 4.6, 0);
+    crawl.step(0, 0, 1 / 30);
+    expect(crawl.apply({ type: 'interact', entity: 'clerk-guichet' })).toBe(true);
+    for (let i = 0; i < 8 * 30; i++) crawl.step(0, 0, 1 / 30);
     crawl.placeRobot(6.4, 6.3, -Math.PI / 2);
     expect(crawl.apply({ type: 'mode', mode: 'compact' })).toBe(true);
-    drive(crawl, [[12.6, 6.3]]);
+    drive(crawl, [[9.5, 6.3], [12.6, 6.3]]);
     expect(crawl.player[0]).toBeGreaterThan(12.3);
     expect(crawl.disconnections).toBe(0);
   });

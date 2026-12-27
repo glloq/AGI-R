@@ -225,7 +225,7 @@ const SHELL_IDS = ['floor', 'ceiling', 'north', 'south', 'east', 'west'] as cons
  */
 export function resizeRoom<R extends { entities: Entity[] }>(room: R, size: { width: number; depth: number; height: number }): R {
   const shell = new Map(room.entities.filter(entity => (SHELL_IDS as readonly string[]).includes(entity.id)).map(entity => [entity.id, entity]));
-  if (shell.size !== SHELL_IDS.length) throw new Error('Cette salle n’a pas l’enveloppe standard (sol, plafond et quatre murs) : redimensionnement impossible.');
+  if (shell.size !== SHELL_IDS.length) throw new Error('Ce niveau n’a pas l’enveloppe standard (sol, plafond et quatre murs) : redimensionnement impossible.');
   const t = shell.get('east')!.size[0];
   const { width: w, depth: d, height: h } = size;
   const boxes: Record<(typeof SHELL_IDS)[number], { position: Vec3; size: Vec3 }> = {

@@ -1,3 +1,5 @@
+import { CLERK_SECONDS } from './clerk';
+import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
 import { mobileRobot } from './mobile-robots';
 import { PARTICLE_LOOKS, particlesOf, particleWhen } from './particle-looks';
@@ -102,6 +104,18 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
       if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }
+    if (entity.spin) { kind ||= 'Plateau tournant'; sentences.push(`Toujours : tourne sur lui-même en ${s(Math.round(360 / Math.abs(entity.spin)))} et emporte R-01`); }
+    if (entity.jacks) {
+      const { count, motion, angle, period, mode, on, dials } = entity.jacks;
+      kind ||= 'Plateforme à vérins';
+      const moves = `se lève sur ses ${count} vérins et penche de ${n(angle)}° au plus (${JACK_MOTION_LABELS[motion].toLowerCase()}${motion === 'still' ? '' : `, un balancement en ${s(period)}`})`;
+      if (mode === 'signal') source = on;
+      sentences.push(mode === 'always' ? `Toujours : ${moves}` : mode === 'auto' ? `Quand R-01 est dessus : ${moves} ; se repose à plat après son départ` : on ? `Tant que ${quoted(on)} est actif : ${moves} ; sinon se repose à plat` : 'Attend un objet qui la commande (aucun choisi)');
+      if (dials?.motion) sentences.push(`Tout le temps : ${quoted(dials.motion)} choisit son mouvement`);
+      if (dials?.angle) sentences.push(`Tout le temps : ${quoted(dials.angle)} choisit son angle, 5° par cran`);
+      if (dials?.pace) sentences.push(`Tout le temps : ${quoted(dials.pace)} choisit sa vitesse`);
+      sentences.push('Quand elle penche trop ou trop vite : R-01 perd l’équilibre et glisse, l’humanoïde en premier, le tank replié jamais');
+    }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.slime) {
       kind ||= 'Slime';
@@ -122,10 +136,24 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
+    if (mechanism?.type === 'exit' && (mechanism.walk || mechanism.note || mechanism.answer)) {
+      kind ||= 'Fin du niveau';
+      if (mechanism.walk) sentences.push(`Quand R-01 roule dessus${mechanism.locked ? ', une fois déverrouillée' : ''} : termine le niveau, sans E`);
+      if (mechanism.note || mechanism.answer) sentences.push(`À la fin du niveau : affiche ${[mechanism.note, mechanism.answer].filter(Boolean).map(words => `« ${words} »`).join(' puis ')}`);
+    }
+    if (mechanism?.type === 'clerk') {
+      kind ||= 'Guichet de CLERK';
+      sentences.push(`Quand R-01 se tient devant le comptoir, à moins de ${n(mechanism.range)} m : ${mechanism.call ? `attend E, puis contrôle son dossier en ${s(CLERK_SECONDS.check)}` : `contrôle son dossier en ${s(CLERK_SECONDS.greet + CLERK_SECONDS.check)}`}`,
+        `Quand le dossier est en règle : le tamponne${mechanism.code ? `, affiche « CODE ${mechanism.code} »` : ''} et ouvre ses sorties ; sinon affiche « REFUSE »${mechanism.refusal ? `, dit « ${mechanism.refusal} »` : ''}, et R-01 peut revenir`,
+        'Quand on appuie sur E devant lui : contrôle de nouveau un dossier refusé, montre la sortie si elle est ouverte, s’impatiente pendant le contrôle',
+        mechanism.shut ? 'Quand R-01 est passé et s’est éloigné : referme ses sorties' : 'Quand R-01 est passé : laisse ses sorties ouvertes',
+        ...(mechanism.exits ?? []).map(exit => `Tant que ${quoted(exit.when)} n’est pas actif : garde ${quoted(exit.door)} fermée, dossier validé ou non`));
+    }
     const jets = particlesOf(entity);
     if (jets.length) { kind ||= 'Particules'; sentences.push(...new Set(jets.map(jet => jetWords(jet, quoted)))); }
-    const follows = [...new Set([...jets.flatMap(jet => jet.on ?? []), ...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const follows = [...new Set([...Object.values(entity.jacks?.dials ?? {}).filter(id => id !== undefined), ...jets.flatMap(jet => jet.on ?? []), ...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
     const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
+    if (mechanism?.type === 'clerk') follows.push(...(mechanism.exits ?? []).map(exit => exit.when).filter(id => !follows.includes(id)));
     if (mechanism?.type === 'part-station' && mechanism.feeds) follows.push(mechanism.feeds);
     if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });
   }

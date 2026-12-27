@@ -25,16 +25,29 @@ export const lacksSource = (room: Pick<Room, 'entities'>, machine: Entity) => {
   return plugsNeeded(machine).some(kind => !given.has(kind));
 };
 
+/** What stands round a machine, and the ground under it; nothing where it stands on none. */
+export function clearance(room: Pick<Room, 'entities'>, machine: Entity) {
+  const solids = room.entities.filter(entity => entity.solid && entity.mechanism?.type !== 'zone');
+  const filled = collisionBodies(solids).filter(({ structure }) => structure !== 'floor' && structure !== 'ceiling');
+  const under = solids.filter(entity => entity.id !== machine.id);
+  const ground = surfaceHit(under, [machine.position[0], machine.position[1] - machine.size[1] / 2 + 0.05, machine.position[2]], [0, -1, 0])?.at[1];
+  if (ground === undefined) return undefined;
+  return {
+    ground,
+    /** Whether something but `but` is in this box. */
+    meets: (low: V3, high: V3, but?: string) => filled.some(({ id: other, position, size }) => other !== but && [0, 1, 2].every(axis => low[axis]! < position[axis]! + size[axis]! / 2 && high[axis]! > position[axis]! - size[axis]! / 2)),
+    /** Whether the ground goes on there, at the same height. */
+    level: (x: number, z: number) => Math.abs((surfaceHit(under, [x, ground + FOOT_HIGH, z], [0, -1, 0])?.at[1] ?? -Infinity) - ground) <= 0.02,
+  };
+}
+
 /** The room with a post by this machine, and the machine plugged into it; or why there is none. */
 export function withPost(room: Room, id: string, way: Way = 'high'): Wiring & { readonly post: string } | string {
   const machine = room.entities.find(entity => entity.id === id);
   if (!machine) return 'Machine introuvable.';
-  const solids = room.entities.filter(entity => entity.solid && entity.mechanism?.type !== 'zone');
-  const filled = collisionBodies(solids).filter(({ structure }) => structure !== 'floor' && structure !== 'ceiling');
-  const under = solids.filter(entity => entity.id !== id);
-  const ground = surfaceHit(under, [machine.position[0], machine.position[1] - machine.size[1] / 2 + 0.05, machine.position[2]], [0, -1, 0])?.at[1];
-  if (ground === undefined) return 'Cette machine n’a pas de sol sous elle : posez la borne à la main.';
-  const meets = (low: V3, high: V3, but?: string) => filled.some(({ id: other, position, size }) => other !== but && [0, 1, 2].every(axis => low[axis]! < position[axis]! + size[axis]! / 2 && high[axis]! > position[axis]! - size[axis]! / 2));
+  const around = clearance(room, machine);
+  if (!around) return 'Cette machine n’a pas de sol sous elle : posez la borne à la main.';
+  const { ground, meets, level } = around;
   const used = new Set(room.entities.map(entity => entity.id));
   let post = 'borne';
   for (let k = 2; used.has(post); k++) post = `borne-${k}`;
@@ -50,7 +63,7 @@ export function withPost(room: Room, id: string, way: Way = 'high'): Wiring & { 
     const place: V3 = [round(at[0]), round(ground + POST[1] / 2), round(at[2])];
     const half = POST[0] / 2 + CLEAR;
     if (meets([place[0] - half, ground + 0.03, place[2] - half], [place[0] + half, ground + POST[1], place[2] + half])) continue;
-    if (Math.abs((surfaceHit(under, [place[0], ground + FOOT_HIGH, place[2]], [0, -1, 0])?.at[1] ?? -Infinity) - ground) > 0.02) continue;
+    if (!level(place[0], place[2])) continue;
     // Nothing between them, such as a wall.
     const [mx, , mz] = machine.position;
     if (meets([Math.min(mx, place[0]), ground + 1, Math.min(mz, place[2])], [Math.max(mx, place[0]), ground + 1.05, Math.max(mz, place[2])], id)) continue;

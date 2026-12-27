@@ -45,7 +45,7 @@ export function mountLogicSummary(root: HTMLElement, host: { show(target: LogicT
         if (puzzles.length) parts.push(el('h4', { text: 'Énigmes' }), ...puzzles.map(topicRow));
         // LOGIQUE-1 (docs/163): plain wires (each automatic door makes one) stay folded under their count.
         if (circuits.length) {
-          const box = el('details', { class: 'logic-sommaire-wired', 'data-summary-wired': String(circuits.length) }, el('summary', { text: `Fils sans réaction (${circuits.length})` }), ...circuits.map(topicRow));
+          const box = el('details', { class: 'logic-sommaire-wired', 'data-summary-wired': String(circuits.length) }, el('summary', { text: `Objets reliés par un fil (${circuits.length})` }), ...circuits.map(topicRow));
           box.open = wiredOpen ?? circuits.length <= 6;
           box.ontoggle = () => { if (box.isConnected) wiredOpen = box.open; };
           parts.push(box);

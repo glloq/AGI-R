@@ -1,7 +1,8 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
+import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
-import { boxesMeet, extentX, extentZ } from './boxes2d';
+import { boxesMeet, extentX, extentZ, type BoxContact } from './boxes2d';
 
 type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
@@ -20,6 +21,8 @@ const CARRY_LIP = 0.02;
 const REST = 0.02;
 /** Outward speed of a block tipping off a ledge once its centre is past the edge (m/s, ADR 0132). */
 const TIP_SPEED = 0.6;
+/** How fast a block over a hole turns straight to go through it (rad/s). */
+const STRAIGHTEN = 5;
 /** Share of the footprint, around its centre, that must be held up for a block with gravity to stay. */
 const CENTRE = 0.1;
 /**
@@ -28,10 +31,19 @@ const CENTRE = 0.1;
  */
 const GLIDE = 0.25;
 const NO_CARGO: Entity[] = [];
+/** Height of a block R-01 holds, for the tests of the room (m): under everything, within what a save keeps. */
+const LIFTED = -100;
 /** Friction between the front of R-01 and a block of the reference material (ADR 0151, μ ≈ 0.5). */
 export const CONTACT_FRICTION = 0.5;
 /** Steps of the search for the contact of a turned block (each halves the gap left: 1.5 cm → 0.1 mm). */
 const SEARCH = 8;
+/** A block up to this mass (kg) is shoved along by another one (PORTER-3): a cone, a chair, a carton; never a crate. */
+export const SMALL_MASS = 15;
+/** Most small blocks shoved along at once, and through how many of them. */
+const MOST_AHEAD = 6;
+const DEEPEST = 4;
+/** Hair left between two blocks that push each other (m). */
+const GAP = 1e-5;
 
 /** A block with `physics` (v60, ADR 0132): its dynamics, its underside, and what it last rested on. */
 interface Dynamic {
@@ -104,6 +116,7 @@ export class PushBlocks {
     this.slopes = entities.filter(isSlope);
     this.belts = this.slopes.some(slope => slope.mechanism?.type === 'conveyor');
     for (const block of this.blocks) {
+      if (block.angle) this.setYaw(block, homeYaw(block));
       const physics = resolveBlock(block.physics);
       if (!physics) continue;
       this.dynamics.set(block, { physics, contact: resolveSurface(block.physics), on: null, combined: NEUTRAL_SURFACE });
@@ -129,7 +142,7 @@ export class PushBlocks {
     return this.yaws.size > 0;
   }
 
-  /** Turn of a block about the vertical (radians, 0: as authored). */
+  /** Turn of a block about the vertical (radians), its authored angle included. */
   angle(entity: Entity) {
     return this.yaws.size ? this.yaws.get(entity.id) ?? 0 : 0;
   }
@@ -313,21 +326,79 @@ export class PushBlocks {
    * How a push of `capacity` (kg, the robot mode's) moves `block`: 0, it does not move; else the
    * share of the push speed it goes at. Starting it takes mass × adherence (+ its threshold),
    * keeping it going mass × friction (`moving`: it slid ahead of the robot at the last tick). A
-   * block without `physics` always moves at the full push speed, as before v60.
+   * block without `physics` always moves at the full push speed, as before v60. `extra`: what the
+   * small blocks it shoves along add to the load (kg).
    */
-  effort(block: Entity, capacity: number, moving: boolean, locate: Locate) {
+  effort(block: Entity, capacity: number, moving: boolean, locate: Locate, extra = 0) {
     const dynamic = this.dynamics.get(block);
-    if (!dynamic) return 1;
+    if (!dynamic) return extra === 0 ? 1 : extra > capacity ? 0 : Math.max(0.25, Math.min(1, 1.25 - extra / capacity));
     const { physics } = dynamic;
     this.supportUnder(block, locate(block), locate, 0, dynamic);
     const surface = this.contactOf(dynamic, this.under);
     let share = (1 - physics.resistance) * (1 - surface.drag);
     if (physics.mass !== undefined) {
-      const load = physics.mass * surface.friction / capacity;
-      if (load > 1 || (!moving && physics.mass * surface.grip + physics.threshold > capacity)) return 0;
+      const load = (physics.mass * surface.friction + extra) / capacity;
+      if (load > 1 || (!moving && physics.mass * surface.grip + physics.threshold + extra > capacity)) return 0;
       share *= Math.max(0.25, Math.min(1, 1.25 - load));
     }
     return share;
+  }
+
+  /** Whether another block may shove this one along (PORTER-3): light, by a mass its author gave it. */
+  small(block: Entity) {
+    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS;
+  }
+
+  /** The small blocks in the way of `blocks` moved by (dx, dz), and those in their way in turn. */
+  ahead(blocks: readonly Entity[], dx: number, dz: number, locate: Locate): Entity[] {
+    const found = [...blocks];
+    for (let i = 0; i < found.length && found.length < blocks.length + MOST_AHEAD; i++) {
+      for (const other of this.blocks) if (!found.includes(other) && this.small(other) && this.against(found[i]!, other, dx, dz, locate)) found.push(other);
+    }
+    return found.slice(blocks.length);
+  }
+
+  /** What the small blocks add to a push (kg). */
+  loadOf(blocks: readonly Entity[], locate: Locate) {
+    let load = 0;
+    for (const block of blocks) load += this.need(block, locate)?.keep ?? 0;
+    return load;
+  }
+
+  /** Whether `block`, moved by (dx, dz), would be in `other`; `out`: where they meet. */
+  private against(block: Entity, other: Entity, dx: number, dz: number, locate: Locate, out?: BoxContact) {
+    const at = locate(block), to = locate(other);
+    // Seen as `slide` does: a low lip is climbed, what stands on the block is not in its way.
+    if (Math.abs(to[1] - at[1] - BLOCK_STEP / 2) >= (block.size[1] - BLOCK_STEP + other.size[1]) / 2 - EPSILON) return false;
+    return boxesMeet(at[0] + dx, at[2] + dz, block.size[0] / 2, block.size[2] / 2, this.angle(block),
+      to[0], to[2], other.size[0] / 2, other.size[2] / 2, this.angle(other), out, EPSILON);
+  }
+
+  /**
+   * Before `block` moves by (dx, dz): the small blocks in its way go ahead of it, each as its own
+   * contact pushes it (it turns when met off its centre). What cannot go stays: `slide` then stops
+   * the block against it. Inside a batch (`begin`): `revert` puts them all back.
+   */
+  shove(block: Entity, dx: number, dz: number, locate: Locate, deep = 0) {
+    const touch: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
+    for (const other of this.blocks) {
+      if (other === block || !this.small(other)) continue;
+      if (!this.against(block, other, dx, dz, locate, touch)) continue;
+      const at = locate(other), out = touch.depth + GAP;
+      const tx = -touch.nz, tz = touch.nx;
+      const along = Math.min(touch.t1, Math.max(touch.t0, at[0] * tx + at[2] * tz));
+      const normal = touch.px * touch.nx + touch.pz * touch.nz;
+      const { vx, vz, w } = this.twist(other, locate, touch.nx * normal + tx * along, touch.nz * normal + tz * along, touch.nx * out, touch.nz * out, touch.nx, touch.nz);
+      if (deep < DEEPEST) this.shove(other, vx, vz, locate, deep + 1);
+      this.slide(other, 0, vx, locate, true);
+      this.slide(other, 2, vz, locate, true);
+      this.turn(other, -w, locate);
+      // Not quite out (it turned, or was held back): straight out of the way.
+      if (this.against(block, other, dx, dz, locate, touch)) {
+        this.slide(other, 0, touch.nx * (touch.depth + GAP), locate, true);
+        this.slide(other, 2, touch.nz * (touch.depth + GAP), locate, true);
+      }
+    }
   }
 
   /** What a push must overcome (Lab diagnostic, never called by the tick): kg to start it, kg to keep it going. */
@@ -494,6 +565,8 @@ export class PushBlocks {
       const under = this.under;
       this.tests += this.solids.length;
       let busy = false;
+      // Held up in the air by R-01 alone: it stays awake, and falls once R-01 has left (greg 2026-12-26).
+      let waiting = false;
       if (floor - bottom > 1e-6) {
         this.positions.set(id, [at[0], floor + half, at[2]]);
         moved = busy = true;
@@ -510,7 +583,7 @@ export class PushBlocks {
           this.positions.set(id, to);
           if (cargo.length) this.raise(cargo, drop, locate);
           moved = busy = true;
-        }
+        } else waiting = true;
         if (!busy || to[1] - half - floor <= 1e-6) {
           // A9: landing hard enough knocks (presentation only).
           if (-velocity[1] >= KNOCK_SPEED) this.knocks.push({ block, speed: -velocity[1], landed: true });
@@ -523,13 +596,16 @@ export class PushBlocks {
         const slope = under && isSlope(under) ? under : undefined;
         let pulled = false;
         if (physics.gravity && !slope && under && bottom - this.supportUnder(block, at, locate, 0, dynamic, CENTRE) > REST) {
-          // Its centre is past the edge: it tips off, away from what still holds it.
-          const base = locate(under);
-          const dx = (at[0] - base[0]) / this.box(under)[0];
-          const dz = (at[2] - base[2]) / this.box(under)[2];
-          const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
-          const sign = Math.sign(axis === 0 ? dx : dz) || 1;
-          if (velocity[axis] * sign < TIP_SPEED) velocity[axis] = sign * TIP_SPEED;
+          if (this.settle(block, at, floor, velocity, seconds, locate, free)) pulled = true;
+          else {
+            // Its centre is past the edge: it tips off, away from what still holds it.
+            const base = locate(under);
+            const dx = (at[0] - base[0]) / this.box(under)[0];
+            const dz = (at[2] - base[2]) / this.box(under)[2];
+            const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
+            const sign = Math.sign(axis === 0 ? dx : dz) || 1;
+            if (velocity[axis] * sign < TIP_SPEED) velocity[axis] = sign * TIP_SPEED;
+          }
           pulled = true;
         } else {
           const surface = this.contactOf(dynamic, under);
@@ -578,9 +654,42 @@ export class PushBlocks {
         }
         if (done !== 0) moved = busy = true;
       }
-      if (!busy && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);
+      if (!busy && !waiting && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);
     }
     return moved;
+  }
+
+  /**
+   * A block over a hole, its centre in the empty and its rim held on several sides (a shape sorter):
+   * it slips to the middle and turns straight until it goes through, instead of being thrown from
+   * one rim to the other. One support alone (a ledge): false, it tips off as usual. A block too big for the hole ends up still.
+   */
+  private settle(block: Entity, at: Position, floor: number, velocity: BlockMotion, seconds: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
+    const box = this.box(block);
+    // How far the rim holds it on each side: -x, +x, -z, +z.
+    const held = [0, 0, 0, 0];
+    let supports = 0;
+    for (const entity of this.solids) {
+      if (entity === block) continue;
+      const to = locate(entity), size = this.box(entity);
+      if (Math.abs(to[1] + size[1] / 2 - floor) > REST) continue;
+      const dx = at[0] - to[0], dz = at[2] - to[2];
+      const inX = (size[0] + box[0]) / 2 - Math.abs(dx), inZ = (size[2] + box[2]) / 2 - Math.abs(dz);
+      if (inX <= EPSILON || inZ <= EPSILON) continue;
+      supports++;
+      const side = inX <= inZ ? (dx > 0 ? 0 : 1) : dz > 0 ? 2 : 3;
+      held[side] = Math.max(held[side]!, Math.min(inX, inZ));
+    }
+    if (supports < 2) return false;
+    for (const axis of [0, 2] as const) {
+      const low = held[axis]!, high = held[axis + 1]!;
+      // Held on both sides: to the middle; on one side: just off it.
+      const step = low && high ? (low - high) / 2 : low ? low + CONTACT : -(high && high + CONTACT);
+      velocity[axis] = Math.sign(step) * Math.min(TIP_SPEED, Math.abs(step) / seconds);
+    }
+    const yaw = this.angle(block), off = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) - yaw;
+    if (Math.abs(off) > 1e-6 && this.turn(block, Math.sign(off) * Math.min(Math.abs(off), STRAIGHTEN * seconds), locate) && !free(locate(block), this.box(block))) this.revert();
+    return true;
   }
 
   /**
@@ -592,7 +701,7 @@ export class PushBlocks {
     if (!free(at, block.size)) return false;
     const yaw = this.angle(block);
     const cargo = this.cargo(block, locate);
-    this.setYaw(block, 0);
+    this.setYaw(block, homeYaw(block));
     if (this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
       this.setYaw(block, yaw);
       return false;
@@ -602,6 +711,37 @@ export class PushBlocks {
     this.motion.delete(block.id);
     this.wake(block);
     for (const item of cargo) this.wake(item);
+    return true;
+  }
+
+  /**
+   * Takes `block` off the floor (MAINS-9: R-01 lifts it): out of the solids and of the plates, far
+   * under the room. What stood on it falls. Returns what puts it back as it was.
+   */
+  lift(block: Entity, locate: Locate) {
+    const at = this.positions.get(block.id), motion = this.motion.get(block.id), yaw = this.angle(block);
+    const [x, , z] = locate(block);
+    for (const item of this.cargo(block, locate)) this.wake(item);
+    this.setYaw(block, 0);
+    this.positions.set(block.id, [x, LIFTED, z]);
+    this.motion.delete(block.id);
+    return () => {
+      if (at) this.positions.set(block.id, at);
+      else this.positions.delete(block.id);
+      this.setYaw(block, yaw);
+      if (motion) this.motion.set(block.id, motion);
+    };
+  }
+
+  /** Puts a lifted block back on the floor at `at`, turned by `yaw`; false, still lifted: a solid or R-01 (`free`) is there. */
+  land(block: Entity, at: Position, yaw: number, locate: Locate, free: (at: Position) => boolean) {
+    this.setYaw(block, yaw);
+    if (!free(at) || this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
+      this.setYaw(block, 0);
+      return false;
+    }
+    this.positions.set(block.id, [...at]);
+    this.wake(block);
     return true;
   }
 

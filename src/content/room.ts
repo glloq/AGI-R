@@ -1,9 +1,12 @@
+import { JACK_ANGLE, JACK_MODES, JACK_MOTIONS, JACK_PERIOD } from './jacks';
 import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
+import { EXIT_ANSWER, EXIT_NOTE } from './exit-words';
+import { CLERK_CODE, CLERK_EXITS, CLERK_REFUSAL, CLERK_TEXT } from './clerk';
 import { armPlaces, MAX_PARTS, PART_MARKS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
@@ -17,6 +20,7 @@ import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { CYCLE_MACHINES, TABLE_KINDS } from './tables/kinds';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -27,7 +31,7 @@ import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank'
 import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { handGesture } from './hand-traits';
-import { HOLD_MAX, robotModesSchema } from './robot-modes';
+import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -119,7 +123,12 @@ const positionsSchema = z.union([
 
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
-  z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
+  /**
+   * The way out of a level. `walk` (SORTIE-1, docs/183): taken by driving onto it, without E, a floor
+   * hatch at the end of a duct for instance. `note` and `answer`: what the end-of-level table says
+   * before its counters, a line then a word in large (the solution the next level asks for).
+   */
+  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)) }),
   z.strictObject({
     type: z.literal('door'), travel: position,
     /**
@@ -194,6 +203,20 @@ const mechanisms = z.discriminatedUnion('type', [
         result: z.string().check(z.regex(/^(?:[01]{4}|[01]{8}|[01]{16})$/)),
         drawer: list(z.enum(['and', 'or', 'xor', 'not']), 1, 7),
       })),
+      reset: z.optional(z.literal(true)),
+      live: z.optional(z.literal(true)),
+    })),
+    /**
+     * TABLES-1 (docs/194): a puzzle table of the same family. E opens its board: pieces
+     * of a drawer to lay until the board gives the result asked; done, it gives the terminal's answer.
+     * `kind`: which table; `level` 0 (Découverte) to 5 (Maître); `seed` draws it (always solvable).
+     */
+    table: z.optional(z.strictObject({
+      kind: z.enum(TABLE_KINDS),
+      level: int(0, 5),
+      seed: int(0, 999999),
+      /** TABLES-2: the machine whose own cycle a Grafcet table asks, in place of a drawn one. */
+      cycle: z.optional(z.enum(CYCLE_MACHINES)),
       reset: z.optional(z.literal(true)),
       live: z.optional(z.literal(true)),
     })),
@@ -341,6 +364,11 @@ const mechanisms = z.discriminatedUnion('type', [
      * (compact), seen through its eyes. Absent = true.
      */
     standUp: z.optional(z.boolean()),
+    /**
+     * Out of a start capsule that opens only at the front, R-01 looks down; `true`: it raises its
+     * head by itself while the door opens (greg, 2026-12-27). Absent: the player raises it.
+     */
+    raiseHead: z.optional(z.literal(true)),
   }),
   /**
    * Hidden teleport (v64, docs/57 § 2.3): R-01 crossing the box's middle plane across `axis`, going
@@ -384,6 +412,18 @@ const mechanisms = z.discriminatedUnion('type', [
    * own place. It prints once. Output: printed.
    */
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
+  /**
+   * CLERK at its counter (docs/197, no schema bump): R-01 within `range` in front of it has its file
+   * checked. Input (absent: always good): the file is good. Output: validated, its exits open. Its
+   * exits are its wires, A to D in their order; one listed in `exits` also waits for `when`. `code`
+   * is what it shows once validated; `shut` closes the exits behind R-01. CLERK-2: `call` waits for E
+   * before it looks at the file, `refusal` is what it says when it turns it down.
+   */
+  z.strictObject({
+    type: z.literal('clerk'), range: z._default(num(0.5, 4), 1.6), code: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_CODE), z.regex(CLERK_TEXT))),
+    shut: z.optional(z.literal(true)), call: z.optional(z.literal(true)), refusal: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_REFUSAL))),
+    exits: z.optional(z.array(z.strictObject({ door: id, when: id })).check(z.minLength(1), z.maxLength(CLERK_EXITS))),
+  }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
    * it speaks `message` (a subtitle) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
@@ -832,6 +872,7 @@ export const ports: Record<MechanismType, Ports> = {
   'facing-sensor': { output: 'boolean' },
   'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  clerk: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   speaker: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
@@ -921,7 +962,8 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
-const planFinish = z.strictObject({
+/** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
+export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
   /**
    * The settings of the preset (lots MS-1 and MS-2, docs/78), kept by the plan and given to the
@@ -1020,6 +1062,9 @@ export const floorPlanSchema = z.strictObject({
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.
      */
     skirting: z.optional(z.enum(['painted', 'wood', 'cove'])),
+    /** Height (m) and finish of the skirting boards (lot PLINTHES-1, optional fields: no new version). Absent: their style's. */
+    skirtingHeight: z.optional(num(0.03, 0.3)),
+    skirtingFinish: z.optional(planFinish),
     /**
      * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
@@ -1554,6 +1599,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     fallHold: z.optional(num(0, 3)),
     /**
+     * Lot VERINS-1 (docs/195): `false`, R-01 holds on any leaning deck: no stumble, no throw, its body
+     * does not make up for the lean. Absent: it reacts.
+     */
+    deckBalance: z.optional(z.literal(false)),
+    /**
      * Lot PORTEE-1 (docs/157): rooms of the plan and objects « Exporter pour le jeu » keeps even when
      * R-01 can never reach them. The Lab's own data: left out of the game.
      */
@@ -1683,7 +1733,7 @@ export const roomDocumentSchema = z.strictObject({
     shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)) })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
-     * before this angle). Only for props without a mechanism, standing upright, not ramps or
+     * before this angle). Only for props without a mechanism (or that R-01 pushes, PORTER-1), standing upright, not ramps or
      * stairs: their collisions are cut into a few axis-aligned slices that follow the turned
      * footprint (`content/collision-bodies.ts`).
      */
@@ -1839,6 +1889,22 @@ export const roomDocumentSchema = z.strictObject({
      * thrown up `height` metres (0,5, 1 or 1,5 m in the sheet), whatever its own jump.
      */
     spring: z.optional(z.strictObject({ height: num(0.2, 2) })),
+    /**
+     * Turntable (NIVEAU-1B, docs/183, optional, no schema bump): a round platform turns on itself at
+     * this many degrees a second (positive: to the left seen from above) and takes R-01 round with it.
+     */
+    spin: z.optional(num(-90, 90)),
+    /** On three or six jacks (lot VERINS-1, docs/195, optional): the deck leans every way under R-01 (`content/jacks.ts`). */
+    jacks: z.optional(z.strictObject({
+      count: z.union([z.literal(3), z.literal(6)]),
+      motion: z.enum(JACK_MOTIONS),
+      angle: num(...JACK_ANGLE),
+      period: num(...JACK_PERIOD),
+      toward: z.optional(num(0, 360)),
+      mode: z.enum(JACK_MODES),
+      on: z.optional(id),
+      dials: z.optional(z.strictObject({ motion: z.optional(id), angle: z.optional(id), pace: z.optional(id) })),
+    })),
     trap: z.optional(z.strictObject({
       /** Lot P-3b (greg answer 216): `appear`, only there while the object `on` sends yes. */
       kind: z.enum(['collapse', 'signal', 'appear']),
@@ -2043,7 +2109,7 @@ export const roomDocumentSchema = z.strictObject({
     // The expected value has the type of the signal this entity gives the graph.
     // A memory (v33) is a signal too: a flag a yes/no, a counter or a step a number.
     const kind = (mechanism && signalKind(mechanism)) ?? memoryKinds.get(step.signal);
-    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet de la salle qui donne un signal, ou une mémoire.' });
+    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet du niveau qui donne un signal, ou une mémoire.' });
     else if (kind !== typeof step.expected) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'expected'], message: kind === 'number' ? 'Ce signal est un nombre : la valeur attendue aussi.' : 'Ce signal est un oui/non : la valeur attendue aussi.' });
     if (step.tolerance !== undefined && typeof step.expected !== 'number') context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'tolerance'], message: 'La tolérance ne vaut que pour un nombre.' });
   });
@@ -2064,7 +2130,7 @@ export const roomDocumentSchema = z.strictObject({
       if (item.on.type === 'signal') {
         const type = entities.get(item.on.entity)?.mechanism?.type;
         if (!type || ports[type].output !== 'boolean') {
-          context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'on'], message: `Browser Protocol : « ${item.on.entity} » n’a pas de sortie booléenne dans la salle.` });
+          context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'on'], message: `Browser Protocol : « ${item.on.entity} » n’a pas de sortie booléenne dans le niveau.` });
         }
       }
       if (kind === 'cookies' && answers.has(normalizeAnswer((item as { value: string }).value))) {
@@ -2096,7 +2162,6 @@ export const roomDocumentSchema = z.strictObject({
     if (entity.screen && !isZiaScreenModel(entity.model) && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
     if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && entity.screen.show !== 'clip' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
     if (entity.screen?.show === 'clip' && !entity.screen.clip) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'clip'], message: 'Choisissez une animation pour cet écran.' });
-    if (entity.screen?.show === 'scores' && isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'show'], message: 'Le tableau des scores s’affiche sur un écran plat, pas par un projecteur.' });
     if (entity.projection && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'projection'], message: 'Seul un projecteur du kit projette une image.' });
   });
   // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
@@ -2149,12 +2214,12 @@ export const roomDocumentSchema = z.strictObject({
   // A spot with a shadow is the room's shadow clue, guaranteed in every profile: one at most.
   // Point lights may ask for a shadow too, granted by the profile budget (ADR 0016).
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.kind === 'spot' && mechanism.shadows).length > 1) {
-    context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par niveau : son ombre est un indice garanti dans tous les profils.' });
   }
   // The room renders 3 photo projections at most, in every profile (docs/27 § 3): the robot's
   // and those of two fixed projectors, so that no source ever loses its direct picture.
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
-    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
+    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par niveau : avec celui du robot, le niveau rend 3 projections dans tous les profils.` });
   }
   const pieces = room.entities.reduce((sum, { mechanism }) => sum + (mechanism?.type === 'part-source' ? mechanism.count : 0), 0);
   if (pieces > MAX_PARTS) context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PARTS} pièces de production par niveau, toutes arrivées confondues (${pieces} demandées).` });
@@ -2213,6 +2278,26 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route || room.entities[index]!.trap) context.addIssue({ code: 'custom', path: where, message: 'Un tremplin ne bouge pas : ni plateforme mobile, ni piège.' });
     }
+    if (room.entities[index]!.spin) {
+      const { form, trap, spring, tilt } = room.entities[index]!;
+      if (!solid || mechanism || grippable || mount || route || trap || spring || tilt || form?.shape !== 'platform' || Math.round(form.params.kind ?? 0) !== 1) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'spin'], message: 'Seule une plateforme ronde et fixe, sans piège ni tremplin, tourne sur elle-même.' });
+      }
+    }
+    const jacks = room.entities[index]!.jacks;
+    if (jacks) {
+      const { form, trap, spring, spin, tilt, angle, slime } = room.entities[index]!;
+      const where = ['entities', index, 'jacks'];
+      if (!solid || mechanism || grippable || mount || route || trap || spring || spin || tilt || angle || slime || form?.shape !== 'platform' || Math.round(form.params.kind ?? 0) !== 0 || Math.round(form.params.mount ?? 0) !== 1 || Math.round(form.params.edge ?? 0) === 1) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seule une plateforme carrée et volante, droite, sans rambarde, ni trajet, ni piège, ni tremplin, se pose sur des vérins.' });
+      }
+      if (jacks.mode === 'signal' && (jacks.on === undefined || !entities.has(jacks.on))) {
+        context.addIssue({ code: 'custom', path: [...where, 'on'], message: 'Une plateforme à vérins « sur signal » doit nommer l’objet qui la commande.' });
+      }
+      for (const [dial, source] of Object.entries(jacks.dials ?? {})) if (source !== undefined && !entities.has(source)) {
+        context.addIssue({ code: 'custom', path: [...where, 'dials', dial], message: 'Ce réglage de la plateforme à vérins doit nommer un objet du niveau.' });
+      }
+    }
     room.entities[index]!.particles?.forEach((jet, rank) => {
       if (jet.when === 'signal' && (jet.on === undefined || !entities.has(jet.on))) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'particles', rank, 'on'], message: 'Des particules « tant qu’un objet est actif » doivent nommer un objet du niveau.' });
@@ -2253,7 +2338,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
       }
     }
-    if (room.entities[index]!.angle && ((mechanism && !(mechanism.type === 'lamp' && isProjector(room.entities[index]!.model))) || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
+    if (room.entities[index]!.angle && ((mechanism && mechanism.type !== 'push-block' && !(mechanism.type === 'lamp' && isProjector(room.entities[index]!.model))) || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
     }
     const shear = room.entities[index]!.shear;
@@ -2270,7 +2355,7 @@ export const roomDocumentSchema = z.strictObject({
       for (const accepted of mechanism.accepts) {
         const disk = entities.get(accepted)?.mechanism;
         if (disk?.type !== 'item' || !disk.disk) {
-          context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette de la salle.` });
+          context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette du niveau.` });
         }
       }
     }
@@ -2289,7 +2374,7 @@ export const roomDocumentSchema = z.strictObject({
       }
       if ((mechanism.reveal === 'light') !== (mechanism.light !== undefined) ||
           (mechanism.light !== undefined && entities.get(mechanism.light)?.mechanism?.type !== 'light')) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe de la salle.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe du niveau.' });
       }
       // A lectern or a roll-up stands on the floor like furniture (lot AF-5): it may block the robot.
       if (solid && mechanism.support !== 'stand' && mechanism.support !== 'rollup') {
@@ -2336,12 +2421,13 @@ export const roomDocumentSchema = z.strictObject({
     const holdable = !mechanism || mechanism.type === 'optical-filter' ||
       (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
     const hold = room.entities[index]!.hold;
-    if (hold && (hold.hands ? hold.how !== undefined || hold.throw !== undefined || !handGesture(room.entities[index]!) || mechanism?.type === 'item' : hold.how === 'drag' ? mechanism?.type !== 'push-block' || hold.throw !== undefined : !grippable)) {
+    if (hold && (hold.hands ? hold.how !== undefined || hold.throw !== undefined || !handGesture(room.entities[index]!) || mechanism?.type === 'item' : hold.how === 'drag' ? mechanism?.type !== 'push-block' || grippable || hold.throw !== undefined : !grippable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre ; « à traîner », à un objet qu’il pousse ; « à deux mains », à une commande.' });
     }
-    if (grippable && (solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
+    // A block R-01 pushes may be lifted too (MAINS-9).
+    if (grippable && (mechanism?.type === 'push-block' ? !carriable(size) : solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
+        message: 'R-01 prend les accessoires non solides de 24 cm au plus à une main, 45 cm à deux mains : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres ; et ce qu’il pousse, de 60 cm de large et 90 cm de haut au plus.' });
     }
     if (mount !== undefined) {
       const carrier = entities.get(mount);
@@ -2379,7 +2465,7 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'item' && mechanism.carry) {
       if (carryKeys.has(mechanism.carry.key)) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets du niveau portent la même clé de transport « ${mechanism.carry.key} ».` });
       }
       carryKeys.add(mechanism.carry.key);
     }
@@ -2401,9 +2487,16 @@ export const roomDocumentSchema = z.strictObject({
     if (mechanism?.type === 'printer') {
       const sheet = entities.get(mechanism.sheet)?.mechanism;
       if (sheet?.type !== 'decal' || sheet.reveal !== 'always' || printed.has(mechanism.sheet)) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible de la salle, imprimé par une seule imprimante.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible du niveau, imprimé par une seule imprimante.' });
       }
       printed.add(mechanism.sheet);
+    }
+    if (mechanism?.type === 'clerk') {
+      const where = ['entities', index, 'mechanism', 'exits'];
+      if (room.links.filter(link => link.from === room.entities[index]!.id && link.input === 'in').length > CLERK_EXITS) context.addIssue({ code: 'custom', path: where, message: `Un guichet ouvre ${CLERK_EXITS} sorties au plus (A à D).` });
+      if (mechanism.exits?.some(({ when }) => { const found = entities.get(when)?.mechanism; return !found || signalKind(found) !== 'boolean'; })) {
+        context.addIssue({ code: 'custom', path: where, message: 'La condition d’une sortie est un objet du niveau qui répond oui ou non.' });
+      }
     }
     if (mechanism?.type !== 'socket') return;
     if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {

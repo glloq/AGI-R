@@ -1,7 +1,7 @@
 // Complexe, lot ROBOTS-1 (docs/133), validated by greg (docs/178): the quadruped trots south of the way
 // to the doors, never across it (it would wait for R-01, and R-01 for it); the drone takes off from the
 // north-east corner, flies over and comes back to land.
-import { robot } from '../../../../src/content/maps/complexe/parties/99-robots-mobiles';
+import { robot } from './99-robots-mobiles';
 import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const VALIDATED_ROBOTS = { quadruped: 'robot-quadrupede', drone: 'robot-drone' } as const;

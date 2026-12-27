@@ -36,3 +36,28 @@ test('Téléphone : répondre en texte libre à la question de Rouge, sans mots-
   await expect(phone).toContainText('Exact.');
   await expect(field).toBeHidden();
 });
+
+test('Téléphone : hors sujet, l’IA répond de sa base de discussion et attend toujours la bonne réponse (docs/192)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, {
+    ...fixture, title: 'Question avec discussion', ziaKeywords: { entries: [], talk: { noir: { lines: { musique: { warm: ['Le silence me suffit.'] } } } } },
+    dialogues: [{ id: 'question', label: 'Question', who: 'noir', nodes: [
+      { kind: 'start', id: 'debut', next: 'demande' },
+      { kind: 'typed', id: 'demande', text: 'L’employé du mois ?', outs: [{ label: 'juste', words: ['plante'], next: 'juste' }], chat: true },
+      { kind: 'say', id: 'juste', channel: 'phone', text: 'Exact.', next: 'fin' },
+      { kind: 'end', id: 'fin' },
+    ] }],
+    reactions: [{ id: 'appel', label: 'Appel', when: [{ on: 'level-starts' }], rerun: 'ignore', do: [{ do: 'dialogue', dialogue: 'question' }] }],
+  }, { start: 'sandbox' });
+  await page.locator('[data-zia-notify]').click();
+  const phone = page.locator('[data-zia-phone]');
+  const field = phone.locator('.zia-phone-input');
+  await field.fill('Tu aimes la musique ?');
+  await field.press('Enter');
+  await expect(phone).toContainText('Le silence me suffit.');
+  await field.fill('La plante verte');
+  await field.press('Enter');
+  await expect(phone).toContainText('Exact.');
+});

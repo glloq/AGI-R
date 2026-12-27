@@ -7,7 +7,9 @@
  */
 import type { Wiring } from '../content/logic-table';
 import { MINI_GAMES, inkOn, gameLook, validCatalogue, windowOf, type MiniGameId, type MiniGameWindow as WindowLook } from '../content/mini-games';
-import type { CircuitSettings, MiniGameSettings } from '../runtime/affordance';
+import type { TableBoard } from '../content/tables/kinds';
+import { TABLE_LABELS, tableWindow } from '../content/tables/labels';
+import type { CircuitSettings, MiniGameSettings, TableSettings } from '../runtime/affordance';
 import { wonBefore } from './mini-games/records';
 import { paletteOf, type MiniGame, type MiniGameContext, type MountMiniGame } from './mini-games/stage';
 // Loaded with the window: nothing in the game's first CSS.
@@ -59,6 +61,12 @@ export const circuitGame = (settings: CircuitSettings, left?: (board: Wiring) =>
   key: 'circuit', label: 'Table à composants',
   look: { frame: 'console', size: 'large', background: '#0d1a16', frameColor: '#1d2f2a', accent: '#ffcf5a' },
   load: () => import('./logic-table-game').then(module => context => module.mount(context, settings, left)),
+});
+
+/** TABLES-1: a puzzle table, in the colours of its board; its view is loaded with it. */
+export const tableGame = (settings: TableSettings, left?: (board: TableBoard) => void): OwnGame => ({
+  key: `table-${settings.kind}`, label: TABLE_LABELS[settings.kind], look: tableWindow(settings.kind),
+  load: () => import('./tables/views').then(({ loadTable }) => loadTable(settings.kind)).then(({ shell, view }) => context => shell.mount(context, settings, view, left)),
 });
 
 export interface MiniGameWindowOptions {

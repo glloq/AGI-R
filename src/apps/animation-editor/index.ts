@@ -10,14 +10,17 @@ import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
-  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, setKey, moveItems, neighbourTime, newClip, partTrack, pasteItems,
+  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, layParts, setKey, moveItems, neighbourTime, newClip, partTrack, pasteItems,
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type CameraView, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
-import { modelMotions, type ModelManifest } from '../../content/model-manifest';
+import { CLERK_GESTURES } from '../../content/clerk-gestures';
+import { gestureClip } from '../../content/clerk-moments';
+import { entityMotions, gestureKeysFor } from '../../content/clerk-copy';
+import type { ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { mountCameraTool } from './camera-tool';
@@ -29,12 +32,13 @@ import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
 import { spoken, tidy } from './fields';
-import { clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
+import { boundsOf, clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
 import { buildGuides, type RouteDraft } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
 import { mountBehaviours, mountLogic } from './panes';
+import { LiveRun } from './live-run';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { mountCycles } from './cycle-pane';
 import { motionCycles } from '../../content/motion-cycle';
@@ -63,7 +67,7 @@ export interface AnimationEditorHost {
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['cycle', 'Cycles', 'Ce que le moteur anime seul : bras, machines, arrivées de pièces, véhicules et plateformes sur leur trajet, étape par étape.'],
   ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
-  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
+  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie aux autres objets : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
 type Tab = typeof tabs[number][0];
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
@@ -107,7 +111,7 @@ const markup = `
       <button type="button" class="has-icon" data-anim-go="prev" aria-label="Clé précédente" title="Clé, événement ou repère précédent">${icon('prevKey')}</button>
       <button type="button" class="has-icon" data-anim-go="back" aria-label="Tick précédent" title="Un tick en arrière (1/30 s)">${icon('stepBack')}</button>
       <button type="button" class="has-icon primary" data-anim-go="play" aria-label="Lire" title="Lire ou mettre en pause (Espace)">${icon('play')}</button>
-      <button type="button" class="has-icon" data-anim-go="stop" aria-label="Arrêter" title="Arrêter : tout revient à l’état de la salle">${icon('stop')}</button>
+      <button type="button" class="has-icon" data-anim-go="stop" aria-label="Arrêter" title="Arrêter : tout revient à l’état du niveau">${icon('stop')}</button>
       <button type="button" class="has-icon" data-anim-go="forward" aria-label="Tick suivant" title="Un tick de simulation en avant (1/30 s)">${icon('stepForward')}</button>
       <button type="button" class="has-icon" data-anim-go="next" aria-label="Clé suivante" title="Clé, événement ou repère suivant">${icon('nextKey')}</button>
       <button type="button" class="has-icon" data-anim-go="end" aria-label="Fin" title="Aller à la fin (Fin)">${icon('toEnd')}</button>
@@ -259,9 +263,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 
-  function report(text: string) {
+  /** What this atelier says in its own bar only: how to start is not a message of the level, and must not stay once in another tab. */
+  function tell(text: string) {
     message.textContent = text;
     message.title = text;
+  }
+  function report(text: string) {
+    tell(text);
     if (text && editor.editing) editor.report(text);
   }
 
@@ -369,6 +377,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     return next === current ? true : changeAnimations(updateClip(animations(), current.id, () => next), text);
   }
 
+  /** The joints of an object of the kit: the name of their track, where they are when nothing moves them (lot CLERK-2). */
+  const manifestOf = (entity: Pick<Entity, 'importedModel'>) => (entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined);
+  const jointsOf = (id: string) => { const entity = entityOf(id), motions = entity && entityMotions(entity, manifestOf(entity)); return motions && new Map(motions.map(motion => [motion.id, { rest: motion.rest ?? 0, title: motion.title ?? motion.id }])); };
+
   // ---- Preview ----------------------------------------------------------------------------------
   /** The clip with the waiting place of its camera written at `t`. */
   function withCamera(open: AnimationClip, t: number): AnimationClip {
@@ -381,7 +393,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size && !cameraDraft) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
-    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
+    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label, jointsOf(entity));
     if (posed) posed = withCamera(posed, time);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
@@ -394,11 +406,68 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
     const session = lab.session();
-    session.edit.animation(preview.engine, onTick);
+    if (live) {
+      // The level runs in the view: it goes on with the change, in this view or the one that replaced it.
+      const run = live;
+      try { run.follow(current); } catch { endLive(); }
+      if (live && session !== attached) session.edit.live(() => run.world, liveTick);
+    }
+    if (!live) session.edit.animation(preview.engine, onTick);
     attached = session;
     wasRunning = false;
     showCamera();
     editor.refreshSelection();
+  }
+
+  // ---- The level running in the view (« Voir tourner » of « Cycles », FINITION-5) ------------------
+  let live: LiveRun | undefined;
+  let liveShown = 0;
+  function liveTick() {
+    if (!live) return;
+    live.tick();
+    const seconds = Math.floor(live.seconds);
+    if (seconds !== liveShown) { liveShown = seconds; cyclePane.tick(); }
+  }
+  function endLive() {
+    live = undefined;
+    lab.session().edit.live();
+  }
+  /** The view goes to what is about to run: the chosen object, else the machines and their belts, else the rounds. */
+  function viewRunning(current: Room) {
+    const cycles = motionCycles(current);
+    const chosen = bench.selected()[0];
+    const alone = chosen && cycles.some(cycle => cycle.entity === chosen.id) ? chosen : undefined;
+    const machines = new Set(cycles.filter(cycle => cycle.kind !== 'Trajet').map(cycle => cycle.entity));
+    const line = alone ? [alone] : machines.size ? current.entities.filter(entity => machines.has(entity.id) || entity.mechanism?.type === 'conveyor') : cycles.flatMap(cycle => entityOf(cycle.entity) ?? []);
+    const bounds = boundsOf(line);
+    if (!bounds) return;
+    const session = lab.session();
+    const placed = frame(bounds, prefs.view === 'top', stage.clientWidth / Math.max(1, stage.clientHeight));
+    session.edit.focus(placed.focus);
+    // Around one object: what comes to it and leaves it.
+    session.orbit = { yaw: session.orbit.yaw, pitch: placed.pitch, distance: alone ? Math.max(5, placed.distance) : placed.distance, tilt: 0 };
+  }
+  function setLive(value: boolean) {
+    const current = room();
+    if (!current || value === (live !== undefined)) return;
+    if (value) {
+      if (waiting()) return report('Une pose attend sa clé : « Poser une clé » (Entrée) ou « Annuler la pose » (Échap) avant de faire tourner le niveau.');
+      if (preview?.running) preview.pause();
+      try {
+        live = new LiveRun(current);
+      } catch (error) {
+        return report(`Le niveau ne peut pas tourner : ${error instanceof Error ? error.message : String(error)}`);
+      }
+      const run = live;
+      run.speed = speed;
+      liveShown = 0;
+      lab.session().edit.live(() => run.world, liveTick);
+      if (prefs.view !== 'free' && !looking && !cameraView) viewRunning(current);
+    } else {
+      endLive();
+      rebuildPreview();
+    }
+    render();
   }
 
   /** The picture through a virtual camera or the clip's camera track, or the editor's own view. */
@@ -566,6 +635,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function seek(next: number, light = false) {
+    setLive(false);
     const current = clip();
     if (!current) return;
     time = round3(Math.max(0, Math.min(current.duration, next)));
@@ -592,6 +662,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function play() {
+    setLive(false);
     const current = clip();
     if (!current || !preview) return;
     if (preview.running) {
@@ -607,6 +678,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     renderBar();
   }
   function stop() {
+    setLive(false);
     if (!preview) return;
     preview.stop();
     time = 0;
@@ -751,7 +823,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!nothingElse) return kept;
       // The pose shows at once: the outline the editor draws next reads it from the preview.
       rebuildPreview();
-      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, Échap l’abandonne. Pour déplacer l’objet dans la salle elle-même : atelier « Construire ».'); render(); });
+      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, Échap l’abandonne. Pour déplacer l’objet dans le niveau lui-même : atelier « Construire ».'); render(); });
       return 'held';
     },
     turn(axis, degrees, ids) {
@@ -1078,7 +1150,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function createClip(usage: ClipUsage) {
     const current = room();
     if (!current) return;
-    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     let base = current.animations;
     let camera: string | undefined;
     if (usage === 'cinematic') {
@@ -1116,12 +1188,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     entity: entityOf,
     entityLabel: id => entityOf(id)?.label ?? id,
     modelMotions: entity => {
-      const manifest = entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined;
-      return manifest ? modelMotions(manifest) : undefined;
+      return entityMotions(entity, manifestOf(entity));
     },
     selected,
     valueOf,
     held: (entity, property) => pending.get(entity)?.has(property) === true,
+    live: () => live,
+    setLive,
     openClip, setTrack, createClip,
     select,
     seek,
@@ -1144,17 +1217,38 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (held !== undefined) return held;
       const current = clip();
       const track = current ? partTrack(current, entity, part) : undefined;
-      const value = track ? trackValueAt(track, time) : 0;
+      const value = track ? trackValueAt(track, time) : jointsOf(entity)?.get(part)?.rest;
       return typeof value === 'number' ? value : 0;
     },
     keyParts(entity, shares) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label);
+      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label, jointsOf(entity));
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
       if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
       return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
+    },
+    async layGesture(entity, gesture) {
+      const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
+      const current = clip(), { label, seconds } = CLERK_GESTURES[gesture];
+      if (current) {
+        const laid = layParts(current, entity.id, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)), seconds, time, entity.label);
+        if (!laid) return report('Ce geste n’a plus de place dans l’animation : ouvrez-en une autre.');
+        pendingParts.delete(entity.id);
+        if (changeClip(() => laid, `« ${label} » posé à ${tidy(time)} s : chaque clé se déplace et se change.`)) seek(Math.min(laid.duration, time + seconds));
+        return;
+      }
+      const base = room();
+      if (!base) return;
+      if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
+      const made = gestureClip(base, entity, gesture, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)));
+      if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de CLERK, « Gestes ».`)) {
+        const text = message.textContent ?? '';
+        openClip(made.clip);
+        showTab('timeline');
+        report(text);
+      }
     },
     previewPart(entity, part, share) {
       if (!clip()) return;
@@ -1196,6 +1290,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    get listed() { return shownTab() === 'behaviours'; },
     filming: {
       get held() { return cameraTool.held; },
       current: () => cameraTool.current(),
@@ -1374,7 +1469,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     addSelect.replaceChildren(new Option('+ Piste…', ''),
       group('Clés sur les objets sélectionnés', propertyIds.filter(id => properties[id].keyframes).map(id => [`keys:${id}`, properties[id].label] as const)),
       group('Comportement sur les objets sélectionnés', behaviours.map(item => [`behaviour:${item.id}`, `${item.category} · ${item.label}`] as const)),
-      group('Séquence', [['events', 'Événements (sons, lancements, attentes)'], ['signal:boolean', 'Signal oui/non vers le graphe'], ['signal:number', 'Signal nombre vers le graphe'], ['sub', 'Sous-séquence (une autre animation)']]),
+      group('Séquence', [['events', 'Événements (sons, lancements, attentes)'], ['signal:boolean', 'Signal oui/non vers les objets'], ['signal:number', 'Signal nombre vers les objets'], ['sub', 'Sous-séquence (une autre animation)']]),
       group('Cinématique', [['camera', 'Caméra (plans)'], ['robot', 'Robot R-01 (actions)']]));
     addSelect.disabled = !editing || !current;
     renderTools();
@@ -1495,6 +1590,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shell.dataset.animate = editing ? 'edit' : 'test';
       testOpen = false;
       applyLayout();
+      editor.refreshAids();
     }
     viewBar.hidden = !editing;
     if (current !== shownRoom || session !== attached || editing !== wasEditing) {
@@ -1523,6 +1619,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         clearInterval(poll);
         poll = 0;
       } else {
+        live = undefined;
         // The level plays: the same panel reads the game's engine, and the test tools act on the real simulation.
         preview = undefined;
         attached = session;
@@ -1555,7 +1652,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   q<HTMLButtonElement>('[data-anim-new]').onclick = () => {
     const current = room();
     if (!current) return;
-    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const made = newClip(current.animations, `Animation ${animations().clips.length + 1}`);
     // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
     const picked = bench.selected();
@@ -1589,6 +1686,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   q<HTMLSelectElement>('[data-anim-speed]').onchange = event => {
     speed = Number((event.target as HTMLSelectElement).value) || 1;
     if (preview) preview.speed = speed;
+    if (live) live.speed = speed;
   };
   const modeToggle = q<HTMLButtonElement>('[data-anim-preview-mode]');
   modeToggle.setAttribute('aria-pressed', String(prefs.mode === 'synchronised'));
@@ -1608,6 +1706,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const tabButtons = [...dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')];
   const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
   function showTab(tab: Tab) {
+    // Its stop button leaves with the pane: so does the run.
+    if (tab !== 'cycle') setLive(false);
     prefs.tab = tab;
     if (dockFolded()) setCollapsed(false);
     savePrefs();
@@ -1763,7 +1863,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       applyLayout();
       applyView();
       fitTimeline();
-      report(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
+      tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
       return;
     }
@@ -1772,6 +1872,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     robotPane.rest();
     cancelRecording();
     on = false;
+    live = undefined;
     clearInterval(poll);
     poll = 0;
     if (preview?.running) preview.pause();
@@ -1805,6 +1906,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     inspectorRoot.hidden = true;
     viewBar.hidden = true;
     delete shell.dataset.animate;
+    editor.refreshAids();
     shell.removeAttribute('data-anim-posing');
     shell.removeAttribute('data-anim-wide');
     for (const name of ['--anim-dock', '--anim-view', '--anim-all']) shell.style.removeProperty(name);

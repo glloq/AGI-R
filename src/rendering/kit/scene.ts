@@ -16,7 +16,7 @@ import { operated, type Entity } from '../../content/room';
 import { ACTIVE_GLOW } from '../../content/light-language';
 import { snapGlow } from '../../content/theme-palette';
 import { makeWallFinish } from '../wall-finish';
-import type { Wiring } from '../../content/logic-table';
+import type { LaidBoard } from '../../content/tables/kinds';
 import { buildKitAsset } from './build';
 import { shadeRelief } from './relief';
 import type { Mesher } from './mesher';
@@ -34,7 +34,7 @@ const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 /** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
-const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : '');
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : entity.mechanism?.type === 'terminal' && entity.mechanism.table ? `|table:${entity.mechanism.table.kind}` : '');
 
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
@@ -346,7 +346,7 @@ export class KitLibrary {
   }
 
   /** `board`: what the player laid on a components table (CIRCUIT-3); these parts belong to one object. */
-  private parts(entity: Entity, board?: Wiring): Parts {
+  private parts(entity: Entity, board?: LaidBoard): Parts {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -417,7 +417,7 @@ export class KitLibrary {
   }
 
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
-  instantiate(entity: Entity, board?: Wiring): { object: Object3D; indicator?: Indicator } {
+  instantiate(entity: Entity, board?: LaidBoard): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
       const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);

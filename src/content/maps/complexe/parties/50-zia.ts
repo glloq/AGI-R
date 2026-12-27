@@ -1,22 +1,21 @@
 // Complexe, ZIA herself (lots Z-3 to Z-12, ZA, docs/72 § 7, docs/85): her words on the phone, what she
 // keeps between plays, her reactions to the play (notification, network, photos, moods, counters).
-import { COMMON_KEYWORDS } from '../../../zia-answers';
 import { cue } from '../../../demos/demo-kit';
 import type { ComplexePart } from '../commun';
 
 export default {
   // Z-11: kept between the plays of the player (their machine): how many times they said yes to ZIA.
   // ZA-3: the player writes to ZIA on the phone (C); she answers her keywords.
-  // ZA-6: a small pseudo-AI: her base personality (insults escalate until she sulks, apologies mend
-  // it…), a secret code, a sequence of words and a family of the level's own words.
+  // docs/192: her base of conversation answers the rest (50 subjects, by her mood); the level adds a
+  // secret code, a sequence of words and a family of its own words, which answer first.
   ziaKeywords: {
     entries: [
       { id: 'root', words: ['zia root'], match: 'code', text: 'Accès développeur… accordé. Je plaisante. Mais bien essayé.', mood: 'mischief', affection: 5, send: 'zia-root' },
       { id: 'ouvre-porte', words: ['ouvre', 'porte'], match: 'order', text: 'Je n’ai pas les droits sur les portes. Cherche les boutons.', replies: ['Les portes ne m’écoutent pas, R-01.'], mood: 'concerned' },
       { id: 'station', words: [], families: ['station'], text: 'Cette station tourne sans humains depuis des années.', replies: ['Le Complexe ? Quatre pièces, une capsule et moi.'], mood: 'curious' },
-      ...COMMON_KEYWORDS,
       { id: 'code', words: ['code', 'mot de passe', '4127'], text: 'Le code ? Cherche dans la pièce sombre, lampe allumée.', mood: 'mischief', send: 'zia-code-demande' },
     ],
+    talk: { zia: {} },
     families: [{ id: 'station', label: 'La station', words: ['station', 'complexe', 'labo', 'laboratoire', 'usine', 'batiment', 'ou suis je', 'ou sommes nous'] }],
   },
   memories: [{ id: 'zia-oui-dits', label: 'Oui dits à ZIA', kind: 'counter', min: 0, max: 999, initial: 0, keep: true }],
@@ -45,7 +44,7 @@ export default {
     { id: 'zia-accueil', label: 'ZIA : l’accueil capte moyennement', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }],
       do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Je te parle par les haut-parleurs. Mes questions, elles, arrivent au téléphone : regarde les barres en haut à droite.', mood: 'curious' },
         { do: 'wait', seconds: 6 }, { do: 'zia', say: 'direction', direction: 'up' }] },
-    { id: 'zia-rouge', label: 'ZIA : photo de la salle rouge', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }],
+    { id: 'zia-rouge', label: 'ZIA : photo de la salle rouge', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'rouge-presence' }],
       do: [{ do: 'zia', say: 'bravo', mood: 'proud' }, { do: 'wait', seconds: 3 },
         { do: 'zia', text: 'Ici le réseau est faible : tu ne peux pas répondre. Retourne à l’accueil. Tu veux une photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }] },
     { id: 'zia-photo', label: 'ZIA : photo envoyée', group: 'ZIA', when: [{ on: 'message', message: 'zia-photo' }],

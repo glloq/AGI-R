@@ -20,6 +20,21 @@ test('le R-01 low poly garde le gabarit du robot avec moins de 600 triangles', (
   robot.dispose();
 });
 
+test('remplacé par le modèle importé, le R-01 low poly rend toutes ses formes à la carte graphique', () => {
+  const robot = new LowPolyRobot();
+  const left = new Set<unknown>();
+  robot.group.traverse(object => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    left.add(mesh.geometry);
+    mesh.geometry.addEventListener('dispose', () => left.delete(mesh.geometry));
+  });
+  expect(left.size).toBeGreaterThan(0);
+  robot.freeShapes();
+  expect(left.size).toBe(0);
+  robot.dispose();
+});
+
 test('chenilles : bande à facettes autour des roues, crampons posés à plat tout autour et tournés vers l’extérieur', () => {
   expect(TRACK_PERIMETER).toBeGreaterThan(4 * TRACK_LOOP.HALF);
   const corners = loopCorners();

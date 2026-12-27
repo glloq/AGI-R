@@ -8,6 +8,8 @@ import {
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
+import { isClerk } from '../../content/clerk';
+import { CLERK_GESTURES, clerkGestures, type ClerkGesture } from '../../content/clerk-gestures';
 import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
@@ -59,6 +61,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   let factor = 2;
   /** « Plus de réglages » of the animation, as the author left it (undefined: open when used). */
   let clipMore: boolean | undefined;
+
+  /** The settings of a behaviour's track beside « Comportements », as the author left them there. */
+  let trackMore = false;
 
   function selectionSection(clip: AnimationClip | undefined) {
     const entities = bench.selected();
@@ -126,15 +131,24 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     box.dataset.animJoints = entity.id;
     box.append(el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
     if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
+    if (isClerk(entity)) {
+      const pick = selectInput('clerk.gesture', '', [['', 'Poser un geste tout fait…'], ...clerkGestures.map(gesture => [gesture, `${CLERK_GESTURES[gesture].label} (${tidy(CLERK_GESTURES[gesture].seconds)} s)`] as [string, string])],
+        gesture => { if (gesture) void bench.layGesture(entity, gesture as ClerkGesture); });
+      pick.title = clip ? 'Ses clés se posent à la tête de lecture ; elles se changent ensuite une à une' : 'En fait une nouvelle animation, dont les clés se changent une à une';
+      pick.dataset.animGestures = '';
+      box.append(el('div', { className: 'anim-row' }, pick));
+    }
     const shares = new Map(joints.map(joint => [joint.id, bench.partShare(entity.id, joint.id)]));
+    let group: string | undefined;
     for (const joint of joints) {
+      if (joint.group !== group) box.append(el('div', { className: 'anim-joint-group' }, group = joint.group ?? ''));
       const range = joint.range!;
       const fine = range.unit === 'm' ? 1000 : 1;
       const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
       const show = (share: number) => `${String(at(share)).replace('.', ',')} ${range.unit}`;
       const slider = el('input', { type: 'range', min: '0', max: '1', step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
       slider.disabled = !clip;
-      slider.setAttribute('aria-label', `${joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
+      slider.setAttribute('aria-label', `${joint.name ? `${joint.group}, ${joint.name}` : joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
       slider.dataset.animJoint = joint.id;
       const reading = el('output', { className: 'anim-joint-value' }, show(Number(slider.value)));
       slider.oninput = () => {
@@ -144,7 +158,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       };
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
-      const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, `${joint.id} · ${axis}`);
+      const name = el('span', { className: 'anim-prop-name', title: joint.name ? joint.label : `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, joint.name ?? `${joint.id} · ${axis}`);
       // ◆ as on every other property (ANIMER-8); filled when the joint has a key at the play head.
       const track = clip ? partTrack(clip, entity.id, joint.id) : undefined;
       const keyed = track?.keys.some(key => Math.abs(key.t - bench.time()) < 1e-3) === true;
@@ -193,7 +207,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(optionalNumber('clip.repeat', 'Répétitions (vide : sans fin)', clip.repeat, { min: 1, max: 9999, step: 1 }, repeat => bench.changeClip(current => (repeat === undefined ? without(current, 'repeat') : { ...current, repeat: Math.round(repeat) }))));
     }
     box.append(
-      selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état de la salle']], end => change({ end })),
+      selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état du niveau']], end => change({ end })),
       checkField('clip.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => change({ autoplay })),
       more,
     );
@@ -258,6 +272,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const change = (next: (item: AnimationTrack) => AnimationTrack, message?: string) => bench.changeClip(current => updateTrack(current, track.id, next), message);
     const box = section(`Piste · ${TRACK_TYPES[track.type]}`);
     box.dataset.animTrackSettings = track.id;
+    // FINITION-1 (docs/190): « Comportements » already shows the same period, levels and loop beside
+    // its list; here they fold away instead of standing twice on the screen.
+    if (track.type === 'behaviour' && bench.listed) {
+      box.open = trackMore;
+      box.ontoggle = () => { trackMore = box.open; };
+      box.querySelector('summary')!.textContent = 'Tous les réglages de la piste';
+    }
     // What an author changes most comes first; name, group, flags and order close the section.
     const organisation: HTMLElement[] = [];
     organisation.push(
@@ -377,7 +398,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         }, locked),
         selectField('track.kind', 'Type', track.kind, [['boolean', 'Oui / non'], ['number', 'Nombre']], kind => change(item => (item.type !== 'signal' ? item : {
           ...item, kind, keys: item.keys.map(key => ({ t: key.t, v: kind === 'boolean' ? (typeof key.v === 'number' ? key.v > 0 : key.v) : (typeof key.v === 'boolean' ? Number(key.v) : key.v) })),
-        })), 'Lu dans le graphe de signaux par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
+        })), 'Lu par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
       );
     } else if (track.type === 'camera') {
       box.append(selectField('track.camPath', 'Passage d’un plan au suivant', track.path, [['flow', 'Fluide, sans arrêt aux clés'], ['smooth', 'Courbe, arrêt à chaque clé'], ['linear', 'En ligne droite']], path => change(item => (item.type === 'camera' ? { ...item, path } : item)), '', locked));
@@ -501,7 +522,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       case 'react': return { t, do: 'react', mood: 'yes' };
       case 'wait': {
         const source = bench.selected().find(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean') ?? booleanSources()[0];
-        return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet de la salle n’émet de signal oui/non à attendre.';
+        return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet du niveau n’émet de signal oui/non à attendre.';
       }
       case 'wait-clip': return other ? { t, do: 'wait-clip', clip: other.id, otherwise: 'continue' } : 'Il faut une autre animation à attendre.';
       default: return other ? { t, do: kind, clip: other.id } : 'Il faut une autre animation à commander.';
@@ -605,7 +626,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(
         selectField('item.camera', 'Place de la caméra', shot.view ? '' : shot.camera, [
           ...(shot.view ? [['', 'Réglée à cette clé'] as const] : []), ...bench.animations().cameras.map(camera => [camera.id, `Celle de « ${camera.label} »`] as const),
-        ], camera => { if (camera) set({ t: shot.t, camera, ...(shot.ease ? { ease: shot.ease } : {}) }); }, 'Une caméra de la salle prête sa place à cette clé. La déplacer ensuite ne change que cette clé.', locked),
+        ], camera => { if (camera) set({ t: shot.t, camera, ...(shot.ease ? { ease: shot.ease } : {}) }); }, 'Une caméra du niveau prête sa place à cette clé. La déplacer ensuite ne change que cette clé.', locked),
         // Going through the keys without stopping leaves one choice: the move, or a cut.
         track.path === 'flow'
           ? checkField('item.cut', 'Coupe franche', shot.ease === 'step', cut => { const { ease: _ease, ...rest } = shot; void _ease; set(cut ? { ...rest, ease: 'step' } : rest); }, 'L’image saute à cette clé au lieu d’y aller.', locked || index === 0)

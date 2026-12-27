@@ -160,13 +160,15 @@ test('stations de recharge et animations du robot dans ses réglages', async ({ 
   expect(room.animations?.clips ?? []).toHaveLength(0);
 });
 
-test('batterie (greg, 2026-12-12) : 90 par défaut, conso repliée et charge au départ réglées dans l’inspecteur du robot', async ({ page }) => {
+test('batterie (greg, 2026-12-25) : 1200 par défaut, conso repliée et charge au départ réglées dans l’inspecteur du robot', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'), { edit: true });
   const robot = await openRobotSettings(page);
   await robot.locator('[data-robot-group="battery"] > summary').click();
   await robot.locator('[data-robot-battery]').check();
   let room = await downloadRoom(page);
-  expect(room.battery.capacity).toBe(90);
+  expect(room.battery.capacity).toBe(1200);
+  // How long it lasts in play, form by form (greg, 2026-12-25).
+  await expect(page.locator('[data-robot-group="battery"]')).toContainText('min en humanoïde bras sortis');
   // Defaults are written as nothing: half folded, full at the start.
   expect(room.battery.compactFactor).toBeUndefined();
   expect(room.battery.startPercent).toBeUndefined();
@@ -200,6 +202,9 @@ test('capsule ouverte en façade : « Se relever à la sortie » se décoche et 
   await expect(standUp).toBeVisible();
   await expect(standUp).toBeChecked();
   await standUp.uncheck();
+  const raiseHead = page.locator('[data-robot-settings] [data-robot-capsule-raise-head]');
+  await expect(raiseHead).not.toBeChecked();
+  await raiseHead.check();
   const capsule = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'capsule-depart').mechanism;
-  expect(capsule).toMatchObject({ opening: 'facade', standUp: false });
+  expect(capsule).toMatchObject({ opening: 'facade', standUp: false, raiseHead: true });
 });

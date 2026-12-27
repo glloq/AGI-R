@@ -14,7 +14,7 @@ import { ProjectorShadow, SHADOW_GLSL, type Caster } from './projector-shadow';
  * Loaded with the first projector that shows something.
  */
 
-/** Pictures are painted 240 pixels high: read at a metre or two, on a wall. */
+/** Pictures are painted 240 pixels high: read at a metre or two, on a wall (the rows of the scores: twice that). */
 const PIXELS = 240;
 /** Share of the surface's own light a black part keeps out: enough to read a picture on a white wall. */
 const SHADE = 0.62;
@@ -65,7 +65,7 @@ export class ProjectorPicture {
   constructor(readonly entity: Entity, private readonly entities: () => Iterable<Entity>) {
     const settings = entity.projection ?? defaultProjection(isProjector(entity.model) ? entity.model : 'ceiling-projector');
     const ratio = formatRatio(settings.format);
-    const height = Math.round(PIXELS * Math.min(1, 1.2 / Math.sqrt(ratio)));
+    const height = Math.round(PIXELS * (entity.screen?.show === 'scores' ? 2 : 1) * Math.min(1, 1.2 / Math.sqrt(ratio)));
     this.screen = new ConsoleScreen([1, 1, 1], {
       rect: { center: [0, 0, 0], width: 1, height: 1 }, canvas: [Math.round(height * ratio), height],
       colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes,

@@ -22,7 +22,7 @@ test('Conduits : un tapis roulant au fond, virage relevé (TAPIS-37)', async ({ 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // A duct with a corner in the south room.
   for (const [x, y] of await screen(view, [[2.5, 0, -3.4], [-1.5, 0, -3.4], [-1.5, 0, -1.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

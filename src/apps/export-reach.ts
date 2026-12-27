@@ -1,4 +1,5 @@
 import { levelReach } from '../content/level-reach';
+import { levelReview } from '../content/level-review';
 import type { Room } from '../content/room';
 import { el, hint } from './dom';
 import './export-reach.css';
@@ -47,4 +48,20 @@ export function renderExportReach(host: HTMLElement, room: Room, commit: ((room:
     ...(reactions.length ? [el('p', {}, `Réaction(s) qui ne peuvent jamais se déclencher, retirée(s) aussi : ${reactions.join(', ')}.`)] : []),
     hint('Le niveau du Lab n’est pas modifié. « Exporter le niveau » garde toujours tout.'),
   );
+}
+
+/**
+ * What « À vérifier » still says about the level, before it leaves the Lab (FINITION-1, docs/190): a
+ * level nothing ends could be exported with « Tout va bien ». It says so, it never prevents the export.
+ */
+export function renderExportReview(host: HTMLElement, room: Room, open: (() => void) | undefined) {
+  const items = levelReview(room);
+  host.dataset.review = String(items.length);
+  if (!items.length) return host.replaceChildren();
+  const all = el('button', { type: 'button' }, 'Voir et régler…');
+  all.dataset.exportReviewOpen = '';
+  all.onclick = () => open?.();
+  host.replaceChildren(el('p', {}, el('b', {}, `À vérifier avant de publier (${items.length})`)),
+    el('ul', {}, ...items.slice(0, 3).map(item => el('li', {}, item.text)), ...items.length > 3 ? [el('li', {}, `… et ${items.length - 3} autre${items.length > 4 ? 's' : ''}.`)] : []),
+    ...open ? [all] : []);
 }

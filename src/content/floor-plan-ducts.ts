@@ -1,6 +1,7 @@
 import { climbConveyor, ductBeltEntities, sideBelt } from './duct-belt';
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
+import { ductName } from './duct-name';
 import { frameFor } from './opening-frame';
 import type { Entity, FloorPlan } from './room';
 
@@ -513,16 +514,16 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
     // of its climb and of its fan.
     if (end.parent) {
       const { duct: parent, side } = end.parent;
-      if (Math.abs(ductHeight(parent) - ductHeight(duct)) > EPS) return `rejoint le conduit ${parent.id} à ${named(end.end)}, qui n’a pas la même hauteur intérieure.`;
-      if (Math.abs(ductWidth(parent) - ductWidth(duct)) > EPS) return `rejoint le conduit ${parent.id} à ${named(end.end)}, qui n’a pas la même largeur.`;
+      if (Math.abs(ductHeight(parent) - ductHeight(duct)) > EPS) return `rejoint le conduit ${ductName(parent.id)} à ${named(end.end)}, qui n’a pas la même hauteur intérieure.`;
+      if (Math.abs(ductWidth(parent) - ductWidth(duct)) > EPS) return `rejoint le conduit ${ductName(parent.id)} à ${named(end.end)}, qui n’a pas la même largeur.`;
       const along = end.axis === 'x' ? end.point[1] : end.point[0];
       const climb = sideClimb(parent, side);
-      if (climb && along > climb.shell[0] - OUTER - EPS && along < climb.shell[1] + OUTER + EPS) return `rejoint le conduit ${parent.id} sur sa pente : faites-le arriver sur une partie à plat.`;
+      if (climb && along > climb.shell[0] - OUTER - EPS && along < climb.shell[1] + OUTER + EPS) return `rejoint le conduit ${ductName(parent.id)} sur sa pente : faites-le arriver sur une partie à plat.`;
       const level = end.end ? ductLevels(duct).at(-1)! : ductLevels(duct)[0]!;
-      if (Math.abs(levelAlong(parent, side, along) - level) > EPS) return `rejoint le conduit ${parent.id} à ${named(end.end)} à une autre hauteur (${Math.round(level * 100)} cm, lui ${Math.round(levelAlong(parent, side, along) * 100)} cm).`;
+      if (Math.abs(levelAlong(parent, side, along) - level) > EPS) return `rejoint le conduit ${ductName(parent.id)} à ${named(end.end)} à une autre hauteur (${Math.round(level * 100)} cm, lui ${Math.round(levelAlong(parent, side, along) * 100)} cm).`;
       if (parent.fans?.includes(side)) {
         const [a, b] = ductSides(parent)[side]!.axis === 'x' ? [parent.points[side]![0], parent.points[side + 1]![0]] : [parent.points[side]![1], parent.points[side + 1]![1]];
-        if (Math.abs(along - (a + b) / 2) < WIDTH * 1.5) return `rejoint le conduit ${parent.id} contre son ventilateur : éloignez l’embranchement.`;
+        if (Math.abs(along - (a + b) / 2) < WIDTH * 1.5) return `rejoint le conduit ${ductName(parent.id)} contre son ventilateur : éloignez l’embranchement.`;
       }
       continue;
     }
@@ -638,7 +639,7 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
     if (climb && along + half > climb.shell[0] - EPS && along - half < climb.shell[1] + EPS) return `${name} sur sa pente : posez-la sur une partie à plat.`;
     if (duct.fans?.includes(opening.side) && Math.abs(opening.at - length / 2) < half + WIDTH) return `${name} sur son ventilateur : éloignez-la.`;
     if (opening.face === 'top' && (opening.to || opening.toAt)) return `${name} en haut qui mène ailleurs : seule une ouverture en bas fait tomber R-01.`;
-    if (opening.to && (opening.to === (duct as { id?: string }).id || !(around.ducts ?? []).some(item => item.id === opening.to))) return `${name} qui mène au conduit ${opening.to}, qui n’existe pas sur cet étage.`;
+    if (opening.to && (opening.to === (duct as { id?: string }).id || !(around.ducts ?? []).some(item => item.id === opening.to))) return `${name} qui mène au conduit ${ductName(opening.to)}, qui n’existe pas sur cet étage.`;
     if (opening.to && openingFall(place, around) !== 'dark') return `${name} en bas qui mène à un conduit : R-01 tombe déjà dans la pièce dessous.`;
     const slabs = wallSlabs(around);
     if (slabs.some(item => overlap(item, place.outer))) return `${name} dans un mur : posez-la dans une pièce ou dehors.`;
@@ -844,7 +845,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     }
     const face = label === 'Toit' ? look.roof : structure === 'floor' ? look.floor : look.wall;
     entities.push({
-      id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${duct.id}`, structure, solid: true, color: face.tint,
+      id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${ductName(duct.id)}`, structure, solid: true, color: face.tint,
       surface: label === 'Toit' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : structure === 'floor' ? { ...finish(look.wall), faces: { top: finish(look.floor) } } : finish(look.wall),
       position: [rect.x + rect.width / 2, y + height / 2, rect.z + rect.depth / 2], size: [rect.width, height, rect.depth],
     } as Entity);
@@ -859,7 +860,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
       const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, (value - low[axis]!) / size[axis]!));
       entities.push({
-        id: top ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${top ? 'Toit' : structure === 'wall' ? 'Coque' : chunk.some(item => item.y + item.height > PLATE + EPS) ? 'Socle' : 'Fond'} · conduit ${duct.id}`, structure, solid: true, color: structure === 'wall' ? look.wall.tint : look.floor.tint,
+        id: top ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${top ? 'Toit' : structure === 'wall' ? 'Coque' : chunk.some(item => item.y + item.height > PLATE + EPS) ? 'Socle' : 'Fond'} · conduit ${ductName(duct.id)}`, structure, solid: true, color: structure === 'wall' ? look.wall.tint : look.floor.tint,
         surface: structure === 'wall' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : { ...finish(look.wall), faces: { top: finish(look.floor) } },
         position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
         ...(chunk.length > 1 || size.some((value, axis) => Math.abs(value - [chunk[0]!.rect.width, chunk[0]!.height, chunk[0]!.rect.depth][axis]!) > EPS) ? {
@@ -965,7 +966,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // The slab under a slope (CONDUITS-13): the hull stays closed below, as under its flat floor.
     const slab = label === 'Socle';
     entities.push({
-      id: label === 'Toit' ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${duct.id}`, structure: slab ? 'floor' : 'wall', solid: label === 'Paroi', ...(label === 'Toit' ? { castShadow: true } : {}), color: look.wall.tint,
+      id: label === 'Toit' ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${ductName(duct.id)}`, structure: slab ? 'floor' : 'wall', solid: label === 'Paroi', ...(label === 'Toit' ? { castShadow: true } : {}), color: look.wall.tint,
       surface: { ...finish(look.wall), faces: slab ? { top: finish(look.floor), bottom: finish(look.wall) } : { bottom: finish(look.roof) } },
       position: [round(rect.x + rect.width / 2), round(base + span / 2), round(rect.z + rect.depth / 2)], size: [rect.width, span, rect.depth],
       shear: { axis, rise, ...(Math.abs(topRise - rise) > EPS ? { top: topRise } : {}) },
@@ -1073,7 +1074,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // l'angle »): its plate is the duct's own floor, slanted, not the kit's striped ramp.
     const plate = climb.incline && !belt ? { surface: { ...finish(look.floor), faces: { bottom: finish(look.roof) } }, shear: { axis, rise: round(climb.up * (climb.high - climb.low)) } } : {};
     entities.push({
-      id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : slick ? 'Pente glissante' : 'Rampe'} intérieures · conduit ${duct.id}`,
+      id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : slick ? 'Pente glissante' : 'Rampe'} intérieures · conduit ${ductName(duct.id)}`,
       structure: 'floor', solid: false, shape: climb.stairs ? 'stairs' : 'ramp', slope: `${climb.up > 0 ? '+' : '-'}${axis}`, color: look.tint,
       // A belt duct (lot TAPIS-37): the belt goes up or down with it.
       ...(belt ? { mechanism: belt } : {}),
@@ -1090,7 +1091,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   for (const ramp of ductRamps(duct, raiseAt, ducts)) {
     const up = round((ramp.end ? levels.at(-1)! : levels[0]!) - ramp.bottom);
     entities.push({
-      id: `plan-duct-${duct.id}-ramp-${ramp.end + 1}`, label: `${ramp.stairs ? 'Marches' : 'Rampe'} ${ramp.end + 1} · conduit ${duct.id}`,
+      id: `plan-duct-${duct.id}-ramp-${ramp.end + 1}`, label: `${ramp.stairs ? 'Marches' : 'Rampe'} ${ramp.end + 1} · conduit ${ductName(duct.id)}`,
       // The kit's ramp or stairs (a surface would draw a plain block).
       structure: 'floor', solid: false, shape: ramp.stairs ? 'stairs' : 'ramp', slope: ramp.slope, color: '#8d969c',
       position: [round(ramp.rect.x + ramp.rect.width / 2), round(ramp.bottom + up / 2), round(ramp.rect.z + ramp.rect.depth / 2)],
@@ -1102,7 +1103,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     if (!end.exit) continue;
     const up = round(end.floor - rise);
     entities.push({
-      id: `plan-duct-${duct.id}-stairs-${end.end + 1}`, label: `Marches de sortie ${end.end + 1} · conduit ${duct.id}`,
+      id: `plan-duct-${duct.id}-stairs-${end.end + 1}`, label: `Marches de sortie ${end.end + 1} · conduit ${ductName(duct.id)}`,
       structure: 'floor', solid: false, shape: 'stairs', slope: `${end.way > 0 ? '+' : '-'}${end.axis}`, color: '#8d969c',
       position: [round(end.exit.rect.x + end.exit.rect.width / 2), round(rise + up / 2), round(end.exit.rect.z + end.exit.rect.depth / 2)],
       size: [end.exit.rect.width, up, end.exit.rect.depth],
@@ -1116,7 +1117,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const length = axis === 'x' ? exit.open.width : exit.open.depth;
       const slide = round(length * 0.95 * way);
       entities.push({
-        id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe de sol ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true, model: 'floor-hatch',
+        id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe de sol ${end + 1} · conduit ${ductName(duct.id)}`, structure: 'door', solid: true, model: 'floor-hatch',
         position: [round(exit.open.x + exit.open.width / 2), round(floor - 0.021), round(exit.open.z + exit.open.depth / 2)], size: [exit.open.width, 0.04, exit.open.depth],
         color: '#7d8790', mechanism: { type: 'door', travel: axis === 'x' ? [slide, 0, 0] : [0, 0, slide] },
       } as Entity);
@@ -1135,7 +1136,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const across = round(WIDTH * 0.95 * sideways);
     const travel: [number, number, number] = sideways ? (axis === 'x' ? [0, 0, across] : [across, 0, 0]) : [0, round(height * 0.95 * (style.slide === 'down' ? -1 : 1)), 0];
     entities.push({
-      id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `${model === 'vent-cover' ? 'Grille' : model ? 'Trappe robot' : 'Trappe'} ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
+      id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `${model === 'vent-cover' ? 'Grille' : model ? 'Trappe robot' : 'Trappe'} ${end + 1} · conduit ${ductName(duct.id)}`, structure: 'door', solid: true,
       position: [at[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), at[1]], size: side.axis === 'x' ? [0.03, height, WIDTH] : [WIDTH, height, 0.03],
       ...(model ? { model, ...(axis === 'x' ? { yaw: way > 0 ? 1 : 3 } : way > 0 ? {} : { yaw: 2 }) } : {}),
       color: style.tint ?? (model === 'robot-flap' ? '#d8822e' : model ? '#b9c2c7' : '#a3abb0'), mechanism: { type: 'door', travel },
@@ -1147,7 +1148,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const leaf = entities.find(item => item.id === `plan-duct-${duct.id}-hatch-${end + 1}`);
     if (!leaf) continue;
     entities.push({
-      id: `plan-duct-${duct.id}-approach-${end + 1}`, label: `Approche · trappe ${end + 1} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      id: `plan-duct-${duct.id}-approach-${end + 1}`, label: `Approche · trappe ${end + 1} · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
       position: leaf.position, size: [Math.max(leaf.size[0], HATCH_APPROACH * 2), Math.max(leaf.size[1], 0.8), Math.max(leaf.size[2], HATCH_APPROACH * 2)],
       color: '#4cd9ff', mechanism: { type: 'zone' },
     } as Entity);
@@ -1163,7 +1164,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const out = floorHatch ? 0 : way * 0.1;
     const base = floorHatch ? leaf.position[1] : leaf.position[1] - leaf.size[1] / 2;
     entities.push({
-      id: `plan-duct-${duct.id}-reader-${end + 1}`, label: `Lecteur · trappe ${end + 1} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      id: `plan-duct-${duct.id}-reader-${end + 1}`, label: `Lecteur · trappe ${end + 1} · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
       position: axis === 'x' ? [round(leaf.position[0] + out), round(base + 0.42), round(leaf.position[2] + aside)] : [round(leaf.position[0] + aside), round(base + 0.42), round(leaf.position[2] + out)],
       size: axis === 'x' ? [0.08, 0.26, 0.2] : [0.2, 0.26, 0.08],
       color: '#f2c230', mechanism: { type: 'socket', item },
@@ -1173,7 +1174,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   for (const mouth of mouths) {
     entities.push({
       ...frameFor({ id: `${duct.id}-${mouth.end + 1}`, axis: mouth.axis === 'x' ? 'z' : 'x', line: mouth.line, from: round(mouth.across - HALF), to: round(mouth.across + HALF), base: mouth.bottom, height, wall: around.thickness }, { style: 'metal', size: 'crawl' }),
-      id: `plan-duct-${duct.id}-frame-${mouth.end + 1}`, label: `Encadrement ${mouth.end + 1} · conduit ${duct.id}`, structure: 'lintel',
+      id: `plan-duct-${duct.id}-frame-${mouth.end + 1}`, label: `Encadrement ${mouth.end + 1} · conduit ${ductName(duct.id)}`, structure: 'lintel',
     } as Entity);
   }
   // Dead ends (PL-14d): a wall of the duct's shell across the end.
@@ -1196,7 +1197,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const along = side.axis === 'x' ? [round((side.from[0] + side.to[0]) / 2), side.from[1]] : [side.from[0], round((side.from[1] + side.to[1]) / 2)];
     const thick = 0.05;
     entities.push({
-      id: `plan-duct-${duct.id}-fan-${index + 1}`, label: `Ventilateur ${index + 1} · conduit ${duct.id}`, structure: 'door', solid: true, model: 'fan',
+      id: `plan-duct-${duct.id}-fan-${index + 1}`, label: `Ventilateur ${index + 1} · conduit ${ductName(duct.id)}`, structure: 'door', solid: true, model: 'fan',
       position: [along[0]!, round(level + height / 2), along[1]!],
       size: side.axis === 'x' ? [thick, round(height - 0.01), round(WIDTH - 0.02)] : [round(WIDTH - 0.02), round(height - 0.01), thick],
       color: look.tint,
@@ -1213,7 +1214,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const strip = round(grade > EPS ? Math.min(0.3, length * 0.6) : Math.min(1.2, length * 0.6));
       const middle = side.axis === 'x' ? (side.from[0] + side.to[0]) / 2 : (side.from[1] + side.to[1]) / 2;
       entities.push({
-        id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière · conduit ${duct.id}`, structure: 'light', solid: false, castShadow: false,
+        id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière · conduit ${ductName(duct.id)}`, structure: 'light', solid: false, castShadow: false,
         // Under its roof where it is (greg 2026-12-20 « bien placer les lumières »): on a slope, at
         // the height of its middle, not of its higher end.
         position: [round((side.from[0] + side.to[0]) / 2), round(levelAlong(duct, index, middle) + height - 0.02 - grade * strip / 2), round((side.from[1] + side.to[1]) / 2)],
@@ -1260,7 +1261,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
     const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, round((value - low[axis]!) / size[axis]!)));
     entities.push({
-      id: `plan-duct-${duct.id}-zone-${start / 12 + 1}`, label: `Volume · conduit ${duct.id}`, structure: 'trigger', solid: false,
+      id: `plan-duct-${duct.id}-zone-${start / 12 + 1}`, label: `Volume · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
       position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
       color: '#9be15d', mechanism: { type: 'zone', duct: true },
       ...(chunk.length > 1 ? {
@@ -1292,7 +1293,7 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
       const bars = 5;
       entities.push({
         // In the finish of the duct's walls: no material of its own (one batch less in the static decor).
-        id: key, label: `Grille · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
+        id: key, label: `Grille · conduit ${ductName(duct.id)}`, structure: 'wall', solid: true, color: look.wall.tint,
         surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}) },
         position: [round(inside.x + inside.width / 2), round(top + DUCT.shell / 2), round(inside.z + inside.depth / 2)], size: [inside.width, DUCT.shell, inside.depth],
         // Bars across the hole, a gap of more than their width between them: the room shows through.
@@ -1309,7 +1310,7 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
     if (opening.face === 'bottom' && opening.grate) {
       const hinge = `-${place.axis}` as '-x' | '-z';
       entities.push({
-        id: `${key}-trap`, label: `Grille piège · conduit ${duct.id}`, structure: 'door', solid: true, model: 'floor-hatch',
+        id: `${key}-trap`, label: `Grille piège · conduit ${ductName(duct.id)}`, structure: 'door', solid: true, model: 'floor-hatch',
         position: [round(inside.x + inside.width / 2), round(place.level - 0.021), round(inside.z + inside.depth / 2)], size: [inside.width, 0.04, inside.depth],
         color: look.wall.tint, mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge, toward: '-y' } },
       } as Entity);
@@ -1323,18 +1324,18 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
         const middle = round(near - caught * (TRAP_AHEAD + TRAP_SENSOR) / 2);
         const span = round(TRAP_AHEAD + TRAP_SENSOR);
         entities.push({
-          id: `${key}-sensor`, label: `Capteur · grille piège (un sens) · conduit ${duct.id}`, structure: 'trigger', solid: false,
+          id: `${key}-sensor`, label: `Capteur · grille piège (un sens) · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
           position: place.axis === 'x' ? [middle, round(place.level + height / 2), place.centre[1]] : [place.centre[0], round(place.level + height / 2), middle],
           size: place.axis === 'x' ? [span, height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, span], color: '#ff5c5c', mechanism: { type: 'zone' },
         } as Entity);
         entities.push({
-          id: `${key}-timer`, label: `Grille piège ouverte · conduit ${duct.id}`, structure: 'trigger', solid: false, backstage: true, color: '#75a6bb',
+          id: `${key}-timer`, label: `Grille piège ouverte · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false, backstage: true, color: '#75a6bb',
           position: [place.centre[0], round(place.level + height / 2), place.centre[1]], size: [0.12, 0.12, 0.12],
           mechanism: { type: 'signal-timer', seconds: TRAP_OPEN, mode: 'pulse' },
         } as Entity);
       } else {
         entities.push({
-          id: `${key}-sensor`, label: `Capteur · grille piège · conduit ${duct.id}`, structure: 'trigger', solid: false,
+          id: `${key}-sensor`, label: `Capteur · grille piège · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
           position: [round(inside.x + inside.width / 2), round(place.level + height / 2), round(inside.z + inside.depth / 2)],
           // A little ahead of the grate both ways: it starts swinging as R-01 reaches it.
           size: place.axis === 'x' ? [round(inside.width + TRAP_AHEAD * 2), height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, round(inside.depth + TRAP_AHEAD * 2)], color: '#ff5c5c', mechanism: { type: 'zone' },
@@ -1343,7 +1344,7 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
     }
     if (bottom?.fall !== 'dark') continue;
     entities.push({
-      id: `${key}-dark`, label: `Trou noir · conduit ${duct.id}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
+      id: `${key}-dark`, label: `Trou noir · conduit ${ductName(duct.id)}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
       // Black over the ceilings' panels (the static decor batches by material and shadow, the tint is per vertex): no batch of its own.
       surface: { material: 'panels', tint: '#000000' },
       position: [round(inside.x + inside.width / 2), round(place.level + 0.001), round(inside.z + inside.depth / 2)], size: [inside.width, 0.002, inside.depth],
@@ -1359,7 +1360,7 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
         return Math.abs(x - arrival.way[0]) < EPS && Math.abs(z - arrival.way[1]) < EPS;
       }) ?? 0 : 0;
       entities.push({
-        id: `${key}-gate${way > 0 ? '' : '-back'}`, label: `${arrival ? 'Chute vers' : 'Déconnexion'} · conduit ${duct.id}`, structure: 'trigger', solid: false,
+        id: `${key}-gate${way > 0 ? '' : '-back'}`, label: `${arrival ? 'Chute vers' : 'Déconnexion'} · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
         position: [place.centre[0], round(place.level + height / 2), place.centre[1]],
         size: place.axis === 'x' ? [0.1, height, WIDTH] : [WIDTH, height, 0.1],
         color: '#000000',
@@ -1474,7 +1475,7 @@ function endPortalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal,
   const b = ducts.find(item => item.id === portal.to);
   if (!a || !b) return { reason: 'relie un conduit qui n’existe plus.' };
   const endIndex = portal.fromEnd!;
-  if (!a.capped?.[endIndex]) return { reason: `part du bout ${endIndex ? 'final' : 'de départ'} du conduit ${a.id}, qui n’est pas une impasse : cochez « Impasse » à ce bout.` };
+  if (!a.capped?.[endIndex]) return { reason: `part du bout ${endIndex ? 'final' : 'de départ'} du conduit ${ductName(a.id)}, qui n’est pas une impasse : cochez « Impasse » à ce bout.` };
   if (ductHeight(a) !== ductHeight(b)) return { reason: 'relie deux conduits de hauteurs différentes : le saut se verrait.' };
   if (ductLook(a) !== ductLook(b) || Boolean(a.light) !== Boolean(b.light)) return { reason: 'relie deux conduits d’aspect différent (habillage ou lumière) : le saut se verrait.' };
   if (ductWidth(a) !== ductWidth(b)) return { reason: 'relie deux conduits de largeurs différentes : le saut se verrait.' };

@@ -1,4 +1,5 @@
 import { subtractAll, type Rect } from './plan-rects';
+import { numberedName } from './numbered-name';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -215,7 +216,7 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   const label = human ? (shape.kind === 'spiral' ? 'Escalier autour d’un noyau' : 'Escalier à paliers') : shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
   const entities: Entity[] = [];
   shape.flights.forEach((flight, index) => entities.push({
-    id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: false,
+    id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${numberedName(label, stairs.id)}`, structure: 'floor', solid: false,
     // With a belt, a ramp under the band (greg 2026-12-11: lighter than steps; stopped, it cannot be climbed).
     shape: stairs.belt ? 'ramp' : 'stairs', slope: flight.slope, open: true,
     // Human steps (ESC-1): as many as 17 cm allow on the flight's rise.
@@ -231,15 +232,15 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   const landings = [...shape.landings, ...(shape.deck ? [shape.deck] : [])].map(landing => ({ rect: landing.rect, low: bottom + landing.top - CAGE.landing, high: bottom + landing.top }));
   // Walls and landings in the finish of the room's walls (no new material for the static decor).
   for (let from = 0; from < landings.length; from += 12) {
-    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${label} ${stairs.id}`, finish, landings.slice(from, from + 12)));
+    entities.push(boxes(`${id}-paliers${from ? `-${from / 12 + 1}` : ''}`, `Paliers · ${numberedName(label, stairs.id)}`, finish, landings.slice(from, from + 12)));
   }
   // On the storey above (greg 2026-12-12): walls of 1.5 m and a lid, open only by the way out (and
   // the passage of a floored lane); without a lid (a cage stacked over it), a guard as before.
-  entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, roof || shape.deck ? CAGE.guard : CAGE.rail, roof)));
+  entities.push(boxes(`${id}-murs`, `Murs · ${numberedName(label, stairs.id)}`, finish, frame(shape, bottom, rise, roof || shape.deck ? CAGE.guard : CAGE.rail, roof)));
   // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
   // The tank folds up in its own stairwells only (people's have human steps).
   if (!human) entities.push({
-    id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
+    id: `${id}-zone`, label: `Volume · ${numberedName(label, stairs.id)}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
     position: [round(shape.inside.x + shape.inside.width / 2), round(bottom + (rise + 0.5) / 2), round(shape.inside.z + shape.inside.depth / 2)],
     size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],
   } as Entity);

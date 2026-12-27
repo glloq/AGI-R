@@ -1,5 +1,6 @@
 import { DUCT, ductHeight, ductLevels, type PlanDuct } from './floor-plan-ducts';
 import { storeyElevation } from './floor-plan-storeys';
+import { followedPoints, straightTo, turnsBack } from './points-3d';
 import type { FloorPlan } from './room';
 
 /*
@@ -54,20 +55,14 @@ export function ductMiddles(plan: FloorPlan, duct: PlanDuct, points: readonly Po
 
 /**
  * A point of a duct moved to `to` (as `moveDuctPoint` of the plan does): its sides stay along X or
- * Z, so the neighbour on a side along X takes the new Z, on a side along Z the new X.
+ * Z, so the neighbour on a side along X takes the new Z, on a side along Z the new X, and the
+ * rest of a straight run with it (POINTS-2).
  */
 export function movedPoints(points: readonly Point[], index: number, to: Point): [number, number][] {
-  const from = points[index]!;
-  const moved = points.map(point => [point[0], point[1]] as [number, number]);
-  moved[index] = [to[0], to[1]];
-  for (const near of [index - 1, index + 1]) {
-    const point = moved[near];
-    if (!point) continue;
-    if (Math.abs(point[1] - from[1]) < EPS) point[1] = to[1];
-    else if (Math.abs(point[0] - from[0]) < EPS) point[0] = to[0];
-  }
-  return moved;
+  return flat(followedPoints(points.map(upright), new Map([[index, upright(to)]])));
 }
+const upright = ([x, z]: Point): Vec3 => [x, 0, z];
+const flat = (points: readonly Vec3[]) => points.map(([x, , z]) => [x, z] as [number, number]);
 
 /**
  * Several points of a duct moved together along one axis (lot CONDUITS-6, the 3-axis handle):
@@ -79,15 +74,8 @@ export function movedGroup(points: readonly Point[], levels: readonly number[], 
   const round = (value: number) => Math.round(value * 1000) / 1000;
   if (axis === 'y') return { points: points.map(point => [point[0], point[1]] as [number, number]), levels: levels.map((value, index) => (set.has(index) ? round(value + by) : value)) };
   const [dx, dz] = axis === 'x' ? [by, 0] : [0, by];
-  const moved = points.map((point, index) => (set.has(index) ? [round(point[0] + dx), round(point[1] + dz)] : [point[0], point[1]]) as [number, number]);
-  for (const index of set) {
-    for (const near of [index - 1, index + 1]) {
-      if (set.has(near) || !moved[near]) continue;
-      if (Math.abs(points[near]![1] - points[index]![1]) < EPS) moved[near]![1] = moved[index]![1];
-      else if (Math.abs(points[near]![0] - points[index]![0]) < EPS) moved[near]![0] = moved[index]![0];
-    }
-  }
-  return { points: moved, levels: [...levels] };
+  const moves = new Map([...set].filter(index => points[index]).map(index => [index, [round(points[index]![0] + dx), 0, round(points[index]![1] + dz)] as Vec3]));
+  return { points: flat(followedPoints(points.map(upright), moves)), levels: [...levels] };
 }
 
 /**
@@ -102,6 +90,29 @@ export function squareCorner(last: Point | undefined, to: Point): [number, numbe
   if (dx < EPS || dz < EPS) return [[to[0], to[1]]];
   const corner: [number, number] = dx >= dz ? [to[0], last[1]] : [last[0], to[1]];
   return [corner, [to[0], to[1]]];
+}
+
+/**
+ * The points a click at `to` adds to a duct `width` wide being drawn (docs/190): straight when it is
+ * nearly so, the corner on the side that never goes back; or why it adds none, so that a drawing
+ * always stays one that can be laid.
+ */
+export function nextDuctPoints(points: readonly Point[], to: Point, width: number): { added: [number, number][] } | { reason: string } {
+  const last = points.at(-1);
+  const before = points.at(-2);
+  const usual = squareCorner(last, last ? straightTo(last, to, width) : to);
+  if (!last || !usual.length) return { added: usual };
+  const flat = ([x, z]: Point) => [x, 0, z] as const;
+  const short = (added: readonly Point[]) => added.some((point, index) => {
+    const from = added[index - 1] ?? last;
+    return Math.hypot(point[0] - from[0], point[1] - from[1]) < width - EPS;
+  });
+  const back = (added: readonly Point[]) => Boolean(before && turnsBack(flat(before), flat(last), flat(added[0]!)));
+  if (short(usual)) return { reason: `Trop près du dernier point : ${Math.round(width * 100)} cm au moins par côté.` };
+  if (!back(usual)) return { added: usual };
+  const [corner, end] = usual;
+  if (corner && end) return { added: [corner[0] === last[0] ? [end[0], last[1]] : [last[0], end[1]], end] };
+  return { reason: 'Le conduit reviendrait sur lui-même : partez sur le côté d’abord.' };
 }
 
 /** The inside floor of a point lifted to `value` (Maj), kept from 0 to 2 m. */

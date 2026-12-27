@@ -47,7 +47,7 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/raised-plan.png` });
   await raise.selectOption('0');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await dialog.getByRole('button', { name: 'Créer le niveau' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   const rooms = room.floorPlan.rooms as { id: string; raise?: number }[];

@@ -3,7 +3,7 @@ import { PLAN_PRESETS } from './floor-plan-presets';
 import { floorPlanSchema, type FloorPlan } from './room';
 
 /**
- * « Nouvelle scène » compacte (lot CONSTRUIRE-2, notes 77 et 78 de greg) : quelques styles de départ
+ * « Nouveau niveau » compacte (lot CONSTRUIRE-2, notes 77 et 78 de greg) : quelques styles de départ
  * en boutons, chacun un plan d'étage valide à montrer sous les boutons, à créer tel quel ou à
  * modifier dans le plan 2D. Pure, testée sous Node (chaque plan passe `checkFloorPlan`).
  */

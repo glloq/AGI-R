@@ -5,6 +5,13 @@
 .inspector-plan .plan-element { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 10px; padding: 8px; border: 1px solid var(--line, #2c3a44); border-radius: 6px; }
 .inspector-plan .plan-element h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .inspector-plan .plan-element .inspector-open-meshes { margin: 0; }
+/* FINITION-4: size and place of the room side by side, its light folded under them. */
+.plan-room-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.plan-room-pair input { min-width: 0; width: 100%; }
+.plan-room-light > summary { cursor: pointer; font-size: 12px; font-weight: 700; padding: 2px 0; }
+.plan-room-light > summary small { font-weight: 400; color: var(--muted); }
+.plan-room-light[open] > summary { margin-bottom: 4px; }
+.plan-room-light .link-button { margin: 4px 0 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; cursor: pointer; }
 /* ZIA on a screen of the kit (lot Z-2): the three tints as swatches. */
 .zia-tints { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
 .zia-tints > button { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 6px; }
@@ -120,3 +127,28 @@
 .particles-sheet .particles-more > label { margin-top: 6px; }
 .particles-sheet .particles-during { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .particles-sheet .particles-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* « Porter, traîner, pousser » (PORTER-1): four tiles on one line. */
+.handling-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.handling-tiles button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-width: 0; height: auto; min-height: 60px; padding: 5px 2px 4px; font-size: 11.5px; line-height: 1.15; }
+.handling-tiles button[aria-pressed="true"] { border-color: var(--accent, #4cd9ff); box-shadow: inset 0 0 0 1px var(--accent, #4cd9ff); }
+.handling-tiles small { font-size: 9.5px; opacity: .75; }
+.handling-tiles button:disabled { opacity: .4; }
+
+/* FINITION-1 (docs/190): what the « Pièces » tool has chosen is set here, alone. */
+.sandbox-editor[data-tool-chosen] > :not([data-tool-inspector]):not([data-edit-message]) { display: none !important; }
+[data-tool-inspector]:empty { display: none; }
+/* PLINTHES-1: a room's skirting boards, the same fields in the tool, the inspector and the plan. */
+.skirting-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; font-size: 12px; }
+.skirting-fields > label { display: flex; align-items: center; gap: 6px; }
+.skirting-fields > label > select { flex: 1; min-width: 0; }
+.skirting-fields .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+.skirting-fields > .link-button { justify-self: start; }
+/* The exits of CLERK (docs/197): letter, door, remove; under them, when it opens. */
+.clerk-exit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin: 4px 0 8px; font-size: 12px; }
+.clerk-exit > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clerk-exit > select { grid-column: 1 / -1; width: 100%; }
+[data-clerk-exit-add] { width: 100%; }
+.clerk-gesture { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; margin: 4px 0 6px; font-size: 12px; }
+.clerk-gesture > span { grid-column: 1 / -1; }
+.clerk-gesture > select { min-width: 0; }

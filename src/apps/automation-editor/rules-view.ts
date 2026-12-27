@@ -275,7 +275,7 @@ export function mountRulesView(root: HTMLElement, host: RulesViewHost) {
       section.append(element('h4', group.label), list);
       out.push(section);
     }
-    if (!listed.length) out.push(element('p', 'Aucune règle : rien ne commande encore un objet de la salle. Écrivez-en une avec « Quand… alors… », ou tirez un fil dans le graphe.', 'auto-rules-empty'));
+    if (!listed.length) out.push(element('p', 'Aucune règle : rien ne commande encore un objet du niveau. Écrivez-en une avec « Quand… alors… », ou tirez un fil dans le graphe.', 'auto-rules-empty'));
     root.replaceChildren(...out);
     if (opened && focus !== undefined) {
       const items = controls(opened);

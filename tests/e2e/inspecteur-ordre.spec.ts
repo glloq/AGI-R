@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { selectEntity } from './helpers';
 
 /** The blocks of the norm, top to bottom (docs/103 § 2). */
-const ORDER = ['interactions', 'links', 'appearance', 'object-particles', 'object-sounds', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
+const ORDER = ['interactions', 'handling-group', 'links', 'appearance', 'object-particles', 'object-sounds', 'object-ambiance', 'reading-group', 'mesh-config', 'transform'] as const;
 
 async function shownBlocks(page: Page) {
   return page.locator('[data-panel="right"] [data-edit-form]').evaluate((form, order) => {
@@ -21,7 +21,7 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
   // A kit prop, a ZIA screen, a floor-plan wall and lamp, a switch, a crate to push.
-  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'caisse']) {
+  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'sombre-cartons']) {
     await selectEntity(page, id);
     const { names, overflow } = await shownBlocks(page);
     expect(names, id).not.toContain('?');
@@ -42,7 +42,7 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(page.locator('[data-room-wiring]')).toBeHidden();
   // A crate to push: « Masse, inertie et glissade » unfolds its physical properties (finalisation).
-  await selectEntity(page, 'caisse');
+  await selectEntity(page, 'sombre-cartons');
   await page.locator('[data-push-physics]').click();
   await expect(page.locator('[data-mesh-config]')).toHaveAttribute('open', '');
   await expect(page.locator('[data-physics]')).toHaveAttribute('open', '');
@@ -70,7 +70,7 @@ test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
   await expect(physics).not.toHaveAttribute('open', '');
 });
 
-test('Orchestrer : à droite, seulement ce que fait l’objet et ses liens', async ({ page }) => {
+test('Orchestrer : à droite, seulement ce que fait l’objet, ses liens réglés une fois', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
@@ -78,11 +78,13 @@ test('Orchestrer : à droite, seulement ce que fait l’objet et ses liens', asy
   await page.locator('[data-automate-mode]').click();
   const right = page.locator('[data-panel="right"]');
   await expect(right.locator('[data-interactions]')).toBeVisible();
-  await expect(right.locator('[data-links]')).toBeVisible();
+  // « Liens » would repeat the card of the object, which sets them (FINITION-1, docs/190).
+  await expect(right.locator('[data-links]')).toBeHidden();
   for (const hidden of ['[data-mesh-config]', '[data-transform]', '[data-reading-group]', '[data-resource-cost]']) await expect(right.locator(hidden)).toBeHidden();
   // Back in « Construire », everything is there again.
   await page.locator('[data-atelier-build]').click();
   await expect(right.locator('[data-mesh-config]')).toBeVisible();
+  await expect(right.locator('[data-links]')).toBeVisible();
 });
 
 // INSPECTEUR-4 (docs/139) : ce qui se répète ou ne sert pas est replié ou retiré.

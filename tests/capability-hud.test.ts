@@ -276,7 +276,7 @@ describe('dans le monde', () => {
 
   it('vérification auteur : panne sans réparation, coupure sans rétablissement', () => {
     const texts = (authored: Room) => levelIssues(authored).map(issue => issue.text);
-    expect(texts(room({ capabilityStates: { jump: { faulty: true } } }))).toContain('Saut en panne : aucune réaction ne la répare et aucune disquette de la salle ne la réinstalle.');
+    expect(texts(room({ capabilityStates: { jump: { faulty: true } } }))).toContain('Saut en panne : aucune réaction ne la répare et aucune disquette du niveau ne la réinstalle.');
     expect(texts(room({ capabilityStates: { jump: { faulty: true } } }, [onSwitch(['repair', 'jump'])])).join('\n')).not.toContain('Saut en panne');
     expect(texts(room(undefined, [onSwitch(['disable', 'zoom'])]))).toContain('Zoom coupée par une réaction : aucune réaction ne la rétablit.');
   });

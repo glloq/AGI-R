@@ -845,7 +845,7 @@
 
 /* ORCHESTRER-1 (docs/103) : à droite, l'objet choisi par son nom, ce qu'il fait et ses liens ;
    son apparence, sa physique, sa place et son coût restent dans « Construire ». */
-.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-sounds], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
+.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-sounds], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-handling-group], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
 
 /* ORCH-3/4 (docs/125): named columns, one band per piece, the colour of the atelier that writes each node. */
 .logic-graph .logic-columns { position: sticky; top: -4px; z-index: 3; height: 24px; background: #111d25; }
@@ -1046,3 +1046,9 @@
 .phrases { container-type: inline-size; }
 /* One link is being set: the others stay in « Vue liste ». */
 .auto-reaction-body > .auto-rules:has([data-auto-done]) :is(section, li, h4, .auto-warnings):not(:has([data-auto-done])) { display: none; }
+
+/* FINITION-1 (docs/190) : à 1366 px la barre tient sur une ligne, et l'inspecteur ne redonne pas « Liens » sous la carte verte qui règle déjà ces liens. */
+.studio-shell[data-automate] [data-mixed-new] { flex: 0 1 7.5rem; width: 7.5rem; min-width: 0; }
+.studio-shell[data-automate] .sandbox-editor [data-links] { display: none; }
+.studio-shell[data-automate] .studio-left-tabs { flex-wrap: nowrap; }
+.studio-shell[data-automate] .studio-left-tabs button { padding: 5px 3px; font-size: .78rem; }

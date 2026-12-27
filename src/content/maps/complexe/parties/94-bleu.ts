@@ -3,7 +3,6 @@
 // writes in her notification and on the phone (C). She introduces herself, answers what the player writes
 // to her, and after a « oui » to ZIA asks for a hand with the controls of the west wall.
 import { piece } from '../../../demos/demo-kit';
-import { commonKeywordsOf } from '../../../cast-keywords';
 import type { Dialogue } from '../../../dialogues';
 import type { ComplexePart } from '../commun';
 
@@ -31,12 +30,12 @@ export default {
       position: [x, 1.7, z], soundReach: 9, mechanism: { type: 'speaker', message: 'Ici ZIA. Je te parle d’ici.', tones: '', seconds: 3 },
     }, yaw));
   },
-  ziaKeywords: { entries: [...commonKeywordsOf('bleu')] },
+  ziaKeywords: { entries: [], talk: { bleu: {} } },
   dialogues: [SERVICE],
   reactions: [
     { id: 'bleu-bonjour', label: 'Bleu se présente', group: 'IA', once: true, when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 22 }, { do: 'zia', who: 'bleu', text: 'Ici Bleu, à la maintenance. ZIA parle dans les haut-parleurs, moi j’écris.', mood: 'happy' },
-        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), choisis « Bleu » au-dessus du clavier.', mood: 'happy' }] },
+        { do: 'wait', seconds: 38 }, { do: 'zia', who: 'bleu', text: 'Tu peux m’écrire aussi : téléphone (C), puis ma conversation, « Bleu ».', mood: 'happy' }] },
     { id: 'bleu-service', label: 'Bleu demande un coup de main', group: 'IA', once: true, when: [{ on: 'message', message: 'zia-oui' }],
       do: [{ do: 'wait', seconds: 6 }, { do: 'dialogue', dialogue: 'bleu-service' }] },
   ],

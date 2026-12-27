@@ -117,12 +117,13 @@ export const USE_SECONDS = { approach: 0.35, contact: 0.5, act: 0.15, back: 0.35
  * `side`), its wrist (degrees) and its fingers, once it touches. Winding goes round.
  */
 export interface UseStep { readonly at: number; readonly out: number; readonly up: number; readonly side: number; readonly wrist: number; readonly close: number }
-export function useSteps(gesture: HandGesture): UseStep[] {
+/** `both`: the two hands on the same handle pull it all the way (MAINS-7). */
+export function useSteps(gesture: HandGesture, both = false): UseStep[] {
   const { contact, act } = USE_SECONDS;
   const step = (at: number, more: Partial<UseStep> = {}): UseStep => ({ at, out: 0, up: 0, side: 0, wrist: 0, close: 1, ...more });
   switch (gesture) {
     case 'press': return [step(contact), step(contact + act, { out: -0.02 })];
-    case 'flip': return [step(contact, { up: 0.03 }), step(contact + act, { up: -0.03 })];
+    case 'flip': return both ? [step(contact, { up: 0.05 }), step(contact + 2 * act, { up: -0.06 })] : [step(contact, { up: 0.03 }), step(contact + act, { up: -0.03 })];
     case 'turn': return [step(contact), step(contact + act, { wrist: 60 })];
     case 'pull': return [step(contact), step(contact + act, { out: 0.05 })];
     case 'insert': return [step(contact, { out: 0.03 }), step(contact + act)];

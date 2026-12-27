@@ -10,6 +10,7 @@ import { DUCT_LIGHT_MARK, gridRoom, roomGrid, storeyAt, storeyFloor, type RoomGr
 const DUCT_LIGHT = /^plan-duct-.+-light-\d+$/;
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
 import { LAMP_UP, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
+import { turnedAbout } from '../runtime/facing';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
 import type { GlowLamp } from './lamp-glows';
@@ -65,7 +66,14 @@ interface RoomLight {
   factor?: number | undefined;
   tint?: string | undefined;
   forced?: boolean | undefined;
+  /** On something R-01 moves (PORTER-2): its place is read again in play. */
+  readonly rides: boolean;
+  /** Where its light was last put in play, and its turn. */
+  last?: readonly [number, number, number, number];
 }
+
+/** How far around a lamp R-01 can move the decor is ready for its light (m), beyond its reach. */
+const RIDES_ABOUT = 4;
 
 /**
  * Three.js lights for the room's `light` entities. Lights are created once; switching one on or
@@ -152,7 +160,7 @@ export class RoomLights {
     // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
     light.userData.agiDuctLight = duct;
     return {
-      entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, up, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
+      entity, light, room, rides: this.world.riderOn(entity.id) !== undefined, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, up, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
       intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind] * (mechanism.kind === 'point' ? lampGain(range) * range / mechanism.range : 1), point: mechanism.kind === 'point',
       wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
       group: `${mechanism.kind}|${mechanism.shadows}`,
@@ -173,20 +181,53 @@ export class RoomLights {
       item.light.position.set(...capsuleToWorld(entity, CAPSULE_LAMP));
     } else {
       if (mechanism?.type !== 'light') return false;
-      const drop = mechanism.style === 'ceiling' || mechanism.style === 'bulb' ? entity.size[1] / 2 + 0.02 : 0;
-      item.light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
-      if (item.light instanceof T.SpotLight) {
-        const [dx, dy, dz] = lightDirection(mechanism);
-        item.light.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
-      }
+      this.put(item, entity, entity.position, 0);
     }
-    const { x, y, z } = item.light.position;
     item.entity = entity;
-    item.room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
-    item.still = { ...item.still, room: item.room + (DUCT_LIGHT.test(entity.id) ? DUCT_LIGHT_MARK : 0) };
+    this.enter(item);
     this.followed = undefined;
     this.writeFixed();
     return true;
+  }
+
+  /** The light of a lamp at `position`, turned by `turn` about the vertical from its own direction. */
+  private put(item: RoomLight, entity: Entity, [x, y, z]: readonly [number, number, number], turn: number) {
+    const mechanism = entity.mechanism;
+    if (mechanism?.type !== 'light') return;
+    const drop = mechanism.style === 'ceiling' || mechanism.style === 'bulb' ? entity.size[1] / 2 + 0.02 : 0;
+    item.light.position.set(x, y - drop, z);
+    if (item.light instanceof T.SpotLight) {
+      const [dx, dy, dz] = turnedAbout(lightDirection(mechanism), turn);
+      item.light.target.position.set(x + dx, y + dy, z + dz);
+      item.still.spot?.axis.set(dx, dy, dz).normalize();
+    }
+  }
+
+  /** The room of the floor plan a lamp is in now. */
+  private enter(item: RoomLight) {
+    const { x, y, z } = item.light.position;
+    item.room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
+    item.still = { ...item.still, room: item.room + (DUCT_LIGHT.test(item.entity.id) ? DUCT_LIGHT_MARK : 0) };
+  }
+
+  /**
+   * In play (PORTER-2): the lamps on what R-01 moves light from where they are now. Only numbers
+   * change, no shader is recompiled. Returns whether one moved, and whether one that casts did.
+   */
+  carry(world: World): 'none' | 'moved' | 'casting' {
+    let result: 'none' | 'moved' | 'casting' = 'none';
+    for (const item of this.lights) {
+      if (!item.rides) continue;
+      const at = world.position(item.entity), turn = world.riderAngle(item.entity.id);
+      const last = item.last ??= [...item.entity.position, 0];
+      if (last[0] === at[0] && last[1] === at[1] && last[2] === at[2] && last[3] === turn) continue;
+      item.last = [...at, turn];
+      this.put(item, item.entity, at, turn);
+      this.enter(item);
+      if (item.fixed) this.writeFixed();
+      if (result !== 'casting') result = item.light.castShadow && item.light.intensity > 0 ? 'casting' : 'moved';
+    }
+    return result;
   }
 
   /**
@@ -244,7 +285,7 @@ export class RoomLights {
     scene.add(light);
     const room = this.grid ? gridRoom(this.grid, light.position.x, light.position.z, light.position.y) : 0;
     this.lights.push({
-      entity, light, room, fixed: false, capsule: true, still: { position: light.position, color: new T.Color(), range: reach, room },
+      entity, light, room, rides: false, fixed: false, capsule: true, still: { position: light.position, color: new T.Color(), range: reach, room },
       intensity: CAPSULE_LIGHT.intensity * CANDELA_PER_POWER.point * lampGain(CAPSULE_LIGHT.range), wantsShadow: false, clue: false, point: true, group: 'point|false',
     });
   }
@@ -417,7 +458,7 @@ export class RoomLights {
    * that may take a place there as the robot moves (all but the clue spots).
    */
   get fixable(): readonly FixedLight[] {
-    return this.fixedCount ? this.lights.filter(item => !item.clue).map(item => item.still) : [];
+    return this.fixedCount ? this.lights.filter(item => !item.clue).map(item => (item.rides ? { ...item.still, range: item.still.range + RIDES_ABOUT } : item.still)) : [];
   }
 
   get count() {
@@ -435,6 +476,7 @@ export class RoomLights {
       position: item.light.position,
       color: item.light.color,
       power: item.capsule ? CAPSULE_LIGHT.intensity : (item.entity.mechanism as { intensity?: number } | undefined)?.intensity ?? 1,
+      ...(item.rides ? { moving: true } : {}),
       get level() { return item.intensity > 0 ? item.light.intensity / item.intensity : 0; },
     }));
   }

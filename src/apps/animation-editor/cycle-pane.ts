@@ -1,5 +1,6 @@
 import { motionCycle, motionCycles, withPhase, type CyclePhase, type MotionCycle } from '../../content/motion-cycle';
 import { button, el, hint } from '../dom';
+import { icon } from '../icons';
 import { isMachine, machineSettings } from '../machine-settings';
 import '../machine-settings.css';
 import { keepFocus, numberInput, tidy } from './fields';
@@ -16,7 +17,7 @@ const text = (seconds: number) => `${tidy(Math.round(seconds * 10) / 10)} s`.rep
  * into its steps; a hatched step waits for something, and says for what. The object chosen shows
  * its steps with their settings, which are those of its sheet in « Construire ».
  */
-export function mountCycles(root: HTMLElement, bench: Workbench): Panel {
+export function mountCycles(root: HTMLElement, bench: Workbench): Panel & { tick(): void } {
   root.classList.add('anim-cycles');
   /** The object whose steps are open: its row comes into view when it changes. */
   let shown: string | undefined;
@@ -79,7 +80,33 @@ export function mountCycles(root: HTMLElement, bench: Workbench): Panel {
     box.append(links);
     return box;
   }
+  /** « Voir tourner »: the level runs in the view, as in play, without leaving the document (FINITION-5). */
+  function runBar() {
+    const live = bench.live();
+    const run = button(live ? 'Arrêter' : 'Voir tourner', () => bench.setLive(!live), live ? 'Tout revient à sa place dans la vue' : 'Fait tourner le niveau dans la vue, avec le moteur du jeu : tapis, pièces, machines, bras, véhicules. Rien n’est enregistré.');
+    run.dataset.cycleRun = '';
+    run.setAttribute('aria-pressed', String(live !== undefined));
+    run.classList.add('has-icon');
+    run.insertAdjacentHTML('afterbegin', icon(live ? 'stop' : 'play'));
+    const box = el('div', { className: 'cycle-run' }, run);
+    if (!live) return box;
+    const clock = el('span', { className: 'cycle-clock' }, text(Math.floor(live.seconds)));
+    clock.dataset.cycleClock = '';
+    box.append(clock);
+    for (const [id, pressed] of live.controls) {
+      const input = el('input', { type: 'checkbox', checked: pressed });
+      input.dataset.cyclePress = id;
+      input.onchange = () => live.press(id, input.checked);
+      box.append(el('label', { className: 'anim-check', title: 'R-01 reste à son départ : cette commande est tenue à sa place, pour l’essai seulement' }, input, el('span', {}, bench.entityLabel(id))));
+    }
+    return box;
+  }
   return {
+    tick() {
+      const clock = root.querySelector('[data-cycle-clock]');
+      const live = bench.live();
+      if (clock && live) clock.textContent = text(Math.floor(live.seconds));
+    },
     render() {
       keepFocus(root, () => {
         const kept = root.querySelector('.cycle-list')?.scrollTop ?? 0;
@@ -91,7 +118,7 @@ export function mountCycles(root: HTMLElement, bench: Workbench): Panel {
         }
         const chosen = bench.selected()[0];
         const cycle = chosen && motionCycle(room, chosen);
-        const list = el('div', { className: 'cycle-list' }, hint('Joués par le moteur, sans animation à écrire. Chaque barre est un cycle, à sa propre échelle ; hachuré : attend quelque chose.'));
+        const list = el('div', { className: 'cycle-list' }, runBar(), hint('Joués par le moteur, sans animation à écrire. Chaque barre est un cycle, à sa propre échelle ; hachuré : attend quelque chose.'));
         for (const [kind, title] of KINDS) {
           const rows = cycles.filter(item => item.kind === kind);
           if (rows.length) list.append(el('h4', {}, `${title} (${rows.length})`), ...rows.map(item => row(item, item.entity === cycle?.entity)));

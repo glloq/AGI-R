@@ -387,7 +387,7 @@ export function renderTemplates(host: ExchangesHost, panel: HTMLElement, open: (
     const disabled = template.needs.includes('object') && !objects.length;
     add.disabled = disabled;
     return h('article', { className: 'zia-template' }, h('h4', { textContent: template.label }), h('p', { textContent: template.summary }), ...fields,
-      disabled ? h('small', { textContent: 'Il faut un objet actionnable dans la salle.' }) : '', add);
+      disabled ? h('small', { textContent: 'Il faut un objet actionnable dans le niveau.' }) : '', add);
   });
   panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: 'Modèles en un clic' }),
     h('p', { className: 'term-hint', textContent: 'Un échange complet, prêt à jouer : choisissez ce qu’il demande, « Ajouter », puis changez ses phrases.' })),

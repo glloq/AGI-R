@@ -48,7 +48,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
       if (extend(preset, targets, open)) play();
       return;
     }
-    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const built = preset.build(targets);
     const label = `${preset.label} · ${targets.length === 1 ? targets[0]!.label : `${targets.length} objets`}`.slice(0, 60);
     const clip = newClip(room.animations, label, { ...built, folder: preset.category });
@@ -88,7 +88,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
     side.append(
       selectField('quick.loop', 'Lecture', clip.loop, [['none', 'Une fois'], ['loop', 'En boucle'], ['ping-pong', 'Aller-retour']], loop => bench.changeClip(current => ({ ...current, loop }))),
       checkField('quick.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay }), autoplay ? undefined : 'Elle ne démarre plus seule : reliez un bouton ou un capteur dans l’onglet « Logique ».'),
-        'Décochée : l’animation attend un contrôleur (onglet « Logique ») ou une autre animation.'),
+        'Décochée : l’animation attend une commande (onglet « Logique ») ou une autre animation.'),
     );
     return side;
   }
@@ -168,7 +168,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
 
 const INPUTS: Record<string, readonly [string, string]> = {
   start: ['Démarrer', 'Sur le front montant : l’animation part (en mode « Suit le signal » : avance tant que le signal est vrai, revient sinon).'],
-  stop: ['Arrêter', 'Sur le front montant : l’animation s’arrête et rend l’état de la salle.'],
+  stop: ['Arrêter', 'Sur le front montant : l’animation s’arrête et rend l’état du niveau.'],
   reset: ['Remettre au début', 'Sur le front montant : l’animation revient à son début.'],
   pause: ['Pause', 'Tant que le signal est vrai : l’animation est figée.'],
   enable: ['Autoriser', 'Tant que le signal est faux : les départs sont ignorés. Sans lien : toujours autorisée.'],
@@ -255,7 +255,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
       const [label, title] = INPUTS[port] ?? [port, ''];
       const main = port === 'start' || port === 'stop' || port === 'reset';
       if (!main && link) otherLinks++;
-      (main ? table : others).append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher à la salle (retiré en quittant le mode « Animer »).') : el('span'));
+      (main ? table : others).append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher au niveau (retiré en quittant le mode « Animer »).') : el('span'));
     }
     const more = el('details', { className: 'anim-more', open: otherLinks > 0 || unfolded.has(entity.id) }, el('summary', {}, `Autres commandes : pause, autorisation, sens, vitesse, avancement${otherLinks ? ` (${otherLinks} reliée${otherLinks > 1 ? 's' : ''})` : ''}`), others);
     more.dataset.animMoreInputs = '';
@@ -354,19 +354,19 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         const room = bench.room();
         const clip = bench.clip();
         if (!room) return;
-        if (!clip) { root.append(hint('Ouvrez une animation pour la relier au graphe de signaux.')); return; }
+        if (!clip) { root.append(hint('Ouvrez une animation pour la relier au reste du niveau.')); return; }
         const users = clipUsers(room, clip.id);
         const controllers = users.filter(entity => entity.mechanism?.type === 'animation');
         const readers = users.filter(entity => entity.mechanism?.type !== 'animation');
         const left = el('div', { className: 'anim-logic-column' }, heading(`Ce qui commande « ${clip.label} »`));
         left.dataset.animControllers = '';
         left.append(checkField('logic.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay })),
-          'Cochée : l’animation part seule au début du niveau ; un contrôleur peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend un contrôleur ou une autre animation.'));
+          'Cochée : l’animation part seule au début du niveau ; une commande peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend une commande ou une autre animation.'));
         const started = (clipStarters(room).get(clip.id) ?? []).some(starter => !starter.off);
-        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : un contrôleur n’est utile que pour la relier à un bouton ou à un capteur.'));
+        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : une commande n’est utile que pour la relier à un bouton ou à un capteur.'));
         else if (!controllers.length) left.append(hint(clip.autoplay
-          ? 'Aucun contrôleur : rien ne l’arrête. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'
-          : 'Aucun contrôleur : rien ne la démarre. Ajoutez-en un et reliez « Démarrer » à un bouton ou à un capteur.'));
+          ? 'Rien ne l’arrête. Ajoutez une commande pour l’arrêter depuis un bouton ou un capteur.'
+          : 'Rien ne la démarre. Ajoutez une commande et reliez « Démarrer » à un bouton ou à un capteur.'));
         for (const entity of controllers) left.append(controller(room, clip, entity));
         // LIENS-8: launched by an object in one choice, without leaving for « Orchestrer ».
         const cues = clipCues(room);
@@ -378,12 +378,12 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
           cue.dataset.animCue = '';
           left.append(el('label', { className: 'anim-cue' }, 'La lancer quand… ', cue));
         }
-        const addController = button('Ajouter un contrôleur', () => add(clip, 'animation'));
+        const addController = button('Ajouter une commande', () => add(clip, 'animation'));
         addController.dataset.animAddController = '';
         left.append(addController);
-        const right = el('div', { className: 'anim-logic-column' }, heading('Ce que l’animation envoie au graphe'));
+        const right = el('div', { className: 'anim-logic-column' }, heading('Ce que l’animation envoie aux autres objets'));
         right.dataset.animReaders = '';
-        if (!readers.length) right.append(hint('Un bloc de lecture donne au graphe un état de l’animation (terminée, en cours…), un nombre (avancement, temps) ou une de ses pistes « Signal ».'));
+        if (!readers.length) right.append(hint('Un bloc de lecture envoie un état de l’animation (terminée, en cours…), un nombre (avancement, temps) ou une de ses pistes « Signal ».'));
         for (const entity of readers) right.append(reader(room, clip, entity));
         const addState = button('Lire un état (oui/non)', () => add(clip, 'animation-state'));
         addState.dataset.animAddState = '';
@@ -394,7 +394,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         const waits = [...new Set(clip.tracks.flatMap(track => (track.type === 'events' ? track.events.flatMap(event => (event.do === 'wait' ? [event.signal] : [])) : [])))];
         if (waits.length) {
           const list = el('div', { className: 'anim-inputs' });
-          for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher à la salle.'));
+          for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher au niveau.'));
           right.append(heading('Signaux attendus par l’animation (aperçu)'), list);
         }
         root.append(summary(room, clip, users), el('div', { className: 'anim-logic' }, left, right));

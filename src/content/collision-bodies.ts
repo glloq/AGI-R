@@ -20,6 +20,7 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
     const own = entity.fittings ? fittingBodies(entity) : [entity];
     return entity.mechanism?.type === 'conveyor' ? [...own, ...conveyorLegBodies(entity)] : own;
   }).flatMap(entity => {
+    if (entity.jacks) return [jackBody(entity)];
     const { colliders, angle, ...rest } = entity;
     const boxes = colliders
       ? colliders.map(({ min, max }) => ({
@@ -27,9 +28,18 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
         size: entity.size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Vec3,
       }))
       : [{ position: entity.position, size: entity.size }];
-    if (!angle) return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
+    // A block R-01 moves is one box, that the engine turns itself (PORTER-1).
+    if (!angle || entity.mechanism?.type === 'push-block') return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
     return boxes.flatMap(box => turnedSlices(entity.position, box, angle).map(slice => ({ ...rest, ...slice })));
   });
+}
+
+/** A deck on jacks (docs/195): one box from its floor to its deck at work; its live height is in `runtime/jacks.ts`. */
+function jackBody({ colliders: _none, ...entity }: Entity): Entity {
+  void _none;
+  const height = entity.form?.params.h ?? entity.size[1], thick = Math.min(height, 0.06);
+  const top = entity.position[1] - entity.size[1] / 2 + thick;
+  return { ...entity, position: [entity.position[0], top - height / 2, entity.position[2]], size: [entity.size[0], height, entity.size[2]] };
 }
 
 /**

@@ -137,7 +137,7 @@ test('retirer un bloc recoud le fil quand une seule source le commandait ; un ob
   if ('refusal' in cut) throw new Error(cut.refusal);
   expect([cut.room.links, cut.healed]).toEqual([[], 0]);
 
-  expect(removeBlock(current, 'lampe')).toEqual({ refusal: 'Seul un bloc logique se retire ici ; un objet de la salle se supprime depuis « Construire ».' });
+  expect(removeBlock(current, 'lampe')).toEqual({ refusal: 'Seul un bloc logique se retire ici ; un objet du niveau se supprime depuis « Construire ».' });
   expect(removeBlock(current, 'rien')).toHaveProperty('refusal');
   expect(isLogicBlock(current.entities.find(entity => entity.id === 'somme')!)).toBe(true);
   expect(isLogicBlock(current.entities.find(entity => entity.id === 'a')!)).toBe(false);

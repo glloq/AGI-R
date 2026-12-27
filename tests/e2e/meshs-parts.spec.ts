@@ -31,7 +31,7 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await page.locator('[data-mesh-asset-label]').press('Enter');
   await expect(page.locator('[data-mesh-title]')).toContainText('Armoire e2e');
   await page.locator('[data-mesh-mode="configure"]').click();
-  await expect(page.locator('[data-mesh-inspector]')).toContainText('Pièces mobiles (0/8)');
+  await expect(page.locator('[data-mesh-inspector]')).toContainText('Pièces mobiles (0/24)');
   await page.locator('[data-mesh-part-add]').click();
   await expect(message).toContainText('devient la pièce mobile');
   const part = page.locator('[data-mesh-part]');

@@ -115,7 +115,7 @@ export function stateLinkCard(key: string, draft: LinkDraft, change: (next: Link
     const row = el('div', { class: 'rx-link-row', 'data-rx-link-condition': String(index) },
       el('span', { class: 'rx-link-word', text: index === 0 ? 'tant que' : draft.join === 'or' ? 'ou' : 'et' }),
       select(`link-source-${index}`, [['', 'choisir un objet…'],
-        { group: 'Objets de la salle', options: sources.filter(item => item.group === 'object').map(item => [item.key, item.label] as const) },
+        { group: 'Objets du niveau', options: sources.filter(item => item.group === 'object').map(item => [item.key, item.label] as const) },
         { group: 'Animations', options: sources.filter(item => item.group === 'animation').map(item => [item.key, item.label] as const) }],
       condition.source, value => setCondition(index, { source: value }), 'Ce que le lien suit'));
     if (source?.type === 'boolean' && source.group === 'object') {

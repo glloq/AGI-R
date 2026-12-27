@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
+import { ROBOTS } from './fixtures/maps/complexe-valides/99-robots-mobiles';
 import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
 import { AGV } from './fixtures/maps/complexe-valides/41-plateformes-etage';
 import { UP } from '../src/content/maps/complexe/commun';

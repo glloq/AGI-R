@@ -31,7 +31,7 @@ type Session = ReturnType<typeof startSession>;
 export { ceilingsOf };
 
 const LIGHTS: readonly { mode: EditLight; label: string }[] = [
-  { mode: 'work', label: 'Lumière de travail : la salle est lisible, même une pièce sombre' },
+  { mode: 'work', label: 'Lumière de travail : le niveau est lisible, même une pièce sombre' },
   { mode: 'lit', label: 'Éclairage du jeu, toutes les lampes allumées' },
   { mode: 'start', label: 'Éclairage du jeu, comme au départ du niveau (une pièce sombre reste sombre)' },
 ];

@@ -11,6 +11,7 @@ import { FAULT_AFTER, faultButton, withFault } from '../content/line-fault';
 import { withDrop } from '../content/line-drop';
 import { isStopper, withStopper } from '../content/line-stopper';
 import { withGuard } from '../content/line-guard';
+import { cycleOf, withCycleTable } from '../content/line-table';
 import { lineMembers, withLineStop } from '../content/line-stop';
 import { additionsOf, withoutAddition, type Addition } from '../content/machine-additions';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
@@ -225,8 +226,10 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       current => { const made = withLineStop(current, entity.id); return typeof made === 'string' ? made : made.room; }, current => `Un bouton arrête ${lineMembers(current, entity.id).length} éléments de la ligne.`),
     toggle('fault', 'Panne à réparer', `La machine s’arrête après ${FAULT_AFTER} pièces, sa colonne passe au rouge, et R-01 la relance avec le bouton vert posé dessus. Le nombre se change dans « Orchestrer ».`, ['addFault', ''],
       current => { const made = withFault(current, entity.id); return typeof made === 'string' ? made : made.room; }, `S’arrête après ${FAULT_AFTER} pièces, jusqu’à ce que R-01 la relance.`),
-    guard);
-  sensors.setAttribute('aria-label', 'Capteurs, compteur, arrêt, panne et sécurité');
+    guard,
+    ...(cycleOf(entity) ? [toggle('table', 'Table Grafcet', 'Une table d’énigme devant la machine : R-01 y écrit le cycle de cette machine, et la machine démarre quand il est juste. Le lien se lit et se change dans « Orchestrer ».', ['addTable', ''],
+      current => { const made = withCycleTable(current, entity.id); return typeof made === 'string' ? made : made.room; }, 'Ne marche qu’une fois son cycle écrit par R-01. La difficulté se règle dans la fiche de la table.')] : []));
+  sensors.setAttribute('aria-label', 'Capteurs, compteur, arrêt, panne, sécurité et énigme');
   box.append(sensors, status);
   return box;
 }

@@ -14,8 +14,9 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   const dialog = page.getByRole('dialog', { name: 'Assembler le jeu' });
   await expect(dialog).toBeVisible();
   const check = dialog.locator('[data-campaign-check]');
-  await expect(check).toHaveAttribute('data-state', 'invalid');
-  await expect(dialog.locator('[data-campaign-export]')).toBeDisabled();
+  // It begins with the level open (FINITION-3): nothing to add before the first export.
+  await expect(check).toContainText('✓ Jeu prêt : 1 niveau(x)');
+  await expect(dialog.locator('[data-campaign-export]')).toBeEnabled();
 
   // The published game: its seven levels, its start and its twelve links.
   await dialog.getByRole('button', { name: 'Ouvrir le jeu publié' }).click();
@@ -34,7 +35,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   await expect(dialog.locator('[data-campaign-status]')).toContainText('Niveaux de « Complexe R-01 » exportés : 7 niveau(x)');
 
   // The room being edited joins the game; an exit unlinked, then the room removed.
-  await dialog.getByRole('button', { name: 'Ajouter la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter le niveau en cours' }).click();
   await expect(check).toHaveText('✓ Jeu prêt : 8 niveau(x), 12 liaison(s), départ « reference ».');
   await dialog.locator('[data-campaign-route="reference/annex-exit"]').selectOption('');
   await expect(check).toContainText('11 liaison(s)');
@@ -45,6 +46,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   await dialog.locator('[data-campaign-title]').fill('Mon complexe');
   // Its saves: those of the published version resume (DP9, ADR 0105); a wrong id is refused.
   const migrates = dialog.locator('[data-campaign-migrates]');
+  await dialog.locator('details', { has: page.locator('[data-campaign-migrates]') }).locator('summary').click();
   await expect(migrates).toHaveValue('atelier-annexe-v1');
   await migrates.fill('Pas un identifiant');
   await migrates.dispatchEvent('change');

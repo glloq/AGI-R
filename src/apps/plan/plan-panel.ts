@@ -77,7 +77,7 @@ export function mountPlanPanel(host: PlanPanelHost, className = ''): PlanPanel {
   tip.hidden = true;
   const empty = document.createElement('p');
   empty.className = 'plan-panel-empty';
-  empty.textContent = 'Cette salle n’a pas de plan d’étage : ouvrez le plan 2D (bouton Plan en haut) pour en créer un.';
+  empty.textContent = 'Ce niveau n’a pas de plan d’étage : ouvrez le plan 2D (bouton Plan en haut) pour en créer un.';
   empty.hidden = true;
   element.append(canvas, corner.element, tip, empty);
 

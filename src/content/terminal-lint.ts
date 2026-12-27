@@ -273,10 +273,10 @@ export function lintTerminals(room: LintRoom): LintItem[] {
       if (roomSends.has(message) || scenarioMessages.has(message)) continue;
       add(blocking && !timeout ? 'warning' : 'suggestion', path, blocking && !timeout
         ? `Attente sans fin : personne n’envoie « ${message} » et aucun délai n’est prévu.`
-        : `Personne n’envoie « ${message} » dans cette salle (un autre niveau peut-être).`);
+        : `Personne n’envoie « ${message} » dans ce niveau (un autre niveau peut-être).`);
     }
     for (const message of sendsOf.get(program.id)!) {
-      if (!roomListens.has(message)) add('suggestion', [], `Le message « ${message} » n’est écouté par aucune réaction ni aucun terminal de la salle.`);
+      if (!roomListens.has(message)) add('suggestion', [], `Le message « ${message} » n’est écouté par aucune réaction ni aucun terminal du niveau.`);
     }
 
     // Threads (docs/49): « dès que » without a condition, blocks nobody uses, threads hidden by another.

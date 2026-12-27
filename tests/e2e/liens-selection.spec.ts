@@ -58,9 +58,9 @@ test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est d
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const label = page.locator('[data-edit-label]');
   await page.locator('[data-equipment-model="kit:wall-button"]').click();
-  await expect(label).toHaveValue('Bouton poussoir mural');
+  await expect(label).toHaveValue('Bouton mural');
   await page.locator('[data-equipment-model="kit:wall-button"]').click();
-  await expect(label).toHaveValue('Bouton poussoir mural 2');
+  await expect(label).toHaveValue('Bouton mural 2');
 
   await page.locator(hooks.atelier.orchestrer).click();
   const first = page.locator('[data-mixed-first]');
@@ -145,7 +145,7 @@ test('Sons et Orchestrer : une ambiance démarre sur un bouton ; un son programm
   await expect(dock).toBeHidden();
 });
 
-test('une borne d’arcade posée est choisie aussitôt : « + Sortie » la relie, sans repasser par l’arborescence', async ({ page }) => {
+test('une borne d’arcade posée est choisie aussitôt : « + Fin du niveau » la relie, sans repasser par l’arborescence', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./studio/?page=studio&scene=vide&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
@@ -155,6 +155,6 @@ test('une borne d’arcade posée est choisie aussitôt : « + Sortie » la reli
   await page.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
   await expect(page.locator('[data-assembly-panel]')).toBeVisible();
   await page.locator('[data-create-target="exit"]').click();
-  await expect(page.locator('[data-edit-label]')).toHaveValue('Sortie');
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');
   await expect(page.locator('[data-panel="right"]')).toContainText('Se déverrouille quand : Borne d’arcade');
 });

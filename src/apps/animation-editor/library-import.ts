@@ -17,7 +17,7 @@ export async function importAnimationFile(bench: Workbench, file: File): Promise
     const known = new Set(room.entities.map(entity => entity.id));
     const { animations, report } = importLibrary(room.animations, library, known, bench.selected().map(entity => entity.id));
     if (animations.clips.length > ANIMATION_LIMITS.clips || animations.cameras.length > ANIMATION_LIMITS.cameras) {
-      bench.report('Import refusé : la salle dépasserait le nombre maximal d’animations ou de caméras.');
+      bench.report('Import refusé : le niveau dépasserait le nombre maximal d’animations ou de caméras.');
       return undefined;
     }
     if (!report.clips.length && !report.cameras.length && !report.gestures.length) {

@@ -25,7 +25,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await left.locator(hooks.leftTab.outils).click();
   // OUTILS-2: the family « Déco et construction » on the left shows its tools on top.
   await left.locator('[data-tool-family="deco"]').click();
-  await expect(left.getByRole('button', { name: 'Bordures et rambardes' })).toBeVisible();
+  await expect(left.getByRole('button', { name: 'Rambardes et cordons' })).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
   // A railing across the room: its points are on the floor (no radius off it), it is solid.
@@ -62,9 +62,39 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'bordure-2');
   await expect.poll(tubes).toBeGreaterThan(withRailing);
+  // MURET-1: a low wall drawn in two clicks, 1 m high; taller and thicker from its window.
+  await page.keyboard.press('Escape');
+  await openTool(page.locator('[data-panel="left"]'), 'low-wall');
+  await expect(left.locator('[data-tool-family="architecture"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-tool-tile="low-wall"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(6);
+  await left.locator('[data-catalog-route="barrier:muret"]').click();
+  for (const [x, y] of await screen(view, [[0.4, 0, -0.8], [1.2, 0, 0.2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'bordure-3');
+  await expect(window.getByLabel('Sorte de bordure')).toBeHidden();
+  await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('1');
+  await window.getByLabel('Hauteur de la bordure').selectOption('1.5');
+  await window.getByLabel('Épaisseur du muret').selectOption('0.1');
+  await expect(window.locator('[data-tube-solid]')).toBeChecked();
+  // MURET-2: brick, one of the walls' materials; its colours give way to « Régler… », and come back.
+  const finish = window.locator('[data-tube-finish]');
+  await expect(finish.locator('[data-surface-tune]')).toHaveCount(0);
+  await finish.locator('[data-surface-preset="brick"]').click();
+  await expect(finish.locator('[data-surface-preset="brick"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(finish.locator('[data-surface-tune]')).toBeVisible();
+  await expect(window.locator('[data-tube-colors]')).toBeHidden();
+  await expect(window.getByLabel('Épaisseur du muret')).toHaveValue('0.1');
+  await finish.locator('[data-tube-plain]').click();
+  await expect(window.locator('[data-tube-colors]')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(finish.locator('[data-surface-preset="brick"]')).toHaveAttribute('aria-pressed', 'true');
   // The list of the room names them.
-  await expect(left.getByRole('button', { name: /Rambarde « bordure-1 »/ })).toBeVisible();
-  await expect(left.getByRole('button', { name: /Cordon « bordure-2 »/ })).toBeVisible();
+  await expect(left.locator('[data-route-list-group="same"]')).toHaveText('Murets (1)');
+  await expect(left.locator('[data-route-item="bordure-3"]')).toContainText('Muret 3');
+  await left.locator('[data-route-others]').click();
+  await expect(left.locator('[data-route-item="bordure-1"]')).toContainText('Rambarde 1');
+  await expect(left.locator('[data-route-item="bordure-2"]')).toContainText('Cordon 2');
   await page.screenshot({ path: test.info().outputPath('bordures.png') });
 });
 
@@ -95,7 +125,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(window.getByLabel('Espacement des veilleuses')).toBeHidden();
   await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeLessThan(dots);
   await expect(view).toHaveAttribute('data-tubes', '828');
-  await expect(left.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
+  await expect(left.locator('[data-route-item="balisage-1"]')).toContainText('Bandeau LED 1');
 });
 
 test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint il reste lisible (lot TR-4)', async ({ page }) => {

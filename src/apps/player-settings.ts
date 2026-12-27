@@ -25,7 +25,7 @@ const modeRow = (mode: RobotModeId, label: string, key: string): Command => ({ l
 const COMMANDS: readonly { readonly title: string; readonly rows: readonly Command[] }[] = [
   { title: 'Se déplacer', rows: [
     { label: 'Avancer, pivoter', keys: ['Z', 'Q', 'S', 'D'], also: 'flèches' },
-    { label: 'Petit saut', keys: ['Espace'], needs: 'jump' },
+    { label: 'Sauter', keys: ['Espace'], also: 'maintenu : plus haut', needs: 'jump' },
     modeRow('compact', 'Forme compacte', '1'), modeRow('tall', 'Forme tank', '2'), modeRow('humanoid', 'Forme humanoïde', '3'),
     { label: 'Regarder autour', keys: [], also: 'glisser' },
     { label: 'Distance de la vue', keys: [], also: 'molette' },
@@ -40,7 +40,7 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Boost 8 m (10 s)', keys: ['F'], also: 'maintenu', needs: 'lamp' },
     { label: 'Boost moteur', keys: ['Maj'], also: 'maintenue', needs: 'boost' },
     { label: 'Tir laser (maintenu : viser)', keys: ['X'], also: 'clic en vue du robot', needs: 'laser' },
-    { label: 'Téléphone de ZIA', keys: ['C'], also: 'icône réseau', when: source => source.zia === true },
+    { label: 'Téléphone', keys: ['C'], also: 'icône réseau', when: source => source.zia === true },
   ] },
   { title: 'Tête et vue', rows: [
     { label: 'Vue du robot', keys: ['A'] },
