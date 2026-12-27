@@ -95,6 +95,27 @@ describe('saut en mode compact', () => {
     expect(under.apply({ type: 'mode', mode: 'tall' })).toBe(true);
   });
 
+  it('sur une rampe et au-dessus : la vue de la tête repliée suit le saut sans à-coup', () => {
+    const ramp = { ...block('ramp', [0, 0.3, 0.4], [1.2, 0.6, 2]), shape: 'ramp', slope: '-z', solid: false } as Entity;
+    for (const [z, turned] of [[2, false], [0.6, false], [0.4, true]] as const) for (const power of [0, 1]) for (const drive of [0, 1]) {
+      const world = folded([ramp, block('palier', [0, 0.3, -1.6], [2, 0.6, 2])]);
+      world.player[2] = z;
+      if (z < 2) world.player[1] = 0.6;
+      if (turned) world.heading = Math.PI;
+      flight(world, 0, 30);
+      const head = () => [world.headDip, world.headTilt] as const;
+      let last = head();
+      expect(world.apply({ type: 'jump', power }), `z ${z}`).toBe(true);
+      for (let i = 0; i < 40; i++) {
+        world.drive(drive, 0, 1 / 30);
+        const next = head();
+        expect(Math.abs(next[0] - last[0]), `descente de l’œil, z ${z}, image ${i}`).toBeLessThan(0.05);
+        expect(Math.abs(next[1] - last[1]), `inclinaison, z ${z}, image ${i}`).toBeLessThan(0.15);
+        last = next;
+      }
+    }
+  });
+
   it('le saut gagné avec une disquette se gagne aussi en compact', () => {
     const world = folded([], { capabilities: { jump: 'disk' } });
     expect(world.apply({ type: 'jump' })).toBe(false);
