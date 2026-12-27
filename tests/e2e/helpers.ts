@@ -288,10 +288,20 @@ export async function stepUp(page: Page, offer: string) {
 
 /** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
 export async function settings(page: Page, change: (dialog: Locator) => Promise<unknown>) {
-  await page.locator(hooks.open.reglagesLab).click();
+  await openSettings(page);
   const dialog = page.locator(hooks.dialog.reglagesLab);
   await change(dialog);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
+}
+
+/** The « Réglages » dialog: from the Lab's bar, or on a page of the game from the gear of its view. */
+export async function openSettings(page: Page) {
+  const gear = page.locator('.game-shell--bare [data-game-settings-button]');
+  const bar = page.locator(hooks.open.reglagesLab);
+  await gear.or(bar).first().waitFor();
+  if (!await gear.count()) return bar.click();
+  await gear.click();
+  await page.locator('[data-more-settings]').click();
 }
 
 export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid') {

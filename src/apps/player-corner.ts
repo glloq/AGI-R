@@ -50,6 +50,9 @@ export interface CornerActions {
    * screen shows no button (benchmarks, demos).
    */
   restart?: () => void;
+  /** Pages of the game: the other settings (volume, look…) and the pause menu; absent in the Lab, whose bar has its own. */
+  settings?: () => void;
+  menu?: () => void;
 }
 
 /** The lines of the game over screen, in the robot's own words (one is drawn per game over). */
