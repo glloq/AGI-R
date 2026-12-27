@@ -1,4 +1,4 @@
-// Level 3, room 35, off the path: where the night shift rests. Nothing to do there, everything to see.
+// Level 3, room 37, off the path: where the night shift rests. Nothing to do there, everything to see.
 import { framed } from '../niveau-1/surfaces';
 import { sign, wait, type NiveauPart } from '../niveau-1/commun';
 import { covering } from '../niveau-1/surfaces';
@@ -24,7 +24,7 @@ export default {
       framed('repos-photo', 'L’équipe de nuit, de dos', 'team-photo', [14, 1.6, -0.085], 'north', [1.2, 0.8]),
     );
   },
-  links: [{ from: 'secteur', to: 'veilleuse', input: 'in' }],
-  reactions: [{ id: 'repos-chut', label: 'Repos : Bleu chuchote', group: '35 Repos', once: true, when: [{ on: 'turns-on', entity: 'zone-repos' }],
+  links: [{ from: 'armoire-feeder-2', to: 'veilleuse', input: 'in' }],
+  reactions: [{ id: 'repos-chut', label: 'Repos : Bleu chuchote', group: '37 Repos', once: true, when: [{ on: 'turns-on', entity: 'zone-repos' }],
     do: [wait(0.8), bleu('Chut. Ils récupèrent de la nuit dernière, où ils récupéraient déjà. Ne touchez pas au réveil.', 'sleepy')] }],
 } satisfies NiveauPart;

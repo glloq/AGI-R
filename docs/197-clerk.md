@@ -17,6 +17,7 @@ R-01 arrive devant le comptoir. CLERK lève la tête, lit le dossier, puis tampo
 
 - **Le dossier** est l'entrée du guichet : une commande, un mini-jeu, une condition du niveau. Sans rien de relié, il est toujours en règle.
 - **Les sorties**, de A à D, sont des fils ordinaires vers une porte, une trappe de conduit, un ascenseur à signal ou la sortie du niveau. Chacune peut demander une condition de plus.
+- **CLERK montre la sortie qui vient de s'ouvrir**, pas la première de la liste. Bras et buste suivent son angle : devant, à côté, derrière, au sol ou en hauteur (greg, 27 décembre).
 - Une validation reste acquise, même si R-01 s'éloigne ou si la partie est reprise. « Referme derrière R-01 » ne ferme qu'une fois R-01 passé, jamais sur lui.
 - Le code reste affiché jusqu'au départ. L'afficheur a 12 caractères.
 
