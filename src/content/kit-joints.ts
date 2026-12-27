@@ -66,6 +66,7 @@ export const QUADRUPED_JOINTS: readonly KitJoint[] = [
   ...QUADRUPED_LEGS.flatMap(([id, label]) => joints(`Patte ${label}`, [
     [`cuisse-${id}`, 'Cuisse', 'x', -120, 120, '°', 29],
     [`patte-${id}`, 'Genou', 'x', -165, 0, '°', -58],
+    [`ecart-${id}`, 'Cuisse, vers sa gauche', 'z', -40, 40, '°', 0],
   ])),
 ];
 

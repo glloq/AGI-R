@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { COMPANION_GESTURES, type CompanionGesture } from '../../content/companion';
-import { jointShare, jointTitle, QUADRUPED_JOINTS } from '../../content/kit-joints';
+import { jointShare, jointTitle, jointValue, QUADRUPED_JOINTS } from '../../content/kit-joints';
 import type { PartKeys } from '../../content/animation/edit';
 import { Mesher, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin } from './parts';
@@ -33,9 +33,12 @@ const clamp = (value: number, from: number, to: number) => Math.max(from, Math.m
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Its joints in the order of `QUADRUPED_JOINTS`, then how far each leg opens sideways. */
+/** Where the parts of its copy hang in Meshs (m, from the ground). */
+export const QUADRUPED_AT = { trunk: TRUNK, neck: NECK, aerial: AERIAL, hips: LEGS.map(([side, end]): Vec3 => [side * HIP[0], HIP[1], end * HIP[2]]), thigh: THIGH } as const;
+
+/** Its joints in the order of `QUADRUPED_JOINTS`: body, head, aerial, then thigh, knee and opening of each leg. */
 const COUNT = QUADRUPED_JOINTS.length;
-const HEAD = 4, ANTENNA = 7, LEG = 8;
+const HEAD = 4, ANTENNA = 7, LEG = 8, PER_LEG = 3;
 const INDEX = new Map(QUADRUPED_JOINTS.map((joint, index) => [joint.id, index]));
 
 const trunk = new Matrix4(), turning = new Matrix4(), foot = new Vector3();
@@ -64,9 +67,9 @@ function stand({ forward, turned, going }: Motion, out: number[]) {
     // Both knees point back, as on a robot dog.
     const upper = aim + Math.acos((THIGH ** 2 + reach ** 2 - SHIN ** 2) / (2 * THIGH * reach));
     const lower = aim - Math.acos((SHIN ** 2 + reach ** 2 - THIGH ** 2) / (2 * SHIN * reach));
-    out[LEG + leg * 2] = upper * deg;
-    out[LEG + leg * 2 + 1] = (lower - upper) * deg;
-    out[COUNT + leg] = Math.atan2(x, -y) * deg;
+    out[LEG + leg * PER_LEG] = upper * deg;
+    out[LEG + leg * PER_LEG + 1] = (lower - upper) * deg;
+    out[LEG + leg * PER_LEG + 2] = Math.atan2(x, -y) * deg;
   });
 }
 const walkBob = ({ forward, turned, going }: Motion) => going * 0.008 * Math.cos(4 * Math.PI * (forward + 0.16 * turned) / STRIDE);
@@ -77,8 +80,8 @@ function placeParts(values: ArrayLike<number>, out: readonly Matrix4[]) {
   LEGS.forEach(([side, end], leg) => {
     const thigh = out[1 + leg * 2]!, shin = out[2 + leg * 2]!;
     thigh.makeTranslation(side * HIP[0], HIP[1], end * HIP[2]).premultiply(body);
-    thigh.multiply(turning.makeRotationZ(values[COUNT + leg]! / deg)).multiply(turning.makeRotationX(values[LEG + leg * 2]! / deg));
-    place(shin, 0, -THIGH, 0, undefined, values[LEG + leg * 2 + 1]! / deg).premultiply(thigh);
+    thigh.multiply(turning.makeRotationZ(values[LEG + leg * PER_LEG + 2]! / deg)).multiply(turning.makeRotationX(values[LEG + leg * PER_LEG]! / deg));
+    place(shin, 0, -THIGH, 0, undefined, values[LEG + leg * PER_LEG + 1]! / deg).premultiply(thigh);
   });
   const head = out[9]!.makeTranslation(...NECK).premultiply(body);
   head.multiply(turning.makeRotationY(values[HEAD]! / deg)).multiply(turning.makeRotationX(-values[HEAD + 1]! / deg)).multiply(turning.makeRotationZ(values[HEAD + 2]! / deg));
@@ -123,7 +126,7 @@ export const quadruped: Model = {
     return [body, ...LEGS.flatMap(([side]) => [thigh(side), shin(side)]), head, aerial];
   },
   pose(motion, out) {
-    const values = Array<number>(COUNT + 4).fill(0);
+    const values = Array<number>(COUNT).fill(0);
     values[0] = walkBob(motion);
     stand(motion, values);
     placeParts(values, out);
@@ -195,8 +198,8 @@ const EYES = 0.3;
 /** The joints of one quadruped: its walk, what it is asked, what an animation holds. */
 export class QuadrupedBody {
   /** What is drawn. */
-  private values = Array<number>(COUNT + 4).fill(0);
-  private next = Array<number>(COUNT + 4).fill(0);
+  private values = Array<number>(COUNT).fill(0);
+  private next = Array<number>(COUNT).fill(0);
   private readonly driven = new Map<number, number>();
   private pass: { readonly from: number[]; at: number } | undefined;
   private doing = '';
@@ -204,16 +207,18 @@ export class QuadrupedBody {
   private watching = 0;
   private readonly look = [0, 0];
 
-  constructor() { this.solve(REST, undefined, 0, this.values); }
+  /** `has`: the joints a copy made in Meshs still has; its feet stay on the ground without the others. */
+  constructor(private readonly has?: ReadonlySet<string>) { this.solve(REST, undefined, 0, this.values); }
 
   /** An animation puts a joint at a share of its travel, or leaves it. */
   drive(id: string, share?: number) {
     const index = INDEX.get(id);
     if (index === undefined) return;
-    const { from, to } = QUADRUPED_JOINTS[index]!;
     if (share === undefined) this.driven.delete(index);
-    else this.driven.set(index, mix(from, to, share));
+    else this.driven.set(index, jointValue(QUADRUPED_JOINTS[index]!, share));
   }
+  /** Where a joint is drawn, in its own unit. */
+  value(id: string) { return this.values[INDEX.get(id)!]!; }
 
   private solve(motion: Motion, gesture: CompanionGesture | undefined, t: number, out: number[]) {
     out.fill(0);
@@ -225,11 +230,14 @@ export class QuadrupedBody {
       for (const [id, track] of tracks) { const index = INDEX.get(id)!; if (index >= LEG === legs) out[index] = valueAt(track, t, out[index]!); }
       for (const [index, value] of this.driven) if (index >= LEG === legs) {
         out[index] = value;
-        // A leg an animation takes hangs straight from its hip.
-        if (legs) out[COUNT + ((index - LEG) >> 1)] = 0;
+        // A leg an animation takes hangs straight from its hip, unless it opens it too.
+        if (!legs) continue;
+        const open = index - (index - LEG) % PER_LEG + 2;
+        if (!this.driven.has(open)) out[open] = 0;
       }
     };
     lay(false);
+    if (this.has) for (let k = 0; k < HEAD; k++) if (!this.has.has(QUADRUPED_JOINTS[k]!.id)) out[k] = 0;
     stand(motion, out);
     lay(true);
   }
@@ -271,7 +279,12 @@ export class QuadrupedBody {
   /** Its joints at an instant of a gesture, standing still. */
   at(gesture: CompanionGesture, t: number) {
     this.solve(REST, gesture, t, this.next);
-    return this.next.slice(0, COUNT);
+    return this.next.slice();
+  }
+  /** Its joints `share` of the way through a stride. */
+  stride(share: number) {
+    this.solve({ ...REST, forward: share * STRIDE, going: 1 }, undefined, 0, this.next);
+    return this.next.slice();
   }
 }
 
@@ -279,18 +292,22 @@ export class QuadrupedBody {
 const SAMPLE = 0.05, LOOSE = 2;
 /**
  * A gesture as keys of its joints: what « Animer » lays on the timeline for the author to change.
- * A leg that leaves the ground is followed closely until it does.
+ * A leg that leaves the ground is followed closely until it does. `whole`: every joint has its keys,
+ * its feet on the ground too, and its walk is a gesture like another (Meshs, where nothing else moves it).
  */
-export function quadrupedGestureKeys(gesture: CompanionGesture): PartKeys[] {
-  const { seconds } = COMPANION_GESTURES[gesture], body = new QuadrupedBody();
-  return Object.entries(GESTURES[gesture].tracks).map(([part, track]): PartKeys => {
-    const index = INDEX.get(part)!, joint = QUADRUPED_JOINTS[index]!, title = jointTitle(joint);
+export function quadrupedGestureKeys(gesture: CompanionGesture | 'walk', whole = false): PartKeys[] {
+  const walk = gesture === 'walk', seconds = walk ? 0.5 : COMPANION_GESTURES[gesture].seconds, body = new QuadrupedBody();
+  const tracks: Gesture['tracks'] = walk ? {} : GESTURES[gesture].tracks;
+  const count = Math.round(seconds / (walk ? SAMPLE / 2 : SAMPLE)), poses: number[][] = [];
+  const pose = (k: number) => poses[k] ??= walk ? body.stride(k / count) : body.at(gesture, Math.min(seconds - 1e-4, k * seconds / count));
+  return (whole ? QUADRUPED_JOINTS.map(({ id }) => id) : Object.keys(tracks)).map((part): PartKeys => {
+    const track = tracks[part], index = INDEX.get(part)!, joint = QUADRUPED_JOINTS[index]!, title = jointTitle(joint);
     const share = (value: number) => Math.round(jointShare(joint, value) * 1000) / 1000;
-    if (track.every(([, value]) => value !== undefined)) return { part, title, ease: 'smoothstep', keys: track.map(([t, value]) => [t, share(value!)] as const) };
-    const count = Math.round(seconds / SAMPLE), values = Array.from({ length: count + 1 }, (_, k) => body.at(gesture, Math.min(seconds - 1e-4, k * SAMPLE))[index]!);
+    if (!whole && track!.every(([, value]) => value !== undefined)) return { part, title, ease: 'smoothstep', keys: track!.map(([t, value]) => [t, share(value!)] as const) };
+    const values = Array.from({ length: count + 1 }, (_, k) => pose(k)[index]!), loose = joint.unit === 'm' ? 0.002 : LOOSE;
     const kept = new Set([0, count]);
     const cut = (a: number, b: number) => {
-      let worst = LOOSE, at = 0;
+      let worst = loose, at = 0;
       for (let k = a + 1; k < b; k++) {
         const off = Math.abs(values[k]! - mix(values[a]!, values[b]!, (k - a) / (b - a)));
         if (off > worst) { worst = off; at = k; }
@@ -298,6 +315,6 @@ export function quadrupedGestureKeys(gesture: CompanionGesture): PartKeys[] {
       if (at) { kept.add(at); cut(a, at); cut(at, b); }
     };
     cut(0, count);
-    return { part, title, keys: [...kept].sort((a, b) => a - b).map(k => [Math.round(k * SAMPLE * 100) / 100, share(values[k]!)] as const) };
+    return { part, title, keys: [...kept].sort((a, b) => a - b).map(k => [Math.round(k * seconds / count * 1000) / 1000, share(values[k]!)] as const) };
   });
 }

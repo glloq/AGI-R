@@ -15,6 +15,10 @@ export interface Companion {
 }
 /** The models of the kit that have gestures of their own. */
 export const COMPANION_MODEL = 'quadruped';
+/** Its box as placed (m); a copy made in Meshs keeps its shape in it (lot CHIEN-2, docs/201 § 8). */
+export const COMPANION_SIZE = [0.56, 0.5, 0.56] as const;
+/** The part that tells its copy: one made before that lot has its legs only, and a clip that holds them. */
+export const COMPANION_MARK = 'corps-cabre';
 export const NEW_COMPANION: Companion = { range: 1.5, watch: true };
 
 export const companionEvents = ['arrives', 'leaves', 'blocked'] as const;

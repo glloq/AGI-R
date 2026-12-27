@@ -379,15 +379,16 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   }
   /** The gesture last chosen in « Gestes » of a character of the kit (lot CLERK-3). */
   let gesture = '';
-  /** Plays a gesture of the game on a copy of CLERK or of the Z-PET, round and round, each part kept within its limits (view only). */
+  /** Plays a gesture of the game on a copy of a character of the kit, round and round, each part kept within its limits (view only). */
   async function playGesture(id: string) {
     stopMotion();
     const puppet = puppetIn(model.asset.config.parts)?.puppet;
-    if (!puppet?.gestures[id]) return;
+    const chosen = puppet?.tries?.[id] ?? puppet?.gestures[id];
+    if (!puppet || !chosen) return;
     gesture = id;
     const { id: played } = model.asset;
-    const tracks = new Map((await puppetGestureKeys(puppet, id)).map(track => [track.part, track.keys]));
-    const { seconds } = puppet.gestures[id];
+    const tracks = new Map((await puppetGestureKeys(puppet, id, true)).map(track => [track.part, track.keys]));
+    const { seconds } = chosen;
     stopMotion();
     const since = performance.now() / 1000;
     element.dataset.meshGesturePlaying = id;
@@ -411,7 +412,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   function gesturesBox() {
     const copy = puppetIn(model.asset.config.parts);
     if (!copy) return undefined;
-    const { gestures, name, first } = copy.puppet;
+    const { name, first } = copy.puppet, gestures = { ...copy.puppet.tries, ...copy.puppet.gestures };
     if (!gestures[gesture]) gesture = first;
     const playing = element.dataset.meshGesturePlaying !== undefined;
     const pick = choice(Object.entries(gestures).map(([id, { label, seconds }]) => [id, `${label} (${String(seconds).replace('.', ',')} s)`] as Pair), gesture, value => void playGesture(value), 'Geste à essayer');

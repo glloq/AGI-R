@@ -7,6 +7,7 @@ import {
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
+import { COMPANION_MARK, COMPANION_MODEL, COMPANION_SIZE } from '../content/companion';
 import type { Entity } from '../content/room';
 import { formKey } from '../content/model-pieces';
 import {
@@ -476,19 +477,23 @@ export class ImportedModels {
     }
     const quarters = visualQuarterTurns(entity);
     const size = quarters || entity.tilt ? localSize(entity) : entity.size;
-    const scale = size.map((value, k) => value / box.size[k]!) as Vec3;
+    // A quadruped made in Meshs (docs/201 § 8) keeps its shape in its square box, on the ground at its origin, as the kit's.
+    const dog = entity.model === COMPANION_MODEL && manifest?.parts.some(part => part.id === COMPANION_MARK);
+    const fit = dog && Math.min(...size.map((value, k) => value / COMPANION_SIZE[k]!));
+    const scale = size.map((value, k) => fit || value / box.size[k]!) as Vec3;
     copy.scale.set(...scale);
     // The model's box centre sits on the entity centre.
     copy.position.set(...box.center.map((value, k) => -value * scale[k]!) as Vec3);
+    if (dog) copy.position.set(0, -size[1]! / 2, 0);
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet');
+    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' || dog === true);
     const release = template.joined.length ? addJoined(copy, template.joined, moves) : undefined;
     const rig = moves ? new ModelRig(copy, manifest, template.animations, release) : undefined;
     if (!rig || rig.empty) return { object: wrapper };
-    // A counter whose CLERK, or a Z-PET, was made in Meshs (lot CLERK-3): the game moves its parts as its own.
-    if (entity.mechanism?.type !== 'clerk' && entity.mechanism?.type !== 'z-pet') return { object: wrapper, rig };
+    // A counter whose CLERK, or a Z-PET, was made in Meshs (lot CLERK-3), a quadruped (CHIEN-2): the game moves its parts as its own.
+    if (!dog && entity.mechanism?.type !== 'clerk' && entity.mechanism?.type !== 'z-pet') return { object: wrapper, rig };
     copy.updateMatrix();
     return { object: wrapper, rig, model: { matrix: copy.matrix.clone(), parts: manifest!.parts, pose: (id, share) => rig.pose(id, share) } };
   }

@@ -3,7 +3,7 @@ import { addExit, exitConditions, freeExits, removeExit, setExitCondition } from
 import { gestureKeysFor } from '../content/clerk-copy';
 import { knownModel } from '../content/model-pieces';
 import { gestureClip, momentChoice, puppetClips, setMoment, type MomentChoice } from '../content/clerk-moments';
-import { puppetOf } from '../content/puppets';
+import { puppetIn, puppetOf, type Puppet } from '../content/puppets';
 import { puppetGestureKeys } from './puppet-keys';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -51,12 +51,15 @@ export function clerkExitsSection(entity: Entity, room: Room, edit: (change: (ro
  * joint by joint.
  */
 export function puppetGesturesSection(entity: Entity, room: Room, edit: (change: (room: Room) => Room) => void, animate?: (clip: string) => void): HTMLElement | undefined {
-  const puppet = puppetOf(entity);
+  const puppet: Puppet | undefined = puppetOf(entity);
   // A quadruped that does not mind R-01 has no moment (lot CHIEN-1).
   if (!puppet || (puppet.id === 'companion' && !entity.companion)) return undefined;
   const { id } = entity;
   const section = el('section', {}, el('h3', {}, 'Gestes'));
   section.dataset.puppetGestures = puppet.id;
+  // A model of its author, or a copy of the quadruped made before it had all its joints (docs/201 § 8).
+  const worn = entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined;
+  if (worn && puppet.mark && !puppetIn(worn.parts)) section.append(el('p', { className: 'hint' }, `Ce modèle n’a pas les articulations du ${puppet.name.toLowerCase()} : ses gestes ne s’y voient pas. Remettez le modèle d’origine, puis refaites la copie dans Meshs.`));
   const clips = puppetClips(room, id);
   for (const { event, words: what, gesture: usual, route } of puppet.moments) {
     if (route && !entity.route) continue;
