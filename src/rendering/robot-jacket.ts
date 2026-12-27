@@ -21,6 +21,8 @@ const CLEAR = [0.2, 0.42] as const;
 const GRAVITY = 9.81;
 /** Let go with nowhere to land (`rest` 0), it falls this long, then is gone (s). */
 const FALL_SECONDS = 0.8;
+/** Landed on an edge, it flops flat in about this long (s). */
+const FLOP_SECONDS = 0.12;
 
 const step = (from: number, to: number, value: number) => {
   const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
@@ -249,7 +251,17 @@ export class RobotJacket {
       for (let k = 0; k < 8; k++) low = Math.min(low, point.set(k & 1 ? box.min.x : box.max.x, k & 2 ? box.min.y : box.max.y, k & 4 ? box.min.z : box.max.z).applyMatrix4(this.world).y);
       if (low > rest) return;
       this.world.premultiply(this.scratch.makeTranslation(0, rest - low, 0));
-      this.land();
+      // On an edge: it stops there and flops onto its nearest flat side.
+      const up = point.set(0, 1, 0).transformDirection(this.world);
+      const flat = new Vector3(0, up.y < 0 ? -1 : 1, 0);
+      const left = up.angleTo(flat);
+      this.speed.set(0, 0, 0);
+      this.spin = 0;
+      if (left < 0.03) return this.land();
+      this.grip.setFromMatrixPosition(this.world);
+      const share = Math.min(1, seconds / FLOP_SECONDS + 0.02 / left);
+      this.held!.axis.crossVectors(up, flat).normalize();
+      this.tilt(left * share);
     } else if (t >= FALL_SECONDS) {
       this.mesh.visible = false;
       this.held = undefined;

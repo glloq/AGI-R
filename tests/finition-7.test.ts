@@ -36,7 +36,7 @@ test('une action de R-01 ajoutée au même instant va après les autres, sans en
   expect(timeAfter(track, 6, gestures)).toBe(6.5);
   expect(onlyStarter(track)).toBe(false);
   expect(onlyStarter({ ...track, actions: [{ t: 0, do: 'react', mood: 'yes' }] })).toBe(true);
-  expect(actionSeconds({ t: 0, do: 'carried', heading: 180, seconds: 2, ease: 'linear', about: [0, 0] })).toBe(2);
+  expect(actionSeconds({ t: 0, do: 'carried', heading: 180, seconds: 2, ease: 'linear', about: [0, 0], centre: false })).toBe(2);
 });
 
 test('la bande d’un nœud de ZIA ne répète pas son identifiant', () => {

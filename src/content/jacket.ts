@@ -8,7 +8,7 @@
 /** Where a gripper holds it: on its two sides, towards the back; half its width there. */
 export const JACKET_GRIP = { y: 0.085, z: 0.075, half: 0.1386 } as const;
 /** Pulled in vain: how far the cloth gives, when it slips out of the gripper, when it is at rest again. */
-export const TUG = { back: 0.085, up: 0.018, strain: 0.45, release: 0.95, seconds: 1.6 } as const;
+export const TUG = { back: 0.115, up: 0.03, strain: 0.45, release: 0.95, seconds: 1.6 } as const;
 
 /** Share of its stretch at `t` seconds of the failed try: pulled, held trembling, then it snaps back past its place. */
 export function tugPull(t: number): number {

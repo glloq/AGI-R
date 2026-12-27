@@ -31,7 +31,11 @@ const FOOT: XZ = [2.575, 1.664];
 const CART_AT: XZ = [3.1, 1.08];
 /** R-01 comes on facing north (0°); the turntable turns it by this, its back to the arm. */
 export const TURN = -150;
-const PLATE = 0.05;
+/** Then, free, it faces the room: the arm is no longer behind it, where the player's view comes back. */
+export const LEAVE = -90;
+/** The disc's top, on its square frame. */
+const FRAME = 0.05;
+const PLATE = 0.064;
 const LIFT = 0.1;
 /** Instants of the clip (s). */
 export const TUG_AT = 6;
@@ -142,7 +146,7 @@ const JAWS: readonly (readonly [number, number, string?])[] = [
   [DROP_AT - 0.02, 0], [DROP_AT + 0.1, 1, 'ease-out'], [DROP_AT + 0.95, 1], [DROP_AT + 1.05, -0.6, 'ease-in'], [DROP_AT + 1.17, 0.5, 'ease-out'], [DROP_AT + 1.29, -0.6, 'ease-in'],
 ];
 const toolTracks = [
-  partTrack('bras-outil', 'Outil (tourne)', 'outil', [[0, 0], [TAKE_AT + 1.35, 0], [TAKE_AT + 1.6, -0.05, 'sine'], [TAKE_AT + 3.05, 1, 'ease-in-out'], [TAKE_AT + 3.35, 0.97, 'sine']]),
+  partTrack('bras-outil', 'Outil (tourne)', 'outil', [[0, 0], [TAKE_AT + 0.4, 0], [TAKE_AT + 1.25, 0.52, 'sine'], [TAKE_AT + 1.55, 0.5, 'sine'], [TAKE_AT + 2.5, 0.5], [TAKE_AT + 2.9, 0.41, 'sine'], [TAKE_AT + 3.4, 0.58, 'sine'], [TAKE_AT + 3.75, 0.5, 'sine']]),
   partTrack('bras-machoire-gauche', 'Mâchoire gauche', 'machoire-gauche', JAWS),
   partTrack('bras-machoire-droite', 'Mâchoire droite', 'machoire-droite', JAWS),
 ];
@@ -151,8 +155,8 @@ const toolTracks = [
 
 /** Two chocks, sunk in the turntable, rise in front of and behind the tracks. */
 const CHOCKS = [['cale-avant', 'Cale avant', -1], ['cale-arriere', 'Cale arrière', 1]] as const;
-const CHOCK = { away: 0.235, height: 0.05, rise: 0.055 } as const;
-const TURNED = [{ t: 1.9, v: [0, 0, 0] }, { t: 4.1, v: [0, TURN, 0], ease: 'sine' }];
+const CHOCK = { away: 0.235, height: 0.044, rise: 0.05 } as const;
+const TURNED = [{ t: 1.9, v: [0, 0, 0] }, { t: 4.1, v: [0, TURN, 0], ease: 'sine' }, { t: 16.2, v: [0, TURN, 0] }, { t: 17.1, v: [0, LEAVE, 0], ease: 'sine' }];
 /** Up and down with the turntable, `rise` more while the chocks are out. */
 const lifted = (rise: number) => [
   { t: 0, v: [0, 0, 0] }, ...(rise ? [{ t: 0.35, v: [0, 0, 0] }, { t: 0.75, v: [0, rise, 0], ease: 'ease-out' }] : []),
@@ -162,7 +166,7 @@ const lifted = (rise: number) => [
 const platformTracks = [
   { id: 'plateau-levee', label: 'Plateau · levée', group: 'Plateau', type: 'keys', targets: [TURNTABLE], property: 'motion.offset', keys: lifted(0) },
   { id: 'plateau-tour', label: 'Plateau · rotation', group: 'Plateau', type: 'keys', targets: [TURNTABLE], property: 'transform.rotation', keys: TURNED },
-  { id: 'colonne-levee', label: 'Colonne · levée', group: 'Plateau', type: 'keys', targets: ['colonne'], property: 'motion.offset', keys: lifted(0) },
+  { id: 'colonne-levee', label: 'Colonne et bord · levée', group: 'Plateau', type: 'keys', targets: ['colonne', 'plateau-bord'], property: 'motion.offset', keys: lifted(0) },
   { id: 'cales-levee', label: 'Cales · sorties', group: 'Plateau', type: 'keys', targets: CHOCKS.map(([id]) => id), property: 'motion.offset', keys: lifted(CHOCK.rise) },
   ...CHOCKS.map(([id, label, side]) => ({ id: `${id}-tour`, label: `${label} · rotation`, group: 'Plateau', type: 'keys', targets: [id], property: 'transform.rotation', pivot: [0, 0, -side * CHOCK.away], keys: TURNED })),
 ];
@@ -187,12 +191,12 @@ const gestures = [
 ];
 const robotActions = [
   { t: 0.15, do: 'carried', heading: 0, seconds: 0.55, ease: 'sine', about: SPOT, centre: true },
-  { t: 1.9, do: 'carried', heading: TURN, seconds: 2.2, ease: 'sine', about: SPOT },
-  { t: 3.7, do: 'gesture', gesture: 'inquiet' },
+  { t: 1.9, do: 'carried', heading: TURN, seconds: 2.2, ease: 'sine', about: SPOT, centre: false },
+  { t: 3, do: 'gesture', gesture: 'inquiet' },
   { t: TUG_AT, do: 'jacket-tug' }, { t: TUG_AT, do: 'gesture', gesture: 'tire' },
   { t: TAKE_AT, do: 'jacket-take', entity: ARM, part: 'outil' }, { t: TAKE_AT, do: 'gesture', gesture: 'libre' },
-  { t: DROP_AT, do: 'jacket-drop', rest: 0.1 },
-  { t: 15.4, do: 'arms', out: true }, { t: 16.3, do: 'react', mood: 'proud' },
+  { t: DROP_AT, do: 'jacket-drop', rest: 0.3 },
+  { t: 15.4, do: 'arms', out: true }, { t: 16.2, do: 'carried', heading: LEAVE, seconds: 0.9, ease: 'sine', about: SPOT, centre: false }, { t: 16.3, do: 'react', mood: 'proud' },
 ];
 
 // ---- The shots --------------------------------------------------------------------------------
@@ -200,13 +204,13 @@ const robotActions = [
 const camera = (id: string, label: string, position: readonly number[], target: readonly number[], fov: number) => ({ id, label: `Camisole · ${label}`, position, target, fov, roll: 0, orbit: 0 });
 const cameras = [
   camera('arrivee', 'le plateau', [4.05, 1.25, 4.15], [2.95, 0.5, 2.05], 45),
-  camera('prise', 'la prise, de côté', [4.2, 0.85, 2.6], [2.9, 0.47, 2.2], 44),
-  camera('montre', 'le bras la montre', [3.95, 1, 4.1], [2.95, 0.6, 1.9], 44),
+  camera('prise', 'la prise, de côté', [4.35, 0.95, 2.75], [2.85, 0.57, 2.1], 46),
+  camera('montre', 'le bras la montre', [3.75, 1, 3.85], [2.97, 0.66, 2.1], 45),
   camera('jet', 'vers le chariot', [4.25, 1.35, 3.2], [2.95, 0.5, 1.45], 48),
-  camera('visage', 'R-01 bras libres', [3.65, 0.6, 3.6], [2.98, 0.4, 2.35], 40),
+  camera('visage', 'R-01 bras libres', [4.15, 0.6, 2.95], [2.95, 0.4, 2.3], 42),
 ] as unknown as AnimationCamera[];
 const shots = [
-  { t: 0, camera: 'arrivee' }, { t: 4, camera: 'arrivee' }, { t: 5.4, camera: 'prise', ease: 'ease-in-out' }, { t: TAKE_AT + 0.4, camera: 'prise' }, { t: TAKE_AT + 1.4, camera: 'montre', ease: 'ease-in-out' },
+  { t: 0, camera: 'arrivee' }, { t: 4, camera: 'arrivee' }, { t: 5.4, camera: 'prise', ease: 'ease-in-out' }, { t: TAKE_AT + 0.2, camera: 'prise' }, { t: TAKE_AT + 1.05, camera: 'montre', ease: 'ease-in-out' },
   { t: DROP_AT - 1, camera: 'montre' }, { t: DROP_AT, camera: 'jet', ease: 'ease-in-out' }, { t: DROP_AT + 0.9, camera: 'jet' }, { t: DROP_AT + 1.9, camera: 'visage', ease: 'ease-in-out' },
 ];
 const sound = (t: number, cue: string) => ({ t, do: 'sound', cue });
@@ -246,6 +250,10 @@ function form(shape: string, id: string, label: string, [x, z]: XZ, params: Reco
   return { ...made, id, label, ...more } as Entity;
 }
 
+/** A flat round plate that stands on the floor. */
+const disc = (id: string, label: string, radius: number, height: number, color: string) =>
+  form('cylinder', id, label, SPOT, { r: radius, h: height, n: 32 }, { position: [SPOT[0], height / 2, SPOT[1]], color, solid: false });
+
 export function camisoleRoom(): Room {
   return demoRoom(plan(), 'retrait-camisole', 'Retrait de la camisole', {
     // Straight ahead, the turntable.
@@ -255,11 +263,13 @@ export function camisoleRoom(): Room {
       const { entities, add, put } = content(structure);
       put('zone', CALL_ZONE, 'Zone · R-01 sur le plateau', SPOT, { position: [SPOT[0], 0.3, SPOT[1]], size: [0.3, 0.6, 0.3] });
       add(
-        form('platform', TURNTABLE, 'Plateau tournant', SPOT, { w: 0.62, d: 0.62, h: PLATE, style: 4, edge: 2 }),
+        form('platform', 'plateau-cadre', 'Cadre du plateau', SPOT, { w: 0.76, d: 0.76, h: FRAME, style: 4, edge: 2 }),
+        disc('plateau-bord', 'Bord du plateau', 0.325, FRAME + 0.008, '#e2b13c'),
+        { ...disc(TURNTABLE, 'Plateau tournant', 0.305, PLATE, '#4b545c'), solid: true },
         // Sunk in the floor, it shows under the turntable once that is up.
-        form('cylinder', 'colonne', 'Colonne du plateau', SPOT, { radius: 0.13, height: 0.16 }, { position: [SPOT[0], PLATE - 0.01 - 0.08, SPOT[1]], color: '#8d979e', solid: false }),
+        form('cylinder', 'colonne', 'Colonne du plateau', SPOT, { r: 0.13, h: 0.14, n: 20 }, { position: [SPOT[0], PLATE - 0.02 - 0.07, SPOT[1]], color: '#8d979e', solid: false }),
         ...CHOCKS.map(([id, label, side]) => ({
-          id, label: `${label} des chenilles`, position: [SPOT[0], PLATE - 0.002 - CHOCK.height / 2, SPOT[1] + side * CHOCK.away], size: [0.4, CHOCK.height, 0.035], color: '#e2b13c', solid: false,
+          id, label: `${label} des chenilles`, position: [SPOT[0], PLATE - 0.006 - CHOCK.height / 2, SPOT[1] + side * CHOCK.away], size: [0.34, CHOCK.height, 0.035], color: '#e2b13c', solid: false,
         }) as unknown as Entity),
         // Not solid: it reaches over R-01 and the cart.
         { ...robotArmEntity(ARM, [FOOT[0], 0, FOOT[1]], SCALE, GRABBER_ARM_MODEL), label: 'Bras de déshabillage', solid: false },
