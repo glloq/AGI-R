@@ -127,7 +127,6 @@ test('le jeu publié : l’invitation vient avant l’écran de démarrage, les 
   await expect(page.locator('[data-neural-first-frame]')).toHaveCount(1);
   await page.goto('./?boot=classique');
   await expect(invite).toHaveCount(0);
-  await page.locator('[data-home-new]').tap();
   await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
   await expect(page.locator('[data-touch-stick]')).toBeInViewport({ ratio: 1 });
 });
@@ -146,7 +145,6 @@ test('vue rapprochée : « Fermer » visible et touchable, toucher à côté fer
   await page.route(`**/game/${level.file}`, route => route.fulfill({ contentType, body }));
   await page.addInitScript(() => sessionStorage.setItem('agi-r-upright', 'on'));
   await page.goto('./?boot=classique');
-  await page.locator('[data-home-new]').tap();
   await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
   const panel = page.locator('dialog.focus-panel');
   const closed = page.locator('.stage');
@@ -194,7 +192,6 @@ for (const [name, size] of [['couché', { width: 844, height: 390 }], ['debout',
     await page.route(`**/game/${level.file}`, route => route.fulfill({ contentType, body }));
     await page.addInitScript(() => sessionStorage.setItem('agi-r-upright', 'on'));
     await page.goto('./?boot=classique');
-    await page.locator('[data-home-new]').tap();
     await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
     // It starts folded: standing up first, to see where the jump is.
     await page.locator('[data-robot-mode="tall"]').tap();

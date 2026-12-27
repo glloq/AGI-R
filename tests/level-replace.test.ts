@@ -8,12 +8,13 @@ import { levelChanges, levelOnly, levelText, mergeLevel } from '../src/content/l
 import { openLevel } from '../src/content/level-loader';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau2Room } from '../src/content/maps/niveau-2';
+import { niveau3Room } from '../src/content/maps/niveau-3';
 import type { Entity, Room } from '../src/content/room';
 import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { savedLevel } from '../src/content/saved-level';
 import { removeRoom } from '../src/apps/room-tool';
 
-const LEVELS = [['niveau 1', niveau1Room], ['niveau 2', niveau2Room]] as const;
+const LEVELS = [['niveau 1', niveau1Room], ['niveau 2', niveau2Room], ['niveau 3', niveau3Room]] as const;
 const base = roomSchema.parse(niveau1Room());
 const free = base.entities.filter(entity => !entity.structure && !entity.mechanism && !entity.parent);
 const [one, two, three] = free as [Entity, Entity, Entity];
@@ -113,4 +114,14 @@ it('une texture importée par l’auteur part avec le niveau dans le jeu', () =>
 
 it('une porte du plan qui ne mène plus nulle part garde son aspect', () => {
   for (const [look, { model }] of Object.entries(DOOR_LOOK_SPECS)) expect(kitAssetFits(model), look).toBe(true);
+});
+
+it('niveau 3 : changer une pièce ne referme pas les fenêtres du conduit', () => {
+  const room = roomSchema.parse(niveau3Room());
+  const plan = room.floorPlan!;
+  const written = roomSchema.parse(rebuiltByPlan(room, { ...plan, height: plan.height, rooms: plan.rooms.map(item => (item.id === 'capsules' ? { ...item, label: 'Autre nom' } : item)) }));
+  const ducts = (level: Room) => level.entities.filter(entity => entity.id.startsWith('plan-duct-vue')).map(entity => [entity.id, entity.colliders?.length]);
+  expect(ducts(written)).toEqual(ducts(room));
+  // The plan alone draws that side shut: what is kept is the author's opening.
+  expect(ducts(rebuiltByPlan({ ...room, entities: [], links: [] }, plan))).not.toEqual(ducts(room));
 });

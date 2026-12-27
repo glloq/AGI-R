@@ -399,9 +399,9 @@ export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): Rob
     // Lot SORTIE-1 (note 44): other robots free a trainee's arms.
     case 'straitjacket': return { do: 'straitjacket', on: false };
     // Lot SORTIE-3 (greg's unboxing scene): the straitjacket pulled in vain, taken by a part, let go.
-    case 'jacket-tug': return { do: 'jacket-tug' };
+    case 'jacket-tug': return { do: 'jacket-tug', hard: false };
     case 'jacket-take': return { do: 'jacket-take', entity: room.entities.find(item => item.importedModel)?.id ?? 'modele', part: 'pince' };
-    case 'jacket-drop': return { do: 'jacket-drop', rest: 0 };
+    case 'jacket-drop': return { do: 'jacket-drop', rest: 0, into: '' };
     case 'arms': return { do: 'arms', out: true };
     case 'carried': return { do: 'carried', heading: 180, seconds: 2, ease: 'ease-in-out', about: [room.spawn[0], room.spawn[2]], centre: false };
   }
@@ -426,8 +426,8 @@ function robotFields(context: FieldsContext, step: Robot) {
     case 'jump': inline.push(' force ', numberField(`${key}.power`, action.power, power => set({ ...action, power: Math.max(0, Math.min(1, power)) }), { min: 0, max: 1, step: 0.1, label: 'Force (0 à 1)' })); break;
     case 'lamp': inline.push(select(`${key}.on`, [['on', 'allumer'], ['off', 'éteindre']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Lampe')); break;
     case 'straitjacket': inline.push(select(`${key}.on`, [['off', 'retirée (bras et pince rendus)'], ['on', 'remise']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Camisole')); break;
-    case 'jacket-tug': break;
-    case 'jacket-drop': inline.push(' posée à ', numberField(`${key}.rest`, action.rest, rest => set({ ...action, rest: Math.max(0, rest) }), { min: 0, max: 50, step: 0.05, label: 'Hauteur où elle se pose (0 : elle disparaît)' }), ' m'); break;
+    case 'jacket-tug': inline.push(select(`${key}.hard`, [['off', 'en vain'], ['on', 'à fond']], action.hard ? 'on' : 'off', value => set({ ...action, hard: value === 'on' }), 'Force')); break;
+    case 'jacket-drop': inline.push(' dans ', select(`${key}.into`, [['', '(simplement lâchée)'], ...room.entities.map(item => [item.id, item.label] as const)], action.into, into => set({ ...action, into }), 'Lancée dans'), ' posée à ', numberField(`${key}.rest`, action.rest, rest => set({ ...action, rest: Math.max(0, rest) }), { min: 0, max: 50, step: 0.05, label: 'Hauteur où elle se pose (0 : elle disparaît)' }), ' m'); break;
     case 'arms': inline.push(select(`${key}.out`, [['on', 'sortir'], ['off', 'ranger']], action.out ? 'on' : 'off', value => set({ ...action, out: value === 'on' }), 'Bras')); break;
     case 'jacket-take':
       inline.push(' par ', ...targetField(context, 'entity', action.entity, room.entities.filter(item => item.importedModel), target => set({ ...action, entity: target.id }), target => (target.importedModel ? undefined : 'pas un modèle articulé')),

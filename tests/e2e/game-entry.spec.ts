@@ -9,9 +9,8 @@ test('le jeu, à la racine, joue le niveau 01 : vue, progression, sans en-tête 
   const scripts: string[] = [];
   page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
   await page.goto('./');
-  // A fresh browser has nothing to continue: no home screen, the Neural Boot leads into the game (lot NB).
+  // No menu before the game (greg, 2026-12-27): the Neural Boot leads into it.
   await expect(page.locator('#neural-boot')).toBeVisible();
-  await expect(page.locator('[data-game-home]')).toBeHidden();
   await enterThroughBoot(page);
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
@@ -44,7 +43,7 @@ test('le jeu refuse un paquet d’une autre version, avec un message et « Rées
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 
-test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
+test('le jeu : la pause arrête la partie, « Nouvelle partie » demande confirmation puis repart de zéro', async ({ page }) => {
   // A room whose start already changes the visit, so the first checkpoint is written at once.
   await serveCampaignFixture(page);
   await page.goto('./');
@@ -65,30 +64,31 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await page.getByRole('dialog', { name: 'Aide' }).getByRole('button', { name: 'Fermer' }).click();
   await menu.getByRole('button', { name: 'Reprendre' }).click();
   await expect(menu).toBeHidden();
-  // Back to the home screen: the visit was saved, « Continuer » is offered and resumes it.
-  await openMenu();
-  await menu.getByRole('button', { name: 'Retour à l’accueil' }).click();
-  const home = page.locator('[data-game-home]');
-  await expect(home.getByRole('button', { name: 'Continuer' })).toBeVisible();
-  await expect(home.locator('[data-home-note]')).toHaveText('Une partie est sauvegardée dans ce navigateur.');
-  // « Nouvelle partie » over a save asks to confirm first.
-  const fresh = home.locator('[data-home-new]');
-  await fresh.click();
-  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
-  await expect(home).toBeVisible();
-  // The home screen is over the Neural Boot, whose ball and camera wait meanwhile (lot NB).
-  await expect(page.locator('#neural-boot [data-game-home]')).toBeVisible();
-  await home.getByRole('button', { name: 'Continuer' }).click();
-  await expect(home).toBeHidden();
+  // Opened again, the page resumes the visit by itself: nothing to choose.
+  await page.reload();
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
+  // « Nouvelle partie » asks to confirm first; closing the menu forgets the first click.
+  await openMenu();
+  const fresh = menu.locator('[data-menu-new]');
+  await fresh.click();
+  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
+  await menu.getByRole('button', { name: 'Reprendre' }).click();
+  await openMenu();
+  await expect(fresh).toHaveText('Nouvelle partie');
+  await fresh.click();
+  await Promise.all([page.waitForEvent('load'), fresh.click()]);
+  // The page opened again without a save: the leaving page did not write the visit back.
+  await expect(page.locator('[data-checkpoint]')).not.toHaveText('Lecture de la sauvegarde…');
+  await expect(page.locator('[data-checkpoint]')).not.toHaveText('Progression restaurée.');
+  await enterThroughBoot(page);
 });
 
-test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit, la nouvelle partie la remplace (DP9)', async ({ page }) => {
+test('une sauvegarde d’un autre jeu ne bloque rien : une nouvelle partie la remplace (DP9)', async ({ page }) => {
   // The light game (one empty room): what is looked at is the player, not the level.
   await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
-  // The database exists once the player has read it (no save: no home screen behind the boot).
+  // The database exists once the player has read it (behind the boot).
   await expect(page.locator('[data-checkpoint]')).not.toHaveText('Lecture de la sauvegarde…');
   // A save of another campaign in this browser (same site, another game).
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
@@ -102,14 +102,6 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
     request.onerror = () => reject(request.error);
   }));
   await page.reload();
-  const home = page.locator('[data-game-home]');
-  await expect(home).toBeVisible();
-  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
-  await expect(home.locator('[data-home-note]')).toContainText('vient d’un autre jeu ou d’une version qui ne correspond plus');
-  const fresh = home.locator('[data-home-new]');
-  await fresh.click();
-  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
-  await fresh.click();
   await enterThroughBoot(page);
   // The new game is written at once, over the other game's save.
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
@@ -124,6 +116,23 @@ test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit
   }))).toBe('agi-r-n1');
 });
 
+test('un jeu terminé recommence du début à l’ouverture suivante, au lieu de rouvrir sur sa fin', async ({ page }) => {
+  // The light game, with a way out under R-01's start.
+  const manifest = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8')) as { levels: { file: string; bytes: number }[] };
+  const level = manifest.levels[0]!;
+  const room = JSON.parse(readFileSync(`tests/fixtures/jeu-n1/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
+  const exit = { id: 'sortie', label: 'Sortie', position: [room.spawn[0], 0.02, room.spawn[2]], size: [3, 0.04, 3], color: '#7bd88f', solid: false, mechanism: { type: 'exit', walk: true } };
+  const body = JSON.stringify({ ...room, entities: [...room.entities.filter(entity => entity.mechanism?.type !== 'capsule'), exit] });
+  level.bytes = Buffer.byteLength(body);
+  await page.route('**/game/campaign.json', route => route.fulfill({ json: manifest }));
+  await page.route(`**/game/${level.file}`, route => route.fulfill({ contentType: 'application/json', body }));
+  await page.goto('./');
+  await enterThroughBoot(page);
+  await expect(page.locator('[data-end-table]')).toContainText('NIVEAU TERMINÉ', { timeout: 60_000 });
+  await page.reload();
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Nouvelle partie.');
+});
+
 test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
   await page.goto('./?page=studio&scene=complexe');
   await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=complexe$/);
@@ -131,8 +140,6 @@ test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scè
   await page.goto('./#/play');
   await expect(page).toHaveURL(/\/studio\/#\/play$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
-  // The Lab's Player starts at once: no home screen there.
-  await expect(page.locator('[data-game-home]')).toHaveCount(0);
 });
 
 test('le site publié sert AI_README.md (G.H.O.S.T. PROTOCOL) à sa racine et dans game/, comme le jeu exporté', async ({ request }) => {

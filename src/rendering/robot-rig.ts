@@ -22,7 +22,7 @@ export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple
 export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple; /** Both hands (MAINS-7), this far apart (m). */ readonly apart?: number }
 
 /** A gesture of the straitjacket to draw; `rest`: how high it comes to lie once let go (m), 0: it falls and is gone. */
-export interface JacketDrawn { readonly mode: 'tug' | 'take' | 'drop'; readonly key: string; readonly rest?: number }
+export interface JacketDrawn { readonly mode: 'tug' | 'take' | 'drop'; readonly key: string; readonly hard?: boolean; readonly rest?: number; readonly into?: readonly [number, number] }
 
 export interface RobotRig {
   readonly group: Group;

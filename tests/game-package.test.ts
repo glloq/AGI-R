@@ -4,7 +4,7 @@ import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { levelReach } from '../src/content/level-reach';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { n1Room } from '../src/content/maps/une-piece';
-import { niveau2Manifest, niveau2Rooms, publishedManifest, publishedRooms } from '../src/content/published-game';
+import { niveau2Manifest, niveau2Rooms, niveau3Manifest, niveau3Rooms, publishedManifest, publishedRooms } from '../src/content/published-game';
 import { bundledModel } from '../src/content/bundled-models';
 import { labCatalog } from '../src/content/lab-catalog';
 import { openLevel } from '../src/content/level-loader';
@@ -29,6 +29,7 @@ import { World } from '../src/runtime/world';
 const PACKAGES = [
   { name: 'jeu publié (niveau 01)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
   { name: 'niveau 02', dir: 'public/niveau-2/game', rooms: niveau2Rooms(), manifest: niveau2Manifest as unknown, interactions: 0 },
+  { name: 'niveau 03', dir: 'public/niveau-3/game', rooms: niveau3Rooms(), manifest: niveau3Manifest as unknown, interactions: 0 },
   { name: 'ancien jeu publié (N1)', dir: 'tests/fixtures/jeu-n1', rooms: [n1Room()], manifest: { id: 'agi-r-n1', title: 'AGI-R', entry: 'niveau-n1', migratesFrom: [], routes: [] }, interactions: 0 },
   { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
 ];
