@@ -38,6 +38,7 @@ export const hooks = {
     reglagesNiveau: '[data-open-level]',
     aide: '[data-open-help]',
     reglagesLab: '[data-open-settings]',
+    controlesTest: '[data-open-test]',
   },
   dialog: {
     charger: 'dialog[data-load]',

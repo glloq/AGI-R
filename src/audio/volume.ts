@@ -102,3 +102,33 @@ export function voiceVolume(set?: number): number {
 export function speechGain(authorVolume = 1): number {
   return SPEECH_LEVEL * voiceVolume() * Math.max(0, authorVolume);
 }
+
+/** The kinds of sounds a volume of their own sets (TEST-1), beside the AIs' voices: triggered sounds, R-01's motors and gestures, loops of the place and its machines, music. */
+export type SoundLayer = 'effects' | 'robot' | 'ambience' | 'music';
+const layers = new Map<SoundLayer, number>();
+const layerListeners = new Set<(layer: SoundLayer, volume: number) => void>();
+
+/** The volume of one kind of sounds, 0 to 2 (100 % = 1), on top of the overall volume, kept by the browser. */
+export function layerVolume(layer: SoundLayer, set?: number): number {
+  const key = `${KEY}-${layer}`;
+  if (set !== undefined) {
+    const volume = clamp(set);
+    layers.set(layer, volume);
+    try { localStorage.setItem(key, String(volume)); } catch { /* this page only */ }
+    for (const listener of layerListeners) listener(layer, volume);
+    return volume;
+  }
+  let volume = layers.get(layer);
+  if (volume === undefined) {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(key); } catch { /* storage refused */ }
+    layers.set(layer, volume = saved === null ? 1 : clamp(Number(saved)));
+  }
+  return volume;
+}
+
+/** Follows the volumes of the kinds of sounds; returns the function that stops following them. */
+export function onLayerVolume(listener: (layer: SoundLayer, volume: number) => void) {
+  layerListeners.add(listener);
+  return () => { layerListeners.delete(listener); };
+}

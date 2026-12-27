@@ -49,29 +49,31 @@ test('Son : un son entendu à travers un mur passe par un seul passe-bas partag�
   const { of } = audio();
   const player = new SoundPlayer(() => true);
   player.play('click', 0, 1, recipe);
-  const master = of('gain')[0]!;
+  // The master, then the gain of the effects (TEST-1), which feeds it.
+  const [master, effects] = of('gain');
+  expect(effects!.feeds).toEqual([master]);
   expect(player.lastMuffled).toBe(false);
   expect(of('filter')).toHaveLength(0);
-  // Each layer: oscillator → its gain → the master.
-  expect(of('gain').slice(1).map(gain => gain.feeds[0])).toEqual([master, master]);
+  // Each layer: oscillator → its gain → the effects.
+  expect(of('gain').slice(2).map(gain => gain.feeds[0])).toEqual([effects, effects]);
 
   player.play('thud', 1000, 0.2, recipe, true);
   expect(player.lastMuffled).toBe(true);
   expect(player.lastVolume).toBeCloseTo(0.2);
   const [muffle] = of('filter');
   expect(of('filter')).toHaveLength(1);
-  expect(muffle).toMatchObject({ type: 'lowpass', frequency: { value: MUFFLE_HZ }, feeds: [master] });
-  expect(of('gain').slice(3).map(gain => gain.feeds[0])).toEqual([muffle, muffle]);
+  expect(muffle).toMatchObject({ type: 'lowpass', frequency: { value: MUFFLE_HZ }, feeds: [effects] });
+  expect(of('gain').slice(4).map(gain => gain.feeds[0])).toEqual([muffle, muffle]);
 
   // A second muffled sound and a speaker's tune reuse the same filter: no node more per voice.
   player.play('lamp', 2000, 0.2, recipe, true);
   player.tune('12', 0.2, true);
   expect(of('filter')).toHaveLength(1);
-  expect(of('gain').slice(5).map(gain => gain.feeds[0])).toEqual([muffle, muffle, muffle, muffle]);
-  // A direct sound after it goes straight to the master again.
+  expect(of('gain').slice(6).map(gain => gain.feeds[0])).toEqual([muffle, muffle, muffle, muffle]);
+  // A direct sound after it goes straight to the effects again.
   player.play('insert', 3000, 1, recipe);
   expect(player.lastMuffled).toBe(false);
-  expect(of('gain').slice(9).map(gain => gain.feeds[0])).toEqual([master, master]);
+  expect(of('gain').slice(10).map(gain => gain.feeds[0])).toEqual([effects, effects]);
   player.dispose();
   expect(muffle!.feeds).toEqual([]);
 });

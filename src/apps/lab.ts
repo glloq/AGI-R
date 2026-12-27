@@ -27,6 +27,9 @@ import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
 import type { ResourceMonitorHandle } from './resource-monitor';
+import { KeptPrefs } from './kept-prefs';
+import type { mountTestPanel } from './test-panel';
+import type { World } from '../runtime/world';
 import { roomAt } from '../content/floor-plan';
 import type { Room } from '../content/room';
 import type { ModelManifest } from '../content/model-manifest';
@@ -48,6 +51,9 @@ const ATELIERS = {
 /** The room of a scene: the one already asked for with the page, else its own request. */
 const openScene = async (scene: LabScene, station?: string) =>
   await takeSceneAhead(scene.key, station)?.catch(() => undefined) ?? scene.load(station);
+
+/** Where a test starts when it is not the level's own start (« Tester ici »). */
+type PlayStart = { readonly x: number; readonly z: number; readonly heading: number };
 
 export function mount(host: HTMLElement) {
   // A scene, or a station of a presentation room (the former scene keys keep working).
@@ -215,8 +221,8 @@ export function mount(host: HTMLElement) {
     editing?.editor.cancel();
     try {
       playWarmup.stop();
-      if (active) session.dispose();
-      active = false;
+      freeSession();
+      playedFrom = undefined;
       // A GLB imported for this room keeps dressing it; another room drops it.
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
@@ -252,18 +258,28 @@ export function mount(host: HTMLElement) {
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
   let authored: { id: string } | undefined;
-  function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
-    const orbit = active ? session.orbit : undefined;
-    playWarmup.stop();
+  /** `ready`: the level already in some state (a mark of « Contrôles du test »), played on from there; freed with its view. */
+  let lent: World | undefined;
+  let playedFrom: PlayStart | undefined;
+  function freeSession() {
     if (active) session.dispose();
     active = false;
+    lent?.dispose();
+    lent = undefined;
+  }
+  function rebuild(room: Room, editable: boolean, start?: PlayStart, ready?: World) {
+    const orbit = active ? session.orbit : undefined;
+    playWarmup.stop();
+    freeSession();
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     expectLabLoad(`${editable ? 'edit' : 'play'}:${room.id}`);
     // Ready for the test that follows the edit: a view built with it builds its decor once.
     if (editable) void loadRoomLots([room]);
     // Entities added since the import have no GLB root: the view draws them with the kit.
-    session = startSession(stage, room, roomModel?.model, undefined, undefined, {
-      editable, profile: profile.value, robotBoot: labRobotBoot(), ...(start ? { start } : {}),
+    lent = ready;
+    playedFrom = editable ? undefined : start;
+    session = startSession(stage, ready ?? room, roomModel?.model, undefined, undefined, {
+      editable, profile: profile.value, robotBoot: !ready && labRobotBoot(), ...(start ? { start } : {}),
       // Game over in play: the same level again, from zero.
       ...(editable ? {} : { onRestart: () => rebuild(room, false, start) }),
     });
@@ -291,7 +307,7 @@ export function mount(host: HTMLElement) {
       trace.textContent = '';
       // A level made in the Lab, or a scene the author changed, is their own: neither its first title
       // nor its guide (LIENS-40), and no word over what the level itself says (FINITION-6).
-      if (authored?.id !== room.id && !editing?.editor.edited) {
+      if (!ready && authored?.id !== room.id && !editing?.editor.edited) {
         const selected = findLabScene(scene.value);
         if (selected) describe(selected);
       } else toast.hidden = true;
@@ -699,11 +715,36 @@ export function mount(host: HTMLElement) {
     if (mounted && edit.getAttribute('aria-pressed') === 'true') host.querySelector<HTMLButtonElement>(control)?.click();
   });
   else void reset();
-  // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
-  host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {
-    const { openWhy } = await import('./why-dialog');
-    if (mounted && active) openWhy(host.querySelector<HTMLDialogElement>('[data-why-dialog]')!, session.world);
+  // « Contrôles du test » (docs/203): beside the view while a level is tested, loaded when first asked,
+  // open again at the next visit when it was left open.
+  const testButton = host.querySelector<HTMLButtonElement>('[data-open-test]')!;
+  const testPrefs = new KeptPrefs('agi-r-test-panel');
+  let testPanel: ReturnType<typeof mountTestPanel> | undefined;
+  const showTest = async (on: boolean) => {
+    testButton.setAttribute('aria-pressed', String(on));
+    testPrefs.set('open', on);
+    if (on && !testPanel) {
+      const { mountTestPanel } = await labPart('Contrôles du test', import('./test-panel'));
+      if (!mounted) return;
+      const shell = host.querySelector<HTMLElement>('[data-studio]')!;
+      const settings = host.querySelector<HTMLDialogElement>('[data-settings]')!;
+      testPanel ??= mountTestPanel(host.querySelector<HTMLElement>('.studio-center')!, {
+        session: () => (active && shell.dataset.mode === 'play' ? session : undefined),
+        replay: (room, world) => rebuild(room, false, playedFrom, world),
+        debug: setDebug,
+        profile,
+        why: async () => {
+          const { openWhy } = await import('./why-dialog');
+          if (mounted && active) openWhy(host.querySelector<HTMLDialogElement>('[data-why-dialog]')!, session.world);
+        },
+        settings: () => host.querySelector<HTMLButtonElement>('[data-open-settings]')!.click(),
+      });
+      settings.addEventListener('close', testPanel.readSliders);
+    }
+    testPanel?.show(testButton.getAttribute('aria-pressed') === 'true');
   };
+  testButton.onclick = () => void showTest(testButton.getAttribute('aria-pressed') !== 'true').catch(tellMissingChunk);
+  if (testPrefs.flag('open', false)) void showTest(true).catch(tellMissingChunk);
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
@@ -725,6 +766,7 @@ export function mount(host: HTMLElement) {
     playWarmup.dispose();
     resources?.dispose();
     editing?.dispose();
-    if (active) session.dispose();
+    testPanel?.dispose();
+    freeSession();
   };
 }

@@ -1,0 +1,45 @@
+/*
+ * « Contrôles du test » (docs/203): a column at the right of the view while a level is tested. The
+ * view keeps its height and gives its width: nothing lies over the game.
+ */
+.studio-shell { --test-width: 288px; }
+.studio-shell [data-open-test][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.test-panel { display: none; box-sizing: border-box; overflow: auto; padding: 0 12px 12px; background: #182930; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.studio-shell[data-mode="play"] .test-panel:not([hidden]) { display: block; position: absolute; top: 0; right: 0; bottom: 0; width: var(--test-width); }
+.studio-shell[data-mode="play"] .studio-center[data-testing] { padding-right: calc(var(--test-width) + 8px); }
+.test-panel section { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 7px; }
+.test-panel h3 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.test-panel button, .test-panel select { min-height: 32px; margin: 0; }
+.test-panel section > button, .test-panel section > select, .test-panel > button { width: 100%; }
+.test-panel > button { margin-top: 10px; }
+.test-panel .primary { background: var(--accent); border-color: var(--accent); color: #132129; font-weight: 700; }
+.test-panel [hidden] { display: none !important; }
+.test-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.test-row button { padding-inline: 4px; white-space: nowrap; }
+.test-speeds { display: grid; grid-template-columns: repeat(5, 1fr); }
+.test-speeds button { border-radius: 0; padding: 4px 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.test-speeds button[aria-checked="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.test-said { margin: 8px 0 0; min-height: 2.6em; line-height: 1.3; color: var(--accent); }
+.test-steps { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; line-height: 1.3; }
+.test-steps li { padding: 4px 6px 4px 22px; position: relative; }
+.test-steps li::before { position: absolute; left: 5px; content: '·'; }
+.test-steps li[data-state="done"] { color: var(--muted); }
+.test-steps li[data-state="done"]::before { content: '✓'; }
+.test-steps li[data-state="next"] { font-weight: 700; }
+.test-steps li[data-state="next"]::before { content: '▸'; }
+.test-steps li[data-state="asked"]::before { content: '…'; }
+.test-panel .test-step { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.test-panel .test-step:hover, .test-panel .test-step:focus-visible { text-decoration: underline; color: var(--accent); }
+.test-panel label { display: grid; grid-template-columns: 1fr 92px 46px; align-items: center; gap: 6px; margin: 0; }
+.test-panel label > input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+.test-panel label > output { position: static; padding: 0; background: none; text-align: right; font-variant-numeric: tabular-nums; }
+.test-panel label > select { grid-column: 2 / span 2; }
+.test-panel .test-check { display: flex; gap: 8px; }
+.test-volumes { display: grid; gap: 7px; }
+.test-volumes .hint, .test-volumes p { margin: 0; }
+/* A phone held upright: under the view, which leaves it the bottom of the screen. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .studio-shell[data-mode="play"] .studio-center[data-testing] { padding-right: 0; }
+  .studio-shell[data-mode="play"] .studio-center[data-testing] .stage { height: 48vh; min-height: 0; }
+  .studio-shell[data-mode="play"] .test-panel:not([hidden]) { position: static; width: auto; max-height: 40vh; margin-top: 6px; }
+}

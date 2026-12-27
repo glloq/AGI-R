@@ -11,7 +11,7 @@ import type { RobotMechanicalSound } from './robot-mechanics';
 import { SERVO, servoKnocks, type servoVoice } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
-import { MASTER_GAIN, onMasterVolume, playedVolume, speechGain } from './volume';
+import { layerVolume, MASTER_GAIN, onLayerVolume, onMasterVolume, playedVolume, speechGain, type SoundLayer } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
@@ -313,7 +313,9 @@ export class SoundPlayer {
   /** Work arrays of `loops`, kept between calls (A1: no allocation per update). */
   private readonly heard: LoopLevel[] = [];
   private readonly keep = new Set<string>();
-  private muffle: BiquadFilterNode | undefined;
+  private readonly muffles = new Map<SoundLayer | undefined, BiquadFilterNode>();
+  private readonly buses = new Map<SoundLayer, GainNode>();
+  private stopLayers: (() => void) | undefined;
   private musicEngine: MusicEngine | undefined;
   private musicWanted: MusicLevel | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
@@ -428,6 +430,9 @@ export class SoundPlayer {
       this.stopVolume ??= onMasterVolume((volume) => {
         if (this.master && this.context) this.master.gain.setTargetAtTime(MASTER_GAIN * volume, this.context.currentTime, 0.03);
       });
+      this.stopLayers ??= onLayerVolume((layer, volume) => {
+        if (this.context) this.buses.get(layer)?.gain.setTargetAtTime(volume, this.context.currentTime, 0.03);
+      });
       this.context = context;
     } catch {
       this.context = undefined;
@@ -478,16 +483,31 @@ export class SoundPlayer {
     return true;
   }
 
-  /** Where a voice goes: the master, or the low-pass of the sounds heard through a wall. */
-  private out(context: AudioContext, muffled: boolean): AudioNode {
-    if (!muffled) return this.master!;
-    if (!this.muffle) {
-      this.muffle = context.createBiquadFilter();
-      this.muffle.type = 'lowpass';
-      this.muffle.frequency.value = MUFFLE_HZ;
-      this.muffle.connect(this.master!);
+  /** The gain of one kind of sounds (TEST-1), before the master; it follows its volume. */
+  private bus(context: AudioContext, layer: SoundLayer): GainNode {
+    let bus = this.buses.get(layer);
+    if (!bus) {
+      bus = context.createGain();
+      bus.gain.value = layerVolume(layer);
+      bus.connect(this.master!);
+      this.buses.set(layer, bus);
     }
-    return this.muffle;
+    return bus;
+  }
+
+  /** Where a voice goes: the gain of its kind (none: the master), through a low-pass when heard behind a wall. */
+  private out(context: AudioContext, muffled: boolean, layer?: SoundLayer): AudioNode {
+    const target = layer ? this.bus(context, layer) : this.master!;
+    if (!muffled) return target;
+    let muffle = this.muffles.get(layer);
+    if (!muffle) {
+      muffle = context.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = MUFFLE_HZ;
+      muffle.connect(target);
+      this.muffles.set(layer, muffle);
+    }
+    return muffle;
   }
 
   /**
@@ -518,7 +538,7 @@ export class SoundPlayer {
     if (!context || !this.master) return true;
     wake(context);
     const start = context.currentTime + 0.005;
-    const out = this.out(context, muffled);
+    const out = this.out(context, muffled, 'effects');
     const voices = variant ? this.voicesOf(variant, 0) : (settings?.layers ?? CUE_ASSETS[cue]).length;
     if (!this.roomForEffect(voices, priority)) {
       this.dropped++;
@@ -591,7 +611,7 @@ export class SoundPlayer {
     source.buffer = buffer;
     const gain = context.createGain();
     gain.gain.value = Math.min(1, volume);
-    source.connect(gain).connect(this.out(context, muffled));
+    source.connect(gain).connect(this.out(context, muffled, 'effects'));
     source.onended = () => {
       gain.disconnect();
       if (this.clips.get(origin) === source) this.clips.delete(origin);
@@ -620,7 +640,7 @@ export class SoundPlayer {
     if (!context || !this.master) return true;
     const start = context.currentTime + delay;
     wake(context);
-    const out = this.out(context, muffled);
+    const out = this.out(context, muffled, 'effects');
     const notes = tuneNotes(tones, tune, DIGIT_HZ);
     const instrument = tune?.instrument ?? 'bip';
     const partials = INSTRUMENTS[instrument];
@@ -844,7 +864,7 @@ export class SoundPlayer {
         void loadMusic().then(module => { if (module && this.context && this.musicWanted) this.music(this.musicWanted); });
         return;
       }
-      this.musicEngine = new musicModule.MusicEngine(context, muffled => this.out(context, muffled), this.cache);
+      this.musicEngine = new musicModule.MusicEngine(context, muffled => this.out(context, muffled, 'music'), this.cache);
     }
     this.musicEngine.update(level && this.profile.lightMusic ? { ...level, light: true } : level);
   }
@@ -1050,7 +1070,7 @@ export class SoundPlayer {
     source.playbackRate.value = rate;
     const gain = context.createGain();
     gain.gain.value = sound === 'turn' ? 0.28 : sound === 'jump' ? 0.50 : 0.43;
-    source.connect(gain).connect(this.master);
+    source.connect(gain).connect(this.bus(context, 'robot'));
     const [offset, duration] = recording.segments[sound];
     source.start(context.currentTime + 0.005, offset, duration);
     this.track(this.effects, source, [gain], instance);
@@ -1081,7 +1101,7 @@ export class SoundPlayer {
       if (this.gears[side].step(this.enabled() ? [left, right][side]! : 0, seconds)) this.clack();
     }
     if (!loud && !this.motorVoices) return;
-    const master = this.master;
+    const master = this.bus(context, 'robot');
     const voices = this.motorVoices ??= [0, 1].map(side => {
       const oscillator = (type: OscillatorType) => {
         const tone = context.createOscillator();
@@ -1179,7 +1199,7 @@ export class SoundPlayer {
     const start = context.currentTime + 0.003;
     out.gain.setValueAtTime(gain, start);
     out.gain.exponentialRampToValueAtTime(0.0005, start + seconds);
-    source.connect(filter).connect(out).connect(this.master);
+    source.connect(filter).connect(out).connect(this.bus(context, 'robot'));
     source.start(start, this.random() * 0.2);
     source.stop(start + seconds + 0.01);
     this.track(this.effects, source, [filter, out], instance);
@@ -1210,7 +1230,7 @@ export class SoundPlayer {
       this.servoBus.type = 'lowpass';
       this.servoBus.frequency.value = SERVO.muffle;
       this.servoBus.Q.value = 0.5;
-      this.servoBus.connect(this.master);
+      this.servoBus.connect(this.bus(context, 'robot'));
     }
     voices.forEach((voice, axis) => {
       const knocks = servoKnocks(this.servoPhase[axis]!, voice?.ticks ?? 0, seconds || 1 / 60);
@@ -1305,7 +1325,7 @@ export class SoundPlayer {
     const out = context.createGain();
     out.gain.value = 0;
     pulser.connect(depth).connect(pulse.gain);
-    source.connect(filter).connect(pulse).connect(out).connect(this.master!);
+    source.connect(filter).connect(pulse).connect(out).connect(this.bus(context, 'robot'));
     source.start();
     pulser.start();
     return { source, filter, pulse, pulser, depth, out, kind: undefined };
@@ -1369,7 +1389,7 @@ export class SoundPlayer {
       if (voice.sample) voice.sample.playbackRate.setTargetAtTime(level.rate ?? 1, now, 0.12);
       if (voice.muffled !== level.muffled) {
         voice.out.disconnect();
-        voice.out.connect(this.out(context, level.muffled));
+        voice.out.connect(this.out(context, level.muffled, 'ambience'));
         voice.muffled = level.muffled;
       }
       voice.out.gain.setTargetAtTime(voice.level * level.gain, now, 0.12);
@@ -1441,7 +1461,7 @@ export class SoundPlayer {
     if (source.detune) source.detune.value = loopVariation().detune;
     const out = context.createGain();
     out.gain.value = 0;
-    source.connect(out).connect(this.out(context, muffled));
+    source.connect(out).connect(this.out(context, muffled, 'ambience'));
     source.start();
     const key = variant.zzfx ? zzfxKey(variant) : `sample:${variant.sample}`;
     return { kind, nodes: [source, out], sources: [source], out, muffled, sound, sample: source, letGo: this.cache.hold(key), level: variant.recipe.gain ?? 1 };
@@ -1476,7 +1496,7 @@ export class SoundPlayer {
     swing.connect(depth).connect(swell.gain);
     const out = context.createGain();
     out.gain.value = 0;
-    noise.connect(filter).connect(swell).connect(out).connect(this.out(context, muffled));
+    noise.connect(filter).connect(swell).connect(out).connect(this.out(context, muffled, 'ambience'));
     const sources: AudioScheduledSourceNode[] = [noise, swing, drift];
     const nodes: AudioNode[] = [noise, filter, swell, swing, depth, drift, driftDepth, out];
     if (recipe.hum) {
@@ -1542,8 +1562,9 @@ export class SoundPlayer {
     this.noiseSample = undefined;
     this.crackleSample = undefined;
     this.clatterSample = undefined;
-    this.muffle?.disconnect();
-    this.muffle = undefined;
+    for (const node of [...this.muffles.values(), ...this.buses.values()]) node.disconnect();
+    this.muffles.clear();
+    this.buses.clear();
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
     this.echoes.clear();
     try { this.swayLfo?.stop(); } catch { /* already stopped */ }
@@ -1556,6 +1577,8 @@ export class SoundPlayer {
     this.limiter = undefined;
     this.stopVolume?.();
     this.stopVolume = undefined;
+    this.stopLayers?.();
+    this.stopLayers = undefined;
     // The context is shared (A1): let it go; the last user closes it.
     this.release?.();
     this.release = undefined;

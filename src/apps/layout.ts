@@ -1,4 +1,4 @@
-import { masterVolume, MAX_VOLUME, voiceVolume } from '../audio/volume';
+import { layerVolume, masterVolume, MAX_VOLUME, voiceVolume, type SoundLayer } from '../audio/volume';
 import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
 
 /** The game controls, shown in the « Aide » window of every page. */
@@ -189,8 +189,19 @@ const PREFERENCES = [
 ] as const;
 
 /** Their check boxes, for the « Réglages » dialog of the Player and of the Lab. */
-export const preferenceFields = `<label>Volume général <input type="range" data-volume min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-volume-value></output></label>
-        <label>Voix des IA <input type="range" data-voice-volume min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-voice-volume-value></output></label>
+const volumeField = (data: string, label: string) =>
+  `<label>${label} <input type="range" data-${data} min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-${data}-value></output></label>`;
+
+/** The volumes under the overall one (TEST-1): the AIs' voices, then each kind of sounds. */
+const LAYERS: readonly (readonly [SoundLayer, string])[] = [
+  ['music', 'Musique'], ['effects', 'Effets'], ['ambience', 'Ambiances'], ['robot', 'Moteurs de R-01'],
+];
+/** Every volume slider, for « Réglages » and for the test panel of the Lab. */
+export const volumeFields = `${volumeField('volume', 'Volume général')}
+        ${volumeField('voice-volume', 'Voix des IA')}
+        ${LAYERS.map(([layer, label]) => volumeField(`${layer}-volume`, label)).join('\n        ')}`;
+
+export const preferenceFields = `${volumeFields}
         ` + PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
 
 /** Shows each preference as it is kept and keeps what the player changes. */
@@ -200,9 +211,14 @@ export function wirePreferences(host: HTMLElement) {
     box.checked = value();
     box.onchange = () => value(box.checked);
   }
+  wireVolumes(host);
+}
+
+/** Shows every volume as it is kept, and keeps what is changed (VOIX-3: the AIs' voices on their own). */
+export function wireVolumes(host: HTMLElement) {
   wireVolume(host, 'volume', masterVolume);
-  // VOIX-3 (greg 2026-12-20): the AIs' voices on their own.
   wireVolume(host, 'voice-volume', voiceVolume);
+  for (const [layer] of LAYERS) wireVolume(host, `${layer}-volume`, set => layerVolume(layer, set));
 }
 
 /** A volume slider of « Réglages » (`data-<name>`, its value in `data-<name>-value`), kept as it moves. */

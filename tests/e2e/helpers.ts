@@ -300,8 +300,9 @@ export async function settings(page: Page, change: (dialog: Locator) => Promise<
 export async function openSettings(page: Page) {
   const gear = page.locator('.game-shell--bare [data-game-settings-button]');
   const bar = page.locator(hooks.open.reglagesLab);
-  await gear.or(bar).first().waitFor();
-  if (!await gear.count()) return bar.click();
+  await gear.or(bar).first().waitFor({ state: 'attached' });
+  // While a level is tested in the Lab, the gear is behind « Contrôles du test » (controles-test.spec.ts).
+  if (!await gear.count()) return await bar.isVisible() ? bar.click() : bar.dispatchEvent('click');
   await gear.click();
   await page.locator('[data-more-settings]').click();
 }

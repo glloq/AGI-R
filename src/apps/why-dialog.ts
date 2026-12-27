@@ -62,9 +62,11 @@ export function openWhy(dialog: HTMLDialogElement, world: World) {
   // First what the level waits for: an exit, then a door, that does not give its yes.
   const waiting = targets.find(entity => goal(entity) === true && world.signalValue(entity.id) !== true);
   if (waiting) choose.value = waiting.id;
+  // A level run by its reactions alone: its objectives say what it waits for, there is no wired object to pick.
+  choose.closest('label')!.hidden = !targets.length;
   const show = (expected?: boolean | number) => {
     if (!choose.value) {
-      body.textContent = 'Aucun objet de ce niveau ne reçoit de signal.';
+      body.textContent = 'Aucun objet n’est relié par un lien : ce niveau se joue avec ses réactions. « Passer cette étape » ou « Lancer une réaction » les essaient.';
       return;
     }
     body.replaceChildren(whyBlock(world, choose.value, id => {

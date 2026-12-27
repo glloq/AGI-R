@@ -1,6 +1,6 @@
 // Vue robot : commandes à l'écran, photo gardée en mémoire, tête orientable, saut chargé.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, face, fixtureRoom, openTestRoom } from './helpers';
+import { approachPrompt, face, fixtureRoom, openSettings, openTestRoom } from './helpers';
 
 test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée dans la mémoire photo rouge', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
@@ -136,7 +136,7 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   expect(stage.x + stage.width - (rightBox.x + rightBox.width)).toBeLessThan(24);
   expect(stage.y + stage.height - (leftBox.y + leftBox.height)).toBeLessThan(24);
   // « Réglages » turns them off (kept by the browser), and on again.
-  await page.locator('[data-open-settings]').click();
+  await openSettings(page);
   const box = page.locator('input[data-key-hints]');
   await expect(box).toBeChecked();
   await box.uncheck();

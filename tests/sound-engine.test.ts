@@ -45,8 +45,8 @@ function audio() {
     createBuffer = (_channels: number, frames: number) => ({ duration: frames / 48_000, getChannelData: () => new Float32Array(frames) });
     close = async () => {};
   });
-  // The first gain is the master's; each layer gets its own after it.
-  return { layerGains: () => gains.slice(1), filters, oscillators };
+  // The first gain is the master's, the second the effects' (TEST-1); each layer gets its own after them.
+  return { layerGains: () => gains.slice(2), filters, oscillators };
 }
 
 afterEach(() => vi.unstubAllGlobals());
