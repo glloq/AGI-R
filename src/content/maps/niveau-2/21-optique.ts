@@ -16,14 +16,12 @@ export const BOOTH = { z: [2.72, 4.82, 6.9], front: 12.4, back: 13.565, height: 
 /**
  * Chart 2 asks for the telescopic neck (greg, 2026-12-27): its slot is above the eye of a R-01 that
  * has just stood up (0.36 m), its word below the slot, so only an eye above the slot, neck out and
- * close to it, sees it: neither the zoom nor stepping back does. `false`: the slot at the height of a
- * raised head, for as long as a phone has no control for the neck.
+ * close to it, sees it: neither the zoom nor stepping back does.
+ * The slots [centre z, width, low, high]: high, only a head on its neck looks through it; low, only a folded one.
  */
-export const NECK: boolean = false;
-/** The slots [centre z, width, low, high]: high, only a raised head looks through it; low, only a folded one. */
-export const SLOTS: Readonly<Record<'high' | 'low', readonly [z: number, width: number, low: number, high: number]>> = { high: NECK ? [3.77, 0.9, 0.4, 0.49] : [3.77, 0.9, 0.31, 0.4], low: [5.86, 1.1, 0, 0.26] };
+export const SLOTS: Readonly<Record<'high' | 'low', readonly [z: number, width: number, low: number, high: number]>> = { high: [3.77, 0.9, 0.4, 0.49], low: [5.86, 1.1, 0, 0.26] };
 /** Height of the word of chart 2, and of its letters' band. */
-export const HIGH_WORD = { y: NECK ? 0.3 : 0.265, height: 0.06 } as const;
+export const HIGH_WORD = { y: 0.3, height: 0.06 } as const;
 /** The far chart: on the east wall, behind a barrier 3.5 m away that stops R-01 like a wall (it neither folds under it nor jumps over it), thin enough to see through: the chart is read with the zoom (greg, 2026-12-26). */
 export const CHART = { z: 1.4, y: 0.95, word: 0.4, barrier: BOOTH.front } as const;
 /** The terminal, against the north wall: on the left of whoever comes, just before the charts. */
@@ -78,10 +76,10 @@ export default {
     add(
       box('cabine-fond', 'Cloison d’examen', [BOOTH.back + 0.03, BOOTH.height / 2, (z0 + z2) / 2 + 0.02], [0.05, BOOTH.height, z2 - z0 - 0.02], PANEL),
       ...front('cabine-haute', z0 - 0.025, z1, SLOTS.high), ...front('cabine-basse', z1, z2 + 0.02, SLOTS.low),
-      sign('planche-2', NECK ? 'PLANCHE 2\nCOU SORTI' : 'PLANCHE 2\nSTATION DEBOUT', [BOOTH.front - 0.035, 1.05, SLOTS.high[0]], 'west', [1.4, 0.42], { background: NAVY }),
+      sign('planche-2', 'PLANCHE 2\nCOU SORTI', [BOOTH.front - 0.035, 1.05, SLOTS.high[0]], 'west', [1.4, 0.42], { background: NAVY }),
       sign('planche-3', 'PLANCHE 3\nPOSTE COMPACT', [BOOTH.front - 0.035, 1.05, SLOTS.low[0]], 'west', [1.4, 0.42], { background: NAVY }),
       sign('mot-2', WORDS.high, [BOOTH.back, HIGH_WORD.y, SLOTS.high[0]], 'west', [0.42, HIGH_WORD.height], { background: '#fdfdf8', color: '#15191c', font: 'sans' }),
-      ...(NECK ? [zone('zone-planche-2', 'Zone · devant la planche 2', [BOOTH.front - 0.55, 0.5, SLOTS.high[0]], [1, 1, 1.6])] : []),
+      zone('zone-planche-2', 'Zone · devant la planche 2', [BOOTH.front - 0.55, 0.5, SLOTS.high[0]], [1, 1, 1.6]),
       sign('mot-3', WORDS.low, [BOOTH.back, 0.25, SLOTS.low[0]], 'west', [0.32, 0.045], { background: '#fdfdf8', color: '#15191c', font: 'sans' }),
     );
     // ---- The terminal, on the left just before the charts.
@@ -116,8 +114,8 @@ export default {
       { kind: 'say', id: 'consigne', channel: 'phone', mood: 'neutral', text: 'Examen visuel. Lisez les planches, écrivez les mots ici. Vous pouvez vous déplacer : je reste en ligne.', next: 'pause' },
       { kind: 'wait', id: 'pause', seconds: 2.5, look: 'scanning', next: 'planche-1-fait' },
       ...question(1, 'Planche 1 : quel est le mot de la dernière ligne ?', FAR, [...HIGH, ...LOW], 'Non conforme. Restez derrière la barrière et réglez votre zoom.', 'planche-2-fait'),
-      ...question(2, NECK ? 'Planche 2 : quel mot voyez-vous par la fente, cou sorti ?' : 'Planche 2 : quel mot voyez-vous debout, par la fente ?', HIGH, [...FAR, ...LOW],
-        NECK ? 'Non conforme. Cette fente est plus haute que vous. Approchez-vous et sortez le cou.' : 'Non conforme. La fente est à hauteur d’une tête relevée. Approchez-vous.', 'planche-3-fait'),
+      ...question(2, 'Planche 2 : quel mot voyez-vous par la fente, cou sorti ?', HIGH, [...FAR, ...LOW],
+        'Non conforme. Cette fente est plus haute que vous. Approchez-vous et sortez le cou.', 'planche-3-fait'),
       ...question(3, 'Planche 3 : quel mot voyez-vous par le bas ?', LOW, [...FAR, ...HIGH], 'Non conforme. Repliez-vous. Beaucoup d’employés y arrivent très bien.', 'fin'),
       { kind: 'end', id: 'fin', send: 'examen-fini' },
     ],
@@ -133,15 +131,13 @@ export default {
     { id: 'test04-pass', label: 'Test 04 réussi : la mémoire s’ouvre', group: '21 Test 04', once: true,
       when: [{ on: 'becomes-true', if: { mode: 'all', terms: [1, 2, 3].map(k => ({ memory: `acuite-${k}`, is: true })) } }],
       do: [set('test04-pass', true), wait(1), zia('Test 04 validé. Votre vue est suffisante pour lire des consignes.', 'neutral'), turnOn('plan-door-test-05'), { do: 'sound', cue: 'door-open' }] },
-    ...(NECK ? [
-      { id: 'optique-cou', label: 'Test 04 : la fente est plus haute que R-01', group: '21 Test 04', once: true as const, when: [{ on: 'turns-on' as const, entity: 'zone-planche-2' }],
-        do: [zia('Cette fente est réglementaire. C’est vous qui êtes court. Votre cou est télescopique.', 'neutral'), { do: 'say' as const, text: 'Debout [2], tout près de la fente : [H] sort le cou, [B] le rentre.', seconds: 8 }] },
-      // A hop would show the word for a blink: no jumping in here.
-      { id: 'optique-saut-coupe', label: 'Test 04 : pas de saut pendant l’examen', group: '21 Test 04', when: [{ on: 'turns-on' as const, entity: 'zone-optique' }], do: [{ do: 'capability' as const, capability: 'jump' as const, op: 'disable' as const }] },
-      { id: 'optique-saut-rendu', label: 'Test 04 : le saut est rendu à la sortie', group: '21 Test 04', when: [{ on: 'turns-off' as const, entity: 'zone-optique' }], do: [{ do: 'capability' as const, capability: 'jump' as const, op: 'enable' as const }] },
-    ] : []),
+    { id: 'optique-cou', label: 'Test 04 : la fente est plus haute que R-01', group: '21 Test 04', once: true, when: [{ on: 'turns-on', entity: 'zone-planche-2' }],
+      do: [zia('Cette fente est réglementaire. C’est vous qui êtes court. Votre cou est télescopique.', 'neutral'), { do: 'say', text: 'Debout, tout près de la fente : [H] ou le bouton « tête et flèche vers le haut » sort le cou.', seconds: 8 }] },
+    // A hop would show the word for a blink: no jumping in here.
+    { id: 'optique-saut-coupe', label: 'Test 04 : pas de saut pendant l’examen', group: '21 Test 04', when: [{ on: 'turns-on', entity: 'zone-optique' }], do: [{ do: 'capability', capability: 'jump', op: 'disable' }] },
+    { id: 'optique-saut-rendu', label: 'Test 04 : le saut est rendu à la sortie', group: '21 Test 04', when: [{ on: 'turns-off', entity: 'zone-optique' }], do: [{ do: 'capability', capability: 'jump', op: 'enable' }] },
     { id: 'optique-aide', label: 'Test 04 : rappel des commandes', group: '21 Test 04', once: true, when: [{ on: 'held', entity: 'zone-optique', seconds: 45 }],
-      do: [when([{ memory: 'test04-pass', is: false }], [{ do: 'say', text: 'Vue du robot, puis molette ou curseur : zoom. [1] replie R-01, [2] le relève, [H] sort le cou.', seconds: 8 }])] },
+      do: [when([{ memory: 'test04-pass', is: false }], [{ do: 'say', text: 'Vue du robot, puis molette ou curseur : zoom. [1] replie R-01, [2] le relève, [H] ou sa flèche sort le cou.', seconds: 8 }])] },
   ],
   routes: [
     // A post at each point: none stands before the chart.

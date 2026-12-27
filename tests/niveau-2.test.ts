@@ -4,7 +4,7 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
-import { BOOTH, CHART, HIGH_WORD, NECK, SLOTS } from '../src/content/maps/niveau-2/21-optique';
+import { BOOTH, CHART, HIGH_WORD, SLOTS } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { cell, CONES, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
 import { PADS, SIMONE } from '../src/content/maps/niveau-2/26-simone';
@@ -197,7 +197,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     }
   });
 
-  it.runIf(NECK)('test 04 : le mot de la planche 2 ne se voit que cou sorti, de près ; pas de saut dans la salle (greg, 2026-12-27)', () => {
+  it('test 04 : le mot de la planche 2 ne se voit que cou sorti, de près ; pas de saut dans la salle (greg, 2026-12-27)', () => {
     const world = start();
     const panels = room.entities.filter(entity => entity.id.startsWith('cabine-haute-'));
     /** Whether the eye sees the middle of the word: the straight line meets no panel of the booth. */
