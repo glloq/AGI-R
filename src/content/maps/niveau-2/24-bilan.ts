@@ -13,7 +13,7 @@ const RESULTS = ['04 · ACUITÉ VISUELLE', '05 · MÉMOIRE', '06 · APTITUDE SPO
 export const CLERK = 'clerk-transit', HATCH = `plan-duct-${WAY_OUT_DUCT}-hatch-1`;
 /** The same ending as level 1 (greg, 2026-12-26). */
 const wayOut = clerkWayOut({
-  clerk: CLERK, at: [1.55, 28.95], turns: 2, view: 'vue-clerk', duct: WAY_OUT_DUCT, exit: [4.1, 31.9], label: 'Conduit vers le niveau 03', group: '24 Résultats',
+  clerk: CLERK, at: [1.55, 28.95], turns: 2, view: 'vue-clerk', duct: WAY_OUT_DUCT, exit: [4.1, 31.9], stop: { at: [4.1, 32.6], size: [0.7, 0.06] }, label: 'Conduit vers le niveau 03', group: '24 Résultats',
   note: 'Pour passer au niveau 03 :', answer: LEVEL_3_CODE,
 });
 

@@ -176,6 +176,10 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
     expect(taken).toBe(`${CLERK}-sortie`);
     expect(exitWords(world.room.entities.find(entity => entity.id === taken))?.answer).toBe('À DÉFINIR');
+    // The duct goes on in front of R-01, which is stopped there and can drive back out (greg, 2026-12-27).
+    for (let i = 0; i < 90; i++) world.drive(1, 0, 1 / 30);
+    expect(world.player[2]).toBeLessThan(32.6);
+    expect(goes(world, [4.1, 29], [4.1, 27.8])).toBe(true);
   });
 
   it('test 04 : rien ne passe la barrière de la planche à lire de loin, ni replié, ni relevé, ni en sautant (greg, 2026-12-26)', () => {

@@ -61,8 +61,8 @@ export function niveau2Plan(): FloorPlanInput {
       room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#dfe5e8' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
       room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: { material: 'marble', tint: '#ddd5c4' }, walls: { material: 'wallpaper', tint: '#e2d3ab' } }),
     ],
-    // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`).
-    ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 32.3]], hatch: [true, false], capped: [false, true], leds: true }],
+    // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`), and the duct seems to go on.
+    ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 42]], hatch: [true, false], capped: [false, true], leds: true }],
     doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],
