@@ -21,7 +21,13 @@ const REAL = new Set(('moins parce partir pourrait cause avis chance mode classe
   + 'allure marbre patrie porto annexe bars lame revers victoria bague rejete bonnet compagne creature encre pair annie complice revues aires directive mails brave boue carter colleges mans renard '
   + 'voeux cheville firme maree repute concret cross decors ratio arte gage sobre taxis allier bacteries borne colin fonte matins allen constance jouet store chargement pale perou coll cuisse '
   + 'bonte clin perle clarte regis cases state fire mefier rein bijou calvin souper corpus tank tchad flipper here unit crete dante mare mere pere pourrai pourriez fourmi banane '
-  + 'connaissez connaisse connaissent boules defile abouti classer causer casier chasser entendre etendre detente chatte dame mamie').split(' '));
+  + 'connaissez connaisse connaissent boules defile abouti classer causer casier chasser entendre etendre detente chatte dame mamie '
+  + 'cours site fille jeune croire pire coupe salle allemagne sort longue frais premieres montrer projets mauvaise couple metres comite crise etranger election verre '
+  + 'conseiller monter marc ferait paroles soutenir comte constitue gare exception menace apparait courte plat live foule rentree juges electronique corse ange montee soutient '
+  + 'folie fonde innovation chris defend conseillers forcer violent chaise executif livrer jules portait chair colle brut contribuer contribue constituer contenus francis '
+  + 'posee chaos leon courbe franchise francoise turc echanger soutiens metre volet livret resto jane davis franchir rassembler contenter grade libye plaint brune rassemble '
+  + 'bruce croiser maintenance orage short compteur violer virage brute fonder coude perles conseillere niger viole chars depens coureur feras livree ordures prepares spot '
+  + 'herite close progresse rente foncier croisee cole').split(' '));
 
 const root = (token: string) => (token.length > 3 ? token.replace(/(es|s|x|e)$/, '') : token);
 const squeeze = (token: string) => token.replace(/(.)\1+/g, '$1');

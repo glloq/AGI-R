@@ -8,8 +8,8 @@ Quinze familles de mots et un bouton « + Personnalité de base » qui copiait u
 
 ## Ce que fait la base
 
-- **50 familles de mots** (politesse, sentiments, moral du joueur, qui est qui, le niveau, bavardage), sans accents ni majuscules, pluriels compris.
-- **56 sujets** : les familles, les suites « oui / non » d'une question de l'IA, la question qu'elle ne comprend pas, tout le reste.
+- **77 familles de mots** (50 au départ) (politesse, sentiments, moral du joueur, qui est qui, le niveau, bavardage), sans accents ni majuscules, pluriels compris.
+- **92 sujets** (56 au départ) : les familles, les suites « oui / non » d'une question de l'IA, la question qu'elle ne comprend pas, tout le reste.
 - **Cinq voix écrites à part** : ZIA, Rouge, Bleu, Gris, Roux. Chacune a ses phrases sur chaque sujet et sa sensibilité (un « merci » touche plus Roux que Rouge).
 - **Le ton suit l'état de l'IA** : calme, taquine, fâchée, proche du joueur, ou « déjà dit » quand il insiste. Elle ne redit pas deux fois de suite la même phrase.
 - **Mémoire courte** : trois insultes et elle boude, jusqu'à une excuse ou un mot gentil. « Pas nul » est gentil, « pas drôle » ne l'est pas.
@@ -26,6 +26,29 @@ Un mot juste proche d'un autre n'est pas touché (« poste » ne devient pas « 
 Mesure sur 1 212 fautes fabriquées (une par mot, quatre sortes) : 1 158 comprises, 51 sans réponse précise, 3 prises pour un autre mot. Dans les 11 400 mots français les plus courants, les corrections restantes sont surtout des formes d'un même verbe (« trouver », « trouve »).
 
 La réparation (`src/content/talk/typos.ts`, famille `talk_typos`) n'est chargée que par un niveau où une IA a sa base allumée.
+
+## Plus de discussions toutes prêtes (REPLIQUES-3)
+
+Demande de greg (2026-12-27) : plus de capacité de discussion par défaut pour les IA, modèles et répliques types.
+
+**27 sujets de plus**, dans les cinq voix : devinettes, histoires, rêves, confiance, « je ne sais pas », photos, couleurs, calculs, vitesse, bruits, chaud et froid, eau, propreté, son avis, où elle est, la suite, chance, promesses, apprendre quelque chose, oublier, « s'il te plaît », ordres, langues, sport, liberté, bizarre, jalousie. Seize sujets courants ont une phrase de plus.
+
+**Des échanges qui se suivent** (`FOLLOW_UPS`, `src/content/talk/base.ts`). Ce que le joueur écrit juste après est lu comme une réponse :
+
+- « Ça va ? » : bien ou mal, et une blague si ça va mal ;
+- une blague : le joueur rit, ne rit pas, ou en demande une autre ;
+- une histoire en trois parties, suivie avec « et après ? » ou « oui » ;
+- un secret, à promettre de garder ;
+- trois devinettes par IA (`riddles`) : bonne réponse, ou solution de celle qui vient d'être posée. Une devinette réécrite par le niveau n'est pas jugée ;
+- une anecdote, puis « encore une ».
+
+Parler d'autre chose, insulter ou dire au revoir sort de l'échange.
+
+**Répliques types** : huit sens de plus (accueillir, proposer son aide, relancer, mettre en garde, rassurer, s'étonner, remercier, s'excuser) et une troisième phrase calme pour Rouge, Bleu, Gris et Roux.
+
+**Modèles de dialogue** : dix de plus, dix-huit en tout, rangés en quatre groupes (`src/content/dialogue-templates.ts`). Accueil dans une salle, prendre des nouvelles, deux IA se répondent, bonne et mauvaises réponses, devinette à trois essais, relancer un joueur silencieux, indices de plus en plus précis, mise en garde, merci pour le service rendu, répondre gentiment ou se moquer.
+
+**Relancer si le joueur ne répond pas** : case des nœuds « Question à choix » et « Mots reconnus » (champ facultatif `nudge: { after, times, text? }`, de 5 à 120 s, cinq fois au plus). L'IA écrit une notification de plus, la question attend toujours. Sans texte, c'est sa réplique type « relancer le joueur ». Sans réseau, elle ne relance pas. « Essayer la conversation » a un bouton « Laisser sans réponse ».
 
 ## Dans le Lab : onglet ZIA, une IA, « Quand le joueur écrit »
 
@@ -45,7 +68,7 @@ Le niveau ne garde que ce que l'auteur a changé (`ziaKeywords.talk.<ia>`, `{ of
 
 ## Niveaux
 
-- **Complexe** : ZIA et Bleu ont leur base. « Code » et les autres mots-clés du niveau passent avant.
+- **Complexe** : ZIA et Bleu ont leur base. « Code » et les autres mots-clés du niveau passent avant. Bleu relance deux fois quand on ne répond pas à sa demande de coup de main (REPLIQUES-3).
 - **Niveau 01** : inchangé.
 
 ## Limites
@@ -59,4 +82,4 @@ Le niveau ne garde que ce que l'auteur a changé (`ziaKeywords.talk.<ia>`, `{ of
 
 ## Tests
 
-`tests/zia-talk.test.ts`, `tests/complexe-discussion.test.ts`, `tests/e2e/zia-atelier.spec.ts`, `tests/e2e/zia-toutes.spec.ts`, `tests/e2e/dialogue-reponse.spec.ts`.
+`tests/zia-talk.test.ts`, `tests/repliques-3.test.ts`, `tests/e2e/zia-dialogues.spec.ts`, `tests/complexe-discussion.test.ts`, `tests/e2e/zia-atelier.spec.ts`, `tests/e2e/zia-toutes.spec.ts`, `tests/e2e/dialogue-reponse.spec.ts`.

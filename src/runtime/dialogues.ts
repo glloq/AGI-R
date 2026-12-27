@@ -15,7 +15,7 @@ export const DIALOGUE_SILENT = 'dialogue-suite';
 export interface DialogueRun {
   readonly dialogue: string;
   node: string;
-  /** A wait: the time it ends. */
+  /** A wait: the time it ends. A question that nudges the player: when she writes again. */
   until?: number | undefined;
   /** A question asked: the seq of the AI's message. */
   seq?: number | undefined;
@@ -23,6 +23,8 @@ export interface DialogueRun {
   loops?: Record<string, number> | undefined;
   /** ZN-1: a turn made without a wait nor a question: it goes on at this time. */
   rest?: number | undefined;
+  /** REPLIQUES-3: how many times she wrote again about the question asked. */
+  nudged?: number | undefined;
 }
 
 export interface DialoguesState {
@@ -136,6 +138,24 @@ export class Dialogues {
     return this.state.runs.some(run => run.seq === seq && this.node(run)?.kind === 'typed');
   }
 
+  /** REPLIQUES-3: whether a dialogue still waits for the answer to the message `seq`, whatever was written since. */
+  waits(seq: number) {
+    return this.state.runs.some(run => run.seq === seq);
+  }
+
+  /** A question left without answer: she writes again, where the player can read her. Returns whether anything changed. */
+  private nudge(run: DialogueRun, node: Extract<DialogueNode, { kind: 'choice' | 'typed' }>, who: AiCastId, time: number, host: DialogueHost) {
+    const { nudge } = node;
+    if (!nudge || (run.nudged ?? 0) >= nudge.times) return false;
+    if (run.until === undefined) { run.until = time + nudge.after; return true; }
+    if (time < run.until) return false;
+    run.until = time + nudge.after;
+    if (host.network() <= 0) return true;
+    run.nudged = (run.nudged ?? 0) + 1;
+    host.post({ do: 'zia', ...(nudge.text !== undefined ? { text: nudge.text } : { say: 'nudge' }), ...(who === 'zia' ? {} : { who }) }, 'notify');
+    return true;
+  }
+
   private node(run: DialogueRun) {
     return this.byId.get(run.dialogue)?.nodes.find(node => node.id === run.node);
   }
@@ -145,6 +165,7 @@ export class Dialogues {
     if (exit.send) host.send(exit.send);
     run.until = undefined;
     run.seq = undefined;
+    delete run.nudged;
     const next = exit.also ? this.pick(run, exit, time, key) : exit.next;
     if (next) run.node = next;
     else this.state.runs = this.state.runs.filter(item => item !== run);
@@ -199,7 +220,7 @@ export class Dialogues {
             if (!run.seq) { this.follow(run, {}, host); return true; }
           }
           const answer = host.answered(run.seq);
-          if (answer === undefined) return changed;
+          if (answer === undefined) return this.nudge(run, node, who, time, host) || changed;
           // The answer's own message was sent by the world (`choices[].send`): only the way on here.
           this.follow(run, { ...node.choices[answer], send: undefined }, host, time, `choice.${answer}`);
           break;
@@ -207,9 +228,10 @@ export class Dialogues {
         case 'typed':
           if (run.seq === undefined) {
             run.seq = (node.text !== undefined && host.post({ do: 'zia', text: node.text, ...as }, 'phone')) || -1;
+            this.nudge(run, node, who, time, host);
             return true;
           }
-          return changed;
+          return this.nudge(run, node, who, time, host) || changed;
         case 'wait':
           if (run.until === undefined) {
             run.until = time + node.seconds;

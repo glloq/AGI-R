@@ -227,3 +227,35 @@ test('ZIA-NOEUDS-7 : une conversation toute faite en un clic (oui / non qui rejo
   await expect(graph.locator('[data-dlg-node="fin"] .dlg-joined')).toHaveText(/^⇢2/);
   await expect(page.locator('[data-dlg-tab]')).toContainText('Question oui / non');
 });
+
+test('REPLIQUES-3 : un modèle avec relance : réglée, essayée, dans la voix de l’IA', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Relance' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-cast-who="roux"]').click();
+  await page.locator('[data-dlg-open-models]').click();
+  await expect(page.locator('[data-dlg-models] h4')).toHaveCount(4);
+  await page.screenshot({ path: test.info().outputPath('modeles.png') });
+  await page.locator('[data-dlg-model-make="quiz"]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph.locator('[data-dlg-node="question"]')).toContainText('relance après 25 s, 2 fois');
+  // Nothing chosen: the conversation is tried. Left without an answer, she writes again, and the question still waits.
+  await page.locator('[data-dlg-test-nudge]').click();
+  await expect(page.locator('[data-dlg-test-log] li')).toHaveCount(2);
+  await expect(page.locator('[data-dlg-test-log] li').last()).toContainText('Notification');
+  await page.locator('[data-dlg-test-choice="0"]').click();
+  await expect(page.locator('[data-dlg-test-log]')).toContainText('bonne-reponse');
+  // Her own words for the nudge, then none.
+  await graph.locator('[data-dlg-node="question"]').click();
+  const inspector = page.locator('[data-dlg-inspector="question"]');
+  const words = inspector.getByLabel('Texte de la relance');
+  await words.fill('Alors, cette porte ?');
+  await words.press('Tab');
+  await expect(inspector.getByLabel('Texte de la relance')).toHaveValue('Alors, cette porte ?');
+  await page.screenshot({ path: test.info().outputPath('relance.png') });
+  await inspector.locator('[data-dlg-nudge]').uncheck();
+  await expect(graph.locator('[data-dlg-node="question"]')).not.toContainText('relance');
+});

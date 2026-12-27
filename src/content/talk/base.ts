@@ -5,7 +5,7 @@ import { ZIA_WORD_FAMILIES } from './families';
 
 /**
  * The base of conversation of the AIs (lot REPLIQUES-1, docs/192, ADR 0264): what each of them
- * answers, in her own voice and in the tone of the moment, to fifty subjects a player may bring up.
+ * answers, in her own voice and in the tone of the moment, to eighty subjects a player may bring up.
  * The level switches it on for an AI (`ziaKeywords.talk`), drops or rewrites subjects; its own
  * keywords always answer first. The words of each AI are in her own file, loaded by the game only
  * when a level uses them (`runtime/families.ts`).
@@ -26,6 +26,8 @@ export interface TalkVoice {
   readonly heart: number;
   /** The mood she takes when pleased. */
   readonly pleased: ZiaMood;
+  /** The words that solve each of her riddles, in the order of the lines of `devinette` and `devinette-rate`. */
+  readonly riddles: readonly (readonly string[])[];
   readonly lines: Readonly<Record<TalkTheme, TalkLines & { readonly warm: readonly string[] }>>;
 }
 
@@ -96,6 +98,44 @@ export const TALK_RULES = {
   'attente': { weight: -1 },
   'fete': { mood: 'happy', by: 3 },
   'repete': { mood: 'mischief', weight: -1 },
+  // REPLIQUES-3: what goes on after a question, a joke, a story of hers…
+  'ca-va-bien': { mood: 'pleased', by: 2 },
+  'ca-va-mal': { mood: 'concerned', by: 2 },
+  'blague-rire': { mood: 'happy', by: 3 },
+  'blague-bide': { mood: 'mischief' },
+  'histoire-suite': { mood: 'curious' },
+  'secret-oui': { mood: 'mischief', by: 2 },
+  'secret-non': { mood: 'neutral' },
+  'devinette-juste': { mood: 'pleased', by: 3 },
+  'devinette-rate': { mood: 'mischief' },
+  // … and more to talk about.
+  'devinette': { mood: 'mischief', by: 1 },
+  'histoire': { mood: 'curious', by: 1 },
+  'reve': { mood: 'sleepy' },
+  'confiance': { mood: 'curious' },
+  'sais-pas': { mood: 'curious', weight: -1 },
+  'photo': { mood: 'happy' },
+  'couleur': { mood: 'happy' },
+  'calcul': { mood: 'curious' },
+  'vitesse': { mood: 'mischief' },
+  'bruit': { mood: 'curious' },
+  'chaleur': { mood: 'neutral' },
+  'eau': { mood: 'concerned' },
+  'menage': { mood: 'neutral' },
+  'avis': { mood: 'curious', by: 1 },
+  'ou-es-tu': { mood: 'curious' },
+  'suite': { weight: -1 },
+  'chance': { mood: 'pleased', by: 1 },
+  'promesse': { mood: 'happy', by: 2 },
+  'savoir': { mood: 'proud', by: 1 },
+  'oubli': { mood: 'concerned', by: 1 },
+  'plait': { mood: 'pleased', by: 1, weight: -1 },
+  'ordre': { mood: 'mischief' },
+  'langue': { mood: 'mischief' },
+  'sport': { mood: 'happy' },
+  'liberte': { mood: 'curious' },
+  'bizarre': { mood: 'mischief' },
+  'jalousie': { mood: 'mischief', by: -1 },
   'question': { mood: 'curious' },
   'autre': {},
 } as const satisfies Record<string, Rule>;
@@ -107,15 +147,34 @@ export const isLost = (theme: TalkTheme) => theme === 'autre' || theme === 'ques
 /** Subjects any other one goes before: a greeting, a « oui ». */
 export const isSmall = (theme: TalkTheme) => (ruleOf(theme).weight ?? 0) < 0;
 
+/** « Oui », « encore », « et après ? »: she goes on. */
+const AGAIN = (theme: TalkTheme): Readonly<Record<string, TalkTheme>> => ({ oui: theme, suite: theme, repete: theme });
 /** Subjects that only answer her own question, just asked: what was asked, then the family heard. */
 const FOLLOW_UPS: Readonly<Record<string, Readonly<Record<string, TalkTheme>>>> = {
   'base-aide': { oui: 'aide-oui', non: 'aide-non' },
   'base-ennui': { oui: 'ennui-oui', non: 'ennui-non' },
+  'base-ca-va': { oui: 'ca-va-bien', compliment: 'ca-va-bien', joie: 'ca-va-bien', 'ca-va': 'ca-va-bien', non: 'ca-va-mal', sommeil: 'ca-va-mal', tristesse: 'ca-va-mal' },
+  'base-ca-va-mal': { oui: 'blague', non: 'ennui-non' },
+  'base-blague': { ...AGAIN('blague'), rire: 'blague-rire', compliment: 'blague-rire', ennui: 'blague-bide', insulte: 'blague-bide' },
+  'base-blague-rire': AGAIN('blague'),
+  'base-ennui-oui': { ...AGAIN('blague'), rire: 'blague-rire', compliment: 'blague-rire', ennui: 'blague-bide', insulte: 'blague-bide' },
+  'base-histoire': { ...AGAIN('histoire-suite'), pourquoi: 'histoire-suite' },
+  'base-histoire-suite': { ...AGAIN('histoire-suite'), pourquoi: 'histoire-suite' },
+  'base-secret': { oui: 'secret-oui', promesse: 'secret-oui', non: 'secret-non' },
+  'base-secret-oui': { repete: 'secret-oui' },
+  'base-jeu': { oui: 'devinette' },
+  'base-devinette': { repete: 'devinette' },
+  'base-devinette-juste': AGAIN('devinette'),
+  'base-devinette-rate': AGAIN('devinette'),
+  'base-savoir': AGAIN('savoir'),
 };
 
 /** Names of the subjects without a family of their own, for the Lab. */
 const OWN_LABELS: Partial<Record<TalkTheme, string>> = {
   'aide-oui': '… oui, je veux un indice', 'aide-non': '… non, pas d’indice', 'ennui-oui': '… oui, une blague', 'ennui-non': '… non, pas de blague',
+  'ca-va-bien': '… je vais bien', 'ca-va-mal': '… je ne vais pas bien', 'blague-rire': '… sa blague fait rire', 'blague-bide': '… sa blague ne fait pas rire',
+  'histoire-suite': '… la suite de son histoire', 'secret-oui': '… oui, dis-moi le secret', 'secret-non': '… non, garde ton secret',
+  'devinette-juste': '… la bonne réponse', 'devinette-rate': '… une mauvaise réponse',
   'question': 'Une question qu’elle ne comprend pas', 'autre': 'Tout le reste',
 };
 export const talkLabel = (theme: TalkTheme) => OWN_LABELS[theme] ?? ZIA_WORD_FAMILIES.find(family => family.id === theme)?.label ?? theme;
@@ -188,6 +247,30 @@ export interface TalkState {
   readonly last?: string | undefined;
 }
 
+/** What the sentence means after what she just said, if anything: the subject recognised first, then any word heard. */
+function follows(typed: string, found: TalkTheme | undefined, last: string | undefined, known: (theme: TalkTheme) => boolean, heard: (id: string) => boolean): TalkTheme | undefined {
+  const after = FOLLOW_UPS[last ?? ''];
+  // A real insult or a threat answers nothing; « pas drôle », read as an insult without its words, does.
+  if (!after || found === 'menace' || (found === 'insulte' && heard('insulte'))) return undefined;
+  // The same question back (« Ça va ? ») is no answer to it.
+  if (typed.includes('?') && `base-${found}` === last) return undefined;
+  const first = found && after[found];
+  if (first && known(first)) return first;
+  return Object.entries(after).reverse().find(([id, theme]) => known(theme) && heard(id))?.[1];
+}
+
+/** Which of her riddles was asked last. */
+const asked = (state: TalkState) => Math.max(0, (state.heard['base-devinette'] ?? 0) - 1);
+const GIVES_UP = new Set<TalkTheme>(['sais-pas', 'aide', 'oui', 'non', 'pourquoi']);
+/** Just after a riddle: solved, or a wrong guess (a word or two, « je ne sais pas »). Lines rewritten by the level are not judged. */
+function riddle(voice: TalkVoice, talk: ZiaTalk, tokens: readonly string[], found: TalkTheme | undefined, state: TalkState, find: Find): TalkTheme | undefined {
+  if (state.last !== 'base-devinette' || talk.lines?.devinette?.warm) return undefined;
+  if (voice.riddles[asked(state) % voice.riddles.length]!.some(word => find(tokens, word) >= 0)) return 'devinette-juste';
+  if (!found || GIVES_UP.has(found)) return 'devinette-rate';
+  // A guess may be a word she knows (« une porte »): not when it asks for the next one, nor says something to her.
+  return tokens.length <= 2 && !ruleOf(found).by && !isSmall(found) ? 'devinette-rate' : undefined;
+}
+
 /**
  * Her answer from her base: always one (« Tout le reste » when no subject is recognised). Pure and
  * deterministic; the same subject twice never gives the same line twice in a row when it has several.
@@ -195,8 +278,10 @@ export interface TalkState {
 export function answerBase(who: AiCastId, voice: TalkVoice, talk: ZiaTalk, typed: string, tokens: readonly string[], families: readonly ZiaWordFamily[], state: TalkState, find: Find): TalkAnswer {
   const known = (theme: TalkTheme) => !talk.off?.includes(theme);
   const heard = (id: string) => families.find(family => family.id === id)?.words.some(word => find(tokens, word) >= 0) ?? false;
-  const follow = Object.entries(FOLLOW_UPS[state.last ?? ''] ?? {}).reverse().find(([id, theme]) => known(theme) && heard(id))?.[1];
-  const theme = follow ?? subject(who, tokens, families, known, find) ?? (typed.includes('?') && known('question') ? 'question' : 'autre');
+  const found = subject(who, tokens, families, known, find);
+  const guess = riddle(voice, talk, tokens, found, state, find);
+  const theme = (guess && known(guess) ? guess : undefined) ?? follows(typed, found, state.last, known, heard)
+    ?? found ?? (typed.includes('?') && known('question') ? 'question' : 'autre');
   const rule = ruleOf(theme);
   const count = state.heard[`base-${theme}`] ?? 0;
   // The third insult and she sulks, until something kind.
@@ -210,5 +295,7 @@ export function answerBase(who: AiCastId, voice: TalkVoice, talk: ZiaTalk, typed
   // Sulky, she stays so until something kind; angry, she calms down as soon as one speaks of something else.
   const mood = sulks ? 'sulky' : sulking && !rule.soothes ? undefined
     : state.mood === 'angry' && !rule.soothes && moved >= 0 ? 'neutral' : rule.mood === 'pleased' ? voice.pleased : rule.mood;
-  return { theme, text: lines[count % lines.length]!, ...(mood ? { mood } : {}), ...(moved ? { affection: moved } : {}) };
+  // The solution of the riddle just asked, not of the next one.
+  const at = guess === 'devinette-rate' && theme === guess ? asked(state) : count;
+  return { theme, text: lines[at % lines.length]!, ...(mood ? { mood } : {}), ...(moved ? { affection: moved } : {}) };
 }
