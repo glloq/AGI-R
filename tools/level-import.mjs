@@ -80,7 +80,7 @@ try {
       if (kept.length) console.log(`\nGardé du dépôt, changé depuis :\n${kept.map(line => `  ${line}`).join('\n')}`);
       if (merged.conflicts.length) console.log(`\nChangé des deux côtés, la version du fichier est gardée (${merged.conflicts.length}) :\n${merged.conflicts.map(line => `  ${line}`).join('\n')}`);
     } else {
-      console.log(`${from ? `La version ${from} n’est pas dans ce dépôt (git fetch ?)` : 'Le fichier ne dit pas de quelle version il part'} : il remplace tout le niveau. Vérifiez ci-dessous ce qu’il retire.`);
+      console.log(`${from ? `La version ${from} n’est pas dans ce dépôt (git fetch ?), ou n’avait pas ce niveau` : 'Le fichier ne dit pas de quelle version il part'} : il remplace tout le niveau. Vérifiez ci-dessous ce qu’il retire.`);
     }
     const changes = levelChanges(now, result);
     console.log(`\n${scene.label} : ${changes.length ? `\n${changes.map(line => `  ${line}`).join('\n')}` : 'rien ne change.'}`);
