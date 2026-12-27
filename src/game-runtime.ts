@@ -108,10 +108,8 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     };
     mountPlayer(app, { rooms, manifest: manifest.campaign }, {}, {
       menus: true,
-      ...(first ? { boot: { step: (line: string) => first.step(line, progressOf(line)), choosing: (home: HTMLElement | undefined) => first.over(home), handOver, next } } : {}),
+      ...(first ? { boot: { step: (line: string) => first.step(line, progressOf(line)), handOver, next } } : {}),
     });
-    // Without the Neural Boot, the home screen waits for the player: the boot screen gives way to it.
-    if (!boot) showBoot({ state: 'ready' });
   } catch (error) {
     showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });
   }
