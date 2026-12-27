@@ -10,6 +10,8 @@ Demande de greg (2026-12-25) : avec cinq IA, un menu doit montrer qui nous conta
 - **Notification** : elle porte le nom de l'IA qui écrit et ouvre sa conversation. Téléphone ouvert sur une autre IA, elle s'affiche à côté.
 - Les mots écrits par le joueur à une question de dialogue restent affichés sous la question.
 
+- **Question** (TEL-2, greg, 2026-12-27) : le téléphone s'ouvre tout seul sur la conversation de l'IA, dès que R-01 est à l'arrêt depuis une demi-seconde. Un simple message reste une notification.
+
 ## Règles
 
 - Une IA n'est listée que si elle a écrit au moins un message au téléphone, si une question d'elle attend une réponse, ou si le niveau a des mots-clés pour elle. Les autres ne sont montrées nulle part.
@@ -17,7 +19,10 @@ Demande de greg (2026-12-25) : avec cinq IA, un menu doit montrer qui nous conta
 - Ce qu'on écrit à une IA ne répond qu'à ses questions à elle.
 - Chaque IA garde ses 30 derniers messages.
 
-L'auteur n'a rien à régler : tout vient de « ZIA écrit », des dialogues et des mots-clés du niveau.
+- Le téléphone ne s'ouvre jamais seul pendant que R-01 roule, saute ou charge un saut, ni pendant une cinématique, une fenêtre ouverte ou sans réseau : la notification attend, puis il s'ouvre.
+- Fermé par le joueur, il ne se rouvre pas pour la même question. Ouvert tout seul, il se range quand R-01 repart, une fois la question répondue.
+
+L'auteur n'a rien à régler : tout vient de « ZIA écrit », des dialogues et des mots-clés du niveau. Une seule case, par IA, dans « Voix » de l'onglet ZIA : « Ouvre le téléphone pour ses questions », cochée d'origine (`settings.voices[ia].quiet` quand elle est décochée).
 
 ## Limites
 
@@ -26,4 +31,4 @@ L'auteur n'a rien à régler : tout vient de « ZIA écrit », des dialogues et 
 
 ## Tests
 
-`tests/telephone-ia.test.ts`, `tests/e2e/telephone-ia.spec.ts`.
+`tests/telephone-ia.test.ts`, `tests/e2e/telephone-ia.spec.ts`, `tests/e2e/dialogue-reponse.spec.ts` (TEL-2), `tests/e2e/zia-voix.spec.ts` (la case).

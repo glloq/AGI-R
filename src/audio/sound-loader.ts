@@ -19,13 +19,14 @@ export const loadedSoundPlayer = () => loaded;
 
 /** What a session asks of its sound player. */
 export type SessionSounds = Pick<SoundPlayer,
-  'play' | 'tune' | 'speech' | 'roll' | 'motors' | 'servos' | 'loops' | 'music' | 'robotMechanic' | 'prepareRobotMechanics' | 'prepare' | 'stop' | 'dispose'
+  'play' | 'clip' | 'tune' | 'speech' | 'roll' | 'motors' | 'servos' | 'loops' | 'music' | 'robotMechanic' | 'prepareRobotMechanics' | 'prepare' | 'stop' | 'dispose'
   | 'servoTicks' | 'motorGains' | 'loopGains' | 'musicPlaying' | 'robotMechanicsReady' | 'rollingKind' | 'rollingSound' | 'played' | 'lastCue' | 'lastVolume' | 'spoken'>;
 
 /** A sound player that plays nothing: the few frames before the real one arrives. */
 export function silentSounds(): SessionSounds {
   return {
     play: () => false,
+    clip: () => false,
     tune: () => false,
     speech: () => false,
     roll: () => {},

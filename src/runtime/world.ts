@@ -27,6 +27,8 @@ import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
 import type { ClerkHost, Clerks } from './clerks';
+import type { ZPetHost, ZPets } from './z-pets';
+import type { ZPetGesture } from '../content/z-pet';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
@@ -198,7 +200,7 @@ const NO_MACHINES = {
   count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length, order: () => false, receives: () => false,
   landings: () => [], points: () => [], outputs: () => [], show: () => undefined, offset: () => undefined, offsetOf: () => undefined, call: () => false,
   speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
-} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks;
+} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks & ZPets;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
   active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
@@ -253,6 +255,8 @@ const BUMP_PROBE = 0.08;
 const MAX_KNOCKS = 8;
 /** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
 const HEAD_DIP = 0.24;
+/** Height above the floor (m) from which the folded head no longer follows its slope: under a plain jump. */
+const HEAD_FREE = 0.3;
 /** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
 export const PIT_CONTACT = 0.8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
@@ -311,6 +315,8 @@ export interface JacketGesture {
   /** `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
+  /** `drop`: how high it comes to lie (world y, m); absent, it falls and is gone. */
+  readonly rest?: number;
 }
 
 type SafePlace = { position: Position; heading: number };
@@ -329,6 +335,8 @@ export class World {
   private readonly printers: Printers;
   /** Counters of CLERK (docs/197). */
   private readonly clerks: Clerks;
+  /** Z-PETs (docs/199). */
+  private readonly zPets: ZPets;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
@@ -433,7 +441,7 @@ export class World {
   /** The straitjacket's last gesture (lot SORTIE-3): pulled in vain, taken by a part, dropped; the view draws it. */
   private gesture: JacketGesture | undefined;
   /** R-01 turned by what carries it (a turntable, lot SORTIE-3): heading and place turn over time. */
-  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
+  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number]; slide: number | undefined } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   body: RobotBody;
@@ -719,6 +727,7 @@ export class World {
     this.cameras = machines ? new machines.Cameras(this.room.entities) : NO_MACHINES;
     this.printers = machines ? new machines.Printers(this.room.entities) : NO_MACHINES;
     this.clerks = machines ? new machines.Clerks(this.room.entities, this.room.links, this.clerkHost()) : NO_MACHINES;
+    this.zPets = machines ? new machines.ZPets(this.room.entities, this.zPetHost()) : NO_MACHINES;
     this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
     const ai = families.of('ai', this.room);
@@ -883,6 +892,7 @@ export class World {
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
     for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
+    for (const [id, value] of this.zPets.outputs()) this.outputs.set(id, value);
     this.refreshSignals();
     for (const { id, now } of this.edged) this.edges.set(id, now(this.signals));
     for (const { id, mechanism } of this.room.entities) {
@@ -1146,6 +1156,7 @@ export class World {
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
+      zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
       placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
@@ -1370,6 +1381,7 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
+      ...(this.zPets.count ? { zPets: this.zPets.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
@@ -1451,6 +1463,7 @@ export class World {
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
     if (!this.clerks.restore(state.clerks)) return false;
+    if (!this.zPets.restore(state.zPets)) return false;
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.capsules && !this.capsules.count) return false;
     if (!this.capsules.restore(state.capsules)) return false;
@@ -1529,6 +1542,7 @@ export class World {
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
+    for (const [id, value] of this.zPets.outputs()) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
     this.dialogues.restore(state.dialogues);
@@ -1623,9 +1637,9 @@ export class World {
   }
 
   /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
-  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string) {
+  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string, rest?: number) {
     if (mode === 'take') this.wearJacket(false);
-    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}) };
+    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}), ...(rest ? { rest } : {}) };
     this.changes++;
     return true;
   }
@@ -1633,12 +1647,13 @@ export class World {
   /**
    * R-01 turned by what carries it (lot SORTIE-3: the turntable of the unboxing station): its
    * heading turns to `heading` degrees (the shortest way) in `seconds`, and its place turns around
-   * `about` (x, z) with it, as the turntable's visual turns. It drives nothing; it never holds a clip.
+   * `about` (x, z) with it, as the turntable's visual turns. `centre`: it also ends right on `about`
+   * (chocks that push it into place). It drives nothing; it never holds a clip.
    */
-  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number]) {
+  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number], centre: boolean) {
     const wanted = heading * Math.PI / 180 - this.heading;
     const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
-    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about };
+    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about, slide: centre ? 0 : undefined };
     return true;
   }
 
@@ -1650,8 +1665,11 @@ export class World {
     spin.done += delta;
     // Heading 0 faces −Z and grows to the left (atan2(−x, −z)): a turn of +delta turns the place the same way.
     const [cx, cz] = spin.about;
-    const dx = this.player[0] - cx;
-    const dz = this.player[2] - cz;
+    // Recentred as it turns (SORTIE-4): what is left of its way to `about` shrinks with the share done.
+    const left = spin.slide === undefined ? 1 : share >= 1 ? 0 : (1 - share) / (1 - spin.slide);
+    if (spin.slide !== undefined) spin.slide = share;
+    const dx = (this.player[0] - cx) * left;
+    const dz = (this.player[2] - cz) * left;
     const cos = Math.cos(delta);
     const sin = Math.sin(delta);
     this.player[0] = cx + dx * cos + dz * sin;
@@ -2891,6 +2909,26 @@ export class World {
   clerk(id: string) {
     return this.clerks.show(id);
   }
+  /** What Z-PETs just started to do, for their voice; undefined: it goes quiet. The page takes them. */
+  readonly zPetCues: { readonly entity: string; readonly gesture: ZPetGesture | undefined }[] = [];
+  private zPetHost(): ZPetHost {
+    return {
+      player: this.player,
+      input: (id, port) => this.inputValue(id, port),
+      position: id => this.position(this.entities.get(id)!),
+      event: (entity, event) => this.reactions?.zPet(entity, event),
+      // Only what it does last is heard: a reaction may have changed its mind at once.
+      sound: (entity, gesture) => {
+        const before = this.zPetCues.findIndex(cue => cue.entity === entity);
+        if (before >= 0) this.zPetCues.splice(before, 1);
+        this.zPetCues.push({ entity, gesture });
+      },
+    };
+  }
+  /** What a Z-PET is doing; undefined for anything else. */
+  zPet(id: string) {
+    return this.zPets.show(id);
+  }
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
@@ -3069,8 +3107,9 @@ export class World {
           case 'straitjacket': this.wearJacket(action.on); return true;
           case 'jacket-tug': return this.jacketMove('tug');
           case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
-          case 'jacket-drop': return this.jacketMove('drop');
-          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about);
+          case 'jacket-drop': return this.jacketMove('drop', undefined, undefined, action.rest);
+          case 'arms': return this.setArms(action.out);
+          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about, action.centre);
           default: return false;
         }
       },
@@ -3931,7 +3970,21 @@ export class World {
    */
   get headDip() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
-    return folded && this.layers.slopes.length ? this.player[1] - this.rampLevel(ahead * this.size.scale) : 0;
+    if (!folded || !this.layers.slopes.length) return 0;
+    const [floor, share] = this.headGround;
+    return share && share * (floor - this.rampLevel(ahead * this.size.scale, floor));
+  }
+
+  /**
+   * The floor the folded head follows, and how much (1: on it). In a jump it is the one under the
+   * tank, less and less as R-01 rises, not at all from `HEAD_FREE` on: the view leaves a slope and
+   * comes back to it without a jolt.
+   */
+  private get headGround(): readonly [floor: number, share: number] {
+    const [x, y, z] = this.player;
+    if (!this.fall) return [y, 1];
+    const floor = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, y, this.barred);
+    return [floor, Math.max(0, Math.min(1, 1 - (y - floor) / HEAD_FREE))];
   }
 
   /**
@@ -3944,7 +3997,8 @@ export class World {
     if (folded && this.deck) return this.groundPitch();
     if (!folded || !this.layers.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
-    return Math.atan2(this.rampLevel(front) - this.rampLevel(-rear), front + rear);
+    const [floor, share] = this.headGround;
+    return share && share * Math.atan2(this.rampLevel(front, floor) - this.rampLevel(-rear, floor), front + rear);
   }
 
   /** Where the head looks once it leans with the slope: the aim of the lamp and the camera. */
@@ -3953,9 +4007,9 @@ export class World {
     return [yaw, leanPitch(pitch, this.headTilt), roll];
   }
 
-  /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own floor elsewhere. */
-  private rampLevel(along: number) {
-    const [x, floor, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[1], this.player[2] - Math.cos(this.heading) * along];
+  /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own `floor` elsewhere. */
+  private rampLevel(along: number, floor: number) {
+    const [x, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[2] - Math.cos(this.heading) * along];
     const deepest = floor - HEAD_DIP * this.size.scale;
     const support = this.contact.entity;
     // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.
@@ -4356,6 +4410,11 @@ export class World {
     }
     if (this.clerks.count) {
       const { outputs, moved } = this.clerks.step(seconds);
+      this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
+    if (this.zPets.count) {
+      const { outputs, moved } = this.zPets.step(seconds);
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
@@ -4862,6 +4921,7 @@ export class World {
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       const hand = interactive && !this.directed && !this.terminals?.of(entity.id) ? handGesture(entity) : undefined;
       // CLERK answers whoever stands before its counter, wide as it is (CLERK-2).
+      if (entity.mechanism?.type === 'z-pet' && !this.zPets.receives(entity.id)) continue;
       if (entity.mechanism?.type === 'clerk' ? !this.clerks.receives(entity.id) : hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
@@ -5231,6 +5291,12 @@ export class World {
     // CLERK-2: E presents the file, or presses the one who looks at it.
     clerk: ({ id }) => {
       if (!this.clerks.call(id)) return false;
+      this.changes++;
+      return true;
+    },
+    // Z-PET-1: E strokes the toy, which answers.
+    'z-pet': ({ id }) => {
+      if (!this.zPets.call(id)) return false;
       this.changes++;
       return true;
     },

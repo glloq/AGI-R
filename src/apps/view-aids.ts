@@ -21,7 +21,8 @@ const AID_ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
   lines: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.5 16.5 10 13M12 11l2-2M15.5 7.5l2-.5" />',
   glows: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/>',
-  zones: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="1.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>',
+  // The translucent blue box a zone is in the view (its colour there), crossed out while hidden (greg, 2026-12-27).
+  zones: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="#4cd9ff" fill-opacity=".3" stroke="#4cd9ff"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" stroke="#4cd9ff"/><path data-off d="M3 3l18 18" stroke-width="2.4"/>',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 

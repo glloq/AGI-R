@@ -73,7 +73,8 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
-import { CLERK_SOUNDS, SLIME_SOUNDS } from '../content/sound-cues';
+import { CLERK_SOUNDS, SLIME_SOUNDS, Z_PET_SOUNDS } from '../content/sound-cues';
+import { isZPet } from '../content/z-pet';
 import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
@@ -395,6 +396,9 @@ export function startSession(
   let soundsDisposed = false;
   let sounds: SessionSounds = ready ? makeSounds(ready) : silentSounds();
   if (!ready) void loadSoundPlayer().then(Player => { if (!soundsDisposed) sounds = makeSounds(Player); }, () => undefined);
+  // The voice of the Z-PETs (docs/199) comes with the first level that has one.
+  let petVoice: typeof import('../audio/z-pet-voice') | undefined;
+  if (!options.editable && !options.autopilot && world.room.entities.some(isZPet)) void import('../audio/z-pet-voice').then(module => { petVoice = module; }, () => undefined);
   const audioBarriers = soundBarriers(world.room.entities);
   // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
   // the view's (the next room rises with the opening, and falls to its least once it is shut).
@@ -819,6 +823,8 @@ export function startSession(
    * the phone and her bubbles by the speakers; loaded only in a level that uses her.
    */
   let ziaUi: ZiaUi | undefined;
+  /** The player drives R-01 at this tick. */
+  let driven = false;
   /** What ZIA had already said when the play opened: anything later is news, even said before her window is loaded (LIENS-34). */
   const ziaSaid = world.zia.state.seq;
   const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
@@ -1013,7 +1019,7 @@ export function startSession(
         },
         jump: held => {
           if (!held) releaseJump();
-          else if (readyToSimulate() && !paused && cinematicLock() === 'none' && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+          else if (readyToSimulate() && !paused && cinematicLock() === 'none' && jumpView() && !charging && allowed('jump')) charging = { ticks: 0 };
           presentActivity();
           wake();
         },
@@ -1241,6 +1247,7 @@ export function startSession(
           });
         },
         expose: value => expose('zia', value),
+        busy: () => (paused || ending || terminalUi?.busy || focusPanel.open || cinematicCamera() ? 'taken' : driven || charging ? 'driving' : false),
         wake,
       });
       wake();
@@ -1494,6 +1501,11 @@ export function startSession(
     firstPerson = value;
     if (!value) orbit = { ...orbit, yaw: clamp(world.body.aim[0], -AIM.yaw, AIM.yaw) };
   }
+  /**
+   * Whether R-01 jumps from this view: from outside, and folded up (greg, 2026-12-27), its robot view
+   * being the only one it has; not from the robot view it took standing, nor in its start capsule.
+   */
+  const jumpView = () => !firstPerson || (ROBOT_MODES[world.body.mode].folded && !world.capsuleView);
   /** Space released: the jump, as strong as the charge (a short press: the plain jump). */
   function releaseJump() {
     if (!charging) return;
@@ -1649,6 +1661,7 @@ export function startSession(
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    driven = drive[0] !== 0 || drive[1] !== 0;
     if (using) {
       if (using.ticks === USE_TICKS) using.gesture?.();
       if (--using.ticks <= 0) {
@@ -1669,6 +1682,7 @@ export function startSession(
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
       if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
+      else if (action.type === 'jump' && result === false && world.can('jump') && !world.airborne) capabilityNotice = ' · Saut : pas la place, c’est trop bas au-dessus de R-01';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
         const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
         gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
@@ -2031,6 +2045,20 @@ export function startSession(
       }
       world.clerkCues.length = 0;
     }
+    // Z-PET-1: a gesture and what it says; a sound put in the place of its voice or of its motors plays instead.
+    if (world.zPetCues.length) {
+      for (const { entity: id, gesture } of world.zPetCues) {
+        const pet = entityById.get(id);
+        if (!pet || !isZPet(pet) || options.editable || options.autopilot) continue;
+        const { gain, muffled } = soundPath(pet, world.player, audioBarriers, openForAudio, world.position(pet));
+        if (!gesture || !running || !petVoice || gain <= 0) { sounds.clip(id); continue; }
+        const { voice, motors } = Z_PET_SOUNDS, own = (cue: typeof voice | typeof motors) => pet.soundCues?.[cue] === undefined || pet.soundCues[cue] === cue;
+        const { pitch, pace, grain } = pet.mechanism;
+        if (sounds.clip(id, petVoice.zPetSamples(gesture, { pitch, pace, grain }, { voice: own(voice), motors: own(motors) }), petVoice.Z_PET_RATE, gain, muffled)) expose('zPetSaid', `${id}:${gesture}`);
+        for (const cue of [voice, motors]) if (!own(cue) && sounds.play(resolveCue(cue, pet.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+      world.zPetCues.length = 0;
+    }
     // SLIME-2: a slime sees R-01, touches it or is back home; its own sounds (« Sons ») replace these.
     if (world.slimeCues.length) {
       for (const { entity: id, event } of world.slimeCues) {
@@ -2281,10 +2309,10 @@ export function startSession(
       const mode = ROBOT_MODES[world.body.mode];
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
-        can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
+        can: (id: CapabilityId) => presence(id) === 'ready', jump: jumpView() && presence('jump') === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
         arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2361,7 +2389,7 @@ export function startSession(
       }
       laser?.draw((world.lasers?.wait ?? 0) > 0);
       touchControls?.update({
-        firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
+        firstPerson, jumps: jumpView(), away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
         jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp, laser: laser ? presence('laser') : 'hidden', laserOut: Boolean(laser?.open),
         neck: mode.neck.min === mode.neck.max ? 'fixed' : world.body.head >= mode.neck.max ? 'top' : world.body.head <= mode.neck.min ? 'bottom' : 'free',
       });
@@ -2526,7 +2554,7 @@ export function startSession(
     if (key === ' ') {
       // Space jumps (and never scrolls the page while playing); held, it charges a slightly higher one.
       event.preventDefault();
-      if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+      if (!event.repeat && jumpView() && !charging && allowed('jump')) charging = { ticks: 0 };
     }
     // C: ZIA's phone, in a level that uses her (lot Z-6).
     if (key === 'c' && !event.repeat && ziaUi) {

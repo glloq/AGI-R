@@ -47,7 +47,21 @@ export const CLERK_JOINTS: readonly KitJoint[] = [
   ]),
 ];
 
-const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS };
+/** The Z-PET (lot Z-PET-1, docs/199): its own right and left; it rests with its eyes wide open. */
+export const Z_PET_JOINTS: readonly KitJoint[] = [
+  ...joints('Tête', [
+    ['oreille-droite', 'Oreille droite, se lève', 'z', -27.5, 27.5, '°', 0],
+    ['oreille-gauche', 'Oreille gauche, se lève', 'z', -27.5, 27.5, '°', 0],
+    ['paupiere-droite', 'Paupière droite, se ferme', 'x', 0, 100, '%', 0],
+    ['paupiere-gauche', 'Paupière gauche, se ferme', 'x', 0, 100, '%', 0],
+    ['regard-cote', 'Regard, vers sa gauche', 'x', -100, 100, '%', 0],
+    ['regard-haut', 'Regard, vers le haut', 'y', -100, 100, '%', 0],
+    ['bec', 'Bec, s’ouvre', 'x', 0, 36.7, '°', 0],
+  ]),
+  ...joints('Corps', [['bascule', 'Bascule en avant', 'x', -9.2, 9.2, '°', 0]]),
+];
+
+const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS, 'z-pet': Z_PET_JOINTS };
 /** The joints of a model of the kit; undefined when an animation can only move it whole. */
 export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf[model]);
 /** Where a value stands in the travel of its joint. */

@@ -13,11 +13,14 @@ test('vue 3D : zones de détection cachées ou montrées depuis la barre', async
   const canvas = page.locator('canvas[data-robot-model]');
   const button = page.locator('[data-view-aids] [data-aid="zones"]');
   await expect(button).toHaveAttribute('aria-pressed', 'true');
+  // Its icon is the blue box of a zone, crossed out only while they are hidden (greg, 2026-12-27).
+  await expect(button.locator('[data-off]')).toBeHidden();
   const hidden = async () => Number(await canvas.getAttribute('data-edit-hidden'));
   const before = await hidden();
 
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button.locator('[data-off]')).toBeVisible();
   await expect.poll(hidden).toBe(before + zones.length);
   // Chosen in the scene tree: shown while it is chosen.
   await selectEntity(page, zones[0]!);

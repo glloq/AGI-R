@@ -483,12 +483,12 @@ export class ImportedModels {
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'clerk');
+    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet');
     const release = template.joined.length ? addJoined(copy, template.joined, moves) : undefined;
     const rig = moves ? new ModelRig(copy, manifest, template.animations, release) : undefined;
     if (!rig || rig.empty) return { object: wrapper };
-    // A counter whose CLERK was made in Meshs (lot CLERK-3): the game's CLERK moves its parts.
-    if (entity.mechanism?.type !== 'clerk') return { object: wrapper, rig };
+    // A counter whose CLERK, or a Z-PET, was made in Meshs (lot CLERK-3): the game moves its parts as its own.
+    if (entity.mechanism?.type !== 'clerk' && entity.mechanism?.type !== 'z-pet') return { object: wrapper, rig };
     copy.updateMatrix();
     return { object: wrapper, rig, model: { matrix: copy.matrix.clone(), parts: manifest!.parts, pose: (id, share) => rig.pose(id, share) } };
   }

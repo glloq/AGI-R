@@ -1,5 +1,6 @@
 import { aiCastIds, type AiCastId } from '../content/ai-cast';
 import { clerkGestures } from '../content/clerk-gestures';
+import { zPetGestures } from '../content/z-pet';
 import { faceIds } from '../content/console-faces';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
@@ -212,6 +213,10 @@ export const worldSnapshotSchema = z.strictObject({
   clerks: z.optional(z.record(id, z.strictObject({ phase: z.enum(['work', 'greet', 'check', 'stamp', 'denied', 'open', 'next']), seconds: positive, granted: z.boolean(), crossing: z.boolean(),
     called: z.optional(z.literal(true)), pestered: z.optional(z.int().check(z.gte(0))),
     asked: z.optional(z.strictObject({ gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string()), seconds: positive, lasts: positive, own: z.optional(z.literal(true)) })) }))),
+  /** Z-PETs (docs/199): awake or not, how long R-01 has been away, what they do; absent without one. */
+  zPets: z.optional(z.record(id, z.strictObject({ awake: z.boolean(), held: z.optional(z.literal(true)), near: z.boolean(), alone: positive, idle: positive, met: positive,
+    turn: z.int().check(z.gte(0)), pressed: z.int().check(z.gte(0)), since: positive,
+    doing: z.optional(z.strictObject({ gesture: z.enum(zPetGestures), seconds: positive, lasts: positive })) }))),
   /** Printers: last input, seconds printed (−1 before the first page), printed; absent without printers. */
   printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
   /** Speakers: last input, seconds spoken (−1 when silent), announcements made; absent without speakers. */

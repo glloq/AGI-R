@@ -508,3 +508,16 @@ test('le journal borné ne retient que des transitions, et seulement s’il est 
   expect(world.animation!.log.at(-1)!.what).toBe('départ');
   expect(TICK).toBeCloseTo(1 / 30, 12);
 });
+
+test('deux actions de R-01 au même instant jouent toutes les deux, dans leur ordre, même au départ et à la fin (SORTIE-4)', () => {
+  const at0 = (t: number) => [{ t, do: 'react', mood: 'yes' }, { t, do: 'react', mood: 'no' }];
+  const world = new World(animatedRoom({
+    animations: { clips: [clip('a', [{ id: 'r', type: 'robot', actions: [...at0(0), ...at0(1), ...at0(2)] }], { autoplay: true })] },
+  }));
+  const moods: string[] = [];
+  for (let k = 0; k < 2.5 / TICK; k++) {
+    ticks(world, 1);
+    for (const cue of world.animation!.cues) if (cue.type === 'react') moods.push(cue.mood);
+  }
+  expect(moods).toEqual(['yes', 'no', 'yes', 'no', 'yes', 'no']);
+});

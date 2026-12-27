@@ -1,19 +1,21 @@
 import type { PartKeys } from './animation/edit';
 import type { Animations } from './animation/schema';
-import { CLERK_PARTS, clerkPartsOf, partShareOf } from './clerk-parts';
+import { CLERK_PARTS, partShareOf, type KitPart } from './clerk-parts';
 import { jointTitle, jointValue } from './kit-joints';
 import { kitMotions, modelMotions, type ModelManifest, type ModelMotion } from './model-manifest';
+import { puppetIn, puppetOf } from './puppets';
 import type { Entity } from './room';
 
 /*
- * A copy of CLERK made in Meshs, seen by the ateliers (lot CLERK-3, docs/197 § 8): its joints keep
+ * A copy of CLERK or of the Z-PET made in Meshs, seen by the ateliers (lot CLERK-3, docs/197 § 8): its joints keep
  * their names and their groups in « Animer », a gesture ready made is laid within its limits.
  */
 
 /** What « Animer » moves on an entity: the parts of its model, else the joints of the kit's. */
 export function entityMotions(entity: Pick<Entity, 'model' | 'mechanism'>, manifest: ModelManifest | undefined): ModelMotion[] | undefined {
   if (!manifest) return kitMotions(entity.model);
-  const kits = new Map(entity.mechanism?.type === 'clerk' ? clerkPartsOf(manifest.parts)?.map(({ part, kit }) => [part.id, kit]) : []);
+  const puppet = puppetOf(entity), copy = puppet && puppetIn(manifest.parts);
+  const kits = new Map<string, KitPart>(copy?.puppet === puppet ? copy?.parts.map(({ part, kit }) => [part.id, kit]) : []);
   const motions = modelMotions(manifest).map(motion => {
     const kit = motion.kind === 'part' ? kits.get(motion.id) : undefined;
     if (!kit) return motion;
@@ -21,12 +23,12 @@ export function entityMotions(entity: Pick<Entity, 'model' | 'mechanism'>, manif
     return { ...motion, name: kit.label, group: joint.group, title };
   });
   // What the game adds to the copy: the sheet and the box.
-  return kits.size ? [...motions, ...(kitMotions('clerk-station') ?? []).filter(motion => motion.range?.unit === '%')] : motions;
+  return kits.size ? [...motions, ...(kitMotions(puppet!.kit) ?? []).filter(motion => motion.range?.unit === '%' && !puppet!.parts.some(part => part.joint.id === motion.id))] : motions;
 }
 
 /** The keys of a gesture (shares of the kit's travels) as shares of the parts of a copy, within their limits. */
 export function gestureKeysFor(keys: readonly PartKeys[], manifest: Pick<ModelManifest, 'parts'> | undefined): readonly PartKeys[] {
-  const found = manifest && clerkPartsOf(manifest.parts);
+  const found = manifest && puppetIn(manifest.parts)?.parts;
   if (!found) return keys;
   const parts = new Map(found.map(item => [item.part.id, item]));
   return keys.flatMap(track => {
@@ -38,7 +40,8 @@ export function gestureKeysFor(keys: readonly PartKeys[], manifest: Pick<ModelMa
 
 /** The two ends of each part (° or m from the modelled pose). */
 export type PartEnds = ReadonlyMap<string, readonly [low: number, high: number]>;
-export const clerkEnds: PartEnds = new Map(CLERK_PARTS.map(part => [part.id, [part.from, part.to]]));
+export const kitEnds = (parts: readonly KitPart[]): PartEnds => new Map(parts.map(part => [part.id, [part.from, part.to]]));
+export const clerkEnds: PartEnds = kitEnds(CLERK_PARTS);
 export const publishedEnds = ({ parts }: Pick<ModelManifest, 'parts'>): PartEnds => new Map(parts.map(part => [part.id, [part.min ?? 0, (part.min ?? 0) + part.travel]]));
 
 /**
