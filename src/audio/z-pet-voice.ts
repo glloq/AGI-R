@@ -128,8 +128,8 @@ export function zPetServos(gesture: ZPetGesture, { pace = 1, grain = 1 }: ZPetVo
   return out;
 }
 
-/** How loud each is in the mix: the voice in front, as in the prototype. */
-const VOICE = 0.34, MOTORS = 0.1;
+/** How loud each is in the mix: the voice in front, as in the prototype; 10 dB lower than at first, too loud in play (greg, 2026-12-27). */
+const VOICE = 0.11, MOTORS = 0.032;
 const made = new Map<string, Float32Array>();
 /** The samples of a gesture, made once: its voice, its motors, or both. */
 export function zPetSamples(gesture: ZPetGesture, voice: ZPetVoice, parts: { readonly voice: boolean; readonly motors: boolean }): Float32Array {
