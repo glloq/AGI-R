@@ -7,4 +7,5 @@
 export const GAME_ADDRESSES: Readonly<Record<string, string>> = {
   'niveau-1': '',
   'niveau-2': 'niveau-2/',
+  'niveau-3': 'niveau-3/',
 };
