@@ -333,6 +333,8 @@ export function startSession(
   let left = false;
   /** The optional work of the first frame, kept while the session is held. */
   let afterRelease: (() => void) | undefined;
+  /** The shaders finish behind the loading screen, before R-01's boot: nothing runs nor is drawn. */
+  let warming = false;
   /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
   let gameHold = false;
   let awaitingRestore = false;
@@ -1787,7 +1789,7 @@ export function startSession(
     };
   }
   function readyToSimulate() {
-    return firstPlayableMs !== undefined && !held && !unavailable && !awaitingRestore && !document.hidden;
+    return firstPlayableMs !== undefined && !warming && !held && !unavailable && !awaitingRestore && !document.hidden;
   }
 
   /**
@@ -1913,6 +1915,11 @@ export function startSession(
             paceUntil = performance.now() + BOOT_BREATH_MS;
           });
       }
+      run();
+      return;
+    }
+    // The shaders finish behind the loading screen: a frame drawn meanwhile would only slow them.
+    if (warming) {
       run();
       return;
     }
@@ -2119,13 +2126,13 @@ export function startSession(
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         // Ready once this first frame is on screen (the next frame callback), then the optional
         // work: background shader warm-up, focused panels (docs/32 § 6, C2).
-        requestAnimationFrame(() => {
+        const ready = () => {
           if (signal.aborted) return;
           reportBoot(host, { state: 'ready' });
           if (!awaitingRestore) canvas.dataset.robotModel = 'lowpoly';
           const optional = () => {
             browserEvent('enter');
-            if (!options.editable) view.warmShaders(warmPlan());
+            if (!options.editable && !eyesBoot) view.warmShaders(warmPlan());
             focusPanel.preload();
             loadActionSpots();
             loadTouchControls();
@@ -2133,7 +2140,22 @@ export function startSession(
           };
           if (held) afterRelease = optional;
           else optional();
-        });
+        };
+        // R-01's boot and its capsule last four seconds by the clock: the shaders are finished
+        // before them, not under them (docs/196).
+        if (eyesBoot) {
+          warming = true;
+          const text = 'Préparation des lumières…';
+          reportBoot(host, { state: 'loading', text });
+          void view.warmAhead(warmPlan(), progress => reportBoot(host, { state: 'loading', text, progress }))
+            .catch(() => undefined)
+            .then(() => {
+              if (signal.aborted) return;
+              warming = false;
+              clock.resetSimulation();
+              ready();
+            });
+        } else requestAnimationFrame(ready);
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
