@@ -31,7 +31,7 @@ CLERK et le Z-PET passent par la même liste, `content/puppets.ts` : un personna
 
 ## 4. Sa voix
 
-`audio/z-pet-voice.ts` reprend la synthèse du prototype (profil C, « électronique usée », 8 kHz, 5 bits) et ses servos (style 2). Le son d'un geste est calculé une fois, puis gardé. Il sort par le lecteur de sons du jeu : volume, distance, murs et coupure du son s'appliquent.
+`audio/z-pet-voice.ts` reprend la synthèse du prototype (profil C, « électronique usée », 8 kHz, 5 bits) et ses servos (style 2). Le son d'un geste est calculé une fois, puis gardé. Il sort par le lecteur de sons du jeu : volume, distance, murs et coupure du son s'appliquent. Volume baissé de 10 dB à la source le 2026-12-27 (greg : « trop fort »).
 
 ## 5. Dans Complexe et au niveau 2
 
