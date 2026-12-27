@@ -69,9 +69,6 @@ export const QUADRUPED_JOINTS: readonly KitJoint[] = [
   ])),
 ];
 
-const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS, quadruped: QUADRUPED_JOINTS };
-/** The joints of a model of the kit; undefined when an animation can only move it whole. */
-export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf[model]);
 /** Where a value stands in the travel of its joint. */
 export const jointShare = (joint: Pick<KitJoint, 'from' | 'to'>, value: number) => (value - joint.from) / (joint.to - joint.from);
 export const jointValue = (joint: Pick<KitJoint, 'from' | 'to'>, share: number) => joint.from + (joint.to - joint.from) * share;

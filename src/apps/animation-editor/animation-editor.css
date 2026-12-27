@@ -276,9 +276,9 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-joint-group { margin-top: 4px; font-size: 11px; color: var(--muted); }
 .anim-joint-group:empty { display: none; }
 .anim-joint input[type='range'] { width: 100%; min-width: 0; }
-.anim-prop.anim-joint { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 3.8em auto; }
+.anim-prop.anim-joint { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(4.6em, auto) auto; }
 .anim-key.is-keyed { background: #d7a464; color: #132129; }
-.anim-joint-value { position: static; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.anim-joint-value { position: static; min-width: 0; padding-inline: 2px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 /* ANIMER-1: what the selection cannot animate, folded at the bottom; the clip's rarer settings folded too. */
 .anim-off, .anim-more { margin-top: 6px; }
 .anim-off > summary, .anim-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85em; }

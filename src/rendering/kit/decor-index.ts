@@ -7,7 +7,7 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   1: ['desk', 'office-chair', 'printer', 'water-cooler', 'coat-rack', 'corkboard', 'cardboard-box', 'fridge', 'kitchen-counter', 'mug', 'coffee-machine', 'microwave', 'vending-machine', 'armchair', 'coffee-table', 'rug', 'tv-stand', 'storage-rack', 'stacked-boxes', 'whiteboard', 'filing-cabinet', 'plant-snake', 'plant-cactus', 'plant', 'sofa', 'bookcase', 'clock', 'trash-bin'],
   2: ['microscope', 'beaker-rack', 'computer-tower', 'drill-press', 'conveyor', 'optical-table', 'laser-emitter', 'lens-mount', 'key', 'keyhole', 'time-clock', 'timecard-rack', 'shortwave-radio', 'cassette-recorder', 'dictaphone', 'key-cabinet', 'pressure-gauge', 'cast-iron-radiator', 'wall-ac', 'floor-tape', 'emergency-stop'],
   3: ['pipe-elbow', 'pipe-tee', 'pipe-flange', 'fire-extinguisher', 'jerrycan', 'gas-bottle', 'chain-posts', 'site-barrier', 'exit-sign', 'rotating-beacon', 'floor-nightlight', 'instant-photo', 'sticky-note', 'wall-calendar', 'planning-board', 'chessboard', 'dartboard', 'umbrella', 'backpack', 'camp-bed', 'mop-bucket', 'cleaning-cart', 'stepladder'],
-  4: ['old-robot', 'charging-dock', 'robot-arm', 'parts-bin', 'evacuation-plan', 'room-plate', 'floor-arrow', 'typewriter', 'rubber-stamp', 'file-stack', 'investigation-board', 'drafting-table', 'photo-enlarger', 'developing-trays', 'drying-line', 'safelight', 'overhead-projector', 'cable-protector', 'book-stack', 'wall-hatch'],
+  4: ['old-robot', 'charging-dock', 'parts-bin', 'evacuation-plan', 'room-plate', 'floor-arrow', 'typewriter', 'rubber-stamp', 'file-stack', 'investigation-board', 'drafting-table', 'photo-enlarger', 'developing-trays', 'drying-line', 'safelight', 'overhead-projector', 'cable-protector', 'book-stack', 'wall-hatch'],
   5: ['transformer', 'patch-panel', 'industrial-socket', 'wall-outlet', 'disconnect-switch', 'danger-sign', 'battery-rack', 'cable-coil', 'card-rack', 'circuit-card', 'soldering-station', 'magnifier-lamp', 'multimeter', 'oscilloscope', 'power-strip', 'tape-drive', 'compressor', 'pump', 'boiler'],
   6: ['hospital-bed', 'iv-stand', 'stretcher', 'first-aid-cabinet', 'medicine-cabinet', 'folding-screen', 'wheelchair', 'medical-scale', 'eye-chart', 'stethoscope', 'pill-bottles', 'patient-monitor', 'defibrillator', 'medical-waste-bin', 'exam-lamp', 'hand-basin', 'treatment-cart', 'xray-viewer', 'crutches', 'oxygen-cylinder'],
   7: ['lab-bench', 'fume-hood', 'centrifuge', 'incubator', 'specimen-jars', 'nitrogen-dewar', 'glovebox', 'safety-shower', 'chemical-cabinet', 'petri-dishes', 'test-tube-rack', 'pipette-stand', 'bunsen-burner', 'precision-balance', 'lab-stool', 'stirrer-hotplate', 'periodic-table', 'lab-coat', 'distillation-setup', 'autoclave'],
@@ -48,4 +48,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   38: ['logic-table'],
   // Lot CLERK-1 (docs/197): the clerk of transit at its counter.
   40: ['clerk-station'],
+  // Lot JOINTS-1 (docs/201 § 7): the orange arm, with what an animation moves in it.
+  41: ['robot-arm'],
 };

@@ -1,7 +1,7 @@
 import { kitAssets } from '../../content/kit-catalog';
 import { checkMeshAsset, migrateMeshAsset, newMeshAsset, type AssetNode, type AssetPart, type MeshAsset } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
-import { robotArmPieces, robotArmSegments, type RobotArmSegment } from '../kit/assets-decor-4';
+import { robotArmPieces, robotArmSegments, type RobotArmSegment } from '../kit/assets-decor-41';
 import { Mesher, type Vec3 } from '../kit/mesher';
 
 /*

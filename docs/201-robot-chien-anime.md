@@ -53,3 +53,24 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 - Il voit R-01 à travers un mur : seules la distance et la hauteur comptent.
 - Il ne suit pas R-01 et ne le contourne pas ; sa boîte de collision ne suit pas ses poses.
 - Un demi-tour sur place déjà commencé se finit pendant le geste.
+
+## 7. Les autres robots, bras et machines (JOINTS-1)
+
+Demande de greg (2026-12-27) : les mêmes curseurs directs pour le reste du kit.
+
+- **33 modèles** montrent leurs articulations dans Animer dès qu'on les choisit, sans copie faite dans Meshs : AGV, camion, aspirateur, drone, bras orange, bras bleus et machines de l'Usine.
+- Chaque curseur porte le nom de la pièce (tourelle, vérin, volet gauche, porte d'entrée…) et sa course, en degrés ou en mètres. Relâché, il pose une clé.
+- Pendant qu'une animation tient une articulation, le travail habituel de la machine n'y touche plus ; les autres pièces continuent. À la fin, elle lui est rendue en 0,3 s.
+- Une pièce portée suit celle qui la porte : tourner la tourelle emmène tout le bras.
+- Une pièce que le jeu cache au repos se voit tant qu'une animation la tient.
+- Le bras orange a son propre lot de décor (41) : un niveau sans lui ne le charge pas.
+
+**Dans Complexe** (`parties/99-bras-orange.ts`) : à l'étage de ZIA, une pédale lance l'animation « Bras orange : prendre et ramener », modifiable dans Animer ; la réaction est dans Orchestrer.
+
+**Où c'est** : `content/machine-joints.ts` (pièces, axes, courses), `content/kit-joint-list.ts` (noms), `rendering/kit/joint-drive.ts` (le mouvement). Meshs lit la même liste.
+
+**Limites**
+
+- Une machine étirée garde des mètres lus à sa taille d'origine.
+- L'animation ne change que l'image : collisions, pièces transportées et cycle de la machine ne la suivent pas. Un effet (jet de peinture, étincelles) reste où il est.
+- Four de passage et palettes : rien n'y bouge, donc aucun curseur.

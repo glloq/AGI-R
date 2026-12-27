@@ -1,6 +1,8 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import type { MachineJoint } from '../../content/machine-joints';
 import type { PartShape } from '../../content/parts';
 import { beaconLamps, fittingsMesh } from './fittings';
+import { JointDrive } from './joint-drive';
 import { Mesher, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, shades, skin, type Builder } from './parts';
 import { bake, PosedParts } from './posed';
@@ -146,8 +148,10 @@ export class Machine implements KitRig {
   private lit = -1;
   private readonly front = new Vector3();
   private readonly hand = new Vector3();
+  /** The joints an animation holds, once one does (lot JOINTS-1). */
+  private held: JointDrive | undefined;
 
-  constructor(private readonly model: Model, spec: KitRigSpec) {
+  constructor(private readonly model: Model, private readonly joints: readonly MachineJoint[], spec: KitRigSpec) {
     const parts = model.build(spec.color, spec.shape);
     // Faces shut inside another volume of the same part are never seen.
     for (const part of parts) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
@@ -164,6 +168,19 @@ export class Machine implements KitRig {
     this.geometry = this.body.geometry;
     // An arm reaches far out of its foot.
     if (model.does === 'reaches') this.geometry.boundingSphere!.radius = 2 * spec.size[1];
+  }
+
+  pose(id: string, share: number) {
+    if (!this.held && this.joints.length) {
+      const rest = this.frames.map(() => new Matrix4());
+      this.model.pose(REST, rest);
+      this.held = new JointDrive(this.joints, rest);
+    }
+    this.held?.drive(id, share);
+  }
+
+  release(id: string) {
+    this.held?.drive(id);
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {
@@ -197,9 +214,11 @@ export class Machine implements KitRig {
       }
       if (work.hand && this.model.does === 'reaches') moved = this.reach(object, work.hand, passed) || moved;
     }
+    moved = this.held?.step(passed) || moved;
     if (!moved) return false;
     this.body.settle();
     this.model.pose(state, this.frames);
+    this.held?.apply(this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit.matrix);
     this.body.draw();
     return true;
@@ -244,4 +263,4 @@ export class Machine implements KitRig {
   }
 }
 
-export const rigOf = (model: Model) => (spec: KitRigSpec): KitRig => new Machine(model, spec);
+export const rigOf = (model: Model, joints: readonly MachineJoint[] = []) => (spec: KitRigSpec): KitRig => new Machine(model, joints, spec);
