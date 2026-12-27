@@ -76,3 +76,13 @@ Demande de greg (2026-12-26) : aucun contrôle de mouvement dans Meshs. CLERK s'
 - **Animer** : mêmes noms, mêmes groupes et mêmes gestes sur la copie. Une pièce que l'auteur a ajoutée s'anime aussi.
 
 Limites : l'afficheur, la feuille et le classeur ne se modèlent pas dans Meshs. Une pièce renommée n'est plus reconnue par le jeu et reste au repos. Une copie de CLERK coûte plus d'appels de dessin (17 dans l'atelier) que le modèle du kit (1).
+
+## 9. Montrer la sortie, chasser R-01 (CLERK-4)
+
+Demande de greg (2026-12-27) : pointer la sortie avec les pinces, les bouger de haut en bas bras levé, puis faire « ouste » de la pince. Avant, le bras visait la sortie au ras du comptoir et ne se voyait pas.
+
+- **« Montrer la sortie »** (`point`, 4 s) : CLERK se redresse, se tourne un peu vers la sortie et lève le bras qui est de ce côté. La pince fermée vise la sortie, bat trois fois de haut en bas, puis la vise encore. Il regarde la sortie, puis R-01, puis la sortie.
+- **« Chasser de la main »** (`shoo`, 2,5 s) : la pince pend devant lui, puis part du revers vers la sortie en s'ouvrant, deux fois. Ses yeux redescendent sur son travail.
+- Les deux gestes suivent la sortie ouverte, à droite comme à gauche. Dans Animer et Meshs, où aucune sortie n'est ouverte, il montre le sol à sa droite.
+- Aucune articulation ajoutée : « Poignet, plie » porte le battement, « Pince, s'ouvre » le « ouste ». Les clés se règlent dans Animer comme les autres.
+- Un geste demandé se redessine 20 fois par seconde de près, au lieu de 10 pour son travail. Au niveau 1, la caméra `vue-clerk` est un peu plus serrée et reste 6,5 s.

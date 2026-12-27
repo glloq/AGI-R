@@ -115,6 +115,37 @@ describe('une copie de CLERK à son guichet', () => {
     library.dispose();
   });
 
+  test('elle montre la sortie bras levé, la pince de haut en bas, du côté de la sortie (greg, 2026-12-27)', async () => {
+    const { library } = await published(make());
+    const copy = atCounter(library);
+    for (const [exit, near, other] of [[[-1.6, 0.4, 2], 'droit', 'gauche'], [[1.6, 0.4, 2], 'gauche', 'droit']] as const) {
+      /** The way of the claws, from the wrist to between the fingers, against the way to the exit. */
+      const at = (gesture: string, seconds: number) => {
+        const now = work(gesture, seconds);
+        copy.mover.update(copy.object, 200 + seconds + (near === 'droit' ? 0 : 50), { ...now, clerk: { ...now.clerk!, exit } } as RigWork);
+        const wrist = copy.place(`poignet-${near}-tourne`), way = copy.place(`pince-${near}`).add(copy.place(`pince-${near}-2`)).multiplyScalar(0.5).sub(wrist).normalize();
+        return { wrist, way, off: way.angleTo(new Vector3(...exit).sub(wrist)) * 180 / Math.PI, other: copy.place(`poignet-${other}-tourne`).y };
+      };
+      const shoulder = 1.4;
+      for (const seconds of [1, 1.8, 2.3, 3]) {
+        const down = at('point', seconds);
+        expect(down.wrist.y, `${near} ${seconds} s`).toBeGreaterThan(shoulder);
+        expect(down.off, `${near} ${seconds} s`).toBeLessThan(8);
+        expect(down.other).toBeLessThan(shoulder - 0.05);
+      }
+      for (const seconds of [1.55, 2.05, 2.55]) expect(at('point', seconds).way.y).toBeGreaterThan(at('point', 1).way.y + 0.6);
+      // « Ouste »: hanging claws, thrown out to the exit, twice.
+      for (const [cocked, thrown] of [[0.45, 0.8], [1.2, 1.6]] as const) {
+        const [before, after] = [at('shoo', cocked), at('shoo', thrown)];
+        expect(before.way.y).toBeLessThan(-0.6);
+        expect(after.way.y).toBeGreaterThan(0.2);
+        expect((after.wrist.x - before.wrist.x) * Math.sign(exit[0])).toBeGreaterThan(0.2);
+      }
+    }
+    copy.mover.dispose();
+    library.dispose();
+  });
+
   test('une limite réglée dans Meshs l’arrête', async () => {
     const asset = make();
     const limited = { ...asset, config: { ...asset.config, parts: asset.config.parts.map(part => (part.id === 'epaule-droit-leve' ? { ...part, travel: 20 } : part)) } } as MeshAsset;
