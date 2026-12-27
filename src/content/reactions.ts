@@ -1,5 +1,6 @@
 import { CLERK_DISPLAY, CLERK_TEXT, clerkEvents } from './clerk';
 import { clerkGestures } from './clerk-gestures';
+import { companionEvents, companionGestures } from './companion';
 import { zPetEvents, zPetOrders, zPetGestures } from './z-pet';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
@@ -313,6 +314,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  /** CHIEN-1 (docs/201): a quadruped sees R-01 come or go, or is stopped by it on its route. */
+  z.strictObject({ on: z.literal('companion'), entity: id, event: z.enum(companionEvents) }),
   /** CLERK-1 (docs/197): a counter receives R-01, turns it down, or saw it leave by an exit. */
   z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents) }),
   /** Z-PET-1 (docs/199): a Z-PET wakes up, sees R-01, is touched, sees it leave, falls asleep. */
@@ -463,6 +466,8 @@ const simpleSteps = [
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
   /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
+  /** CHIEN-1 (docs/201): a quadruped makes a gesture, for `seconds` (absent: once). */
+  step({ do: z.literal('companion'), entity: id, gesture: z.enum(companionGestures), seconds: z.optional(num(0.5, 60)) }),
   /** CLERK-2 (docs/197 § 7): a counter makes a gesture, or shows a text on its display, for `seconds` (absent: as long as the gesture). */
   step({ do: z.literal('clerk'), entity: id, gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_DISPLAY), z.regex(CLERK_TEXT))), seconds: z.optional(num(0.5, 60)) }),
   /** Z-PET-1 (docs/199): a Z-PET makes a gesture and says what goes with it; asleep until told to wake up. */
@@ -624,7 +629,7 @@ export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>,
 
 type SignalType = 'boolean' | 'number';
 export interface ReactionRoom {
-  readonly entities: readonly { readonly id: string; readonly label: string; readonly slime?: unknown; readonly mechanism?: { readonly type: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label: string; readonly slime?: unknown; readonly companion?: unknown; readonly mechanism?: { readonly type: string } | undefined }[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input: string }[];
   readonly reactions?: readonly Reaction[] | undefined;
   readonly memories?: readonly Memory[] | undefined;
@@ -812,6 +817,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
+        case 'companion': if (!entities.get(step.entity)?.companion) issue([...at, 'entity'], 'Cette action commande un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
         case 'clerk':
           if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
           else if (!step.gesture && !step.text) issue(at, 'Choisissez un geste ou un texte.');
@@ -880,6 +886,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent du niveau.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
         case 'clerk': if (entities.get(trigger.entity)?.mechanism?.type !== 'clerk') issue(where, 'Ce déclencheur nomme un guichet absent du niveau.'); break;
+        case 'companion': if (!entities.get(trigger.entity)?.companion) issue(where, 'Ce déclencheur nomme un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
         case 'z-pet': if (entities.get(trigger.entity)?.mechanism?.type !== 'z-pet') issue(where, 'Ce déclencheur nomme un Z-PET absent du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;

@@ -17,7 +17,7 @@ Le jeu dessine une machine (`kit/assets-decor-37.ts`) ou un robot (`assets-decor
 | AGV, AGV à palettes | 2 roues |
 | Camion autonome | 6 roues |
 | Aspirateur robot | tourelle et brosse |
-| Quadrupède | 8 (cuisses et pattes) |
+| Quadrupède | 10 (cuisses, pattes, tête et antenne) |
 | Drone | 4 hélices |
 
 - On les trouve dans Bibliothèque › Animés › « Machines et robots du kit », par la recherche, ou en ouvrant l'objet du niveau. Le mouvement est joué dès l'ouverture, jusqu'à « Arrêter ».

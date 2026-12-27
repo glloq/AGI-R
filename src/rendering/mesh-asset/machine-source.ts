@@ -12,6 +12,7 @@ import { models as moreMachines } from '../kit/assets-decor-39';
 import { fitTo, REST, type Pose } from '../kit/machine-rig';
 import type { Mesher, Vec3 } from '../kit/mesher';
 import { hiddenTriangles } from '../kit/solids';
+import { QUADRUPED_LEGS } from '../../content/kit-joints';
 import { CLERK_PARTS } from '../../content/clerk-parts';
 import { clerkAsset } from './clerk-source';
 import { Z_PET_PARTS } from '../../content/z-pet-parts';
@@ -35,6 +36,8 @@ interface Joint {
   readonly axis: AssetPart['axis'];
   /** The part that carries it (its place in the model); absent: the fixed body. */
   readonly on?: number;
+  /** A part the cycle leaves alone: its two ends (° or m) from its modelled pose, where it rests. */
+  readonly ends?: readonly [number, number];
 }
 
 /** One cycle shown by the clip: the keys (shares of `seconds`), and the pose at each of them. */
@@ -161,10 +164,10 @@ const robotCycles: { readonly [K in Extract<MovingMachine, keyof typeof robots>]
   agv: { joints: [turn(1, 'roue-gauche', 'Roue gauche', 'x'), turn(2, 'roue-droite', 'Roue droite', 'x')], seconds: 1.6, keys: [0, 1], input: 'loop', at: t => ({ forward: t * 2 * TURN * 0.075 }) },
   'robot-vacuum': { joints: [turn(1, 'tourelle', 'Tourelle', 'y'), turn(2, 'brosse', 'Brosse', 'y')], seconds: 7, keys: [0, 1], input: 'loop', at: t => ({ forward: t * TURN / 3 }) },
   quadruped: {
-    joints: ['avant gauche', 'avant droite', 'arrière gauche', 'arrière droite'].flatMap((leg, k) => {
-      const id = leg.replace('è', 'e').replace(' ', '-');
-      return [turn(1 + k * 2, `cuisse-${id}`, `Cuisse ${leg}`, 'x'), turn(2 + k * 2, `patte-${id}`, `Patte ${leg}`, 'x', 1 + k * 2)];
-    }),
+    joints: [
+      ...QUADRUPED_LEGS.flatMap(([id, leg], k) => [turn(1 + k * 2, `cuisse-${id}`, `Cuisse ${leg}`, 'x'), turn(2 + k * 2, `patte-${id}`, `Patte ${leg}`, 'x', 1 + k * 2)]),
+      { ...turn(9, 'tete', 'Tête', 'y'), ends: [-80, 80] }, { ...turn(10, 'antenne', 'Antenne', 'z'), ends: [-45, 45] },
+    ],
     // A stride of 30 cm at its usual speed.
     seconds: 0.5, keys: even(12), input: 'loop', at: t => ({ forward: t * 0.3, going: 1 }),
   },
@@ -277,10 +280,10 @@ export function machineAsset(id: MovingMachine, assetId: string, now: string, sp
   const shares = cycle.joints.map((joint, index) => {
     const amounts = cycle.keys.map(key => taken[index]!.get(key)!);
     const unit = joint.kind === 'turn' ? 1e3 : 1e5;
-    const ends = [round(Math.min(0, ...amounts), unit), round(Math.max(0, ...amounts), unit)] as const;
+    const ends = joint.ends ?? [round(Math.min(0, ...amounts), unit), round(Math.max(0, ...amounts), unit)] as const;
     // From its rest to its far end; a part that goes both ways gets a low end.
     const [min, travel] = ends[0] === 0 ? [0, ends[1]] : ends[1] === 0 ? [0, ends[0]] : ends;
-    configured.push({ id: joint.id, node: groupOf.get(joint.part)!, kind: joint.kind, axis: joint.axis, travel, ...(min ? { min } : {}), input: 'value', seconds: Math.min(10, seconds) });
+    configured.push({ id: joint.id, node: groupOf.get(joint.part)!, kind: joint.kind, axis: joint.axis, travel, ...(min ? { min } : {}), input: 'value', ...(joint.ends ? { rest: 'model' as const } : {}), seconds: Math.min(10, seconds) });
     return amounts.map(value => Math.min(1, Math.max(0, round((value - min) / (travel - min)))));
   });
   const clip: AssetClip = {
