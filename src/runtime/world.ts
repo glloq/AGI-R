@@ -316,8 +316,12 @@ export interface JacketGesture {
   /** `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
+  /** `tug`: the good pull, twice as far. */
+  readonly hard?: boolean;
   /** `drop`: how high it comes to lie (world y, m); absent, it falls and is gone. */
   readonly rest?: number;
+  /** `drop`: thrown in a high arc to there (x, z). */
+  readonly into?: readonly [number, number];
 }
 
 type SafePlace = { position: Position; heading: number };
@@ -1645,11 +1649,19 @@ export class World {
   }
 
   /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
-  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string, rest?: number) {
+  private jacketMove(mode: JacketGesture['mode'], more: Omit<JacketGesture, 'mode' | 'at'>) {
     if (mode === 'take') this.wearJacket(false);
-    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}), ...(rest ? { rest } : {}) };
+    this.gesture = { mode, at: this.time, ...more };
     this.changes++;
     return true;
+  }
+
+  /** Where the straitjacket ends: thrown into `into` (its bottom, unless `rest` says higher), or straight down to `rest`. */
+  private jacketBin(rest: number, into: string): Pick<JacketGesture, 'rest' | 'into'> {
+    const bin = this.entities.get(into);
+    if (!bin) return rest ? { rest } : {};
+    const [x, y, z] = this.position(bin);
+    return { rest: rest || Math.max(0.01, y - bin.size[1] / 2), into: [x, z] };
   }
 
   /**
@@ -3141,9 +3153,9 @@ export class World {
           // It puts down what R-01 holds, whatever lies in front (one thing at a time, as when it was written).
           case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(this.gripper.held?.id); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
-          case 'jacket-tug': return this.jacketMove('tug');
-          case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
-          case 'jacket-drop': return this.jacketMove('drop', undefined, undefined, action.rest);
+          case 'jacket-tug': return this.jacketMove('tug', action.hard ? { hard: true } : {});
+          case 'jacket-take': return this.jacketMove('take', { entity: action.entity, part: action.part });
+          case 'jacket-drop': return this.jacketMove('drop', this.jacketBin(action.rest, action.into));
           case 'arms': return this.setArms(action.out);
           case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about, action.centre);
           default: return false;

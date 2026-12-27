@@ -509,7 +509,7 @@ export function reassignEntity(animations: Animations, from: string, to: string)
     tracks: clip.tracks.map((track): AnimationTrack => {
       if (track.type === 'keys' || track.type === 'behaviour') return track.targets.includes(from) ? { ...track, targets: [...new Set(track.targets.map(swap))] } : track;
       if (track.type === 'events') return { ...track, events: track.events.map(event => (event.do === 'wait' && event.signal === from ? { ...event, signal: to } : event)) };
-      if (track.type === 'robot') return { ...track, actions: track.actions.map(action => (action.do === 'interact' && action.entity === from ? { ...action, entity: to } : action)) };
+      if (track.type === 'robot') return { ...track, actions: track.actions.map(action => ((action.do === 'interact' || action.do === 'jacket-take') && action.entity === from ? { ...action, entity: to } : action.do === 'jacket-drop' && action.into === from ? { ...action, into: to } : action)) };
       if (track.type === 'camera') return { ...track, shots: track.shots.map(shot => (shot.view ? { ...shot, view: swapView(shot.view) } : shot)) };
       return track;
     }),

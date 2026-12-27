@@ -101,10 +101,14 @@ const robotShapes = [
    * and snaps back), taken off by `part` of `entity` (it follows that part; the gripper comes back),
    * let go (it falls and is gone). Instant, they never hold the clip.
    */
-  { do: z.literal('jacket-tug') },
+  /** `hard`: the good pull (SORTIE-5): three heaves, stretched twice as far; `jacket-take` ends it, or it snaps back. */
+  { do: z.literal('jacket-tug'), hard: z._default(z.boolean(), false) },
   { do: z.literal('jacket-take'), entity: id, part: text(1, 64) },
-  /** `rest`: the height it comes to lie at (world, m: the bottom of a bin); 0, it falls and is gone (SORTIE-4). */
-  { do: z.literal('jacket-drop'), rest: z._default(num(0, 50), 0) },
+  /**
+   * `rest`: the height it comes to lie at (world, m: the bottom of a bin); 0, it falls and is gone
+   * (SORTIE-4). `into`: the object it is thrown into, in a high arc (SORTIE-5); empty, it just falls.
+   */
+  { do: z.literal('jacket-drop'), rest: z._default(num(0, 50), 0), into: z._default(text(0, 64), '') },
   /** The arms brought out or stowed, as the player does with R (SORTIE-4); refused while the straitjacket is on. */
   { do: z.literal('arms'), out: z.boolean() },
   /**

@@ -9,12 +9,11 @@ export type { NeuralBootConfig } from './engine';
  * frame (engine, styles, markup): it imports nothing of the game.
  *
  * Phases of one start (§ 2): `boot-visible` (first frame) → `loading` (real steps arrive) →
- * `awaiting-choice` (home screen over the mini-world, inputs paused) → `preparing-level` →
  * `playable-ready` (the room's first image is drawn: the cube opens) → `absorbing` (the ball is
  * taken in) → `transferred` (the iris closed: the game takes the view) → `disposed`. `failed` when
  * the load fails: the boot gives way at once and never hands over a black view.
  */
-export type NeuralBootPhase = 'boot-visible' | 'loading' | 'awaiting-choice' | 'preparing-level' | 'playable-ready' | 'absorbing' | 'transferred' | 'disposed' | 'failed';
+export type NeuralBootPhase = 'boot-visible' | 'loading' | 'playable-ready' | 'absorbing' | 'transferred' | 'disposed' | 'failed';
 
 export interface NeuralBoot {
   readonly phase: NeuralBootPhase;
@@ -23,11 +22,6 @@ export interface NeuralBoot {
   setLevelTitle(title: string): void;
   /** The text of the Zindustries panel: the author's message, then the internal transmissions. */
   setText(text: string): void;
-  /**
-   * A screen of the game shown over the mini-world (the home screen when a save exists): the ball
-   * and camera wait meanwhile. `undefined` puts it back where it was.
-   */
-  over(screen: HTMLElement | undefined): void;
   /** The level is really playable (its first image is drawn): the cube opens. Once; false otherwise. */
   ready(): boolean;
   /** Resolves when the player entered the cube and the boot gave the view to the game. */
@@ -96,14 +90,11 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
   });
   // A failed start is reported by the page, not by an unhandled rejection.
   transferred.catch(() => undefined);
-  let parked: { screen: HTMLElement; parent: Node; next: Node | null } | undefined;
-
   /** Frees everything the boot holds: loop, listeners, audio, canvases, markup, shadow content. */
   function release(next: 'disposed' | 'failed') {
     if (phase === 'disposed' || phase === 'failed') return;
     phase = next;
     listening.abort();
-    handle.over(undefined);
     engine?.dispose();
     engine = undefined;
     root.replaceChildren();
@@ -169,23 +160,8 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     setText(text) {
       if (phase !== 'transferred') engine?.setLoreText(text);
     },
-    over(screen) {
-      if (parked && parked.screen !== screen) {
-        parked.screen.removeAttribute('slot');
-        parked.parent.insertBefore(parked.screen, parked.next);
-        parked = undefined;
-      }
-      if (screen && !parked && engine) {
-        parked = { screen, parent: screen.parentNode!, next: screen.nextSibling };
-        screen.slot = 'over';
-        host.append(screen);
-      }
-      engine?.setInputPaused(Boolean(parked));
-      if (parked) phase = 'awaiting-choice';
-      else if (phase === 'awaiting-choice') phase = 'preparing-level';
-    },
     ready() {
-      if (!engine || (phase !== 'loading' && phase !== 'preparing-level' && phase !== 'boot-visible')) return false;
+      if (!engine || (phase !== 'loading' && phase !== 'boot-visible')) return false;
       if (!engine.authorizeStart()) return false;
       phase = 'playable-ready';
       progress = 1;

@@ -108,6 +108,11 @@ export class Journey {
     return goal && this.rooms.get(goal.room)?.active(goal.entity) ? goal.message : undefined;
   }
 
+  /** R-01 took an exit of a room that leads nowhere else: the game is over, nothing is left to resume. */
+  get finished() {
+    return this.active.won && !this.manifest.routes.some(route => route.from === this.active.room.id);
+  }
+
   get campaign() {
     return this.manifest.id;
   }
@@ -159,10 +164,9 @@ export class Journey {
 
   /**
    * Resumes a save of any version (DP9): a v1 or v2 one is upgraded first, by a module loaded only
-   * then. With `apply` false, only says what would happen (the home screen offers « Continuer »
-   * for a save that resumes).
+   * then. One that cannot resume leaves the visit as it starts.
    */
-  async resume(input: unknown, apply = true): Promise<ResumeResult> {
+  async resume(input: unknown): Promise<ResumeResult> {
     const version = typeof input === 'object' && input !== null ? (input as { version?: unknown }).version : undefined;
     let checkpoint = input;
     let legacyPhoto: KeptPhotoData | undefined;
@@ -180,11 +184,9 @@ export class Journey {
     }
     const plan = this.plan(checkpoint);
     if (!('saved' in plan)) return plan;
-    if (apply) {
-      this.apply(plan);
-      const disk = legacyPhoto ? this.firstPhotoDisk() : undefined;
-      this.legacyPhoto = disk && legacyPhoto ? { disk, data: legacyPhoto } : undefined;
-    }
+    this.apply(plan);
+    const disk = legacyPhoto ? this.firstPhotoDisk() : undefined;
+    this.legacyPhoto = disk && legacyPhoto ? { disk, data: legacyPhoto } : undefined;
     return plan.outcome;
   }
 

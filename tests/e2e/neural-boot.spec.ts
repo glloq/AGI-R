@@ -92,35 +92,26 @@ test('la salle ne joue pas avant le transfert : le robot attend sous le mini-mon
   await enterThroughBoot(page);
 });
 
-test('une partie sauvegardée : l’accueil passe par-dessus le mini-monde, qui attend le choix', async ({ page }) => {
+test('une partie sauvegardée reprend seule : aucun menu par-dessus le mini-monde (greg, 2026-12-27)', async ({ page }) => {
   // A room whose start writes a checkpoint at once (the empty room N1 has nothing to save yet).
   await serveCampaignFixture(page);
   await page.goto('./');
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   await page.reload();
-  const home = page.locator('#neural-boot [data-game-home]');
-  await expect(home).toBeVisible({ timeout: 30_000 });
-  // The ball and the camera wait: the boot's controls are greyed while the choice is open.
-  await expect.poll(async () => (await bootState(page))?.locked).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.dataset.neuralReadyAt)).toBeUndefined();
-  await home.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.locator('[data-game-home]')).toBeHidden();
-  // The screen went back to the game's stage, the ball flies again.
-  await expect(page.locator('.stage [data-game-home]')).toHaveCount(1);
-  await expect.poll(async () => (await bootState(page))?.locked).toBe(false);
+  // The level gets ready without a click, the ball can move meanwhile.
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.neuralReadyAt ?? null), { timeout: 60_000 }).not.toBeNull();
+  expect((await bootState(page))?.locked).toBe(false);
+  await expect(page.getByRole('button', { name: /Continuer|Nouvelle partie/ })).toHaveCount(0);
   await enterThroughBoot(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
-test('?boot=classique garde l’ancien écran de démarrage et son accueil', async ({ page }) => {
+test('?boot=classique garde l’ancien écran de démarrage, puis joue sans rien demander', async ({ page }) => {
   // The light game (one empty room): what is looked at is the player, not the level.
   await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./?boot=classique');
   await expect(page.locator('#neural-boot')).toHaveCount(0);
-  const home = page.locator('[data-game-home]');
-  await expect(home).toBeVisible({ timeout: 30_000 });
-  await home.getByRole('button', { name: 'Nouvelle partie' }).click();
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-held', 'true');
   await expect(page.locator('#boot')).toBeHidden();

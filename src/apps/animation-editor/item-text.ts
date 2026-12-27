@@ -26,9 +26,9 @@ export function itemText(item: { readonly do: string }, names: ItemNames): strin
     case 'react': return MOODS[action.mood];
     case 'gesture': return 'Geste';
     case 'straitjacket': return action.on ? 'Camisole remise' : 'Camisole ôtée';
-    case 'jacket-tug': return 'Camisole tirée';
+    case 'jacket-tug': return action.hard ? 'Camisole tirée à fond' : 'Camisole tirée';
     case 'jacket-take': return `Camisole prise par « ${names.entity(action.entity)} »`;
-    case 'jacket-drop': return 'Camisole lâchée';
+    case 'jacket-drop': return action.into ? `Camisole lancée dans « ${names.entity(action.into)} »` : 'Camisole lâchée';
     case 'arms': return action.out ? 'Bras sortis' : 'Bras rangés';
     case 'carried': return `Porté, cap ${action.heading}°`;
     case 'sound': return cueLabels[action.cue];
