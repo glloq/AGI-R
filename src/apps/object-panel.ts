@@ -38,6 +38,7 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { clerkExitsSection, puppetGesturesSection } from './clerk-panel';
+import { companionSection } from './companion-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -2175,6 +2176,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
+      const minds = companionSection(entity, room, change => { editRoom(change); void render(true); });
+      if (minds) body.append(minds);
       const gestures = puppetGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
       if (gestures) body.append(gestures);
       if (rewardable(entity)) body.append(rewardSection(room, entity));

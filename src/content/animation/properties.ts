@@ -1,4 +1,4 @@
-import { kitJoints } from '../kit-joints';
+import { hasKitJoints } from '../jointed-models';
 
 /**
  * Central registry of what an animation may change. A track names a property by its id: never a
@@ -153,7 +153,7 @@ const definitions = [
     description: 'Course d’une pièce ou d’un clip du modèle (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',
     impact: { physics: false, shadows: true, puzzles: false }, neutral: 0, additive: false,
-    unavailable: entity => (entity.importedModel || kitJoints(entity.model) ? undefined : 'Réservé aux modèles articulés.'),
+    unavailable: entity => (entity.importedModel || hasKitJoints(entity.model) ? undefined : 'Réservé aux modèles articulés.'),
   },
 ] as const satisfies readonly PropertyDefinition[];
 

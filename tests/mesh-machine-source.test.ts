@@ -54,7 +54,8 @@ describe('machines et robots du kit dans Meshs', () => {
       const [clip] = asset.config.clips;
       expect(clip!.parts).toHaveLength(asset.config.parts.length);
       expect(asset.config.parts.length).toBeGreaterThan(0);
-      clip!.parts.forEach((_, k) => expect(Math.max(...clip!.keys.map(key => key.shares[k]!)) - Math.min(...clip!.keys.map(key => key.shares[k]!))).toBeGreaterThan(0.2));
+      // A part the cycle leaves alone (the head of the quadruped, CHIEN-1) only moves by hand, from where it is modelled.
+      clip!.parts.forEach((_, k) => asset.config.parts[k]!.rest === 'model' || expect(Math.max(...clip!.keys.map(key => key.shares[k]!)) - Math.min(...clip!.keys.map(key => key.shares[k]!))).toBeGreaterThan(0.2));
       if (clip!.input === 'loop') {
         // Its end is its start: whole turns, or the same place.
         const [first, last] = [0, clipDuration(clip!)].map(time => box(asset, posedMatrices(asset, clipShares(clip!, time))));

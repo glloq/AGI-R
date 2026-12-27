@@ -52,14 +52,16 @@ export function clerkExitsSection(entity: Entity, room: Room, edit: (change: (ro
  */
 export function puppetGesturesSection(entity: Entity, room: Room, edit: (change: (room: Room) => Room) => void, animate?: (clip: string) => void): HTMLElement | undefined {
   const puppet = puppetOf(entity);
-  if (!puppet) return undefined;
+  // A quadruped that does not mind R-01 has no moment (lot CHIEN-1).
+  if (!puppet || (puppet.id === 'companion' && !entity.companion)) return undefined;
   const { id } = entity;
   const section = el('section', {}, el('h3', {}, 'Gestes'));
   section.dataset.puppetGestures = puppet.id;
   const clips = puppetClips(room, id);
-  for (const { event, words: what, gesture: usual } of puppet.moments) {
+  for (const { event, words: what, gesture: usual, route } of puppet.moments) {
+    if (route && !entity.route) continue;
     const chosen = momentChoice(room, id, event, puppet);
-    const pick = el('select', {}, new Option('À sa façon', ''));
+    const pick = el('select', {}, new Option(usual ? 'À sa façon' : 'Rien', ''));
     pick.append(el('optgroup', { label: 'Gestes tout faits' }, ...Object.entries(puppet.gestures).map(([gesture, { label }]) => new Option(label, `g:${gesture}`))));
     const listed = [...clips, ...(room.animations?.clips ?? []).filter(clip => chosen === `c:${clip.id}` && !clips.includes(clip))];
     if (listed.length) pick.append(el('optgroup', { label: 'Animations du niveau' }, ...listed.map(clip => new Option(clip.label, `c:${clip.id}`))));
@@ -69,13 +71,13 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     pick.setAttribute('aria-label', words);
     pick.onchange = () => edit(current => setMoment(current, id, event, (pick.value || undefined) as MomentChoice | undefined, puppet));
     const row = el('div', { className: 'clerk-gesture' }, el('span', {}, words), pick);
-    if (animate) {
+    if (animate && (chosen ?? usual)) {
       const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Animer' : 'En faire une animation à vous, modifiable dans Animer' }, '✎');
       open.dataset.puppetAnimate = event;
       open.setAttribute('aria-label', `${words} : modifier dans Animer`);
       open.onclick = () => void (async () => {
         if (chosen?.startsWith('c:')) { animate(chosen.slice(2)); return; }
-        const gesture = chosen ? chosen.slice(2) : usual;
+        const gesture = chosen ? chosen.slice(2) : usual!;
         const keys = gestureKeysFor(await puppetGestureKeys(puppet, gesture), entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined);
         let clip: string | undefined;
         edit(current => {
@@ -90,6 +92,6 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     }
     section.append(row);
   }
-  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.`));
+  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
   return section;
 }

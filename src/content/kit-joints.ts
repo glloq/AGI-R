@@ -47,6 +47,29 @@ export const CLERK_JOINTS: readonly KitJoint[] = [
   ]),
 ];
 
+/** The legs of the quadruped, in the order of its parts: its own right is on −x, it faces +z. */
+export const QUADRUPED_LEGS = [['avant-droite', 'avant droite'], ['avant-gauche', 'avant gauche'], ['arriere-droite', 'arrière droite'], ['arriere-gauche', 'arrière gauche']] as const;
+/** At rest it stands: its feet follow its body until an animation takes a leg (lot CHIEN-1, docs/201). */
+export const QUADRUPED_JOINTS: readonly KitJoint[] = [
+  ...joints('Corps', [
+    ['corps-monte', 'Corps, monte', 'y', -0.2, 0.3, 'm', 0],
+    ['corps-cabre', 'Corps, se cabre', 'x', -40, 40, '°', 0],
+    ['corps-penche', 'Corps, penche', 'z', -20, 20, '°', 0],
+    ['corps-tourne', 'Corps, tourne', 'y', -30, 30, '°', 0],
+  ]),
+  ...joints('Tête et antenne', [
+    ['tete-tourne', 'Tête, tourne', 'y', -80, 80, '°', 0],
+    ['tete-leve', 'Tête, se lève', 'x', -45, 45, '°', 0],
+    ['tete-penche', 'Tête, penche', 'z', -30, 30, '°', 0],
+    ['antenne', 'Antenne, remue', 'z', -45, 45, '°', 0],
+  ]),
+  ...QUADRUPED_LEGS.flatMap(([id, label]) => joints(`Patte ${label}`, [
+    [`cuisse-${id}`, 'Cuisse', 'x', -120, 120, '°', 29],
+    [`patte-${id}`, 'Genou', 'x', -165, 0, '°', -58],
+  ])),
+];
+
+
 /** The Z-PET (lot Z-PET-1, docs/199): its own right and left; it rests with its eyes wide open. */
 export const Z_PET_JOINTS: readonly KitJoint[] = [
   ...joints('Tête', [
@@ -61,11 +84,11 @@ export const Z_PET_JOINTS: readonly KitJoint[] = [
   ...joints('Corps', [['bascule', 'Bascule en avant', 'x', -9.2, 9.2, '°', 0]]),
 ];
 
-const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS, 'z-pet': Z_PET_JOINTS };
+const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS, quadruped: QUADRUPED_JOINTS, 'z-pet': Z_PET_JOINTS };
 /** The joints of a model of the kit; undefined when an animation can only move it whole. */
 export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf[model]);
 /** Where a value stands in the travel of its joint. */
 export const jointShare = (joint: Pick<KitJoint, 'from' | 'to'>, value: number) => (value - joint.from) / (joint.to - joint.from);
 export const jointValue = (joint: Pick<KitJoint, 'from' | 'to'>, share: number) => joint.from + (joint.to - joint.from) * share;
 /** The name of its track in « Animer »: a joint alone does not say which arm. */
-export const jointTitle = (joint: Pick<KitJoint, 'label' | 'group'>) => (joint.group.startsWith('Bras') ? `${joint.group} : ${joint.label.toLowerCase()}` : joint.label);
+export const jointTitle = (joint: Pick<KitJoint, 'label' | 'group'>) => (/^(Bras|Patte)/.test(joint.group) ? `${joint.group} : ${joint.label.toLowerCase()}` : joint.label);
