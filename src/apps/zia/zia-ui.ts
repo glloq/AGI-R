@@ -260,7 +260,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   /** Whether her last message waits for an answer: a choice to pick, or words to write. */
   const waitsFor = (who: AiCastId) => {
     const last = thread(who).at(-1);
-    return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined);
+    return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined)
+      || thread(who).some(post => post.choices && post.answered === undefined && world.dialogues.waits(post.seq));
   };
   const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);

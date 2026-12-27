@@ -93,6 +93,26 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set, who: AiCast
   ];
 }
 
+/** REPLIQUES-3 (docs/192): « Relancer » — what she writes while a question has no answer. */
+export function nudgeFields(node: Of<'choice'> | Of<'typed'>, set: Set): Node[] {
+  const { nudge, ...bare } = node;
+  const on = h('input', { type: 'checkbox', checked: nudge !== undefined });
+  on.dataset.dlgNudge = '';
+  on.onchange = () => set(on.checked ? { ...node, nudge: { after: 20, times: 2 } } : bare as typeof node, on.checked ? 'Sans réponse après 20 s, elle relance le joueur, deux fois au plus.' : 'Elle attend la réponse sans relancer.');
+  const box = h('div', { className: 'dlg-nudge' }, h('label', { className: 'term-hint', title: 'La question attend toujours : elle écrit seulement une notification de plus' }, on, ' Relancer si le joueur ne répond pas'));
+  if (!nudge) return [box];
+  const put = (next: Partial<typeof nudge>) => set({ ...node, nudge: { ...nudge, ...next } });
+  return [box,
+    field('Relancer après (s)', input(nudge.after, value => { const after = Number(value); if (after >= 5 && after <= DIALOGUE_LIMITS.wait) put({ after }); }, 'number', 'Secondes avant de relancer', 'dlg-nudge-after')),
+    field('Fois au plus', input(nudge.times, value => { const times = Math.round(Number(value)); if (times >= 1 && times <= DIALOGUE_LIMITS.nudges) put({ times }); }, 'number', 'Nombre de relances', 'dlg-nudge-times')),
+    field('Ce qu’elle écrit', area(nudge.text ?? '', value => {
+      const { text, ...rest } = nudge;
+      void text;
+      set({ ...node, nudge: value.trim() ? { ...rest, text: value.trim().slice(0, 200) } : rest });
+    }, 2, 'Texte de la relance', 'dlg-nudge-text')),
+    h('p', { className: 'term-hint', textContent: 'Vide : sa réplique type « relancer le joueur », dans sa voix. Sans réseau, elle attend.' })];
+}
+
 const always = (term: Term): Condition => ({ mode: 'all', terms: [term] });
 /** The cases of one thing read: each mood of an AI, the steps of her affection, the values of a memory. */
 function casesOf(room: Room, subject: string): Of<'cases'>['cases'] {

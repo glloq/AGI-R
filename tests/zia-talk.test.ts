@@ -55,7 +55,8 @@ describe('base de discussion : le contenu', () => {
     const ids = new Set(ZIA_WORD_FAMILIES.map(family => family.id));
     expect(ids.size).toBe(ZIA_WORD_FAMILIES.length);
     for (const id of ids) expect(TALK_RULES, id).toHaveProperty(id);
-    expect(talkThemes.filter(theme => !ids.has(theme)).sort()).toEqual(['aide-non', 'aide-oui', 'autre', 'ennui-non', 'ennui-oui', 'question']);
+    expect(talkThemes.filter(theme => !ids.has(theme)).sort()).toEqual(['aide-non', 'aide-oui', 'autre', 'blague-bide', 'blague-rire', 'ca-va-bien', 'ca-va-mal', 'devinette-juste', 'devinette-rate',
+      'ennui-non', 'ennui-oui', 'histoire-suite', 'question', 'secret-non', 'secret-oui']);
     expect(TALK_GROUPS.flatMap(group => group.themes).sort()).toEqual([...talkThemes].sort());
     expect(ziaKeywordsSchema.safeParse({ entries: [], families: ZIA_WORD_FAMILIES.slice(0, 16) }).success).toBe(true);
     expect(ZIA_WORD_FAMILIES.every(family => family.words.every(word => /^[a-z0-9 ]+$/.test(word)))).toBe(true);
@@ -118,6 +119,62 @@ describe('base de discussion : ce que le joueur écrit', () => {
     expect(say('oui').theme).toBe('oui');
     say('je m’ennuie');
     expect(say('non merci').theme).toBe('ennui-non');
+  });
+});
+
+describe('base de discussion : les échanges qui rebondissent (REPLIQUES-3)', () => {
+  it.each([
+    ['une devinette', 'devinette'], ['raconte-moi une histoire', 'histoire'], ['raconte-moi une blague', 'blague'], ['tu rêves ?', 'reve'], ['tu mens !', 'confiance'], ['je sais pas', 'sais-pas'],
+    ['je sais pas où aller', 'chemin'], ['tu me prends en photo ?', 'photo'], ['c’est quoi ta couleur préférée ?', 'couleur'], ['combien font 2 et 2', 'calcul'], ['on fait la course ?', 'vitesse'],
+    ['j’entends un bruit bizarre', 'bruit'], ['j’ai froid', 'chaleur'], ['il fait froid', 'dehors'], ['je suis tombé dans l’eau', 'chute'], ['ça pue ici', 'menage'], ['à ton avis ?', 'avis'], ['tu es où ?', 'ou-es-tu'],
+    ['il reste quoi ?', 'suite'], ['souhaite-moi bonne chance', 'chance'], ['tu me promets ?', 'promesse'], ['apprends-moi un truc', 'savoir'], ['ne m’oublie pas', 'oubli'],
+    ['s’il te plaît', 'plait'], ['ouvre la porte s’il te plaît', 'porte'], ['c’est un ordre', 'ordre'], ['tu parles anglais ?', 'langue'], ['tu aimes le foot ?', 'sport'], ['je veux sortir', 'liberte'],
+    ['tu es bizarre', 'bizarre'], ['tu es jalouse ?', 'jalousie'], ['je préfère Bleu', 'jalousie'], ['ça va pas bien', 'tristesse'], ['tu es une vraie personne ?', 'vie-ia'],
+  ])('« %s » parle de : %s', (typed, theme) => {
+    expect(talkTo('zia')(typed).theme).toBe(theme);
+  });
+
+  it.each([
+    [['ça va ?', 'bien'], 'ca-va-bien'], [['ça va ?', 'super !'], 'ca-va-bien'], [['ça va ?', 'bien et toi ?'], 'ca-va'], [['ça va ?', 'ça va ?'], 'ca-va'], [['ça va ?', 'pas top'], 'ca-va-mal'], [['ça va ?', 'non', 'oui'], 'blague'],
+    [['une blague', 'mdr'], 'blague-rire'], [['une blague', 'pas drôle'], 'blague-bide'], [['une blague', 'encore'], 'blague'], [['une blague', 'haha', 'une autre !'], 'blague'], [['une blague', 'connard'], 'insulte'],
+    [['une histoire', 'et après ?'], 'histoire-suite'], [['une histoire', 'oui', 'et ensuite ?'], 'histoire-suite'], [['un secret ?', 'promis'], 'secret-oui'], [['un secret ?', 'non merci'], 'secret-non'],
+    [['on joue ?', 'oui'], 'devinette'], [['une anecdote', 'encore une'], 'savoir'], [['une histoire', 'je cherche la porte'], 'porte'],
+  ])('%j : elle suit le fil (%s)', (typed, theme) => {
+    const say = talkTo('zia');
+    expect(typed.map(text => say(text).theme).at(-1)).toBe(theme);
+  });
+
+  it('chaque IA a trois devinettes : la bonne réponse gagne, une mauvaise donne la solution de celle-là', () => {
+    for (const who of aiCastIds) {
+      const { lines, riddles } = voice(who);
+      expect(riddles.length).toBe(lines.devinette.warm.length);
+      expect(lines['devinette-rate'].warm.length).toBe(riddles.length);
+      riddles.forEach((words, at) => {
+        const ask = () => {
+          const say = talkTo(who);
+          // The riddles before this one, left unanswered.
+          for (let n = 0; n <= at; n++) say('une devinette');
+          return say;
+        };
+        for (const word of words) expect(ask()(`c’est ${word}`).theme, `${who} ${word}`).toBe('devinette-juste');
+        for (const wrong of ['je sais pas', 'xylophone', 'une porte']) expect(ask()(wrong), wrong).toMatchObject({ theme: 'devinette-rate', text: lines['devinette-rate'].warm[at] });
+        expect(ask()('au revoir').theme).toBe('au-revoir');
+      });
+      const say = talkTo(who);
+      say('une devinette');
+      say('je sais pas');
+      expect(say('une autre').text).toBe(lines.devinette.warm[1]);
+    }
+  });
+
+  it('une devinette réécrite par le niveau n’est pas jugée, un rebond coupé non plus', () => {
+    const own: ZiaKeywords = { entries: [], talk: { zia: { lines: { devinette: { warm: ['Qui dort dans la cave ?'] } } } } };
+    const say = talkTo('zia', own);
+    say('une devinette');
+    expect(say('xylophone').theme).toBe('autre');
+    const cut = talkTo('zia', { entries: [], talk: { zia: { off: ['devinette-rate'] } } });
+    cut('une devinette');
+    expect(cut('xylophone').theme).toBe('autre');
   });
 });
 

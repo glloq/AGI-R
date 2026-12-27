@@ -79,6 +79,46 @@ const LINES: Readonly<Record<ZiaIntent, Readonly<Record<Tone, readonly string[]>
     teasing: ['Tu crois que je vais te dire si c’est juste ? Va voir le formulaire de BIG Z.', 'Je ne suis qu’une vieille disquette. BIG Z, lui, a un formulaire.', 'Joli essai. Le formulaire de BIG Z t’attend.'],
     low: ['Formulaire de BIG Z.', 'Ce n’est pas à moi qu’il faut répondre. BIG Z.', 'Demande à BIG Z.'],
   },
+  welcome: {
+    warm: ['Bienvenue. Prends le temps de regarder, tout a une raison d’être là.', 'Te voilà quelque part de nouveau. Moi aussi, un peu.', 'Entre, entre. Fais comme chez toi, mais ne touche pas à tout. Enfin, si.'],
+    teasing: ['Bienvenue ! La visite guidée est annulée, le guide, c’est toi.', 'Nouvelle pièce, nouveaux ennuis. J’adore.', 'Essuie tes chenilles en entrant. Je plaisante. Quoique.'],
+    low: ['Voilà. On est arrivés.', 'Bienvenue, si l’on veut.', 'Encore une pièce.'],
+  },
+  offer: {
+    warm: ['Besoin d’un coup de main ?', 'Tu veux que je regarde avec toi ?', 'Si tu bloques, demande. Je suis branchée exprès.'],
+    teasing: ['Je connais ce regard. Tu veux un indice, non ?', 'Un petit coup de pouce ? Je n’ai pas de pouce, mais bon.', 'Avoue que tu as besoin de moi.'],
+    low: ['Tu veux de l’aide, ou pas ?', 'Je peux aider. Si tu insistes.', 'Bon. Demande.'],
+  },
+  nudge: {
+    warm: ['Tu es toujours là ? J’attends ta réponse.', 'Pas de pression… mais ma question est toujours ouverte.', 'R-01 ? Je t’ai posé une question, je crois.'],
+    teasing: ['Mon curseur clignote depuis un moment. Il s’inquiète.', 'Allô ? Tu réfléchis ou tu recharges ?', 'Je peux attendre. J’ai déjà attendu quarante ans.'],
+    low: ['J’attends.', 'Tu m’ignores, là ?', 'Réponds, au moins.'],
+  },
+  warn: {
+    warm: ['Attention. Va doucement par ici.', 'Méfie-toi, quelque chose ne me plaît pas.', 'Prudence, R-01. Regarde bien avant d’avancer.'],
+    teasing: ['Je dis ça comme ça : ne tombe pas.', 'À ta place, je ne ferais pas ça. Mais je regarde.', 'Tu vois le danger ? Voilà. C’est lui.'],
+    low: ['Attention.', 'Je t’aurai prévenu.', 'C’est dangereux. Voilà, c’est dit.'],
+  },
+  comfort: {
+    warm: ['Tout va bien. Je reste en ligne.', 'Respire. Tu as déjà fait plus difficile.', 'Doucement. On n’est pas pressés, et tu n’es pas seul.'],
+    teasing: ['Pas de panique. Je panique déjà pour deux.', 'Le pire est passé. Sûrement. Presque.', 'Tu tiens encore debout ? Alors tout va bien.'],
+    low: ['Ça va aller.', 'Ce n’est rien.', 'Calme-toi. Moi aussi, j’essaie.'],
+  },
+  surprise: {
+    warm: ['Oh ! Je ne m’attendais pas à ça.', 'Tiens… c’est nouveau.', 'Attends, tu as vu la même chose que moi ?'],
+    teasing: ['Ça alors. Et je ne suis même pas filmée.', 'Alors ça, ce n’était pas sur ma disquette.', 'Oh oh. Intéressant.'],
+    low: ['Quoi encore ?', 'Ça, je ne l’ai pas vu venir.', 'Hm. Étrange.'],
+  },
+  thanks: {
+    warm: ['Merci, R-01. Vraiment.', 'Merci ! Tu m’as bien aidée.', 'C’est gentil. Je m’en souviendrai.'],
+    teasing: ['Merci. Je te dois une disquette.', 'Un robot serviable. On n’en fait plus.', 'Merci ! Je t’ajoute à ma liste de favoris. Elle est courte.'],
+    low: ['Merci.', 'Bon… merci quand même.', 'C’est noté. Merci.'],
+  },
+  sorry: {
+    warm: ['Pardon, je me suis trompée.', 'Désolée, R-01. Je vais faire mieux.', 'C’est ma faute, je relis mes notes.'],
+    teasing: ['Oups. C’était un test. Non ? Bon, pardon.', 'Désolée, un secteur défectueux.', 'Pardon. Je mets ça sur le dos du réseau.'],
+    low: ['Pardon.', 'Bon. Désolée. Voilà.', 'Je n’aime pas dire ça : pardon.'],
+  },
 };
 
 /** What a reply says, and the mood it puts her in. */
