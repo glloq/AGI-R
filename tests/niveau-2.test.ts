@@ -396,8 +396,8 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(LEG_1.length + LEG_2.length - 4).toBeGreaterThanOrEqual(18);
     // Gates shut (before the first start, and all along a run), no wall lets R-01 through, even jumping.
     const world = athlete();
-    for (const [a, b] of RETURNS) for (const [from, to] of [[a, b], [b, a]] as const) {
-      place(world, ...cell(from)); mode(world, 'tall');
+    for (const kind of ['tall', 'compact'] as const) for (const [a, b] of RETURNS) for (const [from, to] of [[a, b], [b, a]] as const) {
+      place(world, ...cell(from)); mode(world, kind);
       world.apply({ type: 'jump', power: 1 } as WorldAction);
       expect(goes(world, [...cell(to)] as [number, number]), `${from} → ${to}`).toBe(false);
     }
