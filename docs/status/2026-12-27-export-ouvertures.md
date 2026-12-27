@@ -1,0 +1,7 @@
+# EXPORT-OUVERTURES : la pièce suivante garde ses murs dans le jeu exporté (2026-12-27)
+
+- **Défaut** (greg) : au niveau 1, juste avant une porte ou une ouverture, la pièce suivante apparaissait sans ses murs. Reproduit dans le build : depuis le local de stockage, `data-rooms-in-sight` valait `1/7` devant le passage bas ouvert, puis `2/7` sur le seuil.
+- **Cause** : l'export (`withPlanForPlay`, `src/content/game-export.ts`) vidait `doors` et `ducts` du plan, « déjà des objets ». Les pièces en vue (docs/162, `room-sight.ts`) y lisent pourtant les passages d'une pièce à l'autre. Le Lab garde le plan entier : le défaut n'y était pas visible. La lumière qui passe par une ouverture (`spills`, `room-mask.ts`) manquait aussi dans le jeu, pour la même raison.
+- **Correction** : l'export garde la place et la taille des ouvertures, et le tracé des conduits. Un jeu exporté avant, sans aucune ouverture dans son plan, est dessiné en entier (`room-sight-rule.ts`). Niveaux publiés régénérés (`npm run game:package`).
+- **Tests** : `tests/export-pieces-en-vue.test.ts` compare le Lab et le jeu exporté (niveau 1 et Usine) depuis chaque pièce et chaque conduit, portes fermées et ouvertes, puis la lumière des ouvertures. Tests unitaires et typecheck verts ; en images, dans Chromium (rendu logiciel), le passage bas et les portes du test 1, du test 2, du test 3 et de la cérémonie.
+- **Limites** : coût par image non mesuré sur matériel ; devant une ouverture, le jeu dessine maintenant deux ou trois pièces, comme le Lab.

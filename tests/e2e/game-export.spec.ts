@@ -29,8 +29,10 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');
   const text = readFileSync((await download.path())!, 'utf8');
   const level = JSON.parse(text);
-  // Only what plays: no plan doors (they are objects), no default values, walls without a name.
-  expect(level.floorPlan.doors ?? []).toEqual([]);
+  // Only what plays: of the plan's openings, where they are and their size (the rooms in sight are
+  // followed through them; their leaves are objects), no default values, walls without a name.
+  expect(level.floorPlan.doors.map((door: { id: string }) => door.id)).toEqual(expect.arrayContaining(['porte-rouge', 'porte-sombre']));
+  for (const door of level.floorPlan.doors) expect(['id', 'storey', 'x', 'z', 'kind', 'width', 'height', 'auto']).toEqual(expect.arrayContaining(Object.keys(door)));
   expect(text).not.toContain('"autoplay":false');
   expect(level.entities.find((entity: { structure?: string }) => entity.structure === 'wall').label).toBe('-');
   await expect(page.locator('[data-edit-status]')).toContainText(/exporté pour le jeu \(.* ko au lieu de .* ko/);
