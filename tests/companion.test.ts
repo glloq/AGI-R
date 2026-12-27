@@ -5,7 +5,8 @@ import { gestureClip, momentChoice, setMoment } from '../src/content/clerk-momen
 import { COMPANION_GESTURES, companionGestures } from '../src/content/companion';
 import { companionUsed } from '../src/content/companion-moments';
 import { hasKitJoints } from '../src/content/jointed-models';
-import { jointShare, kitJoints, QUADRUPED_JOINTS } from '../src/content/kit-joints';
+import { kitJoints } from '../src/content/kit-joint-list';
+import { jointShare, QUADRUPED_JOINTS } from '../src/content/kit-joints';
 import { kitAssets } from '../src/content/kit-catalog';
 import { createPiece } from '../src/content/pieces';
 import { PUPPETS } from '../src/content/puppets';

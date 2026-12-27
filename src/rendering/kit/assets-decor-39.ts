@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three';
+import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
 import { fixedPorts, needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
 import { cabinetDoor, port } from './fittings';
@@ -1051,4 +1052,6 @@ export const decorLot39Builders = {
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 
-export const decorLot39Rigs = Object.fromEntries(Object.entries({ ...models, 'count-display': counter }).map(([id, model]) => [id, rigOf(model)]));
+/** What an animation can hold in them (lot JOINTS-1). */
+const joints: Readonly<Record<string, readonly MachineJoint[] | undefined>> = MACHINE_JOINTS;
+export const decorLot39Rigs = Object.fromEntries(Object.entries({ ...models, 'count-display': counter }).map(([id, model]) => [id, rigOf(model, joints[id])]));
