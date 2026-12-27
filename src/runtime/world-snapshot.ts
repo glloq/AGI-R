@@ -249,7 +249,7 @@ export const worldSnapshotSchema = z.strictObject({
     affections: z.optional(z.partialRecord(z.enum(otherCast), z.int().check(z.gte(0), z.lte(100)))),
     heardBy: z.optional(z.partialRecord(z.enum(otherCast), heardSchema)),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
-    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))), replied: z.optional(z.string().check(z.maxLength(ZIA_LIMITS.replied))) })).check(z.maxLength(ZIA_LIMITS.history * aiCastIds.length)),
+    posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))), replied: z.optional(z.string().check(z.maxLength(ZIA_LIMITS.replied))) })).check(z.maxLength(ZIA_LIMITS.history * aiCastIds.length * 2)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
   })),
   /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
@@ -272,7 +272,7 @@ export const worldSnapshotSchema = z.strictObject({
     at: z.optional(z.number().check(z.gte(0))),
   })),
   /** Messages of the reactions being shown. */
-  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party'])) }))),
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party', 'big'])) }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

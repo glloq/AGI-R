@@ -50,7 +50,7 @@ export function mountAnnouncementHud(host: HTMLElement) {
       confetti = latest?.style === 'party' ? paperConfetti() : undefined;
       if (confetti) host.append(confetti);
       if (latest) {
-        speaker.hidden = latest.style === 'title' || latest.style === 'party';
+        speaker.hidden = latest.style !== undefined && latest.style !== 'note';
         speaker.textContent = `🔊 ${latest.entity.label}`;
         message.textContent = keyText(latest.message);
         tune.textContent = tuneText(latest.tones);

@@ -14,6 +14,9 @@ Demande de greg (2026-12-25) : avec cinq IA, un menu doit montrer qui nous conta
 
 ## Règles
 
+- **Sans réseau, aucune notification** (TEL-3, greg, 2026-12-27) : ni avis « en attente du réseau », ni pastille. Les messages écrits pendant la coupure arrivent, avec leur notification, au retour du réseau.
+- **Un message de haut-parleur n'est jamais dans le téléphone** (TEL-3) : c'est une communication hors réseau, même quand l'IA parle au haut-parleur avec du réseau. Ce qui doit pouvoir être relu s'écrit au téléphone.
+
 - Une IA n'est listée que si elle a écrit au moins un message au téléphone, si une question d'elle attend une réponse, ou si le niveau a des mots-clés pour elle. Les autres ne sont montrées nulle part.
 - Avec une seule IA listée, le téléphone ouvre directement sa conversation, sans menu.
 - Ce qu'on écrit à une IA ne répond qu'à ses questions à elle.
