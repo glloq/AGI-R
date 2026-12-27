@@ -32,13 +32,19 @@ Chaque réglage répond à une situation rencontrée en refaisant les niveaux 01
 | « C'est trop sombre » | Luminosité ; voir dans le noir |
 | « Pourquoi R-01 est arrêté là ? » | Collisions, zones de détection |
 
+| « Que se passe-t-il si le joueur a raté ce test ? » | Les mémoires du niveau, lues en direct et modifiables |
+| « Et avec 10 % de batterie, ou replié ? » | Charge et forme de R-01 |
+
 Écartés : l'édition pendant le test (« Éditer » est à côté), les réglages rares (ils restent dans « Autres réglages du Lab… »).
 
 ## 3. Comment c'est rangé
 
 - Un bouton « Contrôles du test » remplace « Pourquoi ? » et l'engrenage du Lab pendant un test. L'engrenage revient en édition.
 - Il ouvre une colonne à droite de la vue, jamais par-dessus : la partie continue. Sur un téléphone tenu droit, elle passe sous la vue.
-- Le navigateur garde la colonne ouverte ou fermée.
+- Neuf parties repliables (greg, 2026-12-27) : Temps, Étapes, Pièces et repère, Son, Image, R-01, Portes, Réactions et mémoires, Vérifications. Les trois premières sont ouvertes au départ.
+- Repliée, une partie dit l'essentiel à côté de son nom : étapes passées, pièce où est R-01, volume, batterie, vitesse.
+- Une partie sans objet dans le niveau (portes, réactions) n'est pas montrée.
+- Le navigateur garde la colonne ouverte ou fermée, et chaque partie comme on l'a laissée.
 - Après un clic, le clavier revient au jeu.
 
 ## 4. Passer une étape

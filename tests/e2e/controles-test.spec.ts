@@ -26,6 +26,12 @@ test('contrôles du test : passer une étape, commencer plus loin, revenir au re
   await panel.locator('[data-test="to-mark"]').click();
   await expect(steps.first()).toHaveAttribute('data-state', 'next', { timeout: 30_000 });
   await expect(panel.locator('[data-test-said]')).toHaveText('Retour au repère.');
+  // A memory of the level, read as it plays and written by hand.
+  await panel.locator('[data-test-section="logic"] summary').click();
+  const memory = panel.locator('[data-test-memories] input[type="checkbox"]').first();
+  await memory.click();
+  await page.waitForTimeout(600);
+  await expect(memory).toBeChecked();
   // The keys still drive R-01 after a click on the panel.
   await expect(page.locator('.stage canvas[data-robot-model]')).toBeFocused();
 });
@@ -38,6 +44,12 @@ test('contrôles du test : vitesse, pause, volumes et luminosité, gardés et ac
   await expect(canvas).toHaveAttribute('data-time-scale', '2');
   await panel.locator('[data-test="pause"]').click();
   await expect(panel.locator('[data-test="step"]')).toBeEnabled();
+  // Folded parts say what matters of them; they open on their title and stay as they were left.
+  const sound = panel.locator('[data-test-section="sound"]');
+  await expect(sound).not.toHaveAttribute('open');
+  await expect(sound.locator('summary')).toContainText('100 %');
+  await sound.locator('summary').click();
+  await panel.locator('[data-test-section="picture"] summary').click();
   await panel.locator('[data-music-volume]').fill('30');
   await panel.locator('[data-test="brightness"]').fill('1.4');
   expect(await page.evaluate(() => [localStorage.getItem('agi-r-volume-music'), localStorage.getItem('agi-r-volume')])).toEqual(['0.3', null]);
@@ -52,4 +64,5 @@ test('contrôles du test : vitesse, pause, volumes et luminosité, gardés et ac
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('[data-studio]')).toHaveAttribute('data-mode', 'edit', { timeout: 30_000 });
   await expect(panel).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('agi-r-test-sections'))).toContain('"sound":true');
 });

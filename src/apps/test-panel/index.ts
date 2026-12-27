@@ -1,17 +1,20 @@
 import './test-panel.css';
 import { roomAtPoint } from '../../content/floor-plan';
 import { storeyCount, storeyLabel } from '../../content/floor-plan-storeys';
+import { robotModeIds, robotModeLabels } from '../../content/robot-modes';
 import { STANDARD_LIGHTING, type Room } from '../../content/room';
 import { World } from '../../runtime/world';
 import type { WorldSnapshot } from '../../runtime/world-snapshot';
 import { roomMaskUniforms } from '../../rendering/room-mask';
-import { soundMuted } from '../../audio/volume';
+import { masterVolume, soundMuted } from '../../audio/volume';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
-import { showMetrics, volumeFields, wireVolumes } from '../layout';
+import { KeptPrefs } from '../kept-prefs';
+import { comicMode, keyHintsShown, showMetrics, volumeFields, wireVolumes } from '../layout';
 import { brightness } from '../player-corner';
 import type { startSession } from '../session';
 import { objectiveLines } from '../why';
+import { mountMemories } from './memories';
 import { beforeDoor, doorsOf, insideRoom, mainDoor, passStep, type Place } from './passing';
 
 type Session = ReturnType<typeof startSession>;
@@ -21,8 +24,8 @@ export interface TestPanelHost {
   session(): Session | undefined;
   /** The same level again: from its start, or from a world made ready. */
   replay(room: Room, world?: World): void;
-  /** Draws the collision boxes and the detection zones over the room. */
-  debug(layers: { readonly colliders: boolean; readonly zones: boolean }): void;
+  /** Draws the collision boxes, the detection zones and the movement of R-01 over the room. */
+  debug(layers: { readonly colliders: boolean; readonly zones: boolean; readonly physics: boolean }): void;
   /** The Lab's graphics profile. */
   readonly profile: HTMLSelectElement;
   /** « Pourquoi ? » and « Réglages du Lab ». */
@@ -33,6 +36,9 @@ export interface TestPanelHost {
 /** Simulated seconds left between two steps passed one after the other: the reactions of the first one start. */
 const BETWEEN_STEPS = 1.2;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
+const MODES = robotModeIds.map(id => ({ id, label: robotModeLabels[id] }));
+const speedText = (factor: number) => `×${String(factor).replace('.', ',')}`;
+const metre = (value: number) => value.toFixed(2).replace('.', ',');
 
 /**
  * « Contrôles du test » (lot TEST-1, docs/203): what an author needs at hand while testing a level,
@@ -46,7 +52,7 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
   const said = el('p', { className: 'test-said' });
   said.dataset.testSaid = '';
   said.setAttribute('role', 'status');
-  const say = (text: string) => { said.textContent = text; };
+  const say = (text: string) => { said.textContent = text; said.hidden = false; };
 
   /** The level whose lists are shown, the view the lasting choices were given to. */
   let listed: Room | undefined;
@@ -56,7 +62,7 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
   let fullBattery = false;
   let allOpen = false;
   let nightSight = false;
-  const layers = { colliders: false, zones: false };
+  const layers = { colliders: false, zones: false, physics: false };
   /** Steps asked for and not passed yet, by index. */
   const queue: number[] = [];
   let nextAt = 0;
@@ -87,10 +93,14 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     const line = el('label', { className: 'test-check', title }, box, ` ${label}`);
     return { box, line };
   };
-  const section = (name: string, title: string, ...content: (Node | string)[]) => {
-    const node = el('section', {}, el('h3', {}, title), ...content);
+  /** A part that folds on its title, kept as it was left; beside the title, what matters of it while folded. */
+  const folds = new KeptPrefs('agi-r-test-sections');
+  const section = (name: string, title: string, open: boolean, ...content: (Node | string)[]) => {
+    const state = el('output');
+    const node = el('details', { open: folds.flag(name, open) }, el('summary', {}, el('span', {}, title), state), el('div', {}, ...content));
     node.dataset.testSection = name;
-    return node;
+    node.ontoggle = () => { folds.set(name, node.open); refresh(); };
+    return { node, tell: (text: string) => { if (state.textContent !== text) state.textContent = text; } };
   };
   const row = (...content: Node[]) => el('div', { className: 'test-row' }, ...content);
 
@@ -98,7 +108,7 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
   const pause = tool('pause', 'Pause', session => session.setPaused(!session.paused), 'Fige le jeu, ou le fait repartir');
   const step = tool('step', 'Un pas', session => session.step(), 'En pause : avance d’un pas de simulation (1/30 s)', 'stepForward');
   const speeds = SPEEDS.map(factor => {
-    const node = tool(`speed-${factor}`, `×${String(factor).replace('.', ',')}`, session => { speed = factor; session.setSpeed(factor); }, 'Vitesse du jeu pendant les tests');
+    const node = tool(`speed-${factor}`, speedText(factor), session => { speed = factor; session.setSpeed(factor); }, 'Vitesse du jeu pendant les tests');
     node.setAttribute('role', 'radio');
     return node;
   });
@@ -152,6 +162,24 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
 
   // ---- R-01, doors and logic ----------------------------------------------------------------------
   const battery = check('battery', 'Batterie toujours pleine', on => { fullBattery = on; });
+  const charge = el('input', { type: 'range', min: '0', max: '100', step: '5' });
+  charge.dataset.test = 'charge';
+  const chargeValue = el('output');
+  charge.oninput = () => play((_, world) => {
+    const full = world.room.battery?.capacity;
+    if (full === undefined) return;
+    fullBattery = false;
+    world.body.charge = full * Number(charge.value) / 100;
+  });
+  const chargeLine = el('label', {}, 'Charge ', charge, ' ', chargeValue);
+  const mode = el('select', {}, ...MODES.map(({ id, label }) => new Option(label, id)));
+  mode.dataset.test = 'mode';
+  mode.onchange = () => play((_, world) => {
+    const wanted = MODES.find(({ id }) => id === mode.value)!;
+    const refused = world.modeRefusal(wanted.id);
+    if (!refused) world.apply({ type: 'mode', mode: wanted.id });
+    say(refused ? `« ${wanted.label} » refusé : ${{ off: 'ce niveau ne donne pas (encore) cette forme', load: 'R-01 porte un objet trop lourd', space: 'pas assez de hauteur ici', battery: 'batterie trop faible' }[refused]}.` : `R-01 passe en « ${wanted.label} ».`);
+  });
   const unlock = tool('unlock', 'Donner toutes ses capacités', (_, world) => {
     world.testUnlock();
     say('R-01 a tout ce que ce niveau lui donne d’habitude en chemin.');
@@ -177,6 +205,18 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     world.reactions?.launch(reaction.id);
     say(`« ${reaction.label} » lancée.`);
   });
+  const door = el('select');
+  door.dataset.test = 'door';
+  door.setAttribute('aria-label', 'Ouvrir ou refermer une porte');
+  door.onchange = () => play((_, world) => {
+    const chosen = world.room.entities.find(item => item.id === door.value);
+    door.value = '';
+    if (!chosen) return;
+    const held = world.forcedSignals.get(chosen.id) === true;
+    world.force(chosen.id, held ? undefined : true);
+    say(held ? `« ${chosen.label} » est rendue au niveau.` : `« ${chosen.label} » est tenue ouverte. La choisir encore la rend au niveau.`);
+  });
+  const memories = mountMemories(change => play((_, world) => change(world)));
   const why = button('Qu’est-ce qui bloque ?', () => host.why(), 'Ce que le niveau attend maintenant, et ce que reçoit chaque objet');
   why.dataset.openWhy = '';
 
@@ -208,22 +248,29 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
   const metrics = check('metrics', 'Images par seconde', on => { showMetrics(on); });
   const colliders = check('colliders', 'Collisions', on => { layers.colliders = on; host.debug(layers); }, 'Les boîtes qui arrêtent R-01');
   const zones = check('zones', 'Zones de détection', on => { layers.zones = on; host.debug(layers); });
+  const physics = check('physics', 'Mouvement de R-01', on => { layers.physics = on; host.debug(layers); }, 'Vitesse, appuis et obstacles pris en compte');
+  const hints = check('key-hints', 'Touches à l’écran', on => { keyHintsShown(on); });
+  const comic = check('comic', 'Mode BD', on => { comicMode(on); });
+  const spot = el('p', { className: 'test-spot' });
+  spot.dataset.testSpot = '';
   const settings = button('Autres réglages du Lab…', () => host.settings());
   settings.dataset.test = 'settings';
 
   const noSteps = hint('Ce niveau n’a pas d’étapes : elles s’écrivent dans « Réglages du niveau », Objectifs.');
-  panel.append(
-    section('time', 'Temps', row(pause, step), speedRow, restart),
-    said,
-    section('steps', 'Avancer dans le niveau', pass, steps, noSteps, rooms, row(setMark, goMark)),
-    section('sound', 'Son', mute.line, volumes),
-    section('picture', 'Image', el('label', {}, 'Luminosité ', light, ' ', lightValue), night.line, el('label', {}, 'Qualité ', quality), metrics.line, colliders.line, zones.line),
-    section('robot', 'R-01', battery.line, unlock),
-    section('logic', 'Portes et logique', nearest, doors.line, reactions, why),
-    settings,
-  );
+  const parts = {
+    time: section('time', 'Temps', true, row(pause, step), speedRow, restart),
+    steps: section('steps', 'Étapes', true, pass, steps, noSteps, why),
+    places: section('places', 'Pièces et repère', true, rooms, row(setMark, goMark)),
+    sound: section('sound', 'Son', false, mute.line, volumes),
+    picture: section('picture', 'Image', false, el('label', {}, 'Luminosité ', light, ' ', lightValue), night.line, el('label', {}, 'Qualité ', quality), hints.line, comic.line),
+    robot: section('robot', 'R-01', false, el('label', {}, 'Forme ', mode), chargeLine, battery.line, unlock),
+    doors: section('doors', 'Portes', false, nearest, door, doors.line),
+    logic: section('logic', 'Réactions et mémoires', false, reactions, memories.list),
+    checks: section('checks', 'Vérifications', false, metrics.line, colliders.line, zones.line, physics.line, spot),
+  };
+  panel.append(said, ...Object.values(parts).map(({ node }) => node), settings);
   // A click on a button leaves the keyboard to the game; a slider or a list keeps its own keys.
-  panel.addEventListener('pointerdown', event => { if ((event.target as Element).closest('button')) event.preventDefault(); });
+  panel.addEventListener('pointerdown', event => { if ((event.target as Element).closest('button, summary')) event.preventDefault(); });
   panel.addEventListener('keydown', event => { if ((event.target as Element).matches('input, select')) event.stopPropagation(); });
   centre.append(panel);
 
@@ -282,6 +329,14 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     const storeys = plan ? storeyCount(plan) : 1;
     grouped(rooms, 'Aller dans une pièce…', (plan?.rooms ?? []).map(item => ({ group: storeys > 1 ? storeyLabel(plan!, item.storey ?? 0) : 'Pièces du niveau', label: item.label, id: item.id })));
     grouped(reactions, 'Lancer une réaction…', (world.room.reactions ?? []).map(item => ({ group: item.group ?? 'Réactions', label: item.label, id: item.id })));
+    const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
+    const all = doorsOf(world.room);
+    grouped(door, 'Tenir une porte ouverte…', all.map(item => ({ group: plan && roomAtPoint(plan, ...item.position)?.label || 'Portes', label: item.label, id: item.id })));
+    parts.doors.node.hidden = !all.length;
+    parts.doors.tell(plural(all.length, 'porte'));
+    memories.fill(world.room.memories ?? []);
+    parts.logic.node.hidden = !world.room.reactions?.length && !world.room.memories?.length;
+    parts.logic.tell(plural(world.room.reactions?.length ?? 0, 'réaction'));
     steps.dataset.shown = '';
   }
   function showSteps(world: World) {
@@ -311,10 +366,10 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
   /** What lasts is given to each new view; the rest is read from the level. */
   function refresh() {
     const session = host.session();
-    const drawn = layers.colliders || layers.zones;
+    const drawn = layers.colliders || layers.zones || layers.physics;
     if (!session) {
       // Back to the editor: what the test drew over the room leaves with it.
-      if (seen && drawn) host.debug({ colliders: false, zones: false });
+      if (seen && drawn) host.debug({ colliders: false, zones: false, physics: false });
       seen = undefined;
       queue.length = 0;
       return;
@@ -354,6 +409,28 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     metrics.box.checked = document.body.dataset.showMetrics === 'on';
     colliders.box.checked = layers.colliders;
     zones.box.checked = layers.zones;
+    physics.box.checked = layers.physics;
+    hints.box.checked = keyHintsShown();
+    comic.box.checked = comicMode();
+    const level = full === undefined || world.body.charge === null ? undefined : Math.round(world.body.charge / full * 100);
+    chargeLine.hidden = level === undefined;
+    if (document.activeElement !== charge) charge.value = String(level ?? 0);
+    chargeValue.textContent = `${level ?? 0} %`;
+    if (document.activeElement !== mode) mode.value = world.body.mode;
+    if (parts.logic.node.open) memories.read(world);
+    // What each part says while folded.
+    const total = world.room.objectives?.steps.length ?? 0;
+    const place = where(world)?.label ?? '';
+    parts.time.tell(paused ? 'en pause' : speed === 1 ? '' : speedText(speed));
+    parts.steps.tell(total ? `${world.objectiveProgress?.proven.length ?? 0} / ${total}` : 'aucune');
+    parts.places.tell(place);
+    parts.sound.tell(soundMuted() ? 'coupé' : `${Math.round(masterVolume() * 100)} %`);
+    parts.picture.tell(nightSight ? 'voir dans le noir' : lightValue.textContent);
+    parts.robot.tell(level === undefined ? '' : `batterie ${level} %`);
+    const drawnCount = [layers.colliders, layers.zones, layers.physics].filter(Boolean).length;
+    parts.checks.tell(drawnCount ? `${drawnCount} calque${drawnCount > 1 ? 's' : ''}` : '');
+    spot.textContent = `Position : x ${metre(world.player[0])}, hauteur ${metre(world.player[1])}, z ${metre(world.player[2])} · temps joué ${Math.floor(world.playedTime / 60)} min ${Math.floor(world.playedTime % 60)} s`;
+    said.hidden = !said.textContent;
     if (document.activeElement !== quality) quality.value = host.profile.value;
   }
   /** The sliders, as the browser keeps them (changed from « Réglages du Lab » too). */
