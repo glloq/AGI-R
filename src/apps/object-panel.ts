@@ -1,12 +1,16 @@
 import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
-import { levelLightSettings, roomLightSettings, type LightInspectorHost } from './light-inspector';
+import { storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { placeRoom, resizeRoom } from '../content/rooms-in-view';
+import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
 import { logicTableSheet } from './logic-table-sheet';
+import { tableSheet } from './table-sheet';
 import { miniGameSheet } from './mini-game-sheet';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import { skirtingFields, skirtingText } from './skirting-fields';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -27,14 +31,18 @@ import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
 import { comparisonText, type Comparison } from '../content/signal-compare';
 import { lineOfPiece } from '../content/conveyor-line';
+import { EXIT_ANSWER, EXIT_NOTE } from '../content/exit-words';
+import { asLevelEnd } from '../content/level-end';
+import { isLevelEnd } from '../content/unseen-volumes';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { clerkExitsSection, clerkGesturesSection } from './clerk-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
-import { levelReview, reviewCount, withHold } from '../content/level-review';
+import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { GIVEN, robotSettings, withCapability } from './robot-settings';
@@ -48,7 +56,7 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
@@ -114,6 +122,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let editingMiniGame = false;
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
   let surfaceTab: 'face' | 'room' = 'face';
+  /** « Lumière » of « Toute la pièce », open once the author opened it. */
+  let roomLightOpen = false;
+  /** « Plinthes » unfolded in a room's panel, from one render to the next. */
+  let skirtingOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -215,7 +227,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
+    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par niveau, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -313,7 +325,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || (value !== 'scores' && value !== 'kit') || value === mode) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || value !== 'kit' || value === mode) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {
@@ -732,7 +744,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     // The mini-game sheet (docs/86, JEUX-1/2 docs/115) lives in its own module.
-    if (mechanism.grid ?? mechanism.circuit) return (mechanism.grid ? miniGameSheet : logicTableSheet)({
+    if (mechanism.grid ?? mechanism.circuit ?? mechanism.table) return (mechanism.grid ? miniGameSheet : mechanism.circuit ? logicTableSheet : tableSheet)({
       document: () => editor.document,
       update(id, change) {
         // The sheet redraws itself in place. Remember the resulting entity, otherwise
@@ -893,7 +905,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const mechanisms = room.entities.filter(entity => entity.mechanism).length;
     section.append(el('p', { className: 'hint' }, [
       size ? `Pièce de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
-      `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
+      `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s), lampes comprises.`,
     ].filter(Boolean).join(' ')));
     if (actions.openLevel) {
       const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages du niveau…');
@@ -972,6 +984,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const give = el('button', { type: 'button', className: 'link-button', title: 'Durée pendant laquelle le bouton reste enfoncé' }, `Laisser ${hold.seconds} s`);
         give.dataset.levelFix = 'hold';
         give.onclick = () => { if (editor.commit(withHold(room, hold))) void render(true); };
+        item.append(' ', give);
+      }
+      if (issue.lower) {
+        const { lower } = issue;
+        const give = el('button', { type: 'button', className: 'link-button', title: 'À la hauteur des mains de R-01' }, 'Baisser');
+        give.dataset.levelFix = 'lower';
+        give.onclick = () => { if (editor.commit(withLowered(room, lower))) void render(true); };
         item.append(' ', give);
       }
       if (issue.fix && issue.fix !== 'palette') {
@@ -1065,6 +1084,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
     const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
+      : mechanism.type === 'clerk' ? drivenBy(entity, 'Dossier en règle quand', 'Dossier toujours en règle : reliez une commande vers lui dans « Liens » pour poser une condition.')
       : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
         : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
           : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
@@ -1122,7 +1142,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         if (next && editor.commitPlan(rebuiltByPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
         else void render(true);
       } catch (error) {
-        editor.report(error instanceof Error ? error.message : String(error));
+        editor.refuse(error instanceof Error ? error.message : String(error));
         // Refused: the fields show the plan as it stays (a box ticked for nothing misled greg, 2026-12-10).
         void render(true);
       }
@@ -1158,6 +1178,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return custom;
       }) }), done), { room: () => editor.document })];
     };
+    /** The skirting boards of a room (PLINTHES-1), one line until opened; open when they are what was clicked. */
+    const skirtingOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'skirting';
+      const box = el('details', { className: 'plan-room-light', open: chosen || skirtingOpen }, el('summary', {}, 'Plinthes ', el('small', {}, skirtingText(target))));
+      box.dataset.planRoomSkirtings = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) skirtingOpen = box.open; };
+      box.append(skirtingFields(target, (make, done) => {
+        // Changed, so open: « toggle » comes later than a quick change and is lost with the old panel.
+        if (!chosen) skirtingOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
@@ -1184,6 +1218,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       facePane.hidden = surfaceTab !== 'face';
       roomPane.hidden = surfaceTab !== 'room';
       facePane.append(...surfaceOf(aimed.room, side, false));
+      if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
       const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
       facePane.prepend(where);
       if (aimed.other) {
@@ -1201,6 +1236,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const roomId of rooms) {
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
+      if (element.kind === 'room' && element.part === 'skirting') box.append(skirtingOf(target));
       const name = el('input', { value: target.label, maxLength: 40 });
       name.dataset.planRoomName = roomId;
       name.onchange = () => {
@@ -1224,6 +1260,27 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
       box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      // Its size and place in figures (FINITION-4), the same operations as the « Pièces » tool's.
+      const figure = (key: 'width' | 'depth' | 'x' | 'z', name: string, title: string, done: string) => {
+        const input = el('input', { type: 'number', step: '0.05', value: String(target[key]), title, ariaLabel: name, ...(key === 'width' || key === 'depth' ? { min: '1', max: '60' } : {}) });
+        input.dataset.planRoomFigure = key;
+        input.onchange = () => {
+          const value = Math.round(input.valueAsNumber * 1000) / 1000;
+          if (!Number.isFinite(value)) return void render(true);
+          commitPlan(current => {
+            const storey = target.storey ?? 0;
+            const made = (key === 'width' || key === 'depth' ? resizeRoom : placeRoom)(storeyPlan(current, storey), roomId, { [key]: value });
+            if ('reason' in made) throw new Error(made.reason);
+            return withStorey(current, storey, made.plan);
+          }, done);
+        };
+        return input;
+      };
+      const pair = (...inputs: HTMLElement[]) => el('span', { className: 'plan-room-pair' }, ...inputs);
+      box.append(
+        field('Taille (m)', pair(figure('width', 'Largeur (m)', 'Largeur, d’ouest en est : le mur est avance ou recule', 'Largeur changée'), figure('depth', 'Profondeur (m)', 'Profondeur, du nord au sud : le mur sud avance ou recule', 'Profondeur changée'))),
+        field('Position (m)', pair(figure('x', 'Position x (m)', 'Coin nord-ouest, x : la pièce se déplace avec ses portes, piliers et lampes', 'Pièce déplacée'), figure('z', 'Position z (m)', 'Coin nord-ouest, z', 'Pièce déplacée'))),
+      );
       // The finish of the chosen side in pictures, among its presets (MS-1, MS-2, docs/78): the
       // floor or the ceiling of the room, or the walls of each room the wall stands between.
       if (side) {
@@ -1233,6 +1290,22 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
+      if (side && side !== 'ceiling') box.append(skirtingOf(target));
+      // Its light, the same picker as the « Pièces » tool's; one line until opened.
+      const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
+      light.dataset.planRoomLight = roomId;
+      light.ontoggle = () => { if (light.isConnected) roomLightOpen = light.open; };
+      light.append(roomAmbiencePicker(target, room.lighting.ambientColor ?? '#e8f8ff', (patch, done) => {
+        roomLightOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? patched(item, patch) : item) }), done.replace(/\.$/, ''));
+        // The focus stays on the chip pressed: without this the panel kept the former choice.
+        void render(true);
+      }));
+      const lamps = el('button', { type: 'button', className: 'link-button', title: 'Couleur, force, lampes du plafond et lampes posées de cette pièce' }, 'Lampes de la pièce ›');
+      lamps.dataset.planRoomLamps = roomId;
+      lamps.onclick = () => showLight(roomId);
+      light.append(lamps);
+      box.append(light);
     }
     if (element.kind === 'pillar') {
       const post = plan.pillars.find(item => item.id === element.id)!;
@@ -1386,10 +1459,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     remove.onclick = () => {
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(plan, door)}` }, 'Portes et ouvertures'),
       ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
-      picker.element, el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
-      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), remove);
+      // Its settings first, in sight; the models that replace it take the room below (docs/190).
+      el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'), picker.element, remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
@@ -1424,10 +1498,22 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
-    return el('section', {}, el('h3', {}, 'Sortie'),
+    const toPoint = el('button', { type: 'button', title: 'Son objet 3D disparaît ; R-01 finit le niveau en passant dessus, sans E' }, 'En faire un point invisible');
+    toPoint.dataset.exitPoint = '';
+    toPoint.onclick = () => { update(entity.id, asLevelEnd); void render(true); };
+    const words = (key: 'note' | 'answer', label: string, maxLength: number) => {
+      const input = el('input', { type: 'text', value: mechanism[key] ?? '', maxLength, placeholder: 'Rien' });
+      input.dataset.field = `exit-${key}`;
+      input.onchange = () => withMechanism<typeof mechanism>(entity, { [key]: input.value.trim() || undefined });
+      return field(label, input);
+    };
+    return el('section', {}, el('h3', {}, 'Fin du niveau'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
-      el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
+      words('note', 'Phrase à la fin du niveau', EXIT_NOTE), words('answer', 'Mot en grand (la solution pour la suite)', EXIT_ANSWER),
+      el('p', { className: 'hint' }, isLevelEnd(entity) ? 'Point invisible en jeu : l’écran de fin s’affiche quand R-01 passe dessus. Agrandissez-le pour barrer tout un passage.'
+        : `Sortie d’un ancien niveau, visible en jeu : ${mechanism.walk ? 'R-01 qui roule dessus' : 'à côté d’elle, E (« Sortir »)'} termine le niveau.`),
+      ...(isLevelEnd(entity) ? [] : [toPoint]));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
   function ambienceSection(entity: Entity) {
@@ -1461,13 +1547,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
   /** Travelling object (`carry`), shared by objects to collect and floppies. */
   function carryFields(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
-    const fields: HTMLElement[] = [checkbox('Emporté d’une salle à l’autre (campagne)', Boolean(mechanism.carry),
+    const fields: HTMLElement[] = [checkbox('Emporté d’un niveau à l’autre (campagne)', Boolean(mechanism.carry),
       on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined }))];
     if (mechanism.carry) {
       const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
       key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
-      fields.push(field('Identifiant partagé entre les salles', key),
-        checkbox('Présent dans cette salle au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
+      fields.push(field('Identifiant partagé entre les niveaux', key),
+        checkbox('Présent dans ce niveau au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
     }
     return fields;
   }
@@ -1475,14 +1561,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
       el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'), ...carryFields(entity, mechanism));
     const sockets = editor.document?.entities.filter(item => item.mechanism?.type === 'socket' && item.mechanism.item === entity.id).map(item => item.label) ?? [];
-    section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans cette salle.'));
+    section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans ce niveau.'));
     return section;
   }
   function socketSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'socket' }>) {
     const items = editor.document?.entities.filter(item => item.mechanism?.type === 'item') ?? [];
     const select = el('select', {});
     for (const item of items) select.add(new Option(item.label, item.id));
-    if (!items.some(item => item.id === mechanism.item)) select.add(new Option(`Absent de la salle · ${mechanism.item}`, mechanism.item));
+    if (!items.some(item => item.id === mechanism.item)) select.add(new Option(`Absent du niveau · ${mechanism.item}`, mechanism.item));
     select.value = mechanism.item;
     select.onchange = () => withMechanism<typeof mechanism>(entity, { item: select.value });
     return el('section', {}, el('h3', {}, 'Socle'), field('Objet attendu', select),
@@ -1558,10 +1644,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return next;
       }), 'section[data-backstage] input')),
       el('p', { className: 'hint' }, entity.backstage
-        ? 'Ce bloc n’existe que pour la logique : le joueur ne le voit pas. L’éditeur le cache à l’ouverture de la salle ; l’œil de l’arborescence le montre.'
+        ? 'Ce bloc n’existe que pour la logique : le joueur ne le voit pas. L’éditeur le cache à l’ouverture du niveau ; l’œil de l’arborescence le montre.'
         : mechanismTraits[entity.mechanism!.type].showsState
-          ? 'Ce bloc est un module visible de la salle : son voyant s’allume quand sa sortie est vraie, le joueur peut le lire. Cochez pour le retirer de l’image.'
-          : 'Ce bloc est un module visible de la salle, sans voyant d’état (reliez-lui un « Voyant » pour montrer sa sortie). Cochez pour le retirer de l’image.'));
+          ? 'Ce bloc est un module visible du niveau : son voyant s’allume quand sa sortie est vraie, le joueur peut le lire. Cochez pour le retirer de l’image.'
+          : 'Ce bloc est un module visible du niveau, sans voyant d’état (reliez-lui un « Voyant » pour montrer sa sortie). Cochez pour le retirer de l’image.'));
     section.dataset.backstage = String(Boolean(entity.backstage));
     return section;
   }
@@ -1713,7 +1799,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
-    // Way and speed of a drawn line belong to the line (« Convoyeur tracé »): set on one piece, they
+    // Way and speed of a drawn line belong to the line (« Tapis tracé »): set on one piece, they
     // would be lost at the next change of the line.
     const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
@@ -2043,13 +2129,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const planElement = planElementSection(room, entity);
       // A parametric form (lot FP-1): its parameters, always editable, at the top as well.
       // Several objects in one step (a platform and its ramps, lot PF-4).
-      const form = formSection(entity, update, room, (change, select) => {
+      const editRoom = (change: (room: Room) => Room, select?: string) => {
         flush();
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
         // A button just pressed still has the focus: its sheet shows the new state all the same (TAPIS-4).
         if (document.activeElement instanceof HTMLButtonElement && (container.contains(document.activeElement) || actions.planSlot?.contains(document.activeElement))) void render(true);
-      }, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
+      };
+      const form = formSection(entity, update, room, editRoom, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
       // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
       const planDoor = planDoorSection(room, entity);
       const top = [planElement, form].filter(node => node !== undefined);
@@ -2079,6 +2166,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
+      if (exits) body.append(exits);
+      const gestures = clerkGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      if (gestures) body.append(gestures);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));
@@ -2109,7 +2200,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
     if ((entity?.model === 'arcade-cabinet' || entity?.model === 'logic-table') && previous.split('|')[0] !== key.split('|')[0]) {
-      body.querySelector<HTMLElement>('[data-grid-settings]')?.scrollIntoView({ block: 'start' });
+      body.querySelector<HTMLElement>('[data-grid-settings], [data-table-settings]')?.scrollIntoView({ block: 'start' });
     }
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));

@@ -42,7 +42,7 @@ test('Lab : cartes du navigateur — badge sur « Charger », Ouvrir, Exporter, 
   await offer.getByRole('button', { name: 'Ouvrir' }).click();
   // Taking the draft back reloads the default map (Complexe, the crash test map): slow on CI.
   await expect(dialog).toBeHidden({ timeout: process.env.CI ? 25_000 : 10_000 });
-  await expect(page.locator('[data-edit-status]')).toContainText('reprise telle qu’elle était');
+  await expect(page.locator('[data-edit-status]')).toContainText('repris tel qu’il était');
   section = await gestures(page);
   await expect(section).toHaveAttribute('data-anim-gestures', '1');
   // The room open is listed, marked « ouverte », and cannot be opened again.

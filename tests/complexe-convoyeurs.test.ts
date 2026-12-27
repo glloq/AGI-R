@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { SMALL_CONVEYOR, STANDARD_CONVEYOR } from '../src/content/maps/complexe/parties/95-convoyeurs';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
+import { SMALL_CONVEYOR, STANDARD_CONVEYOR } from './fixtures/maps/complexe-valides/95-convoyeurs';
 import { conveyorFormat, isIndustrialConveyor } from '../src/content/conveyor-size';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 
 // Complexe, the crash test map: two industrial conveyors of two ready sizes (lot TAPIS-1).
 describe('Complexe : les convoyeurs paramétriques du hall (lot TAPIS-1)', () => {
   it('deux tailles prêtes, bout à bout, et la carte reste dans ses garde-fous', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const small = room.entities.find(entity => entity.id === SMALL_CONVEYOR)!;
     const standard = room.entities.find(entity => entity.id === STANDARD_CONVEYOR)!;
     expect([small, standard].every(isIndustrialConveyor)).toBe(true);
@@ -20,7 +20,7 @@ describe('Complexe : les convoyeurs paramétriques du hall (lot TAPIS-1)', () =>
   });
 
   it('jouée : posé sur le convoyeur standard, R-01 est porté vers l’est', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     at(world, 6.4, 3, -Math.PI / 2);
     world.player[1] = 0.45;
     settle(world, 0.3);

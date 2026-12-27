@@ -1,8 +1,10 @@
-import { kitAssetFits, type KitAssetId } from './asset-kit';
-import { kitAssets } from './kit-catalog';
+import { kitAssetFits, kitAssetRules, type KitAssetId, type KitAssetRule } from './asset-kit';
+import { kitAssets, offeredKitIds } from './kit-catalog';
 import type { Mechanism } from './room';
 import { dressings } from './dressed-prefabs';
 import { cabinetKey, GENERATIONS } from './mini-game-generations';
+import { tableKey } from './puzzles';
+import { TABLE_KINDS } from './tables/kinds';
 
 type MechanismType = Mechanism['type'];
 
@@ -70,6 +72,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'plateformes', label: 'Plateformes et trous', items: ['lift', 'jump-step', kits('platform-block', 'platform-plate'), 'pit'] },
       { id: 'tapis', label: 'Tapis roulants', items: ['floor-belt', 'conveyor'] },
       { id: 'robots', label: 'Robots mobiles', items: kit('quadruped', 'drone', 'robot-vacuum', 'agv', 'pallet-agv', 'pallet-truck') },
+      { id: 'guichet', label: 'Guichet de CLERK', items: ['clerk'] },
       { id: 'ennemis', label: 'Ennemis', items: ['slime'] },
     ],
   },
@@ -187,23 +190,25 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
-      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table') },
+      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table', ...TABLE_KINDS.map(tableKey)) },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
       { id: 'lignes', label: 'Bras et lignes de production', items: prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'dice-line', 'recycle-line', 'saw-line', 'mold-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench') },
-      { id: 'parcours', label: 'Plateformes et parcours', items: prefab('ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path') },
+      { id: 'parcours', label: 'Plateformes et parcours', items: prefab('ramp', 'springboard', 'platform-jacks-3', 'platform-jacks-6', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path') },
     ],
   },
 ];
 
 /** Palette entries that duplicate another one (the piece already shows that model, working). */
-export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
+export const hiddenEntries: readonly string[] = ['kit:clerk-station', 'kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
   // Lot ACT-2: the new look of the controls the catalogue already offers (`switch`, `lever`…).
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
   'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button',
   // BORNES-3: mini-games are only offered on the arcade cabinets; levels made with these screens still open.
-  'prefab:puzzle-pipes', 'prefab:puzzle-sliding', 'prefab:puzzle-lights'];
+  'prefab:puzzle-pipes', 'prefab:puzzle-sliding', 'prefab:puzzle-lights',
+  // TABLES-3: the only card of the puzzle tables until each had its own.
+  'prefab:table-puzzle'];
 
 /** Decor functions: a filter across rooms. Wall, ceiling and floor covers come from the placement. */
 export const decorFunctions = [
@@ -356,8 +361,8 @@ export function appearanceChoices(model: KitAssetId, mechanism?: MechanismType):
   const item = itemOf.get(`kit:${model}`);
   const siblings = (item ? itemValues(item) : []).filter(value => value.startsWith('kit:')).map(value => value.slice(4) as KitAssetId);
   const family = [...new Set([model, ...siblings])].filter(asset => asset === model || kitAssetFits(asset, mechanism));
-  const others = mechanism === undefined ? [] : (Object.keys(kitAssets) as KitAssetId[])
-    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism))
+  const others = mechanism === undefined ? [] : offeredKitIds
+    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism) && (mechanism !== 'push-block' || (kitAssetRules[asset] as KitAssetRule).mechanisms.includes('push-block')))
     .sort((a, b) => kitAssets[a].label.localeCompare(kitAssets[b].label, 'fr'));
   return { family, others };
 }

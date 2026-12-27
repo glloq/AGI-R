@@ -31,6 +31,13 @@ function grow(bounds: { min: Vec3; max: Vec3 }, centre: readonly number[], size:
   }
 }
 
+/** The box holding these objects where they stand; undefined without any. */
+export function boundsOf(entities: readonly Pick<Entity, 'position' | 'size'>[]): Bounds | undefined {
+  const bounds = { min: [Infinity, Infinity, Infinity] as Vec3, max: [-Infinity, -Infinity, -Infinity] as Vec3 };
+  for (const { position, size } of entities) grow(bounds, position, size);
+  return entities.length ? bounds : undefined;
+}
+
 /**
  * The box holding everything a clip animates: its targets where they stand, where its moves
  * take them (keys and ready-made behaviours are sampled), and the points its robot track drives

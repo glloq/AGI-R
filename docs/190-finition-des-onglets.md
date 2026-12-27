@@ -1,0 +1,96 @@
+# 190 — Finition des onglets du Lab (FINITION-1 à 4)
+
+Demande de greg (2026-12-25) : chaque onglet du Lab est-il fini, simple, et montre-t-il l'important au bon moment ? Questions 2860-2879.
+
+Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièces, une porte, un bouton relié, un écran ZIA, un dialogue, un haut-parleur, un câble, une animation, un objet de Meshs, un essai, l'export), puis chaque vignette des outils posée une fois. Tout se pose ; ce qui gênait était dans la présentation.
+
+## Fait dans ce lot
+
+| Onglet | Constat | Correction |
+|---|---|---|
+| Tous | Refus et confirmations écrits au bas de l'inspecteur, hors de l'écran | Avis dans la vue (`edit-notice.ts`), en orange pour un refus ; repris dans la barre d'état. `refuse()` marque un refus |
+| Construire | Une pièce glissée près d'une autre laissait une fente | `glueRoomMove` la colle (45 cm) et aligne les bords |
+| Construire | Une pièce choisie se réglait à gauche, sous la liste | Ses réglages sont dans l'inspecteur (`[data-room-inspector]`) |
+| Construire | Vue et choix perdus après « Tester » | Gardés dans `tested.view`, rendus au retour |
+| Construire | « Caisse à pousser » s'appelait « Bloc poussable » une fois posée | `toolName` : le nom de la vignette, sauf si elle ne fait que raccourcir ou préciser celui de l'objet |
+| Exporter | « Tout va bien » sur un niveau sans fin | Encadré « À vérifier avant de publier », tiré de `levelReview`, avec un lien vers « Vérification ». L'export reste possible |
+| Animer | Réglages d'un comportement affichés deux fois | Dans « Comportements », l'inspecteur les replie sous « Tous les réglages de la piste » |
+| Orchestrer | « Liens » répétait la carte de l'objet ; barre sur deux lignes à 1366 px | « Liens » caché dans cet onglet ; tout tient sur une ligne |
+| ZIA | Poignées de repli posées sur les boutons ; dialogue neuf ouvert dans un coin, coupé en haut | Marges pour les poignées ; le cadrage attend que le graphe ait une taille (zoom lisible de ZUX-1 gardé) |
+
+## Règles
+
+- Un refus passe par `refuse()` (ou `editor.refuse`), jamais par un simple texte dans la ligne de message.
+- Animer, Orchestrer et ZIA ont leur propre ligne de message : l'avis de la vue ne s'y montre pas.
+- Ajouter une vignette dont le nom diffère de celui de l'objet n'oblige à rien : l'objet posé prend le nom de la vignette.
+
+## FINITION-2
+
+- Les écrans du Lab parlent de **niveau** (tout le fichier) et de **pièce** (une partie du plan) ; « salle » n'y reste que dans des noms propres. Le jeu du joueur et les messages venus de `src/content` ne changent pas.
+- Échap lâche aussi l'objet qu'on vient de poser d'une vignette (la vignette gardait le clavier).
+- Publier depuis Meshs ouvre le Catalogue sur « Mes modèles ».
+- La fenêtre des formes de Meshs s'ouvre sous la barre d'outils (une place déjà choisie par l'auteur est gardée).
+
+## FINITION-3
+
+- Tapis : retirer le dernier point ne plante plus (`roomChanged` rendait un point disparu). Un clic presque dans l'axe reste droit (`straightTo`) au lieu d'ajouter un coin trop court. « ↶ Point » (Retour arrière) enlève le dernier point posé. Les réglages d'un tapis choisi sont dans l'inspecteur seulement ; à gauche, ceux du prochain. Pas de « Modèle » sur un tronçon : la ligne le refait. Un nom donné à un tronçon reste quand on bouge ses points.
+- Conduits : `nextDuctPoints` refuse au clic ce qui ne pourrait pas être posé (côté trop court, demi-tour) ; avant, l'auteur l'apprenait à la fin et devait tout refaire.
+- Les refus de tous les outils de tracé (tapis, conduits, pièces, portes, pièges) se lisent aussi dans la vue (`refused` des hôtes).
+- Noms : « Tapis 1 » (`lineName`), « conduit 1 » (`ductName`) au lieu des identifiants.
+- Animer : pas d'étiquette de saut sur l'objet qu'on anime ; le message du bas se lit en entier.
+- Exporter : la réponse est dans la fenêtre (`[data-export-done]`). « Assembler le jeu » commence avec le niveau ouvert et le remet à jour à chaque ouverture ; « Sauvegardes » et « Fin du jeu » repliées.
+
+## FINITION-4
+
+- Règle tenue par tous les outils de Construire : ce qui est choisi se règle dans l'inspecteur, l'outil à gauche garde ce qui crée (gestes, prochain style, liste).
+  - Conduits : `inspect` de `DuctHost` (`[data-duct-inspector]`), comme l'outil Pièces.
+  - Tracés (câble, tuyau, barrière, marquage, lumière) : le même panneau `[data-route-panel]` passe à droite pour le tracé choisi et revient à gauche pour le prochain (`placePanel`). « Ranger l'outil » reste à gauche.
+  - Un seul choix à la fois entre pièce, conduit, tracé et objet. `editor.releaseTool()` rend l'inspecteur quand l'arborescence demande autre chose (lumière du niveau, plan).
+- « Toute la pièce » : taille et position en chiffres (`resizeRoom`, `placeRoom`) et lumière repliée (`roomAmbiencePicker`), avec un lien vers les lampes de la pièce.
+- « salle » : retiré des vérifications, refus et aides de `src/content`. Restent les noms propres et les textes du jeu du joueur.
+- Sons : les 484 sons de la bibliothèque joués un par un, aucun muet. « Ajouter » et « Diagnostic » s'ouvrent par-dessus le plan (leur style manquait : la barre se déformait). « Préécoute » et « Arrêter » s'éteignent avec le son. Un point sonore montre d'abord son bruit de fond. Un son très court dit 0,03 s et non 0,0 s.
+
+## FINITION-5 : la ligne tourne dans Animer
+
+- Onglet **Cycles**, bouton « Voir tourner » : le niveau tourne dans la vue, avec le moteur du jeu (tapis, pièces, machines, bras, véhicules, portes). Rien n'est écrit dans le niveau. « Arrêter » remet tout en place.
+- La vue se place sur l'objet choisi, sinon sur la ligne entière. La vue « Libre » ne bouge pas. Les fils et les zones se cachent pendant la marche.
+- R-01 reste à son départ. Les commandes qu'il devrait presser pour mettre la ligne en marche sont tenues, et montrées en cases à cocher : décocher « Marche de la ligne » l'arrête. Un arrêt d'urgence n'est jamais tenu.
+- Un réglage changé pendant la marche s'applique au même instant. La vitesse de l'aperçu (× 0,1 à × 4) s'applique aussi.
+- Changer d'onglet, lire une animation ou quitter « Animer » arrête la marche.
+- Limites : aucun son pendant la marche ; ce qui attend une réaction du jeu (et non un fil) n'est pas déclenché. « Tester » reste le vrai essai.
+- Code : `animation-editor/live-run.ts` (`LiveRun`), `session.edit.live`, `View.setLive`.
+
+## FINITION-6 : un niveau refait en entier, onglet par onglet
+
+Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) monté, relié, joué jusqu'à la sortie et exporté. Corrigé :
+
+- Une commande posée d'un clic se met à la hauteur des mains de R-01 (`handGets`), aussi quand le milieu de la vue vise déjà plus haut. La suivante se met à côté, sur le même mur. Jamais sur un vantail de porte.
+- « À vérifier » voit aussi les commandes fixées à un mur (elles étaient sautées) et propose « Baisser » (`lower`, `withLowered`).
+- Viser à travers la zone d'approche d'une porte touche le mur ou le sol derrière (`surfaceHit` ignore les volumes invisibles).
+- Noms donnés par le plan : « Approche · Ouest / Est », « Ouverture · Ouest / Est », « Lumière 2 · Ouest » (`doorRooms`). Ils suivent une pièce renommée ; un nom écrit par l'auteur reste.
+- Fenêtre « + » : « Nouveau niveau », « Créer ce niveau » en bouton principal.
+- Une sortie ne propose plus « quand il est actionné » (R-01 a déjà quitté le niveau), seulement son verrou si elle en a un. Son texte dit qu'il faut E.
+- Un clic dans le vide de la vue ne choisit plus rien : le panneau du niveau et « À vérifier » reviennent.
+- Au retour de « Tester », les lampes de plafond restent masquées avec les plafonds. L'aide d'Animer ne reste plus en bas des autres onglets. Aucun message du Lab par-dessus celui de ZIA au début d'un essai.
+
+## FINITION-7 : chaque onglet essayé en ligne, défauts corrigés
+
+État des lieux demandé par greg le 2026-12-25 : chaque outil de chaque onglet essayé dans le Lab en ligne.
+
+- **Étages** : l'outil « Pièces » garde visible le sol de l'étage choisi, même avec les plafonds masqués (`workFloors`, sandbox-editor.ts).
+- **Portes** : « Murée » et « Trappe basculante » sont refusées quand une pièce est derrière le mur, avec la raison. Deux portes entre les mêmes pièces ont un rang (`doorRooms`).
+- **Noms** : plus d'identifiant à l'écran (`numberedName` : « Ascenseur 1 ») ; les nœuds de ZIA aussi (`calledNode` : « Téléphone 2 »), et les feuilles d'Orchestrer n'ajoutent la clé qu'à deux lignes de même nom.
+- **Téléportation** : l'arrivée est dessinée dans la vue, reliée à sa trappe.
+- **R-01 dans Animer** : une action ajoutée va après les autres au lieu de remplacer celle du même instant (`timeAfter`), et l'animation s'allonge si besoin.
+- **Sons** : « Sons programmés » montre sa liste ; un point sonore posé a un nom à lui.
+- **Meshs** : la plateforme se règle par des mots ; le pinceau en mode Point dit quoi toucher.
+- **Fenêtres** : onglets de « Ressources » entiers, valeurs des curseurs à leur place, plan d'étage en lecture seule sans pied coupé, descriptions justes des réglages du niveau.
+
+## FINITION-8 : l'ouverture d'une porte à portée de main
+
+- Outil « Portes et trappes » : la rangée « Ouverture » (un ou deux vantaux, autre sens) est entre la famille et les modèles, et se choisit avant ou après le modèle.
+- Inspecteur d'une porte du plan : taille, encadrement, « S'ouvre à l'approche » et « Essayer l'ouverture » d'abord, puis « Ouverture et modèle ».
+
+## Reste
+
+- Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.

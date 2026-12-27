@@ -28,7 +28,7 @@ describe('parcours en un clic (lot P-5)', () => {
     expect(new Set(twice.entities.map(entity => entity.id)).size).toBe(twice.entities.length);
   });
 
-  it('escalier : 4 plateformes de 12 cm en 12 cm, chacune à un petit saut de la précédente', () => {
+  it('escalier : 4 plateformes de 12 cm en 12 cm, chacune à un saut simple de la précédente', () => {
     const decks = prefabLibrary['course-steps']!.entities;
     expect(decks.map(entity => entity.form?.params?.h)).toEqual([0.12, 0.24, 0.36, 0.48]);
     expect(decks.every(entity => entity.form?.shape === 'platform')).toBe(true);

@@ -1,0 +1,57 @@
+/**
+ * Objects of the kit whose joints an animation drives (lot CLERK-2, docs/197 § 6): the same
+ * « Pièce articulée » tracks as an articulated model (docs/105), a share of the travel from 0 to 1.
+ * What a clip leaves alone goes on by itself.
+ */
+export interface KitJoint {
+  readonly id: string;
+  /** Name in « Animer ». */
+  readonly label: string;
+  /** The part of the body it is listed under. */
+  readonly group: string;
+  readonly axis: 'x' | 'y' | 'z';
+  readonly from: number;
+  readonly to: number;
+  readonly unit: '°' | 'm' | '%';
+  /** The value it has when nothing moves it. */
+  readonly rest: number;
+}
+
+type Row = readonly [id: string, label: string, axis: KitJoint['axis'], from: number, to: number, unit: KitJoint['unit'], rest: number];
+const joints = (group: string, rows: readonly Row[]): KitJoint[] => rows.map(([id, label, axis, from, to, unit, rest]) => ({ id, label, group, axis, from, to, unit, rest }));
+/** The robot's own right and left; it rests with its hands on the keyboard, its eye on the sheet. */
+const arm = (side: 'droit' | 'gauche', [turn, raise, elbow, bend]: readonly [number, number, number, number]) => joints(`Bras ${side}`, [
+  [`epaule-${side}-tourne`, 'Épaule, tourne', 'y', -180, 180, '°', turn],
+  [`epaule-${side}-leve`, 'Épaule, lève', 'x', -60, 180, '°', raise],
+  [`coude-${side}`, 'Coude', 'x', 0, 170, '°', elbow],
+  [`poignet-${side}-plie`, 'Poignet, plie', 'x', -180, 180, '°', bend],
+  [`poignet-${side}-cote`, 'Poignet, de côté', 'z', -90, 90, '°', 0],
+  [`poignet-${side}-tourne`, 'Poignet, tourne', 'y', -180, 180, '°', -turn],
+  [`pince-${side}`, 'Pince, s’ouvre', 'z', 5, 34, '°', 8],
+]);
+
+export const CLERK_JOINTS: readonly KitJoint[] = [
+  ...joints('Buste et tête', [
+    ['buste-monte', 'Buste, monte', 'y', 0, 0.6, 'm', 0],
+    ['buste-tourne', 'Buste, tourne', 'y', -180, 180, '°', 0],
+    ['tete-tourne', 'Tête, tourne', 'y', -180, 180, '°', 62],
+    ['tete-incline', 'Tête, s’incline', 'x', -45, 45, '°', 35],
+  ]),
+  ...arm('droit', [9, 26, 101, 128]),
+  ...arm('gauche', [-6, 33, 90, 123]),
+  ...joints('Objets', [
+    ['bouton', 'Bouton rouge', 'y', 0, 0.024, 'm', 0],
+    ['feuille', 'Feuille, en main droite', 'y', 0, 100, '%', 0],
+    ['classeur', 'Classeur, en main droite', 'y', 0, 100, '%', 0],
+    ['classeur-pose', 'Classeur, sur le comptoir', 'y', 0, 100, '%', 0],
+  ]),
+];
+
+const kitJointsOf: Readonly<Record<string, readonly KitJoint[]>> = { 'clerk-station': CLERK_JOINTS };
+/** The joints of a model of the kit; undefined when an animation can only move it whole. */
+export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf[model]);
+/** Where a value stands in the travel of its joint. */
+export const jointShare = (joint: Pick<KitJoint, 'from' | 'to'>, value: number) => (value - joint.from) / (joint.to - joint.from);
+export const jointValue = (joint: Pick<KitJoint, 'from' | 'to'>, share: number) => joint.from + (joint.to - joint.from) * share;
+/** The name of its track in « Animer »: a joint alone does not say which arm. */
+export const jointTitle = (joint: Pick<KitJoint, 'label' | 'group'>) => (joint.group.startsWith('Bras') ? `${joint.group} : ${joint.label.toLowerCase()}` : joint.label);

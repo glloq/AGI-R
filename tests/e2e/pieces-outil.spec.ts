@@ -32,7 +32,7 @@ test('Pièces : une pièce tracée dans la vue, déplacée, un pilier posé, ren
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Pièces');
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
@@ -81,7 +81,7 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(view).toHaveAttribute('data-room-partitions', '');
   // A wall dragged inside the hall (x −3..3, z 0..6), away from its walls: a partition.
   await side.locator('[data-room-mode="partition"]').click();
@@ -105,7 +105,7 @@ test('Pièces : grille du tracé, objets cachés, mur en ligne brisée angle par
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   // The plan's grid, chosen here; the objects hidden while drawing, then shown again.
   await side.locator('[data-room-grid]').selectOption('0.5');
   await expect(side.locator('[data-room-message]')).toContainText('50 cm');

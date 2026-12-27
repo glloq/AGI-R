@@ -1,5 +1,5 @@
-// MUSIQUE-1 (docs/136) : une musique à quatre pistes dans Sons, puis entendue dans Complexe.
-import { expect, test } from '@playwright/test';
+// MUSIQUE-1 (docs/136) : une musique à quatre pistes dans Sons, sur un haut-parleur posé sur le plan.
+import { expect, test, type Page } from '@playwright/test';
 import { editMode, hooks } from './ui';
 
 /** Five parts of a few notes, one of them drums: one more than a music keeps. */
@@ -11,13 +11,21 @@ function fiveParts() {
   return Buffer.from([0x4d, 0x54, 0x68, 0x64, ...word(6), 0, 1, 0, tracks.length, 1, 224, ...tracks.flatMap(data => [0x4d, 0x54, 0x72, 0x6b, ...word(data.length), ...data])]);
 }
 
+/** « Ajouter » → « Musique de fond », laid on the plan: a speaker with the ready tune, chosen. */
+async function addMusic(page: Page) {
+  const dock = page.locator(hooks.sons.dock);
+  await dock.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Musique de fond' }).click();
+  await dock.locator('.sound-map').click({ position: { x: 110, y: 420 } });
+}
+
 test('Sons › Musique : un MIDI importé, les trois styles, une piste changée, l’écoute et le retrait', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
-  await dock.locator('.sound-pins button[aria-label="Musique de l’accueil"]').click();
+  await addMusic(page);
   const panel = page.locator('[data-panel="right"] [data-music-panel]');
   await expect(panel.locator('[data-music-style]')).toHaveValue('atelier');
   await expect(panel.locator('[data-music-summary]')).toContainText('598 notes · 1 min 00');
@@ -65,9 +73,7 @@ test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique 
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
-  await dock.locator('[data-sound-add]').click();
-  await page.locator('.sound-add').getByRole('button', { name: 'Musique de fond' }).click();
-  await dock.locator('.sound-map').click({ position: { x: 110, y: 420 } });
+  await addMusic(page);
   const right = page.locator('[data-panel="right"]');
   await expect(right.locator('.music-title')).toHaveText('La ronde de nuit');
   await expect(right.locator('[data-music-loop]')).toHaveValue('loop');
@@ -85,10 +91,10 @@ test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie e
   await page.setViewportSize({ width: 1366, height: 768 });
   const asked: string[] = [];
   page.on('request', request => { if (/\.mid(\?|$)/.test(request.url())) asked.push(request.url()); });
-  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
-  await dock.locator('.sound-pins button[aria-label="Musique de l’accueil"]').click();
+  await addMusic(page);
   const panel = page.locator('[data-panel="right"] [data-music-panel]');
   const tunes = panel.locator('[data-tunes]');
   await tunes.locator(':scope > summary').click();

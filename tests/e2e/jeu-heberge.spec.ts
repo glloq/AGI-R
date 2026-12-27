@@ -28,8 +28,8 @@ async function exportScene(page: Page, scene: string, address: string) {
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await (await openFiles(page, 'Exporter')).locator('[data-open-campaign]').click();
   const dialog = page.locator('[data-campaign-dialog]');
-  await expect(dialog.locator('[data-campaign-host]')).toBeDisabled();
-  await dialog.locator('[data-campaign-add-current]').click();
+  // The level open is already in the game (FINITION-3).
+  await expect(dialog.locator('[data-campaign-level]')).toHaveCount(1);
   await dialog.locator('[data-campaign-address]').fill(address);
   const pending = page.waitForEvent('download');
   await dialog.locator('[data-campaign-host]').click();

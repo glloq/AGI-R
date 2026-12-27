@@ -1,4 +1,6 @@
 import { inputHeld } from './approach-door';
+import { clerkEvents, clerkEventWords } from './clerk';
+import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
 import { logicMechanisms } from './asset-kit';
 import { leadOfBelt } from './belt-lead';
 import type { Animations } from './animation/schema';
@@ -66,16 +68,20 @@ export const objectSignal = (entity: Pick<Entity, 'mechanism'> | undefined) => (
 export const isInteractive = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechanism ? ports[entity.mechanism.type].interactive === true : false);
 /** A sensor detects (plate, zone, camera…); a command is operated by the player. */
 export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
-  objectSignal(entity) === 'boolean' && !isInteractive(entity)
+  // CLERK sees R-01 come, whatever E does (CLERK-2).
+  objectSignal(entity) === 'boolean' && (!isInteractive(entity) || entity?.mechanism?.type === 'clerk')
   // A camera has an input too: its power, not what it says (LIENS-17, docs/140).
-  && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs))
+  && (entity?.mechanism?.type === 'security-camera' || entity?.mechanism?.type === 'clerk' || !(entity?.mechanism && ports[entity.mechanism.type].inputs))
   // A display says whether it is seen, not whether something is there (LIENS-21).
   && entity?.mechanism?.type !== 'decal';
 /** A display always in sight never changes: it starts nothing (LIENS-21). A hidden one appears. */
 const alwaysShown = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'always';
+/** An exit ends the level when R-01 takes it: nothing starts from that, only from its lock, if it has one (FINITION-6). */
+const isExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit';
+const openExit = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'exit' && !entity.mechanism.locked;
 /** What an author would first start a reaction from: a control, a sensor, a slime, a hidden display. */
 export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime'>) =>
-  entity.slime !== undefined || isInteractive(entity) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
+  entity.slime !== undefined || (isInteractive(entity) && !openExit(entity)) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
 
 /**
  * The yes and no of an object, in the words of what the player sees (LIENS-21, docs/140):
@@ -89,6 +95,7 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
   lamp: lit, projector: lit, 'photo-projector': lit,
   light: ['s’allume', 's’éteint', 'est allumée', 'est éteinte'],
   conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
+  clerk: ['valide le dossier', 'reprend sa validation', 'a validé le dossier', 'n’a pas validé le dossier'],
   decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
   // LIENS-36: R-01's shot, or the beam of a laser.
   receiver: ['reçoit un rayon', 'ne reçoit plus de rayon', 'reçoit un rayon', 'ne reçoit pas de rayon'],
@@ -98,12 +105,12 @@ const solvedWords = (game: boolean): StateWords => game
   ? ['voit son jeu gagné', 'revient à zéro', 'a son jeu gagné', 'n’a pas son jeu gagné']
   : ['reçoit la bonne réponse', 'revient à zéro', 'a reçu la bonne réponse', 'n’a pas reçu la bonne réponse'];
 const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
-  entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined || entity.mechanism.circuit !== undefined) :
+  entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined || entity.mechanism.circuit !== undefined || entity.mechanism.table !== undefined) :
   (entity?.mechanism && stateWords[entity.mechanism.type])
-    ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['passe à oui', 'passe à non', 'est à oui', 'est à non']);
+    ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['s’active', 'se désactive', 'est en marche', 'est à l’arrêt']);
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
 const handled = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [done: string, by: string] =>
-  entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : ['est actionné', 'on actionne'];
+  entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : entity?.mechanism?.type === 'clerk' ? ['est appelé (E)', 'on appelle (E)'] : ['est actionné', 'on actionne'];
 
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
@@ -125,6 +132,9 @@ export interface Choice<T> { readonly value: string; readonly label: string; mak
 export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>): Choice<Step>[] {
   const choices: Choice<Step>[] = [];
   if (entity.slime) for (const order of slimeOrders) choices.push({ value: `slime:${order}`, label: slimeOrderWords[order], make: () => ({ do: 'slime', entity: entity.id, order }) });
+  if (entity.mechanism?.type === 'clerk') choices.push(
+    ...clerkGestures.map((gesture): Choice<Step> => ({ value: `clerk:${gesture}`, label: `Geste : ${CLERK_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'clerk', entity: entity.id, gesture }) })),
+    { value: 'clerk:', label: 'Écrire sur l’afficheur', make: () => ({ do: 'clerk', entity: entity.id, text: 'BONJOUR', seconds: 3 }) });
   if (entity.mechanism?.type === 'push-block') choices.push({ value: 'place-block', label: 'Remettre à sa place', make: () => ({ do: 'place-block', entity: entity.id }) });
   for (const [input, type] of commandableInputs(room, entity)) {
     const port = input === 'in' ? '' : ` (${inputName(input)})`;
@@ -151,6 +161,7 @@ export function actionKey(step: Step): string {
     case 'pulse': return `pulse:${step.input}`;
     case 'set-number': return `number:${step.input}`;
     case 'slime': return `slime:${step.order}`;
+    case 'clerk': return `clerk:${step.gesture ?? ''}`;
     default: return step.do;
   }
 }
@@ -168,9 +179,9 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
-  if (isInteractive(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
+  if (isInteractive(entity) && !isExit(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
   const kind = objectSignal(entity);
-  if (kind === 'boolean' && !alwaysShown(entity)) {
+  if (kind === 'boolean' && !alwaysShown(entity) && !openExit(entity)) {
     const [on, off, is] = wordsOf(entity);
     choices.push(
       { value: 'turns-on', label: on, make: () => ({ on: 'turns-on', entity: id }) },
@@ -187,6 +198,9 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   if (entity.mechanism?.type === 'capsule') {
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }
+  if (entity.mechanism?.type === 'clerk') {
+    for (const event of clerkEvents) choices.push({ value: `clerk-${event}`, label: clerkEventWords[event], make: () => ({ on: 'clerk', entity: id, event }) });
+  }
   if (entity.slime) {
     for (const event of slimeEventsOf(entity.slime)) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
@@ -198,7 +212,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -254,11 +268,12 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
-    case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
+    case 'stat-reaches': return `le compteur « ${PLAY_STATS[trigger.stat].label} » ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
     case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
+    case 'clerk': return `${entityName(room, trigger.entity)} ${clerkEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'becomes-true': return `il devient vrai que ${conditionText(room, trigger.if)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
@@ -275,7 +290,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('group' in term) return `${term.is ? '' : 'il est faux que '}(${conditionText(room, term.group)})`;
   if ('a' in term) return `${valueText(room, term.a)} ${comparisonWords[term.compare]} ${valueText(room, term.b)}`;
   if ('robot' in term) return `R-01 ${robotStateWords[term.robot][term.is ? 0 : 1]}`;
-  if ('stat' in term) return `${PLAY_STATS[term.stat].label} de la partie ${compared(term.compare, term.value)}`;
+  if ('stat' in term) return `le compteur « ${PLAY_STATS[term.stat].label} » ${compared(term.compare, term.value)}`;
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
   if ('ziaMood' in term) return `${aiCast[term.who ?? 'zia'].name} ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
@@ -362,9 +377,10 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'zia': return ziaStepText(room, step);
     case 'dialogue': return `Lancer le dialogue ${quoted(room.dialogues?.find(item => item.id === step.dialogue)?.label ?? step.dialogue)}`;
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
+    case 'clerk': return `${entityName(room, step.entity)} : ${[step.gesture && CLERK_GESTURES[step.gesture].label.toLowerCase(), step.text && `affiche « ${step.text} »`].filter(Boolean).join(', ')}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
     case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(step.text)})` : ''}`;
-    case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
+    case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : step.value === 0 ? 'Couper le réseau de ZIA partout' : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » partout`;
   }
 }
 
@@ -565,7 +581,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
 export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'place-block': return 'object';
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'clerk': case 'place-block': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
     case 'robot': case 'capability': case 'robot-mode': return 'robot';

@@ -149,7 +149,7 @@ describe('vérification du niveau', () => {
   it('capacité par disquette sans disquette ni console, Ghost sans terminal, chargement vide', () => {
     const issues = texts({ ...base, settings: { capabilities: { jump: 'disk' }, ghostProtocol: { enabled: true }, loading: { mode: 'level', transmissions: [] } } });
     expect(issues).toEqual([
-      'warning:Saut « par disquette » : aucune disquette de la salle ne l’accorde (elle peut venir d’une autre salle de la campagne).',
+      'warning:Saut « par disquette » : aucune disquette du niveau ne l’accorde (elle peut venir d’un autre niveau de la campagne).',
       'warning:Ghost Protocol activé, mais aucun terminal n’a d’ancien code.',
       'warning:Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.',
     ]);

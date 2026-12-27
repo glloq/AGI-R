@@ -21,12 +21,12 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orc
   const items = side.locator('[data-equipment-item]');
   const count = await items.count();
   expect(count).toBeGreaterThanOrEqual(4);
-  await expect(side.locator('[data-equipment-title]')).toHaveText(`Haut-parleurs de la salle (${count})`);
+  await expect(side.locator('[data-equipment-title]')).toHaveText(`Haut-parleurs du niveau (${count})`);
   await expect(side.locator('[data-equipment-item="welcome"]')).toContainText('Bienvenue');
 
   // A model: one more speaker in the room, in the list.
   await side.locator('[data-equipment-model="kit:ceiling-speaker"]').click();
-  await expect(side.locator('[data-equipment-title]')).toHaveText(`Haut-parleurs de la salle (${count + 1})`);
+  await expect(side.locator('[data-equipment-title]')).toHaveText(`Haut-parleurs du niveau (${count + 1})`);
   await expect(side.locator('[data-equipment-tie][data-warn]').last()).toHaveText('Seulement quand R-01 appuie sur E');
 
   await page.screenshot({ path: test.info().outputPath('equipements.png') });

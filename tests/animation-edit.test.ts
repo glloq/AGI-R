@@ -179,7 +179,7 @@ test('bibliothèque : l’export emporte les animations et caméras nécessaires
   roomSchema.parse({ ...door(), animations: again.animations });
   // Into a room without these objects: tracks are dropped and reported, or given to the selection.
   const elsewhere = importLibrary(undefined, library, new Set(['crate']));
-  expect(elsewhere.report.dropped).toEqual(['Ouverture › Déplacement (cible absente de la salle)', 'Spectacle › Émission (cible absente de la salle)']);
+  expect(elsewhere.report.dropped).toEqual(['Ouverture › Déplacement (cible absente du niveau)', 'Spectacle › Émission (cible absente du niveau)']);
   expect(elsewhere.animations.cameras[0]!.follow).toBeUndefined();
   const given = importLibrary(undefined, library, new Set(['crate']), ['crate']);
   expect(given.report).toMatchObject({ dropped: [], retargeted: 2 });

@@ -67,3 +67,18 @@ describe('prononciation des IA (VOIX-2, docs/112)', () => {
     expect(calm.length / SPEECH_RATE).toBeLessThan(4);
   });
 });
+
+describe('voix plus lentes (VOIX-4, greg 2026-12-25)', () => {
+  it('ralentit le débit de base des 5 IA, sans toucher un débit réglé par l’auteur', async () => {
+    const { baseRate, BASE_RATE_SCALE } = await import('../src/content/voix/voices');
+    const { VOICE_PROFILES } = await import('../src/content/voix/phonemes-fr');
+    expect(BASE_RATE_SCALE).toBeLessThan(1);
+    for (const profile of Object.values(VOICE_PROFILES)) expect(baseRate(profile.rate)).toBeLessThan(profile.rate / 100);
+    expect(baseRate(VOICE_PROFILES.smiley!.rate)).toBe(2);
+    const zia = voiceOf(undefined, 'zia');
+    const text = 'Bonjour R-01, avance vers la porte.';
+    const slow = renderSpeech(text, zia)!;
+    const before = renderSpeech(text, { ...zia, rate: VOICE_PROFILES.zia!.rate / 100 })!;
+    expect(slow.length).toBeGreaterThan(before.length * 1.3);
+  });
+});

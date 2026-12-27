@@ -1,21 +1,29 @@
+import { isLevelEnd } from '../src/content/unseen-volumes';
 import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
-import { niveau1Plan } from '../src/content/maps/niveau-1/commun';
-import { COURSE } from '../src/content/maps/niveau-1/03-mobilite';
-import { SHUT } from '../src/content/maps/niveau-1/04-observation';
+import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
+import { TABLE } from '../src/content/maps/niveau-1/02-formes';
+import { COURSE, LANDINGS, LIFT_UP, PARTITION, PIT, TRIPS } from '../src/content/maps/niveau-1/03-mobilite';
+import { QUIET, SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
+import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
 import { floorPlanSchema } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { hasRoomSight } from '../src/content/room-sight-rule';
 import { routeSchema } from '../src/content/route-schema';
 import { withRobotStart } from '../src/apps/robot-settings';
+import { robotTarget } from '../src/runtime/action-spots';
+import { inspectable } from '../src/runtime/affordance';
 import type { WorldAction } from '../src/runtime/world-snapshot';
+import { climb } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
 
-/** Level 1 (docs/183): its document, then the level played from the store to the hatch of level 02. */
+/** The hatch CLERK opens in the cupboard. */
+const HATCH = `plan-duct-${WAY_OUT_DUCT}-hatch-1`;
+/** Level 1 (docs/183): its document, then the level played from the store to the duct of level 02. */
 const room = niveau1Room();
 const direct = roomSchema.parse(withRobotStart(room, 'direct'));
 /** Played from the lane of the store; `plays`: this one included; the battery as the capsule leaves it. */
@@ -46,25 +54,88 @@ const standUp = (world: World) => {
   expect(world.apply({ type: 'mode', mode: 'tall' })).toBe(true);
   talk(world, 1);
 };
-/** Pushes the piece of the day straight on, `z` the opening aimed at, and comes back round. */
-const push = (world: World, aim = 6) => {
-  if (aim === 6) goes(world, [22.4, 6], [28.1, 6], [27, 6]);
-  goes(world, [26, 7.3], [22.4, 7.3], [22.4, 6]);
-  talk(world, 1);
+/** Waits for the piece behind the line, then pushes it straight on into the middle hole. */
+const push = (world: World) => {
+  goes(world, [24.8, 6]);
+  talk(world, 1.5);
+  goes(world, [27.15, 6], [26.4, 6]);
 };
 const sort = (world: World) => {
   expect(goes(world, [18.6, 4.5], [18.8, 6], [22, 6])).toBe(true);
   talk(world, 5);
   for (let piece = 0; piece < 3; piece++) push(world);
-  talk(world, 5);
+  talk(world, 6);
 };
+/** The floppy in the lane, right behind the door: E takes it, the jump works at once. */
+const takeJump = (world: World) => {
+  expect(world.interactables()[0]?.id).toBe('disquette-saut');
+  expect(world.can('jump')).toBe(false);
+  expect(world.apply({ type: 'interact', entity: 'disquette-saut' })).toBe(true);
+  talk(world, 0.5);
+  expect(world.can('jump')).toBe(true);
+};
+/** Down the slide, through the jump room by its floor and out by leaning on the swing doors. */
+const leave = (world: World) => {
+  expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+  takeJump(world);
+  expect(goes(world, [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
+};
+/** Onto the round: it takes R-01 near its middle, and turns it. */
+const stand = (world: World) => { goes(world, [17.6, 15.2], [15, 15.2]); talk(world, 1); expect(Math.hypot(world.player[0] - STAND.at[0], world.player[2] - STAND.at[1])).toBeLessThan(0.45); };
+/** Off the stand, by the west side, to the ceremony. */
+const party = (world: World) => goes(world, [13.4, 15], [11, 15], [6, 15]);
 
 describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
   it('a un plan sans défaut, des tracés valides et des pièces dessinées à la demande', () => {
     expect(checkFloorPlan(floorPlanSchema.parse(niveau1Plan()))).toEqual([]);
     for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
     expect(hasRoomSight(room)).toBe(true);
-    expect(room.entities.length).toBeLessThan(500);
+    // Dressed (06-habillage.ts), it nears the 800 objects a level may hold.
+    expect(room.entities.length).toBeLessThan(790);
+  });
+
+  it('affiches, panneaux et flèches ne proposent aucune lecture (greg, 2026-12-25)', () => {
+    expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
+  });
+
+  it('replié, en vue du robot, E prend la disquette', () => {
+    const world = new World(direct);
+    interview(world); talk(world, 45);
+    goes(world, [17.5, 1.2]);
+    expect(world.body.mode).toBe('compact');
+    expect(world.can('camera')).toBe(false);
+    expect(robotTarget(world, world.interactables())?.id).toBe('disquette-tete');
+    expect(world.apply({ type: 'interact', entity: 'disquette-tete' })).toBe(true);
+  });
+
+  it('la fosse laisse libre le sol qui mène à la sortie, et celui sous un bord de chaque palier', () => {
+    const inside = (x: number, z: number) => PIT.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    for (const { id, at: [x, z], w, d } of [...LANDINGS, COURSE.at(-1)!]) {
+      const beside = [[x - w / 2 - 0.3, z], [x + w / 2 + 0.3, z], [x, z - d / 2 - 0.3], [x, z + d / 2 + 0.3]] as const;
+      expect(beside.some(([px, pz]) => !inside(px, pz)), id).toBe(true);
+    }
+    for (const [x, z] of [[25, 11], [23.6, 12], [23.6, 15], [21, 15], [20.9, 17.2], [31.4, 16], [28, 21.4]] as const) expect(inside(x, z)).toBe(false);
+    const low = room.entities.filter(({ id, solid, position: [x, y, z], size: [w, h, d], mechanism }) => solid && !mechanism && id !== 'plan-floor-mobilite' && y - h / 2 < 0.5 &&
+      PIT.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1));
+    expect(low.map(entity => entity.id).sort()).toEqual(['axe-plateau', 'palier-1', 'palier-2']);
+  });
+
+  it('chaque étape des sauts se franchit, une au moins demande le saut chargé, et aucune ne se saute', () => {
+    /** The deck at both ends of its trip: [x0, x1, z0, z1, top]. */
+    const places = COURSE.map(({ id, at: [x, z], w, d, top }) => {
+      const trip = id === 'monte-charge' ? [0, LIFT_UP, 0] : TRIPS[id];
+      return [[0, 0, 0], ...(trip ? [trip] : [])].map(([dx, dy, dz]) => ({ x0: x + dx! - w / 2, x1: x + dx! + w / 2, z0: z + dz! - d / 2, z1: z + dz! + d / 2, top: top + dy! }));
+    });
+    const how = (from: number, to: number) => {
+      const ways = places[from]!.flatMap(a => places[to]!.map(b => climb(Math.max(0, b.top - a.top), Math.hypot(Math.max(0, b.x0 - a.x1, a.x0 - b.x1), Math.max(0, b.z0 - a.z1, a.z0 - b.z1)))));
+      return (['walk', 'hop', 'charged'] as const).find(way => ways.includes(way)) ?? 'none';
+    };
+    const steps = COURSE.slice(1).map(({ id }, k) => [id, how(k, k + 1)] as const);
+    // From the springboard, its throw takes R-01 up.
+    expect(steps.filter(([, way]) => way === 'none').map(([id]) => id)).toEqual(['palier-4']);
+    expect(steps.filter(([, way]) => way === 'charged').map(([id]) => id)).toContain('marche-3');
+    const cuts = COURSE.flatMap(({ id }, from) => COURSE.slice(from + 2).filter((_, k) => how(from, from + 2 + k) !== 'none').map(to => `${id} → ${to.id}`));
+    expect(cuts).toEqual([]);
   });
 
   it('garde la camisole, et ne fait parler que ZIA et Rouge', () => {
@@ -89,41 +160,251 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     standUp(world);
     sort(world);
     expect(said(world)).toContain('C’est suspect');
-    expect(goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15])).toBe(true);
-    talk(world, 16);
-    expect(said(world)).toContain('Vous avez pris la porte ouverte');
-    // Shut in: neither way opens.
-    expect(goes(world, [19, 15], [21, 15])).toBe(false);
-    goes(world, [16, 15]);
+    leave(world);
+    // Nothing starts before R-01 is on the stand.
+    talk(world, 20);
+    expect(said(world)).toContain('Sur l’estrade');
+    expect(said(world)).toContain('Sans monter');
+    expect(world.active('projecteur-3')).toBe(false);
+    stand(world);
+    talk(world, 14);
+    expect(['projecteur-1', 'projecteur-2', 'projecteur-3'].every(id => world.active(id))).toBe(true);
+    expect(world.musicOn('tension')).toBe(true);
+    expect(said(world)).toContain('Votre contrat dépend de ce que vous allez écrire');
+    // The round turned R-01 to the screen, then went up with it.
+    expect(world.heading).toBeCloseTo(0, 1);
+    expect(world.player[1]).toBeCloseTo(STAND.top + STAND.rise, 1);
+    // Shut in: the swing doors no longer give way.
+    expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
     say(world, 'la plante verte');
-    expect(goes(world, [11, 15], [6, 15])).toBe(true);
+    expect(world.musicOn('tension')).toBe(false);
+    expect(party(world)).toBe(true);
+    talk(world, 1);
+    expect(world.scoreBoardRows(world.room.entities.find(entity => entity.id === 'videoprojecteur')!)?.length).toBeGreaterThan(5);
     talk(world, 40);
-    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
-    talk(world, 3);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 20.6])).toBe(true);
+    talk(world, 2);
     expect(said(world)).toContain('contrat le plus long');
+    // CLERK does not look up at once: a few seconds, its display still says it is busy, the hatch stays shut.
+    expect(world.clerk('clerk-depart')!.phase).toBe('work');
+    expect(goes(world, [1.7, 21.3])).toBe(true);
+    talk(world, 1);
+    expect(world.clerk('clerk-depart')!.text).toBe('OCCUPE');
+    expect(world.active(HATCH)).toBe(false);
+    talk(world, 7);
+    expect(world.active(HATCH)).toBe(true);
     expect(world.stats.state.values.objectives).toBe(6);
+    // The view stays on CLERK while it shows the hatch, then waves R-01 off; then R-01 is free.
+    talk(world, 5);
+    expect(said(world)).toContain('repliez-vous');
+    expect(world.takeWalkedExit()).toBeUndefined();
+    expect(goes(world, [1.7, 20.9], [2.3, 20.9])).toBe(true);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    talk(world, 1);
+    let taken: string | undefined;
+    for (let i = 0; i < 200 && !taken; i++) { world.step(1, 0, 1 / 30); taken = world.takeWalkedExit()?.id; }
+    expect(taken).toBe('clerk-depart-sortie');
+    // Once: staying on it does not end the level again.
+    world.step(0, 0, 1 / 30);
+    expect(world.takeWalkedExit()).toBeUndefined();
+    // Nothing shows the way out; the duct goes on round a corner, where R-01 cannot go (greg, 2026-12-26).
+    expect(isLevelEnd(room.entities.find(entity => entity.id === 'clerk-depart-sortie')!)).toBe(true);
+    expect(room.entities.find(entity => entity.id === 'clerk-depart-bout')!.mesh?.hidden).toBe(true);
+    expect(goes(world, [8.3, 20.9])).toBe(false);
+    expect(world.player[0]).toBeLessThan(7.1);
+    // Straight on for ten metres before it: from there, no end in sight. And the way back stays free (greg, 2026-12-27).
+    expect(niveau1Plan().ducts!.find(duct => duct.id === WAY_OUT_DUCT)!.points[1]![0] - 7.1).toBeGreaterThan(10);
+    expect(goes(world, [4, 20.9], [1.7, 20.9])).toBe(true);
+    // Only the end table gives the answer: nothing on the walls does any more.
+    expect(exitWords(room.entities.find(entity => entity.id === taken))?.answer).toBe('NIVEAU SUIVANT');
+    expect(JSON.stringify([room.reactions, room.entities.filter(entity => entity.id !== taken)]).toLowerCase()).not.toContain('niveau suivant');
+  });
+
+  it('commence à 50 % de batterie, assez pour une partie très lente sans recharge ; la tête se lève seule (greg, 2026-12-27)', () => {
+    const battery = room.battery!;
+    expect(battery.startPercent).toBe(50);
+    // Three quarters of an hour with the lamp on, 900 m rolled, 300 rad turned, 100 actions.
+    const slow = 45 * 60 * (battery.idlePerSecond! + battery.lampPerSecond!) + 900 * battery.perMetre! + 300 * battery.perRadian! + 100 * battery.perAction!;
+    expect(slow).toBeLessThan(battery.capacity * 0.5);
+    const world = start();
+    world.apply({ type: 'capsule-start' });
+    talk(world, 3);
+    expect(world.body.aim[1]).toBeCloseTo(0, 5);
+  });
+
+  it('la trappe du conduit reste fermée tant que CLERK n’a pas tamponné', () => {
+    const world = start();
+    world.player[0] = 2.2; world.player[2] = 20.9;
+    world.apply({ type: 'mode', mode: 'compact' });
+    // Less than CLERK takes to stamp: the room is so small that it sees R-01 at once.
+    let ticks = 0;
+    drive(world, [[4.2, 20.9]], () => ++ticks > 120);
+    expect(world.active(HATCH)).toBe(false);
+    expect(world.player[0]).toBeLessThan(2.8);
+  });
+
+  it('le tri réussi, ZIA montre la porte suivante, à gauche en revenant des trous, et la rappelle à qui reste là (greg, 2026-12-26)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    expect(said(world)).toContain('à votre gauche, au bout du toboggan rouge');
+    // Heading west, back from the holes: left is the south, where the door is.
+    const door = world.room.entities.find(entity => entity.id === 'plan-door-porte-mobilite')!;
+    expect(door.position[2]).toBeGreaterThan(world.player[2] + 1);
+    expect(world.active(door.id)).toBe(true);
+    expect(said(world)).not.toContain('plus besoin de vous');
+    talk(world, 30);
+    expect(said(world)).toContain('plus besoin de vous');
+  });
+
+  it('la cloison cache la sortie depuis l’entrée ; la borne fait seulement parler ZIA (greg, 2026-12-26)', () => {
+    const at = (id: string) => room.entities.find(entity => entity.id === id)!;
+    const [, , doorZ] = at('plan-door-passage-direct').position;
+    // From the entrance and from the first step, every line to the door meets the partition.
+    for (const [x, z] of [[25, 10.6], [25, 11.4]] as const) for (const edge of [doorZ - 0.55, doorZ + 0.55]) {
+      const met = z + (edge - z) * (x - PARTITION.x) / (x - 20);
+      expect(met).toBeGreaterThan(PARTITION.z0);
+      expect(met).toBeLessThan(PARTITION.z1);
+    }
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    expect(goes(world, [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+    takeJump(world);
+    // Passing by says nothing.
+    expect(goes(world, [25, 11.4], [23.6, 11.4], [23.6, 13.6])).toBe(true);
+    talk(world, 3);
+    expect(said(world)).not.toContain('Cette borne');
+    expect(goes(world, [23.9, 12.3], [23.3, 12.3])).toBe(true);
+    talk(world, 3);
+    expect(said(world)).toContain('Cette borne ne fait pas partie du test');
+    expect(world.interactables().map(entity => entity.id)).toContain('borne');
+    const objectives = world.stats.state.values.objectives;
+    /** Some time at the cabinet, then away: she speaks once the window of the game is shut. */
+    const visit = (win = false) => {
+      goes(world, [23.9, 12.3], [23.3, 12.3]);
+      talk(world, 9);
+      if (win) expect(world.apply({ type: 'answer', entity: 'borne', text: 'traversée' })).toBe('accepted');
+      const before = said(world);
+      expect(goes(world, [24, 12.3])).toBe(true);
+      talk(world, 3);
+      return said(world).slice(before.length);
+    };
+    expect(visit()).toContain('cela améliore vos réflexes');
+    expect(visit()).toContain('productivité reste à zéro');
+    expect(visit(true)).toContain('L’entreprise garde les réflexes');
+    expect(visit()).toBe('');
+    expect(world.stats.state.values.objectives).toBe(objectives);
+    expect(goes(world, [23.9, 12.3], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
+  });
+
+  it('sans boost : R-01 ne l’a pas dans ce niveau (greg, 2026-12-26)', () => {
+    expect(start().can('boost')).toBe(false);
+  });
+
+  it('une pièce qui tombe sur R-01 ne reste pas en l’air une fois qu’il est parti (greg, 2026-12-26)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world);
+    expect(goes(world, [18.6, 4.5], [18.8, 6], [22, 6])).toBe(true);
+    talk(world, 5);
+    const cube = world.room.entities.find(entity => entity.id === 'piece-cube')!;
+    const height = () => world.position(cube)[1] - cube.size[1] / 2;
+    // It comes down as soon as R-01 is behind the line; R-01 rushes under it.
+    goes(world, [24.6, 6]);
+    for (let i = 0; i < 300 && !(height() < 1.94 && height() > 1); i++) world.step(0, 0, 1 / 30);
+    world.player[0] = 25.75;
+    talk(world, 2);
+    expect(height()).toBeGreaterThan(TABLE.top + 0.3);
+    world.player[0] = 24.8;
+    talk(world, 2);
+    expect(height()).toBeCloseTo(TABLE.top, 2);
+  });
+
+  it('l’arrêt d’urgence du test 1 ne s’atteint qu’en sautant ; ZIA le commente trois fois et rien ne se bloque', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    /** A full leap under the button; E as soon as it can be reached. */
+    const hit = () => {
+      goes(world, [22.35, 2.4]);
+      expect(world.interactables().map(entity => entity.id)).not.toContain('arret-tri');
+      if (!world.apply({ type: 'jump', power: 1 })) return false;
+      for (let i = 0; i < 30; i++) {
+        world.step(0, 0, 1 / 30);
+        if (world.interactables()[0]?.id === 'arret-tri') return world.apply({ type: 'interact', entity: 'arret-tri' });
+      }
+      return false;
+    };
+    expect(goes(world, [22.35, 4.6], [22.35, 2.4])).toBe(true);
+    expect(hit()).toBe(false);
+    expect(goes(world, [21.1, 4.6], [21.1, 6], [25.2, 6], [25.2, 7.6], [25.2, 9.8], [25, 10.6])).toBe(true);
+    takeJump(world);
+    expect(goes(world, [25.2, 9.6], [23.8, 9.3], [23.8, 7.4], [21, 7.4], [21, 5], [22.35, 4.4], [22.35, 2.4])).toBe(true);
+    for (const words of ['Vous êtes le premier à le vérifier', 'Toujours décoratif', 'plus ce bouton']) {
+      expect(hit()).toBe(true);
+      talk(world, 2);
+      expect(world.active('sirene-tri')).toBe(true);
+      talk(world, 8);
+      expect(said(world)).toContain(words);
+      expect(world.active('arret-tri') || world.active('sirene-tri')).toBe(false);
+    }
+    const posts = said(world);
+    expect(hit()).toBe(true);
+    talk(world, 10);
+    expect(said(world)).toBe(posts);
+    // The level goes on as before.
+    expect(world.active('plan-door-porte-mobilite')).toBe(true);
+    expect(goes(world, [22, 4.4], [21, 5], [21, 7.4], [23.8, 7.4], [23.8, 9.3], [25.2, 9.6], [25, 11.4], [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15])).toBe(true);
   });
 
   it('Rouge critique chaque mauvaise réponse, puis ZIA rend la salle des sauts, pas l’accueil', () => {
     const world = start();
     interview(world); talk(world, 45); standUp(world); sort(world);
-    goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
-    talk(world, 16);
+    leave(world); talk(world, 20); stand(world); talk(world, 14);
     for (const text of ['le grille-pain', 'robert']) say(world, text);
     expect(said(world)).toContain('Nous aurions dû vous donner plus de mémoire');
     expect(said(world)).toContain('64 Ko');
     say(world, 'ZIA');
     expect(said(world)).toContain('ZIA est une dépense');
-    expect(goes(world, [19, 15], [21, 15])).toBe(false);
-    goes(world, [16, 15]);
-    talk(world, SHUT + 15);
+    expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
+    talk(world, QUIET + SHUT + 15);
     expect(said(world)).toContain('Je me souviendrai de vous');
-    expect(goes(world, [19, 15], [21, 15], [22, 14.3], [25, 14.2], [25, 11])).toBe(true);
-    expect(goes(world, [25, 8.5])).toBe(false);
+    expect(goes(world, [18.5, 15], [21.4, 15], [23.6, 15], [23.6, 11.4], [25, 11.4])).toBe(true);
+    expect(goes(world, [25.2, 8.5])).toBe(false);
     // The answer still opens the way.
-    goes(world, [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
+    goes(world, [23.6, 11.4], [23.6, 15], [21.4, 15], [18.5, 15]);
     say(world, 'Une PLANTE !');
-    expect(goes(world, [11, 15], [6, 15])).toBe(true);
+    expect(party(world)).toBe(true);
+  });
+
+  it('plusieurs erreurs d’affilée : l’estrade reste en haut et ZIA se tait tant que R-01 répond (greg, 2026-12-27)', () => {
+    const world = start();
+    interview(world); talk(world, 45); standUp(world); sort(world);
+    leave(world); talk(world, 20); stand(world); talk(world, 14);
+    const height = () => world.player[1], up = STAND.top + STAND.rise;
+    expect(height()).toBeCloseTo(up, 1);
+    for (const text of ['le grille-pain', 'robert', 'ZIA', 'moi', 'le grille-pain', 'robert', 'jsp', 'la cafetière']) {
+      say(world, text); talk(world, 12);
+      expect(height()).toBeCloseTo(up, 1);
+    }
+    expect(said(world)).not.toContain('La réponse est à l’accueil');
+    // It stops writing: ZIA says what comes, the stand does not move, the room is not given back under it.
+    talk(world, QUIET);
+    expect(said(world)).toContain('La réponse est à l’accueil');
+    talk(world, SHUT + 15);
+    expect(height()).toBeCloseTo(up, 1);
+    expect(said(world)).not.toContain('je vous rends la salle des sauts');
+    // Off the round, the stand takes it down; back on it, up again.
+    goes(world, [15.6, 15.2]);
+    talk(world, 2);
+    expect(height()).toBeLessThan(0.1);
+    goes(world, [15, 15.2]); talk(world, 3);
+    expect(height()).toBeCloseTo(up, 1);
+    goes(world, [17.6, 15.2]); talk(world, 12);
+    expect(height()).toBeLessThan(0.1);
+    expect(said(world)).toContain('je vous rends la salle des sauts');
+    // The right answer still opens the way, down from the stand.
+    goes(world, [15, 15.2]); talk(world, 3);
+    say(world, 'la plante verte');
+    expect(height()).toBeLessThan(0.1);
+    expect(party(world)).toBe(true);
   });
 
   it('recommencé, ZIA abrège et la rapidité est félicitée', () => {
@@ -133,59 +414,119 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(said(world)).toContain('Re-bonjour R-01');
     standUp(world);
     sort(world);
-    goes(world, [25, 7], [25, 11.4], [25, 14.2], [22, 14.3], [21, 15], [16, 15]);
-    talk(world, 6);
+    leave(world); stand(world); talk(world, 6);
     expect(said(world)).toContain('Vous. Encore.');
     say(world, 'plante');
-    expect(goes(world, [11, 15], [6, 15], [1.5, 15], [1.5, 19], [1.5, 21.3])).toBe(true);
+    expect(party(world)).toBe(true);
+    expect(goes(world, [1.5, 15], [1.5, 19], [1.5, 20.6])).toBe(true);
     expect(world.stats.state.values.time).toBeLessThan(200);
     expect(said(world)).toContain('Félicitations');
   });
 
-  it('le parcours des sauts se monte en entier, et le dernier palier ne cède qu’une fois', () => {
+  it('le parcours des sauts se monte en entier, une chute rend le dernier palier, et le dernier palier ne cède qu’une fois', () => {
     const world = start();
-    world.player[0] = 25; world.player[2] = 11.4;
+    world.player[0] = 25; world.player[2] = 11.2;
     talk(world, 3);
-    const top = (id: string) => { const item = COURSE.find(deck => deck.id === id)!; const at = world.position(world.room.entities.find(entity => entity.id === id)!); return { ...item, at: [at[0], at[2]] as const }; };
-    let last = '';
-    /** Runs to the edge, `early` metres before it, and leaps to the next deck. */
-    const leap = (id: string, power: number, early = 0.3) => {
+    takeJump(world);
+    world.zia.setNetwork('rooms');
+    type Id = (typeof COURSE)[number]['id'];
+    const place = (id: Id) => { const at = world.position(world.room.entities.find(entity => entity.id === id)!), deck = COURSE.find(item => item.id === id)!; return { ...deck, x: at[0], z: at[2], y: deck.by === 'step' || deck.by === 'landing' ? deck.top : at[1] + world.room.entities.find(entity => entity.id === id)!.size[1] / 2 }; };
+    let last: Id | undefined;
+    /** Runs to the edge, `early` metres before it, leaps to the next deck and stops on it. */
+    const leap = (id: Id, power: number, early = 0.12, stay = 0.1) => {
       let leapt = false;
-      for (let i = 0; i < 300; i++) {
-        const to = top(id), under = last ? top(last) : undefined;
-        const dx = to.at[0] - world.player[0], dz = to.at[1] - world.player[2], left = Math.hypot(dx, dz);
-        if (left < 0.1) break;
-        const edge = under ? Math.abs(world.player[0] + dx / left * early - under.at[0]) > under.w / 2 || Math.abs(world.player[2] + dz / left * early - under.at[1]) > under.d / 2 : left < to.w / 2 + 0.35;
+      for (let i = 0; i < 200; i++) {
+        const to = place(id), under = last ? place(last) : undefined;
+        const dx = to.x - world.player[0], dz = to.z - world.player[2], left = Math.hypot(dx, dz);
+        if (left < 0.12) break;
+        const edge = under ? Math.abs(world.player[0] + dx / left * early - under.x) > under.w / 2 || Math.abs(world.player[2] + dz / left * early - under.z) > under.d / 2 : left < to.w / 2 + 0.35;
         if (edge && !leapt) leapt = world.apply({ type: 'jump', power }) === true;
         world.step(dx / left, dz / left, 1 / 30);
       }
-      settle(world, 0.1);
+      settle(world, stay);
       last = id;
-      return world.player[1];
+      expect(world.player[1], id).toBeCloseTo(place(id).y, 1);
     };
-    const shuttle = (there: (x: number) => boolean) => { for (let i = 0; i < 600 && !there(top('navette').at[0]); i++) world.step(0, 0, 1 / 30); };
-    const climb = () => {
-      last = '';
-      goes(world, [27.4, 11.4]);
-      expect(leap('marche-1', 0)).toBeCloseTo(0.12, 1);
-      expect(leap('marche-2', 0.6)).toBeCloseTo(0.38, 1);
-      expect(leap('monte-charge', 0)).toBeGreaterThan(0.4);
-      settle(world, 2.6);
-      expect(leap('passerelle-1', 0)).toBeCloseTo(1.5, 1);
-      expect(leap('passerelle-2', 0.6)).toBeCloseTo(1.6, 1);
-      expect(leap('plot-1', 1, 0.05)).toBeCloseTo(1.85, 1);
-      shuttle(x => x < 28.8); shuttle(x => x > 29.15);
-      expect(leap('navette', 0.2)).toBeCloseTo(1.85, 1);
-      shuttle(x => x < 26.55);
-      expect(leap('plot-2', 1, 0.05)).toBeCloseTo(2, 1);
-      for (const id of ['dalle-1', 'dalle-2', 'dalle-3', 'dernier-palier']) expect(leap(id, 1, 0.15), id).toBeCloseTo(top(id).top, 1);
+    const until = (there: () => boolean) => { for (let i = 0; i < 900 && !there(); i++) world.step(0, 0, 1 / 30); expect(there()).toBe(true); };
+    /** Waits until the platform comes near its place, or its other end. */
+    const comes = (id: Id, far = false) => { const home = COURSE.find(deck => deck.id === id)!, [tx, ty, tz] = TRIPS[id]!; until(() => { const at = place(id); return Math.hypot(at.x - home.at[0] - (far ? tx : 0), at.y - home.top - (far ? ty : 0), at.z - home.at[1] - (far ? tz : 0)) < 0.03; }); };
+    /** Waits for the moment the slabs of this half come up. */
+    const pulse = (half: 'a' | 'b') => { until(() => !world.active(`rythme-${half}`)); until(() => world.active(`rythme-${half}`)); settle(world, 0.35); };
+    const height = () => world.player[1];
+
+    // 1 · Steps, the third one with the jump held.
+    goes(world, [24.2, 13]);
+    leap('marche-1', 0); leap('marche-2', 0.3);
+    const before = [...world.player];
+    expect(world.apply({ type: 'jump', power: 0 })).toBe(true);
+    for (let i = 0; i < 30; i++) world.step(1, 0, 1 / 30);
+    expect(height()).toBeLessThan(0.9);
+    [world.player[0], world.player[1], world.player[2]] = before as [number, number, number];
+    leap('marche-3', 1); leap('monte-charge', 0.3);
+    settle(world, 2.6);
+    leap('palier-1', 0.3, 0.12, 0.5);
+    expect(said(world)).toContain('Palier enregistré');
+    // A step into the void: the pit gives R-01 back to the landing.
+    for (let i = 0; i < 60 && height() > 1; i++) world.step(-1, 0, 1 / 30);
+    settle(world, 4);
+    expect(height()).toBeCloseTo(2.1, 1);
+    expect([world.player[0], world.player[2]]).toEqual([30.4, 14.75]);
+    expect(world.stats.state.values['pit-falls']).toBe(1);
+    // Down on the floor instead, one rolls back into it.
+    for (let i = 0; i < 90 && height() > 0.1; i++) world.step(1, 0, 1 / 30);
+    settle(world, 1);
+    expect(height()).toBeLessThan(0.1);
+    for (let i = 0; i < 60 && height() < 1; i++) world.step(-1, 0, 1 / 30);
+    settle(world, 2);
+    expect(height()).toBeCloseTo(2.1, 1);
+
+    // 2 · What moves.
+    comes('navette-1'); leap('navette-1', 0.3);
+    comes('navette-1', true); comes('ascenseur'); comes('navette-1', true); 
+    leap('ascenseur', 0.6);
+    comes('ascenseur', true); leap('plateau', 0.6);
+    leap('palier-2', 0.6, 0.12, 0.5);
+
+    // 3 · What does not hold.
+    for (const id of ['dalle-1', 'dalle-2', 'corniche'] as const) leap(id, 0.6, 0.12, 0);
+    pulse('a');
+    leap('rythme-1', 0.6); 
+    pulse('b');
+    leap('rythme-2', 0.6);
+    pulse('a');
+    leap('rythme-3', 0.6);
+    leap('palier-3', 0.6, 0.12, 0.5);
+
+    // 4 · What pushes: on a belt, R-01 drives on without a stop.
+    leap('tapis-1', 0.6, 0.12, 0);
+    for (let i = 0; i < 200 && world.player[2] > 11.35; i++) world.step(0, -1, 1 / 30);
+    leap('tapis-2', 0.8, 0.12, 0);
+    leap('tremplin', 0.3, 0.12, 0);
+    for (let i = 0; i < 120 && !(height() > 5.3 && world.player[0] > 26.2); i++) world.step(world.player[0] < 26.5 ? 1 : 0, 0, 1 / 30);
+    settle(world, 0.6);
+    last = 'palier-4';
+    expect(height()).toBeCloseTo(5.35, 1);
+
+    // 5 · The finale, twice: the last landing gives way the first time.
+    const finale = () => {
+      comes('navette-2'); leap('navette-2', 0.6);
+      comes('navette-2', true); pulse('b');
+      leap('rythme-4', 0.6); leap('dalle-3', 0.6, 0.12, 0); leap('tapis-3', 0.6, 0.12, 0); leap('dernier-palier', 0.6, 0.12, 0);
     };
-    climb();
-    settle(world, 3);
-    expect(world.player[1]).toBeLessThan(0.1);
+    finale();
+    settle(world, 5);
+    expect(height()).toBeCloseTo(5.35, 1);
+    expect(said(world)).toContain('Un incident technique');
+    settle(world, 4);
+    last = 'palier-4';
+    finale();
+    leap('sommet', 0.6);
     settle(world, 6);
-    goes(world, [24.4, 17.6], [24.4, 14.4], [25.5, 12]);
-    climb();
-    expect(leap('sommet', 1, 0.15)).toBeCloseTo(2.95, 1);
+    expect(said(world)).toContain('Le sommet.');
+    // Down on the side of the way out: no pit there.
+    goes(world, [23, 16.5]);
+    settle(world, 2);
+    expect(height()).toBeLessThan(0.1);
+    expect(goes(world, [23, 15], [21.4, 15], [18.5, 15])).toBe(true);
   });
 });

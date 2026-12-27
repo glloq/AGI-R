@@ -23,7 +23,7 @@ export interface ShapeWindow {
 
 export function mountShapeWindow(stage: HTMLElement, model: MeshEditorModel): ShapeWindow {
   const window = createFloatingWindow(stage, {
-    key: 'mesh-shape', title: 'Forme', label: 'Réglages de la forme ajoutée', x: 12, y: 12,
+    key: 'mesh-shape', title: 'Forme', label: 'Réglages de la forme ajoutée', x: 30, y: 44,
     onClose: () => close(),
   });
   window.root.classList.add('mesh-shape-window');

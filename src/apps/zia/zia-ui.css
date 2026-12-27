@@ -73,6 +73,7 @@
 .zia-bubble::after { content: ""; position: absolute; left: var(--tip, 12px); width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; }
 .zia-bubble[data-side="above"]::after { bottom: -6px; transform: rotate(45deg); }
 .zia-bubble[data-side="below"]::after { top: -6px; transform: rotate(-135deg); }
+.zia-bubble[data-side="away"]::after { content: none; }
 .zia-bubble { display: flex; gap: 6px; align-items: flex-start; }
 .zia-bubble-body { min-width: 0; }
 /* Lot ZIA-NOEUDS-5: her face in the bubble; smaller farther away (--zia-scale, from the bottom, where the tip is). */

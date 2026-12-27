@@ -33,7 +33,7 @@ test('phrases : la fiche se relit telle qu’elle est écrite', () => {
 test('choix : un interrupteur s’actionne, une plaque détecte ; une entrée reliée n’est plus proposée', () => {
   const room = base();
   const find = (id: string) => room.entities.find(item => item.id === id)!;
-  expect(objectTriggers(find('s')).map(item => item.label)).toEqual(['est actionné', 'passe à oui', 'passe à non', 'est à oui depuis…']);
+  expect(objectTriggers(find('s')).map(item => item.label)).toEqual(['est actionné', 's’active', 'se désactive', 'est en marche depuis…']);
   expect(objectTriggers(find('p')).map(item => item.label)).toEqual(['détecte', 'ne détecte plus', 'détecte depuis…']);
   expect(objectActions(room, find('d')).map(item => item.label)).toEqual(['Ouvrir', 'Fermer', 'Basculer', 'Donner une impulsion']);
   const wired = base({}, [{ from: 's', to: 'd' }]);

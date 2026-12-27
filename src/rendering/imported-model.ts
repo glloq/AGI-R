@@ -14,6 +14,7 @@ import {
   type ModelClip, type ModelManifest, type ModelManifestInput, type ModelPart, type NodeRole,
 } from '../content/model-manifest';
 import { disposeModel, validateGlb } from './glb-core';
+import type { KitModel } from './kit/rigs';
 import { addJoined, clipHinges, joinPieces, type JoinedMesh } from './joined-model';
 
 type Vec3 = [number, number, number];
@@ -250,7 +251,7 @@ export class ModelRig {
       const node = findPartNode(root, part);
       if (!node) continue;
       const axis = new Vector3(part.axis === 'x' ? 1 : 0, part.axis === 'y' ? 1 : 0, part.axis === 'z' ? 1 : 0);
-      this.parts.push({ node, part, rest: node.quaternion.clone(), restPosition: node.position.clone(), axis, from: 0, to: 0, since: 0, share: 0 });
+      this.parts.push({ node, part, rest: node.quaternion.clone(), restPosition: node.position.clone(), axis, from: part.rest ?? 0, to: part.rest ?? 0, since: 0, share: part.rest ?? 0 });
     }
     const used = manifest.clips.map(clip => ({ clip, source: animations.find(animation => animation.name === clip.name) }))
       .filter((item): item is { clip: ModelClip; source: AnimationClip } => item.source !== undefined);
@@ -295,7 +296,7 @@ export class ModelRig {
 
   private place(state: PartState, share: number) {
     state.share = share;
-    const amount = state.part.travel * share;
+    const amount = state.part.travel * (share - (state.part.rest ?? 0));
     if (state.part.kind === 'turn') {
       state.node.quaternion.copy(state.rest).multiply(new Quaternion().setFromAxisAngle(state.axis, amount * Math.PI / 180));
     } else {
@@ -442,7 +443,7 @@ export class ImportedModels {
   }
 
   /** A fitted copy for this entity (its box, quarter turns and tilt), or undefined to keep the kit. */
-  instantiate(entity: Entity): { object: Object3D; rig?: ModelRig } | undefined {
+  instantiate(entity: Entity): { object: Object3D; rig?: ModelRig; model?: KitModel } | undefined {
     const id = entity.importedModel ?? formKey(entity);
     const template = id ? this.templates.get(id) : undefined;
     if (!template) return undefined;
@@ -482,10 +483,14 @@ export class ImportedModels {
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station');
+    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'clerk');
     const release = template.joined.length ? addJoined(copy, template.joined, moves) : undefined;
     const rig = moves ? new ModelRig(copy, manifest, template.animations, release) : undefined;
-    return { object: wrapper, ...(rig && !rig.empty ? { rig } : {}) };
+    if (!rig || rig.empty) return { object: wrapper };
+    // A counter whose CLERK was made in Meshs (lot CLERK-3): the game's CLERK moves its parts.
+    if (entity.mechanism?.type !== 'clerk') return { object: wrapper, rig };
+    copy.updateMatrix();
+    return { object: wrapper, rig, model: { matrix: copy.matrix.clone(), parts: manifest!.parts, pose: (id, share) => rig.pose(id, share) } };
   }
 
   dispose() {

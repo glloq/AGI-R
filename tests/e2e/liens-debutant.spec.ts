@@ -19,7 +19,7 @@ test('du Lab vide au fichier rejoué : nommer, poser, relier, tester, annuler, e
   await page.locator('[data-review-add="exit"]').click();
   const message = page.locator('[data-edit-message]');
   await page.locator('[data-create-source="switch"]').click();
-  await expect(message).toContainText('commande « Sortie »');
+  await expect(message).toContainText('commande « Fin du niveau »');
   await expect(page.getByRole('checkbox', { name: /Verrouillée au départ/ })).toBeChecked();
 
   // A click on a tile aims at the centre of the view: twice, two places on the floor.
@@ -57,7 +57,7 @@ test('du Lab vide au fichier rejoué : nommer, poser, relier, tester, annuler, e
 
   // Opened again, it is that level: its name, its exit locked until the switch is pressed.
   await page.locator('[data-room-file]').setInputFiles(file);
-  await expect(page.locator('[data-edit-status]')).toContainText('« Mon premier niveau » ouverte', { timeout: 60_000 });
+  await expect(page.locator('[data-edit-status]')).toContainText('« Mon premier niveau » ouvert', { timeout: 60_000 });
   await expect(title).toHaveText('Mon premier niveau');
   await mode.click();
   await expect(mode).toHaveAttribute('aria-pressed', 'false', { timeout: 60_000 });

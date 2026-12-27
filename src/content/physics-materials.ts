@@ -158,7 +158,7 @@ export function physicsIssues(entity: PhysicsEntity): string[] {
   if (!physics) return [];
   const issues: string[] = [];
   // What R-01 lifts weighs something (MAINS-4), and has nothing else of a surface.
-  if (entity.grippable) return Object.keys(physics).some(key => key !== 'mass') ? ['Propriétés physiques : un objet que R-01 prend n’a qu’une masse.'] : [];
+  if (entity.grippable && entity.mechanism?.type !== 'push-block') return Object.keys(physics).some(key => key !== 'mass') ? ['Propriétés physiques : un objet que R-01 prend n’a qu’une masse.'] : [];
   if (!hasSurface(entity)) issues.push('Propriétés physiques : seuls un objet solide, une rampe ou un escalier ont une surface.');
   if (entity.mechanism?.type !== 'push-block' && BLOCK_KEYS.some(key => physics[key] !== undefined)) {
     issues.push('Propriétés physiques : masse, inertie, gravité et glissement ne valent que pour un bloc à pousser.');
@@ -176,7 +176,7 @@ export function fitPhysics<T extends PhysicsEntity>(entity: T): T {
   if (!entity.physics || !physicsIssues(entity).length) return entity;
   const copy = { ...entity } as T & { physics?: PhysicsConfig | undefined };
   delete copy.physics;
-  if (entity.grippable) return entity.physics.mass === undefined ? copy : { ...copy, physics: { mass: entity.physics.mass } };
+  if (entity.grippable && entity.mechanism?.type !== 'push-block') return entity.physics.mass === undefined ? copy : { ...copy, physics: { mass: entity.physics.mass } };
   if (!hasSurface(entity)) return copy;
   const next = { ...entity.physics } as Record<string, unknown>;
   if (entity.mechanism?.type !== 'push-block') for (const key of BLOCK_KEYS) delete next[key];

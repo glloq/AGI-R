@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
-import { TABLE } from '../src/content/maps/complexe/parties/61-table-composants';
+import { TABLE } from './fixtures/maps/complexe-valides/61-table-composants';
 import { useVerb } from '../src/runtime/action-spots';
 import { tableOf } from '../src/content/logic-table';
 import { withSolution } from '../src/content/logic-solver';
 import type { Mechanism } from '../src/content/room';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 
 describe('Complexe, la table à composants (LOGIQUE-1, docs/164)', () => {
   it('joué : dans la salle rouge, R-01 atteint la table ; son circuit trouvé, elle s’active et ZIA parle', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     const table = world.room.entities.find(entity => entity.id === TABLE)!;
     expect(table.model).toBe('logic-table');
     // CIRCUIT-2: its result is written by hand, and its drawer gives it.

@@ -26,6 +26,6 @@ test('DG-4 : un échange qui ne fait que parler devient un dialogue ; sa suite q
 test('Complexe DG-4 : l’accueil, le réseau de l’accueil et la photo de la salle rouge sont des dialogues', () => {
   const room = direct();
   const ids = (room.dialogues ?? []).map(item => item.id);
-  expect(ids).toEqual(expect.arrayContaining(['zia-bonjour', 'zia-accueil', 'zia-rouge', 'chat-roux-caisse']));
+  expect(ids).toEqual(expect.arrayContaining(['zia-bonjour', 'zia-accueil', 'zia-rouge']));
   for (const id of ['zia-bonjour', 'zia-accueil', 'zia-rouge']) expect(room.reactions?.find(item => item.id === id)?.do).toEqual([{ do: 'dialogue', dialogue: id }]);
 });

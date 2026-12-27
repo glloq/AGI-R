@@ -43,7 +43,8 @@ const close = (a: Box3, b: Box3, within: number) => {
 };
 
 describe('machines et robots du kit dans Meshs', () => {
-  test.each([...MOVING_MACHINES])('%s : la pose de repos est celle du kit, chaque pièce bouge', id => {
+  // CLERK has gestures in place of a cycle: tests/clerk-copy.test.ts.
+  test.each(MOVING_MACHINES.filter(id => id !== 'clerk-station'))('%s : la pose de repos est celle du kit, chaque pièce bouge', id => {
     for (const size of [[...kitAssets[id].size], kitAssets[id].size.map((value, k) => value * [1.5, 1.2, 1.1][k]!)]) {
       const asset = make(id, size);
       const { body } = buildKitAsset(id, { size: size as [number, number, number], color: '#5b8bb0' });

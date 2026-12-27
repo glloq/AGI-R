@@ -4,6 +4,25 @@
 .end-table-kicker { margin: 0; color: #a6ff3a; font: 700 12px/1 ui-monospace, monospace; letter-spacing: .2em; }
 .end-table-title { margin: 6px 0 4px; font-size: 22px; }
 .end-table-note { margin: 0 0 10px; color: #8fb59a; }
+/* The end of a level holds whole in the window, without scrolling (greg, 2026-12-27): every size follows the text of the panel, chosen by `fit`. */
+.end-table-fit { box-sizing: border-box; display: flex; flex-direction: column; gap: .7em; width: min(860px, 100% - 16px); min-width: 0; max-width: none; max-height: calc(100% - 16px); overflow: hidden; padding: 1.1em 1.3em; }
+.end-table-fit > * { flex: none; margin: 0; }
+.end-table-fit .end-table-kicker { font-size: .8em; }
+.end-table-fit .end-table-title { font-size: 1.25em; line-height: 1.15; }
+/* What the exit leaves to the player: by far the largest thing of the screen. */
+.end-table-words { padding: .8em 1em; border: 3px solid #ffd34d; border-radius: 8px; background: #1c1a08; text-align: center; }
+.end-table-words p { margin: 0; color: #f4e7b0; font-size: 1.1em; }
+.end-table-words strong { display: block; margin-top: .15em; color: #ffd34d; font-size: 3.2em; font-weight: 800; line-height: 1.1; letter-spacing: .03em; overflow-wrap: anywhere; text-wrap: balance; user-select: text; }
+.end-table-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5em, 1fr)); gap: .4em; padding: 0; list-style: none; }
+.end-table-stats li { display: grid; padding: .4em .6em; border: 1px solid rgba(166, 255, 58, .16); border-radius: 6px; }
+.end-table-stats li > span { color: #a9cdb3; font-size: .85em; }
+.end-table-stats strong { font-size: 1.15em; }
+.end-table-stats small, .end-table-rooms { color: #8fb59a; font-size: .75em; }
+.end-table-rooms { display: flex; flex-wrap: wrap; gap: .1em 1em; }
+.end-table-rooms b { color: #d8f5df; }
+.end-table-fit .end-table-go { margin-left: auto; min-height: 40px; font-size: 1em; }
+[data-end-details]:not([data-end-details='all']) :is(.end-table-stats small, .end-table-note) { display: none; }
+[data-end-details='no-rooms'] .end-table-rooms, [data-end-details='words'] :is(.end-table-rooms, .end-table-stats) { display: none; }
 .end-table-grid { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
 .end-table-grid th, .end-table-grid td { padding: 4px 8px; text-align: right; border-bottom: 1px solid rgba(166, 255, 58, .12); white-space: nowrap; }
 .end-table-grid th:first-child { text-align: left; font-weight: 400; }
@@ -14,5 +33,5 @@
 .end-table-go { display: block; margin-left: auto; padding: 8px 18px; border: 0; border-radius: 6px; background: #a6ff3a; color: #07140d; font-weight: 700; cursor: pointer; }
 .end-table-sub th, .end-table-sub td { color: #8fb59a; font-size: 13px; }
 .end-table-sub th:first-child { padding-left: 20px; }
-.score-board-window { border: 0; padding: 0; max-width: none; max-height: none; width: 100%; height: 100%; }
-.score-board-window::backdrop { background: transparent; }
+.score-board-window, .end-table-window { border: 0; padding: 0; max-width: none; max-height: none; width: 100%; height: 100%; }
+:is(.score-board-window, .end-table-window)::backdrop { background: transparent; }

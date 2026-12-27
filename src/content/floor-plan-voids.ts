@@ -1,4 +1,5 @@
 import { roomRects } from './floor-plan-data';
+import { numberedName } from './numbered-name';
 import { cutSlabs, storeyElevation, storeyHeight, storeyLabel } from './floor-plan-storeys';
 import { subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
@@ -123,7 +124,7 @@ function roomHolding(plan: FloorPlan, storey: number, rect: Rect) {
 }
 
 function wellProblem(plan: FloorPlan, well: PlanWell): string | undefined {
-  const name = `Trémie ${well.id}`;
+  const name = numberedName('Trémie', well.id);
   const rect = wellRect(well);
   if (!roomHolding(plan, well.storey, rect)) return `${name} : elle doit tenir dans une pièce de ${storeyLabel(plan, well.storey)}.`;
   const below = plan.rooms.filter(item => storeyOf(item) === well.storey - 1).flatMap(roomRects);

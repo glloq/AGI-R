@@ -20,6 +20,9 @@ describe('nextPoints : un clic de plus (TAPIS-3)', () => {
     // Arrived towards +x: going back along x first would be a half-turn.
     expect(nextPoints([[0, 0.4, 0], [3, 0.4, 0]], [0, 0.4, 2])).toEqual({ added: [[3, 0.4, 2], [0, 0.4, 2]] });
   });
+  it('un clic presque dans l’axe reste droit (FINITION-3)', () => {
+    expect(nextPoints([[0, 0.4, 0]], [3, 0.4, 0.15])).toEqual({ added: [[3, 0.4, 0]] });
+  });
   it('refuse en le disant, le tracé reste', () => {
     expect(nextPoints([[0, 0.4, 0], [3, 0.4, 0]], [1, 0.4, 0])).toHaveProperty('reason');
   });
@@ -104,5 +107,16 @@ describe('convoyeurs tracés par points 3D (lot CONVOYEURS-1, docs/132)', () => 
     const at = world.position(room.entities.find(item => item.id === 'caisse')!);
     expect(at[0]).toBeLessThan(-3.5);
     expect(at[1]).toBeLessThan(0.4);
+  });
+});
+
+describe('noms d’un tapis (FINITION-3, docs/190)', () => {
+  const line: ConveyorLine = { id: 'convoyeur-1', points: [[0, 0.4, 0], [2, 0.4, 0], [2, 0.4, 2]] };
+  it('« Tapis 1 », et le nom donné par l’auteur reste quand ses points changent', () => {
+    const room = laid(shell(), line);
+    expect(room.entities.find(item => item.id === 'convoyeur-1-1')!.label).toBe('Tapis 1 · toute la ligne');
+    const named = { ...room, entities: room.entities.map(item => item.id === 'convoyeur-1-2' ? { ...item, label: 'Vers le four' } : item.id === 'convoyeur-1-1' ? { ...item, label: 'Convoyeur convoyeur-1 · toute la ligne' } : item) };
+    const moved = laid(named, { ...line, points: [[0, 0.4, 0], [2.5, 0.4, 0], [2.5, 0.4, 2]] });
+    expect(moved.entities.filter(item => item.id.startsWith('convoyeur-1-')).map(item => item.label)).toEqual(['Tapis 1 · toute la ligne', 'Vers le four']);
   });
 });

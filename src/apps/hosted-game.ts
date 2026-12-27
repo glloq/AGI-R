@@ -34,7 +34,7 @@ export function partsOf(rooms: readonly Room[], capabilities?: CampaignManifest[
   uses(familyPart('laser'), givesLaser(capabilities));
   uses('terminals', parts.has(familyPart('terminals')));
   uses('arcade', text.includes('"arcade-cabinet"'));
-  uses('games', /"(grid|circuit)":/.test(text));
+  uses('games', /"(grid|circuit|table)":/.test(text));
   // Worn from the start, or put on by an action of R-01.
   uses('vest', /"trainee":true|jacket/.test(text));
   uses('arm', text.includes(ROBOT_ARM_MODEL));

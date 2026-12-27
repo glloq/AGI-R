@@ -41,7 +41,7 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await lanes.first().locator('[data-graph-lane-only]').click();
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
   // ORCH-4 : l'objet choisi éclaire sa chaîne, le reste est grisé mais un clic reste possible.
-  await selectEntity(page, 'caisse');
+  await selectEntity(page, 'rouge-presence');
   await expect(graph.locator('[data-chosen]')).toHaveCount(1);
   await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(5);
   // ORCH-8, ORCH-G7 : la pièce de l'objet, dans la barre, ouvre la feuille de cette pièce ;
@@ -49,14 +49,14 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   // « Voir » l'éclaire de nouveau, « Voir tout le niveau » rend tout.
   await page.locator('[data-mixed-piece="rouge"]').click();
   await expect(page.locator('[data-sheet-tab="piece:rouge"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('[data-sheet-canvas] [data-mixed-line="reaction:feuille-plaque-message"]').first()).toBeVisible();
+  await expect(page.locator('[data-sheet-canvas] [data-mixed-line="reaction:feuille-rouge-message"]').first()).toBeVisible();
   await page.locator('[data-sheet-tab=""]').click();
   await page.locator('[data-summary-object]').click();
   await page.locator('[data-mixed-all]').click();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
-  // ORCH-5 : les IA d'un nœud, dans leur couleur (Roux veut une caisse).
-  await expect(graph.locator('[data-graph-voice="roux"]').first()).toBeVisible();
+  // ORCH-5 : les IA d'un nœud, dans leur couleur (Bleu demande un coup de main).
+  await expect(graph.locator('[data-graph-voice="bleu"]').first()).toBeVisible();
   // ORCH-6 : le volet gauche se range aussi par pièce, « Tout le niveau » en tête.
   await page.locator('[data-logic-group="piece"]').click();
   await expect(page.locator('details[data-logic-piece]').first()).toHaveAttribute('data-logic-piece', '');

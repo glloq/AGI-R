@@ -12,7 +12,7 @@ import type { ModelPreview } from '../rendering/model-preview';
 export type ModelDialogMode = { mode: 'import' } | { mode: 'edit'; stored: StoredModel } | { mode: 'replace'; stored: StoredModel };
 
 const roleHelp: Record<ModelRole, string> = {
-  decor: 'Posé dans la salle, il ne bouge pas. Les boîtes COL_ du fichier deviennent ses collisions (le robot passe sous une table).',
+  decor: 'Posé dans le niveau, il ne bouge pas. Les boîtes COL_ du fichier deviennent ses collisions (le robot passe sous une table).',
   item: 'Le robot le saisit et le transporte comme un module. Jamais solide.',
   switch: 'Le robot l’actionne (E). Le modèle s’illumine quand il est actif : l’indice reste visible dans tous les profils.',
   door: 'Monte de sa hauteur quand son entrée est active. Tout le modèle bouge, sa collision avec.',
@@ -276,7 +276,7 @@ export function openModelDialog(host: HTMLElement, options: ModelDialogMode): Pr
       element('p', { textContent: diff.sizeChange > 0.01
         ? `Taille : ${stored.manifest.size.map(v => v.toFixed(2)).join(' × ')} m → ${shape!.size.map(v => v.toFixed(2)).join(' × ')} m (${Math.round(diff.sizeChange * 100)} %). Les objets déjà posés gardent leur boîte et leur collision ; le visuel s’y ajuste.`
         : 'Taille inchangée.' }),
-      element('p', { className: 'model-dialog-hint', textContent: 'Les salles, liaisons, identifiants et réglages des objets posés ne changent pas : seul le visuel est remplacé.' }),
+      element('p', { className: 'model-dialog-hint', textContent: 'Les niveaux, liaisons, identifiants et réglages des objets posés ne changent pas : seul le visuel est remplacé.' }),
     ];
     diffBox.replaceChildren(...lines);
     const choice = (kind: 'part' | 'clip', id: string, label: string, candidates: readonly string[]) => {

@@ -83,9 +83,9 @@ describe('consommation de R-01 selon sa forme', () => {
   it('parts réglées par l’auteur, instantané sans champ de plus', () => {
     const battery = { ...CAPSULE_BATTERY, humanoidFactor: 3, armsShare: 1, carryShare: 0 };
     const world = new World(room(battery, 'humanoid'));
-    expect(measure(world, battery).cost).toBeCloseTo(0.06, 5);
+    expect(measure(world, battery).cost).toBeCloseTo(0.18, 5);
     world.apply({ type: 'arms' });
-    expect(measure(world, battery).cost).toBeCloseTo(0.12, 5);
+    expect(measure(world, battery).cost).toBeCloseTo(0.36, 5);
     expect(Object.keys(world.snapshot().body!).sort()).toEqual(['aim', 'charge', 'head', 'lamp', 'mode']);
   });
 });

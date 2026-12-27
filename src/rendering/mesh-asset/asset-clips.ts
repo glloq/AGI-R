@@ -1,6 +1,6 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import type { AssetPart, MeshAsset } from '../../content/mesh-asset';
-import { clipPoints } from '../../content/mesh-asset-parts';
+import { clipPoints, partAmount } from '../../content/mesh-asset-parts';
 import { decompose } from '../../geometry/matrix';
 
 /**
@@ -43,20 +43,20 @@ export function assetAnimations(asset: Pick<MeshAsset, 'config'>, targets: reado
         const along = axis.clone().applyQuaternion(rest);
         for (const key of points) {
           times.push(key.at);
-          values.push(...new Vector3(...position).addScaledVector(along, part.travel * key.shares[column]!).toArray());
+          values.push(...new Vector3(...position).addScaledVector(along, partAmount(part, key.shares[column]!)).toArray());
         }
         return [new VectorKeyframeTrack(`${bucket.name}.position`, times, values)];
       }
       const push = (time: number, share: number) => {
         times.push(time);
-        values.push(...rest.clone().multiply(new Quaternion().setFromAxisAngle(axis, (part.travel * share * Math.PI) / 180)).toArray());
+        values.push(...rest.clone().multiply(new Quaternion().setFromAxisAngle(axis, (partAmount(part, share) * Math.PI) / 180)).toArray());
       };
       points.forEach((key, k) => {
         if (k) {
           const before = points[k - 1]!;
           const from = before.shares[column]!;
           const to = key.shares[column]!;
-          const steps = Math.ceil(Math.abs(part.travel * (to - from)) / STEP);
+          const steps = Math.ceil(Math.abs((part.travel - (part.min ?? 0)) * (to - from)) / STEP);
           for (let step = 1; step < steps; step++) push(before.at + ((key.at - before.at) * step) / steps, from + ((to - from) * step) / steps);
         }
         push(key.at, key.shares[column]!);

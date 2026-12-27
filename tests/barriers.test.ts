@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BARRIER_KIND_STYLES, barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
-import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
+import { BARRIER_PRESETS, GLOW_PRESETS, LOW_WALL_PRESETS } from '../src/content/route-presets';
 import { BARRIER, GLOW, glowDots, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
+import { moveRoom, rebuiltByPlan } from '../src/content/floor-plan';
+import { n1Room } from '../src/content/maps/une-piece';
+import type { Room } from '../src/content/room';
+import { buildFloorLines, disposeFloorLines } from '../src/rendering/floor-lines';
+import { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } from '../src/runtime/terrain';
 import { DOT_TRIANGLES, glowDotsGeometry } from '../src/rendering/glow-dots';
 
 const barrier = (input: Partial<Barrier> & Pick<Barrier, 'points'>): Barrier => barrierSchema.parse({ id: 'bordure-1', profile: 'barrier', ...input });
@@ -52,6 +57,29 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
     expect(mesh.triangles).toBeLessThan(40);
   });
 
+  it('muret (MURET-1) : un mur bas plein, 12 triangles par partie droite, solide de toute son épaisseur', () => {
+    const wall = barrier({ kind: 'low-wall', height: 1.5, radius: 0.1, solid: true, points: [[0, 0, 0, 3], [2, 0, 0, 3]] });
+    const mesh = tubesMesh([wall]);
+    expect(mesh.triangles).toBe(12);
+    expect(span(mesh)[1]).toBeCloseTo(1.5, 4);
+    expect(barrierBodies(wall)).toEqual([{ position: [1, 0.75, 0], size: [2.2, 1.5, 0.2] }]);
+  });
+
+  it('muret : son maillage à part projette une ombre, les autres tracés non', () => {
+    const lines = buildFloorLines([
+      barrier({ id: 'muret', kind: 'low-wall', points: [[0, 0, 0, 3], [2, 0, 0, 3]] }), barrier({ points: [[0, 0, 1, 3], [2, 0, 1, 3]] }),
+    ], [], { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder })!;
+    expect(lines.meshes.map(mesh => [mesh.name, mesh.castShadow])).toEqual([['tubes', false], ['low-walls', true]]);
+    disposeFloorLines(lines);
+  });
+
+  it('muret : il suit sa pièce déplacée, les autres tracés restent', () => {
+    const room = n1Room();
+    const routes = [barrier({ id: 'muret', kind: 'low-wall', points: [[2, 0, 2, 3], [4, 0, 3, 3]] }), barrier({ id: 'rambarde', points: [[2, 0, 4, 3], [4, 0, 4, 3]] })];
+    const moved = rebuiltByPlan({ ...room, routes } as Room, moveRoom(room.floorPlan!, room.floorPlan!.rooms[0]!.id, 1.5, -1));
+    expect(moved.routes!.map(route => route.points)).toEqual([[[3.5, 0, 1, 3], [5.5, 0, 2, 3]], routes[1]!.points]);
+  });
+
   it('cordon : poteaux sur socle et corde qui pend entre eux ; main courante : barre décollée du mur sur pattes', () => {
     const cord = tubesMesh([barrier({ kind: 'cord', color: 'red', radius: 0.012, height: 0.9, points: [[0, 0, 0, 3], [1.5, 0, 0, 3]] })]);
     expect(span(cord)[1]).toBeLessThan(0.91);
@@ -79,7 +107,8 @@ describe('bordures (v71, docs/60 § 6, lot TR-2)', () => {
   });
 
   it('les modèles du catalogue sont valides, et tous solides (choix du 2026-12-09)', () => {
-    for (const preset of BARRIER_PRESETS) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+    for (const preset of [...BARRIER_PRESETS, ...LOW_WALL_PRESETS]) expect(barrierSchema.safeParse({ id: 'b', profile: 'barrier', ...preset.settings, points: [[0, 0, 0], [1, 0, 0]] }).success).toBe(true);
+    expect(LOW_WALL_PRESETS.every(preset => preset.settings.kind === 'low-wall' && preset.settings.solid === true)).toBe(true);
     expect(BARRIER_PRESETS.every(preset => preset.settings.solid === true)).toBe(true);
   });
 });
@@ -163,7 +192,7 @@ describe('balisage de signal (lot TR-4)', () => {
     const routes = Array.from({ length: 9 }, (_, index) => index < 5
       ? { id: `cable-${index}`, profile: 'cable', signal: 'porte', points: [[0, 1, index], [1, 1, index]] }
       : { id: `balisage-${index}`, profile: 'glow', signal: 'porte', points: [[0, 0, index], [1, 0, index]] });
-    expect(routeIssues(routes).map(issue => issue.message)).toEqual(['Une salle a au plus 8 câbles ou balisages de signal.']);
+    expect(routeIssues(routes).map(issue => issue.message)).toEqual(['Un niveau a au plus 8 câbles ou balisages de signal.']);
     expect(routeIssues(routes.slice(0, 8))).toEqual([]);
   });
 });

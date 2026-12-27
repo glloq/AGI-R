@@ -1,3 +1,5 @@
+import { CLERK_DISPLAY } from '../../content/clerk';
+import { CLERK_GESTURES } from '../../content/clerk-gestures';
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
 import { choicePicker, type PickGroup, type PickItem, type PickOption } from './choice-picker';
@@ -180,7 +182,7 @@ const chooseNames: Readonly<Record<ChooseMode, string>> = { first: 'le premier c
 
 export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost, signal: AbortSignal) {
   root.innerHTML = `
-    <aside class="rx-side" aria-label="Réactions et mémoires de la salle">
+    <aside class="rx-side" aria-label="Réactions et mémoires du niveau">
       <div class="rx-side-head">
         <button type="button" class="rx-primary has-icon" data-rx-new title="Nouvelle réaction « Quand… faire… », à partir de l’objet sélectionné dans la vue">${icon('plus')}<span>Réaction</span></button>
         <button type="button" class="has-icon" data-rx-new-memory title="Nouvelle mémoire : un drapeau, un compteur ou des étapes nommées">${icon('plus')}<span>Mémoire</span></button>
@@ -327,7 +329,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         posing.seek(item.start + (item.duration ?? 0));
         syncPreview();
         renderCard();
-        host.report(`La vue montre la salle à ${String(Math.round((item.start + (item.duration ?? 0)) * 100) / 100).replace('.', ',')} s : où l’objet arrive. Rien n’est changé dans la salle ; cliquez à nouveau pour revenir.`);
+        host.report(`La vue montre le niveau à ${String(Math.round((item.start + (item.duration ?? 0)) * 100) / 100).replace('.', ',')} s : où l’objet arrive. Rien n’est changé dans le niveau ; cliquez à nouveau pour revenir.`);
       },
     };
   }
@@ -490,7 +492,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   /** `chosen` (AUTO-3, « Capacités »): the trigger or the action the author picked on the object. */
   function newReaction(mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) {
     if (!room || !editing()) return;
-    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
+    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = selectedObject();
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     // A door or an exit is what a puzzle commands, though the player also works it by hand.
@@ -516,7 +518,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   function newMemory() {
     if (!room || !editing()) return;
-    if (memories().length >= REACTION_LIMITS.memories) return host.report(`Une salle compte au plus ${REACTION_LIMITS.memories} mémoires.`);
+    if (memories().length >= REACTION_LIMITS.memories) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.memories} mémoires.`);
     const id = freshId('memoire', roomIds(room));
     const memory: Memory = { id, label: `Mémoire ${memories().length + 1}`, kind: 'counter', min: 0, max: 9, initial: 0 };
     if (save({ ...room, memories: [...memories(), memory] }, 'Mémoire créée : un compteur de 0 à 9. Changez sa sorte et son nom dans la fiche.')) choose({ kind: 'memory', id });
@@ -524,7 +526,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   /** A reaction started by a memory: « Quand « Appuis » atteint 3… ». */
   function reactionOnMemory(memory: Memory) {
     if (!room || !editing()) return;
-    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
+    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const triggers = memoryTriggers(memory);
     const when = triggers[triggers.length > 1 ? 1 : 0]![2]();
     const target = objects().find(item => objectActions(room!, item).length);
@@ -552,7 +554,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function duplicateReaction(id: string) {
     const reaction = reactions().find(item => item.id === id);
     if (!room || !reaction || !editing()) return;
-    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
+    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const copy: Reaction = { ...structuredClone(reaction), id: freshId(reaction.id, roomIds(room)), label: `${reaction.label} (copie)`.slice(0, 80) };
     if (save({ ...room, reactions: [...reactions(), copy] }, `Réaction copiée : « ${copy.label} ».`)) choose({ kind: 'reaction', id: copy.id });
   }
@@ -942,15 +944,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function pickRefusal(id: string, depth: number): string | undefined {
     if (room && isMotionPick(id)) { const made = motionStep(room, id, host.selected()); return 'refusal' in made ? made.refusal : undefined; }
     if ((id === 'repeat' || id === 'if' || id === 'choose') && depth >= REACTION_LIMITS.depth) return `${REACTION_LIMITS.depth} niveaux au plus`;
-    if (id === 'call' && reactions().length < 2) return 'aucune autre réaction dans la salle';
+    if (id === 'call' && reactions().length < 2) return 'aucune autre réaction dans le niveau';
     if (id === 'calc' && !memories().some(item => item.kind === 'counter')) return 'créez d’abord une mémoire « compteur »';
     if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
     if (id === 'robot-mode' && !lockableModes().length) return 'seul le tank compact est autorisé ici (Robot, « Modes »)';
-    if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
+    if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans le niveau';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
     if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
     if (id === 'dialogue' && !room?.dialogues?.length) return 'aucun dialogue (onglet « ZIA », section « Dialogues »)';
-    if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
+    if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans le niveau';
     return undefined;
   }
 
@@ -1197,7 +1199,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       // The start and the delay stay with the line when its action changes.
       if (next) put(keepTiming(step, next));
       else if (room && isMotionPick(value)) { const made = motionStep(room, value, host.selected()); host.report('refusal' in made ? `Impossible : ${made.refusal}.` : ''); }
-      else { const refusal = pickRefusal(value, depth); host.report(refusal ? `Impossible : ${refusal}.` : 'Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.'); renderCard(); }
+      else { const refusal = pickRefusal(value, depth); host.report(refusal ? `Impossible : ${refusal}.` : 'Rien à lire dans le niveau pour une condition : posez un capteur ou créez une mémoire.'); renderCard(); }
     }, 'Action'), list, index));
     if ('entity' in step && family === 'object') line.append(pipetteButton(`${key}.subject`, id => {
       const entity = entityOf(id);
@@ -1257,6 +1259,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
       case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
+      case 'clerk':
+        line.append(textField(`${key}.text`, step.text ?? '', typed => {
+          // Its display has capitals without accents only.
+          const text = typed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 -]/g, ' ').trim();
+          if (text || step.gesture) put(text ? { ...step, text } : without(step, 'text') as Step);
+        }, { label: 'Afficheur (12 caractères)', max: CLERK_DISPLAY }));
+        line.append(numberField(`${key}.seconds`, step.seconds ?? (step.gesture ? CLERK_GESTURES[step.gesture].seconds : 3), seconds => put({ ...step, seconds }), { min: 0.5, max: 60, step: 0.5, label: 'Durée' }), ' s');
+        break;
       case 'place-block':
         line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity).map(item => [item.id, `au pied de « ${item.label} »`] as const)], step.at ?? '',
           at => put(at ? { ...step, at } : without(step, 'at') as Step), 'Où'));
@@ -1491,8 +1501,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function emptyCard() {
     const box = el('div', { class: 'rx-empty' });
     if (!reactions().length) {
-      box.append(el('h4', { text: 'Ce qui se passe dans la salle' }),
-        el('p', { text: 'Une réaction dit ce qui se passe : « Quand on actionne le bouton, ouvrir la porte, attendre 5 s, la fermer. » Commencez par un exemple, avec les objets de la salle :' }));
+      box.append(el('h4', { text: 'Ce qui se passe dans le niveau' }),
+        el('p', { text: 'Une réaction dit ce qui se passe : « Quand on actionne le bouton, ouvrir la porte, attendre 5 s, la fermer. » Commencez par un exemple, avec les objets du niveau :' }));
       const examples = el('div', { class: 'rx-examples' });
       reactionModels.slice(0, 3).forEach((model, index) => examples.append(button(model.label, { 'data-rx-example': model.id, title: model.hint }, () => useModel(index))));
       box.append(examples);
@@ -1620,9 +1630,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     const choices = room ? retargetChoices(room, reaction).filter(choice => choice.options.length > 1) : [];
     head.append(iconButton('copy', 'Dupliquer la réaction', { 'data-key': 'duplicate' }, () => duplicateReaction(reaction.id)),
-      iconButton('branch', choices.length ? 'Copier pour d’autres objets (même logique, autres objets du même genre)' : 'Copier pour d’autres objets : aucun objet du même genre dans la salle',
+      iconButton('branch', choices.length ? 'Copier pour d’autres objets (même logique, autres objets du même genre)' : 'Copier pour d’autres objets : aucun objet du même genre dans le niveau',
         { 'data-rx-retarget-open': '', ...(choices.length ? {} : { 'aria-disabled': 'true' }), 'aria-expanded': String(retarget?.reaction === reaction.id) }, () => {
-          if (!choices.length) return host.report('Aucun objet de la salle n’est du même genre que ceux de cette réaction.');
+          if (!choices.length) return host.report('Aucun objet du niveau n’est du même genre que ceux de cette réaction.');
           retarget = retarget?.reaction === reaction.id ? undefined : { reaction: reaction.id, swap: new Map() };
           renderCard();
         }),
@@ -1921,7 +1931,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     modelsToggle.setAttribute('aria-expanded', 'true');
     const picked = entityOf(host.selected());
     const head = el('div', { class: 'rx-models-head' }, el('strong', { text: 'Modèles d’énigmes' }),
-      el('span', { class: 'rx-hint', text: picked ? `Avec « ${picked.label} » d’abord, puis les objets les plus proches.` : 'Avec les objets de la salle : sélectionnez-en un dans la vue pour qu’il soit choisi d’abord.' }),
+      el('span', { class: 'rx-hint', text: picked ? `Avec « ${picked.label} » d’abord, puis les objets les plus proches.` : 'Avec les objets du niveau : sélectionnez-en un dans la vue pour qu’il soit choisi d’abord.' }),
       iconButton('close', 'Fermer', { class: 'rx-icon-button' }, () => closeModels()));
     const grid = el('div', { class: 'rx-models-grid' });
     reactionModels.forEach((model, index) => {

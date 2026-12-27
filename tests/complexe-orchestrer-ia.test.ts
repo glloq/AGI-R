@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { reactionsSchema, termHolds, type TermReader } from '../src/content/reactions';
 import { stepText, termText, triggerText } from '../src/content/reaction-words';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { roomSchema } from '../src/content/room-migrations';
 
 test('ORCH-IA : une action, une condition et un déclencheur nomment l’IA concernée', () => {
@@ -23,9 +23,9 @@ test('ORCH-IA : une action, une condition et un déclencheur nomment l’IA conc
 
 test('Complexe ORCH-IA : Roux vexée, Gris le remarque et Rouge (fière) la recadre', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const room = direct();
-  expect(roomSchema.safeParse(complexeRoom()).success).toBe(true);
+  expect(roomSchema.safeParse(complexeValidesRoom()).success).toBe(true);
   expect(room.entities.length).toBeLessThan(250);
   const world = new World(room);
   settle(world, 20); // Rouge s'est présentée, fière.
@@ -46,7 +46,7 @@ test('Complexe ORCH-IA : Roux vexée, Gris le remarque et Rouge (fière) la reca
 
 test('ORCH-IA : sans Rouge fière, c’est Bleu qui apaise', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   settle(world, 1);
   world.zia.setMood('roux', 'sulky', undefined);
@@ -68,7 +68,7 @@ test('ORCH-IA-2 : affection et mots entendus de chaque IA, lus en clair', () => 
 
 test('Complexe ORCH-IA-2 : deux « merci » à Roux, elle t’adore ; Bleu répond selon ce qu’elle a entendu', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   settle(world, 1);
   world.zia.setNetwork(3);

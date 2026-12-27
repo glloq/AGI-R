@@ -25,7 +25,7 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
 
   // The hall chosen: its card shows the style in pictures; a style given, the skirting and network set.
   await side.locator('[data-room-item="hall"]').click();
@@ -33,9 +33,24 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
   await expect(card.locator('[data-room-theme-card]').first()).toBeVisible();
   await card.locator('[data-room-theme-card="corridor"]').click();
   await expect(card.locator('[data-room-theme-card="corridor"]')).toHaveAttribute('aria-pressed', 'true');
+  // PLINTHES-1: their own line, which says what the room has; then their height, colour and material.
+  const skirting = card.locator('[data-room-card-part="skirting"]');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : aucune');
+  await skirting.locator('> summary').click();
+  await expect(skirting.locator('[data-skirting-height]')).toHaveCount(0);
+  await skirting.locator('[data-skirting]').selectOption('wood');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 12 cm');
+  await skirting.locator('[data-skirting-height]').selectOption('0.2');
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 20 cm');
+  await skirting.locator('[data-surface-preset="tiles"]').click();
+  await expect(skirting.locator('[data-surface-preset="tiles"]')).toHaveAttribute('aria-pressed', 'true');
+  await skirting.locator('[data-skirting-color]').fill('#2f6f8f');
+  await expect(skirting.locator('[data-skirting-color]')).toHaveValue('#2f6f8f');
+  await expect(skirting.locator('[data-surface-preset="tiles"]')).toHaveAttribute('aria-pressed', 'true');
+  await skirting.locator('[data-skirting-reset]').click();
+  await expect(skirting.locator('> summary')).toHaveText('Plinthes : en bois, 12 cm');
+  await skirting.locator('[data-skirting-height]').selectOption('0.2');
   await card.locator('[data-room-card-part="more"] > summary').click();
-  await card.locator('[data-room-skirting]').selectOption({ index: 1 });
-  await expect(card.locator('[data-room-skirting]')).not.toHaveValue('');
   await card.locator('[data-room-network]').selectOption('1');
   await expect(card.locator('[data-room-network]')).toHaveValue('1');
   await card.locator('[data-room-card-part="surfaces"] > summary').click();
@@ -80,7 +95,7 @@ test('Pièces : une pièce en L tracée angle par angle dans la vue (PIECES-11)'
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
   await side.locator('[data-room-mode="shape"]').click();
   const corners = [[4, 0, 0], [6.5, 0, 0], [6.5, 0, 2], [5.5, 0, 2], [5.5, 0, 4], [4, 0, 4]] as const;
@@ -108,7 +123,7 @@ test('Pièces : tout le niveau, un style pour toutes les pièces, murs plus épa
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   const level = side.locator('[data-room-level]');
   await level.locator('summary').click();
   await level.locator('[data-room-level-theme="corridor"]').click();
@@ -136,7 +151,7 @@ test('Pièces : largeur en chiffres, étage ouvert sur le dessous, trémie avec 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
-  const side = left.locator('[data-room-side]');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
   // The hall 7 m wide: only its side moves (the technical room keeps 6 m).
   await side.locator('[data-room-item="hall"]').click();
   await side.locator('[data-room-width]').fill('7');

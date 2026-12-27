@@ -11,18 +11,20 @@ const block = (id: string, position: Entity['position'], size: Entity['size']): 
   ({ id, label: id, position, size, color: '#888888', solid: true }) as Entity;
 
 describe('aide au saut (lot P-1)', () => {
-  it('classe la montée : à pied, petit saut, saut chargé, impossible', () => {
+  it('classe la montée : à pied, saut simple, saut chargé, impossible', () => {
     expect(climb(STEP_HEIGHT, 0)).toBe('walk');
     expect(climb(0.12, 0)).toBe('hop');
-    expect(climb(0.4, 0)).toBe('charged');
+    expect(climb(0.4, 0)).toBe('hop');
+    expect(climb(0.48, 0)).toBe('charged');
     expect(climb(JUMP_CHARGE.max + STEP_HEIGHT + 0.01, 0)).toBe('none');
     expect(climb(0, 0.3)).toBe('walk');
     expect(climb(0, 0.32)).toBe('hop');
-    expect(climb(0, 0.6)).toBe('charged');
+    expect(climb(0, 0.6)).toBe('hop');
+    expect(climb(0, 0.7)).toBe('charged');
     expect(climb(0, 1)).toBe('none');
     // Higher means shorter: the same gap is no longer reachable 40 cm up.
     expect(climb(0.4, 0.6)).toBe('none');
-    expect(jumpReach(JUMP_HEIGHT, 0.3)).toBe(-1);
+    expect(jumpReach(JUMP_HEIGHT, 0.45)).toBe(-1);
     expect(descend(1, 0.2)).toBe(true);
     expect(descend(0.5, 2)).toBe(false);
   });
@@ -37,17 +39,18 @@ describe('aide au saut (lot P-1)', () => {
     const links = jumpLinks(topOf(a)!, entities, [0, 1, 5]);
     expect(links.map(link => link.to)).toEqual(['floor', 'b']);
     expect(links[0]!.from).toEqual([0, 0.3, 0.5]);
-    expect(links[0]!.up).toBe('charged');
+    expect(links[0]!.up).toBe('hop');
     expect(links[1]!.gap).toBeCloseTo(0.3, 6);
     expect(links[1]!.rise).toBeCloseTo(0.3, 6);
-    expect(linkLabel(links[1]!)).toBe('↑ 30 cm · ↔ 30 cm · montée : saut chargé');
-    expect(linkLabel(links[0]!)).toBe('↓ 30 cm · montée : saut chargé');
+    expect(linkLabel(links[1]!)).toBe('↑ 30 cm · ↔ 30 cm · montée : saut simple');
+    expect(linkLabel(links[0]!)).toBe('↓ 30 cm · montée : saut simple');
+    expect(linkLabel({ ...links[1]!, up: climb(0.48, 0) })).toContain('montée : saut chargé');
   });
 
   // What the aid says possible is possible in the game: R-01 drives off the edge and jumps.
-  const cases: [number, number, 0 | 1][] = [[0, 0.32, 0], [0.12, 0.2, 0], [0, 0.6, 1], [0.3, 0.3, 1], [0.4, 0.1, 1], [-0.3, 0.8, 1], [0, 0.7, 1], [0.45, 0.4, 1], [0.1, 0.2, 0]];
+  const cases: [number, number, 0 | 1][] = [[0, 0.32, 0], [0.12, 0.2, 0], [0, 0.6, 0], [0.3, 0.3, 0], [0.4, 0.1, 0], [-0.3, 0.8, 1], [0, 0.7, 1], [0.45, 0.4, 1], [0.1, 0.2, 0]];
   for (const [rise, gap, power] of cases) {
-    it(`au jeu : ${Math.round(rise * 100)} cm plus haut, ${Math.round(gap * 100)} cm d’écart, ${power ? 'saut chargé' : 'petit saut'}`, () => {
+    it(`au jeu : ${Math.round(rise * 100)} cm plus haut, ${Math.round(gap * 100)} cm d’écart, ${power ? 'saut chargé' : 'saut simple'}`, () => {
       const kind = rise >= 0 ? climb(rise, gap) : (descend(-rise, gap) ? 'charged' : 'none');
       expect(kind).toBe(power ? 'charged' : 'hop');
       const base = 0.5;

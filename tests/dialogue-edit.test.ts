@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { addNode, dialogueLayout, dialogueStarters, freeId, freeOut, linkOut, moveNode, newDialogue, nodeOuts, removeNode, replaceNode, sendOut, withDialogue, withoutDialogue } from '../src/content/dialogue-edit';
 import { dialogueSchema, dialogueLinks } from '../src/content/dialogues';
-import { direct } from './complexe-kit';
+import { direct, directValides } from './complexe-kit';
 
 test('DG-2 : un nouveau dialogue est valide, ajouté au niveau, et ses nœuds s’ajoutent après une sortie', () => {
   const room = direct();
@@ -50,7 +50,7 @@ test('DG-2 : relier, détacher, envoyer, déplacer, renommer, retirer', () => {
 });
 
 test('DG-2 : renommer un dialogue suit dans Orchestrer ; le supprimer retire « Lancer le dialogue »', () => {
-  const room = direct();
+  const room = directValides();
   const roux = room.dialogues!.find(item => item.id === 'chat-roux-caisse')!;
   const renamed = withDialogue(room, { ...roux, id: 'roux-caisse' }, roux.id)!;
   expect(dialogueStarters(renamed, 'roux-caisse').map(item => item.id)).toEqual(['ia-roux-oui']);

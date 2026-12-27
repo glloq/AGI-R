@@ -1,5 +1,5 @@
 import type { AiVoice, VoiceBase } from '../content/voix/voices';
-import { MAX_SPOKEN_PHONEMES, moodFactor, VOICE_LIMITS } from '../content/voix/voices';
+import { baseRate, MAX_SPOKEN_PHONEMES, moodFactor, VOICE_LIMITS } from '../content/voix/voices';
 import type { ZiaMood } from '../content/zia';
 import { PHONEMES_FR, VOICE_PROFILES, type Phoneme, type VoiceProfile } from '../content/voix/phonemes-fr';
 import { isSpeechPause, SPEECH_PAUSES, transcribe, type SpokenWord } from '../content/voix/transcribe';
@@ -39,7 +39,7 @@ function settingsOf(voice: AiVoice & { readonly base: VoiceBase }, mood?: ZiaMoo
   const rounded = (value: number) => Math.round(value * 1000) / 1000;
   return {
     profile,
-    rate: rounded(clamp((voice.rate ?? profile.rate / 100) * moodFactor(voice, mood, 'rate'), VOICE_LIMITS.rate)),
+    rate: rounded(clamp((voice.rate ?? baseRate(profile.rate)) * moodFactor(voice, mood, 'rate'), VOICE_LIMITS.rate)),
     f: rounded(clamp((voice.pitch ?? 1 + profile.pitch / 100) * moodFactor(voice, mood, 'pitch'), VOICE_LIMITS.pitch)),
     tone: voice.tone ?? 1,
     artic: rounded((voice.artic ?? 1) * moodFactor(voice, mood, 'artic')),

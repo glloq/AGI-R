@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { at, direct, drive, settle } from './complexe-kit';
+import { at, directValides, drive, settle } from './complexe-kit';
 import { slimeRoom } from './essai-slime';
 import { roomSchema } from '../src/content/room-migrations';
 import { objectActions, reactionSentence, stepText } from '../src/content/reaction-words';
@@ -98,7 +98,7 @@ describe('Remettre un bloc en place (ADR 0255)', () => {
 
 describe('Complexe : le bouton qui range la caisse', () => {
   it('la caisse poussée revient à sa place, le message est en fête', () => {
-    const w = new World(direct());
+    const w = new World(directValides());
     const crate = w.room.entities.find(entity => entity.id === 'caisse')!;
     const first = [...w.position(crate)];
     at(w, 9.45, 1.4);

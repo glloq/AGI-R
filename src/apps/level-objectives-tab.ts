@@ -183,7 +183,7 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
   };
 
   return [
-    hint('Ce que le niveau résolu doit avoir montré : pour chaque étape, un objet de la salle et la valeur attendue de son signal. En essai, « Pourquoi ? » montre les étapes obtenues et ce qui bloque la suivante. Un objectif n’ouvre rien : ce qui ouvre une porte reste dans le câblage.'),
+    hint('Ce que le niveau résolu doit avoir montré : pour chaque étape, un objet du niveau et la valeur attendue de son signal. En essai, « Pourquoi ? » montre les étapes obtenues et ce qui bloque la suivante. Un objectif n’ouvre rien : ce qui ouvre une porte reste dans le câblage.'),
     ...(sources.length ? [] : [hint('Aucun objet de ce niveau ne donne de signal : posez d’abord une commande, un capteur ou une porte.')]),
     ...(route ? [hint('Sur le plan : D le départ, puis l’objet de chaque étape. Un clic sur un objet gris (il donne un signal) l’ajoute comme étape.'), route] : []),
     ...(current.steps.length ? [field('Ordre des étapes', order)] : []),

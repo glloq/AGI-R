@@ -1,6 +1,6 @@
 import { Box3, Vector3 } from 'three';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { migrateMeshAsset, newMeshAsset, worldMatrix, type MeshAsset } from '../src/content/mesh-asset';
+import { ASSET_PART_LIMIT, migrateMeshAsset, newMeshAsset, worldMatrix, type MeshAsset } from '../src/content/mesh-asset';
 import { addMeshNode, groupNodes, removeNodes, setPivot } from '../src/content/mesh-asset-edit';
 import { partLayout, partMotion, partOfNode, pivotPoint, posedMatrices } from '../src/content/mesh-asset-parts';
 import { transformPoint } from '../src/geometry/matrix';
@@ -298,15 +298,15 @@ describe('pièces mobiles dans l’atelier (M10)', () => {
     expect(model.message).toMatch(/verrouillé/);
   });
 
-  test('au plus huit pièces', () => {
+  test('pas plus de pièces que la limite', () => {
     const model = editor();
-    for (let i = 0; i < 9; i++) model.addPrimitive('box');
+    for (let i = 0; i <= ASSET_PART_LIMIT; i++) model.addPrimitive('box');
     const ids = model.asset.nodes.map(node => node.id);
-    for (const id of ids.slice(0, 8)) expect(model.addPart(id)).toBe(true);
-    expect(model.addPart(ids[8])).toBe(false);
-    expect(model.asset.config.parts).toHaveLength(8);
+    for (const id of ids.slice(0, ASSET_PART_LIMIT)) expect(model.addPart(id)).toBe(true);
+    expect(model.addPart(ids[ASSET_PART_LIMIT])).toBe(false);
+    expect(model.asset.config.parts).toHaveLength(ASSET_PART_LIMIT);
     // Ids stay unique although the labels are the same.
-    expect(new Set(model.asset.config.parts.map(part => part.id)).size).toBe(8);
+    expect(new Set(model.asset.config.parts.map(part => part.id)).size).toBe(ASSET_PART_LIMIT);
   });
 });
 

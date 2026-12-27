@@ -27,7 +27,7 @@ test('« Lampes » : toutes les lampes par endroit, posées sans recharger la vu
   expect(await side.locator('[data-equipment-model]').count()).toBeGreaterThanOrEqual(25);
   await expect(side.locator('[data-equipment-group="Suspendues"]')).toContainText('Suspension industrielle');
   const title = side.locator('[data-equipment-title]');
-  await expect(title).toContainText('Lampes de la salle');
+  await expect(title).toContainText('Lampes du niveau');
   const before = Number((await title.textContent())!.match(/\((\d+)\)/)![1]);
   expect(before).toBeGreaterThan(0);
   const canvas = page.locator('canvas[data-robot-model]');

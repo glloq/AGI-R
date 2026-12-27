@@ -7,12 +7,13 @@
  * operations as the plan's card, so both stay in step.
  */
 import type { FloorPlan, Room } from '../content/room';
-import { applyRoomTheme, SKIRTING_STYLES, type RoomTheme, type SkirtingStyle } from '../content/floor-plan';
+import { applyRoomTheme, type RoomTheme } from '../content/floor-plan';
 import { roomAmbiencePicker } from './light-inspector';
 import { ROOM_THEMES } from '../content/floor-plan-data';
 import { swatch } from './floor-plan-markup';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
+import { skirtingFields, skirtingText } from './skirting-fields';
 import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -84,11 +85,7 @@ export function mountRoomCard(host: RoomCardHost) {
       for (const [key, value] of Object.entries(patch)) next = withField(next, key as 'light' | 'lightLevel', value as never);
       return next;
     }), done));
-    const skirting = el('select', { ariaLabel: 'Plinthes de la pièce', title: 'Plinthes au pied des murs : elles s’arrêtent aux ouvertures et autour des conduits' });
-    skirting.dataset.roomSkirting = '';
-    skirting.append(new Option('Sans plinthes', ''), ...Object.entries(SKIRTING_STYLES).map(([value, spec]) => new Option(`Plinthes ${spec.label.toLowerCase()}`, value)));
-    skirting.value = room.skirting ?? '';
-    skirting.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'skirting', (skirting.value || undefined) as SkirtingStyle | undefined)), 'Plinthes de la pièce changées.');
+    const skirting = skirtingFields(room, (make, done) => host.edit(sp => patchRoom(sp, id, make), done), { room: host.level });
     const network = el('select', { ariaLabel: 'Réseau de ZIA dans la pièce', title: 'Qualité du réseau de ZIA dans la pièce : bon, moyen (lettres lentes), faible (pas de réponse), coupé (ZIA ne parle que par un haut-parleur)' });
     network.dataset.roomNetwork = '';
     network.append(new Option('Bon (par défaut)', ''), new Option('Moyen', '2'), new Option('Faible', '1'), new Option('Coupé', '0'));
@@ -98,7 +95,8 @@ export function mountRoomCard(host: RoomCardHost) {
       ['style', 'Style (sol, murs, plafond)', true, [themes]],
       ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
       ['light', 'Lumière', false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
-      ['more', 'Plinthes et réseau', false, [el('label', {}, 'Plinthes ', skirting), el('label', {}, 'Réseau de ZIA ', network)]],
+      ['skirting', `Plinthes : ${skirtingText(room)}`, false, [skirting]],
+      ['more', 'Réseau de ZIA', false, [el('label', {}, 'Réseau de ZIA ', network)]],
     ];
     for (const [key, title, open, children] of parts) {
       const part = section(title, opened.get(key) ?? open, ...children);

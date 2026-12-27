@@ -1,6 +1,6 @@
-import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
+import type { KitAssetId } from '../../content/asset-kit';
 import { catalogFamilies, itemValues } from '../../content/catalog-sections';
-import { kitAssets } from '../../content/kit-catalog';
+import { kitAssets, offeredKitIds } from '../../content/kit-catalog';
 
 /**
  * What the Meshs library offers, sorted and searchable (docs/59 § 7): the kit by the catalogue's
@@ -37,7 +37,7 @@ export function kitFamilies(): { id: string; label: string; count: number }[] {
 /** The kit in the catalogue's order; elements the catalogue does not list, by category, at the end. */
 export function kitGroups(): readonly KitGroup[] {
   if (groups) return groups;
-  const known = new Set<string>(kitAssetIds);
+  const known = new Set<string>(offeredKitIds);
   const placed = new Set<string>();
   const list: KitGroup[] = [];
   for (const family of catalogFamilies) {
@@ -48,7 +48,7 @@ export function kitGroups(): readonly KitGroup[] {
     }
   }
   const rest = new Map<string, KitAssetId[]>();
-  for (const id of kitAssetIds) {
+  for (const id of offeredKitIds) {
     if (placed.has(id)) continue;
     const category = kitAssets[id].category;
     rest.set(category, [...(rest.get(category) ?? []), id]);

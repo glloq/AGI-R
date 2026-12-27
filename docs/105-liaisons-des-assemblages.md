@@ -68,7 +68,7 @@ cachée.
 
 ## 6. Limites et suites
 
-- Au plus 8 pièces mobiles par asset (limite des modèles importés) : le bras en prend 6.
+- Au plus 24 pièces mobiles par asset (limite des modèles importés ; 8 avant CLERK-3) : le bras en prend 6, CLERK 21.
 - Le modèle importé R-01-bras (GLB, `ROBOT_ARM_MODEL`) garde ses crans en table d'angles ; il
   profite des curseurs (de 0 à 100) mais pas encore de min/max.
 - Une rotation libre sur deux axes (rotule) = deux liaisons accrochées l'une à l'autre.

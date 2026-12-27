@@ -1,0 +1,1137 @@
+{
+  "schemaVersion": 100,
+  "id": "sortie-de-boite",
+  "title": "Sortie de boîte",
+  "spawn": [
+    1.7,
+    0,
+    4
+  ],
+  "lighting": {
+    "ambient": 1.2,
+    "ambientColor": "#eef2f8",
+    "sun": false,
+    "ground": "#5a5450",
+    "fill": {
+      "intensity": 1.8,
+      "color": "#e4ecff",
+      "azimuth": 15,
+      "elevation": 35
+    },
+    "contact": true
+  },
+  "settings": {
+    "capabilities": {
+      "gripper": "start"
+    },
+    "trainee": true,
+    "robotModes": {
+      "allowed": [
+        "compact",
+        "tall",
+        "humanoid"
+      ],
+      "start": "tall"
+    }
+  },
+  "entities": [
+    {
+      "id": "plan-floor-hall",
+      "label": "Sol · Atelier",
+      "position": [
+        4.5,
+        -0.075,
+        3.5
+      ],
+      "size": [
+        9,
+        0.15,
+        7
+      ],
+      "color": "#a9b6c6",
+      "solid": true,
+      "surface": {
+        "material": "carpet",
+        "tint": "#a9b6c6"
+      },
+      "structure": "floor"
+    },
+    {
+      "id": "plan-ceiling-hall",
+      "label": "Plafond · Atelier",
+      "position": [
+        4.5,
+        2.875,
+        3.5
+      ],
+      "size": [
+        9,
+        0.15,
+        7
+      ],
+      "color": "#c9ccc8",
+      "solid": true,
+      "surface": {
+        "material": "ceiling-tiles"
+      },
+      "castShadow": false,
+      "structure": "ceiling"
+    },
+    {
+      "id": "plan-wall-1",
+      "label": "Mur · Atelier",
+      "position": [
+        4.5,
+        1.4,
+        0
+      ],
+      "size": [
+        9.149999999999999,
+        2.8,
+        0.15
+      ],
+      "color": "#e1ddd3",
+      "solid": true,
+      "surface": {
+        "material": "concrete",
+        "tint": "#8a9399",
+        "faces": {
+          "south": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          }
+        }
+      },
+      "structure": "wall"
+    },
+    {
+      "id": "plan-wall-2",
+      "label": "Mur · Atelier",
+      "position": [
+        4.5,
+        1.4,
+        7
+      ],
+      "size": [
+        9.149999999999999,
+        2.8,
+        0.15
+      ],
+      "color": "#e1ddd3",
+      "solid": true,
+      "surface": {
+        "material": "concrete",
+        "tint": "#8a9399",
+        "faces": {
+          "north": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          }
+        }
+      },
+      "structure": "wall"
+    },
+    {
+      "id": "plan-wall-3",
+      "label": "Mur · Atelier",
+      "position": [
+        0,
+        1.4,
+        3.5
+      ],
+      "size": [
+        0.15,
+        2.8,
+        6.85
+      ],
+      "color": "#e1ddd3",
+      "solid": true,
+      "surface": {
+        "material": "concrete",
+        "tint": "#8a9399",
+        "faces": {
+          "north": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          },
+          "south": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          },
+          "east": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          }
+        }
+      },
+      "structure": "wall"
+    },
+    {
+      "id": "plan-wall-4",
+      "label": "Mur · Atelier",
+      "position": [
+        9,
+        1.4,
+        3.5
+      ],
+      "size": [
+        0.15,
+        2.8,
+        6.85
+      ],
+      "color": "#e1ddd3",
+      "solid": true,
+      "surface": {
+        "material": "concrete",
+        "tint": "#8a9399",
+        "faces": {
+          "north": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          },
+          "south": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          },
+          "west": {
+            "material": "plaster",
+            "tint": "#e1ddd3"
+          }
+        }
+      },
+      "structure": "wall"
+    },
+    {
+      "id": "zone-atelier",
+      "label": "Zone · plateau du poste de déballage",
+      "position": [
+        0.9,
+        0.3,
+        5.4
+      ],
+      "size": [
+        0.4,
+        0.6,
+        0.4
+      ],
+      "color": "#d8a45f",
+      "solid": false,
+      "mechanism": {
+        "type": "zone"
+      }
+    },
+    {
+      "id": "atelier-plateau",
+      "label": "Plateau tournant du poste de déballage",
+      "position": [
+        0.9,
+        0.027,
+        5.4
+      ],
+      "size": [
+        0.6,
+        0.054,
+        0.6
+      ],
+      "color": "#8fa3ad",
+      "solid": true,
+      "colliders": [
+        {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            0.9259,
+            1
+          ]
+        }
+      ],
+      "model": "block",
+      "form": {
+        "shape": "platform",
+        "params": {
+          "w": 0.6,
+          "d": 0.6,
+          "h": 0.05,
+          "kind": 0,
+          "style": 4,
+          "edge": 2,
+          "mount": 0,
+          "tint": 0,
+          "scale": 0,
+          "up": 1
+        }
+      }
+    },
+    {
+      "id": "atelier-bras",
+      "label": "Bras de l’atelier (déballage)",
+      "position": [
+        0.625,
+        0.5082,
+        6.1
+      ],
+      "size": [
+        1.2401,
+        1.0164,
+        0.53
+      ],
+      "color": "#e0a030",
+      "solid": false,
+      "importedModel": "mdl-0791f799eb73d81c",
+      "mechanism": {
+        "type": "articulated"
+      }
+    },
+    {
+      "id": "atelier-bac",
+      "label": "Bac de la camisole",
+      "position": [
+        0.25,
+        0.15,
+        5.45
+      ],
+      "size": [
+        0.5,
+        0.3,
+        0.35
+      ],
+      "color": "#5a6b78",
+      "solid": true,
+      "yaw": 1,
+      "model": "robot-parts-bin"
+    },
+    {
+      "id": "convoyeur-standard",
+      "label": "Convoyeur standard",
+      "position": [
+        6.9,
+        0.2,
+        3
+      ],
+      "size": [
+        2,
+        0.4,
+        0.6
+      ],
+      "color": "#d8a45f",
+      "solid": true,
+      "model": "conveyor",
+      "mechanism": {
+        "type": "conveyor",
+        "axis": "x",
+        "speed": 0.6,
+        "acceleration": 2,
+        "on": true,
+        "look": "rollers"
+      }
+    },
+    {
+      "id": "convoyeur-petit",
+      "label": "Convoyeur petit",
+      "position": [
+        5.4,
+        0.2,
+        3
+      ],
+      "size": [
+        1,
+        0.4,
+        0.4
+      ],
+      "color": "#d8a45f",
+      "solid": true,
+      "model": "conveyor",
+      "mechanism": {
+        "type": "conveyor",
+        "axis": "x",
+        "speed": 0.6,
+        "acceleration": 2,
+        "on": true,
+        "look": "slats"
+      }
+    },
+    {
+      "id": "bouton",
+      "label": "Bouton",
+      "position": [
+        5,
+        0.35,
+        0.095
+      ],
+      "size": [
+        0.1,
+        0.14,
+        0.035
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "model": "wall-switch",
+      "mechanism": {
+        "type": "switch",
+        "initial": false
+      }
+    }
+  ],
+  "floorPlan": {
+    "version": 1,
+    "height": 2.8,
+    "wall": 0.15,
+    "rooms": [
+      {
+        "id": "hall",
+        "label": "Atelier",
+        "x": 0,
+        "z": 0,
+        "width": 9,
+        "depth": 7,
+        "floor": {
+          "material": "carpet",
+          "tint": "#a9b6c6"
+        },
+        "ceiling": {
+          "material": "ceiling-tiles"
+        },
+        "walls": {
+          "material": "plaster",
+          "tint": "#e1ddd3"
+        },
+        "theme": "office",
+        "light": "warm"
+      }
+    ],
+    "pillars": [],
+    "lamps": [],
+    "partitions": [],
+    "ducts": [],
+    "portals": [],
+    "stairs": [],
+    "doors": []
+  },
+  "links": [],
+  "animations": {
+    "clips": [
+      {
+        "id": "sortie-de-boite",
+        "label": "Sortie de boîte : le bras de l’atelier ôte la camisole",
+        "folder": "Complexe",
+        "duration": 15.5,
+        "delay": 0,
+        "speed": 1,
+        "loop": "none",
+        "end": "hold",
+        "autoplay": false,
+        "phase": 0,
+        "priority": 0,
+        "cinematic": {
+          "lock": "all",
+          "skippable": false
+        },
+        "markers": [
+          {
+            "t": 5.8,
+            "label": "1er essai (raté)"
+          },
+          {
+            "t": 7.3,
+            "label": "Camisole prise"
+          },
+          {
+            "t": 12.3,
+            "label": "Jetée dans le bac"
+          }
+        ],
+        "tracks": [
+          {
+            "id": "plateau-levee",
+            "label": "Plateau · levée",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-plateau"
+            ],
+            "property": "motion.offset",
+            "keys": [
+              {
+                "t": 0.4,
+                "v": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "t": 1.4,
+                "v": [
+                  0,
+                  0.1,
+                  0
+                ],
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 14,
+                "v": [
+                  0,
+                  0.1,
+                  0
+                ]
+              },
+              {
+                "t": 15,
+                "v": [
+                  0,
+                  0,
+                  0
+                ],
+                "ease": "ease-in-out"
+              }
+            ]
+          },
+          {
+            "id": "plateau-tour",
+            "label": "Plateau · rotation",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-plateau"
+            ],
+            "property": "transform.rotation",
+            "keys": [
+              {
+                "t": 1.5,
+                "v": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "t": 3.5,
+                "v": [
+                  0,
+                  166,
+                  0
+                ],
+                "ease": "ease-in-out"
+              }
+            ]
+          },
+          {
+            "id": "bras-base",
+            "label": "Bras · Base",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": 0.2
+              },
+              {
+                "t": 3,
+                "v": 0.2
+              },
+              {
+                "t": 4.5,
+                "v": 0.49,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 5.3,
+                "v": 0.49,
+                "ease": "ease-out"
+              },
+              {
+                "t": 5.8,
+                "v": 0.49
+              },
+              {
+                "t": 6.3,
+                "v": 0.49,
+                "ease": "ease-out"
+              },
+              {
+                "t": 6.8,
+                "v": 0.49,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 7.2,
+                "v": 0.49
+              },
+              {
+                "t": 7.6,
+                "v": 0.49,
+                "ease": "ease-in"
+              },
+              {
+                "t": 8.6,
+                "v": 0.29,
+                "ease": "ease-out"
+              },
+              {
+                "t": 9,
+                "v": 0.29
+              },
+              {
+                "t": 9.8,
+                "v": 0.69,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 10.6,
+                "v": 0.29,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12,
+                "v": 0.94,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12.6,
+                "v": 0.94
+              },
+              {
+                "t": 14,
+                "v": 0.2,
+                "ease": "ease-in-out"
+              }
+            ],
+            "part": "base"
+          },
+          {
+            "id": "bras-epaule",
+            "label": "Bras · Épaule",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": 0.1
+              },
+              {
+                "t": 3,
+                "v": 0.1
+              },
+              {
+                "t": 4.5,
+                "v": -0.34,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 5.3,
+                "v": -0.26,
+                "ease": "ease-out"
+              },
+              {
+                "t": 5.8,
+                "v": -0.26
+              },
+              {
+                "t": 6.3,
+                "v": -0.3,
+                "ease": "ease-out"
+              },
+              {
+                "t": 6.8,
+                "v": -0.26,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 7.2,
+                "v": -0.26
+              },
+              {
+                "t": 7.6,
+                "v": -0.16,
+                "ease": "ease-in"
+              },
+              {
+                "t": 8.6,
+                "v": 0.1,
+                "ease": "ease-out"
+              },
+              {
+                "t": 9,
+                "v": 0.1
+              },
+              {
+                "t": 9.8,
+                "v": 0.1,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 10.6,
+                "v": 0.1,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12,
+                "v": -0.04,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12.6,
+                "v": -0.04
+              },
+              {
+                "t": 14,
+                "v": 0.1,
+                "ease": "ease-in-out"
+              }
+            ],
+            "part": "epaule"
+          },
+          {
+            "id": "bras-coude",
+            "label": "Bras · Coude",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": 0.32
+              },
+              {
+                "t": 3,
+                "v": 0.32
+              },
+              {
+                "t": 4.5,
+                "v": 0.76,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 5.3,
+                "v": 0.38,
+                "ease": "ease-out"
+              },
+              {
+                "t": 5.8,
+                "v": 0.38
+              },
+              {
+                "t": 6.3,
+                "v": 0.48,
+                "ease": "ease-out"
+              },
+              {
+                "t": 6.8,
+                "v": 0.38,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 7.2,
+                "v": 0.38
+              },
+              {
+                "t": 7.6,
+                "v": 0.46,
+                "ease": "ease-in"
+              },
+              {
+                "t": 8.6,
+                "v": 0.32,
+                "ease": "ease-out"
+              },
+              {
+                "t": 9,
+                "v": 0.32
+              },
+              {
+                "t": 9.8,
+                "v": 0.32,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 10.6,
+                "v": 0.32,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12,
+                "v": 0.14,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12.6,
+                "v": 0.14
+              },
+              {
+                "t": 14,
+                "v": 0.32,
+                "ease": "ease-in-out"
+              }
+            ],
+            "part": "coude"
+          },
+          {
+            "id": "bras-poignet",
+            "label": "Bras · Poignet",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": -0.6
+              },
+              {
+                "t": 3,
+                "v": -0.6
+              },
+              {
+                "t": 4.5,
+                "v": -0.68,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 5.3,
+                "v": -0.4,
+                "ease": "ease-out"
+              },
+              {
+                "t": 5.8,
+                "v": -0.4
+              },
+              {
+                "t": 6.3,
+                "v": -0.68,
+                "ease": "ease-out"
+              },
+              {
+                "t": 6.8,
+                "v": -0.4,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 7.2,
+                "v": -0.4
+              },
+              {
+                "t": 7.6,
+                "v": -0.76,
+                "ease": "ease-in"
+              },
+              {
+                "t": 8.6,
+                "v": -0.6,
+                "ease": "ease-out"
+              },
+              {
+                "t": 9,
+                "v": -0.6
+              },
+              {
+                "t": 9.8,
+                "v": -0.3,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 10.6,
+                "v": -0.6,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12,
+                "v": -0.56,
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 12.6,
+                "v": -0.56
+              },
+              {
+                "t": 14,
+                "v": -0.6,
+                "ease": "ease-in-out"
+              }
+            ],
+            "part": "poignet"
+          },
+          {
+            "id": "bras-pince-gauche",
+            "label": "Bras · doigt gauche",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": 0.12
+              },
+              {
+                "t": 5.3,
+                "v": 0.12
+              },
+              {
+                "t": 5.6,
+                "v": -0.1,
+                "ease": "ease-out"
+              },
+              {
+                "t": 12.1,
+                "v": -0.1
+              },
+              {
+                "t": 12.4,
+                "v": 0.12,
+                "ease": "ease-out"
+              }
+            ],
+            "part": "pince-gauche"
+          },
+          {
+            "id": "bras-pince-droite",
+            "label": "Bras · doigt droit",
+            "enabled": true,
+            "type": "keys",
+            "targets": [
+              "atelier-bras"
+            ],
+            "property": "model.part",
+            "keys": [
+              {
+                "t": 0,
+                "v": -0.12
+              },
+              {
+                "t": 5.3,
+                "v": -0.12
+              },
+              {
+                "t": 5.6,
+                "v": 0.1,
+                "ease": "ease-out"
+              },
+              {
+                "t": 12.1,
+                "v": 0.1
+              },
+              {
+                "t": 12.4,
+                "v": -0.12,
+                "ease": "ease-out"
+              }
+            ],
+            "part": "pince-droite"
+          },
+          {
+            "id": "r01",
+            "label": "R-01",
+            "enabled": true,
+            "type": "robot",
+            "actions": [
+              {
+                "t": 1.5,
+                "do": "carried",
+                "heading": -41,
+                "seconds": 2,
+                "ease": "ease-in-out",
+                "about": [
+                  0.9,
+                  5.4
+                ]
+              },
+              {
+                "t": 5.8,
+                "do": "jacket-tug"
+              },
+              {
+                "t": 6.2,
+                "do": "react",
+                "mood": "surprise"
+              },
+              {
+                "t": 7.3,
+                "do": "jacket-take",
+                "entity": "atelier-bras",
+                "part": "poignet"
+              },
+              {
+                "t": 12.3,
+                "do": "jacket-drop"
+              },
+              {
+                "t": 13,
+                "do": "react",
+                "mood": "relief"
+              }
+            ]
+          },
+          {
+            "id": "plans",
+            "label": "Plans",
+            "enabled": true,
+            "type": "camera",
+            "shots": [
+              {
+                "t": 0,
+                "camera": "sortie-large"
+              },
+              {
+                "t": 4.2,
+                "camera": "sortie-serre",
+                "ease": "ease-in-out"
+              },
+              {
+                "t": 8.4,
+                "camera": "sortie-large",
+                "ease": "ease-in-out"
+              }
+            ],
+            "path": "linear"
+          },
+          {
+            "id": "sons",
+            "label": "Sons",
+            "enabled": true,
+            "type": "events",
+            "events": [
+              {
+                "t": 0.4,
+                "do": "sound",
+                "cue": "lift"
+              },
+              {
+                "t": 5.5,
+                "do": "sound",
+                "cue": "click"
+              },
+              {
+                "t": 5.8,
+                "do": "sound",
+                "cue": "error"
+              },
+              {
+                "t": 7.3,
+                "do": "sound",
+                "cue": "unlock"
+              },
+              {
+                "t": 12.8,
+                "do": "sound",
+                "cue": "thud"
+              },
+              {
+                "t": 13,
+                "do": "sound",
+                "cue": "success"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "cameras": [
+      {
+        "id": "sortie-large",
+        "label": "Sortie de boîte · plan large",
+        "position": [
+          1.9,
+          1.7,
+          4.3
+        ],
+        "target": [
+          0.6,
+          0.45,
+          5.75
+        ],
+        "fov": 55,
+        "roll": 0,
+        "orbit": 0
+      },
+      {
+        "id": "sortie-serre",
+        "label": "Sortie de boîte · la pince sur la camisole",
+        "position": [
+          0.15,
+          1.15,
+          4.25
+        ],
+        "target": [
+          0.65,
+          0.5,
+          5.7
+        ],
+        "fov": 55,
+        "roll": 0,
+        "orbit": 0
+      }
+    ]
+  },
+  "reactions": [
+    {
+      "id": "bouton",
+      "label": "Bouton pressé",
+      "when": [
+        {
+          "on": "activated",
+          "entity": "bouton"
+        }
+      ],
+      "do": [
+        {
+          "do": "sound",
+          "cue": "success"
+        },
+        {
+          "do": "say",
+          "text": "Bouton pressé.",
+          "seconds": 4
+        }
+      ],
+      "rerun": "ignore"
+    },
+    {
+      "id": "sortie-de-boite",
+      "label": "Le bras de l’atelier ôte la camisole de R-01",
+      "group": "Sortie de boîte",
+      "when": [
+        {
+          "on": "turns-on",
+          "entity": "zone-atelier"
+        }
+      ],
+      "do": [
+        {
+          "do": "play",
+          "clip": "sortie-de-boite"
+        },
+        {
+          "do": "wait-clip",
+          "clip": "sortie-de-boite"
+        },
+        {
+          "do": "say",
+          "text": "Bras libérés : R les sort, G saisit.",
+          "seconds": 4
+        }
+      ],
+      "rerun": "ignore",
+      "once": true
+    }
+  ]
+}

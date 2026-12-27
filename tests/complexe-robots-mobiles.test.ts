@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
+import { ROBOTS } from './fixtures/maps/complexe-valides/99-robots-mobiles';
+import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
+import { AGV } from './fixtures/maps/complexe-valides/41-plateformes-etage';
 import { UP } from '../src/content/maps/complexe/commun';
 import { World } from '../src/runtime/world';
-import { at, direct, drive, settle } from './complexe-kit';
+import { at, direct, directValides, drive, settle } from './complexe-kit';
 
 // Complexe, lot ROBOTS-1 (greg 2026-12-21): the four mobile robots travel (the AGV on ZIA's storey, docs/178).
 describe('Complexe, robots mobiles (ROBOTS-1)', () => {
   const place = (world: World, id: string) => world.position(world.room.entities.find(entity => entity.id === id)!);
 
   it('aspirateur, quadrupède et drone vont au bout de leur trajet sans rien heurter et reviennent', () => {
-    const world = new World(direct());
-    const far = { [ROBOTS.vacuum]: [4.15, 3.05], [ROBOTS.quadruped]: [5.95, 4.5], [ROBOTS.drone]: [6, 4.6] } as Record<string, [number, number]>;
+    const world = new World(directValides());
+    const far = { [ROBOTS.vacuum]: [4.15, 3.05], [VALIDATED_ROBOTS.quadruped]: [5.95, 4.5], [VALIDATED_ROBOTS.drone]: [6, 4.6] } as Record<string, [number, number]>;
     const start = Object.fromEntries(Object.keys(far).map(id => [id, [...place(world, id)]]));
     const reached = new Set<string>(), back = new Set<string>();
     let top = 0;
@@ -21,26 +23,26 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
         if (Math.hypot(p[0] - x, p[2] - z) < 0.05) reached.add(id);
         if (reached.has(id) && Math.hypot(...p.map((value, axis) => value - start[id]![axis]!)) < 0.05) back.add(id);
       }
-      top = Math.max(top, place(world, ROBOTS.drone)[1]);
+      top = Math.max(top, place(world, VALIDATED_ROBOTS.drone)[1]);
     }
     expect([...back].sort()).toEqual(Object.keys(far).sort());
     expect(top).toBeGreaterThan(1.5);
   });
 
   it('l’AGV attend R-01, l’emmène devant le conduit de l’étage, revient quand il est descendu', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     settle(world, 3);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(2.9, 2);
+    expect(place(world, AGV)[0]).toBeCloseTo(2.9, 2);
     at(world, 2.9, 6.5);
     world.player[1] = UP + 0.2;
     settle(world, 8);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(4.5, 1);
+    expect(place(world, AGV)[0]).toBeCloseTo(4.5, 1);
     expect(world.player[0]).toBeCloseTo(4.5, 1);
     expect(world.player[1]).toBeCloseTo(UP + 0.2, 2);
     at(world, 1.7, 4);
     world.player[1] = 0;
     settle(world, 9);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(2.9, 1);
+    expect(place(world, AGV)[0]).toBeCloseTo(2.9, 1);
   });
 
   it.each([0, 5, 10, 15, 20])('après %i s, aucun robot ne barre le chemin des portes ni du conduit, le long des marches', wait => {

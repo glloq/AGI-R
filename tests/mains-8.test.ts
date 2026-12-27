@@ -6,6 +6,7 @@ import type { Room } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import type { RobotModeId } from '../src/content/robot-modes';
+import { throwPower } from '../src/runtime/terrain';
 import { World } from '../src/runtime/world';
 
 const START = [0, 0.04, 2.8];
@@ -147,4 +148,34 @@ test('le vol dure moins de deux secondes et ne tremble pas au sol', () => {
   const before = [...at(world)];
   ticks(world, 30);
   expect(at(world)).toEqual(before);
+});
+
+test.each([['tall', 1], ['tall', 0.3], ['humanoid', 1], ['humanoid', 0]] as const)('la courbe de visée montre le vrai vol (%s, force %f)', (mode, power) => {
+  const world = holding(mode, [thing('balle'), solid('meuble', [0, 0.25, -0.4], [3, 0.5, 2])]);
+  const path = world.throwPath('balle', power)!;
+  expect(path.down).toBe(true);
+  expect(world.heldObjects).toHaveLength(1);
+  expect(throwIt(world, power)).toBe('thrown');
+  for (const point of path.points.slice(1, -1)) {
+    ticks(world, 1);
+    at(world).forEach((value, axis) => expect(value).toBeCloseTo(point[axis]!, 6));
+  }
+});
+
+test('la force monte, reste pleine, redescend, puis recommence', () => {
+  expect(throwPower(0.2)).toBeUndefined();
+  expect(throwPower(0.95)).toBeCloseTo(0.5, 2);
+  expect(throwPower(1.7)).toBe(1);
+  expect(throwPower(2)).toBe(1);
+  expect(throwPower(2.75)).toBeCloseTo(0.5, 2);
+  expect(throwPower(3.7)).toBe(0);
+  expect(throwPower(4.55)).toBeCloseTo(0.5, 2);
+});
+
+test('contre un mur, la courbe s’arrête sans promettre un point de chute', () => {
+  const world = holding('humanoid', [thing('balle'), solid('mur', [0, 1.4, 1], [6, 2.8, 0.2])]);
+  const path = world.throwPath('balle', 1)!;
+  expect(path.down).toBe(false);
+  expect(path.points.at(-1)![2]).toBeGreaterThan(1.1);
+  expect(world.throwPath('mur', 1)).toBeUndefined();
 });

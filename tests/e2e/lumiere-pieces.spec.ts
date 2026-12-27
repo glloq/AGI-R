@@ -23,7 +23,7 @@ test('lumière des pièces : la pièce copie le niveau, prend une couleur et une
   // Hall and Local technique, both on the level's light.
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   await page.locator(hooks.leftTab.arborescence).click();
-  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
   await page.getByRole('button', { name: 'Tout déplier' }).click();
   const settings = page.locator('[data-object-settings]');
 

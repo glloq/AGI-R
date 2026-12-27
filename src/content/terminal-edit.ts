@@ -396,7 +396,7 @@ export function getIn(value: unknown, path: readonly (string | number)[]): unkno
 export function renameMessage<R extends EditRoom & { readonly reactions?: readonly unknown[] | undefined }>(room: R, from: string, to: string): R {
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(to)) throw new Error('Un message a un nom : lettres minuscules, chiffres et tirets.');
   if (from === to) return room;
-  if (messageTable(room as Parameters<typeof messageTable>[0]).some(entry => entry.message === to)) throw new Error(`« ${to} » est déjà un message de la salle : les deux se confondraient.`);
+  if (messageTable(room as Parameters<typeof messageTable>[0]).some(entry => entry.message === to)) throw new Error(`« ${to} » est déjà un message du niveau : les deux se confondraient.`);
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk);
     if (!value || typeof value !== 'object') return value;

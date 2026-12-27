@@ -80,13 +80,29 @@ async function build(value: string, kit: KitLibrary, shells: { dispose(): void }
     ? insertPrefab(empty, value.slice(7), [0, 0, 0]).entities
     : [stillPiece(value)];
   // BORNES-1: an arcade cabinet is pictured alone, without its light, so its body fills the picture.
-  const cabinet = value === 'prefab:logic-table' ? entities[0] : value.startsWith('prefab:arcade-cabinet') && entities.find(entity => entity.model === 'arcade-cabinet');
+  const cabinet = entities[0]?.model === 'logic-table' ? entities[0] : value.startsWith('prefab:arcade-cabinet') && entities.find(entity => entity.model === 'arcade-cabinet');
   for (const entity of cabinet ? [cabinet] : entities) {
     const compact = compactModel(entity);
     if (compact) {
       const shell = await (await import('./kit/arcade-shell')).loadShell(compact, entity.size);
       shells.push(shell);
       group.add(shell.scene);
+      continue;
+    }
+    // A platform on jacks (docs/195): as it looks at work, leaning.
+    const deck = entity.jacks && buildFormTemplate(formKey(entity)!);
+    if (deck) {
+      const { JackLot } = await import('./jacks/lot');
+      const metal = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+      const lot = new JackLot(group, metal), body = new Group();
+      deck.scene.position.set(...deck.box.center.map(value => -value) as [number, number, number]);
+      body.add(deck.scene);
+      group.add(body);
+      lot.begin();
+      lot.pose(entity, body, { y: entity.position[1] + entity.size[1] / 2, gx: -0.3, gz: 0.2, sx: 0, sz: 0, yaw: 0 });
+      lot.end();
+      lot.mesh.computeBoundingBox();
+      shells.push({ dispose: () => { lot.mesh.geometry.dispose(); lot.mesh.dispose(); metal.dispose(); } });
       continue;
     }
     const { object } = kit.instantiate(entity);

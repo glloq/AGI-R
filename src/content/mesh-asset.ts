@@ -155,7 +155,7 @@ export type AssetNode = Omit<z.infer<typeof assetNodeSchema>, 'mesh'> & { mesh?:
  * own origin (the pivot), by `travel`. Published as a part of the imported model's manifest
  * (`content/model-manifest.ts`, same fields), so that rooms and the « Animer » atelier move it.
  */
-export const ASSET_PART_LIMIT = 8;
+export const ASSET_PART_LIMIT = MODEL_LIMITS.parts;
 export const assetPartSchema = z.strictObject({
   id: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/)),
   node: nodeId,
@@ -168,6 +168,11 @@ export const assetPartSchema = z.strictObject({
    * at `min` (`bakeLimits`): share 0 is the low end, share 1 the high end.
    */
   min: z.optional(z.number().check(z.gte(-3600), z.lte(3600))),
+  /**
+   * With input `value` (lot CLERK-3): where it stands when nothing moves it. `model`: its modelled
+   * pose, as near as its two ends let it. Absent: its low end, as before.
+   */
+  rest: z.optional(z.literal('model')),
   input: z._default(z.enum(['in', 'value']), 'in'),
   seconds: z._default(z.number().check(z.gte(0), z.lte(10)), 0.4),
   /**

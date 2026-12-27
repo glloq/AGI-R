@@ -1,3 +1,4 @@
+import { followedPoints } from './points-3d';
 import type { FloorLine } from './route-schema';
 
 /**
@@ -48,13 +49,17 @@ export function legPoints(from: P2, to: P2, straight: boolean, first?: 'x' | 'z'
  */
 export type Router = (from: P2, to: P2, first?: 'x' | 'z') => readonly P2[] | undefined;
 
-/** Axis of the last segment ending at `points.at(-1)`, if it runs along one. */
-export function arrival(points: readonly P2[]): 'x' | 'z' | undefined {
+/**
+ * Axis the line goes on along after `points.at(-1)`: the one of its last segment, or the other one
+ * when `to` is behind it, so that the line never runs back over itself (POINTS-2).
+ */
+export function arrival(points: readonly P2[], to?: P2): 'x' | 'z' | undefined {
   const [a, b] = [points.at(-2), points.at(-1)];
   if (!a || !b) return undefined;
-  if (Math.abs(a[1] - b[1]) < 1e-6) return 'x';
-  if (Math.abs(a[0] - b[0]) < 1e-6) return 'z';
-  return undefined;
+  const axis = Math.abs(a[1] - b[1]) < 1e-6 ? 0 : Math.abs(a[0] - b[0]) < 1e-6 ? 1 : undefined;
+  if (axis === undefined) return undefined;
+  const back = to !== undefined && (b[axis] - a[axis]) * (to[axis] - b[axis]) < 0;
+  return (axis === 0) !== back ? 'x' : 'z';
 }
 
 /** The points of a route through its anchors, leg by leg (avoiding legs through `router`). */
@@ -62,8 +67,8 @@ export function routePoints({ anchors, straight }: Legs, router?: Router): [numb
   const points: P2[] = anchors.length ? [anchors[0]!] : [];
   for (let i = 1; i < anchors.length; i++) {
     const [from, to, line] = [anchors[i - 1]!, anchors[i]!, straight[i - 1] ?? false];
-    const routed = !line && router ? router(from, to, arrival(points)) : undefined;
-    points.push(...(routed ?? legPoints(from, to, line, arrival(points))));
+    const routed = !line && router ? router(from, to, arrival(points, to)) : undefined;
+    points.push(...(routed ?? legPoints(from, to, line, arrival(points, to))));
   }
   return points.map(([x, z]) => [mm(x), mm(z)]);
 }
@@ -137,6 +142,23 @@ export function legAt(route: Pick<FloorLine, 'points' | 'anchors'>, point: P2): 
   return best.leg;
 }
 
+/** Half-way along each leg, on the line itself (where its « + » stands, POINTS-2). */
+export function legMiddles(route: Pick<FloorLine, 'points' | 'anchors'>): P2[] {
+  const { anchors } = legsOf(route);
+  let at = 0;
+  return anchors.slice(1).map((anchor, leg) => {
+    const path: P2[] = [anchors[leg]!];
+    while (at < route.points.length - 1 && !same(route.points[at]!, anchor)) path.push(route.points[++at]!);
+    const lengths = path.slice(1).map((point, i) => Math.hypot(point[0] - path[i]![0], point[1] - path[i]![1]));
+    let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
+    for (const [i, length] of lengths.entries()) {
+      if (left <= length && length > 0) return [mm(path[i]![0] + (path[i + 1]![0] - path[i]![0]) * left / length), mm(path[i]![1] + (path[i + 1]![1] - path[i]![1]) * left / length)];
+      left -= length;
+    }
+    return [mm((anchors[leg]![0] + anchor[0]) / 2), mm((anchors[leg]![1] + anchor[1]) / 2)];
+  });
+}
+
 /** Inserts an anchor in leg `leg`: both halves keep the leg's kind. */
 export function insertAnchor(legs: Legs, leg: number, point: P2): Legs {
   const anchors = [...legs.anchors];
@@ -160,6 +182,18 @@ export function removeAnchor(legs: Legs, index: number): Legs | undefined {
 /** Moves an anchor; its legs keep their kinds. */
 export function moveAnchor(legs: Legs, index: number, point: P2): Legs {
   return { anchors: legs.anchors.map((anchor, i) => (i === index ? point : anchor)), straight: legs.straight };
+}
+
+/**
+ * Moves an anchor as every 3D point of the Lab (POINTS-2, docs/191): the anchors across its aligned
+ * legs follow it, so that a corner moved stays one corner and leaves no end of line behind. An
+ * anchor for which `stays` answers true keeps its place, as the other end of a line of two.
+ */
+export function pullAnchor(legs: Legs, index: number, point: P2, stays?: (index: number, to: P2) => boolean): Legs {
+  if (legs.anchors.length <= 2) return moveAnchor(legs, index, point);
+  const flat = legs.anchors.map(([x, z]) => [x, 0, z] as const);
+  const moved = followedPoints(flat, new Map([[index, [point[0], 0, point[1]] as const]]), (at, to) => stays?.(at, [to[0], to[2]]) ?? false);
+  return { anchors: moved.map(([x, , z]) => [mm(x), mm(z)] as const), straight: legs.straight };
 }
 
 /** A free id for a new line: `ligne-1`, `ligne-2`… (or `usure-1`, with that name). */

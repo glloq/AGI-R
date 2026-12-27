@@ -94,7 +94,7 @@ test('transmissions internes du panneau Zindustries (q. 392) : premier message 6
   }
 });
 
-test('respiration du Neural Boot : rien sans boot qui la demande, 450 ms sinon (greg, 2026-12-13)', async () => {
+test('respiration du Neural Boot : rien sans boot qui la demande, courte sinon (greg, 2026-12-13 et 2026-12-25)', async () => {
   vi.useFakeTimers();
   try {
     const dataset: Record<string, string> = {};

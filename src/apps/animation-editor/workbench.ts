@@ -8,12 +8,14 @@ import type { Locate } from '../../content/animation/camera-view';
 import type { CameraChange } from './camera-tool';
 import type { AnimationClip, Animations, AnimationTrack, CameraView } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
+import type { ClerkGesture } from '../../content/clerk-gestures';
 import type { ModelMotion } from '../../content/model-manifest';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
+import type { LiveRun } from './live-run';
 import type { AnimationPreview } from './preview';
 
 export type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -25,7 +27,7 @@ export const aidLabels: Record<Aid, readonly [string, string]> = {
   paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés, et trajet de R-01 vers ses destinations « Aller à ».'],
   pivots: ['Pivots et axes', 'Pivot des rotations et des échelles (X rouge, Y vert, Z bleu).'],
   ghosts: ['Poses fantômes', 'Silhouette de l’objet à chaque clé de la piste active.'],
-  cameras: ['Caméras', 'Caméras virtuelles de la salle et ce qu’elles regardent.'],
+  cameras: ['Caméras', 'Caméras virtuelles du niveau et ce qu’elles regardent.'],
 };
 
 /**
@@ -75,6 +77,9 @@ export interface Workbench {
   setRouteOpen(id: string | undefined): void;
   /** Chooses an object that moves by itself and shows its steps in the pane « Cycles » (LOGIQUE-1). */
   openCycle(id: string): void;
+  /** The level running in the view (« Voir tourner » of « Cycles », FINITION-5), if any. */
+  live(): LiveRun | undefined;
+  setLive(on: boolean): void;
   /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */
@@ -85,6 +90,8 @@ export interface Workbench {
   keyParts(entity: string, shares: ReadonlyMap<string, number>): boolean;
   /** Shows a joint at a share in the view while its slider moves (nothing written until `keyParts`). */
   previewPart(entity: string, part: string, share: number): void;
+  /** Lays a ready-made gesture of CLERK (lot CLERK-2) at the play head, as keys of its joints; makes an animation when none is open. */
+  layGesture(entity: Entity, gesture: ClerkGesture): Promise<void>;
   report(text: string): void;
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;
@@ -106,6 +113,8 @@ export interface Workbench {
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
   /** The camera of the open animation, as an object of the view (docs/144). */
+  /** « Comportements » is open: the chosen behaviour is set beside its list. */
+  readonly listed: boolean;
   readonly filming: { readonly held: boolean; current(): CameraView | undefined; change(apply: CameraChange, text: string): boolean; pick(): void; readonly locate: Locate };
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;

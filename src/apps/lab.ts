@@ -91,7 +91,7 @@ export function mount(host: HTMLElement) {
   const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
   function fillStations(selected: LabScene | undefined) {
     stationWrap.hidden = !selected?.stations;
-    stationSelect.replaceChildren(new Option('Entrée de la salle', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
+    stationSelect.replaceChildren(new Option('Entrée du niveau', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
     stationSelect.value = currentStation ?? '';
   }
   fillStations(initial);
@@ -242,7 +242,7 @@ export function mount(host: HTMLElement) {
   }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
-  let authored: { id: string; guide?: string } | undefined;
+  let authored: { id: string } | undefined;
   function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
     playWarmup.stop();
@@ -280,10 +280,9 @@ export function mount(host: HTMLElement) {
     resources?.refresh();
     if (!editable) {
       trace.textContent = '';
-      // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
-      if (authored?.id === room.id) { if (authored.guide) showToast(authored.guide); }
-      // A scene the author changed is a level of their own: neither its first title nor its guide (LIENS-40).
-      else if (!editing?.editor.edited) {
+      // A level made in the Lab, or a scene the author changed, is their own: neither its first title
+      // nor its guide (LIENS-40), and no word over what the level itself says (FINITION-6).
+      if (authored?.id !== room.id && !editing?.editor.edited) {
         const selected = findLabScene(scene.value);
         if (selected) describe(selected);
       } else toast.hidden = true;
@@ -291,7 +290,7 @@ export function mount(host: HTMLElement) {
   }
   /**
    * The editing tools (editor, inspector, catalogue, scene tree, lighting, floor plan, room
-   * models) load when first needed: « Éditer », « Nouvelle scène », a room file, a draft from the
+   * models) load when first needed: « Éditer », « Nouveau niveau », a room file, a draft from the
    * 2D plan (docs/32 § 9, N2). Their markup is in the page from the start.
    */
   let editing: LabEditing | undefined;
@@ -394,7 +393,7 @@ export function mount(host: HTMLElement) {
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
-          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
+          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir ce niveau.`);
         }
         for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
         await textures.refresh();
@@ -414,7 +413,7 @@ export function mount(host: HTMLElement) {
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
-      editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
+      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -423,6 +422,13 @@ export function mount(host: HTMLElement) {
    * One file per level (ADR 0096): the room, with the imported textures and models of this browser
    * it uses (models shipped with the game stay out: every AGI-R has them).
    */
+  /** What an export answers, in its window: the line of the editor is behind it (docs/190). */
+  function exportAnswer(text: string, failed = false) {
+    const line = host.querySelector<HTMLElement>('[data-export-done]')!;
+    line.hidden = !text;
+    line.textContent = text;
+    line.dataset.kind = failed ? 'error' : 'done';
+  }
   async function exportLevel(room: Room, name: string, done: string, game = false) {
     try {
       const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
@@ -444,14 +450,18 @@ export function mount(host: HTMLElement) {
       // A level alone carries the notice to AIs at its head (q. 770): the game's ZIP has AI_README.md.
       const file = levelFile(withAiNotice(room), images, stored, shipped);
       // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.
-      if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
-      else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
+      const written = file.content instanceof Uint8Array ? name.replace(/\.json$/, LEVEL_EXTENSION) : name;
+      if (file.content instanceof Uint8Array) download(written, file.content, LEVEL_MIME);
+      else download(written, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
-      if (!(file.content instanceof Uint8Array) && !game) return;
-      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
+      if (!(file.content instanceof Uint8Array) && !game) return exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
+      const answer = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
+      editStatus.textContent = answer;
+      exportAnswer(`${answer} « ${written} » est dans vos téléchargements.`);
     } catch (error) {
       editStatus.textContent = describeError(error);
+      exportAnswer(describeError(error), true);
     }
   }
   host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
@@ -466,8 +476,12 @@ export function mount(host: HTMLElement) {
     reachList.replaceChildren();
     if (!active) return;
     try {
-      const { renderExportReach } = await import('./export-reach');
+      const { renderExportReach, renderExportReview } = await import('./export-reach');
       const editor = editing?.editor;
+      renderExportReview(host.querySelector<HTMLElement>('[data-export-review]')!, editor?.document ?? session.world.room, editing && (() => {
+        host.querySelector<HTMLDialogElement>('[data-export]')!.close();
+        void editing!.openChecks();
+      }));
       renderExportReach(reachList, editor?.document ?? session.world.room, editor && (next => {
         const done = editor.commit(next);
         if (done) void listReach();
@@ -477,7 +491,7 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   }
-  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => void listReach());
+  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void listReach(); });
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no
@@ -487,7 +501,7 @@ export function mount(host: HTMLElement) {
     try {
       const { gameLevel, describeGameLevel } = await import('../content/game-export');
       const level = gameLevel(editing?.editor.document ?? session.world.room);
-      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Salle « ${level.room.title} » exportée pour le jeu (${describeGameLevel(level)})`, true);
+      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Niveau « ${level.room.title} » exporté pour le jeu (${describeGameLevel(level)})`, true);
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -612,7 +626,7 @@ export function mount(host: HTMLElement) {
       // Changed before the trip to the plan, never exported: kept as a draft from the start.
       recovery.unsaved(room.id);
       await tools.edit(room);
-      tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+      tools.editor.report('Niveau rapporté du plan 2D : vous éditez le même monde.');
       return true;
     } catch (error) {
       editStatus.textContent = describeError(error);

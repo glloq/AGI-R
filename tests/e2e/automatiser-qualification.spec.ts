@@ -327,8 +327,8 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   expect(allTargets.length).toBeGreaterThan(1);
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const scope = page.locator('.auto-preview .auto-scope');
-  await selectEntity(page, 'caisse');
-  await expect(scope).toContainText('Salle rouge');
+  await selectEntity(page, 'sombre-cartons');
+  await expect(scope).toContainText('Pièce sombre');
   await expect.poll(hidden).toBeGreaterThan(before);
   expect(await keys()).toEqual(initial);
   await page.screenshot({ path: info.outputPath('piece.jpg') });
@@ -395,11 +395,11 @@ test('inspecteur compact · replier sans perdre la sélection ni la fenêtre 3D'
     await expect(name).toHaveValue('Jingle d’accueil');
   }
   await collapse.click();
-  await selectEntity(page, 'zia-interrupteur-piege');
+  await selectEntity(page, 'terminal');
   await expect(canvas).toBeHidden();
   await open.click();
   await expect(preview.locator('.auto-scope')).toContainText('Étage de ZIA');
   await expect(preview.locator('.stage')).toHaveCount(1);
   await expect(canvas).toBeVisible();
-  await expect(canvas).toHaveAttribute('data-edit-selection', 'zia-interrupteur-piege');
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'terminal');
 });

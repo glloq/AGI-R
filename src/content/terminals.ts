@@ -819,7 +819,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
     const base = ['terminals', index];
     const issueAt = (path: (string | number)[], message: string) => issue([...base, ...path], message);
     const entity = entities.get(program.entity);
-    if (!entity) issueAt(['entity'], 'Ce terminal pilote un objet absent de la salle.');
+    if (!entity) issueAt(['entity'], 'Ce terminal pilote un objet absent du niveau.');
     else if (!(terminalEntityTypes as readonly string[]).includes(entity.mechanism?.type ?? '')) issueAt(['entity'], `« ${entity.label} » n’est ni un terminal de ZIA ni un terminal.`);
     if (driven.has(program.entity)) issueAt(['entity'], 'Un objet est piloté par un seul programme de terminal.');
     driven.add(program.entity);
@@ -889,7 +889,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
         else if ('command' in term && !commands.has(term.command)) issueAt(path, `La condition nomme une commande absente : « ${term.command} ».`);
         else if ('dialogue' in term && !dialogues.has(term.dialogue)) issueAt(path, `La condition nomme un dialogue absent : « ${term.dialogue} ».`);
         else if ('hint' in term && !hints.has(term.hint)) issueAt(path, `La condition nomme un indice absent : « ${term.hint} ».`);
-        else if (('carries' in term && !entities.has(term.carries)) || ('disk' in term && !entities.has(term.disk))) issueAt(path, 'La condition nomme un objet absent de la salle.');
+        else if (('carries' in term && !entities.has(term.carries)) || ('disk' in term && !entities.has(term.disk))) issueAt(path, 'La condition nomme un objet absent du niveau.');
         else if ('zone' in term) {
           const zone = entities.get(term.zone);
           if (!zone) issueAt(path, `La condition nomme une zone absente : « ${term.zone} ».`);
@@ -934,7 +934,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
     });
   });
   (room.terminalScenarios ?? []).forEach((scenario, index) => {
-    if (!programs.some(program => program.id === scenario.terminal)) issue(['terminalScenarios', index, 'terminal'], 'Ce scénario teste un terminal absent de la salle.');
+    if (!programs.some(program => program.id === scenario.terminal)) issue(['terminalScenarios', index, 'terminal'], 'Ce scénario teste un terminal absent du niveau.');
   });
   unique(room.terminalScenarios ?? [], ['terminalScenarios'], 'scénarios');
 }

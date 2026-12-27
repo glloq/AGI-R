@@ -1,6 +1,7 @@
 // TACTILE-2 (docs/142, greg 2026-12-22) : le jeu au doigt, téléphone couché puis debout.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { serveCampaignFixture } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
 
@@ -58,6 +59,45 @@ test('téléphone couché : tout l’écran, le manche conduit, la vue du robot 
   await expect(page.locator('.game-bar')).toBeHidden();
 });
 
+test('cou au doigt : sous les formes, un cran par appui, maintenu jusqu’au bout, absent en compact', async ({ page }) => {
+  await play(page);
+  const view = page.locator(canvas);
+  const [up, down] = [page.locator('[data-touch-button="up"]'), page.locator('[data-touch-button="down"]')];
+  const height = async () => Number(await view.getAttribute('data-head-height'));
+  await page.locator('[data-robot-mode="tall"]').tap();
+  await expect(up).toBeVisible();
+  await expect.poll(height).toBe(0.02);
+  // Under the modes, above the stick, over nothing else that is touched.
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const [modes, neck, stick] = [await box('[data-mode-selector]'), await box('.touch-neck'), await box('[data-touch-stick]')];
+  expect(neck.y).toBeGreaterThanOrEqual(modes.y + modes.height);
+  expect(neck.y + neck.height).toBeLessThan(stick.y);
+
+  await up.tap();
+  await expect.poll(height).toBe(0.04);
+  const press = async (button: typeof up, end: number) => {
+    const at = (await button.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await expect.poll(height).toBe(end);
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await page.mouse.up();
+  };
+  await press(up, 0.12);
+  await press(down, -0.1);
+  await up.tap();
+  await expect.poll(height).toBe(-0.08);
+
+  // In the robot view the neck keeps its place, clear of the head's own buttons.
+  await page.locator('[data-touch-button="view"]').tap();
+  await expect(view).toHaveAttribute('data-view-mode', 'robot');
+  expect(await box('.touch-neck')).toEqual(neck);
+  expect((await box('.head-leans')).y).toBeGreaterThanOrEqual(neck.y + neck.height);
+  // Folded, the neck is fixed: no button.
+  await page.locator('[data-robot-mode="compact"]').tap();
+  await expect(up).toBeHidden();
+});
+
 test('téléphone debout : invité à le tourner, jouable quand même, commandes sous la 3D', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await play(page);
@@ -73,6 +113,8 @@ test('téléphone debout : invité à le tourner, jouable quand même, commandes
 
 test('le jeu publié : l’invitation vient avant l’écran de démarrage, les commandes après', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
   const invite = page.locator('[data-touch-invite]');
   await expect(invite).toBeVisible();
@@ -91,10 +133,10 @@ test('le jeu publié : l’invitation vient avant l’écran de démarrage, les 
 });
 
 test('vue rapprochée : « Fermer » visible et touchable, toucher à côté ferme aussi', async ({ page }) => {
-  // The published game with a poster to read beside the start.
-  const manifest = JSON.parse(readFileSync('public/game/campaign.json', 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
+  // A light game with a poster to read beside the start.
+  const manifest = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
   const level = manifest.levels[0]!;
-  const room = JSON.parse(readFileSync(`public/game/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
+  const room = JSON.parse(readFileSync(`tests/fixtures/jeu-n1/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
   const { spawn: [x, , z] } = room;
   const poster = { id: 'affiche', label: 'Affiche', position: [x, 0.5, z - 0.8], size: [0.5, 0.7, 0.03], color: '#d8c79a', solid: false, inspect: { title: 'Affiche', text: 'Règlement du labo. '.repeat(28) } };
   const body = JSON.stringify({ ...room, entities: [...room.entities.filter(entity => entity.mechanism?.type !== 'capsule'), poster] });
@@ -127,6 +169,8 @@ test('vue rapprochée : « Fermer » visible et touchable, toucher à côté fer
 test('sans plein écran (iPhone) : invité à tourner, et tourner suffit', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
   await page.setViewportSize({ width: 390, height: 844 });
+  // The light game (one empty room): what is looked at is the player, not the level.
+  await serveCampaignFixture(page, 'jeu-n1');
   await page.goto('./');
   await expect(page.locator('[data-touch-invite]')).toBeVisible();
   await expect(page.locator('[data-touch-fullscreen]')).toHaveCount(0);

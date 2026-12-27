@@ -69,7 +69,9 @@ export function soundBrowser(host: SoundBrowserHost) {
 
   function row(sound: AvailableSound) {
     const choose = host.choose;
-    const seconds = sound.seconds.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    // A click lasts 0,03 s: « 0,0 s » said nothing.
+    const digits = sound.seconds < 0.1 ? 2 : 1;
+    const seconds = sound.seconds.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
     const about = el('small', {}, sound.parts ? `${sound.parts} sons · ${seconds} s` : `${seconds} s`);
     const play = button('', () => host.listen(sound), `Écouter ${sound.label}`);
     play.className = 'sound-library-play';

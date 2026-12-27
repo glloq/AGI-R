@@ -153,16 +153,16 @@ test('le niveau exporté s’entend comme l’original : mêmes sons, mêmes vol
 
 test('Complexe à l’export : le type des points du Plan sonore reste au Lab, le compte rendu dit ce qui est retiré', () => {
   const room = complexeRoom();
-  expect(room.entities.filter(entity => entity.soundPurpose).map(entity => entity.id)).toEqual(['accueil-jingle', 'zia-ventilation', 'musique-accueil']);
+  expect(room.entities.filter(entity => entity.soundPurpose).map(entity => entity.id)).toEqual(['accueil-jingle', 'zia-ventilation']);
   const level = gameLevel(room);
   expect(level.room.entities.some(entity => entity.soundPurpose)).toBe(false);
-  expect(level.room.entities.filter(entity => entity.soundDecor).map(entity => entity.id)).toEqual(['accueil-jingle', 'zia-ventilation', 'musique-accueil']);
+  expect(level.room.entities.filter(entity => entity.soundDecor).map(entity => entity.id)).toEqual(['accueil-jingle', 'zia-ventilation']);
   expect(level.room.entities.find(entity => entity.id === 'accueil-jingle')!.soundReach).toBe(8);
   expect(level.room.settings?.soundLibrary?.['son-carton']).toEqual({ label: '-', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } });
   // Audio v2: the belt's phases and the button's composed click are heard: kept.
   expect(Object.keys(level.room.settings?.soundLibrary ?? {})).toHaveLength(5);
-  expect(level.removed).toMatchObject({ soundVariants: 0, soundSettings: 3 });
-  expect(describeGameLevel(level)).toContain('3 réglage(s) de son sans effet');
+  expect(level.removed).toMatchObject({ soundVariants: 0, soundSettings: 2 });
+  expect(describeGameLevel(level)).toContain('2 réglage(s) de son sans effet');
 
   const cluttering = gameLevel(cluttered());
   expect(cluttering.removed).toMatchObject({ soundVariants: 3, soundSettings: 14 });

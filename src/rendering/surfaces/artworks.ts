@@ -196,6 +196,71 @@ const painters: Record<Artwork, (g: G, w: number, h: number, rnd: () => number) 
     g.font = `bold ${s * 0.36}px sans-serif`;
     g.fillText('−97 %', s * 0.875, -s * 0.8, s);
   },
+  'plant-portrait'(g, w, h) {
+    // An official portrait: studio backdrop, the plant in its pot, a tie.
+    const light = g.createRadialGradient(w / 2, h * 0.4, 0, w / 2, h * 0.4, h * 0.7);
+    light.addColorStop(0, '#d9cfae');
+    light.addColorStop(1, '#6d7f86');
+    g.fillStyle = light;
+    g.fillRect(0, 0, w, h);
+    const u = Math.min(w, h) / 100, x = w / 2, y = h * 0.66;
+    for (const [angle, length, color] of [[-1.25, 40, '#2f6b35'], [1.25, 40, '#2f6b35'], [-0.8, 50, '#3f8a44'], [0.8, 50, '#3f8a44'], [-0.35, 56, '#58a85a'], [0.35, 56, '#58a85a'], [0, 60, '#6cbf69']] as const) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(angle);
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(-13 * u, -length * 0.6 * u, 0, -length * u);
+      g.quadraticCurveTo(13 * u, -length * 0.6 * u, 0, 0);
+      g.fill();
+      g.restore();
+    }
+    const quad = (color: string, points: readonly (readonly [number, number])[]) => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (const [px, py] of points) g.lineTo(x + px * u, y + py * u);
+      g.fill();
+    };
+    quad('#b5583a', [[-19, -4], [19, -4], [14, 30], [-14, 30]]);
+    quad('#cf6d49', [[-22, -8], [22, -8], [22, 1], [-22, 1]]);
+    quad('#1f4f6f', [[-3, 1], [3, 1], [5, 20], [0, 26], [-5, 20]]);
+  },
+  'robot-force'(g, w, h) {
+    // The advertisement of the robot workforce: rays, a robot, its arm up, a slogan.
+    g.fillStyle = '#d8452e';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f2b632';
+    const x = w / 2, y = h * 0.5, far = w + h;
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
+      g.lineTo(x + Math.cos(a + 0.26) * far, y + Math.sin(a + 0.26) * far);
+      g.fill();
+    }
+    const u = Math.min(w, h) / 100;
+    const block = (color: string, bx: number, by: number, bw: number, bh: number) => { g.fillStyle = color; g.fillRect(x + bx * u, y + by * u, bw * u, bh * u); };
+    block('#1d2730', -26, 12, 52, 14);
+    block('#e9eef0', -18, -10, 36, 24);
+    block('#e9eef0', -13, -30, 26, 17);
+    block('#1d2730', -10, -27, 20, 9);
+    block('#7fe8ff', -7, -25, 5, 5);
+    block('#7fe8ff', 2, -25, 5, 5);
+    block('#1d2730', 18, -34, 7, 36);
+    block('#e9eef0', 15, -44, 13, 12);
+    block('#1d2730', -25, -8, 7, 20);
+    g.fillStyle = '#1d2730';
+    g.fillRect(0, h * 0.8, w, h * 0.2);
+    g.fillStyle = '#ffe9a8';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold ${h * 0.09}px sans-serif`;
+    g.fillText('FORCE ROBOTIQUE', x, h * 0.87, w * 0.92);
+    g.font = `${h * 0.05}px sans-serif`;
+    g.fillText('Ne dort pas. Ne demande pas pourquoi.', x, h * 0.95, w * 0.92);
+  },
   'robot-poster'(g, w, h) {
     g.fillStyle = '#0f2d3a';
     g.fillRect(0, 0, w, h);

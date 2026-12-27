@@ -31,9 +31,10 @@ const ROOMS = [
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
   // Jointed plastic mats rising up the walls (MS-1, MS-5), enamel shades hanging 90 cm (MS-3).
+  // Those mats, blue and 20 cm high instead of the floor's own 12 cm (PLINTHES-1).
   room('zia', 'Étage de ZIA', [0, 0, 9, 7], 'lab', 'cold', {
     storey: 1, height: UPSTAIRS_HEIGHT,
-    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
+    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', skirtingHeight: 0.2, skirtingFinish: { material: 'resin', tint: '#2f6f8f', relief: 0.6 }, fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
   }),
 ];
 
@@ -61,9 +62,8 @@ export function complexePlan(): FloorPlanInput {
     doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
     stairs: [CAGE],
     ducts: [
-      // From the hall through the east wall into the dark room; its hatch in the hall opens by
-      // itself as R-01 comes (lot CD-3).
-      { id: 'conduit-sombre', points: [[7.2, 6.3], [12.2, 6.3]], hatch: [true, false], hatchAuto: [true, false] },
+      // From the hall through the east wall into the dark room; CLERK opens its hatch in the hall (docs/197).
+      { id: 'conduit-sombre', points: [[7.2, 6.3], [12.2, 6.3]], hatch: [true, false] },
       // Upstairs: out through the east wall, up 40 cm in one continuous slope (PL-19, CONDUITS-5: walls
       // and roof slanted, no ramp in the middle), closed over the dark room (a fall, PL-6c).
       { id: 'conduit-chute', storey: 1, points: [[5.4, 6.3], [8.2, 6.3], [10.6, 6.3]], levels: [0, 0.4, 0.4], incline: true, capped: [false, true] },
@@ -110,5 +110,6 @@ export interface ComplexePart {
   ziaKeywords?: Part<'ziaKeywords'>;
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  animations?: Pick<Part<'animations'>, 'clips'>;
   finish?: (room: Room) => Room;
 }

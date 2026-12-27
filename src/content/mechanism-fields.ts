@@ -1,3 +1,4 @@
+import { CLERK_CODE, CLERK_REFUSAL } from './clerk';
 import type { Mechanism } from './room';
 
 /**
@@ -63,14 +64,14 @@ const startsOn = (label: string) => ({ kind: 'toggle', label }) as const;
 
 export const mechanismFields: MechanismFields = {
   switch: { initial: custom('Interrupteur') },
-  exit: { locked: custom('Sortie') },
+  exit: { locked: custom('Fin du niveau'), walk: custom('Fin du niveau'), note: custom('Fin du niveau'), answer: custom('Fin du niveau') },
   door: { travel: custom('Porte'), swing: custom('Porte'), seconds: seconds('Durée du mouvement (dessin)', 0, 10) },
   slider: {
     travel: { kind: 'travel', label: 'Ouverture' },
     positions: custom('Positions'),
     blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
   },
-  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu'), circuit: custom('Table à composants') },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu'), circuit: custom('Table à composants'), table: custom('Table d’énigme') },
   'boolean-select': {},
   'number-select': {},
   'to-number': {
@@ -80,7 +81,7 @@ export const mechanismFields: MechanismFields = {
   lamp: {},
   articulated: {},
   'photo-clue': { code: { kind: 'text', label: 'Code de l’indice', maxLength: 64, identifier: true, help: 'Un lecteur photo qui attend ce code s’active quand la photo de cet objet y est projetée.' } },
-  'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo de la salle.' } },
+  'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo du niveau.' } },
   item: { carry: custom('Objet à collecter'), disk: custom('Disquette') },
   'ai-console': { power: custom('Terminal de ZIA'), faces: custom('Terminal de ZIA'), idle: custom('Terminal de ZIA'), accepts: custom('Terminal de ZIA'), greeting: custom('Terminal de ZIA') },
   socket: { item: custom('Socle') },
@@ -103,6 +104,7 @@ export const mechanismFields: MechanismFields = {
     rechargeSeconds: { ...seconds('Durée d’une recharge complète', 1, 9.9), advanced: true },
     light: { kind: 'toggle', label: 'Lumière douce une fois ouverte' },
     standUp: custom('Robot R-01'),
+    raiseHead: custom('Robot R-01'),
   },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
@@ -124,8 +126,16 @@ export const mechanismFields: MechanismFields = {
     cone: { kind: 'toggle', label: 'Le joueur voit son champ de vision', fallback: true, help: 'Cône translucide jusqu’au sol et aux murs, plus pâle au-delà de sa portée. Toujours visible dans le Lab ; décoché, le joueur ne le voit pas.' },
   },
   printer: {
-    sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) de la salle : caché jusqu’à l’impression.' },
+    sheet: { kind: 'text', label: 'Feuille imprimée', maxLength: 64, identifier: true, help: 'Identifiant d’un marquage (document, texte) du niveau : caché jusqu’à l’impression.' },
     seconds: seconds('Durée de l’impression', 0.5, 30),
+  },
+  clerk: {
+    code: { kind: 'text', label: 'Code affiché', maxLength: CLERK_CODE, help: 'Montré sur son afficheur quand le dossier est validé, jusqu’au départ de R-01 : lettres sans accent et chiffres. Vide : pas de code.' },
+    range: metres('Distance d’accueil', 0.5, 4, { help: 'R-01 est reçu quand il se tient devant le comptoir, à moins de cette distance.' }),
+    call: { kind: 'toggle', label: 'Attend que R-01 se présente (E)', fallback: false, help: 'Le contrôle ne commence qu’à l’appui sur E devant le comptoir. Décoché : dès que R-01 arrive ; E relance alors un dossier refusé.' },
+    refusal: { kind: 'text', label: 'Ce qu’il dit quand il refuse', maxLength: CLERK_REFUSAL, help: 'Sous-titre du refus : dites au joueur ce qui manque. Vide : seulement « REFUSE » sur l’afficheur.' },
+    shut: { kind: 'toggle', label: 'Referme derrière R-01', fallback: false, help: 'Une fois R-01 passé et éloigné de la porte ; il devra se présenter à nouveau. Décoché : le passage validé reste ouvert.' },
+    exits: custom('Sorties'),
   },
   speaker: {
     message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce.' },
@@ -145,7 +155,7 @@ export const mechanismFields: MechanismFields = {
   },
   'game-state': {
     read: { kind: 'choice', label: 'Actif quand', options: [['started', 'Le niveau a commencé'], ['complete', 'Tous les objectifs sont atteints'], ['objective', 'Une étape des objectifs est atteinte']] },
-    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages du niveau › Objectifs) : la liste propose celles de la salle.' },
+    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages du niveau › Objectifs) : la liste propose celles du niveau.' },
   },
   latch: { initial: startsOn('Active au départ') },
   'tick-delay': { initial: startsOn('Active au départ') },
@@ -238,7 +248,7 @@ export const mechanismFields: MechanismFields = {
     match: custom('Écran de superposition'), clue: reveal, reveal, light: reveal,
   },
   animation: {
-    clip: { kind: 'text', label: 'Animation commandée', maxLength: 64, identifier: true, suggest: 'clips', help: 'Identifiant d’une animation de la salle (mode « Animer »).' },
+    clip: { kind: 'text', label: 'Animation commandée', maxLength: 64, identifier: true, suggest: 'clips', help: 'Identifiant d’une animation du niveau (mode « Animer »).' },
     mode: { kind: 'choice', label: 'Commande', fallback: 'trigger', options: [['trigger', 'Par impulsions (start, stop, reset)'], ['follow', 'Suit le signal start (aller tant que vrai, retour sinon)']] },
   },
   'animation-state': {
@@ -369,6 +379,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   'animation-value': 'Donne au graphe de signaux un nombre de l’animation : avancement, temps, repères, boucles ou piste de signal.',
   'security-camera': 'Voit le robot dans son cône quand rien de solide ne les sépare. Entrée : in (alimentée). Sortie : le robot est vu.',
   printer: 'Imprime sa feuille quand son entrée s’allume, une seule fois. Sortie : la feuille est sortie.',
+  clerk: 'Contrôle le dossier de R-01 devant son comptoir, le tamponne et ouvre ses sorties. Entrée : in (dossier en règle ; sans fil, toujours). Sortie : dossier validé.',
   speaker: 'Annonce son message (sous-titre) et joue ses notes quand son entrée s’allume ou que le robot appuie sur E. Sortie : l’annonce est en cours.',
   'part-source': 'Laisse tomber ses pièces une à une sur ce qui est dessous. Entrée : marche (sans fil : toujours). Sortie : une pièce vient de partir.',
   'part-station': 'Retient chaque pièce qui passe dessous, la travaille, puis la laisse repartir. Entrée : marche (sans fil : toujours). Sortie : en plein travail.',

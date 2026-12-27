@@ -103,8 +103,9 @@ export const MOOD_BLEND = 0.18;
 
 /** Drop in front of the robot that makes it dizzy, and fall height that stuns it on landing (m). */
 export const EDGE_DROP = 0.3;
-const FALL_POSE = 0.2;
-const STUNNING_FALL = 0.3;
+/** Both more than a plain jump (`JUMP_HEIGHT`), which is no fall. */
+const FALL_POSE = 0.38;
+const STUNNING_FALL = 0.4;
 /** Angle between two head turns (radians, 0 to π). */
 const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 /** B2: the robot turned this much (radians) since it started listening: its head turns again. */

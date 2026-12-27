@@ -5,7 +5,11 @@ import type { Reactions } from './reactions';
 import type * as PhotoKit from './photo-kit';
 import type * as MachineKit from './machine-kit';
 import type * as AiKit from './ai-kit';
+import type * as TalkKit from './talk-kit';
+import type { TalkVoice } from '../content/talk/base';
+import type * as Typos from '../content/talk/typos';
 import type { Slimes } from './slimes';
+import type { JackDecks } from './jacks';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
 import { PART_MECHANISM } from '../content/parts';
@@ -23,6 +27,7 @@ import { Systems } from '../core/systems';
  *
  * Adding one: its code in this interface, its row in the table, and `families-all.ts` for the tests.
  */
+interface AiTalk { readonly talk: TalkVoice }
 export interface MechanismFamilies {
   /** Programmable terminals (docs/47): their engine, about 10 kB gz. */
   readonly terminals: typeof Terminals;
@@ -36,12 +41,23 @@ export interface MechanismFamilies {
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  /** Platforms on jacks (docs/195), about 1.5 kB gz. */
+  readonly jacks: typeof JackDecks;
   /** Pieces of the production lines (docs/161). */
   readonly parts: typeof PartFlow;
-  /** Lifts, conveyor belts, surveillance cameras and printers (lot OPTIM-5): small, so together. */
+  /** Lifts, conveyor belts, surveillance cameras, printers and counters (lot OPTIM-5): small, so together. */
   readonly machines: typeof MachineKit;
   /** What the AIs say (docs/72, 98; lots OPTIM-4 and OPTIM-5): messages, dialogues, keywords, ready-made lines. */
   readonly ai: typeof AiKit;
+  /** The player's own words on the phone (docs/192): the families of words, keywords and typed questions, about 3 kB gz. */
+  readonly talk: typeof TalkKit;
+  /** What each AI answers from her base of conversation (docs/192), about 3 kB gz each. */
+  readonly talk_typos: typeof Typos;
+  readonly talk_zia: AiTalk;
+  readonly talk_noir: AiTalk;
+  readonly talk_bleu: AiTalk;
+  readonly talk_gris: AiTalk;
+  readonly talk_roux: AiTalk;
   /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
   readonly laser: typeof LaserKit;
   /** R-01's hands (lot MAINS-1): what it holds, with which hand, and where the things it put down are. */
@@ -66,6 +82,9 @@ export function givesLaser(capabilities: unknown) {
   return source === 'start' || source === 'disk';
 }
 
+/** Whether a level lets `who` answer from her base of conversation. */
+const talks = (level: Readonly<Record<string, unknown>>, who: string) => part(part(level.ziaKeywords, 'talk'), who) !== undefined;
+
 export const families = new Systems<MechanismFamilies>({
   terminals: {
     label: 'terminaux programmables',
@@ -81,7 +100,7 @@ export const families = new Systems<MechanismFamilies>({
     label: 'animations et réactions',
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
     // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
-    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap)":/.test(text),
+    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin)":/.test(text),
   },
   reactions: {
     label: 'réactions et mémoires',
@@ -98,6 +117,11 @@ export const families = new Systems<MechanismFamilies>({
     load: () => import('./slimes').then(module => module.Slimes),
     needs: ({ text }) => /"slime":/.test(text),
   },
+  jacks: {
+    label: 'plateformes à vérins',
+    load: () => import('./jacks').then(module => module.JackDecks),
+    needs: ({ text }) => /"jacks":/.test(text),
+  },
   laser: {
     label: 'tir laser',
     load: () => import('./laser'),
@@ -110,15 +134,50 @@ export const families = new Systems<MechanismFamilies>({
     needs: ({ text }) => PART_MECHANISM.test(text),
   },
   machines: {
-    label: 'ascenseurs, tapis roulants, caméras et imprimantes',
+    label: 'ascenseurs, tapis roulants, caméras, imprimantes et guichets',
     load: () => import('./machine-kit'),
-    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer)"/.test(text),
+    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer|clerk)"/.test(text),
   },
   ai: {
     label: 'messages et dialogues des IA',
     load: () => import('./ai-kit'),
     // An AI that writes or answers (a reaction, a dialogue, a terminal's node), or its settings.
     needs: ({ level, text }) => listed(level.dialogues) || /"(do|type)":"(zia|zia-network|dialogue)"|"zia(Keywords|Replies|Network)":/.test(text),
+  },
+  talk: {
+    label: 'mots écrits par le joueur',
+    load: () => import('./talk-kit'),
+    needs: ({ text }) => /"ziaKeywords":|"kind":"typed"/.test(text),
+  },
+  talk_typos: {
+    label: 'fautes de frappe du joueur',
+    load: () => import('../content/talk/typos'),
+    needs: ({ level }) => Object.keys((part(level.ziaKeywords, 'talk') ?? {}) as object).length > 0,
+  },
+  talk_zia: {
+    label: 'conversation de ZIA',
+    load: () => import('../content/talk/zia'),
+    needs: ({ level }) => talks(level, 'zia'),
+  },
+  talk_noir: {
+    label: 'conversation de Rouge',
+    load: () => import('../content/talk/noir'),
+    needs: ({ level }) => talks(level, 'noir'),
+  },
+  talk_bleu: {
+    label: 'conversation de Bleu',
+    load: () => import('../content/talk/bleu'),
+    needs: ({ level }) => talks(level, 'bleu'),
+  },
+  talk_gris: {
+    label: 'conversation de Gris',
+    load: () => import('../content/talk/gris'),
+    needs: ({ level }) => talks(level, 'gris'),
+  },
+  talk_roux: {
+    label: 'conversation de Roux',
+    load: () => import('../content/talk/roux'),
+    needs: ({ level }) => talks(level, 'roux'),
   },
   hands: {
     label: 'mains de R-01',

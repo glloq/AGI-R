@@ -20,8 +20,10 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 /** Each room as a box, for its decor, its zone and the tests. */
 export const RECTS = {
   stockage: [0, 2, 6, 5], accueil: [6, 0, 14, 9], formes: [20, 2, 10, 8], mobilite: [20, 10, 12, 12],
-  observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 3, 2.4],
+  observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 3.4, 4],
 } as const satisfies Record<string, Rect>;
+/** The duct CLERK opens in the cupboard: out through its east wall. It seems to go on round a corner; the level ends before. */
+export const WAY_OUT_DUCT = 'conduit-niveau-2';
 export type Place = keyof typeof RECTS;
 
 /**
@@ -34,7 +36,7 @@ export type Place = keyof typeof RECTS;
  *     z 10 ┌──────────────┬────────────┬───┴──────┐
  *          │     Fête     ← Observation ← Mobilité │
  *     z 20 └───┬──────────┴────────────┴──────────┘ z 22
- *              Cagibi
+ *              Cagibi → conduit
  */
 export function niveau1Plan(): FloorPlanInput {
   return {
@@ -43,22 +45,23 @@ export function niveau1Plan(): FloorPlanInput {
     rooms: [
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
-      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' } }),
-      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, walls: { material: 'panels', tint: '#b9c1c5' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { fixtures: { kind: 'glow' } }),
-      room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'warm', fixtures: { kind: 'ceiling', density: 25 } }),
-      room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.4, light: 'dim' }),
+      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
+      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
+      room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
+      room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),
     ],
     doors: [
       // The low opening of the store: R-01 leaves it folded.
       { id: 'passage-bas', x: 6, z: 4.5, kind: 'crawl', width: 0.8, height: 0.55, frame: 'dark' },
       { id: 'porte-tri', x: 20, z: 6, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
       { id: 'porte-mobilite', x: 25, z: 10, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
-      // Test 2's way out: open since the start of the level, behind the tower.
-      { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
-      { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'glass', frame: 'metal' },
+      // Test 2's way out: two swinging leaves, never locked before test 3, that R-01 pushes away from it.
+      { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1.1, auto: false, look: 'office', motion: 'swing2', flip: true, frame: 'metal' },
+      { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'wood', motion: 'slide', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
     ],
+    ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [17.6, 20.9], [17.6, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
     lamps: [
       // The waiting room: warm bulbs over the old side, cold panels over the robots' one.
       { id: 'vieille-1', x: 9.5, z: 2, look: 'globe', color: '#ffc98a', intensity: 3.2 },
@@ -82,6 +85,8 @@ export interface NiveauPart {
   routes?: unknown[];
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  /** Virtual cameras, for the shots of its reactions. */
+  cameras?: NonNullable<Part<'animations'>>['cameras'];
 }
 
 // ---- Things on walls and floors --------------------------------------------------------------------
@@ -100,7 +105,7 @@ const textStyle = ({ font = 'condensed', background, align = 'center', size }: T
 /** Words on a wall. */
 export const sign = (id: string, text: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], look: TextLook = {}): Entity =>
   flat(id, `Panneau · ${text.replaceAll('\n', ' ')}`.slice(0, 80), at, way, size, { content: 'text', text, textStyle: textStyle({ background: '#1f4f6f', ...look }) }, { color: look.color ?? '#ffffff' });
-/** Words painted on the floor, read by someone who looks north. */
+/** Words painted on the floor, read by someone who looks north (`yaw` turns them). */
 export const painted = (id: string, text: string, [x, z]: readonly [number, number], size: readonly [number, number], color = '#e9e4d4'): Entity => ({
   id, label: `Marquage · ${text}`.slice(0, 80), position: [x, 0.006, z], size: [size[0], 0.01, size[1]], color, solid: false,
   mechanism: { type: 'decal', facing: '+y', content: 'text', text, textStyle: textStyle({}), frame: 'none', clue: false, reveal: 'always' },
@@ -114,6 +119,21 @@ export const poster = (id: string, name: string, at: readonly [number, number, n
 /** A plain box of the decor, painted. */
 export const box = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], color: string, extra: Partial<Entity> = {}): Entity =>
   ({ id, label, position: [...position], size: [...size], color, solid: true, surface: { material: 'painted', tint: color }, ...extra } as Entity);
+
+/** A picture of the game's own painters on a wall (`surface-materials.ts`). */
+export const picture = (id: string, label: string, artwork: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], extra: Partial<Entity> = {}): Entity =>
+  flat(id, label, at, way, size, { content: 'artwork', artwork }, extra);
+
+/** An open, empty cardboard box: its bottom, its four sides, two flaps folded back. */
+export function openBox(id: string, label: string, [x, y, z]: readonly [number, number, number], [w, h, d]: readonly [number, number, number], tint = '#b98d57'): Entity[] {
+  const side = (name: string, dx: number, dy: number, dz: number, size: readonly [number, number, number], color = tint) => box(`${id}-${name}`, label, [x + dx, y + dy, z + dz], size, color);
+  return [
+    side('fond', 0, 0.01, 0, [w, 0.02, d], '#8f6a3e'),
+    side('gauche', -w / 2 + 0.01, h / 2, 0, [0.02, h, d]), side('droite', w / 2 - 0.01, h / 2, 0, [0.02, h, d]),
+    side('arriere', 0, h / 2, -d / 2 + 0.01, [w - 0.04, h, 0.02]), side('avant', 0, h / 2, d / 2 - 0.01, [w - 0.04, h, 0.02]),
+    side('rabat-g', -w / 2 - 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'), side('rabat-d', w / 2 + 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'),
+  ];
+}
 
 /** A parametric platform whose deck is `top` metres high, centred on (x, z). */
 export function platform(id: string, label: string, [x, z]: readonly [number, number], top: number, params: Record<string, number>, extra: Partial<Entity> = {}): Entity {

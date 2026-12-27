@@ -10,7 +10,9 @@ import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
 import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
+import { mockOpenings } from './mock-openings';
 import { staleBodies } from './tube-solid';
+import { pushes } from './handling';
 
 /** The capabilities « À vérifier » can give R-01 in one step. */
 export type GivenCapability = 'laser' | 'camera' | 'projector' | 'gripper' | 'lamp' | 'photoMemory';
@@ -30,6 +32,8 @@ export type LevelIssue = {
   readonly tab?: 'general' | 'ambience' | 'objectives' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
   /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`); a capability, given to R-01 from the start. */
   readonly fix?: 'palette' | GivenCapability;
+  /** A control out of R-01's hands brought down to them in one click: the height of its middle (m). */
+  readonly lower?: { readonly entity: string; readonly height: number };
 };
 
 /** At most this many « hors palette » warnings; the others are counted in one more. */
@@ -42,14 +46,25 @@ const inside = (entity: Entity, point: readonly number[]) =>
 /**
  * MAINS-6: the controls no form of the level gets to, by their height over what R-01 stands on: a
  * floor, a platform, a step wide enough beside it. A speaker is also heard: it asks for no hand.
+ * A control fixed to a wall is a child of it: only what a moving parent carries is left out.
  */
 export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.robotModes)): LevelIssue[] {
   const scale = room.robotScale ?? 1, ground = room.entities.filter(entity => entity.solid && Math.min(entity.size[0], entity.size[2]) >= 0.35);
   const standing = modes.filter(mode => mode !== 'compact'), forms: readonly RobotModeId[] = standing.length ? standing : ['tall'];
   // Its hands press the buttons; in a straitjacket its head does, raised; folded, nothing does.
   const pressing = room.settings?.trainee ? standing.filter(mode => mode === 'tall') : standing;
+  const byId = new Map(room.entities.map(entity => [entity.id, entity]));
+  const carried = (entity: Entity) => {
+    const seen = new Set<string>();
+    for (let up = entity.parent; up !== undefined && !seen.has(up); up = byId.get(up)?.parent) {
+      seen.add(up);
+      const holder = byId.get(up);
+      if (holder && (holder.mechanism || holder.grippable)) return true;
+    }
+    return false;
+  };
   return room.entities.flatMap(entity => {
-    if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || entity.parent) return [];
+    if (!handGesture(entity) || entity.mechanism?.type === 'speaker' || carried(entity)) return [];
     if (handGesture(entity) === 'press' && !pressing.length) {
       return [{ severity: 'warning' as const, entity: entity.id, text: `« ${entity.label} » : R-01 ${standing.length ? 'en camisole appuie avec la tête, levée' : 'replié n’appuie sur aucun bouton'} : permettez le tank debout.` }];
     }
@@ -59,7 +74,9 @@ export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.
     const gets = (mode: RobotModeId) => floors.some(top => handGets(mode, HULL * scale, low - top, low + h - top, scale));
     if (!floors.length || forms.some(gets)) return [];
     const other = robotModeIds.find(mode => mode !== 'compact' && gets(mode));
-    return [{ severity: 'warning' as const, entity: entity.id, text: other === 'humanoid'
+    const limit = other === 'humanoid' ? 0.5 : other ? undefined : 1;
+    const height = limit === undefined ? undefined : Math.max(...floors) + limit * scale;
+    return [{ severity: 'warning' as const, entity: entity.id, ...(height === undefined ? {} : { lower: { entity: entity.id, height } }), text: other === 'humanoid'
       ? `« ${entity.label} » est trop haut pour les formes permises : baissez-le (0,50 m du sol au plus) ou permettez l’humanoïde.`
       : `« ${entity.label} » est trop haut pour les mains de R-01 : ${other ? 'permettez le tank debout' : 'baissez-le (1 m du sol au plus)'}.` }];
   });
@@ -102,12 +119,12 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     // A reaction installs it (a terminal, a puzzle solved): no floppy needed.
     if (!granting.length && changed.get(id)?.has('grant')) continue;
     if (!granting.length) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette de la salle ne l’accorde (elle peut venir d’une autre salle de la campagne).`, tab: 'robot' });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette du niveau ne l’accorde (elle peut venir d’un autre niveau de la campagne).`, tab: 'robot' });
       continue;
     }
     const accepted = granting.filter(disk => consoles.some(item => item.mechanism?.type === 'ai-console' && item.mechanism.accepts.includes(disk.id)));
     if (!accepted.length) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucun terminal de ZIA de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucun terminal de ZIA du niveau n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
     }
   }
 
@@ -117,7 +134,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     const regrant = disks.some(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
     const faulty = settings?.capabilityStates?.[id]?.faulty || ops.has('fault');
     if (faulty && source(id) !== 'off' && !ops.has('repair') && !ops.has('grant') && !regrant) {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} en panne : aucune réaction ne la répare et aucune disquette de la salle ne la réinstalle.`, tab: 'robot' });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} en panne : aucune réaction ne la répare et aucune disquette du niveau ne la réinstalle.`, tab: 'robot' });
     }
     if (ops.has('disable') && !ops.has('enable')) {
       issues.push({ severity: 'warning', text: `${capabilityLabels[id]} coupée par une réaction : aucune réaction ne la rétablit.`, tab: 'robot' });
@@ -131,14 +148,14 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     ['projector', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.projector), 'un capteur de lumière attend le projecteur'],
     ['lamp', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.robotLamp && !entity.mechanism.projector), 'un capteur de lumière réagit à la lampe de R-01'],
     ['lamp', room.entities.find(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'robot-lamp'), 'un indice ne se lit qu’à la lampe de R-01'],
-    ['camera', has('photo-clue')[0], 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
+    ['camera', has('photo-clue')[0], 'un indice photo attend une photo (elle peut venir d’un autre niveau)'],
   ];
   const fixed = has('photo-projector');
   for (const [capability, first, why] of needs) {
     // A fixed projector projects whatever the robot may do.
     if (capability === 'projector' && fixed.length) continue;
     if (first && source(capability) === 'off') {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id, fix: capability });
+      issues.push({ severity: 'warning', text: `« ${capabilityLabels[capability]} » : capacité désactivée, alors qu’${why} : « ${first.label} ».`, entity: first.id, fix: capability });
     }
   }
   // A forbidden capability stays forbidden: the floppy or the reaction that gives it does nothing.
@@ -155,7 +172,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const photoDisks = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
   for (const projector of fixed) {
     if (!photoDisks.length) {
-      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : la salle n’en contient aucune (elle peut venir d’une autre salle de la campagne).`, entity: projector.id });
+      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : le niveau n’en contient aucune (elle peut venir d’un autre niveau de la campagne).`, entity: projector.id });
     }
     if (projector.mechanism?.type === 'photo-projector' && projector.mechanism.controlled && !room.links.some(link => link.to === projector.id && link.input === 'in')) {
       issues.push({ severity: 'warning', text: `« ${projector.label} » ne s’allume que par son entrée, et rien n’y est relié : il ne projettera jamais.`, entity: projector.id });
@@ -166,19 +183,23 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   if (photoDisk && source('photoMemory') === 'off' && !fixed.length) {
     issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id, fix: 'photoMemory' });
   }
-  const grippable = room.entities.find(entity => entity.grippable);
+  const grippable = room.entities.find(entity => entity.grippable || entity.hold?.how === 'drag');
   if (grippable && source('gripper') === 'off') {
-    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id, fix: 'gripper' });
+    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se ${grippable.grippable ? 'saisit' : 'traîne'} à la pince.`, entity: grippable.id, fix: 'gripper' });
   }
   // MAINS-4: a thing none of the modes of the level lifts.
   const modes = allowedRobotModes(room.settings?.robotModes);
   for (const entity of room.entities) if (entity.grippable && !modes.some(mode => liftOf(entity, mode))) {
     issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour les formes de R-01 permises dans ce niveau.`, entity: entity.id });
   }
+  // PORTER-1: a thing none of them pushes.
+  for (const entity of room.entities) if (entity.mechanism?.type === 'push-block' && !entity.grippable && !modes.some(mode => pushes(entity, mode))) {
+    issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour que R-01 le pousse, quelle que soit sa forme.`, entity: entity.id });
+  }
   issues.push(...handIssues(room, modes));
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {
-    issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience', fix: 'lamp' });
+    issues.push({ severity: 'warning', text: 'Niveau sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience', fix: 'lamp' });
   }
   // Dark room (docs/engine/24): the controls are found by their night glow or by the robot's lamp.
   if (darkRoom(room.lighting)) {
@@ -186,7 +207,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     if (controls.length && nightGlow(settings?.lightLanguage) === 0 && source('lamp') !== 'start') {
       issues.push({
         severity: 'warning', tab: 'ambience',
-        text: `Salle sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
+        text: `Niveau sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
       });
     }
     if (ambience(room.lighting) < BLACK_FLOOR) {
@@ -220,7 +241,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const ids = new Set(room.entities.map(entity => entity.id));
   for (const route of routesOf(room.routes)) {
     if (route.profile === 'cable' && route.signal !== undefined && !ids.has(route.signal)) {
-      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans la salle : choisissez un autre objet dans sa barre, ou aucun.` });
+      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans le niveau : choisissez un autre objet dans sa barre, ou aucun.` });
     }
   }
   // A solid pipe's boxes (docs/55 § 8.3) are those of its points: the Studio keeps them so.
@@ -230,6 +251,10 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const { tube, at } of tubesInTheWay(room)) {
     const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.profile === 'barrier' ? `La bordure « ${tube.id} »` : tube.profile === 'glow' ? `Le balisage « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
     issues.push({ severity: 'warning', text: `${name} barre le passage du robot vers (${at[0].toFixed(1)} ; ${at[1].toFixed(1)}) : il le traverse sans le toucher (décor). Posez-le le long d’un mur, au plafond ou à plat au sol.` });
+  }
+  // A door for show before a real room: the player looks for a way that is not there.
+  for (const { entity, behind, kind } of mockOpenings(room)) {
+    issues.push({ severity: 'warning', entity: entity.id, text: `« ${entity.label} » ne s’ouvre pas, mais ${kind === 'room' ? `la pièce « ${behind} »` : `le conduit « ${behind} »`} est juste derrière : mettez-la sur un mur extérieur, ou percez une vraie ouverture (Outils › ${kind === 'room' ? 'Architecture' : 'Conduits'}).` });
   }
   // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
   issues.push(...paletteIssues(room));

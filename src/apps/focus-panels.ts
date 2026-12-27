@@ -5,7 +5,7 @@ import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
 import { paintConsoleScreen } from '../rendering/console/paint';
 import { paintArtwork, paintDocument } from '../rendering/surfaces/artworks';
-import { decalExtent, paintMarking } from '../rendering/surfaces/marking';
+import { decalExtent, paintMarking, textResolution } from '../rendering/surfaces/marking';
 import type { artworkIds } from '../content/surface-materials';
 import { detentsWidget, dialWidget, type StepWidget } from './focus-widgets';
 import { el } from './dom';
@@ -49,7 +49,7 @@ function readingSection(entity: Entity, reading: Reading) {
     const extent = decalExtent(entity, decal.facing);
     if (decal.content === 'document' && decal.document) picture = paintDocument(decal.document, extent, 512);
     else if (decal.content === 'artwork' && decal.artwork) picture = paintArtwork(decal.artwork, extent, decal.frame, 512);
-    else if (decal.content === 'text' || decal.content === 'symbol') picture = paintMarking(decal, entity.color, extent, 512);
+    else if (decal.content === 'text' || decal.content === 'symbol') picture = paintMarking(decal, entity.color, extent, textResolution(decal, extent, 512, 1024));
     else if (decal.content === 'texture' && decal.texture) {
       const slot = el('div', { className: 'focus-picture' });
       section.append(slot);

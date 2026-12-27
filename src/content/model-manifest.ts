@@ -1,6 +1,7 @@
 import { particlesSchema } from './particles';
 import { grainZoneSchema } from './material-grain';
 import * as z from 'zod/mini';
+import { jointShare, jointTitle, kitJoints } from './kit-joints';
 import { positionAt, type Positions } from './positions';
 
 /**
@@ -21,7 +22,8 @@ export const MODEL_LIMITS = {
   meshes: 24,
   texture: 2048,
   bones: 64,
-  parts: 8,
+  /** Every joint of CLERK, the most jointed object of the kit (21), and a few more. */
+  parts: 24,
   clips: 8,
   /** Longest clip, in seconds. */
   clipSeconds: 30,
@@ -74,6 +76,8 @@ export const modelPartSchema = z.strictObject({
    * reads it (Animer shows `min` to `min + travel`). Display only: the node's rest already holds it.
    */
   min: z.optional(num(-3600, 3600)),
+  /** The share of its travel it stands at when no number moves it, and the pose the file holds (lot CLERK-3). Absent: 0. */
+  rest: z.optional(num(0, 1)),
   input: z.enum(['in', 'value']),
   seconds: z._default(num(0, 10), 0.4),
   positions: z.optional(positionsSchema),
@@ -164,9 +168,9 @@ const DEFAULT_SHARE: Positions = { start: 0, step: 100 };
  * Share of the travel a part is asked to reach (0 at rest, 1 at full travel) for the values on
  * its inputs. Slides stay between their two ends; turns may go round (a needle, a wheel).
  */
-export function partTarget(part: Pick<ModelPart, 'kind' | 'input' | 'positions'>, input: Signal, value: Signal) {
+export function partTarget(part: Pick<ModelPart, 'kind' | 'input' | 'positions' | 'rest'>, input: Signal, value: Signal) {
   if (part.input === 'in') return input === true ? 1 : 0;
-  if (typeof value !== 'number') return 0;
+  if (typeof value !== 'number') return part.rest ?? 0;
   const share = positionAt(part.positions ?? DEFAULT_SHARE, value) / 100;
   return part.kind === 'slide' ? Math.min(1, Math.max(0, share)) : share;
 }
@@ -195,7 +199,22 @@ export interface ModelMotion {
   readonly kind: 'part' | 'clip';
   readonly label: string;
   /** A part: its two ends as the author reads them (degrees or metres), share 0 at `from`. */
-  readonly range?: { readonly from: number; readonly to: number; readonly unit: '°' | 'm'; readonly axis: 'x' | 'y' | 'z' };
+  readonly range?: { readonly from: number; readonly to: number; readonly unit: '°' | 'm' | '%'; readonly axis: 'x' | 'y' | 'z' };
+  /** A joint of the kit (lot CLERK-2): its short name, the part of the body it is listed under, and its share at rest (0 for a model of Meshs). */
+  readonly name?: string;
+  readonly group?: string;
+  readonly rest?: number;
+  /** The name of its track in « Animer ». */
+  readonly title?: string;
+}
+
+/** The joints of a model of the kit, as an animation drives them. */
+export function kitMotions(model: string | undefined): ModelMotion[] | undefined {
+  return kitJoints(model)?.map(joint => ({
+    id: joint.id, kind: 'part' as const, name: joint.label, group: joint.group, rest: jointShare(joint, joint.rest), title: jointTitle(joint),
+    label: `${joint.group} — ${joint.label.toLowerCase()}, de ${joint.from} à ${joint.to} ${joint.unit}`,
+    range: { from: joint.from, to: joint.to, unit: joint.unit, axis: joint.axis },
+  }));
 }
 
 /** The parts, then the clips, of a model: what an animation track can drive (`track.part`). */
@@ -209,7 +228,7 @@ export function modelMotions(manifest: Pick<ModelManifest, 'parts' | 'clips'>): 
       const label = part.min === undefined
         ? `${part.id} — pièce, ${part.kind === 'turn' ? `tourne de ${part.travel}° autour de ${turn[part.axis]}` : `glisse de ${part.travel} m sur ${turn[part.axis]}`}`
         : `${part.id} — pièce, ${part.kind === 'turn' ? 'tourne' : 'glisse'} de ${from} à ${to} ${unit} ${part.kind === 'turn' ? 'autour de' : 'sur'} ${turn[part.axis]}`;
-      return { id: part.id, kind: 'part' as const, label, range: { from, to, unit, axis: part.axis } };
+      return { id: part.id, kind: 'part' as const, label, ...(part.rest ? { rest: part.rest } : {}), range: { from, to, unit, axis: part.axis } };
     }),
     ...manifest.clips.map(clip => ({ id: clip.id, kind: 'clip' as const, label: `${clip.id} — clip « ${clip.name} »` })),
   ];

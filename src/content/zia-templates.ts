@@ -37,7 +37,7 @@ function place<R extends Base>(room: R, label: string, when: readonly Trigger[],
 
 const objectOf = (room: Base, input: TemplateInput) => {
   const id = input.object ?? room.entities.find(entity => entity.mechanism)?.id;
-  if (!id) throw new Error('Choisissez un objet de la salle.');
+  if (!id) throw new Error('Choisissez un objet du niveau.');
   return { id, label: room.entities.find(entity => entity.id === id)?.label ?? id };
 };
 

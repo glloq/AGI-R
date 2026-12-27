@@ -1,4 +1,5 @@
 import type { AiCastId } from '../content/ai-cast';
+import type { JackDecks } from './jacks';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -24,6 +25,8 @@ import type { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
+import type { CLERK_SOUNDS } from '../content/sound-cues';
+import type { ClerkHost, Clerks } from './clerks';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
@@ -37,6 +40,7 @@ import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
 import { SCORE_RANGE, scoreRows } from '../content/score-board';
 import { isZiaScreenModel } from '../content/zia-screens';
+import { isProjector } from '../content/projectors';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
 import { families, family, familyLoaded } from './families';
@@ -56,17 +60,20 @@ import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
+import type { Air } from './flight';
 import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
-import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
+import { homeYaw, ridersOf } from '../content/riders';
+import { turnedAbout } from './facing';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
@@ -139,7 +146,7 @@ const NO_BLOCKS = {
  */
 const NO_HANDS = {
   held: undefined, things: [], flights: [], drag: undefined, load: undefined, heavy: undefined, pace: 1, cost: 1, holdable: () => true, turning: undefined, by: () => undefined,
-  get scale() { return 1; },
+  get scale() { return 1; }, piled: false, out: () => false,
   set mode(_: unknown) { /* Hands that hold nothing. */ },
   set scale(_: number) { /* The size of hands that hold nothing. */ },
   get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
@@ -149,6 +156,8 @@ const NO_HANDS = {
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
+/** Speed at which R-01 slides out of a block its hull ended up in (m/s): faster than it drives. */
+const PART_SPEED = 1.5;
 
 /**
  * A source of photo projections: the robot projector (no `entity`) or a fixed projector with the
@@ -183,11 +192,13 @@ const NO_SLIDES = {
  * A level without any lift, belt, surveillance camera or printer (family « machines », lot
  * OPTIM-5): what the world reads of them, answered empty.
  */
+/** How long the words of a counter that turns a file down stay (s). */
+const CLERK_REFUSAL_SECONDS = 5;
 const NO_MACHINES = {
-  count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length,
-  landings: () => [], points: () => [], offset: () => undefined, offsetOf: () => undefined, call: () => false,
+  count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length, order: () => false, receives: () => false,
+  landings: () => [], points: () => [], outputs: () => [], show: () => undefined, offset: () => undefined, offsetOf: () => undefined, call: () => false,
   speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
-} as unknown as Elevators & Conveyors & Cameras & Printers;
+} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
   active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
@@ -234,8 +245,8 @@ const WIND_TICKS = 5;
 const BUMP_TRAVEL = 0.25;
 /** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
 const BUMP_SHARE = 0.2;
-/** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
-const LANDING_SPEED = 2.5;
+/** Coming down faster than this (m/s, a drop of about 40 cm: more than a plain jump) is a hard landing that knocks. */
+const LANDING_SPEED = 2.8;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
@@ -316,6 +327,8 @@ export class World {
   /** Surveillance cameras and printers (docs/engine/29). */
   private readonly cameras: Cameras;
   private readonly printers: Printers;
+  /** Counters of CLERK (docs/197). */
+  private readonly clerks: Clerks;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
@@ -335,10 +348,14 @@ export class World {
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
+  /** Round platforms that turn on themselves. */
+  private readonly turntables: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
   private readonly carriedBy: ReadonlyMap<string, string>;
   /** The walls and roof of each lift's cabin (lot ASC-1): child → lift. */
   private readonly liftRiders: ReadonlyMap<string, string>;
+  /** Decor that goes along with something R-01 moves (PORTER-1): what it is on. */
+  private readonly riders: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
   /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
@@ -355,6 +372,8 @@ export class World {
   private readonly grippables: Entity[];
   /** The pushed blocks R-01 also drags (MAINS-5). */
   private readonly draggables: readonly Entity[];
+  /** What a thing may be piled on (MAINS-9), if its top is flat: all that R-01 takes or pushes. */
+  private readonly piles: readonly Entity[];
   /** Signals forced by a test tool of the Studio (never saved, never replayed). */
   private readonly forced = new Map<string, Signal>();
   /** Entities by id (per-frame lookups of the view). */
@@ -428,6 +447,8 @@ export class World {
   readonly projector: RobotProjector;
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Exits taken by driving onto them (SORTIE-1). */
+  private readonly walkExits: Entity[];
   /** Robots of the kit that travel on a route: what a zone set on vehicles watches for. */
   private readonly vehicles: readonly Entity[];
   /** Hidden teleports between ducts (PL-11). */
@@ -626,7 +647,8 @@ export class World {
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
     const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();
-    const links: Room['links'] = [...this.room.links];
+    // An exit of a counter that asks for more than the file hears its own yes, not the counter's (docs/197).
+    const links: Room['links'] = [...families.of('machines', this.room)?.Clerks.wires(this.room.entities, this.room.links) ?? this.room.links];
     for (const key of commanded.keys()) {
       const [to, input] = key.split('/') as [string, string];
       links.push({ from: commandSource(key), to, input });
@@ -654,6 +676,7 @@ export class World {
     // The hands are a family loaded on demand (docs/153): a room with nothing to take runs without them.
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     this.draggables = this.room.entities.filter(entity => entity.hold?.how === 'drag');
+    this.piles = this.grippables.length ? this.room.entities.filter(entity => entity.grippable || entity.mechanism?.type === 'push-block') : [];
     this.gripper = this.grippables.length || this.draggables.length ? new (family('hands'))() : NO_HANDS;
     this.gripper.mode = () => this.body.mode;
     this.resize(this.room.robotScale);
@@ -695,10 +718,11 @@ export class World {
     this.conveyors = machines ? new machines.Conveyors(this.room.entities) : NO_MACHINES;
     this.cameras = machines ? new machines.Cameras(this.room.entities) : NO_MACHINES;
     this.printers = machines ? new machines.Printers(this.room.entities) : NO_MACHINES;
+    this.clerks = machines ? new machines.Clerks(this.room.entities, this.room.links, this.clerkHost()) : NO_MACHINES;
     this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
     const ai = families.of('ai', this.room);
-    this.voice = ai && new ai.Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.voice = ai && new ai.Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies, this.room.settings?.voices);
     this.zia = this.voice ?? new ZiaMemory(this.room.floorPlan);
     this.dialogues = ai ? new ai.Dialogues(this.room.dialogues, this.room.ziaKeywords) : NO_DIALOGUES;
     const RobotPhotos = families.of('photo', this.room)?.RobotProjector;
@@ -715,6 +739,7 @@ export class World {
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
     const animations = made || routes.length
@@ -732,6 +757,7 @@ export class World {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
     }
     this.liftRiders = liftRiders(this.room.entities);
+    this.riders = ridersOf(this.room.entities);
     // Lot ASC-1: the doors and lamps of the floor where the cabin waits start open and lit.
     for (const [id, here] of this.elevators.landings()) this.outputs.set(id, here);
     for (const link of links) {
@@ -743,6 +769,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.walkExits = this.room.entities.filter(entity => entity.mechanism?.type === 'exit' && entity.mechanism.walk);
     this.vehicles = this.room.entities.filter(entity => entity.route && mobileRobot(entity));
     this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.checkpoints = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.checkpoint);
@@ -855,6 +882,7 @@ export class World {
     for (const zone of this.zones) this.outputs.set(zone.id, this.inZone(zone));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
+    for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
     this.refreshSignals();
     for (const { id, now } of this.edged) this.edges.set(id, now(this.signals));
     for (const { id, mechanism } of this.room.entities) {
@@ -886,8 +914,25 @@ export class World {
       clear: this.clearOfRobot,
       player: this.player,
     });
+    if (this.room.entities.some(entity => entity.jacks)) this.jacks = new (family('jacks'))(this.bodies, {
+      signal: id => this.signals.get(id),
+      steady: this.room.settings?.deckBalance === false,
+      player: this.player,
+      normal: this.normal,
+      robot: () => ({ deck: this.deck?.id, mode: this.body.mode, heading: this.heading }),
+      carry: (x, z, yaw) => {
+        if (!this.canStand(x, z)) return;
+        this.player[0] = x;
+        this.player[2] = z;
+        this.heading = Math.atan2(Math.sin(this.heading + yaw), Math.cos(this.heading + yaw));
+      },
+      ground: () => this.grounded(),
+      throwUp: speed => { this.fall = speed; },
+      stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
+    this.findRests();
     this.touch();
   }
 
@@ -944,10 +989,21 @@ export class World {
     this.unfoldInCapsule();
   }
 
+  /** R-01 raises its head by itself with the door of its start capsule (`raiseHead`): until it is open. */
+  get raisingHead() {
+    const start = this.capsules.start?.mechanism;
+    return this.capsules.starting !== undefined && start?.type === 'capsule' && start.opening === 'facade' && start.raiseHead === true;
+  }
+
   /** The doors that open and the lamps that light up. */
   private moveCapsules(seconds: number) {
     if (this.capsules.entities.some(item => item.state.phase === 'opening')) this.changes++;
+    const raising = this.raisingHead;
     const opened = this.capsules.advance(seconds);
+    if (raising) {
+      const t = this.capsules.state(this.capsules.start!.id)!.progress;
+      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down * (1 - t * t * (3 - 2 * t)), 0]);
+    }
     for (const id of opened) this.commitOutput(id, true);
     if (this.capsules.light(seconds, opened)) this.changes++;
   }
@@ -1089,6 +1145,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
+      clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
       placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
@@ -1097,11 +1154,13 @@ export class World {
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       robot: (state: RobotState) => (state === 'lamp' ? this.body.lamp : state === 'arms' ? this.armsOut : state === 'holding' ? this.gripper.held !== undefined : this.body.mode === state),
-      say: (text: string, seconds: number, style?: SayStyle) => {
-        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
-        this.changes++;
-      },
+      say: (text: string, seconds: number, style?: SayStyle) => this.announce(text, seconds, style),
     };
+  }
+
+  private announce(text: string, seconds: number, style?: SayStyle) {
+    this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
+    this.changes++;
   }
 
   /** What the player may not do now: a cinematic's lock, or the strongest lock of the reactions running (v35). */
@@ -1301,6 +1360,7 @@ export class World {
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.jacks ? { jacks: this.jacks.snapshot() } : {}),
       ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
       ...(this.parts ? { parts: this.parts.snapshot() } : {}),
       ...(this.lasers?.state ? { laser: this.lasers.state } : {}),
@@ -1309,6 +1369,7 @@ export class World {
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
+      ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
@@ -1389,6 +1450,7 @@ export class World {
     if (!this.conveyors.restore(state.conveyors)) return false;
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
+    if (!this.clerks.restore(state.clerks)) return false;
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.capsules && !this.capsules.count) return false;
     if (!this.capsules.restore(state.capsules)) return false;
@@ -1408,6 +1470,7 @@ export class World {
     if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    if (state.jacks && !this.jacks?.restore(state.jacks)) return false;
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
     if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
@@ -1465,6 +1528,7 @@ export class World {
     assign(this.elapsed, state.elapsed);
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
+    for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
     this.dialogues.restore(state.dialogues);
@@ -1500,6 +1564,7 @@ export class World {
     this.syncActivity();
     // The ground under the restored robot (its material, its slope), as the next tick needs it.
     this.touch();
+    this.findRests();
     return true;
   }
 
@@ -1634,7 +1699,7 @@ export class World {
       if (!block || (marker && !at)) { this.placing.delete(id); continue; }
       const foot = at && this.position(at);
       const to: Position | undefined = at && foot && [foot[0], foot[1] - at.size[1] / 2 + block.size[1] / 2, foot[2]];
-      if (!this.blocks.place(block, to, this.locate, this.clearOfRobot)) continue;
+      if (this.gripper.out(block) || !this.blocks.place(block, to, this.locate, this.clearOfRobot)) continue;
       this.placing.delete(id);
       if (this.pushing?.block === block) this.pushing = undefined;
       placed = true;
@@ -2139,7 +2204,29 @@ export class World {
    */
   /** Turn of a pushed block about the vertical (radians, ADR 0151): the view turns its model by it. */
   blockAngle(entity: Entity) {
-    return this.blocks.angle(entity);
+    return this.gripper.out(entity) ? this.gripper.angle(entity.id, this.heading) : this.blocks.angle(entity);
+  }
+
+  /** Whether some decor goes along with what R-01 moves, and with which thing one does (PORTER-1). */
+  get carriesDecor() {
+    return this.riders.size > 0;
+  }
+
+  riderOn(id: string) {
+    return this.riders.get(id);
+  }
+
+  /** How far what a decor stands on has turned since the start of the level (PORTER-1); 0 for all the rest. */
+  riderAngle(id: string): number {
+    const under = this.riders.size ? this.riders.get(id) : undefined;
+    const base = under === undefined ? undefined : this.entities.get(under);
+    return base ? this.turned(base) - homeYaw(base) : 0;
+  }
+
+  /** The entity as it stands now: itself, or moved and turned with what R-01 moves under it (PORTER-2). */
+  standing(entity: Entity): Entity {
+    if (!this.riders.has(entity.id)) return entity;
+    return { ...entity, position: this.position(entity), angle: (entity.angle ?? 0) + this.riderAngle(entity.id) * 180 / Math.PI };
   }
 
   angle(id: string): number {
@@ -2270,7 +2357,7 @@ export class World {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
-    }, entity => this.position(entity, direct), this.gripper.things, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
+    }, entity => this.position(entity, direct), this.gripper.things, (id, port) => this.inputValue(id, port, direct), entity => this.blockAngle(entity));
     this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
@@ -2296,6 +2383,14 @@ export class World {
         const moved = this.position(carrier, values);
         return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
+    }
+    const under = this.riders.size ? this.riders.get(entity.id) : undefined;
+    if (under !== undefined) {
+      const base = this.entities.get(under)!;
+      const at = this.position(base, values);
+      const turn = this.riderAngle(entity.id), cos = Math.cos(turn), sin = Math.sin(turn);
+      const dx = entity.position[0] - base.position[0], dz = entity.position[2] - base.position[2];
+      return place(out, at[0] + dx * cos + dz * sin, at[1] + entity.position[1] - base.position[1], at[2] - dx * sin + dz * cos);
     }
     const chasing = entity.slime && this.slimes?.place(entity.id);
     if (chasing) return place(out, chasing[0], chasing[1], chasing[2]);
@@ -2350,7 +2445,7 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     // What R-01 drags goes with it (MAINS-5).
-    if (!entity.solid || this.gripper.drag?.entity === entity) return false;
+    if (!entity.solid || this.gripper.drag?.entity === entity || (this.within.size > 0 && this.within.has(entity))) return false;
     // Read at once and never kept: the place of a moving body is written in a scratch array.
     const at = this.where(entity, this.hitScratch);
     const size = entity.size;
@@ -2483,14 +2578,14 @@ export class World {
         const { over, top, bottom } = footprint(entity);
         const delta = offset - current;
         // Blocks resting on the platform ride with it: they move too, and must not hit anything.
-        const cargo = this.blocks.cargo(entity, item => this.position(item));
+        const cargo = this.blocks.cargo(entity, this.locate);
         const riding = [entity, ...cargo, ...this.cabinOf(entity)];
         const hits = (item: Entity) => {
           const [cx, cy, cz] = this.position(item);
           const moved = [cx, cy + delta, cz];
           return this.bodies.some(other => {
             if (!other.solid || riding.includes(other)) return false;
-            const at = this.position(other);
+            const at = this.where(other);
             return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (item.size[axis]! + other.size[axis]!) / 2 - 1e-6);
           });
         };
@@ -2519,7 +2614,7 @@ export class World {
       moved: (entity, delta) => {
         const cargo = carried.get(entity.id) ?? [];
         if (!cargo.length) return;
-        this.blocks.raise(cargo, delta, item => this.position(item));
+        this.blocks.raise(cargo, delta, this.locate);
         shifted = true;
       },
     });
@@ -2778,6 +2873,24 @@ export class World {
   parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
   readonly slimeCues: { readonly entity: string; readonly event: SlimeEvent }[] = [];
+  /** What counters just did, for their sounds; the page takes them (CLERK-1). */
+  readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
+  private clerkHost(): ClerkHost {
+    return {
+      player: this.player,
+      input: (id, port) => this.inputValue(id, port),
+      signal: id => this.signals.get(id),
+      event: (entity, event) => {
+        this.reactions?.clerk(entity, event);
+        if ((event === 'arrives' || event === 'stamps' || event === 'denied') && this.clerkCues.length < MAX_KNOCKS) this.clerkCues.push({ entity, event });
+      },
+      say: text => this.announce(text, CLERK_REFUSAL_SECONDS),
+    };
+  }
+  /** What a counter is doing and what its display says; undefined for anything else. */
+  clerk(id: string) {
+    return this.clerks.show(id);
+  }
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
@@ -2814,7 +2927,7 @@ export class World {
       position: entity => this.position(entity),
       held: () => this.gripper.things,
       input: (id, port) => this.inputValue(id, port),
-      turn: entity => this.blocks.angle(entity),
+      turn: entity => this.blockAngle(entity),
       robot: () => {
         const { height } = this.body;
         const width = this.size.radius * 2;
@@ -2966,6 +3079,24 @@ export class World {
     };
   }
 
+  /** R-01 on a turntable goes round with it, its heading too, unless something is in its way. */
+  private stepTurntables(seconds: number) {
+    const table = this.turntables.find(entity => this.ridesOn(entity));
+    if (!table) return;
+    const [cx, , cz] = this.position(table);
+    const [x, , z] = this.player;
+    // Off the disc by the corner of its box: nothing holds R-01 there.
+    if (Math.hypot(x - cx, z - cz) > table.size[0] / 2 + this.size.radius) return;
+    const turn = table.spin! * Math.PI / 180 * seconds;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const to = [cx + (x - cx) * cos + (z - cz) * sin, cz - (x - cx) * sin + (z - cz) * cos] as const;
+    if (!this.canStand(to[0], to[1])) return;
+    this.player[0] = to[0];
+    this.player[2] = to[1];
+    this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    this.moving = true;
+  }
+
   /**
    * Belts run after the lifts and before the robot drives: what stands on a belt (robot, pushed
    * blocks, objects put down) is carried one step, unless something is in its way.
@@ -3006,7 +3137,7 @@ export class World {
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
         for (const item of this.grippables) {
-          if (this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
+          if (item.solid || this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
           const at = this.position(item);
           if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
           occupied = true;
@@ -3017,7 +3148,7 @@ export class World {
             let support = 0;
             for (const body of this.bodies) {
               if (!body.solid || body.id === item.id || body.id === belt.id) continue;
-              const [bx, by, bz] = this.position(body);
+              const [bx, by, bz] = this.where(body);
               const bodyTop = by + body.size[1] / 2;
               if (Math.abs(next[0] - bx) < body.size[0] / 2 && Math.abs(next[2] - bz) < body.size[2] / 2 && bodyTop <= top + 1e-6 && bodyTop > support) support = bodyTop;
             }
@@ -3128,33 +3259,57 @@ export class World {
    * when pushed off its centre. The friction of the floor and the robot's mode set the pace (ADR
    * 0132), the grip of the tracks on the floor what they can push. Returns the speed the robot then
    * drives at. Nothing runs while the robot drives freely: only a move into a block looks further.
+   * Small blocks (PORTER-3) go together, side by side or one behind the other, while their masses
+   * added stay within what the mode pushes; two big ones at once still stop the robot.
    */
   private pushPivot(dx: number, dz: number, speed: number, seconds: number) {
     const x = this.player[0] + dx * speed * seconds;
     const z = this.player[2] + dz * speed * seconds;
     const floor = this.player[1];
     let block: Entity | undefined;
+    let beside: Entity[] | undefined;
     for (const entity of this.pushables) {
       if (!this.hits(entity, x, z, floor)) continue;
-      // Two blocks at once: nothing moves (no push in a chain).
-      if (block) return speed;
-      block = entity;
+      if (!block) block = entity;
+      // Two blocks at once: only small ones go along with the first.
+      else if (this.blocks.small(entity)) (beside ??= []).push(entity);
+      else if (this.blocks.small(block)) { (beside ??= []).push(block); block = entity; }
+      else return speed;
     }
     if (!block) return speed;
+    const front = beside ? [block, ...beside] : [block];
+    const ahead = this.blocks.ahead(front, dx * speed * seconds, dz * speed * seconds, this.locate);
+    const extra = beside || ahead.length ? this.blocks.loadOf(beside ? [...beside, ...ahead] : ahead, this.locate) : 0;
     // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower;
     // on a slippery floor the tracks spin before they push their full load.
     const drive = ROBOT_MODES[this.body.mode].drive;
     const share = this.blocks.dynamicCount
-      ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate)
+      ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate, extra)
       : 1;
     if (share === 0) return 0;
     const pace = Math.min(speed, share === 1 ? PUSH_SPEED : PUSH_SPEED * share);
     this.traction.limit(pace);
+    this.blocks.begin();
+    for (const entity of front) this.pushOne(entity, dx, dz, pace, seconds, ahead.length > 0 || beside !== undefined);
+    this.blocks.end();
+    if (!this.pushedNow) return pace;
+    if (!this.commitOutputs(this.blocks.signals(), true)) {
+      this.blocks.revert();
+      this.pushedNow = undefined;
+      return 0;
+    }
+    this.pushed = true;
+    this.changes++;
+    return pace;
+  }
+
+  /** One block in front of R-01 going at `pace` (`pushPivot`), those in its way first (`chain`); `pushedNow`: the first that moved. */
+  private pushOne(block: Entity, dx: number, dz: number, pace: number, seconds: number, chain: boolean) {
     const touch = this.meet;
     const at = this.position(block);
     // Where the front meets the block once it has moved at that pace.
     if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, this.size.radius, this.size.radius, this.heading,
-      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return pace;
+      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return;
     // Two faces flat together push through the point of their contact nearest the block's centre:
     // through the centre itself when it lies in front of the contact (a steady push, no turn).
     const tx = -touch.nz, tz = touch.nx;
@@ -3166,21 +3321,49 @@ export class World {
     const into = (dx * touch.nx + dz * touch.nz) * pace * seconds;
     const scale = into > 1e-12 ? Math.min(1, (touch.depth + CONTACT_GAP) / into) : 1;
     const vx = twist.vx * scale, vz = twist.vz * scale, w = twist.w * scale;
-    this.blocks.begin();
+    if (chain) this.blocks.shove(block, vx * seconds, vz * seconds, this.locate);
     const movedX = this.blocks.slide(block, 0, vx * seconds, this.locate, true);
     const movedZ = this.blocks.slide(block, 2, vz * seconds, this.locate, true);
     // The turn rate is about the vertical with x towards z; the block's yaw turns x towards −z.
     const turned = this.blocks.turn(block, -w * seconds, this.locate);
-    this.blocks.end();
-    if (movedX === 0 && movedZ === 0 && !turned) return pace;
-    if (!this.commitOutputs(this.blocks.signals(), true)) {
-      this.blocks.revert();
-      return 0;
+    if (movedX !== 0 || movedZ !== 0 || turned) this.pushedNow ??= { block, vx: movedX / seconds, vz: movedZ / seconds };
+  }
+
+  /** Blocks R-01's hull is in and that it is sliding out of: they do not hold it (PORTER-3). */
+  private readonly within = new Set<Entity>();
+
+  /**
+   * R-01's hull may end up in a block: coming down off the edge of a low table, its corners are
+   * still over it; folding, unfolding or a save may leave it there too. Every move was then refused
+   * and it stayed stuck (greg 2026-12-25). It slides out by the nearest side; with no room there the
+   * block goes, and with no room at all R-01 can still drive away.
+   */
+  private partHull(seconds: number) {
+    for (const block of this.pushables) {
+      if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
+      const at = this.position(block);
+      const touch = this.meet;
+      if (!this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading,
+        at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) continue;
+      const out = Math.min(touch.depth + CONTACT_GAP, PART_SPEED * seconds);
+      const { nx, nz } = touch;
+      const free = out > touch.depth;
+      this.within.add(block);
+      const x = this.player[0] - nx * out, z = this.player[2] - nz * out;
+      if (this.canStand(x, z) && this.loadClear(x, z)) {
+        this.player[0] = x;
+        this.player[2] = z;
+        if (free) this.within.delete(block);
+      } else {
+        this.blocks.begin();
+        this.blocks.shove(block, nx * out, nz * out, this.locate);
+        this.blocks.slide(block, 0, nx * out, this.locate, true);
+        this.blocks.slide(block, 2, nz * out, this.locate, true);
+        this.blocks.end();
+        if (!this.commitOutputs(this.blocks.signals(), true)) this.blocks.revert();
+      }
+      this.changes++;
     }
-    this.pushed = true;
-    this.pushedNow = { block, vx: movedX / seconds, vz: movedZ / seconds };
-    this.changes++;
-    return pace;
   }
 
   /** The speed R-01 drives at with a block in tow. */
@@ -3224,6 +3407,7 @@ export class World {
         at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
       const depth = this.meet.depth + CONTACT_GAP;
       this.blocks.begin();
+      this.blocks.shove(block, this.meet.nx * depth, this.meet.nz * depth, this.locate);
       this.blocks.slide(block, 0, this.meet.nx * depth, this.locate);
       this.blocks.slide(block, 2, this.meet.nz * depth, this.locate);
       this.blocks.end();
@@ -3253,6 +3437,12 @@ export class World {
     Math.abs(this.player[2] - at[2]) < size[2] / 2 + this.size.radius &&
     at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
+  /** Whether R-01's hull, as it is turned, leaves room for a block turned by `yaw` at `at`. */
+  private clearOfHull({ size }: Entity, at: Position, yaw: number) {
+    return at[1] - size[1] / 2 >= this.player[1] + this.body.height - 1e-6 || at[1] + size[1] / 2 <= this.player[1] + 1e-6 ||
+      !this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, yaw);
+  }
+
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
@@ -3260,6 +3450,8 @@ export class World {
    */
   private where(entity: Entity, out?: Position): Position {
     if (this.still.has(entity)) return entity.position;
+    // A block in R-01's hands or in the air (MAINS-9) stops nothing.
+    if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity) ?? entity.position;
     // A body whose place is only stored (a pushed block, an object put down, a switch): where
     // the blocks, the gripper or the room last put it. `position` would only copy that place.
     // Those places are replaced, never written in, so the array itself is safe to hand out
@@ -3275,17 +3467,16 @@ export class World {
   }
 
   /**
-   * A jump: only standing on the ground. A hop (`power` 0) needs room above the head for its
-   * whole rise (a low beam refuses it); a charged jump rises as high as the room above allows,
-   * at least a hop's height. Gravity does the rest (settle); the speed is in the snapshot.
+   * A jump: only standing on the ground, with a little room above the head (a low beam refuses
+   * it). It rises as high as its power says (0: a press of Space) and the room above allows. Gravity does the rest (settle); the speed is in the snapshot.
    */
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || this.gripper.heavy || this.gripper.drag || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
     const ground = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
-    if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
+    if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_ROOM)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
-    let height = JUMP_HEIGHT;
+    let height = JUMP_ROOM;
     for (const goal = jumpHeight(power); height < goal - 1e-9;) {
       const next = Math.min(goal, height + 0.04);
       if (this.collides(x, z, floor + next)) break;
@@ -3332,6 +3523,19 @@ export class World {
     }
   }
 
+  /** The platforms on jacks of the level (docs/195); undefined: it has none. */
+  jacks: JackDecks | undefined;
+  /** The body of the deck on jacks R-01 stands on. */
+  private get deck(): Entity | undefined {
+    const support = this.contact.entity;
+    return this.fall === 0 && support?.jacks ? support : undefined;
+  }
+
+  /** Ground normal of the deck on jacks R-01 stands on: the view lays its picture along it. */
+  get deckNormal(): readonly [number, number, number] | undefined {
+    return this.deck && this.normal;
+  }
+
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
     groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
@@ -3346,7 +3550,13 @@ export class World {
     const support = this.contact.entity;
     this.surface = support !== undefined && this.surfaces.size ? this.surfaces.get(support) ?? NEUTRAL_SURFACE : NEUTRAL_SURFACE;
     this.sloped = support !== undefined && this.fall === 0 && isSlope(support) && support.slope !== undefined;
-    if (this.sloped) slopeNormal(support!, this.normal);
+    const deck = support?.jacks && this.fall === 0 ? decks.get(support) : undefined;
+    if (deck) {
+      // On jacks (docs/195): a steel deck, unless the author chose what it is made of.
+      if (this.surface === NEUTRAL_SURFACE && !support!.physics) this.surface = PHYSICS_MATERIALS.metal;
+      this.sloped = deck.gx !== 0 || deck.gz !== 0;
+      deckNormal(deck, this.normal);
+    } else if (this.sloped) slopeNormal(support!, this.normal);
     // A ramp's belt stopped (greg 2026-12-11): the tracks slip on it, R-01 slides back down.
     if (this.sloped && support!.shape === 'ramp' && support!.mechanism?.type === 'conveyor' && Math.abs(this.conveyors.speed(support!.id)) < 0.05) this.surface = STOPPED_BELT;
   }
@@ -3418,13 +3628,16 @@ export class World {
   private isRevealed(decal: Entity) {
     const marking = decal.mechanism;
     if (marking?.type !== 'decal') return true;
-    const point = this.position(decal);
-    const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
-    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
+    const point = this.interactionPoint(decal);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
     if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
-    return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
+    return light !== undefined && this.active(light.id) && illuminates(this.emitter(light), point, blocked);
+  }
+
+  /** What a light of the room lights now, from where it is. */
+  private emitter(light: Entity) {
+    return lightEmitter(light, this.position(light), this.riderAngle(light.id));
   }
 
   /** A light sensor sees an active room light or, if allowed, the robot head lamp. */
@@ -3435,7 +3648,7 @@ export class World {
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
-    return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+    return this.lights.some(light => this.active(light.id) && illuminates(this.emitter(light), point, blocked));
   }
 
   /**
@@ -3450,7 +3663,7 @@ export class World {
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     return this.lights.map(light => ({
       light: light.id,
-      reason: this.active(light.id) ? illumination(lightEmitter(light, this.position(light)), point, blocked) : 'off' as const,
+      reason: this.active(light.id) ? illumination(this.emitter(light), point, blocked) : 'off' as const,
     }));
   }
 
@@ -3464,7 +3677,7 @@ export class World {
     if (!this.lights.length || this.body.lamp || lighting.sun || ambience(lighting) > DIM_AMBIENT) return false;
     const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0], 0, this.size.scale);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
+    return !this.lights.some(light => this.active(light.id) && illuminates(this.emitter(light), eye, blocked));
   }
 
   /** Blocks with dynamics (`physics`) and how many are awake (Lab diagnostics, Resource Monitor). */
@@ -3503,6 +3716,11 @@ export class World {
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
     // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
+    if (this.deck) {
+      // Its picture lies along the deck (`deckNormal`): both tracks flat on it.
+      const flat = { front: this.player[1], rear: this.player[1] };
+      return { left: flat, right: flat };
+    }
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
       this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale) };
@@ -3639,6 +3857,7 @@ export class World {
    */
   drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
     if (this.winding) this.windStep();
+    if (this.gripper.piled && this.gripper.follow(this.stood, this.turned)) this.changes++;
     if (this.gripper.flights.length) this.flightStep(seconds);
     this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
@@ -3722,6 +3941,7 @@ export class World {
    */
   get headTilt() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
+    if (folded && this.deck) return this.groundPitch();
     if (!folded || !this.layers.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
     return Math.atan2(this.rampLevel(front) - this.rampLevel(-rear), front + rear);
@@ -3934,7 +4154,9 @@ export class World {
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
-    this.traction.hold = fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
+    // Off balance on a leaning deck (docs/195), it slides down it.
+    this.traction.rub = this.traction.lost > 0 && this.deck ? 0.35 : 1;
+    this.traction.hold = this.traction.rub < 1 ? this.traction.rub : fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
     // A dragged block swings round R-01 no faster than it is pushed (MAINS-5).
     const drag = this.gripper.drag;
     const most = drag && asked !== 0 ? this.gripper.haulTurn(this.haulShare(drag.entity), seconds) : Infinity;
@@ -3946,7 +4168,11 @@ export class World {
       const after = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
       if (drag ? this.haulSwing(before, after) : this.loadClear(this.player[0], this.player[2], after)) {
         this.heading = after;
-        if (this.pushables.length && !this.turnClear()) this.heading = before;
+        if (this.pushables.length && !this.turnClear()) {
+          this.heading = before;
+          // Kept from turning by another block: the one it drags comes back with it.
+          if (drag) this.haulSwing(after, before);
+        }
       }
     }
     const sign = Math.sign(speed);
@@ -4000,6 +4226,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.spin) this.spinOn(seconds);
@@ -4018,6 +4245,7 @@ export class World {
       if (outputs.length) this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
+    if (this.jacks?.step(seconds)) this.changes++;
     if (this.slimes?.step(seconds)) this.changes++;
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;
@@ -4028,6 +4256,7 @@ export class World {
     this.moving = false;
     this.pushed = false;
     this.pushedNow = undefined;
+    if (this.pushables.length) this.partHull(seconds);
     if (length > 0) {
       const [fromX, , fromZ] = this.player;
       let nextX = this.player[0] + x / length * speed * seconds;
@@ -4083,6 +4312,7 @@ export class World {
       this.stride = stride;
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
     } else this.stride = this.lost = this.pressing = 0;
+    this.within.clear();
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     // Let go of a block: it keeps the share of its speed its inertia gives it.
     const ahead = this.pushedNow as World['pushing'];
@@ -4121,6 +4351,11 @@ export class World {
     if (this.cameras.count) this.watch(seconds);
     if (this.printers.count) {
       const { outputs, moved } = this.printers.advance(seconds, (id, port) => this.inputValue(id, port));
+      this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
+    if (this.clerks.count) {
+      const { outputs, moved } = this.clerks.step(seconds);
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
@@ -4181,15 +4416,16 @@ export class World {
     }
   }
 
-  /** Lot Z-13: the score boards of the room (flat screens of the kit showing `scores`). */
+  /** Lot Z-13: the score boards of the room (flat screens and projectors of the kit showing `scores`). */
   private scoreBoardList?: readonly Entity[];
   get scoreBoards(): readonly Entity[] {
-    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && isZiaScreenModel(entity.model));
+    return this.scoreBoardList ??= this.room.entities.filter(entity => entity.screen?.show === 'scores' && (isZiaScreenModel(entity.model) || isProjector(entity.model)));
   }
 
   private nearBoard(board: Entity) {
     const [x, y, z] = this.player;
-    return Math.abs(board.position[1] - y) < 2.5 && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
+    // A projector hangs from the ceiling, its picture is on the wall.
+    return Math.abs(board.position[1] - y) < (isProjector(board.model) ? 6 : 2.5) && Math.hypot(board.position[0] - x, board.position[2] - z) <= SCORE_RANGE;
   }
 
   /** Lot Z-13: a score board (absent: every one) comes on; again, its random lines change. */
@@ -4320,7 +4556,16 @@ export class World {
 
   rotateGrip(direction: -1 | 1) {
     if (!this.can('gripper')) return false;
+    const { load } = this.gripper;
+    const [x, feet, z] = this.player;
+    const meets = () => this.gripper.loadMeets(this.layers.robot, this.locate, this.turnOf, x, z, feet, this.heading);
+    const stuck = load !== undefined && meets();
     const rotated = this.gripper.rotate(direction);
+    // What both hands hold does not turn into a wall.
+    if (rotated && load && !stuck && meets()) {
+      this.gripper.rotate(direction === 1 ? -1 : 1);
+      return false;
+    }
     if (rotated) this.changes++;
     return rotated;
   }
@@ -4343,12 +4588,15 @@ export class World {
       const contact = this.position(entity);
       const distance = this.gripper.reaches(entity, contact, this.player, this.heading);
       // From the palm, or from above for a thing on a table: the arm goes over its edge.
-      if (distance !== undefined && distance <= reach && (this.obstruction(origin, contact, 0, undefined, 'robot') >= 1 ||
-        (contact[1] > origin[1] && this.obstruction([origin[0], contact[1], origin[2]], contact, 0, undefined, 'robot') >= 1))) {
+      if (distance !== undefined && distance <= reach && (this.obstruction(origin, contact, 0, entity.id, 'robot') >= 1 ||
+        (contact[1] > origin[1] && this.obstruction([origin[0], contact[1], origin[2]], contact, 0, entity.id, 'robot') >= 1))) {
         nearest = entity;
         reach = distance;
       }
     }
+    // Of a pile, the one on top, if the hands get to it (MAINS-9).
+    const top = nearest && only === undefined && this.gripper.topmost(nearest, this.grippables, this.stood, this.turned);
+    if (top && top !== nearest && this.gripper.reaches(top, this.position(top), this.player, this.heading) !== undefined && (!things.length || this.gripper.free(top))) nearest = top;
     // Nothing to take: a block to drag (MAINS-5).
     if (!nearest && !this.gripper.drag) for (const entity of this.draggables) {
       if (only !== undefined && entity.id !== only) continue;
@@ -4407,6 +4655,17 @@ export class World {
     // Which hand takes it: the one on its side of the robot's axis (to the right: positive), if it is free.
     const at = this.position(target);
     const lateral = (at[0] - this.player[0]) * Math.cos(this.heading) - (at[2] - this.player[2]) * Math.sin(this.heading);
+    if (target.solid) {
+      // A block leaves the floor (MAINS-9): what R-01 was pushing, it holds.
+      this.gripper.lift(target, at, this.blocks.angle(target), this.heading, lateral);
+      if (this.pushing?.block === target) this.pushing = undefined;
+      const back = this.blocks.lift(target, this.locate);
+      if (this.commitOutputs(this.blocks.signals(), true)) return 'picked';
+      back();
+      this.gripper.release();
+      this.gripper.settle(target);
+      return 'blocked';
+    }
     this.gripper.take(target, this.heading, lateral);
     if (this.commitOutputs([], true)) return 'picked';
     this.gripper.release();
@@ -4423,22 +4682,37 @@ export class World {
     const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
     for (const side of this.gripper.sides(held)) {
       const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale, side, held);
-      const ground = this.supportAt(palm[0], palm[2], this.gripper.highest(held), held);
+      const highest = this.gripper.highest(held);
+      let ground = this.supportAt(palm[0], palm[2], highest, held);
+      // On a pile (MAINS-9), well on it.
+      const pile = this.gripper.perch(this.piles, this.stood, this.turned, held, palm[0], palm[2], ground, this.player[1] + highest + 1e-6, true);
+      if (pile) [ground, palm[0], palm[2]] = [pile.top, pile.x, pile.z];
       if (!this.gripper.lands(ground, this.player[1])) continue;
       const drop: Position = [palm[0], ground + held.size[1] / 2, palm[2]];
-      if (drop[1] > palm[1] && ground > this.player[1] + STEP_HEIGHT) palm[1] = drop[1];
+      if (drop[1] > palm[1] && (pile || ground > this.player[1] + STEP_HEIGHT)) palm[1] = drop[1];
       const origin: Position = [this.player[0], palm[1], this.player[2]];
       const blocked = this.bodies.some(entity => {
-        if (!(entity.solid || entity.grippable) || this.gripper.things.includes(entity)) return false;
+        // A block is tried against the solids by its own box (`land`).
+        if (!(entity.solid || entity.grippable) || (held.solid && entity.solid) || this.gripper.things.includes(entity)) return false;
         const [x, y, z] = this.position(entity);
-        const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
+        const radius = entity.grippable && !entity.solid ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
         return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
           Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
           Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
       });
       if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) continue;
       const undo = this.gripper.place(held, drop, this.heading);
-      if (this.commitOutputs([], true)) return 'placed';
+      if (held.solid) {
+        if (this.blocks.land(held, drop, angle, this.locate, place => this.clearOfHull(held, place, angle))) {
+          this.gripper.settle(held);
+          this.commitOutputs(this.blocks.signals(), true);
+          this.changes++;
+          return 'placed';
+        }
+      } else if (this.commitOutputs([], true)) {
+        this.gripper.restOn(held, this.piles, this.stood, this.turned);
+        return 'placed';
+      }
       undo();
     }
     return 'blocked';
@@ -4472,20 +4746,60 @@ export class World {
     return 'blocked';
   }
 
+  /**
+   * Where the thing G held would go, thrown now at that power (greg 2026-12-25): the points of its middle, up to
+   * the first thing it touches, and whether it comes down there. The very flight of the game, played ahead.
+   */
+  throwPath(id: string, power: number, seconds = 1 / 30): { readonly points: readonly Position[]; readonly down: boolean } | undefined {
+    const held = this.gripper.things.find(thing => thing.id === id);
+    const from = held && this.can('gripper') && canThrow(held) ? this.gripper.throwFrom(held, this.player, this.heading) : undefined;
+    if (!held || !from || this.obstruction([this.player[0], from[1], this.player[2]], from, 0, undefined, 'robot') < 1) return undefined;
+    const [yaw, pitch] = this.body.aim;
+    return this.gripper.foresee(held, from, this.player, this.heading, yaw, pitch, power, seconds, this.air);
+  }
+
+  /** What a thing in the air meets. */
+  private readonly air: Air = {
+    clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
+    under: (x, z, below, held) => {
+      const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
+      const pile = this.gripper.perch(this.piles, this.stood, this.turned, held, x, z, height, below + 1e-6);
+      if (pile) return { height: pile.top, rests: true };
+      return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
+    },
+  };
+
   /** A tick of the things in the air. */
   private flightStep(seconds: number) {
-    const ended = this.gripper.flyAll(seconds, {
-      clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
-      under: (x, z, below) => {
-        const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
-        return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
-      },
-    }, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
+    const ended = this.gripper.flyAll(seconds, this.air, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
       Math.abs(x - px) <= w / 2 && Math.abs(z - pz) <= d / 2 && Math.abs(y - entity.size[1] / 2 - (py - h / 2)) <= 0.03));
     this.changes++;
-    for (const { entity, back } of ended) if (back) this.strayed = entity;
-    if (ended.length) this.commitOutputs([], true);
+    for (const { entity, back } of ended) {
+      if (back) this.strayed = entity;
+      if (entity.solid) this.landBlock(entity);
+      else this.gripper.restOn(entity, this.piles, this.stood, this.turned);
+    }
+    if (ended.length) this.commitOutputs(this.blocks.signals(), true);
   }
+
+  /** A thrown block comes down (MAINS-9): where it fell, or as near as nothing stands; else back at its place in the room. */
+  private landBlock(block: Entity) {
+    const { at: [x, y, z], yaw } = this.gripper.settle(block);
+    for (let ring = 0; ring <= 4; ring++) for (let i = 0; i < (ring ? 8 : 1); i++) {
+      const way = i * Math.PI / 4, out = ring * 0.12;
+      if (this.blocks.land(block, [x + out * Math.cos(way), y, z + out * Math.sin(way)], yaw, this.locate, place => this.clearOfHull(block, place, yaw))) return;
+    }
+    if (!this.blocks.place(block, undefined, this.locate, this.clearOfRobot)) this.blocks.land(block, [x, y, z], yaw, this.locate, () => true);
+  }
+
+  /** What stands on what (MAINS-9), in a room just made or restored. */
+  private findRests() {
+    if (this.grippables.length) this.gripper.restAll(this.grippables, this.piles, this.stood, this.turned);
+  }
+
+  /** Where a thing R-01 takes or pushes stands, and its turn. */
+  private readonly stood = (entity: Entity) => this.position(entity);
+  private readonly turned = (entity: Entity) => (entity.solid ? this.blockAngle(entity) : this.gripper.angle(entity.id, this.heading));
 
   /** What `held` rests on at a point, no higher than `highest` above the feet: above a step, nothing that moves nor narrower than half of it. */
   private supportAt(x: number, z: number, highest: number, held: Entity) {
@@ -4536,6 +4850,8 @@ export class World {
       // Lot Z-13 (greg's answer 660): a lit score board is read in large with E.
       const board = entity.screen?.show === 'scores' && this.stats.board(entity.id) !== undefined;
       if ((!interactive && !inspectable(entity) && !board) || !this.visible(entity)) continue;
+      // Taken by driving onto it (SORTIE-1): E has nothing to do there.
+      if (entity.mechanism?.type === 'exit' && entity.mechanism.walk) continue;
       if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       // A fixed projector answers E only when it can: give its floppy back, or take one.
       if (entity.mechanism?.type === 'photo-projector' &&
@@ -4545,7 +4861,8 @@ export class World {
       const point = this.interactionPoint(entity);
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       const hand = interactive && !this.directed && !this.terminals?.of(entity.id) ? handGesture(entity) : undefined;
-      if (hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
+      // CLERK answers whoever stands before its counter, wide as it is (CLERK-2).
+      if (entity.mechanism?.type === 'clerk' ? !this.clerks.receives(entity.id) : hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
       // A locked exit has nothing to offer E: a control beside it comes first (LIENS-33, docs/140).
@@ -4637,8 +4954,10 @@ export class World {
     const marking = entity.mechanism;
     if (marking?.type !== 'decal') return point;
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
-    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (entity.size[axis] / 2 + 0.01);
-    return point;
+    const ahead: Position = [0, 0, 0];
+    ahead[axis] = (marking.facing[0] === '+' ? 1 : -1) * (entity.size[axis] / 2 + 0.01);
+    const [x, y, z] = turnedAbout(ahead, this.riderAngle(entity.id));
+    return [point[0] + x, point[1] + y, point[2] + z];
   }
 
   /** The target `id` if E can reach it now (any of the interactables, not only the nearest). */
@@ -4687,6 +5006,19 @@ export class World {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
+  /** The open exit R-01 has just driven onto, among those taken without E (SORTIE-1); once each time it comes on it. */
+  takeWalkedExit(): Entity | undefined {
+    const [x, y, z] = this.player;
+    const on = this.walkExits.find(entity => {
+      const at = this.where(entity), [w, h, d] = entity.size;
+      return Math.abs(x - at[0]) <= w / 2 && Math.abs(z - at[2]) <= d / 2 && Math.abs(y - (at[1] - h / 2)) < 0.3 && this.canExit(entity);
+    });
+    const fresh = on && on.id !== this.walkedExit ? on : undefined;
+    this.walkedExit = on?.id;
+    return fresh;
+  }
+  private walkedExit: string | undefined;
+
   /** A photo of the matching clue projected on a photo reader (codes compared, never pixels). */
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
@@ -4725,7 +5057,7 @@ export class World {
     const gap = approach?.distance ?? 0.6;
     // A console or a terminal is used from the side its screen faces; that side is tried first,
     // the others (nearest first) only when it is blocked. Any other object: the nearest side.
-    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(entity).normal : undefined;
+    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(this.standing(entity)).normal : undefined;
     const facing = (nx: number, nz: number) => (screen && nx * screen[0] + nz * screen[2] > 0.7 ? 0 : 1);
     const sides: [number, number][] = approach?.stand ? [[approach.stand[0], approach.stand[1]]]
       : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
@@ -4896,6 +5228,12 @@ export class World {
     keypad: () => false,
     // v30: E on a speaker or an intercom makes its announcement again (docs/engine/30).
     speaker: ({ id }) => this.speakers.start(id) && this.commitOutput(id, true),
+    // CLERK-2: E presents the file, or presses the one who looks at it.
+    clerk: ({ id }) => {
+      if (!this.clerks.call(id)) return false;
+      this.changes++;
+      return true;
+    },
   };
 
   private activate(id: string): boolean {

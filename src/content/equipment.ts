@@ -2,13 +2,16 @@
  * Equipment of the « Tracés » rail (lots CO-7 and CO-8, docs/67): speakers and cameras already
  * in the engine, listed with how each is tied to the logic of the level (wires or reactions).
  */
+import { lineName } from './conveyor-line';
 import { reactionEntities, type Reaction } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
-import { puzzleWords } from './puzzles';
+import { puzzleWords, tableKey } from './puzzles';
 import { catalogue, MINI_GAMES } from './mini-games';
 import { cabinetKey, GENERATIONS, PROFILES } from './mini-game-generations';
+import { TABLE_KINDS } from './tables/kinds';
+import { TABLE_WORDS } from './tables/words';
 import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
 import { CANVASES, PROJECTORS, projectorIds } from './projectors';
@@ -96,7 +99,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   ambience: {
     name: 'Ambiances sonores',
     short: 'Un son continu de la pièce, entendu dans sa portée.',
-    help: 'Un son continu de la salle (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
+    help: 'Un son continu du niveau (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
     types: [],
     models: [
       { value: 'ambience:ventilation', label: 'Ventilation' },
@@ -116,7 +119,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       { value: 'speaker', label: 'Haut-parleur mural' },
       { value: 'kit:pa-horn', label: 'Pavillon' },
-      { value: 'kit:ceiling-speaker', label: 'Plafonnier' },
+      { value: 'kit:ceiling-speaker', label: 'Haut-parleur de plafond' },
       { value: 'kit:intercom', label: 'Interphone' },
     ],
     next: 'do',
@@ -130,7 +133,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       { value: 'security-camera', label: 'Caméra orientable' },
       { value: 'kit:ball-camera', label: 'Caméra boule' },
-      { value: 'kit:ptz-dome', label: 'Dôme tournant' },
+      { value: 'kit:ptz-dome', label: 'Caméra dôme tournante' },
     ],
     next: 'when',
     unlinked: 'Ne commande rien encore',
@@ -223,14 +226,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // « Sortie » of « Affiches » is only a sign (LIENS-5).
   level: {
     name: 'Départ et sortie',
-    short: 'Où R-01 démarre, reprend, se recharge et finit.',
-    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, et la sortie qui finit le niveau.',
-    types: ['capsule', 'exit'],
+    short: 'Où R-01 démarre, reprend, se recharge, est contrôlé et finit.',
+    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, le point « Fin du niveau », invisible en jeu, qui termine le niveau quand R-01 passe dessus, et le guichet où CLERK contrôle R-01 avant d’ouvrir un passage.',
+    types: ['capsule', 'exit', 'clerk'],
     models: [
       { value: 'capsule', label: 'Capsule de départ' },
       { value: 'capsule-station', label: 'Station de recharge' },
       { value: 'checkpoint', label: 'Point de reprise' },
-      { value: 'exit', label: 'Sortie du niveau' },
+      { value: 'exit', label: 'Fin du niveau' },
+      { value: 'clerk', label: 'Guichet de CLERK' },
     ],
     next: 'do',
   },
@@ -244,7 +248,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       ...under('Plateformes', [['form:platform', 'Plateforme robot'], ['form:platform:human', 'Plateforme humaine'], ['kit:floor-grating', 'Caillebotis'], ['kit:roof-walkway', 'Passerelle']]),
       ...under('Parcours prêts', [['prefab:course-steps', 'Escalier de plateformes'], ['prefab:platform-path', 'Chemin de plateformes'], ['prefab:course-bridge', 'Pont sur un trou'], ['prefab:course-jumps', 'Salle de sauts']]),
-      ...under('Sauter, glisser, tomber', [['prefab:springboard', 'Tremplin'], ['prefab:slide', 'Toboggan'], ['pit', 'Trou noir']]),
+      ...under('Sauter, glisser, tomber', [['prefab:springboard', 'Tremplin'], ['prefab:platform-jacks-3', 'Plateforme à 3 vérins'], ['prefab:platform-jacks-6', 'Plateforme à 6 vérins'], ['prefab:slide', 'Toboggan'], ['pit', 'Trou noir']]),
     ],
     next: 'do',
   },
@@ -300,14 +304,16 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    short: 'Une borne d’arcade ou une table à composants ; le jeu se règle dans l’inspecteur.',
-    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur. La table à composants demande de câbler des portes logiques. Une réussite active son signal.',
+    short: 'Une borne d’arcade ou une table d’énigme ; son niveau se règle dans l’inspecteur.',
+    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur. Chaque table d’énigme est un jeu de logique : portes logiques, optique, ombres, relais, engrenages… ; elle se monte avec les pièces de son tiroir. Une réussite active son signal.',
     types: [],
     // BORNES-1 (greg 2026-12-22): the cabinet, so its generation, is chosen here; its game in the inspector.
     models: [...GENERATIONS.map(id => {
       const games = catalogue(id).map(game => MINI_GAMES[game].label);
       return { value: `prefab:${cabinetKey(id)}`, label: PROFILES[id].label, group: 'Bornes', detail: `${games.length} jeux`, hint: games.join(', ') };
-    }), { value: 'prefab:logic-table', label: 'Table à composants', group: 'Énigmes', detail: 'ET, OU, NON…', hint: 'Le joueur pose des portes logiques et tire les fils pour obtenir le résultat demandé' }],
+    }), { value: 'prefab:logic-table', label: 'Table à composants', group: 'Tables d’énigme', detail: 'ET, OU, NON…', hint: 'Le joueur pose des portes logiques et tire les fils pour obtenir le résultat demandé' },
+    // TABLES-3 (greg 2026-12-25): one card a table, each its own game.
+    ...TABLE_KINDS.map(kind => ({ value: `prefab:${tableKey(kind)}`, label: TABLE_WORDS[kind].label, group: 'Tables d’énigme', detail: TABLE_WORDS[kind].detail, hint: TABLE_WORDS[kind].hint }))],
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },
@@ -315,7 +321,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 
 interface EquipmentRoom {
   readonly conveyorLines?: readonly { readonly id: string }[] | undefined;
-  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly jacks?: { readonly count: number; readonly angle: number } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown; readonly table?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -362,7 +368,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   // A text screen belongs to the screens, not to the posters.
   const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
   // A screen with a mini-game is one of « Mini-jeux ».
-  const game = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'terminal' && (entity.mechanism.grid ?? entity.mechanism.circuit) !== undefined;
+  const game = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'terminal' && (entity.mechanism.grid ?? entity.mechanism.circuit ?? entity.mechanism.table) !== undefined;
   // AC-4: the volumes the plan and the tools make (a door's approach, a duct, a pit, a checkpoint) are no actuators.
   const plumbing = (entity: EquipmentRoom['entities'][number]) => entity.structure !== undefined || (entity.mechanism?.type === 'zone'
     && ['duct', 'fold', 'pit', 'checkpoint'].some(key => (entity.mechanism as Record<string, unknown>)[key] !== undefined));
@@ -393,7 +399,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       : mechanism.type === 'elevator' ? `Monte de ${String(typeof mechanism.travel === 'number' ? mechanism.travel : 0).replace('.', ',')} m${mechanism.mode === 'signal' ? ', sur commande' : mechanism.mode === 'cycle' ? ', en boucle' : ''}` : undefined;
     // A parametric platform (lot P-0): its height, form and style.
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
-      : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
+      : entity.jacks ? `, ${entity.jacks.count} vérins (${entity.jacks.angle}°)` : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
     const robot = family !== 'robot' ? undefined : entity.route ? `${{ cycle: 'Roule tout seul', signal: 'Part sur signal', auto: 'Part quand R-01 est dessus' }[entity.route.mode]}, ${entity.route.points?.length ?? 1} point${(entity.route.points?.length ?? 1) > 1 ? 's' : ''}` : 'À l’arrêt, sans trajet';
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
@@ -458,7 +464,7 @@ function wholeBelts(room: EquipmentRoom, found: EquipmentRoom['entities'], items
     const speed = Math.abs(byId.get(first.id)?.mechanism?.speed ?? 0);
     return {
       ...first,
-      label: line ? `Tapis « ${line} »` : first.label,
+      label: line ? lineName({ id: line }) : first.label,
       detail: `${parts.length} tronçon${parts.length > 1 ? 's' : ''}, ${String(speed).replace('.', ',')} m/s`,
       pieces: parts.map(part => part.id),
       ...(line ? { line } : {}),
@@ -475,4 +481,20 @@ export function equipmentTie(item: EquipmentItem, family: EquipmentFamily): stri
     item.reactions ? `${item.reactions} réaction${item.reactions > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
   return parts.length ? `Relié : ${parts.join(', ')}` : item.fixed ? '' : item.alone ?? EQUIPMENT[family].unlinked ?? '';
+}
+
+/** A name without what a tile adds to it: « (à saisir) », « + carte ». */
+const bareName = (text: string) => text.replace(/\s*(\(.*?\)|\+.*$)/g, '').trim();
+
+/**
+ * The name an object takes when a tool's tile places it (FINITION-1, docs/190): « Caisse à pousser »
+ * came as « Bloc poussable », so the author looked for it in every list. The tile's words win; a tile
+ * that only shortens the object's name (« Alerte » for « Affiche d’alerte ») or details it leaves it.
+ */
+export function toolName(value: string, label: string): string {
+  const tile = Object.values(EQUIPMENT).flatMap(spec => spec.models).find(model => model.value === value);
+  if (!tile) return label;
+  const [shown, own] = [bareName(tile.label), bareName(label)];
+  const [a, b] = [shown.toLowerCase(), own.toLowerCase()];
+  return a.includes(b) || b.includes(a) ? label : shown;
 }

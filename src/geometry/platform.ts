@@ -104,8 +104,9 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
     decks.push([x0, x1, z0, z1, h]);
   } else if (kind === 'round') {
     disc = { radiusX: w / 2, radiusZ: d / 2, bottom: under, height: h, color: colours.side, top: colours.top };
-    // Two crossed boxes inside the 12 sides: the robot stands on (nearly) all of the disc.
-    colliders.push({ min: [-0.46 * w, under, -0.19 * d], max: [0.46 * w, h, 0.19 * d] }, { min: [-0.19 * w, under, -0.46 * d], max: [0.19 * w, h, 0.46 * d] });
+    // Two crossed boxes and a square inside the 12 sides: the robot stands on (nearly) all of the disc.
+    colliders.push({ min: [-0.46 * w, under, -0.19 * d], max: [0.46 * w, h, 0.19 * d] }, { min: [-0.19 * w, under, -0.46 * d], max: [0.19 * w, h, 0.46 * d] },
+      { min: [-0.35 * w, under, -0.35 * d], max: [0.35 * w, h, 0.35 * d] });
   } else if (kind === 'l') {
     // The back strip, full width, and the left strip in front of it: an L seen from above.
     solid([x0, under, 0], [x1, h, z1]);
@@ -140,6 +141,15 @@ export function platformLayout(p: Readonly<Record<string, number>>): PlatformLay
       for (let k = 0; k < count; k++) {
         boxes.push({ min: [a + ((b - a) * k) / count, top, c], max: [a + ((b - a) * (k + 1)) / count, top + 0.004, c + 0.06], color: k % 2 ? BLACK : 0xf2c31b });
       }
+    }
+  }
+  if (edge === 'band' && kind === 'round') {
+    // A round deck: a hazard band across it both ways, which shows it turning.
+    for (let k = 0; k < 12; k++) {
+      const [from, to] = [-0.46 + (0.92 * k) / 12, -0.46 + (0.92 * (k + 1)) / 12];
+      const color = k % 2 ? BLACK : 0xf2c31b;
+      boxes.push({ min: [from * w, h, -0.05], max: [to * w, h + 0.004, 0.05], color });
+      if (k < 5 || k > 6) boxes.push({ min: [-0.05, h, from * d], max: [0.05, h + 0.004, to * d], color });
     }
   }
   if (edge === 'rail' && railable(kind)) {

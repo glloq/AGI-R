@@ -110,7 +110,7 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
   // Anything an animation, a reaction or a terminal names may move: it closes nothing.
   const animated = strings([room.animations, room.reactions, room.motions, room.terminals]);
   const still = (entity: Entity) => entity.solid && !entity.shape && !entity.angle && !entity.tilt && !entity.shear && !entity.colliders && !entity.importedModel
-    && !entity.form && !entity.route && !entity.trap && !entity.spring && !entity.slime && !entity.grippable && !entity.mount && !entity.backstage
+    && !entity.form && !entity.route && !entity.trap && !entity.spin && !entity.jacks && !entity.spring && !entity.slime && !entity.grippable && !entity.mount && !entity.backstage
     && Object.keys(entity.mesh ?? {}).every(key => key === 'lock' || key === 'outline' || key === 'receiveShadow')
     // A wall of a lift's cabin rides it.
     // (An opened file hangs each lintel under its door in the tree: the wall over a door never moves.)
@@ -217,7 +217,8 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
         if (entity.mechanism?.type === 'teleport' && !entity.mechanism.lost) { eyes.push(body(entity.mechanism.target as Vec3)); refill = true; }
       }
     }
-    for (const reaction of reactions) if (!firing.has(reaction) && conditionMay(reaction.if) && reaction.when.some(triggerMay)) {
+    // A block has no trigger of its own: it runs when what may act names it (« Appeler un bloc », docs/173).
+    for (const reaction of reactions) if (!firing.has(reaction) && conditionMay(reaction.if) && (isSaid(reaction.id) || reaction.when.some(triggerMay))) {
       firing.add(reaction);
       changed = true;
       for (const { step } of walkSteps(reaction.do)) if (step.do === 'shot' && step.of !== undefined) {

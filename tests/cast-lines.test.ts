@@ -33,12 +33,12 @@ test('IA-5 : une réplique type prend la voix de qui parle ; ZIA garde les sienn
 
 test('Complexe IA-5 : Gris et Bleu saluent avec leurs propres mots', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   for (let t = 0; t < 30 * 34; t++) world.step(0, 0, 1 / 30);
   settle(world);
   const gris = world.zia.state.posts.find(post => post.who === 'gris');
-  const bleu = world.zia.state.posts.find(post => post.who === 'bleu');
+  const bleu = world.zia.state.posts.filter(post => post.who === 'bleu').at(-1);
   expect(Object.values(CAST_LINES.gris.hello).flat()).toContain(gris?.text);
   expect(Object.values(CAST_LINES.bleu.chat).flat()).toContain(bleu?.text);
 });

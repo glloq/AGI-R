@@ -1802,7 +1802,7 @@ export class MeshEditorModel {
    * (the paint colour), « Libérer la palette »: the level's palette as its author wants it.
    */
   editPalette(kind: 'fix' | 'add' | 'remove' | 'release') {
-    if (!this.writeRoomPalette) return void this.report('Pas de salle ouverte : la palette du niveau ne peut pas être fixée.');
+    if (!this.writeRoomPalette) return void this.report('Pas de niveau ouvert : la palette du niveau ne peut pas être fixée.');
     const edit: PaletteEdit = kind === 'fix' ? fixPalette(this.palette)
       : kind === 'add' ? addToPalette(this.palette, this.color)
       : kind === 'remove' ? (this.palette.fixed ? removeFromPalette(this.palette, this.color) : { ok: false, reason: 'La palette n’est pas fixée : elle suit les couleurs du niveau.' })
@@ -1812,7 +1812,7 @@ export class MeshEditorModel {
     if (typeof written === 'string') return void this.report(written);
     this.palette = written;
     const count = written.level.length;
-    const said = kind === 'fix' ? `Palette du niveau fixée : ${count} couleur(s), gardée(s) avec la salle.`
+    const said = kind === 'fix' ? `Palette du niveau fixée : ${count} couleur(s), gardée(s) avec le niveau.`
       : kind === 'add' ? `${colorName(this.color)} ajoutée à la palette du niveau (${count} couleur(s)).`
       : kind === 'remove' ? (written.fixed ? `${colorName(this.color)} retirée de la palette du niveau (${count} couleur(s)).` : 'Dernière couleur retirée : la palette suit de nouveau les couleurs du niveau.')
       : 'Palette libérée : elle suit de nouveau les couleurs du niveau.';
@@ -1886,7 +1886,10 @@ export class MeshEditorModel {
       target(node).whole = true;
       label = 'Pinceau (élément)';
     } else if (this.element === 'vertex') {
-      if (vertex === undefined) return false;
+      if (vertex === undefined) {
+        this.report('Le pinceau en mode Point peint le point visé : touchez un angle, ou passez en mode Face.');
+        return false;
+      }
       const verts = world ? [...new Set([vertex, ...verticesOf(mesh, mesh.faces.map(item => item.id)).filter(v => near(vertexOf(mesh, v)))])] : [vertex];
       for (const v of verts) target(node).vertices.add(v);
       label = 'Pinceau (points)';
@@ -2710,6 +2713,13 @@ export class MeshEditorModel {
     if (refusal) { this.report(refusal); return false; }
     const id = this.selection.active!;
     return this.apply('Déplacer le pivot', asset => setPivot(asset, id, toNodeSpace(asset, id, delta)), key);
+  }
+
+  /** Shows a whole pose in the view: the share of each part named. Never saved, never in the history. */
+  previewPose(shares: ReadonlyMap<string, number>) {
+    this.clipShown = undefined;
+    for (const [part, share] of shares) this.preview.set(part, share);
+    this.emit('preview');
   }
 
   /** Every part back to its modelled pose in the view (« Tout au repos »); never saved. */

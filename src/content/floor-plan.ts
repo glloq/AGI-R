@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
@@ -132,6 +132,23 @@ export function doorPlacement(plan: FloorPlan, door: PlanDoor) {
  */
 export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)) {
   return segments.some(item => item.door === door && (!item.before || !item.after));
+}
+
+/** A name an object may have: at most 64 characters (room.ts), whatever the rooms are called. */
+const nameOf = (label: string) => label.slice(0, 64);
+
+/**
+ * An opening by the rooms it joins (FINITION-6): « Ouest / Est », never its id; one room when it leads
+ * nowhere. The second one between the same rooms has its number: « Ouest / Est (2) » (docs/190).
+ */
+export function doorRooms(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)): string {
+  const rooms = (item: PlanDoor) => {
+    const piece = segments.find(part => part.door === item);
+    return [piece?.before?.label, piece?.after?.label].filter(Boolean).join(' / ') || 'hors des pièces';
+  };
+  const own = rooms(door);
+  const rank = plan.doors.slice(0, plan.doors.indexOf(door)).filter(item => rooms(item) === own).length + 1;
+  return rank > 1 ? `${own.slice(0, 44)} (${rank})` : own;
 }
 
 /**
@@ -353,7 +370,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
-    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’une salle).`);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’un niveau).`);
   }
   return problems;
 }
@@ -506,7 +523,7 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
     if (segment.kind !== 'wall') continue;
     ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
       if (!room?.skirting) return;
-      const style = SKIRTING_STYLES[room.skirting];
+      const style = skirtingLook(room)!;
       const line = segment.line + side * (half + style.thickness / 2);
       const inRoom = (along: number) => (segment.axis === 'x' ? roomAt(plan, along, line) : roomAt(plan, line, along)) === room;
       const end = (at: number, outward: number) => {
@@ -597,7 +614,7 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
     ? { x: segment.from - half, z: segment.line - half, width: segment.to - segment.from + plan.wall, depth: plan.wall }
     : { x: segment.line - half, z: segment.from - half, width: plan.wall, depth: segment.to - segment.from + plan.wall }));
   const boards = skirtingBoards(plan, segments).map(board => {
-    const thickness = SKIRTING_STYLES[board.room.skirting!].thickness;
+    const thickness = skirtingLook(board.room)!.thickness;
     return board.axis === 'x'
       ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
       : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from };
@@ -607,7 +624,7 @@ function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingR
   for (const foot of feet) {
     const room = foot.room;
     if (!room?.skirting) continue;
-    const thickness = SKIRTING_STYLES[room.skirting].thickness;
+    const thickness = skirtingLook(room)!.thickness;
     const rects: Rect[] = [];
     for (const box of foot.boxes) rects.push(...subtractAll([grow(box, thickness)], [...solid, ...rects]));
     const inside = normalize(rects.flatMap(rect => roomRects(room).flatMap(part => intersection(rect, part) ?? []))).filter(rect => rect.width > EPS && rect.depth > EPS);
@@ -628,7 +645,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
     byRoom.get(room)!.push(rect);
   };
   for (const board of skirtingBoards(plan, segments)) {
-    const { thickness } = SKIRTING_STYLES[board.room.skirting!];
+    const { thickness } = skirtingLook(board.room)!;
     add(board.room, board.axis === 'x'
       ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
       : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from });
@@ -636,7 +653,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
   for (const ring of skirtingRings(plan, segments)) for (const rect of ring.rects) add(ring.room, rect);
   const entities: Entity[] = [];
   for (const [room, rects] of byRoom) {
-    const style = SKIRTING_STYLES[room.skirting!];
+    const style = skirtingLook(room)!;
     const base = roomRaise(room);
     for (let start = 0; start < rects.length; start += 12) {
       const chunk = rects.slice(start, start + 12);
@@ -648,9 +665,7 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
         // A cove casts its shadow like the floor it rises from: same batch as the floor (one draw call less).
         ...(style.fromFloor ? {} : { castShadow: false }),
         position: [box.x + box.width / 2, base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
-        ...(style.fromFloor
-          ? { color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor) }
-          : { color: style.tint, surface: { material: style.material, tint: style.tint } }),
+        color: colourOf(style.finish, '#6f7a80'), surface: finishOf(style.finish),
         ...(chunk.length > 1 ? {
           colliders: chunk.map(rect => ({
             min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
@@ -1028,10 +1043,9 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const to = Math.max(...pieces.map(item => item.to));
     const middle = (from + to) / 2;
     const thickness = Math.max(0.04, wall * 0.4);
-    const room = first.before ?? first.after;
     const look = DOOR_LOOK_SPECS[doorLook(door, true)!];
     entities.push({
-      id: `plan-door-${door.id}`, label: `${look.label} condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true,
+      id: `plan-door-${door.id}`, label: nameOf(`${look.label} condamnée · ${doorRooms(plan, door, segments)}`), structure: 'door', solid: true,
       position: first.axis === 'x' ? [middle, round(doorBase(door, segments) + door.height / 2), first.line] : [first.line, round(doorBase(door, segments) + door.height / 2), middle],
       size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
       ...looked(look.model, first), color: door.tint ?? kitColors[look.model] ?? '#d8822e',
@@ -1061,16 +1075,16 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const named = look ? ` ${look.label.toLowerCase()}` : '';
     if (nowhere) {
       // Leads nowhere: a shut leaf, no mechanism (nothing opens it, nothing wires to it).
-      const side = (first.before ?? first.after)?.label ?? '?';
+      const side = doorRooms(plan, door, segments);
       entities.push({
-        id: `plan-door-${door.id}`, label: id === 'bricked' ? `Porte murée · ${side}` : `Porte${named} condamnée · ${side}`, structure: 'door', solid: true,
+        id: `plan-door-${door.id}`, label: nameOf(id === 'bricked' ? `Porte murée · ${side}` : `Porte${named} condamnée · ${side}`), structure: 'door', solid: true,
         position, size, ...drawn,
       } as Entity);
       continue;
     }
-    const label = `${door.kind === 'crawl' ? look?.label ?? 'Trappe' : `Porte${named}`} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`;
+    const label = `${door.kind === 'crawl' ? look?.label ?? 'Trappe' : `Porte${named}`} · ${doorRooms(plan, door, segments)}`;
     entities.push(...doorLeaves(door, doorMotion(door, id), first, { position, size, travel }).map((leaf, index) => ({
-      id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: index ? `${label} (2e vantail)` : label, structure: 'door', solid: true,
+      id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: nameOf(index ? `${label} (2e vantail)` : label), structure: 'door', solid: true,
       position: leaf.position, size: leaf.size, ...drawn, mechanism: leaf.mechanism,
     } as Entity)));
   }
@@ -1091,7 +1105,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const { door, base, sill } = climb;
     if (sill) {
       entities.push({
-        id: `plan-sill-${door.id}`, label: `Seuil · porte ${door.id}`, structure: 'floor', solid: true,
+        id: `plan-sill-${door.id}`, label: nameOf(`Seuil · ${doorRooms(plan, door, segments)}`), structure: 'floor', solid: true,
         position: [round(sill.rect.x + sill.rect.width / 2), round(base / 2), round(sill.rect.z + sill.rect.depth / 2)], size: [sill.rect.width, base, sill.rect.depth],
         color: colourOf(sill.room.floor, '#6f7a80'), surface: finishOf(sill.room.floor),
       } as Entity);
@@ -1099,7 +1113,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     for (const step of climb.steps) {
       const rise = round(base - step.bottom);
       entities.push({
-        id: `plan-step-${door.id}-${step.side + 1}`, label: `${step.stairs ? 'Marches' : 'Rampe'} · porte ${door.id} · ${step.room.label}`,
+        id: `plan-step-${door.id}-${step.side + 1}`, label: nameOf(`${step.stairs ? 'Marches' : 'Rampe'} · ${doorRooms(plan, door, segments)} · côté ${step.room.label}`),
         structure: 'floor', solid: false, shape: step.stairs ? 'stairs' : 'ramp', slope: step.slope, color: colourOf(step.room.floor, '#8a9aa3'),
         position: [round(step.rect.x + step.rect.width / 2), round(step.bottom + rise / 2), round(step.rect.z + step.rect.depth / 2)], size: [step.rect.width, rise, step.rect.depth],
       } as Entity);
@@ -1122,7 +1136,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const position: Vec3 = place.axis === 'x' ? [middle, centre, place.line] : [place.line, centre, middle];
     const size: Vec3 = place.axis === 'x' ? [door.width, door.height, APPROACH * 2] : [APPROACH * 2, door.height, door.width];
     entities.push({
-      id: `plan-zone-${door.id}`, label: `Approche · porte ${door.id}`, structure: 'trigger', solid: false,
+      id: `plan-zone-${door.id}`, label: nameOf(`Approche · ${doorRooms(plan, door, segments)}`), structure: 'trigger', solid: false,
       position, size, color: '#4cd9ff', mechanism: { type: 'zone' },
     } as Entity);
   }
@@ -1254,7 +1268,8 @@ export function planLamps(input: FloorPlanInput): PlanLamp[] {
 export function roomLights(input: FloorPlanInput): Entity[] {
   const plan = floorPlanSchema.parse(input);
   const lit = new Set<string>();
-  return planLamps(plan).map(lamp => {
+  const lamps = planLamps(plan), ranks = new Map<string, number>();
+  return lamps.map(lamp => {
     const room = plan.rooms.find(item => item.id === lamp.room)!;
     const theme = THEME_LIGHTS[room.theme ?? 'none'];
     const mode = room.light ? ROOM_LIGHT_MODES[room.light] : undefined;
@@ -1272,8 +1287,12 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     // One light per room carries shadows when the level asks for them (budgets per profile).
     const first = !lit.has(room.id);
     lit.add(room.id);
+    // FINITION-6: several lamps of one room had the same name, and lists could not tell them apart.
+    const rank = (ranks.get(room.id) ?? 0) + 1;
+    ranks.set(room.id, rank);
+    const named = lamps.some(other => other !== lamp && other.room === room.id) ? `Lumière ${rank}` : 'Lumière';
     return {
-      id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
+      id: lamp.entity, label: `${named} · ${room.label}`, structure: 'light', solid: false, castShadow: false,
       position: [lamp.x, round(y), lamp.z], size, color: own?.color ?? mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
       mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: own?.intensity ?? round((mode?.intensity ?? theme.intensity) * (room.lightLevel ?? 1)), range: own?.range ?? theme.range, on: own?.on ?? true, shadows: own?.shadows ?? (Boolean(plan.ambience?.shadows) && first) },
     } as Entity;
@@ -1511,6 +1530,27 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
 }
 
 /**
+ * The routes after the plan changed from `before` to `after` (lot MURET-1): a low wall standing in a
+ * room that was moved goes with it, as its interior walls do. The other routes stay where they are.
+ */
+function routesAfter(routes: Room['routes'], before: FloorPlan | undefined, after: FloorPlan): Room['routes'] {
+  if (!before || !routes?.some(route => route.kind === 'low-wall')) return routes;
+  const moves = new Map(after.rooms.flatMap(room => {
+    const old = before.rooms.find(item => item.id === room.id);
+    const moved = old && old.width === room.width && old.depth === room.depth && (old.storey ?? 0) === (room.storey ?? 0) && (old.x !== room.x || old.z !== room.z);
+    return moved ? [[room.id, [room.x - old.x, room.z - old.z] as const] as const] : [];
+  }));
+  if (!moves.size) return routes;
+  return routes.map(route => {
+    if (route.kind !== 'low-wall') return route;
+    const points = route.points as readonly (readonly number[])[];
+    const homes = new Set(points.map(([x, y, z]) => roomAtPoint(before, x!, y!, z!)?.id));
+    const move = homes.size === 1 ? moves.get([...homes][0] ?? '') : undefined;
+    return move ? { ...route, points: points.map(([x, y, z, ...face]) => [round(x! + move[0]), y, round(z! + move[1]), ...face]) } as typeof route : route;
+  });
+}
+
+/**
  * The same room, not yet checked: a reaction may still name a door the plan took away. For the
  * tools of the Lab, whose `commitPlan` says so and checks the room (LIENS-16, docs/140).
  */
@@ -1519,6 +1559,9 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
+  // A name the plan gave follows it (a room renamed, a lamp added); one the author wrote stays.
+  let given: ReadonlyMap<string, string> | undefined;
+  const givenName = (id: string) => (given ??= new Map(room.floorPlan ? floorPlanEntities(room.floorPlan).map(entity => [entity.id, entity.label]) : [])).get(id);
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(generated => {
     const before = previous.get(generated.id);
@@ -1530,7 +1573,8 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
     const mechanism: Record<string, unknown> = { ...before.mechanism, ...entity.mechanism };
     // AC-1: how a leaf opens is the plan's (a door made to rise again loses its hinges).
     if (entity.mechanism.type === 'door' && !entity.mechanism.swing) delete mechanism.swing;
-    return { ...entity, label: before.label, mechanism } as Entity;
+    const label = before.label !== entity.label && before.label === givenName(entity.id) ? entity.label : before.label;
+    return { ...entity, label, mechanism } as Entity;
   }).filter(readerFor(room.entities.filter(entity => !entity.structure)));
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
@@ -1560,7 +1604,8 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id)), ...kept];
   // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
-  return { ...room, spawn, entities, links: [...authored, ...approach.map(link => ({ input: 'in', ...link }))], floorPlan: plan };
+  const routes = routesAfter(room.routes, before, plan);
+  return { ...room, spawn, entities, links: [...authored, ...approach.map(link => ({ input: 'in', ...link }))], ...(routes ? { routes } : {}), floorPlan: plan };
 }
 
 /**

@@ -1,4 +1,5 @@
-import { planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
+import { ductName } from './duct-name';
+import { doorRooms, planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
 import type { Entity, FloorPlan } from './room';
 
 /**
@@ -9,7 +10,7 @@ import type { Entity, FloorPlan } from './room';
  * is found by its place.
  */
 export type PlanElement =
-  | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp'; readonly id: string; readonly part?: 'floor' | 'ceiling' }
+  | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp'; readonly id: string; readonly part?: 'floor' | 'ceiling' | 'skirting' }
   | { readonly kind: 'wall'; readonly run: WallRun; readonly rooms: readonly string[] };
 
 const exists = (list: readonly { id: string }[], id: string | undefined) => (id !== undefined && list.some(item => item.id === id) ? id : undefined);
@@ -22,6 +23,9 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   if (exists(plan.rooms, floor)) return { kind: 'room', id: floor!, part: 'floor' };
   const ceiling = take(/^plan-ceiling-(.+?)(?:-p\d+)?$/);
   if (exists(plan.rooms, ceiling)) return { kind: 'room', id: ceiling!, part: 'ceiling' };
+  // The skirting boards of a room, chosen in the view: its settings (PLINTHES-1).
+  const skirting = take(/^plan-skirting-(.+)-\d+$/);
+  if (exists(plan.rooms, skirting)) return { kind: 'room', id: skirting!, part: 'skirting' };
   const pillar = take(/^plan-pillar-(.+)$/);
   if (exists(plan.pillars, pillar)) return { kind: 'pillar', id: pillar! };
   const partition = take(/^plan-partition-(.+)-\d+$/);
@@ -50,8 +54,16 @@ export function planElementLabel(plan: FloorPlan, element: PlanElement): string 
   if (element.kind === 'wall') return `Mur · ${element.rooms.map(id => plan.rooms.find(room => room.id === id)?.label ?? id).join(' / ')}`;
   if (element.kind === 'room') {
     const room = plan.rooms.find(item => item.id === element.id);
-    return `${element.part === 'ceiling' ? 'Plafond' : 'Sol'} · ${room?.label ?? element.id}`;
+    return `${element.part === 'ceiling' ? 'Plafond' : element.part === 'skirting' ? 'Plinthes' : 'Sol'} · ${room?.label ?? element.id}`;
   }
-  const names = { pillar: 'Pilier', partition: 'Mur intérieur', door: 'Ouverture', duct: 'Conduit', portal: 'Téléportation', lamp: 'Lampe' } as const;
-  return `${names[element.kind]} · ${element.id}`;
+  if (element.kind === 'door') {
+    const door = plan.doors.find(item => item.id === element.id);
+    return `Ouverture · ${door ? doorRooms(plan, door) : element.id}`;
+  }
+  if (element.kind === 'duct') return `Conduit ${ductName(element.id)}`;
+  if (element.kind === 'portal') return 'Téléportation entre conduits';
+  const names = { pillar: 'Pilier', partition: 'Mur intérieur', lamp: 'Lampe' } as const;
+  const item = element.kind === 'pillar' ? plan.pillars.find(one => one.id === element.id) : element.kind === 'lamp' ? plan.lamps.find(one => one.id === element.id) : undefined;
+  const room = item && roomAt(plan, item.x, item.z);
+  return room ? `${names[element.kind]} · ${room.label}` : names[element.kind];
 }

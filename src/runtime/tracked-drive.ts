@@ -104,6 +104,8 @@ export class TrackedDrive {
   private spun = 0;
   /** Share of the adherence kept this tick (the mode's `drift` above the normal top speed; 1 otherwise). */
   hold = 1;
+  /** Share of the friction that still holds it back down a slope (1: all; less: off balance on a deck on jacks). */
+  rub = 1;
 
   get state(): DriveState {
     const state: DriveState = this.sliding ? { speed: this.speed, angularSpeed: this.angularSpeed, slip: [this.vx, this.vz] } : { speed: this.speed, angularSpeed: this.angularSpeed };
@@ -226,7 +228,7 @@ export class TrackedDrive {
       // Down the slope: what gravity pulls with, less what friction holds back, once adherence gave way.
       const sine = Math.hypot(nx, nz);
       if (sine > grip * ny) {
-        const pull = GRAVITY * (sine - surface.friction * ny) * seconds;
+        const pull = GRAVITY * (sine - surface.friction * this.rub * ny) * seconds;
         if (pull > 0) {
           this.vx += nx / sine * pull;
           this.vz += nz / sine * pull;

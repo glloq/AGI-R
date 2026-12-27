@@ -286,8 +286,8 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
   // Lot P-0 (docs/73): a platform of « Plateformes », its form, style and edge as numbers.
   platform: { label: 'Plateforme', family: 'platforms', axis: 'y',
     // Lot PF-1 (docs/92): up to 8 × 8 m and 4 m high (a mezzanine), how it holds, its colour, its size class.
-    params: [size('w', 'Largeur', 1, 8), size('d', 'Profondeur', 1, 8), size('h', 'Hauteur', 0.3, 4), count('kind', 'Forme', 0, 0, 4), count('style', 'Style', 0, 0, 4), count('edge', 'Bords', 0, 0, 2),
-      count('mount', 'Liaison', 0, 0, 4), count('tint', 'Couleur', 0, 0, 6), count('scale', 'Taille', 0, 0, 1), size('up', 'Suspentes', 1, 8)],
+    params: [size('w', 'Largeur', 1, 8), size('d', 'Profondeur', 1, 8), size('h', 'Hauteur', 0.3, 4), count('kind', 'Forme (carrée, ronde, en L, marches, pont)', 0, 0, 4), count('style', 'Style (béton, caillebotis, bois, caisse, industriel)', 0, 0, 4), count('edge', 'Bords (aucun, rambarde, bande jaune)', 0, 0, 2),
+      count('mount', 'Support (bloc plein, volante, pieds au sol, au mur, au plafond)', 0, 0, 4), count('tint', 'Couleur (celle du style, gris clair, bleu, rouge, vert, jaune, blanc)', 0, 0, 6), count('scale', 'Taille (robot, humaine)', 0, 0, 1), size('up', 'Suspentes', 1, 8)],
     build: p => buildPlatform(p) },
   // Railing or handrail of a flight of stairs (greg 2026-12-11, answers 285-286): along X, rising towards +X.
   'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',

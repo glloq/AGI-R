@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { roomSchema } from '../src/content/room-migrations';
 import { greetIds, screenGreets, withScreenGreeting } from '../src/content/screen-greet';
 
 test('ZIA-NOEUDS-8 : « Salue R-01 » pose une zone et une réaction visibles, et les retire', () => {
-  const room = roomSchema.parse(complexeRoom());
+  const room = roomSchema.parse(complexeValidesRoom());
   const screen = room.entities.find(entity => entity.id === 'ia-ecran-chef')!;
   expect(screenGreets(room, screen)).toBe(false);
   const on = withScreenGreeting(room, screen.id, true)!;
@@ -30,7 +30,7 @@ test('ZIA-NOEUDS-8 : « Salue R-01 » pose une zone et une réaction visibles, e
 
 test('Complexe ZIA-NOEUDS-8 : l’écran de Gris salue R-01 quand il s’approche', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const room = direct();
   expect(room.entities.length).toBeLessThan(250);
   const screen = room.entities.find(entity => entity.id === 'ia-ecran-chat-gris')!;

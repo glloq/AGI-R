@@ -19,7 +19,7 @@ Demande de greg (2026-12-23) : sur la carte Usine, « beaucoup de la logique de 
 - L'onglet s'ouvre par défaut quand le niveau n'a aucune animation mais que des objets y bougent seuls.
 
 ## Limites
-- Les cycles se lisent et se règlent, mais la vue 3D d'Animer ne joue pas la ligne : il faut « Tester ».
+- Depuis FINITION-5 (docs/190), « Voir tourner » joue la ligne dans la vue d'Animer.
 - Les étapes internes d'un bras gardent leurs proportions ; seule la durée totale se règle.
 
 Scène à reproduire : la carte Usine. Complexe n'a pas de ligne de production ; ses trajets apparaissent dans « Cycles ».

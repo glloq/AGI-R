@@ -80,7 +80,7 @@ test('un solide qui tourne, change de taille ou disparaît à l’image garde so
   ], { autoplay: true })], [entity('barrier', true), entity('post', true), entity('blades', false)]);
   const advice = animationAdvice(room);
   expect(advice.map(item => `${item.track}:${item.kind}`)).toEqual(['turn:solid-turn', 'grow:solid-turn', 'fade:solid-hidden', 'hide:solid-hidden', 'spin:solid-turn']);
-  expect(advice[0]!.text).toBe('« BARRIER » est solide et tourne à l’image seulement dans « gate » : son obstacle reste où la salle le pose, le robot le heurtera au même endroit.');
+  expect(advice[0]!.text).toBe('« BARRIER » est solide et tourne à l’image seulement dans « gate » : son obstacle reste où le niveau le pose, le robot le heurtera au même endroit.');
   expect(advice[0]!.fix).toContain('« Déplacement »');
   expect(advice[1]!.text).toContain('change de taille');
   expect(advice[2]!.text).toContain('l’obstacle reste, invisible');

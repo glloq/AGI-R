@@ -29,10 +29,11 @@ export function useVerb(world: World, entity: Entity): string {
   const mechanism = entity.mechanism;
   if (!mechanism || !ports[mechanism.type].interactive || mechanism.type === 'push-block') return 'Lire';
   if (world.terminals?.of(entity.id)) return 'Ouvrir';
-  if (mechanism.type === 'terminal') return mechanism.grid ? 'Jouer' : mechanism.circuit ? 'Câbler' : 'Répondre';
+  if (mechanism.type === 'terminal') return mechanism.grid ? 'Jouer' : mechanism.circuit ? 'Câbler' : mechanism.table ? 'Monter' : 'Répondre';
   if (mechanism.type === 'socket') return world.active(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'photo-projector') return world.slideDisk(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'exit' && !world.canExit(entity)) return 'Verrouillé';
+  if (mechanism.type === 'clerk') { const phase = world.clerk(entity.id)?.phase; return phase === 'check' ? 'Insister' : phase === 'open' ? 'Redemander' : 'Présenter'; }
   return VERBS[mechanism.type] ?? 'Utiliser';
 }
 
@@ -47,7 +48,11 @@ const isControl = (entity: Entity) => entity.mechanism !== undefined && ports[en
 
 /** One action and nothing to read: usable from the robot view too, where no panel opens. */
 const direct = (world: World, entity: Entity) =>
-  !world.terminals?.of(entity.id) && !inspectable(entity) && world.affordance(entity.id)?.kind === 'direct';
+  !pushOnly(entity) && !world.terminals?.of(entity.id) && !inspectable(entity) && world.affordance(entity.id)?.kind === 'direct';
+
+/** What E does in the robot view of a level with no camera: the chosen target, else the first thing that needs no panel. */
+export const robotTarget = (world: World, targets: readonly Entity[], target?: Entity) =>
+  [...(target ? [target] : []), ...targets].find(entity => direct(world, entity));
 
 /**
  * The buttons to show on the things around R-01, the chosen target first, and the dots on those it

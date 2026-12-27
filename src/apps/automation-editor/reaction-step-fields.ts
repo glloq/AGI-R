@@ -128,7 +128,7 @@ export function motionStep(room: Room, pick: string, preferred: string | undefin
       kind = 'glow';
     }
     const entity = first(kind);
-    return entity ? newMotion(kind, entity) : { refusal: 'aucun objet de la salle ne le permet' };
+    return entity ? newMotion(kind, entity) : { refusal: 'aucun objet du niveau ne le permet' };
   }
   switch (pick) {
     case 'behave': {
@@ -184,7 +184,7 @@ function arrivalButton(context: FieldsContext): HTMLElement[] {
   const on = context.arrival.active;
   return [button(on ? '◉ Arrivée montrée' : '◎ Montrer l’arrivée', {
     class: `rx-arrival${on ? ' rx-on' : ''}`, 'data-key': `${context.key}.arrival`, 'aria-pressed': String(on),
-    title: on ? 'La vue montre la salle à la fin de cette action ; cliquez pour revenir à la salle telle qu’elle est posée' : 'Montre dans la vue où l’objet arrive, à la fin de cette action (rien n’est changé dans la salle)',
+    title: on ? 'La vue montre le niveau à la fin de cette action ; cliquez pour revenir au niveau tel qu’il est posé' : 'Montre dans la vue où l’objet arrive, à la fin de cette action (rien n’est changé dans le niveau)',
   }, () => context.arrival!.toggle())];
 }
 

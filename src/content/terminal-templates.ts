@@ -57,7 +57,7 @@ const say = (id: string, text: string, extra: Record<string, unknown> = {}) => (
 
 export const terminalTemplates: readonly TerminalTemplate[] = [
   {
-    key: 'password', label: 'Mot de passe', summary: 'Une question, les réponses acceptées, un indice : la bonne réponse prévient la salle (et active la sortie d’un terminal à réponse).',
+    key: 'password', label: 'Mot de passe', summary: 'Une question, les réponses acceptées, un indice : la bonne réponse prévient le niveau (et active la sortie d’un terminal à réponse).',
     make: (id, entity, label = 'Mot de passe') => passwordProgram(id, entity, label, { prompt: 'Mot de passe :', answers: ['changez-moi'] }),
   },
   {

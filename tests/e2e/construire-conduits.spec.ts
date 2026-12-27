@@ -23,7 +23,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
   // Lot CONDUITS-3: no kinds to choose first, one « Style » card for the next duct.
@@ -87,7 +87,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // Lot CONDUITS-3: a plain duct laid, then its ends set where they are, no kind chosen before.
   for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -127,7 +127,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await dialog.locator('[data-plan-duct-3d]').click();
   await expect(dialog).toBeHidden();
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
-  await expect(side).toBeVisible();
+  await expect(side.first()).toBeVisible();
 
   // Its points are balls drawn over everything (lot CD-6), whatever « Traits » says.
   await expect(view).toHaveAttribute('data-edit-handles', /^[1-9]/);
@@ -155,7 +155,7 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
 
   // The same look as « conduit-1 » (no light): a jump between two looks would show.
   await side.locator('[data-duct-light]').uncheck();
@@ -195,7 +195,7 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   await side.locator('[data-duct-item="conduit-1"]').click();
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-1');
   const before = (await view.getAttribute('data-duct-points'))!;
@@ -238,7 +238,7 @@ test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plu
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
-  const side = left.locator('[data-duct-side]');
+  const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // A straight duct in the middle of the south room (x −3..3, z −4..0), clear of its walls.
   for (const [x, y] of await screen(view, [[2.5, 0, -3.4], [-2.5, 0, -3.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');

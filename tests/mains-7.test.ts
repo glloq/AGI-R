@@ -1,10 +1,15 @@
 // Lot MAINS-7 : vannes à plusieurs tours (E maintenu, T l'autre sens), commandes à deux mains, mains prises.
+import { readFileSync } from 'node:fs';
+import { Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
 import { manyTurns } from '../src/content/hand-traits';
 import { createPiece } from '../src/content/pieces';
 import type { Room } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
+import { BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
+import { USE_SECONDS } from '../src/rendering/robot-grip';
 import { actionSpots } from '../src/runtime/action-spots';
 import { World } from '../src/runtime/world';
 
@@ -111,4 +116,34 @@ test('sans le réglage, R-01 chargé actionne tout comme avant', () => {
 test('le schéma refuse des bornes hors limites et des mains sur un décor', () => {
   expect(() => room([control('valve-turns', { mechanism: { type: 'crank', axis: 'z', stops: 24, perTurn: 2 } })])).toThrow();
   expect(() => room([control('block', { hold: { hands: 2 } })])).toThrow();
+});
+
+test('sur un levier à deux mains, R-01 rapproche ses mains devant lui', async () => {
+  const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  const robot = new BetaRobot(gltf.scene);
+  const inside = robot as unknown as { handPoint(side: 'L' | 'R'): Vector3; hullFrame(): never };
+  const hand = (side: 'L' | 'R') => inside.handPoint(side).applyMatrix4(inside.hullFrame()).x;
+  const real = performance.now.bind(performance);
+  let clock = 1000;
+  performance.now = () => clock;
+  const run = (seconds: number) => { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) { clock += 1000 / 60; robot.update([0, 0, 0], 0, 0); robot.crouch(0); } };
+  try {
+    robot.restless(true);
+    for (const [mode, height] of [['tall', 0.4], ['humanoid', 0.6]] as const) {
+      robot.mode(mode);
+      robot.deploy(true);
+      robot.snap();
+      run(3);
+      expect(robot.operate({ gesture: 'flip', at: [0, height, -0.4], apart: 0.06 })).toBe(true);
+      run(USE_SECONDS.contact);
+      for (const side of ['L', 'R'] as const) expect(Math.abs(hand(side)), `${mode} ${side}`).toBeLessThan(0.055);
+      expect(hand('L')).toBeLessThan(hand('R'));
+      run(2);
+      expect(hand('R') - hand('L'), mode).toBeGreaterThan(0.15);
+    }
+  } finally {
+    performance.now = real;
+    robot.dispose();
+  }
 });

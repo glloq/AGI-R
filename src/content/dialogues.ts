@@ -82,6 +82,8 @@ const nodeSchema = z.discriminatedUnion('kind', [
     })).check(z.maxLength(DIALOGUE_LIMITS.outs)),
     /** When nothing fits: « autre chose ». */
     other: z.optional(z.strictObject(exit)),
+    /** docs/192: instead of « autre chose », she answers from her words of the level (`ziaKeywords`) and keeps waiting. */
+    chat: z.optional(z.literal(true)),
   }),
   z.strictObject({ kind: z.literal('wait'), id, at, ...exit, seconds: z.number().check(z.gte(0.1), z.lte(DIALOGUE_LIMITS.wait)), look: z._default(z.enum(waitLooks), 'none'), who }),
   z.strictObject({ kind: z.literal('mood'), id, at, ...exit, who, mood: z.optional(z.enum(ziaMoods)), affection: z.optional(z.int().check(z.gte(-100), z.lte(100))) }),
@@ -140,7 +142,7 @@ export function nodeOuts(node: DialogueNode): NodeOut[] {
     ({ key, label, next: exit?.next, send: exit?.send, ...(exit?.also ? { also: exit.also } : {}), ...(exit?.vary ? { vary: exit.vary } : {}) });
   switch (node.kind) {
     case 'choice': return node.choices.map((choice, at) => out(`choice.${at}`, choice.label, choice));
-    case 'typed': return [...node.outs.map((item, at) => out(`out.${at}`, item.label, item)), out('other', 'autre chose', node.other)];
+    case 'typed': return [...node.outs.map((item, at) => out(`out.${at}`, item.label, item)), ...(node.chat ? [] : [out('other', 'autre chose', node.other)])];
     case 'if': return [out('then', 'oui', node.then), out('else', 'non', node.else)];
     case 'cases': return [...node.cases.map((item, at) => out(`case.${at}`, item.label ?? (at ? 'sinon si' : 'si'), item)), out('else', 'sinon', node.else)];
     case 'loop': return [out('body', 'à chaque tour', node.body), out('done', 'ensuite', node.done)];

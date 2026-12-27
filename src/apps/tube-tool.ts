@@ -1,17 +1,21 @@
 import type { Entity, Room, RouteData } from '../content/room';
+import { numberedName } from '../content/numbered-name';
 import { BARRIER_COLORS, BARRIER_KIND_STYLES, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, GLOW_COLORS, GLOW_KINDS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Glow, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
 import {
-  FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
+  FACE_NORMALS, insertTubePoint, newTubeId, squareLeg, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../content/tube-route';
-import { rigidTube, withAttach } from '../content/tube-follow';
+import { withAttach } from '../content/tube-follow';
+import { movedTube, tubeWithout } from '../content/tube-move';
 import { joinPoint, onAxis } from '../content/tube-junctions';
 import { alongAxis, liftAxis, middleOf, nudged, onLevel, withCoordinate } from '../content/tube-points';
-import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
+import { grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
 import { pointMarks, type PointBall } from './point-marks';
+import { heldText, POINT_HELP, pointArrows, type ArrowHost } from './point-arrows';
 import { branchesOf, REACH, withSprinklers } from '../content/sprinklers';
 import { PROTECTOR, TRAY, TUBE_HEX } from '../rendering/tube-mesh';
 import { barrierPicture } from './barrier-pictures';
 import { icon } from './icons';
+import { surfacePresetPicker } from './surface-preset-picker';
 
 type Vec3 = readonly [number, number, number];
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
@@ -19,7 +23,7 @@ export type TubeProfile = Tube['profile'];
 type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 type Look = Cable['look'];
 type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
-type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] | undefined };
+type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] | undefined; finish?: Barrier['finish'] | undefined };
 type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
 type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color' | 'kind'> & Omit<GlowSettings, 'color' | 'kind'>> & { color?: string; signal?: string; kind?: string };
 /** Kinds of glowing lines (lot TR-3) and the spacings offered for night lights. */
@@ -27,19 +31,21 @@ const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'B
 const GLOW_SPACINGS = [0.25, 0.5, 1, 2] as const;
 const GLOW_HELP = 'Veilleuses : petits points lumineux espacés · Bandeau LED : bande lumineuse continue ; ils brillent sans éclairer (aucune lampe en plus)';
 /** Kinds of barriers (lot TR-2) and their usual heights, offered in the bar. */
-const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' };
+const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' };
 /** Names of the styles of a kind (lot TR-8): the kind's own first (absent from the room). */
-const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail', paint: 'Pleine' };
+const STYLE_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Lisses', cord: 'Corde', handrail: 'Ronde', bumper: 'Rail', paint: 'Pleine' };
 const BARRIER_STYLE_NAMES: Record<NonNullable<Barrier['style']>, string> = { bars: 'Barreaux', panel: 'Tôle perforée', cables: 'Câbles tendus', glass: 'Vitre', tube: 'Tube simple', frame: 'Verre feuilleté', mesh: 'Grillage', planks: 'Planches', square: 'Carrée', double: 'Double', belt: 'Sangle', chain: 'Chaîne', dashes: 'Tirets', hazard: 'Hachurée', arrows: 'Flèches' };
 const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
-  plinth: [0.05, 0.08, 0.12, 0.2], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2], paint: [0.03],
+  plinth: [0.05, 0.08, 0.12, 0.2], 'low-wall': [0.3, 0.5, 0.75, 1, 1.25, 1.5], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1], bumper: [0.08, 0.12, 0.2], paint: [0.03],
 };
 /** Widths of a painted band (half-widths, m): 5, 8 and 10 cm. */
 const PAINT_RADII = [0.025, 0.04, 0.05] as const;
+/** Thicknesses of a low wall (half, m): 5 to 20 cm. */
+const LOW_WALL_RADII = [0.025, 0.05, 0.075, 0.1] as const;
 const BARRIER_HELP = 'Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur · Rail anti-choc : bande épaisse contre le mur, vers 30 cm';
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
-export interface TubeHost {
+export interface TubeHost extends Pick<ArrowHost, 'gizmo'> {
   room(): Room | undefined;
   commit(room: Room): boolean;
   ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
@@ -76,17 +82,12 @@ const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gai
 const LOOK_HELP = 'Rendu du câble : nu (souple, il pend), sous gaine (tube rond rigide, à angle droit) canalisation préfabriquée (conduit plat, rigide, à angle droit), chemin de câbles (gouttière ouverte) ou passe-câble au sol (rampe basse que le robot franchit)';
 /** Grid along the surface a point is laid on (docs/55 § 5.1). */
 const SURFACE_GRID = 0.05;
-/** A tube's points with one moved: a pipe, a conduit or a busbar at right angles again (docs/55 § 5.4). */
-const moveTubePoint = (tube: Tube, index: number, to: TubePoint, base: readonly TubePoint[] = tube.points): TubePoint[] => {
-  const points = base.map((item, i) => (i === index ? to : item));
-  return rigidTube(tube) ? [...squareTube(points)] : points;
-};
 
 const HINT_DRAW: Record<'cable' | 'rigid', string> = {
   cable: 'Clic sur une surface : point de passage · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
   rigid: 'Clic sur une surface : point de passage, à angle droit · Maj : tronçon libre · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
 };
-const HINT_SELECTED = 'Glisser une croix : le point suit les surfaces (en l’air : il glisse à sa hauteur) · Maj en glissant : il monte ou descend, hors de sa surface · Ctrl : il revient sur une surface · X, Y ou Z en glissant : le tenir sur cet axe · Glisser un petit « + » bleu : nouveau point · Flèches, Page↑ Page↓ : décaler le point choisi de 5 cm (Alt : 1 cm) · Suppr : retirer le point, ou le tube';
+const HINT_SELECTED = `${POINT_HELP}, ou le tube · Ctrl en glissant : reposer sur une surface`;
 /** The surface a point lies on, by its face (1 to 6), in the list of points (lot C4). */
 const FACE_WORDS = ['contre une face tournée vers +X', 'contre une face tournée vers −X', 'posé au sol ou sur un dessus', 'sous un plafond', 'contre une face tournée vers +Z', 'contre une face tournée vers −Z'];
 const HANDLE = 0.05;
@@ -126,7 +127,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   bar.innerHTML = `
     <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
     <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
-    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' || kind === 'paint' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
+    <div class="low-wall-finish" data-tube-finish hidden></div>
+    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' || kind === 'paint' || kind === 'low-wall' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
     <span class="tube-styles" role="group" aria-label="Style de la bordure" data-tube-styles></span>
     <select data-tube-glow aria-label="Sorte de balisage" title="${GLOW_HELP}">${GLOW_KINDS.map(kind => `<option value="${kind}">${GLOW_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-height aria-label="Hauteur de la bordure" title="Hauteur de la bordure"></select>
@@ -137,7 +139,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
     <span class="tube-sprinklers" data-tube-sprinklers-box hidden><button type="button" data-tube-sprinklers title="Une branche sous le plafond de chaque pièce voisine du même niveau, une tête de sprinkler pour environ 9 m² (générer à nouveau remplace les branches)">Générer les sprinklers</button><button type="button" data-tube-sprinklers-off title="Retirer les branches générées depuis ce tuyau">Retirer</button></span>
-    <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par salle)"></select>
+    <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par niveau)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>
@@ -151,6 +153,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const radiusSelect = q<HTMLSelectElement>('[data-tube-radius]');
   const lookSelect = q<HTMLSelectElement>('[data-tube-look]');
   const kindSelect = q<HTMLSelectElement>('[data-tube-kind]');
+  const finishBox = q<HTMLElement>('[data-tube-finish]');
   const styleBox = q<HTMLElement>('[data-tube-styles]');
   const heightSelect = q<HTMLSelectElement>('[data-tube-height]');
   const glowSelect = q<HTMLSelectElement>('[data-tube-glow]');
@@ -196,10 +199,19 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
    */
   let drag: { pointer: number; index: number; base: readonly TubePoint[]; added: boolean; moved?: TubePoint; axis?: 0 | 1 | 2; lock?: Axis } | undefined;
   let notice: string | undefined;
+  /** The X, Y and Z arrows on the chosen point (POINTS-2). */
+  const arrows = pointArrows(host);
 
   const canvas = () => stage.querySelector('canvas');
   const tubes = () => routesOf(host.room()?.routes).filter(isTube);
   const chosen = () => tubes().find(route => route.id === selected);
+  /** Its points with one moved: a pipe, a conduit or a busbar stays at right angles (docs/55 § 5.4). */
+  const moveTubePoint = (tube: Tube, index: number, to: TubePoint, base?: readonly TubePoint[]) => movedTube(tube, index, to, tubes(), base);
+  /** Where the chosen point stands (none chosen, or a tube being drawn: undefined). */
+  const chosenAt = () => {
+    const at = !draft && point !== undefined ? chosen()?.points[point] : undefined;
+    return at && centreOf(at);
+  };
   /** Profile and settings the bar shows: the chosen tube's, else the next one's. */
   /** Pipes, conduits and busbars go at right angles; a bare cable goes through its points. */
   const rigid = () => {
@@ -215,7 +227,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** The surface under the pointer and the point a tube of `radius` goes through there. */
   function pick(x: number, y: number, radius: number) {
     const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
-    const hit = surfaceHit(host.surfaces(), origin, direction);
+    let hit = surfaceHit(host.surfaces(), origin, direction);
+    const settings = shown();
+    if (hit && hit.face !== 3 && settings.profile === 'barrier' && settings.kind === 'low-wall') {
+      // A low wall stands on the ground: a click on a wall gives the foot of that wall.
+      const from = [0, 1, 2].map(axis => hit!.at[axis]! + hit!.normal[axis]! * 0.02) as unknown as Vec3;
+      const ground = surfaceHit(host.surfaces(), from, [0, -1, 0]);
+      if (ground) hit = { ...ground, distance: hit.distance };
+    }
     return hit ? { hit, point: tubePointAt(hit, radius, SURFACE_GRID), origin, direction } : undefined;
   }
 
@@ -271,15 +290,18 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const cross = (at: Vec3, half: number, color: readonly [number, number, number]) => marks.mark(at, half, color);
     const tube = chosen();
     if (tube && !draft) {
-      const hot = drag?.index ?? point;
-      const base = drag?.base ?? tube.points;
-      const points = base.map((item, index) => (index === drag?.index && drag.moved ? drag.moved : item));
+      // While a point is dragged, those that follow it are shown where they go (POINTS-2).
+      const shape = drag && (drag.moved || drag.added) ? moveTubePoint(tube, drag.index, drag.moved ?? drag.base[drag.index]!, drag.base) : undefined;
+      const hot = shape?.index ?? point;
+      const points = shape?.points ?? tube.points;
       // « + » handles in the middle of each part (lot TR-1): dragged, they add a point there.
       marks.points(points.map(centreOf), hot, HANDLE + tube.radius, !drag && points.length < ROUTE_LIMITS.tubePoints);
       // The axes through the chosen point; the one it is held on (Maj, or X Y Z), long.
       const at = hot !== undefined ? points[hot] : undefined;
-      if (at) marks.axes(centreOf(at), 0.25 + tube.radius, drag?.lock ?? drag?.axis);
-    }
+      const held = drag?.lock ?? drag?.axis;
+      if (at && (held !== undefined || !host.gizmo)) marks.axes(centreOf(at), 0.25 + tube.radius, held);
+      arrows.show(at && centreOf(at), held);
+    } else arrows.show(undefined);
     for (const item of draft?.points ?? []) cross(centreOf(item), HANDLE, [1, 1, 1]);
     if (active && hover) {
       const settings = shown();
@@ -294,7 +316,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const shownRoutes: RouteData[] = [...host.room()?.routes ?? []];
     const tube = chosen();
     if (drag && tube && (drag.moved || drag.added)) {
-      const points = moveTubePoint(tube, drag.index, drag.moved ?? drag.base[drag.index]!, drag.base);
+      const { points } = moveTubePoint(tube, drag.index, drag.moved ?? drag.base[drag.index]!, drag.base);
       if (!tubeTooClose(points)) shownRoutes.splice(shownRoutes.findIndex(item => item.id === tube.id), 1, { ...tube, points });
     }
     const pending = draftTube(hover);
@@ -328,10 +350,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.setAttribute('aria-pressed', String(button.dataset.tubeColor === settings.color));
     const paint = settings.profile === 'barrier' && settings.kind === 'paint';
     const look = settings.profile === 'cable' ? settings.look : settings.profile;
-    const radii = paint ? [...PAINT_RADII] : [...RADII[look]];
+    const lowWall = settings.profile === 'barrier' && settings.kind === 'low-wall';
+    const radii = paint ? [...PAINT_RADII] : lowWall ? [...LOW_WALL_RADII] : [...RADII[look]];
     if (!radii.includes(settings.radius)) radii.push(settings.radius);
     radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${paint ? `${Math.round(value * 200)} cm de large` : look === 'busbar' ? section(value) : look === 'tray' ? `${Math.round(value * 2 * TRAY.half * 100)} cm de large` : look === 'protector' ? `${Math.round(value * 2 * PROTECTOR.half * 100)} cm de large` : size(value)}</option>`).join('');
-    radiusSelect.title = radiusSelect.ariaLabel = paint || look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
+    radiusSelect.title = radiusSelect.ariaLabel = paint || look === 'tray' || look === 'protector' ? 'Largeur' : look === 'busbar' ? 'Section' : lowWall ? 'Épaisseur du muret' : look === 'barrier' ? 'Épaisseur des poteaux et barres' : look === 'glow' ? 'Taille des veilleuses ou largeur du bandeau' : 'Diamètre';
     glowSelect.hidden = kind !== 'glow';
     spacingSelect.hidden = !(settings.profile === 'glow' && settings.kind === 'dots');
     if (settings.profile === 'glow') {
@@ -343,6 +366,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     kindSelect.hidden = heightSelect.hidden = styleBox.hidden = kind !== 'barrier';
     // A painted band (lot TR-7b) is chosen in « Marquage »: neither a kind nor a height of its own.
     if (paint) kindSelect.hidden = heightSelect.hidden = true;
+    // A low wall has its own tool, beside the rooms (lot MURET-2): its material in place of a kind.
+    if (lowWall) kindSelect.hidden = true;
+    const finish = lowWall ? (settings as BarrierSettings).finish : undefined;
+    colors.hidden = finish !== undefined;
+    showFinish(lowWall, finish);
     if (settings.profile === 'barrier') {
       // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
       kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
@@ -396,24 +424,46 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     if (settings.profile === 'glow') {
       const name = GLOW_NAMES[settings.kind];
-      title.textContent = tube ? `${name} « ${tube.id} »` : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
+      title.textContent = tube ? numberedName(name, tube.id) : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
       remove.title = `Supprimer ${settings.kind === 'dots' ? 'les veilleuses' : 'le bandeau'} (Suppr)`;
     } else if (settings.profile === 'barrier') {
       const name = BARRIER_NAMES[settings.kind];
-      const feminine = settings.kind !== 'cord';
-      title.textContent = tube ? `${name} « ${tube.id} »` : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
+      const feminine = settings.kind !== 'cord' && settings.kind !== 'low-wall' && settings.kind !== 'bumper';
+      title.textContent = tube ? numberedName(name, tube.id) : `${feminine ? 'Nouvelle' : 'Nouveau'} ${name.toLowerCase()}`;
       remove.title = `Supprimer ${feminine ? 'la' : 'le'} ${name.toLowerCase()} (Suppr)`;
     } else {
       const noun = look === 'busbar' ? 'canalisation' : look === 'tray' ? 'chemin de câbles' : look === 'protector' ? 'passe-câble' : kind === 'cable' ? 'câble' : 'tuyau';
       const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : look === 'tray' ? 'Chemin de câbles' : look === 'protector' ? 'Passe-câble' : kind === 'cable' ? 'Câble' : 'Tuyau';
-      title.textContent = tube ? `${name} « ${tube.id} »` : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
+      title.textContent = tube ? numberedName(name, tube.id) : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
       remove.title = `Supprimer ${look === 'busbar' ? 'la' : 'le'} ${noun} (Suppr)`;
     }
     remove.hidden = !tube;
     info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
     const from = tube?.profile === 'pipe' ? tube.from : undefined;
-    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis « ${from} » : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis le ${numberedName('tuyau', from)} : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
     showPoints(tube && !draft ? tube : undefined);
+  }
+
+  let finishKey = '';
+  /** « Uni » (a plain colour) or a material of the walls, with the same cards and « Régler… » as a room's. */
+  function showFinish(shownNow: boolean, finish: Barrier['finish']) {
+    finishBox.hidden = !shownNow;
+    const key = shownNow ? JSON.stringify([selected, finish]) : '';
+    if (key === finishKey) return;
+    finishKey = key;
+    finishBox.replaceChildren();
+    if (!shownNow) return;
+    const plain = document.createElement('button');
+    plain.type = 'button';
+    plain.textContent = 'Couleur unie';
+    plain.title = 'Sans matière : une couleur à choisir';
+    plain.dataset.tubePlain = '';
+    plain.setAttribute('aria-pressed', String(!finish));
+    plain.onclick = () => apply({ finish: undefined } as AnySettings);
+    const picker = surfacePresetPicker('walls', finish ?? { material: 'none' }, next => apply({ finish: next } as AnySettings), { room: () => host.room(), about: { title: 'Muret', hint: 'Tout le muret prend ce revêtement : les deux côtés, le dessus et les bouts.' } });
+    // Nothing to set on a plain colour.
+    if (!finish) picker.querySelector('.surface-preset-row')?.remove();
+    finishBox.append(plain, picker);
   }
 
   /** The chosen tube's points (lot C4): coordinates to type, a point added after or removed. */
@@ -464,13 +514,23 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     // Moved off its surface (along the face's normal): a point in the air; along it: it stays on it.
     const moved = withCoordinate(old, axis as 0 | 1 | 2, value);
-    point = index;
-    const points = moveTubePoint(tube, index, moved);
-    if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
-    else save(tube.id, item => ({ ...item, points }));
+    movePoint(tube, index, moved);
     pointsKey = '';
     refresh();
   });
+
+  /** Moves a point for good and keeps it chosen, wherever it now is in the list; or says why not. */
+  function movePoint(tube: Tube, index: number, to: TubePoint, base?: readonly TubePoint[]) {
+    const { points, index: at } = moveTubePoint(tube, index, to, base);
+    point = index;
+    if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
+    else if (points.length > ROUTE_LIMITS.tubePoints) notice = `Un tube a au plus ${ROUTE_LIMITS.tubePoints} points.`;
+    else if (save(tube.id, item => ({ ...item, points }))) {
+      point = at;
+      return true;
+    }
+    return false;
+  }
 
   /** A point after point `index`: halfway to the next one, or 25 cm further than the last. */
   function addPointAfter(tube: Tube, index: number) {
@@ -514,13 +574,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         if (next.signal === undefined) delete next.signal;
         if (!next.solid) delete next.solid;
         if ((next as { style?: string }).style === undefined) delete (next as { style?: string }).style;
+        if ((next as { finish?: unknown }).finish === undefined) delete (next as { finish?: unknown }).finish;
         return next;
       });
       // The signal belongs to that cable: the next one starts without.
       delete (change as { signal?: string }).signal;
       if (tube.profile === 'cable') cable = defined({ color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change }) as CableSettings;
       else if (tube.profile === 'pipe') pipe = defined({ color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change }) as PipeSettings;
-      else if (tube.profile === 'barrier') barrier = defined({ kind: tube.kind, style: tube.style, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
+      else if (tube.profile === 'barrier') barrier = defined({ kind: tube.kind, style: tube.style, finish: tube.finish, color: tube.color, radius: tube.radius, height: tube.height, solid: tube.solid, ...change }) as BarrierSettings;
       else glow = defined({ kind: tube.kind, color: tube.color, radius: tube.radius, spacing: tube.spacing, ...change }) as GlowSettings;
     } else if (profile === 'cable') cable = defined({ ...cable, ...change }) as CableSettings;
     else if (profile === 'pipe') pipe = defined({ ...pipe, ...change }) as PipeSettings;
@@ -539,7 +600,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const room = host.room();
     const main = chosen();
     if (!room || !main || main.profile !== 'pipe') return;
-    if (generate && !room.floorPlan) notice = 'Sprinklers : la salle n’a pas de plan d’étage (ses pièces donnent où mettre les branches).';
+    if (generate && !room.floorPlan) notice = 'Sprinklers : le niveau n’a pas de plan d’étage (ses pièces donnent où mettre les branches).';
     else {
       const routes = withSprinklers(room.routes ?? [], main, room.floorPlan, generate);
       const count = branchesOf(routes, main.id).length;
@@ -574,7 +635,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const tube = draftTube();
     const problem = !tube
       ? (draft.points.length < 2 ? 'Un tube demande au moins deux points : cliquez sur une surface pour en poser.' : 'Ce tube ne tient pas : deux points sont trop proches, ou il y en a trop.')
-      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
+      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Un niveau a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
     if (problem || !tube) {
       notice = problem;
       refresh();
@@ -604,7 +665,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   function removeChosen(whole = false) {
     const tube = chosen();
     if (!tube) return;
-    const fewer = !whole && point !== undefined ? removeTubePoint(tube.points, point) : undefined;
+    const fewer = !whole && point !== undefined ? tubeWithout(tube, point, tubes()) : undefined;
     if (fewer && !tubeTooClose(fewer)) {
       save(tube.id, item => ({ ...item, points: fewer }));
       point = undefined;
@@ -655,6 +716,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** Where a dragged point goes (lot TR-1): along its axis with Maj, in its plane in the air, else on the surfaces. */
   function dragTo(event: PointerEvent, tube: Tube, grabbed: TubePoint): TubePoint | undefined {
     if (!drag) return undefined;
+    // An arrow dragged: along its axis, whatever the point lies on.
+    if (arrows.dragging) {
+      const pulled = arrows.pull(event.clientX, event.clientY);
+      return pulled ? withCoordinate(grabbed, pulled.axis, pulled.value) : drag.moved;
+    }
     const { origin, direction } = host.ray(event.clientX, event.clientY) as { origin: Vec3; direction: Vec3 };
     // X, Y or Z pressed while dragging (lot POINTS-1): the point is held on that axis.
     if (drag.lock !== undefined) {
@@ -698,7 +764,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     removePoint() {
       const tube = chosen();
       if (!tube || point === undefined) return;
-      const fewer = removeTubePoint(tube.points, point);
+      const fewer = tubeWithout(tube, point, tubes());
       if (!fewer || fewer.length < 2) notice = 'Un tube garde deux points au moins : supprimez le tracé pour l’enlever.';
       else if (tubeTooClose(fewer)) notice = 'Sans ce point, ses voisins se toucheraient : il reste.';
       else {
@@ -731,8 +797,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         draft = undefined;
       }
       // A pipe preset says whether it is solid (absent: not); a cable has no such setting.
-      // A barrier preset says its style too (absent: the kind's own).
-      apply((next === 'cable' || next === 'glow' ? settings : { ...settings, solid: (settings as PipeSettings).solid, ...(next === 'barrier' ? { style: (settings as BarrierSettings).style } : {}) }) as AnySettings);
+      // A barrier preset says its style and its material too (absent: the kind's own, a plain colour).
+      apply((next === 'cable' || next === 'glow' ? settings : { ...settings, solid: (settings as PipeSettings).solid, ...(next === 'barrier' ? { style: (settings as BarrierSettings).style, finish: (settings as BarrierSettings).finish } : {}) }) as AnySettings);
     },
     /** A tube computed elsewhere (« Relier deux objets »): recorded like a drawn one. */
     place(points: readonly TubePoint[]): string | undefined {
@@ -770,6 +836,13 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       notice = undefined;
       const grabbed = !draft ? grabAt(event.clientX, event.clientY) : undefined;
       const current = chosen();
+      // A ball first, then the arrows of the chosen point, then a « + » (POINTS-2, as the ducts).
+      if (current && point !== undefined && (!grabbed || grabbed.insert !== undefined) && arrows.press(chosenAt(), event.clientX, event.clientY)) {
+        event.target.setPointerCapture(event.pointerId);
+        drag = { pointer: event.pointerId, index: point, base: current.points, added: false };
+        refresh();
+        return true;
+      }
       if (grabbed && current) {
         event.target.setPointerCapture(event.pointerId);
         const base = grabbed.insert === undefined ? current.points : insertTubePoint(current.points, grabbed.insert, middleOf(current.points, grabbed.insert));
@@ -797,7 +870,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         }
         const picked = place(event.clientX, event.clientY, liftOf(shown()));
         if (!picked) return true;
-        if (picked.host) notice = `Raccordé au tuyau « ${picked.host.id} » : un té se pose à la jonction. ${draft?.points.length ? 'Entrée pour terminer ici.' : 'Cliquez les points suivants.'}`;
+        if (picked.host) notice = `Raccordé au ${numberedName('tuyau', picked.host.id)} : un té se pose à la jonction. ${draft?.points.length ? 'Entrée pour terminer ici.' : 'Cliquez les points suivants.'}`;
         if (!draft) {
           draft = { points: [], groups: [] };
           selected = undefined;
@@ -832,6 +905,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         preview();
         return true;
       }
+      if (!event.buttons && arrows.hover(chosenAt(), event.clientX, event.clientY)) drawGuides();
       if (!active || event.buttons) return false;
       const placed = place(event.clientX, event.clientY, liftOf(shown()));
       hover = placed?.point;
@@ -844,22 +918,21 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       if (!drag || event.pointerId !== drag.pointer) return false;
       const { index, moved, base, added } = drag;
       drag = undefined;
+      arrows.release();
       const tube = chosen();
       // A « + » let go where it was taken still adds its point, in the middle of the part.
       if (keep && tube && (added || (moved && moved.join() !== base[index]!.join()))) {
-        const points = moveTubePoint(tube, index, moved ?? base[index]!, base);
-        if (tubeTooClose(points)) notice = added ? 'Pas de point ici : il tomberait sur son voisin.' : 'Ce point tomberait sur son voisin : il reste où il était.';
-        else if (!save(tube.id, item => ({ ...item, points }))) point = undefined;
+        if (!movePoint(tube, index, moved ?? base[index]!, base) && added) point = undefined;
       } else if (added) point = undefined;
       refresh();
       return true;
     },
     keyDown(event: KeyboardEvent): boolean {
       const key = event.key.toLowerCase();
-      const lock = drag && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
+      const lock = drag && !arrows.dragging && !event.ctrlKey && !event.metaKey ? lockOf(key) : undefined;
       if (drag && lock !== undefined) {
         drag.lock = toggledLock(drag.lock, lock);
-        notice = drag.lock === undefined ? undefined : `Point tenu sur l’axe ${AXIS_NAMES[drag.lock]} (${AXIS_NAMES[drag.lock]} encore : libre).`;
+        notice = heldText(drag.lock);
         refresh();
         return true;
       }
@@ -884,9 +957,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       const tube = chosen();
       if (nudge && tube && point !== undefined && !drag && !event.ctrlKey && !event.metaKey) {
         const moved = nudged(tube.points[point]!, nudge.axis, nudge.delta);
-        const points = moveTubePoint(tube, point, moved);
-        if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
-        else save(tube.id, item => ({ ...item, points }));
+        movePoint(tube, point, moved);
         refresh();
         return true;
       }
@@ -923,6 +994,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       selected = undefined;
       drag = undefined;
       bar.hidden = true;
+      arrows.release();
+      arrows.show(undefined);
       host.guides([]);
       host.handles?.([]);
     },

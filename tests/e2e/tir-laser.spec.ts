@@ -35,7 +35,7 @@ test.describe('téléphone', () => {
     await page.goto('./?page=jouer&scene=noir');
     await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
     await expect(page.locator('[data-touch-button="laser"]')).toBeHidden();
-    await page.goto('./?page=jouer&scene=complexe');
+    await openTestRoom(page, fixtureRoom('salles/tir-laser'));
     await expect(page.locator('[data-touch-button="laser"]')).toBeVisible({ timeout: 40_000 });
   });
 });

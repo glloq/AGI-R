@@ -48,18 +48,19 @@ describe('plateforme paramétrique (lot P-0)', () => {
     expect(box.max[0] - box.min[0]).toBeCloseTo(1.2, 3);
   });
 
-  it('joué : R-01 monte des marches de 12 cm d’un petit saut chacune, et la rambarde l’arrête', () => {
+  it('joué : R-01 monte des marches de 12 cm en sautant, et la rambarde l’arrête', () => {
     const steps = platform({ w: 1, d: 1.5, h: 0.36, kind: 3 }, 0, 0);
     const world = new World(roomSchema.parse({ ...shell(), spawn: [0, 0, -1.6], entities: [...shell().entities, steps] }));
     world.placeRobot(0, -1.6, 0);
     let last = -Infinity;
     for (let i = 0; i < 300 && world.player[1] < 0.36 - 1e-6; i++) {
-      // Stopped against the next step: a small hop.
+      // Stopped against the next step: a jump.
       const stalled = world.player[2] < last + 1e-4;
       last = world.player[2];
       if (i > 3 && stalled) world.apply({ type: 'jump' });
       world.step(0, 1, 1 / 30);
     }
+    for (let i = 0; i < 20; i++) world.step(0, 0, 1 / 30);
     expect(world.player[1]).toBeCloseTo(0.36, 4);
 
     // A square deck 10 cm high with a railing: from the side, the rail stops R-01.

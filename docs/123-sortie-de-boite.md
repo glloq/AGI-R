@@ -44,7 +44,7 @@ Nouvelles actions de R-01 (Animer › piste Robot, Orchestrer › action Robot) 
 « Pièce articulée » (`model.part`) accepte maintenant −1 à 1 : une liaison qui tourne des deux
 côtés du repos (le bras d'atelier importé, 1 = 100°).
 
-Dans Complexe (`parties/80-sortie-de-boite.ts`) : plateau (0,9 ; 5,4) avec sa zone, bras importé
+Sur la carte de test `complexe-valides` (`80-sortie-de-boite.ts`, sortie de Complexe par docs/178) : plateau (0,9 ; 5,4) avec sa zone, bras importé
 (`agi-r-bras.glb`, échelle 0,5, pied en (0,3 ; 6,1)), bac « Bac de pièces de robot ». Les poses
 du bras (base, épaule, coude, poignet) sont calculées une fois contre son fichier pour mettre la
 pince sur le haut de la camisole, pince vers le bas ; clip de 15,5 s, deux plans de caméra, sons.

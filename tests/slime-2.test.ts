@@ -7,7 +7,7 @@ import { builtinBehaviours } from '../src/content/builtin-logic';
 import { soundsForPlay } from '../src/content/sound-export';
 import { actionKey, objectActions, objectTriggers, reactionObjects, reactionSentence } from '../src/content/reaction-words';
 import { cuesOf, isSoundSource, usageOf } from '../src/apps/sound-editor/source-kind';
-import { at, direct, settle } from './complexe-kit';
+import { at, directValides, settle } from './complexe-kit';
 import { inspectorProfile } from '../src/content/inspector-profile';
 import { World } from '../src/runtime/world';
 
@@ -132,7 +132,7 @@ describe('Ordres au slime (SLIME-2)', () => {
   });
 
   it('Complexe : la porte sombre réveille le slime, sa fermeture le renvoie dormir', () => {
-    const w = new World(direct());
+    const w = new World(directValides());
     const it = () => w.slimes!.actor('slime-sombre')!;
     at(w, 8.55, 4.35, -Math.PI / 2);
     settle(w);

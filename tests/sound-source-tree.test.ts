@@ -33,5 +33,5 @@ test('Sons : sans plan d’étage, les sources forment un seul groupe au nom du 
   const plain = { title: 'Salle seule', floorPlan: undefined };
   expect(sourceGroups(plain, undefined, noisy, () => 0)).toEqual([{ key: 'room', label: 'Salle seule', storey: 0, sources: noisy }]);
   expect(sourceGroups(plain, undefined, [], () => 0)).toEqual([]);
-  expect(sourceGroups(room, roomOwners(room), noisy.filter(entity => entity.mechanism?.type === 'speaker'), storeyOf).map(group => group.label)).toEqual(['Accueil', 'Étage de ZIA']);
+  expect(sourceGroups(room, roomOwners(room), noisy.filter(entity => entity.mechanism?.type === 'speaker'), storeyOf).map(group => group.label)).toEqual(['Accueil', 'Salle rouge', 'Étage de ZIA']);
 });

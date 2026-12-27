@@ -1,12 +1,13 @@
-// Passe UX de l'onglet Animer (lots ANIMER-2 à 4, docs/127), sur Complexe : l'animation lancée par
+// Passe UX de l'onglet Animer (lots ANIMER-2 à 4, docs/127), sur la sortie de boîte et sur un bras animé : l'animation lancée par
 // une réaction n'est plus « jamais lancée », la timeline parle en mots, une piste choisit son objet,
 // les articulations du bras sont groupées, le panneau s'ajuste à son contenu.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
-test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau ajusté', async ({ page }) => {
+test('Animer : qui lance l’animation, les actions de R-01 dans leur colonne', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&atelier=animer');
+  await openTestRoom(page, fixtureRoom('salles/sortie-de-boite'), { atelier: 'animer' });
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const clip = page.locator('[data-anim-clip]');
 
@@ -34,9 +35,17 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   });
   expect(spilled).toBe(0);
 
+});
+
+test('Animer : pistes lisibles, bras articulé, panneau ajusté', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openTestRoom(page, fixtureRoom('salles/bras-anime'), { atelier: 'animer' });
+  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  const clip = page.locator('[data-anim-clip]');
   await page.locator('[data-anim-tab="timeline"]').click();
 
-  // The red room's arm: one « Articulation » track per joint, under the arm's name.
+  // The arm: one « Articulation » track per joint, under the arm's name.
   await clip.selectOption('bras-salue');
   await expect(page.locator('.anim-head-group')).toContainText('Bras de la salle rouge');
   // Its five joints, and the smoke it lets out (docs/175).
