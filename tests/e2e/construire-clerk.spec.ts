@@ -14,7 +14,7 @@ test('guichet de CLERK : posé, une sortie ajoutée, sa condition choisie, puis 
   await openTestRoom(page, { ...room, links: links.filter(link => link.to !== 'switch-1-gate') }, { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
-  await openTool(left, 'Départ et sortie');
+  await openTool(left, 'Personnages');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="clerk"]').click();
   await side.locator('[data-equipment-item]').filter({ hasText: 'CLERK' }).click();

@@ -824,7 +824,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
         case 'capability': if (step.op === 'teach' && !taughtCapabilities.includes(step.capability)) issue([...at, 'op'], 'Seul l’appareil photo a une explication à l’écran.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
-        case 'companion': if (!entities.get(step.entity)?.companion) issue([...at, 'entity'], 'Cette action commande un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
+        case 'companion': if (!entities.get(step.entity)?.companion) issue([...at, 'entity'], 'Cette action commande un robot chien absent du niveau, ou qui ne réagit pas à R-01.'); break;
         case 'clerk':
           if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
           else if (!step.gesture && !step.text) issue(at, 'Choisissez un geste ou un texte.');
@@ -893,7 +893,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent du niveau.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
         case 'clerk': if (entities.get(trigger.entity)?.mechanism?.type !== 'clerk') issue(where, 'Ce déclencheur nomme un guichet absent du niveau.'); break;
-        case 'companion': if (!entities.get(trigger.entity)?.companion) issue(where, 'Ce déclencheur nomme un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
+        case 'companion': if (!entities.get(trigger.entity)?.companion) issue(where, 'Ce déclencheur nomme un robot chien absent du niveau, ou qui ne réagit pas à R-01.'); break;
         case 'z-pet': if (entities.get(trigger.entity)?.mechanism?.type !== 'z-pet') issue(where, 'Ce déclencheur nomme un Z-PET absent du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;

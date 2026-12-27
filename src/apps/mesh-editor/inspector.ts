@@ -379,15 +379,16 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   }
   /** The gesture last chosen in « Gestes » of a character of the kit (lot CLERK-3). */
   let gesture = '';
-  /** Plays a gesture of the game on a copy of CLERK or of the Z-PET, round and round, each part kept within its limits (view only). */
+  /** Plays a gesture of the game on a copy of a character of the kit, round and round, each part kept within its limits (view only). */
   async function playGesture(id: string) {
     stopMotion();
     const puppet = puppetIn(model.asset.config.parts)?.puppet;
-    if (!puppet?.gestures[id]) return;
+    const chosen = puppet?.tries?.[id] ?? puppet?.gestures[id];
+    if (!puppet || !chosen) return;
     gesture = id;
     const { id: played } = model.asset;
-    const tracks = new Map((await puppetGestureKeys(puppet, id)).map(track => [track.part, track.keys]));
-    const { seconds } = puppet.gestures[id];
+    const tracks = new Map((await puppetGestureKeys(puppet, id, true)).map(track => [track.part, track.keys]));
+    const { seconds } = chosen;
     stopMotion();
     const since = performance.now() / 1000;
     element.dataset.meshGesturePlaying = id;
@@ -411,7 +412,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   function gesturesBox() {
     const copy = puppetIn(model.asset.config.parts);
     if (!copy) return undefined;
-    const { gestures, name, first } = copy.puppet;
+    const { name, first } = copy.puppet, gestures = { ...copy.puppet.tries, ...copy.puppet.gestures };
     if (!gestures[gesture]) gesture = first;
     const playing = element.dataset.meshGesturePlaying !== undefined;
     const pick = choice(Object.entries(gestures).map(([id, { label, seconds }]) => [id, `${label} (${String(seconds).replace('.', ',')} s)`] as Pair), gesture, value => void playGesture(value), 'Geste à essayer');
@@ -968,6 +969,8 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function jointsBox() {
     const { parts } = model.asset.config;
+    // « cuisse-avant-droite » reads as words; its identifier stays in its own settings (FINITION-9).
+    const spoken = (id: string) => { const words = id.replace(/-/g, ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
     const kits = new Map(puppetIn(parts)?.parts.map(({ part, kit }) => [part.id, kit]));
     let group: string | undefined;
     const rows = parts.flatMap(part => {
@@ -987,12 +990,12 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         model.posePart(part.id, Number(slider.value));
         value.textContent = read(Number(slider.value));
       };
-      const name = button(kit?.label ?? part.id, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
+      const name = button(kit?.label ?? spoken(part.id), () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
       name.className = 'mesh-joint-name';
       // Its two ends, on each side of its slider: set here, or one by one in the part's own settings.
       const limits = unit === '°' ? { step: 5, min: -3600, max: 3600 } : { step: 0.01, min: -10, max: 10 };
       const end = (label: string, at: number, data: string, change: (value: number) => void) => {
-        const control = numberField(`${label} (${unit})`, at, change, { ...limits, data: `joint-${part.id}-${data}` }).querySelector('input')!;
+        const control = numberField(`${label} (${unit})`, unit === '°' ? Math.round(at * 10) / 10 : at, change, { ...limits, data: `joint-${part.id}-${data}` }).querySelector('input')!;
         control.title = `${label} de « ${kit?.label ?? part.id} », en ${unit}`;
         return control;
       };

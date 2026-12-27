@@ -4,14 +4,14 @@ Demande de greg (2026-12-27) : animer le quadrupède du kit comme CLERK, avec de
 
 ## 1. Ses articulations
 
-Dans Animer, le robot chien choisi montre 16 curseurs, sans copie dans Meshs :
+Dans Animer, le robot chien choisi montre 20 curseurs, sans copie dans Meshs :
 
 | Groupe | Curseurs |
 |---|---|
 | Corps | monte, se cabre, penche, tourne |
 | Tête | tourne, se lève, penche |
 | Antenne | remue |
-| Quatre pattes | cuisse et genou de chacune |
+| Quatre pattes | cuisse, genou et écart sur le côté de chacune (CHIEN-2) |
 
 - **Les pattes restent au sol** quand le corps bouge : elles cherchent leur appui toutes seules. Une patte prise par une animation ne le cherche plus.
 - **Ce qu'une animation ne touche pas continue** : on peut ne tourner que la tête pendant qu'il marche.
@@ -31,7 +31,7 @@ Treize gestes tout faits : s'asseoir, se coucher, dormir, donner la patte, s'ét
 Fiche du robot chien, section « Avec R-01 » :
 
 - **Réagit à R-01**, coché sur un robot chien neuf. Ceux des niveaux déjà faits ne changent pas.
-- **Le voit à moins de** 0,5 à 6 m.
+- **Le voit à moins de** 0,5 à 6 m, si rien ne le cache : un mur l'arrête, un meuble bas non (CHIEN-2). Caché moins d'une demi-seconde, R-01 n'est pas perdu de vue.
 - **Le suit de la tête**, et **S'arrête et l'attend** s'il a un trajet.
 - **Gestes**, un par moment : R-01 approche, s'éloigne, lui barre la route. ✎ en fait une animation à soi dans Animer.
 
@@ -49,8 +49,7 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 
 ## 6. Limites
 
-- Une copie faite dans Meshs garde ses pièces et ses curseurs, mais n'a ni la marche automatique ni ces gestes.
-- Il voit R-01 à travers un mur : seules la distance et la hauteur comptent.
+- Une copie faite dans Meshs avant CHIEN-2 n'a que ses pattes : elle ne marche pas et ne fait pas ces gestes. Sa fiche le dit ; il faut remettre le modèle d'origine et refaire la copie.
 - Il ne suit pas R-01 et ne le contourne pas ; sa boîte de collision ne suit pas ses poses.
 - Un demi-tour sur place déjà commencé se finit pendant le geste.
 
@@ -74,3 +73,13 @@ Demande de greg (2026-12-27) : les mêmes curseurs directs pour le reste du kit.
 - Une machine étirée garde des mètres lus à sa taille d'origine.
 - L'animation ne change que l'image : collisions, pièces transportées et cycle de la machine ne la suivent pas. Un effet (jet de peinture, étincelles) reste où il est.
 - Four de passage et palettes : rien n'y bouge, donc aucun curseur.
+
+## 8. Sa copie dans Meshs (CHIEN-2)
+
+Suite « 2 et 3 go » de greg (2026-12-27).
+
+- « Ouvrir dans Meshs » donne une copie en 20 pièces mobiles, une par articulation, avec un min et un max réglables. Sa marche s'y joue dès l'ouverture ; la marche et les treize gestes s'essaient dans « Gestes de Robot chien ».
+- Publiée, la copie reste un robot chien : elle marche sur son trajet, suit R-01 de la tête, fait ses gestes et suit ses animations, dans les limites réglées. Une pièce ajoutée par l'auteur ne bouge que par une animation.
+- Elle garde ses proportions dans la boîte carrée du robot chien, posée au sol.
+- Si une articulation du corps a été retirée, les pattes se posent sans elle.
+- `content/quadruped-parts.ts`, `rendering/mesh-asset/quadruped-source.ts` ; c'est l'animation du kit (`assets-decor-34.ts`) qui bouge la copie, comme pour CLERK et le Z-PET.

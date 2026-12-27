@@ -44,7 +44,10 @@ Ces épreuves du niveau 2 tiennent en 5 à 18 réactions écrites en code. À la
 - « Remettre une caisse » : le choix « au pied de » liste les objets posés par l'auteur avant ceux du plan. Le repère suit « Réemployer » et « Objets de l'énigme ».
 - De loin, le « + » d'un côté de conduit trop court à l'écran (moins de 70 pixels) ne prend plus le clic.
 
+## Lot 4
+
+Le modèle « Une course chronométrée » reprend le départ et le minuteur du niveau 02 : « 3, 2, 1, GO ! » en très grand avec un son par chiffre, puis le temps restant en haut de l'écran, rouge les trois dernières secondes avec un son à chacune. Il quitte l'écran à l'arrivée comme au temps écoulé. R-01 doit entrer sur la marque : s'il y est déjà quand le niveau commence, rien ne part. La quitter avant « GO ! » reste un faux départ. Le temps se change dans l'action qui met « Temps restant » à 20 ; l'affichage, dans la fiche de cette mémoire (« à l'écran du joueur »).
+
 ## Reste
 
-- Le décompte de la course ne s'affiche pas encore à l'écran : le champ `hud` des mémoires est sur la branche du niveau 2.
 - « Lancer une réaction » reste grisé sans autre réaction (la raison est dite).

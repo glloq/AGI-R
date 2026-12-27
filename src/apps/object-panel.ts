@@ -922,7 +922,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
         el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
         el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).'),
-        el('li', {}, 'Finir : une « Sortie » (Outils › Interact), puis « Tester » et « Exporter », en haut.')));
+        el('li', {}, 'Finir : une « Fin du niveau » (Outils › Interactions › Départ et sortie), puis « Tester » et « Exporter », en haut.')));
     return section;
   }
 

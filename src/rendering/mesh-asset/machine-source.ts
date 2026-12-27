@@ -12,13 +12,14 @@ import { models as moreMachines } from '../kit/assets-decor-39';
 import { fitTo, REST, type Pose } from '../kit/machine-rig';
 import type { Mesher, Vec3 } from '../kit/mesher';
 import { hiddenTriangles } from '../kit/solids';
-import { QUADRUPED_LEGS } from '../../content/kit-joints';
 import { machineJointLabel } from '../../content/kit-joint-list';
-import { MACHINE_JOINTS } from '../../content/machine-joints';
+import { MACHINE_JOINTS, type JointedMachine } from '../../content/machine-joints';
 import { CLERK_PARTS } from '../../content/clerk-parts';
 import { clerkAsset } from './clerk-source';
 import { Z_PET_PARTS } from '../../content/z-pet-parts';
 import { zPetAsset } from './z-pet-source';
+import { QUADRUPED_PARTS } from '../../content/quadruped-parts';
+import { quadrupedAsset } from './quadruped-source';
 
 /*
  * MESHS-9 (greg 2026-12-23, docs/169): the machines of a production line (kit lot 37) and the mobile
@@ -55,7 +56,6 @@ interface Cycle<P> {
 
 const TURN = 2 * Math.PI;
 const even = (count: number) => Array.from({ length: count + 1 }, (_, k) => k / count);
-const turn = (part: number, id: string, label: string, axis: Joint['axis'], on?: number): Joint => ({ part, id, label, kind: 'turn', axis, ...(on === undefined ? {} : { on }) });
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Goes through `points` (one value per key), softly. */
 const through = (points: readonly number[], share: number) => {
@@ -136,23 +136,14 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
   },
 };
 
-const robotCycles: { readonly [K in Extract<MovingMachine, keyof typeof robots>]: Cycle<Motion> } = {
+const robotCycles: { readonly [K in Exclude<keyof typeof robots, 'quadruped'>]: Cycle<Motion> } = {
   agv: { seconds: 1.6, keys: [0, 1], input: 'loop', at: t => ({ forward: t * 2 * TURN * 0.075 }) },
   'robot-vacuum': { seconds: 7, keys: [0, 1], input: 'loop', at: t => ({ forward: t * TURN / 3 }) },
-  quadruped: {
-    // A stride of 30 cm at its usual speed.
-    seconds: 0.5, keys: even(12), input: 'loop', at: t => ({ forward: t * 0.3, going: 1 }),
-  },
   drone: { seconds: 4 * TURN / 31, keys: [0, 1], input: 'loop', at: t => ({ seconds: t * 4 * TURN / 31, air: 1 }) },
 };
 
-/** Four legs of two parts, a head and an aerial the walk leaves alone. */
-const quadrupedJoints: readonly Joint[] = [
-  ...QUADRUPED_LEGS.flatMap(([id, leg], k) => [turn(1 + k * 2, `cuisse-${id}`, `Cuisse ${leg}`, 'x'), turn(2 + k * 2, `patte-${id}`, `Patte ${leg}`, 'x', 1 + k * 2)]),
-  { ...turn(9, 'tete', 'Tête', 'y'), ends: [-80, 80] }, { ...turn(10, 'antenne', 'Antenne', 'z'), ends: [-45, 45] },
-];
 /** What moves in each, from the table « Animer » reads too (docs/201 § 7). */
-const jointsOf = (id: Exclude<MovingMachine, 'clerk-station' | 'z-pet'>): readonly Joint[] => (id === 'quadruped' ? quadrupedJoints : MACHINE_JOINTS[id].map(joint => ({ ...joint, label: machineJointLabel(joint.id) })));
+const jointsOf = (id: JointedMachine): readonly Joint[] => MACHINE_JOINTS[id].map(joint => ({ ...joint, label: machineJointLabel(joint.id) }));
 
 /** A machine as the kit has it: its parts in the frame of their joint, and where a pose puts them (true sizes). */
 interface Source {
@@ -201,7 +192,7 @@ function amount(joint: Joint, rest: Matrix4, now: Matrix4, scale: Readonly<Vec3>
 }
 
 /** How many moving parts a machine takes in an asset. */
-export const machineParts = (id: MovingMachine) => (id === 'clerk-station' ? CLERK_PARTS.length : id === 'z-pet' ? Z_PET_PARTS.length : jointsOf(id).length);
+export const machineParts = (id: MovingMachine) => (id === 'clerk-station' ? CLERK_PARTS.length : id === 'z-pet' ? Z_PET_PARTS.length : id === 'quadruped' ? QUADRUPED_PARTS.length : jointsOf(id).length);
 
 /**
  * The machine or robot `id` of the kit as a new mechanism asset, standing on the ground: its fixed
@@ -211,6 +202,7 @@ export const machineParts = (id: MovingMachine) => (id === 'clerk-station' ? CLE
 export function machineAsset(id: MovingMachine, assetId: string, now: string, spec: { size?: readonly number[]; color: string; solid: boolean; shape?: PartShape }): { asset: MeshAsset; notes: string[] } {
   if (id === 'clerk-station') return clerkAsset(assetId, now, spec);
   if (id === 'z-pet') return zPetAsset(assetId, now, spec);
+  if (id === 'quadruped') return quadrupedAsset(assetId, now, spec);
   const info = kitAssets[id];
   const source = sourceOf(id, [...(spec.size ?? info.size)] as Vec3, spec.color, spec.shape);
   const { parts, cycle, scale } = source, joints = jointsOf(id);
