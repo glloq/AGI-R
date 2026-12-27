@@ -3,10 +3,12 @@ export const SIGHT_ROOMS = 6;
 
 /**
  * Whether a level (or its document, not validated yet) draws only the rooms in sight (docs/162): a plan of several rooms on one storey.
- * Storeys see each other through stairwells, hatches and open floors, so they are drawn whole.
+ * Storeys see each other through stairwells, hatches and open floors, so they are drawn whole. So is
+ * a plan that names no way from a room to another: a game exported before 2026-12-27 had lost them.
  */
 export const roomsInSight = (plan: unknown) => {
-  const { rooms, storeys } = (plan ?? {}) as { readonly rooms?: unknown; readonly storeys?: unknown };
-  return Array.isArray(rooms) && rooms.length >= SIGHT_ROOMS && (Array.isArray(storeys) ? storeys.length : 1) < 2;
+  const { rooms, storeys, doors, ducts } = (plan ?? {}) as { readonly rooms?: unknown; readonly storeys?: unknown; readonly doors?: unknown; readonly ducts?: unknown };
+  return Array.isArray(rooms) && rooms.length >= SIGHT_ROOMS && (Array.isArray(storeys) ? storeys.length : 1) < 2
+    && [doors, ducts].some(ways => Array.isArray(ways) && ways.length > 0);
 };
 export const hasRoomSight = (room: { readonly floorPlan?: unknown }) => roomsInSight(room.floorPlan);

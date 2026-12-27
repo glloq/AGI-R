@@ -173,13 +173,15 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
     expect(describeGameLevel(level)).toContain('1 réaction(s) désactivée(s)');
   });
 
-  it('le plan d’étage ne garde que les rectangles des pièces ; murs, portes et lampes restent des objets', async () => {
+  it('le plan d’étage ne garde que les rectangles des pièces et la place des ouvertures ; murs, portes et lampes restent des objets', async () => {
     const room = await load('bureaux');
     const level = gameLevel(room);
     const plan = roomSchema.parse(level.room).floorPlan!;
     expect(plan.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth])).toEqual(room.floorPlan!.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth]));
-    expect([plan.doors.length, plan.pillars.length, plan.lamps.length, plan.partitions.length]).toEqual([0, 0, 0, 0]);
+    expect([plan.pillars.length, plan.lamps.length, plan.partitions.length]).toEqual([0, 0, 0]);
     expect(room.floorPlan!.doors.length).toBeGreaterThan(0);
+    const place = (doors: typeof plan.doors) => doors.map(({ id, x, z, kind, width, height }) => ({ id, x, z, kind, width, height }));
+    expect(place(plan.doors)).toEqual(place(room.floorPlan!.doors));
     expect(level.room.entities.filter(entity => entity.structure === 'door').length).toBe(room.entities.filter(entity => entity.structure === 'door').length);
     // A wall says nothing to the player: its name is not written.
     expect(level.room.entities.find(entity => entity.structure === 'wall')!.label).toBe('-');
