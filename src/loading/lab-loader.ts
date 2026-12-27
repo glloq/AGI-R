@@ -24,7 +24,8 @@ const STORE_ENTRIES = 60;
 /** Words of the session's states, shared with the game, shortened for the log; and how far each is. */
 const STEPS: Record<string, [line: string, progress: number]> = {
   'Validation de la salle et préparation WebGL…': ['Salle et contexte WebGL', 0.6],
-  'Préparation des shaders…': ['Compilation des shaders', 0.8],
+  'Préparation des shaders…': ['Compilation des shaders', 0.7],
+  'Préparation des lumières…': ['Lumières et effets de la salle', 0.75],
 };
 
 /** « environ 4 s » for a load worth announcing, undefined otherwise. Pure. */
@@ -167,7 +168,7 @@ function createLoader(root: HTMLElement) {
           if (nextKey && scene.key !== nextKey && !scene.key?.startsWith('page')) scene.key = undefined;
         } else begin(nextKey);
         nextKey = undefined;
-        step(text, value);
+        step(text, value + (1 - value) * (update.progress ?? 0));
       }
       drawState();
     },
