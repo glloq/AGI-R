@@ -1353,7 +1353,7 @@ export class View {
       const clerk = entity.mechanism?.type === 'clerk';
       if (object.visible && item.walker?.update(object, world.seconds, clerk ? clerkWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
         this.changes++;
-        // The arms of CLERK leave its shadow as it is: drawn again ten times a second, it would cost more than it shows.
+        // The arms of CLERK leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
         if (!clerk) this.shadowMoved(entity, object);
       }
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
@@ -1581,7 +1581,12 @@ export class View {
     this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}` } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
-    if (this.renderer.domElement.dataset.robotVest !== vest) this.renderer.domElement.dataset.robotVest = vest;
+    if (this.renderer.domElement.dataset.robotVest !== vest) {
+      this.renderer.domElement.dataset.robotVest = vest;
+      // The jacket comes after the robot: its program is made ready now, not in the middle of play, when
+      // a camera first shows R-01 from outside (level 1, in front of CLERK: half a second on a slow PC).
+      if (vest === 'true') this.rewarm();
+    }
     // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
     if (world !== this.strikeWorld) {
       this.strikeWorld = world;
