@@ -7,7 +7,7 @@ import { INK, NAVY, PAPER } from './commun';
 export default {
   memories: [{ id: 'accueilli', label: 'Sas : ZIA a accueilli R-01', kind: 'flag', initial: false }],
   entities: ({ structure, put, add }) => {
-    put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 2.9], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false } }, 1);
+    put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 2.9], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false, raiseHead: true } }, 1);
     put('kit:robot-lockers', 'armoire-sas', 'Armoire des stagiaires', [3.2, 0.36]);
     add(
       piece(structure, 'zia:video-conference-screen', 'ecran-zia-sas', 'Écran de ZIA', [3.86, 1.2], { position: [3.86, 1.2, 1.2], size: [0.12, 0.8, 1.2], zia: { tint: 'green', gaze: true, react: true } }, 3),

@@ -139,6 +139,13 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(crossed).toEqual([]);
   });
 
+  it('à l’ouverture de la capsule, R-01 lève la tête tout seul (greg, 2026-12-27)', () => {
+    const world = new World(room);
+    world.apply({ type: 'capsule-start' });
+    settle(world, 4);
+    expect(world.body.aim[1]).toBeCloseTo(0, 5);
+  });
+
   it('se joue du sas au conduit de CLERK', () => {
     const world = start();
     expect(['camera', 'boost'].map(id => world.can(id as 'camera'))).toEqual([false, false]);
