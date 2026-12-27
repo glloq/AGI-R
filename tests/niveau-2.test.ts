@@ -152,6 +152,14 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     world.apply({ type: 'capsule-start' });
     settle(world, 4);
     expect(world.body.aim[1]).toBeCloseTo(0, 5);
+    // Out of the box, it stands up by itself, and may fold again.
+    expect(world.body.mode).toBe('compact');
+    expect(goes(world, [2.2, 2.9])).toBe(true);
+    settle(world, 1);
+    expect(world.body.mode).toBe('tall');
+    mode(world, 'compact');
+    settle(world, 1);
+    expect(world.body.mode).toBe('compact');
   });
 
   it('se joue du sas au conduit de CLERK', () => {

@@ -1,7 +1,7 @@
 # 198. Niveau 02 « Qualification sensorielle et sportive »
 
 Dossier de greg du 26 décembre 2026 (v0.1). Première version jouable : volumes simples, logique complète, décor léger.
-Carte à part, `niveau-2` (« Charger », `/AGI-R/Lab/niveau-2`). Rien n'y mène depuis le jeu, et la branche n'est pas fusionnée avant l'accord de greg.
+Carte à part, `niveau-2` (« Charger », `/AGI-R/Lab/niveau-2`). Validé par greg le 2026-12-27 et publié : le README y mène. Rien n'y mène encore depuis la fin du niveau 01.
 
 Code : `src/content/maps/niveau-2.ts` et `niveau-2/` (un fichier par pièce, comme le niveau 01). Tests : `tests/niveau-2.test.ts`.
 

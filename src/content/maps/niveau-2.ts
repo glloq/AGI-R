@@ -32,7 +32,7 @@ export function niveau2Room(): Room {
       // The zoom comes from level 1 on; the camera is given in test 05, the boost in test 06.
       capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'disk', boost: 'disk', projector: 'off', photoMemory: 'off', gripper: 'off', laser: 'off' },
       capabilityStates: { camera: { hidden: true }, boost: { hidden: true } },
-      robotModes: { allowed: ['compact', 'tall'], start: 'compact' },
+      robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       loading: { title: 'Niveau 02 · Qualification', mode: 'level', transmissions: [
         { id: 'n02-1', text: 'Visite d’aptitude du stagiaire R-01. Présence obligatoire, participation déduite.' },
         { id: 'n02-2', text: 'Z INDUSTRIES mesure vos sens. Merci de ne pas les utiliser avant le signal.' },
