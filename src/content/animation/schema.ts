@@ -103,13 +103,17 @@ const robotShapes = [
    */
   { do: z.literal('jacket-tug') },
   { do: z.literal('jacket-take'), entity: id, part: text(1, 64) },
-  { do: z.literal('jacket-drop') },
+  /** `rest`: the height it comes to lie at (world, m: the bottom of a bin); 0, it falls and is gone (SORTIE-4). */
+  { do: z.literal('jacket-drop'), rest: z._default(num(0, 50), 0) },
+  /** The arms brought out or stowed, as the player does with R (SORTIE-4); refused while the straitjacket is on. */
+  { do: z.literal('arms'), out: z.boolean() },
   /**
    * R-01 turned by what carries it (lot SORTIE-3: a turntable): to `heading` (degrees, the world's
    * heading, the shortest way, whatever way it came on) in `seconds` along `ease`, its place turning
-   * around `about` (x, z). Drives nothing, never holds the clip.
+   * around `about` (x, z). `centre`: it also slides until it stands right on `about` (what holds it
+   * pushes it into place, SORTIE-4). Drives nothing, never holds the clip.
    */
-  { do: z.literal('carried'), heading: num(-360, 360), seconds: num(0.1, 30), ease: z._default(easing, 'ease-in-out'), about: z.tuple([coordinate, coordinate]) },
+  { do: z.literal('carried'), heading: num(-360, 360), seconds: num(0.1, 30), ease: z._default(easing, 'ease-in-out'), about: z.tuple([coordinate, coordinate]), centre: z._default(z.boolean(), false) },
 ] as const;
 const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
 /** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */

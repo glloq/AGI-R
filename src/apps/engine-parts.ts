@@ -25,6 +25,7 @@ export const PART_MODULES: Readonly<Record<string, readonly string[]>> = {
   games: ['apps/mini-game-modal.ts'],
   terminals: ['apps/terminal-ui.ts'],
   zia: ['apps/zia/zia-ui.ts', 'audio/speech.ts'],
+  vest: ['rendering/robot-jacket.ts'],
 };
 
 /** The part of a file copied as it is (picture, model), from its path in the repository; none: every game has it. */
@@ -34,6 +35,7 @@ export function partOfFile(path: string): string | undefined {
   if (/(?:^|\/)arcade-g\d\.glb$/.test(path)) return 'arcade';
   if (/(?:^|\/)robot\/r01-vest\.glb$/.test(path)) return 'vest';
   if (/(?:^|\/)robot\/agi-r-bras\.glb$/.test(path)) return 'arm';
+  if (/(?:^|\/)robot\/agi-r-bras-pince\.glb$/.test(path)) return 'grabber';
   return undefined;
 }
 

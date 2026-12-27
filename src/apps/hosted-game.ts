@@ -1,6 +1,6 @@
 import { compactModel } from '../content/arcade-variants';
 import { kitAssetFor } from '../content/asset-kit';
-import { ROBOT_ARM_MODEL } from '../content/bundled-models';
+import { GRABBER_ARM_MODEL, ROBOT_ARM_MODEL } from '../content/bundled-models';
 import { AI_README_FILE } from '../content/campaign-draft';
 import type { CampaignManifest } from '../content/campaign-manifest';
 import { posters } from '../content/poster-library';
@@ -38,6 +38,7 @@ export function partsOf(rooms: readonly Room[], capabilities?: CampaignManifest[
   // Worn from the start, or put on by an action of R-01.
   uses('vest', /"trainee":true|jacket/.test(text));
   uses('arm', text.includes(ROBOT_ARM_MODEL));
+  uses('grabber', text.includes(GRABBER_ARM_MODEL));
   for (const poster of posters) uses(posterPart(poster.file), text.includes(`"${poster.id}"`));
   return parts;
 }
