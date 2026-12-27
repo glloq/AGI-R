@@ -989,10 +989,21 @@ export class World {
     this.unfoldInCapsule();
   }
 
+  /** R-01 raises its head by itself with the door of its start capsule (`raiseHead`): until it is open. */
+  get raisingHead() {
+    const start = this.capsules.start?.mechanism;
+    return this.capsules.starting !== undefined && start?.type === 'capsule' && start.opening === 'facade' && start.raiseHead === true;
+  }
+
   /** The doors that open and the lamps that light up. */
   private moveCapsules(seconds: number) {
     if (this.capsules.entities.some(item => item.state.phase === 'opening')) this.changes++;
+    const raising = this.raisingHead;
     const opened = this.capsules.advance(seconds);
+    if (raising) {
+      const t = this.capsules.state(this.capsules.start!.id)!.progress;
+      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down * (1 - t * t * (3 - 2 * t)), 0]);
+    }
     for (const id of opened) this.commitOutput(id, true);
     if (this.capsules.light(seconds, opened)) this.changes++;
   }

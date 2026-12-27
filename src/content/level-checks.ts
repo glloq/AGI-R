@@ -10,6 +10,7 @@ import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
 import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
+import { mockOpenings } from './mock-openings';
 import { staleBodies } from './tube-solid';
 import { pushes } from './handling';
 
@@ -250,6 +251,10 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const { tube, at } of tubesInTheWay(room)) {
     const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.profile === 'barrier' ? `La bordure « ${tube.id} »` : tube.profile === 'glow' ? `Le balisage « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
     issues.push({ severity: 'warning', text: `${name} barre le passage du robot vers (${at[0].toFixed(1)} ; ${at[1].toFixed(1)}) : il le traverse sans le toucher (décor). Posez-le le long d’un mur, au plafond ou à plat au sol.` });
+  }
+  // A door for show before a real room: the player looks for a way that is not there.
+  for (const { entity, behind, kind } of mockOpenings(room)) {
+    issues.push({ severity: 'warning', entity: entity.id, text: `« ${entity.label} » ne s’ouvre pas, mais ${kind === 'room' ? `la pièce « ${behind} »` : `le conduit « ${behind} »`} est juste derrière : mettez-la sur un mur extérieur, ou percez une vraie ouverture (Outils › ${kind === 'room' ? 'Architecture' : 'Conduits'}).` });
   }
   // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
   issues.push(...paletteIssues(room));
