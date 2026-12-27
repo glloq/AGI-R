@@ -1686,6 +1686,9 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-quality > button { flex: 1; display: grid; gap: 2px; padding: 7px 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
 .player-quality > button small { font-size: .66rem; opacity: .75; }
 .player-quality > button[aria-checked="true"] { background: #e8a23a; color: #111; }
+.player-keyboard { display: grid; gap: 4px; margin-bottom: 4px; }
+.player-keyboard[hidden] { display: none; }
+.player-keyboard small { font-size: .7rem; opacity: .75; }
 .player-help-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px; }
 .player-help-button svg { width: 18px; height: 18px; }
 /* Charging on a station (greg, 2026-12-11): a big battery in the middle of the view, every view. */

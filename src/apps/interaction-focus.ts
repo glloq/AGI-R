@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import { controlKey } from '../core/keyboard';
 import { affordanceKey, opensPanel, reading } from '../runtime/affordance';
 import type { LaidBoard } from '../content/tables/kinds';
 import { DEFAULT_SCORE_TITLE } from '../content/score-board';
@@ -158,7 +159,7 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     };
     dialog.addEventListener('keydown', event => {
       const typing = event.target instanceof HTMLInputElement && event.target.type === 'text' || event.target instanceof HTMLTextAreaElement;
-      if (event.key === 'Escape' || (!typing && event.key.toLowerCase() === 'e' && !event.ctrlKey && !event.metaKey)) {
+      if (event.key === 'Escape' || (!typing && controlKey(event) === 'e' && !event.ctrlKey && !event.metaKey)) {
         event.preventDefault();
         close();
       }

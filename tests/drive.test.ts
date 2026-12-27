@@ -48,7 +48,7 @@ it('braque dans le même sens en avançant et en reculant', () => {
 });
 
 it('lit les commandes par position physique pour AZERTY, QWERTY et les claviers non latins', async () => {
-  const { controlKey } = await import('../src/apps/controls');
+  const { controlKey } = await import('../src/core/keyboard');
   expect(controlKey({ code: 'KeyW', key: 'z' })).toBe('z');
   expect(controlKey({ code: 'KeyW', key: 'w' })).toBe('z');
   expect(controlKey({ code: 'KeyA', key: 'a' })).toBe('q');
