@@ -79,7 +79,7 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
   const kind = hit.normal[1] > 0.5 ? 'floor' : hit.normal[1] < -0.5 ? 'ceiling' : 'wall';
   if (mount !== 'any' && mount !== kind) {
     const where = { floor: 'sur une surface horizontale', wall: 'sur une paroi verticale', ceiling: 'au plafond' }[mount];
-    return { entity, valid: false, reason: `Cet élément se pose ${where}.` };
+    return { entity, valid: false, reason: `Cet élément se pose ${where} : ici, le curseur est sur « ${hit.entity.label} ».` };
   }
   let placed: Entity = structuredClone(entity);
   const unseen = unseenVolume(entity);

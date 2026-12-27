@@ -1815,7 +1815,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     if (fine.childElementCount > 1) section.append(fine);
     // Nothing to set: one line says what it does (its connections set the rest).
-    const hint = mechanismHints[mechanism.type];
+    // A pit says it in its own section; a checkpoint is seen in play, unlike a plain zone.
+    const hint = mechanism.type !== 'zone' ? mechanismHints[mechanism.type] : mechanism.pit ? undefined
+      : mechanism.checkpoint ? 'R-01 qui passe ici y repart s’il tombe dans un trou noir. Seul son marquage au sol se voit en jeu.' : mechanismHints.zone;
     // A light already wired, or a picture projector, says it in its own line.
     const told = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
     if (section.childElementCount === 1 && hint && !told) section.append(el('p', { className: 'hint' }, hint));

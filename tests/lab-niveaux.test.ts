@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { entityConnections } from '../src/content/connections';
 import { hiddenStopInDuct, levelEndAtEnd, levelEndInDuct } from '../src/content/duct-end-of-level';
 import { applyFloorPlan, floorPlanRoom } from '../src/content/floor-plan';
+import { levelIssues } from '../src/content/level-checks';
 import { levelLogic } from '../src/content/level-logic';
 import { createPiece } from '../src/content/pieces';
 import { reactionObjects } from '../src/content/reaction-words';
@@ -93,4 +94,15 @@ describe('une porte à deux vantaux est une seule porte', () => {
   it('son encadrement porte le nom des pièces, pas un identifiant', () => {
     expect(build().entities.find(item => item.id === 'plan-frame-porte-1')!.label).toBe('Encadrement · Accueil / Bureau');
   });
+});
+
+it('la capsule de départ, posée sur le départ du robot, n’est pas une erreur ; une caisse, si', () => {
+  const room = build();
+  const at = (choice: string, more: object = {}) => {
+    const made = createPiece(room, choice);
+    return { ...room, spawn: [2, 0, 2] as [number, number, number], entities: [...room.entities, { ...made, position: [2, made.size[1] / 2, 2] as [number, number, number], ...more }] };
+  };
+  const inside = (level: Room) => levelIssues(level).filter(issue => issue.text.startsWith('Le départ du robot est dans'));
+  expect(inside(at('capsule', { mechanism: { ...createPiece(room, 'capsule').mechanism, start: true } }) as Room)).toEqual([]);
+  expect(inside(at('block') as Room)).toHaveLength(1);
 });

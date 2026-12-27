@@ -48,6 +48,9 @@ import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 import { allowedRobotModes, robotModeLabels, robotModeOpLabels, robotModeOps } from '../../content/robot-modes';
 
+/** The orders of a capability as offered: what most levels do with one is to give it (docs/200). */
+const CAPABILITY_ORDER = (['grant'] as (typeof capabilityOps)[number][]).concat(capabilityOps.filter(op => op !== 'grant'));
+
 /**
  * The reactions of the room in the atelier « Orchestrer » (docs/45 § 9, § 11): on the left what
  * the author wrote — reactions grouped by puzzle, memories, in two tabs — and on the right the
@@ -877,7 +880,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalOps.map(op => [op, terminalOpWords[op], () => terminalStep(id, op)]);
     if (kind === 'k') {
       const capability = capabilityCatalog.find(item => item.id === id)?.id;
-      return capability ? capabilityOps.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
+      return capability ? CAPABILITY_ORDER.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
     }
     if (kind === 'r') return lockableModes().filter(mode => mode === id).flatMap(mode => robotModeOps.map(op => [op, robotModeOpLabels[op], () => ({ do: 'robot-mode', mode, op })] as [string, string, () => Step]));
     if (kind === 'm') {
@@ -963,7 +966,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     renderCard();
     const menu = card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(list)}"]`);
     menu?.querySelector<HTMLElement>(chosen === undefined ? '[data-rx-pick-search]' : '[data-rx-option]')?.focus({ preventScroll: true });
-    if (menu) { const box = menu.getBoundingClientRect(); if (box.bottom > window.innerHeight - 40 || box.top < 200) menu.scrollIntoView({ block: 'start' }); }
+    // Once the card stands in its place: under its phrase, it opened below the window (docs/200).
+    if (menu) requestAnimationFrame(() => { const box = menu.getBoundingClientRect(); if (box.bottom > window.innerHeight - 40 || box.top < 200) menu.scrollIntoView({ block: 'center' }); });
   }
   /** A reaction written from nothing: its action is asked after its trigger. */
   let guided: string | undefined;
@@ -988,7 +992,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const named = new Set(draft ? room!.entities.filter(item => objectRoles(draft!, item.id).size).map(item => item.id) : []);
     const selected = host.selected();
     const here = new Set((selected ? [selected, ...named] : [...named]).map(id => places.get(id)));
-    const rank = (id: string) => (id === `e:${selected}` ? 0 : named.has(id.slice(2)) ? 1 : 2);
+    // The lamps of the plan, many and rarely commanded, come after what the author placed.
+    const lamps = new Set(room!.entities.filter(item => item.structure === 'light').map(item => `e:${item.id}`));
+    const rank = (id: string) => (id === `e:${selected}` ? 0 : named.has(id.slice(2)) ? 1 : lamps.has(id) ? 3 : 2);
     const near = (id: string) => !here.size || here.has(places.get(id));
     return objects().filter(suits).map(entity => ({ id: `e:${entity.id}`, label: entity.label, hint: places.get(entity.id) ?? (between.has(entity.id) ? 'entre deux pièces' : places.size ? 'hors des pièces' : ''), icon: 'hand' as IconName, family: 'object', far: !near(entity.id), options: () => options(entity) }))
       // The object selected, then those of the reaction, then the order of the level.
@@ -1105,8 +1111,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       sound: { short: 'Son', options: () => animationCues.map(cue => option(undefined, cueLabels[cue], cue, { do: 'sound', cue })) },
       robot: { short: 'Robot R-01', options: () => robotVerbs.filter(verb => (verb !== 'gesture' || room!.animations?.gestures?.length) && (verb !== 'interact' || room!.entities.length)).map(verb => option(undefined, robotActionLabels[verb], verb, { do: 'robot', action: robotDefault(verb, room!) })) },
       'robot-mode': { short: 'Mode', options: () => lockableModes().flatMap(mode => robotModeOps.map(op => option(undefined, `${robotModeOpLabels[op]} · ${robotModeLabels[mode]}`, `${mode}:${op}`, { do: 'robot-mode', mode, op }))) },
-      capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: capabilityOps[0]! })),
-        searched: () => capabilityCatalog.flatMap(item => capabilityOps.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
+      capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: CAPABILITY_ORDER[0]! })),
+        searched: () => capabilityCatalog.flatMap(item => CAPABILITY_ORDER.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
     };
     const depth = depthOf(path);
     const groups: PickGroup[] = pickGroups.map(group => ({ id: group.id, label: group.label, icon: group.icon, items: [
