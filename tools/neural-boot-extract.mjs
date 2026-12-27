@@ -35,8 +35,6 @@ export function extract(html) {
   style = once(style, 'body{display:flex;flex-direction:column;height:100dvh}', '.nb-body{display:flex;flex-direction:column;height:100%}', 'hauteur de la page');
   style = style.replace(/body\.binary/g, '.nb-body.binary');
   if (/(^|[},\s])(html|body)[\s,{.]/.test(style)) throw new Error('Une règle globale html/body reste dans les styles extraits.');
-  // What the game shows over the mini-world (the home screen when a save exists): a slot over the view.
-  style += 'slot[name=over]{position:absolute;inset:0;z-index:9;display:block;pointer-events:none}::slotted(*){pointer-events:auto}';
 
   let code = script;
   const replace = (from, to, what) => { code = once(code, from, to, what); };
@@ -60,7 +58,7 @@ export function extract(html) {
 // seuls son DOM (une racine fantôme), sa configuration et ses signaux sont passés en arguments.
 /* eslint-disable */
 export const NEURAL_BOOT_CSS = ${literal(style)};
-export const NEURAL_BOOT_MARKUP = ${literal(`<div class="nb-body">${markup}<slot name="over"></slot></div>`)};
+export const NEURAL_BOOT_MARKUP = ${literal(`<div class="nb-body">${markup}</div>`)};
 export function startNeuralBoot(root, options, hooks) {
 ${code}
 return api;

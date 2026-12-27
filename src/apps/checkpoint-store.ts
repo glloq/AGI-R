@@ -40,6 +40,17 @@ export function readPhotoBlob(database: IDBDatabase, key: string): Promise<Blob 
   });
 }
 
+/** Erases the saved visit and its floppy pictures: the next one starts from the beginning. */
+export function eraseCheckpoint(database: IDBDatabase): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction([STORE, PHOTOS], 'readwrite');
+    transaction.objectStore(STORE).delete(SLOT);
+    transaction.objectStore(PHOTOS).clear();
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 /**
  * Writes the checkpoint and the new floppy pictures in one transaction (all or nothing), then
  * deletes the pictures the checkpoint no longer references: replaced photos never pile up.

@@ -2,7 +2,7 @@ import { bootPacing, breathe, nextPaint, reportBoot, sliceGap } from '../loading
 import { prepaintRoom } from '../rendering/surfaces/prepaint';
 import type { DiskRecord } from '../rendering/robot-photo';
 import { robotPhoto } from '../rendering/no-photo';
-import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
+import { eraseCheckpoint, openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
 import type { Room } from '../content/room';
@@ -15,7 +15,7 @@ import { startSession } from './session';
 export { loadLevelSystems } from './system-loading';
 /** Posters, texts and markings (lot OPTIM-4, docs/153), loaded with them when a room of the visit has some. */
 import { modelCache, type ModelReader } from './active-models';
-import { chooseStart, gameMenuMarkup, wirePauseMenu } from './game-menu';
+import { gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';
 /** OPTIM-2 (docs/119): the game asks for the sound player as it starts, beside the level. */
 export { loadSoundPlayer } from '../audio/sound-loader';
@@ -45,13 +45,11 @@ export interface PlayerOptions {
 
 /**
  * What the player tells the Neural Boot (lot NB, docs/neural-boot-v77-integration.md § 2): its real
- * steps, the home screen shown over the mini-world while a save is chosen, and the hand-over. The
+ * steps and the hand-over. The
  * first room is built and drawn behind the boot but held (no simulation, no input) until `handOver`.
  */
 export interface PlayerBoot {
   step(line: string): void;
-  /** The home screen goes over the mini-world while the player chooses; undefined puts it back. */
-  choosing(home: HTMLElement | undefined): void;
   /** Resolves when the player entered the cube: the room starts. */
   readonly handOver: Promise<void>;
   /**
@@ -69,9 +67,6 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   const info = '<p class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></p>';
   const stage = playLayout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
     <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle, info) : ''}`, options.menus ? '' : info);
-  // The home screen covers the view (the stage is the positioned box).
-  const homeScreen = host.querySelector<HTMLElement>('[data-game-home]');
-  if (homeScreen) stage.append(homeScreen);
   /**
    * Graphics profile of the visit (docs/engine/21): the player's choice if the browser kept one;
    * else « Économique » on software rendering; else « Normal », watched while the first images
@@ -116,10 +111,11 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     },
   };
   if (options.menus) {
-    // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
-    // opens the page again on its home screen.
+    // Pause menu (lot G7): the session waits while it is open; « Nouvelle partie » erases the save,
+    // then opens the page again, which starts from the beginning.
     openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
-      void save(true).catch(() => undefined).finally(() => location.reload());
+      erased = true;
+      void (database ? eraseCheckpoint(database) : Promise.resolve()).catch(() => undefined).finally(() => location.reload());
     });
   }
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
@@ -144,6 +140,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   let session: ReturnType<typeof startSession> | undefined;
   let database: IDBDatabase | undefined;
   let queued = '';
+  /** The player asked for a new game: the page opens again, nothing of this visit is written any more. */
+  let erased = false;
   let revision = 0;
   /** Floppy pictures not yet written (PNG Blobs by `photoBlobKey`). */
   const pictures = new Map<string, Blob>();
@@ -172,42 +170,28 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   /**
    * Saves the visit. The clock of each room (`time`) advances at every step: a routine save (a
    * diagnostic, a note) writes only when something else changed, so IndexedDB is not written
-   * twice a second and « Progression restaurée » stays readable. `force` (leaving the page, going
-   * home, entering or restarting a room) writes the clock as well.
+   * twice a second and « Progression restaurée » stays readable. `force` (leaving the page,
+   * entering or restarting a room) writes the clock as well. A finished game keeps nothing:
+   * the next visit starts it again instead of opening on its end.
    */
   function save(force = false) {
-    if (!database || !session) return Promise.resolve();
+    if (!database || !session || erased) return Promise.resolve();
+    const finished = journey.finished;
     const checkpoint = journey.checkpoint();
-    const signature = progressSignature(checkpoint);
+    const signature = finished ? 'finished' : progressSignature(checkpoint);
     if (signature === queued && !pictures.size && !force) return Promise.resolve();
     queued = signature;
     const current = ++revision;
     const sent = new Map(pictures);
-    return writeCheckpoint(database, checkpoint, sent).then(() => {
+    return (finished ? eraseCheckpoint(database) : writeCheckpoint(database, checkpoint, sent)).then(() => {
       for (const [key, blob] of sent) if (pictures.get(key) === blob) pictures.delete(key);
-      if (current === revision && !encoding && !pictures.size) notice.textContent = 'Progression sauvegardée.';
+      if (current === revision && !encoding && !pictures.size) notice.textContent = finished ? 'Jeu terminé : la prochaine partie reprendra du début.' : 'Progression sauvegardée.';
     }).catch(() => {
       if (current === revision) {
         queued = '';
         notice.textContent = 'Sauvegarde locale indisponible.';
       }
     });
-  }
-
-  /** The home screen over the Neural Boot while the player chooses (lot NB). */
-  async function choosing<T>(choice: Promise<T>) {
-    if (options.boot && homeScreen) {
-      homeScreen.classList.add('game-home--boot');
-      options.boot.choosing(homeScreen);
-      // Moved over the mini-world, the screen lost the focus `chooseStart` gave it.
-      homeScreen.querySelector<HTMLButtonElement>('[data-home-continue]:not([hidden]), [data-home-new]')?.focus();
-    }
-    try {
-      return await choice;
-    } finally {
-      homeScreen?.classList.remove('game-home--boot');
-      options.boot?.choosing(undefined);
-    }
   }
 
   async function start() {
@@ -221,21 +205,13 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       database = opened;
       const saved = await readCheckpoint(opened);
       if (lifecycle.signal.aborted) return;
-      // The game asks first (home screen): continue the saved visit, or start a new one over it.
-      // What the save would give is known first (DP9): « Continuer » only for one that resumes.
-      const found = saved === undefined ? undefined : await journey.resume(saved, false);
+      // Nothing to choose (greg, 2026-12-27): the saved visit goes on, or a new one starts.
+      const result = saved === undefined ? undefined : await journey.resume(saved);
       if (lifecycle.signal.aborted) return;
-      const resumes = found?.state === 'restored' || found?.state === 'migrated';
-      // Behind the Neural Boot, a first visit starts at once: the home screen only offers a choice
-      // when a save exists, over the mini-world (lot NB).
-      const choice = !options.menus ? 'continue' : options.boot && found === undefined ? 'new'
-        : await choosing(chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal));
-      if (lifecycle.signal.aborted) return;
-      if (choice === 'new') notice.textContent = 'Nouvelle partie.';
-      else if (saved === undefined) notice.textContent = 'Nouvelle visite.';
-      else notice.textContent = resumeNotice(await journey.resume(saved), id => journey.roomTitle(id));
-      // A new game over a save writes its first checkpoint at once (the old one is replaced).
-      queued = choice === 'new' && saved !== undefined ? '' : progressSignature(journey.checkpoint());
+      const resumed = result?.state === 'restored' || result?.state === 'migrated';
+      notice.textContent = result ? resumeNotice(result, id => journey.roomTitle(id)) : options.menus ? 'Nouvelle partie.' : 'Nouvelle visite.';
+      // A new game over a save that cannot resume writes its first checkpoint at once.
+      queued = options.menus && result && !resumed ? '' : progressSignature(journey.checkpoint());
       // The photos of the floppies come back (a picture missing from the store is forgotten).
       for (const saved of [...journey.photos.values()]) {
         const blob = await readPhotoBlob(opened, photoBlobKey(saved)).catch(() => undefined);
@@ -259,8 +235,6 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       if (lifecycle.signal.aborted) return;
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
-      // Without a save the home screen still opens the game (nothing to continue).
-      if (options.menus && !database && !options.boot) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
     }
     if (lifecycle.signal.aborted) return;
     options.boot?.step('Décor et modèles du niveau');
