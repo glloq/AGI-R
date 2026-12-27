@@ -6,6 +6,7 @@
 // cleaner, the slime, the laser and its target, the particles. They left the map he tests on;
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
+import { GESTURE_TEST } from '../../../src/content/maps/complexe/parties/99-geste-bras';
 import { CLERK_TEST } from '../../../src/content/maps/complexe/parties/99-clerk';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
 import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
@@ -53,10 +54,10 @@ import store from './complexe-valides/99-reserve';
  */
 const withoutPropsToJudge = (room: Room): Room => ({ ...room, links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH), entities: room.entities.filter(entity => !([...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST)] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-')) });
 
-/** CLERK, its form and their wires out of the map. */
+/** CLERK, its form, what R-01 does when it stamps and their wires out of the map. */
 export const withoutClerk = (room: Room): Room => ({ ...room,
   ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== CLERK_TEST.clip) } } : {}),
-  ...(room.reactions ? { reactions: room.reactions.filter(reaction => reaction.id !== CLERK_TEST.reaction) } : {}),
+  ...(room.reactions ? { reactions: room.reactions.filter(reaction => reaction.id !== CLERK_TEST.reaction && reaction.id !== GESTURE_TEST.reaction) } : {}),
   links: room.links.filter(link => link.from !== CLERK_TEST.clerk && link.to !== CLERK_TEST.clerk), entities: room.entities.filter(entity => entity.id !== CLERK_TEST.clerk && entity.id !== CLERK_TEST.form) });
 
 export const complexeValidesRoom = (): Room => withoutClerk(withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,

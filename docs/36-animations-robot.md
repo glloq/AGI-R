@@ -255,6 +255,7 @@ Chaque clé donne un instant (0 à 10 s) et tout ou partie des canaux ci‑desso
 | | glisser | ±3 cm |
 | Chenilles (gauche, droite) | lever | 0 à 3 cm |
 | | cabrer | −6 à 12° |
+| Bras, mains, jambes (2026-12-27) | voir `docs/202` | |
 
 Les bornes reprennent celles des humeurs (§ 4). Un geste ne peut ni enfoncer la tête dans la coque, ni pencher le robot plus que sa suspension sur une marche.
 
@@ -277,7 +278,7 @@ Autres limites :
 
 ### 12.3 Atelier
 
-- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », « Clin d’œil », « S’assoupit » (ces deux derniers ferment les yeux, v51), ou une pose libre.
+- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », « Clin d’œil », « S’assoupit » (ces deux derniers ferment les yeux, v51), quatre modèles avec bras et jambes (`docs/202`), ou une pose libre.
 - **Clés** : une ligne de boutons ; ajouter une clé copie la pose choisie, un peu plus tard.
 - **Curseurs** : un par canal. Glisser montre la pose sur le robot de la vue tout de suite ; relâcher écrit la clé, ce qui fait une seule étape d’annulation.
 - **Lecture et cadrage** :

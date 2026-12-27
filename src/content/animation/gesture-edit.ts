@@ -1,4 +1,4 @@
-import { GESTURE_LIMITS, gestureChannelIds, gestureChannels, gestureDuration, gestureSchema, type GestureChannelId, type GestureKey, type RobotGesture } from './gesture';
+import { ARM_CHANNELS, GESTURE_LIMITS, LEG_CHANNELS, gestureChannelIds, gestureChannels, gestureDuration, gestureSchema, type GestureChannelId, type GestureKey, type RobotGesture } from './gesture';
 
 /**
  * Editing of R-01's gestures (docs/36 § 12) for the Studio: templates, commands on a room's
@@ -23,6 +23,11 @@ export const gestureTemplates: readonly { id: string; label: string; keys: reado
   { id: 'impatient', label: 'Impatient', keys: [{ t: 0 }, { t: 0.15, rightPitch: 10, rightLift: 1 }, { t: 0.3 }, { t: 0.45, rightPitch: 10, rightLift: 1 }, { t: 0.6 }, { t: 0.75, rightPitch: 10, rightLift: 1 }, { t: 0.9 }] },
   // With the eyes (v51): a wink, and nodding off then waking with a start.
   { id: 'clin-d-oeil', label: 'Clin d’œil', keys: [{ t: 0 }, { t: 0.2, headRoll: 10, eyes: 100 }, { t: 0.4, headRoll: 10 }, { t: 0.7 }] },
+  // With the arms and the legs (docs/202), in the tall tank and standing; the feet, standing.
+  { id: 'coucou', label: 'Coucou de la main', keys: [{ t: 0 }, { t: 0.5, rightRaise: 115, rightOpen: 20, rightElbow: 25, headRoll: 8 }, { t: 0.75, rightRaise: 115, rightOpen: 60, rightElbow: 25, headRoll: 8 }, { t: 1, rightRaise: 115, rightOpen: 20, rightElbow: 25, headRoll: 8 }, { t: 1.25, rightRaise: 115, rightOpen: 60, rightElbow: 25, headRoll: 8 }, { t: 1.8 }] },
+  { id: 'victoire', label: 'Bras en l’air', keys: [{ t: 0 }, { t: 0.25, knees: 30 }, { t: 0.6, leftRaise: 165, rightRaise: 165, leftHand: 60, rightHand: 60, headPitch: 15 }, { t: 1.4, leftRaise: 165, rightRaise: 165, leftHand: 60, rightHand: 60, headPitch: 15 }, { t: 2 }] },
+  { id: 's-accroupit', label: 'S’accroupit', keys: [{ t: 0 }, { t: 0.7, knees: 90, headPitch: -15 }, { t: 1.6, knees: 90, headPitch: -15 }, { t: 2.3 }] },
+  { id: 'marche', label: 'Marche sur place', keys: [{ t: 0 }, { t: 0.3, leftFoot: 7, rightRaise: 35, leftRaise: -25 }, { t: 0.6 }, { t: 0.9, rightFoot: 7, leftRaise: 35, rightRaise: -25 }, { t: 1.2 }, { t: 1.5, leftFoot: 7, rightRaise: 35, leftRaise: -25 }, { t: 1.8 }, { t: 2.1, rightFoot: 7, leftRaise: 35, rightRaise: -25 }, { t: 2.4 }] },
   { id: 's-assoupit', label: 'S’assoupit', keys: [{ t: 0 }, { t: 0.8, neck: -3, headPitch: -20, eyes: 70 }, { t: 1.6, neck: -5, headPitch: -30, eyes: 100 }, { t: 1.8, ease: 'snap', lift: 1, headPitch: 5 }, { t: 2.2 }] },
 ];
 
@@ -94,7 +99,7 @@ export function duplicateGesture(gestures: Gestures, id: string): { gestures: Ro
 }
 
 /** Channels exchanged by a left-right mirror, and those whose sign turns (all bounds are symmetric). */
-const MIRROR_SWAP = [['leftLift', 'rightLift'], ['leftPitch', 'rightPitch']] as const;
+const MIRROR_SWAP = gestureChannelIds.filter(id => id.startsWith('left')).map(id => [id, id.replace('left', 'right') as GestureChannelId] as const);
 const MIRROR_SIGN = ['yaw', 'headRoll', 'roll', 'shift'] as const;
 
 /** A key seen in a mirror: left becomes right (head turned and leaning the other way, tracks swapped). */
@@ -152,8 +157,26 @@ export function withPose(key: GestureKey, pose: Partial<Record<GestureChannelId,
   return { ...next, ...keyPose(pose as GestureKey) };
 }
 
+/** One arm of a key given to the other, seen in a mirror (« Pareil à droite »). */
+export function copyArm(key: GestureKey, from: 'left' | 'right'): GestureKey {
+  const next: GestureKey = { ...key };
+  for (const id of ARM_CHANNELS) {
+    if (!id.startsWith(from)) continue;
+    const other = id.replace(from, from === 'left' ? 'right' : 'left') as GestureChannelId;
+    if (key[id]) next[other] = key[id];
+    else delete next[other];
+  }
+  return next;
+}
+
+/** The form of R-01 that shows what a gesture does: standing for its feet, the head up for its arms and knees. */
+export function gestureForm(gesture: Pick<RobotGesture, 'keys'>): 'tall' | 'humanoid' | undefined {
+  const uses = (ids: readonly GestureChannelId[]) => gesture.keys.some(key => ids.some(id => key[id]));
+  return uses(LEG_CHANNELS.filter(id => id !== 'knees')) ? 'humanoid' : uses([...ARM_CHANNELS, 'knees']) ? 'tall' : undefined;
+}
+
 /** A part of R-01 grabbed in the view by « Poser » (docs/36 § 12.7). */
-export type PosePart = 'head' | 'hull' | 'left' | 'right';
+export type PosePart = 'head' | 'hull' | 'left' | 'right' | 'leftHand' | 'rightHand' | 'leftFoot' | 'rightFoot';
 
 /**
  * Channels moved by a drag on each part, per pixel of the drag (screen right and screen up;
@@ -169,6 +192,12 @@ const POSE_DRAG: Record<PosePart, readonly [first: readonly PoseMove[], second: 
   // A track: up lifts it; Maj: up raises its front.
   left: [[['leftLift', 0.03, 'up']], [['leftPitch', 0.12, 'up']]],
   right: [[['rightLift', 0.03, 'up']], [['rightPitch', 0.12, 'up']]],
+  // A hand (docs/202): up raises the arm, outwards opens it; Maj: up bends the elbow, right turns the hand.
+  leftHand: [[['leftRaise', 0.6, 'up'], ['leftOpen', -0.4, 'right']], [['leftElbow', 0.5, 'up'], ['leftWrist', 0.8, 'right']]],
+  rightHand: [[['rightRaise', 0.6, 'up'], ['rightOpen', 0.4, 'right']], [['rightElbow', 0.5, 'up'], ['rightWrist', -0.8, 'right']]],
+  // A foot, standing: up lifts it; Maj: up brings it forward.
+  leftFoot: [[['leftFoot', 0.06, 'up']], [['leftStep', 0.06, 'up']]],
+  rightFoot: [[['rightFoot', 0.06, 'up']], [['rightStep', 0.06, 'up']]],
 };
 
 /**

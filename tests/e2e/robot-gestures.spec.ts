@@ -683,3 +683,67 @@ test('Animer : courbes — glisser un point de clé règle son canal (pose suivi
   await expect(section.locator('[data-anim-curve-dot="2:headPitch"]')).toHaveAttribute('aria-valuenow', '-10');
   expect(errors).toEqual([]);
 });
+
+test('Animer : bras, mains et jambes de R-01 dans un geste, vus dans la forme qui les montre (docs/202)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.on('dialog', dialog => void dialog.accept());
+  page.setDefaultTimeout(15_000);
+  await openTestRoom(page, fixtureRoom('salles/reveil'), { start: 'sandbox' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // The arms belong to the model that comes after the first one.
+  await expect(canvas).toHaveAttribute('data-robot-skin', 'beta', { timeout: 30_000 });
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  await page.locator('[data-key="gesture.template"]').selectOption('coucou');
+  await page.locator('[data-anim-gesture-new]').click();
+  await expect(section).toHaveAttribute('data-anim-gestures', '1');
+  // The second key: the right arm up; its group is open, the left one folded.
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-limbs', '0,115,0');
+  const left = section.locator('[data-anim-gesture-fold="leftArm"]');
+  const right = section.locator('[data-anim-gesture-fold="rightArm"]');
+  await expect(right).toHaveAttribute('open', '');
+  await expect(left).not.toHaveAttribute('open', '');
+  // The same pose for the other arm, then its slider.
+  await right.locator('[data-anim-gesture-same]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-limbs', '115,115,0');
+  await expect(left).toHaveAttribute('open', '');
+  await left.locator('[data-key="gesture.ch.leftRaise"]').fill('40');
+  await expect(canvas).toHaveAttribute('data-edit-robot-limbs', '40,115,0');
+  // A foot is seen standing: the view shows R-01 so by itself, and any form the author picks.
+  await section.locator('[data-anim-gesture-fold="legs"] > summary').click();
+  await section.locator('[data-key="gesture.ch.leftFoot"]').fill('6');
+  await expect(canvas).toHaveAttribute('data-edit-robot-form', 'humanoid');
+  await section.locator('[data-key="gesture.form"]').selectOption('tall');
+  await expect(canvas).toHaveAttribute('data-edit-robot-form', 'tall');
+  await section.locator('[data-key="gesture.form"]').selectOption('');
+  await expect(canvas).toHaveAttribute('data-edit-robot-form', 'humanoid');
+  // « Poser »: a hand dragged down in the view lowers its arm.
+  await section.locator('[data-anim-gesture-frame]').click();
+  await expect(page.locator('.anim-view')).toHaveAttribute('data-view', 'robot');
+  await section.locator('[data-anim-gesture-pose]').click();
+  const stage = (await canvas.boundingBox())!;
+  const find = async () => {
+    for (let row = 0; row <= 30; row++) for (let col = 0; col <= 24; col++) {
+      const x = stage.x + stage.width * (0.38 + 0.24 * col / 24), y = stage.y + stage.height * (0.15 + 0.6 * row / 30);
+      await page.mouse.move(x, y);
+      if (await section.getAttribute('data-anim-gesture-pose-hover') === 'rightHand') return { x, y };
+    }
+    throw new Error('main droite introuvable dans la vue');
+  };
+  const at = await find();
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y + 50, { steps: 3 });
+  await expect(section).toHaveAttribute('data-anim-gesture-posing', 'rightHand');
+  await expect(canvas).toHaveAttribute('data-edit-robot-limbs', '40,85,0');
+  await page.mouse.up();
+  await expect(page.locator('[data-anim-message]')).toContainText('posée sur la main droite');
+  // Off the pane, R-01 is back in the form of the level.
+  await page.locator('[data-anim-tab="timeline"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-limbs', 'rest');
+  await expect(canvas).not.toHaveAttribute('data-edit-robot-form', 'humanoid');
+});

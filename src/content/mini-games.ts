@@ -109,7 +109,7 @@ export interface MiniGameWindow {
   readonly accent?: string;
 }
 
-export const WINDOW_DEFAULTS = { frame: 'console', size: 'medium', background: '#10181d', frameColor: '#1c2b34', accent: '#4fb3e8' } as const;
+export const WINDOW_DEFAULTS = { frame: 'console', size: 'large', background: '#10181d', frameColor: '#1c2b34', accent: '#4fb3e8' } as const;
 
 /** The window of a game with every setting filled. */
 export const windowOf = (window?: MiniGameWindow) => ({ ...WINDOW_DEFAULTS, ...window });

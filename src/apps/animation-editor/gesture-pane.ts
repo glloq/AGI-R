@@ -1,10 +1,11 @@
 import { gestureFromLibrary, type GestureRecord } from '../../content/animation/gesture-library';
 import { deleteKeptGesture, listKeptGestures, storeGesture } from '../../loading/gesture-store';
 import { GESTURE_LIMITS, GESTURE_VOLUME, gestureChannels, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../../content/animation/gesture';
-import { addGesture, dragPose, duplicateGesture, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel, retimeGesture, setKeyChannel, updateGesture, withPose, type PosePart } from '../../content/animation/gesture-edit';
+import { addGesture, copyArm, dragPose, duplicateGesture, gestureForm, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel, retimeGesture, setKeyChannel, updateGesture, withPose, type PosePart } from '../../content/animation/gesture-edit';
 import { animationCues } from '../../content/animation/cues';
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';
+import type { RobotModeId } from '../../content/robot-modes';
 import { robotDimensions } from '../../runtime/robot';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { MOOD_DURATIONS, moodPose, type MoodId } from '../../runtime/robot-mood';
@@ -20,7 +21,7 @@ import type { Workbench } from './workbench';
 
 /**
  * « Gestes » of the pane « Robot » (docs/36 § 12): the author's gestures of R-01, made of key
- * poses of its own joints — head, neck, hull, tracks. A slider shows its pose on the robot in the
+ * poses of its own joints — head, neck, hull, tracks, arms, hands, legs. A slider shows its pose on the robot in the
  * view at once; releasing it writes the key (one undo step). « Jouer » plays the gesture on the
  * robot at the view's rate (20 images a second), with the sounds of its keys, then shows the chosen
  * key again. The gestures
@@ -41,12 +42,18 @@ export interface GesturePanel {
   react(mood: MoodId): void;
 }
 
-const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles']] as const;
-/** One colour per channel for the curves, in the channels' order (head warm, hull cool, tracks green). */
+const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles'], ['leftArm', 'Bras et main gauches'], ['rightArm', 'Bras et main droits'], ['legs', 'Jambes']] as const;
+/** Folded until a key uses them: the other groups are enough for most gestures. */
+const FOLDED_GROUPS: ReadonlySet<string> = new Set(['leftArm', 'rightArm', 'legs']);
+const FORMS = [['', 'Forme : selon le geste'], ['compact', 'Forme : tank compact'], ['tall', 'Forme : tank debout'], ['humanoid', 'Forme : humanoïde']] as const;
+/** One colour per channel for the curves, in the channels' order (head warm, hull cool, tracks green, arms pink then violet, legs brown). */
 const CURVE_COLORS: Readonly<Record<GestureChannelId, string>> = {
   yaw: '#e8a25c', headPitch: '#e0d06a', headRoll: '#e57b7b', neck: '#c79be0', eyes: '#7fe0ff',
   lift: '#6fb7e8', pitch: '#7fd6d0', roll: '#9aa8f0', shift: '#5f8fd0',
   leftLift: '#8fd47a', leftPitch: '#c2e07a', rightLift: '#5fc08f', rightPitch: '#a6d9a0',
+  leftRaise: '#f08fb0', leftOpen: '#f5b0c8', leftElbow: '#e0709a', leftReach: '#f7c6d9', leftWrist: '#d9588a', leftHand: '#ffd9e6',
+  rightRaise: '#b48cf0', rightOpen: '#cbb0f5', rightElbow: '#9a6fe0', rightReach: '#dcc6f7', rightWrist: '#8558d9', rightHand: '#e9dcff',
+  knees: '#d9b38c', leftFoot: '#c99a6b', leftStep: '#e6cba8', rightFoot: '#b5835a', rightStep: '#f0dcc0',
 };
 
 /** Preview speeds of « Jouer » (the game always plays a gesture at its own pace). */
@@ -139,7 +146,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (label === shown) return;
       shown = label;
       const keys = found.keys.map((k, i) => (i === index ? { ...k, yaw: found.turn.value || undefined, headPitch: found.lift.value || undefined } : k));
-      show(gesturePose({ keys }, found.at.t));
+      show(gesturePose({ keys }, found.at.t), { keys });
     };
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || !onStage(event)) return;
@@ -178,7 +185,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   }
   /** « Poser » armed: drags on R-01 in the view pose the chosen key. Ends it. */
   let posing: (() => void) | undefined;
-  const PART_NAMES: Record<PosePart, string> = { head: 'la tête', hull: 'la coque', left: 'la chenille gauche', right: 'la chenille droite' };
+  const PART_NAMES: Record<PosePart, string> = { head: 'la tête', hull: 'la coque', left: 'la chenille gauche', right: 'la chenille droite', leftHand: 'la main gauche', rightHand: 'la main droite', leftFoot: 'le pied gauche', rightFoot: 'le pied droit' };
 
   /**
    * « Poser » (docs/36 § 12.7): while armed, a drag that starts on R-01 in the view poses the
@@ -211,10 +218,15 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const point = (side: number, height: number) => session.edit.project([px + right[0] * side * scale, py + height * scale, pz + right[2] * side * scale]);
       const anchors: [PosePart, readonly [number, number]][] = [
         ['head', point(0, robotDimensions.eyeHeight + world.body.head + neck)],
-        ['hull', point(0, 0.2)],
-        ['left', point(-0.15, 0.05)],
-        ['right', point(0.15, 0.05)],
+        ['hull', point(0, world.body.mode === 'humanoid' ? 0.42 : 0.2)],
+        // Standing, the foot is what moves, the track with it.
+        [world.body.mode === 'humanoid' ? 'leftFoot' : 'left', point(-0.15, 0.05)],
+        [world.body.mode === 'humanoid' ? 'rightFoot' : 'right', point(0.15, 0.05)],
       ];
+      if (world.body.mode !== 'compact') for (const [part, side] of [['leftHand', 'L'], ['rightHand', 'R']] as const) {
+        const hand = session.edit.robotHand(side);
+        if (hand) anchors.push([part, session.edit.project(hand)]);
+      }
       const centre = anchors[1]![1];
       const head = anchors[0]![1];
       // Within about R-01's size on the screen.
@@ -222,7 +234,8 @@ export function mountGestures(bench: Workbench): GesturePanel {
       let best: PosePart | undefined;
       let distance = reach;
       for (const [part, [ax, ay]] of anchors) {
-        const d = Math.hypot(ax - x, ay - y);
+        // A hand is small, over the rest: only close to it.
+        const d = Math.hypot(ax - x, ay - y) * (part.endsWith('Hand') ? 2 : 1);
         if (d <= distance) { distance = d; best = part; }
       }
       if (!best) return undefined;
@@ -258,7 +271,8 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (!found) return;
       const next = dragPose(drag.base, drag.part, (event.clientX - drag.x) * drag.facing, drag.y - event.clientY, event.shiftKey);
       drag.next = next;
-      show(gesturePose({ keys: found.keys.map((item, i) => (i === drag!.index ? next : item)) }, next.t));
+      const keys = found.keys.map((item, i) => (i === drag!.index ? next : item));
+      show(gesturePose({ keys }, next.t), { keys });
     };
     const up = (event: PointerEvent) => {
       if (!drag) return;
@@ -302,7 +316,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       marker('poseHover', undefined);
       posing = undefined;
     };
-    bench.report('Poser : glissez la tête, la coque ou une chenille de R-01 dans la vue (Maj : les autres réglages ; Échap : arrêter).');
+    bench.report('Poser : glissez la tête, la coque, une main ou une chenille de R-01 dans la vue (Maj : les autres réglages ; Échap : arrêter).');
     bench.refresh();
   }
 
@@ -315,7 +329,23 @@ export function mountGestures(bench: Workbench): GesturePanel {
 
   const gestures = () => bench.animations().gestures ?? [];
   const current = () => gestures().find(gesture => gesture.id === chosen);
-  const show = (pose: Parameters<ReturnType<Workbench['session']>['edit']['robotPose']>[0]) => bench.session().edit.robotPose(pose);
+  /** R-01's form in the view: the author's choice, else the one that shows the gesture (docs/202). */
+  let form: typeof FORMS[number][0] = '';
+  let formed: { session: ReturnType<Workbench['session']>; own: RobotModeId; shown: RobotModeId } | undefined;
+  function showForm(gesture: Pick<RobotGesture, 'keys'> | undefined) {
+    const session = bench.session();
+    const { mode } = session.world.body;
+    if (formed?.session !== session || formed.shown !== mode) formed = { session, own: mode, shown: mode };
+    const need = gesture && gestureForm(gesture);
+    const wanted = !gesture ? formed.own : form || (need === 'humanoid' || (need && formed.own === 'compact') ? need : formed.own);
+    if (wanted === mode) return;
+    session.edit.robotForm(wanted === formed.own ? undefined : wanted);
+    formed.shown = session.world.body.mode;
+  }
+  const show = (pose: Parameters<ReturnType<Workbench['session']>['edit']['robotPose']>[0], gesture?: Pick<RobotGesture, 'keys'>) => {
+    showForm(pose && gesture);
+    bench.session().edit.robotPose(pose);
+  };
 
   function stop() {
     if (playing === undefined) return;
@@ -328,7 +358,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   /** Shows a key of a gesture (its exact pose) on the robot. */
   function showKey(gesture: RobotGesture | undefined, index: number) {
     const at = gesture?.keys[index];
-    show(gesture && at ? gesturePose(gesture, at.t) : undefined);
+    show(gesture && at ? gesturePose(gesture, at.t) : undefined, gesture);
   }
 
   /** « Pelure d'oignon »: R-01 outlined in the keys before and after the one chosen. */
@@ -517,7 +547,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
         else show(undefined);
         return;
       }
-      show(gesturePose(gesture, now.seconds));
+      show(gesturePose(gesture, now.seconds), gesture);
       setHead(now.seconds);
     }, 50);
   }
@@ -626,7 +656,10 @@ export function mountGestures(bench: Workbench): GesturePanel {
           return { value: next[id] ?? 0, points: gestureCurves(withKey(point.key, next), span).find(curve => curve.id === id)?.points ?? [] };
         },
         press: () => stop(),
-        show: (point, value) => show(gesturePose(withKey(point.key, setKeyChannel(gesture.keys[point.key]!, point.curve as GestureChannelId, value, true)), point.t)),
+        show: (point, value) => {
+          const changed = withKey(point.key, setKeyChannel(gesture.keys[point.key]!, point.curve as GestureChannelId, value, true));
+          show(gesturePose(changed, point.t), changed);
+        },
         commit: (point, value) => { key = point.key; write(point, value); bench.refresh(); },
         choose: point => { key = point.key; bench.refresh(); },
         cancel: () => { bench.report('Courbe : rien changé.'); bench.refresh(); },
@@ -662,6 +695,9 @@ export function mountGestures(bench: Workbench): GesturePanel {
     box.append(graph.element, legend);
     return box;
   }
+
+  /** The folded groups the author opened (kept while the atelier is open). */
+  const unfolded = new Set<string>();
 
   /** The key's point that had the focus, given back after each render of the pane. */
   const curveFocus = new CurveFocus('animCurveDot');
@@ -712,15 +748,34 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const look = button('Viser', () => aim(gesture, key), 'Cliquez ensuite dans la vue : la tête de R-01 regarde ce point à cette clé (tourner et lever)');
     look.dataset.animGestureAim = '';
     look.setAttribute('aria-pressed', String(aiming !== undefined));
-    const pose = button('Poser', () => poseTool(gesture), 'Glisser R-01 dans la vue pour poser cette clé : la tête (tourner, lever), la coque (hauteur, pencher) ou une chenille (lever) ; Maj : pencher la tête et rentrer le cou, cabrer et glisser la coque, cabrer la chenille');
+    const pose = button('Poser', () => poseTool(gesture), 'Glisser R-01 dans la vue pour poser cette clé : la tête (tourner, lever), la coque (hauteur, pencher), une main (lever le bras, écarter), une chenille ou, debout, un pied (lever) ; Maj : pencher la tête et rentrer le cou, cabrer et glisser la coque, cabrer la chenille, plier le coude et tourner la main, avancer le pied');
     pose.dataset.animGesturePose = '';
     pose.setAttribute('aria-pressed', String(posing !== undefined));
     box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
       el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound), el('label', { className: 'anim-field' }, el('span', {}, 'Volume'), volume)),
       el('div', { className: 'anim-row' }, copy, paste, rest, look, pose));
     for (const [group, title] of GROUPS) {
-      box.append(el('div', { className: 'anim-sub' }, title));
-      for (const channel of gestureChannels.filter(item => item.group === group)) {
+      const channels = gestureChannels.filter(item => item.group === group);
+      let into = box;
+      if (FOLDED_GROUPS.has(group)) {
+        const fold = el('details', { className: 'anim-gesture-fold' }, el('summary', { className: 'anim-sub' }, title));
+        fold.dataset.animGestureFold = group;
+        fold.open = unfolded.has(group) || channels.some(channel => at[channel.id]);
+        fold.ontoggle = () => { if (fold.open) unfolded.add(group); else unfolded.delete(group); };
+        into = el('div', { className: 'anim-gesture-key' });
+        into.append(hint(group === 'legs'
+          ? 'En jeu : les genoux en tank debout et en humanoïde, les pieds en humanoïde seulement. En tank compact, rien ne bouge.'
+          : 'En jeu : en tank debout et en humanoïde, les bras sortent le temps du geste. Pas en tank compact, ni en camisole, ni la main qui tient un objet.'));
+        if (group !== 'legs') {
+          const from = group === 'leftArm' ? 'left' : 'right';
+          const same = button(from === 'left' ? 'Pareil à droite' : 'Pareil à gauche', () => { if (replace(copyArm(at, from), `Les deux bras pareils à ${tidy(at.t)} s.`)) bench.refresh(); }, 'Donne à l’autre bras la pose de celui-ci, comme dans un miroir');
+          same.dataset.animGestureSame = from;
+          into.append(el('div', { className: 'anim-row' }, same));
+        }
+        fold.append(into);
+        box.append(fold);
+      } else box.append(el('div', { className: 'anim-sub' }, title));
+      for (const channel of channels) {
         const value = at[channel.id] ?? 0;
         const output = el('output', {}, `${tidy(value)} ${channel.unit}`);
         const slider = el('input', { type: 'range', min: String(channel.min), max: String(channel.max), step: String(channel.step), value: String(value) });
@@ -733,10 +788,10 @@ export function mountGestures(bench: Workbench): GesturePanel {
           stop();
           output.textContent = `${tidy(read())} ${channel.unit}`;
           const keys = gesture.keys.map((k, i) => (i === key ? { ...k, ...patch(read()) } : k));
-          show(gesturePose({ keys }, at.t));
+          show(gesturePose({ keys }, at.t), { keys });
         };
         slider.onchange = () => write(patch(read()), `${channel.label} : ${tidy(read())} ${channel.unit}.`);
-        box.append(el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, channel.label), slider, output));
+        into.append(el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, channel.label), slider, output));
       }
     }
     return box;
@@ -754,7 +809,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       section.append(el('h3', { className: 'anim-heading' }, `Gestes de R-01 (${list.length}/${GESTURE_LIMITS.gestures})`));
       const templates = selectInput('gesture.template', template, [...gestureTemplates.map(item => [item.id, `Modèle : ${item.label}`] as const), ['vide', 'Modèle : pose libre'] as const], value => { template = value; });
       templates.title = 'Point de départ du nouveau geste';
-      const make = button('Nouveau geste', () => create(template), 'Un geste de la tête, du cou, de la coque et des chenilles, joué par une animation ou une réaction');
+      const make = button('Nouveau geste', () => create(template), 'Un geste de la tête, de la coque, des chenilles, des bras et des jambes, joué par une animation ou une réaction');
       make.dataset.animGestureNew = '';
       const load = button('Importer…', () => picker.click(), 'Ajoute les gestes d’un fichier d’animations (un geste exporté seul, ou des animations avec les gestes qu’elles jouent) ; un nom déjà pris est renommé');
       load.dataset.animGestureLoad = '';
@@ -762,7 +817,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       section.append(el('div', { className: 'anim-row' }, templates, make, load, picker));
       section.append(libraryRow(list, gesture));
       if (!gesture) {
-        section.append(hint('Un geste est une suite de poses de R-01 : tête, cou, coque, chenilles. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
+        section.append(hint('Un geste est une suite de poses de R-01 : tête, coque, chenilles, bras, mains et jambes. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
         show(undefined);
         ghosts(undefined, 0);
         root.append(section);
@@ -781,12 +836,15 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
       const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
       const exportButton = iconButton(icon('download'), 'Exporter ce geste dans un fichier, pour le reprendre dans un autre niveau', () => exportGesture(gesture), { data: 'data-anim-gesture-export' });
-      const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
+      const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles, bras, pieds)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
       const onionButton = button('Pelure', () => { onion = !onion; prefs.set('onion', onion); bench.report(onion ? 'Pelure d’oignon : R-01 est dessiné en traits aux clés voisines de la clé choisie.' : 'Pelure d’oignon : retirée.'); bench.refresh(); }, 'Pelure d’oignon : dessiner R-01 en traits à la clé d’avant et à celle d’après, pour régler la pose entre les deux');
       onionButton.dataset.animGestureOnion = '';
       onionButton.setAttribute('aria-pressed', String(onion));
       section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, onionButton, exportButton, trash),
         textField('gesture.label', 'Nom', gesture.label, 40, label => save(updateGesture(gestures(), gesture.id, item => ({ ...item, label })), `Geste renommé « ${label} ».`)));
+      const shape = selectInput('gesture.form', form, FORMS, value => { stop(); form = value as typeof form; showKey(current(), key); });
+      shape.title = 'La forme de R-01 dans la vue de l’atelier, pour voir le geste dans chacune (rien n’est écrit : en jeu, R-01 garde la forme du joueur)';
+      section.append(el('div', { className: 'anim-row' }, shape));
       const length = gestureDuration(gesture);
       const duration = numberInput('gesture.duration', length, { min: 0.05, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Durée du geste : toutes les clés gardent leur place relative (plus vite, plus lentement)', disabled: length <= 0 }, value => retime(gesture, value));
       // The time slider: the pose between the keys, shown on the robot (nothing is written).
@@ -800,7 +858,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
         const seconds = Number(scrub.value);
         time.textContent = `${tidy(seconds)} s`;
         section.dataset.animGestureTime = String(seconds);
-        show(gesturePose(gesture, seconds));
+        show(gesturePose(gesture, seconds), gesture);
         setHead(seconds);
       };
       // How « Jouer » previews: slowed down to study a pose, or again and again.
