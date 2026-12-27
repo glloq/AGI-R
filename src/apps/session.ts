@@ -37,7 +37,7 @@ import { signalText } from './signal-text';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { GRAPHICS_PROFILES, graphicsProfileOf } from '../core/graphics-profiles';
-import { controlKey } from './controls';
+import { controlKey, keyboardKind, keyCap, learnKeyboard, onKeyboard } from '../core/keyboard';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 /** The third-person camera's rest height: above it the head looks down, below it up (JOUEUR-1). */
 const REST_ORBIT_PITCH = defaultOrbit().pitch;
@@ -106,7 +106,7 @@ const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
 
-const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+const movement = new Set(['z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
 const REST_SLEEP_MIN = 17;
 /** B2: a console speaking closer than this to the robot (m) makes it listen (docs/36 § 6.1). */
@@ -1616,7 +1616,7 @@ export function startSession(
     }
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
-    const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
+    const z = held('s', 'arrowdown') - held('z', 'arrowup');
     const throttle = clamp(touchDrive[0] - z, -1, 1);
     const steering = clamp(touchDrive[1] + x, -1, 1);
     if (charging) charging.ticks++;
@@ -1690,11 +1690,11 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
-      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ' · Saut : lâchez d’abord ce que R-01 traîne (G)' : ' · Saut : l’objet porté est trop lourd';
+      if (action.type === 'jump' && result === false && (world.heavyObject || world.dragged)) capabilityNotice = world.dragged ? ` · Saut : lâchez d’abord ce que R-01 traîne (${keyCap('G')})` : ' · Saut : l’objet porté est trop lourd';
       else if (action.type === 'jump' && result === false && world.can('jump') && !world.airborne) capabilityNotice = ' · Saut : pas la place, c’est trop bas au-dessus de R-01';
       if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
         const why = result === false && (action.type === 'arms' || world.heldObject || world.dragged) ? world.armsRefusal() : undefined;
-        gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
+        gripNotice = why === 'held' ? ` · Bras : posez d’abord l’objet (${keyCap('G')})`
           : why === 'space' ? ' · Bras : pas la place de se redresser ici'
             : why === 'battery' ? ' · Bras : batterie trop faible, R-01 reste replié' : '';
       }
@@ -1729,7 +1729,7 @@ export function startSession(
         capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
-      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${action.back ? 'E' : 'T'} dans l’autre sens`;
+      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${keyCap(action.back ? 'E' : 'T')} dans l’autre sens`;
       if (action.type === 'laser' && result === 'behind') capabilityNotice = ' · Tir laser : la cible est dans le dos de R-01';
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
@@ -2325,7 +2325,7 @@ export function startSession(
         can: (id: CapabilityId) => presence(id) === 'ready', jump: jumpView() && presence('jump') === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
         arms: world.arms, holding: Boolean(world.heldObject ?? world.dragged),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.jump, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') + keyboardKind() : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2392,7 +2392,7 @@ export function startSession(
       // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).
       if (actionSpotsHud) {
         const offered = !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy && cinematicLock() === 'none' && !world.capsules.starting;
-        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}` : '';
+        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}|${keyboardKind()}` : '';
         if (key !== spotsKey) {
           spotsKey = key;
           const fold = target || firstPerson ? undefined : world.foldOffer();
@@ -2434,6 +2434,7 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
+  onKeyboard(wake, signal);
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = tossing = undefined; lampRelease(); laser?.cancel(); wind(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
@@ -2447,6 +2448,7 @@ export function startSession(
   let turnedAt = 0;
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
+    learnKeyboard(event);
     const key = controlKey(event);
     // Editor: movement keys slide the view over the room instead of driving.
     // (An arrow already used by the editor moves the selection instead.)
@@ -2454,7 +2456,7 @@ export function startSession(
       event.preventDefault();
       const step = Math.max(0.1, orbit.distance * 0.06);
       panFocus(key === 'd' || key === 'arrowright' ? step : key === 'q' || key === 'arrowleft' ? -step : 0,
-        key === 'z' || key === 'w' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
+        key === 'z' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
       return;
     }
     // Maj: the boost while held (lot ROBOT); it drives nothing by itself.
@@ -2554,7 +2556,7 @@ export function startSession(
         else if (world.foldOffer()) queue.push({ type: 'fold' });
         else {
           const why = world.handRefusal();
-          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? `mains prises, posez d’abord (${keyCap('G')})` : why.press ? why.press === 'folded' ? 'replié, R-01 n’appuie sur aucun bouton, tête levée d’abord (2)' : 'mains bloquées, la tête appuie levée (2)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
           // E5: nothing within reach.
           react('reach');
         }
