@@ -98,9 +98,8 @@ test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui
   };
   await openTestRoom(page, room, { start: 'sandbox' });
   await expect(page.locator('[data-zia-bubble]')).toContainText('Je parle d’ici.');
-  const notify = page.locator('[data-zia-notify]');
-  await expect(notify).toContainText('Tu réponds ?', { timeout: 15_000 });
-  await notify.click();
+  // Her question opens the phone (TEL-2), where what she said aloud is kept.
+  await expect(page.locator('[data-zia-phone]')).toContainText('Tu réponds ?', { timeout: 15_000 });
   await expect(page.locator('[data-zia-phone]')).toContainText('Je parle d’ici.');
 });
 
@@ -113,6 +112,14 @@ test('COMPLEXE-5 : la case « Parle par le haut-parleur proche » suit l’IA ch
   await expect(aloud).toBeChecked();
   await panel.locator('[data-voice-reset]').click();
   await expect(aloud).toBeChecked();
+  // TEL-2: her questions open the phone, unless unticked; the base voice keeps the choice.
+  const opens = panel.locator('[data-voice-phone]');
+  await expect(opens).toBeChecked();
+  await opens.uncheck();
+  await panel.locator('[data-voice-reset]').click();
+  await expect(opens).not.toBeChecked();
+  await expect(aloud).toBeChecked();
   await page.locator('[data-cast-who="bleu"]').click();
   await expect(aloud).not.toBeChecked();
+  await expect(opens).toBeChecked();
 });

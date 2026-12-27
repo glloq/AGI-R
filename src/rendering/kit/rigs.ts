@@ -3,6 +3,7 @@ import type { Fitting } from '../../content/fitting-place';
 import type { ClerkPhase } from '../../content/clerk';
 import type { ClerkGesture } from '../../content/clerk-gestures';
 import type { CompanionGesture } from '../../content/companion';
+import type { ZPetGesture } from '../../content/z-pet';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -44,6 +45,11 @@ export interface RigWork {
   };
   /** A quadruped that minds R-01 (lot CHIEN-1): whether its head stays on it, where it is in the room, the gesture asked, how long it has been at it and lasts. */
   readonly companion?: { readonly watch: boolean; readonly robot: readonly number[]; readonly gesture?: AskedGesture | undefined } | undefined;
+  /** What a Z-PET does (docs/199): awake or not, R-01 within its sight or not, its gesture; the rest as for CLERK. */
+  readonly pet?: {
+    readonly awake: boolean; readonly near: boolean; readonly gesture?: { readonly id: ZPetGesture; readonly seconds: number } | undefined;
+    readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean; readonly still?: boolean;
+  };
   /** The number it shows (a counter). */
   readonly value?: number;
 }

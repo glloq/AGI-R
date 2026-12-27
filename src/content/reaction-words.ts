@@ -2,6 +2,8 @@ import { inputHeld } from './approach-door';
 import { clerkEvents, clerkEventWords } from './clerk';
 import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
 import { COMPANION_GESTURES, companionEvents, companionEventWords, companionGestures } from './companion';
+import { zPetEvents, zPetEventWords, zPetOrders, zPetOrderWords, zPetGestures } from './z-pet';
+import { Z_PET_GESTURES } from './z-pet-gestures';
 import { logicMechanisms } from './asset-kit';
 import { leadOfBelt } from './belt-lead';
 import type { Animations } from './animation/schema';
@@ -96,6 +98,7 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
   lamp: lit, projector: lit, 'photo-projector': lit,
   light: ['s’allume', 's’éteint', 'est allumée', 'est éteinte'],
   conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
+  'z-pet': ['est réveillé', 'est endormi', 'est réveillé', 'dort'],
   clerk: ['valide le dossier', 'reprend sa validation', 'a validé le dossier', 'n’a pas validé le dossier'],
   decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
   // LIENS-36: R-01's shot, or the beam of a laser.
@@ -111,7 +114,7 @@ const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
     ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['s’active', 'se désactive', 'est en marche', 'est à l’arrêt']);
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
 const handled = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [done: string, by: string] =>
-  entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : entity?.mechanism?.type === 'clerk' ? ['est appelé (E)', 'on appelle (E)'] : ['est actionné', 'on actionne'];
+  entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : entity?.mechanism?.type === 'clerk' ? ['est appelé (E)', 'on appelle (E)'] : entity?.mechanism?.type === 'z-pet' ? ['est touché (E)', 'on touche (E)'] : ['est actionné', 'on actionne'];
 
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
@@ -137,6 +140,9 @@ export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'l
   if (entity.mechanism?.type === 'clerk') choices.push(
     ...clerkGestures.map((gesture): Choice<Step> => ({ value: `clerk:${gesture}`, label: `Geste : ${CLERK_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'clerk', entity: entity.id, gesture }) })),
     { value: 'clerk:', label: 'Écrire sur l’afficheur', make: () => ({ do: 'clerk', entity: entity.id, text: 'BONJOUR', seconds: 3 }) });
+  if (entity.mechanism?.type === 'z-pet') choices.push(
+    ...zPetGestures.map((gesture): Choice<Step> => ({ value: `z-pet:${gesture}`, label: `Geste : ${Z_PET_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'z-pet', entity: entity.id, gesture }) })),
+    ...zPetOrders.map((order): Choice<Step> => ({ value: `z-pet!${order}`, label: zPetOrderWords[order], make: () => ({ do: 'z-pet', entity: entity.id, order }) })));
   if (entity.mechanism?.type === 'push-block') choices.push({ value: 'place-block', label: 'Remettre à sa place', make: () => ({ do: 'place-block', entity: entity.id }) });
   for (const [input, type] of commandableInputs(room, entity)) {
     const port = input === 'in' ? '' : ` (${inputName(input)})`;
@@ -165,6 +171,7 @@ export function actionKey(step: Step): string {
     case 'slime': return `slime:${step.order}`;
     case 'clerk': return `clerk:${step.gesture ?? ''}`;
     case 'companion': return `companion:${step.gesture}`;
+    case 'z-pet': return step.order ? `z-pet!${step.order}` : `z-pet:${step.gesture}`;
     default: return step.do;
   }
 }
@@ -207,6 +214,10 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   if (entity.companion) {
     for (const event of companionEvents) choices.push({ value: `companion-${event}`, label: companionEventWords[event], make: () => ({ on: 'companion', entity: id, event }) });
   }
+  if (entity.mechanism?.type === 'z-pet') {
+    // « est touché » is already there, as for any control.
+    for (const event of zPetEvents) if (event !== 'pressed' && event !== 'wakes' && event !== 'sleeps') choices.push({ value: `z-pet-${event}`, label: zPetEventWords[event], make: () => ({ on: 'z-pet', entity: id, event }) });
+  }
   if (entity.slime) {
     for (const event of slimeEventsOf(entity.slime)) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
@@ -218,7 +229,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -281,6 +292,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
     case 'companion': return `${entityName(room, trigger.entity)} ${companionEventWords[trigger.event]}`;
     case 'clerk': return `${entityName(room, trigger.entity)} ${clerkEventWords[trigger.event]}`;
+    case 'z-pet': return `${entityName(room, trigger.entity)} ${zPetEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'becomes-true': return `il devient vrai que ${conditionText(room, trigger.if)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
@@ -386,6 +398,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
     case 'companion': return `${entityName(room, step.entity)} : ${COMPANION_GESTURES[step.gesture].label.toLowerCase()}`;
     case 'clerk': return `${entityName(room, step.entity)} : ${[step.gesture && CLERK_GESTURES[step.gesture].label.toLowerCase(), step.text && `affiche « ${step.text} »`].filter(Boolean).join(', ')}`;
+    case 'z-pet': return `${entityName(room, step.entity)} : ${[step.order && zPetOrderWords[step.order].toLowerCase(), step.gesture && Z_PET_GESTURES[step.gesture].label.toLowerCase()].filter(Boolean).join(', ')}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
     case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(step.text)})` : ''}`;
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : step.value === 0 ? 'Couper le réseau de ZIA partout' : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » partout`;
@@ -589,7 +602,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
 export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'clerk': case 'companion': case 'place-block': return 'object';
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': case 'clerk': case 'z-pet': case 'companion': case 'place-block': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
     case 'robot': case 'capability': case 'robot-mode': return 'robot';

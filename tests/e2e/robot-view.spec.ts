@@ -183,3 +183,30 @@ test('saut : un appui = environ 35 cm, deux secondes d’appui = un peu plus hau
   await expect(canvas).toHaveAttribute('data-jump-charge', 'off');
   expect(await peak()).toBeGreaterThan(0.3);
 });
+
+test('saut en compact : Espace saute depuis la vue du robot repliée, pas depuis la vue prise debout', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await openTestRoom(page, fixtureRoom('salles/photo-lock'));
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  const peak = async () => {
+    let best = 0;
+    for (let i = 0; i < 40; i++) {
+      best = Math.max(best, Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]));
+      await page.waitForTimeout(25);
+    }
+    return best;
+  };
+  await page.keyboard.press('1');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press(' ');
+  expect(await peak()).toBeGreaterThan(0.2);
+  // Standing, in the robot view it took: the photo, no jump.
+  await page.keyboard.press('2');
+  await expect(canvas).not.toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press(' ');
+  expect(await peak()).toBeLessThan(0.01);
+});

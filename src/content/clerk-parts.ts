@@ -11,7 +11,7 @@ export interface KitPart {
   readonly label: string;
   readonly kind: 'turn' | 'slide';
   /** What one unit of the joint is worth on the part. */
-  readonly sign: 1 | -1;
+  readonly sign: number;
   readonly from: number;
   readonly to: number;
 }
@@ -22,12 +22,12 @@ const partOf = (joint: KitJoint, id = joint.id, label = joint.label): KitPart =>
 };
 export const CLERK_PARTS: readonly KitPart[] = CLERK_JOINTS.filter(joint => joint.unit !== '%').flatMap(joint => (joint.id.startsWith('pince')
   ? [partOf(joint, joint.id, 'Pince, premier doigt'), partOf(joint, `${joint.id}-2`, 'Pince, second doigt')] : [partOf(joint)]));
-const partById = new Map(CLERK_PARTS.map(part => [part.id, part]));
-
-interface Travel { readonly id: string; readonly travel: number; readonly min?: number | undefined }
+export interface Travel { readonly id: string; readonly travel: number; readonly min?: number | undefined }
 /** The parts of a model that are CLERK's, whatever else the author gave it; undefined: it is not a copy of CLERK. */
-export function clerkPartsOf<T extends Travel>(parts: readonly T[]): { readonly part: T; readonly kit: KitPart }[] | undefined {
-  const found = parts.flatMap(part => { const kit = partById.get(part.id); return kit ? [{ part, kit }] : []; });
+export const clerkPartsOf = <T extends Travel>(parts: readonly T[]) => kitPartsIn(CLERK_PARTS, parts);
+/** The parts of a model that are those of an object of the kit (CLERK, the Z-PET); fewer than four: it is not a copy of it. */
+export function kitPartsIn<T extends Travel>(kits: readonly KitPart[], parts: readonly T[]): { readonly part: T; readonly kit: KitPart }[] | undefined {
+  const found = parts.flatMap(part => { const kit = kits.find(({ id }) => id === part.id); return kit ? [{ part, kit }] : []; });
   return found.length >= 4 ? found : undefined;
 }
 /** The share of a part (0 at its low end) that gives its joint `value`, within the limits set in Meshs. `span`: a published part, whose travel starts at its low end. */

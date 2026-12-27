@@ -59,6 +59,7 @@ export function mechanismSummary(mechanism: Mechanism | undefined): string | und
     case 'keypad': return `${mechanism.digits} chiffre${mechanism.digits > 1 ? 's' : ''}`;
     case 'weight-plate': return `à partir de ${plainNumber(mechanism.threshold)}`;
     case 'clerk': return mechanism.code ? `code ${mechanism.code}` : undefined;
+    case 'z-pet': return mechanism.calm ? 'calme' : 'bavard';
     case 'part-source': return `${mechanism.count} pièces, une toutes les ${plainNumber(mechanism.every)} s`;
     case 'part-arm': return `${mechanism.columns} × ${mechanism.rows} × ${mechanism.layers} pièces`;
     case 'part-stock': return `${mechanism.count} palettes`;

@@ -8,7 +8,7 @@ import {
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
-import { readyGestures } from './ready-gestures';
+import { puppetOf } from '../../content/puppets';
 import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
@@ -130,9 +130,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     box.dataset.animJoints = entity.id;
     box.append(el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
     if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
-    const ready = readyGestures(entity);
-    if (ready) {
-      const pick = selectInput('joints.gesture', '', [['', 'Poser un geste tout fait…'], ...Object.entries(ready.gestures).map(([gesture, { label, seconds }]) => [gesture, `${label} (${tidy(seconds)} s)`] as [string, string])],
+    const puppet = puppetOf(entity);
+    if (puppet) {
+      const pick = selectInput('clerk.gesture', '', [['', 'Poser un geste tout fait…'], ...Object.entries(puppet.gestures).map(([gesture, { label, seconds }]) => [gesture, `${label} (${tidy(seconds)} s)`] as [string, string])],
         gesture => { if (gesture) void bench.layGesture(entity, gesture); });
       pick.title = clip ? 'Ses clés se posent à la tête de lecture ; elles se changent ensuite une à une' : 'En fait une nouvelle animation, dont les clés se changent une à une';
       pick.dataset.animGestures = '';

@@ -43,7 +43,7 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 
 ## 5. Où c'est
 
-- Contenu : `content/companion.ts` (gestes, moments), `companion-moments.ts` (fiche et réactions), `kit-joints.ts` (courses).
+- Contenu : `content/companion.ts` (gestes, moments), `puppets.ts` (liste commune avec CLERK et le Z-PET, dont vient la section « Gestes » de sa fiche), `kit-joints.ts` (courses).
 - Jeu : `runtime/companions.ts` (ce qu'il voit, ce qu'on lui demande), chargé seulement si un niveau s'en sert.
 - Image : `rendering/kit/quadruped.ts` (pose, marche, gestes).
 

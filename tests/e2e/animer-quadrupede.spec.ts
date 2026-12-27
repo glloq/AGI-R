@@ -20,13 +20,13 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await expect(sheet).toHaveAttribute('data-companion', 'off');
   await sheet.locator('[data-companion-set="on"]').check();
   await expect(sheet).toHaveAttribute('data-companion', 'on');
-  const arrives = sheet.locator('[data-companion-moment="arrives"]');
+  const arrives = page.locator('[data-puppet-gestures="companion"] [data-puppet-moment="arrives"]');
   await arrives.selectOption('g:sit');
   await expect(arrives).toHaveValue('g:sit');
   await expect(sheet.locator('[data-companion-set="on"]')).toBeDisabled();
   await shot('chien-fiche');
 
-  await sheet.locator('[data-companion-animate="arrives"]').click();
+  await page.locator('[data-puppet-gestures="companion"] [data-puppet-animate="arrives"]').click();
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="chien"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(16);

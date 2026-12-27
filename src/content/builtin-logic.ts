@@ -1,4 +1,5 @@
 import { CLERK_SECONDS } from './clerk';
+import { Z_PET_ALONE, Z_PET_CHAT, Z_PET_PATIENCE } from './z-pet';
 import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
 import { mobileRobot } from './mobile-robots';
@@ -146,6 +147,14 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       kind ||= 'Fin du niveau';
       if (mechanism.walk) sentences.push(`Quand R-01 roule dessus${mechanism.locked ? ', une fois déverrouillée' : ''} : termine le niveau, sans E`);
       if (mechanism.note || mechanism.answer) sentences.push(`À la fin du niveau : affiche ${[mechanism.note, mechanism.answer].filter(Boolean).map(words => `« ${words} »`).join(' puis ')}`);
+    }
+    if (mechanism?.type === 'z-pet') {
+      kind ||= 'Z-PET';
+      sentences.push(`Quand R-01 arrive à moins de ${n(mechanism.range)} m : se réveille et dit bonjour`,
+        `Quand on appuie sur E devant lui : répond, à tour de rôle joie, curiosité, rire, bavardage, surprise et danse ; touché ${Z_PET_PATIENCE[0]} fois en ${Z_PET_PATIENCE[1]} s, il refuse`,
+        ...(mechanism.calm ? [] : [`Tant que R-01 est là : bavarde de lui-même toutes les ${s(Z_PET_CHAT)}`]),
+        `Quand R-01 s’en va : l’appelle, puis s’endort au bout de ${s(Z_PET_ALONE)}`,
+        'Tant que son entrée est inactive : dort sans un bruit');
     }
     if (mechanism?.type === 'clerk') {
       kind ||= 'Guichet de CLERK';

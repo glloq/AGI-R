@@ -178,3 +178,39 @@ test('sans plein écran (iPhone) : invité à tourner, et tourner suffit', async
   await expect(page.locator('[data-touch-invite]')).toBeHidden();
   await expect(page.locator('[data-neural-first-frame]')).toHaveCount(1);
 });
+
+for (const [name, size] of [['couché', { width: 844, height: 390 }], ['debout', { width: 390, height: 844 }]] as const) {
+  test(`saut en compact au doigt, téléphone ${name} : le bouton garde sa place, à côté de la photo`, async ({ page }) => {
+    await page.setViewportSize(size);
+    // The light game, with every control the right thumb can have.
+    const manifest = JSON.parse(readFileSync('tests/fixtures/jeu-n1/campaign.json', 'utf8')) as { levels: { file: string; bytes: number }[] };
+    const level = manifest.levels[0]!;
+    const room = JSON.parse(readFileSync(`tests/fixtures/jeu-n1/${level.file}`, 'utf8')) as { settings?: object; entities: { mechanism?: { type: string } }[] };
+    const capabilities = { jump: 'start', camera: 'start', zoom: 'start', projector: 'start', lamp: 'start', boost: 'start', laser: 'start' };
+    const body = JSON.stringify({ ...room, settings: { ...room.settings, capabilities }, entities: room.entities.filter(entity => entity.mechanism?.type !== 'capsule') });
+    level.bytes = Buffer.byteLength(body);
+    const contentType = 'application/json';
+    await page.route('**/game/campaign.json', route => route.fulfill({ contentType, body: JSON.stringify(manifest) }));
+    await page.route(`**/game/${level.file}`, route => route.fulfill({ contentType, body }));
+    await page.addInitScript(() => sessionStorage.setItem('agi-r-upright', 'on'));
+    await page.goto('./?boot=classique');
+    await page.locator('[data-home-new]').tap();
+    await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
+    // It starts folded: standing up first, to see where the jump is.
+    await page.locator('[data-robot-mode="tall"]').tap();
+    await expect(page.locator(canvas)).not.toHaveAttribute('data-view-mode', 'robot');
+    const jump = page.locator('[data-touch-button="jump"]');
+    await expect(jump).toBeVisible();
+    const before = await jump.boundingBox();
+    await page.locator('[data-robot-mode="compact"]').tap();
+    await expect(page.locator(canvas)).toHaveAttribute('data-view-mode', 'robot');
+    await expect(page.locator('.robot-shutter')).toBeVisible();
+    expect(await jump.boundingBox()).toEqual(before);
+    if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/saut-compact-${name}.png` });
+    // Over nothing else that is touched.
+    const boxes = await page.locator('.robot-shutter:visible, .robot-projector:visible, .zoom-slider:visible, .touch-controls .touch-button:visible, [data-touch-stick]').evaluateAll(elements => elements.map(element => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { name: element.className, left, top, right, bottom }; }));
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom, `${a.name} sur ${b.name}`).toBe(true);
+    await jump.tap();
+    await expect.poll(async () => Number((await page.locator(canvas).getAttribute('data-robot-position'))!.split(',')[1]), { intervals: [20] }).toBeGreaterThan(0.1);
+  });
+}

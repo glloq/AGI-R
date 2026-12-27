@@ -131,6 +131,11 @@ export class Dialogues {
     });
   }
 
+  /** TEL-2: whether the message `seq` is a question that waits for the player's own words. */
+  asks(seq: number) {
+    return this.state.runs.some(run => run.seq === seq && this.node(run)?.kind === 'typed');
+  }
+
   private node(run: DialogueRun) {
     return this.byId.get(run.dialogue)?.nodes.find(node => node.id === run.node);
   }

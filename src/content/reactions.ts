@@ -1,6 +1,7 @@
 import { CLERK_DISPLAY, CLERK_TEXT, clerkEvents } from './clerk';
 import { clerkGestures } from './clerk-gestures';
 import { companionEvents, companionGestures } from './companion';
+import { zPetEvents, zPetOrders, zPetGestures } from './z-pet';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
@@ -317,6 +318,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('companion'), entity: id, event: z.enum(companionEvents) }),
   /** CLERK-1 (docs/197): a counter receives R-01, turns it down, or saw it leave by an exit. */
   z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents) }),
+  /** Z-PET-1 (docs/199): a Z-PET wakes up, sees R-01, is touched, sees it leave, falls asleep. */
+  z.strictObject({ on: z.literal('z-pet'), entity: id, event: z.enum(zPetEvents) }),
   /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
   z.strictObject({ on: z.literal('shot'), entity: id }),
   /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
@@ -467,6 +470,8 @@ const simpleSteps = [
   step({ do: z.literal('companion'), entity: id, gesture: z.enum(companionGestures), seconds: z.optional(num(0.5, 60)) }),
   /** CLERK-2 (docs/197 § 7): a counter makes a gesture, or shows a text on its display, for `seconds` (absent: as long as the gesture). */
   step({ do: z.literal('clerk'), entity: id, gesture: z.optional(z.enum(clerkGestures)), text: z.optional(z.string().check(z.minLength(1), z.maxLength(CLERK_DISPLAY), z.regex(CLERK_TEXT))), seconds: z.optional(num(0.5, 60)) }),
+  /** Z-PET-1 (docs/199): a Z-PET makes a gesture and says what goes with it; asleep until told to wake up. */
+  step({ do: z.literal('z-pet'), entity: id, gesture: z.optional(z.enum(zPetGestures)), order: z.optional(z.enum(zPetOrders)) }),
   /** ADR 0255: a mode the level locks (`robotModes.locked`) is unlocked, or an allowed one locked (never the compact tank). */
   step({ do: z.literal('robot-mode'), mode: z.enum(robotModeIds), op: z.enum(robotModeOps) }),
   /** ADR 0255: a push-block goes to the place of `at` (its foot), or back to its own; it waits until that place is free. */
@@ -817,6 +822,10 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
           else if (!step.gesture && !step.text) issue(at, 'Choisissez un geste ou un texte.');
           break;
+        case 'z-pet':
+          if (entities.get(step.entity)?.mechanism?.type !== 'z-pet') issue([...at, 'entity'], 'Cette action commande un Z-PET absent du niveau.');
+          else if (!step.gesture && !step.order) issue(at, 'Choisissez un geste, ou de l’endormir ou de le réveiller.');
+          break;
         case 'robot-mode':
           if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
           else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');
@@ -878,6 +887,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente du niveau.'); break;
         case 'clerk': if (entities.get(trigger.entity)?.mechanism?.type !== 'clerk') issue(where, 'Ce déclencheur nomme un guichet absent du niveau.'); break;
         case 'companion': if (!entities.get(trigger.entity)?.companion) issue(where, 'Ce déclencheur nomme un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
+        case 'z-pet': if (entities.get(trigger.entity)?.mechanism?.type !== 'z-pet') issue(where, 'Ce déclencheur nomme un Z-PET absent du niveau.'); break;
         case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent du niveau.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent du niveau.'); break;
