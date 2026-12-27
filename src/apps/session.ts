@@ -11,6 +11,7 @@ import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/limits';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
+import { PhotoLesson, photoLessonText } from '../runtime/photo-lesson';
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
@@ -21,6 +22,7 @@ import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '.
 import type { DiskRecord } from '../rendering/robot-photo';
 import { robotPhoto } from '../rendering/no-photo';
 import { mountAnnouncementHud } from './announcement-hud';
+import { mountCountdownHud } from './countdown-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
@@ -217,6 +219,7 @@ export function startSession(
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
   /** A sound the puzzle needs, heard from an object that is not a speaker: said on the screen too (docs/03). */
+  const photoLesson = new PhotoLesson();
   let heardClue: { readonly entity: Entity; readonly message: string; readonly until: number } | undefined;
   const pressed = new Set<string>();
   let frame = 0;
@@ -271,6 +274,7 @@ export function startSession(
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const announcementHud = mountAnnouncementHud(host);
+  const countdownHud = mountCountdownHud(host);
   // PC keys of the robot view: loaded at the first robot view, then written when their list changes.
   let keyHintsHud: ReturnType<typeof mountKeyHints> | undefined;
   let keyHintsLoading = false;
@@ -1487,7 +1491,7 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head (ADR 0092): folded (compact), 30° down, 85° up, 12° aside (ADR 0150).
+    // The mode bounds the head (ADR 0092): folded (compact), 45° down, 85° up, 12° aside (ADR 0150).
     const range = aimRange(world.body.mode);
     aimGoal[0] = clamp(aimGoal[0] + yaw, ...range.yaw);
     aimGoal[1] = clamp(aimGoal[1] + pitch, ...range.pitch);
@@ -2223,8 +2227,12 @@ export function startSession(
       expose('photos', String(photo.revision));
       if (heardClue && performance.now() >= heardClue.until) heardClue = undefined;
       const spoken = world.announcements();
-      const announcements = spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
+      const lesson = photoLesson.step({ taught: world.capabilities.isTaught('camera'), usable: world.can('camera') && cinematicLock() === 'none' && !terminalUi?.busy, folded: Boolean(ROBOT_MODES[world.body.mode].folded) && world.robotModes.includes('tall'), firstPerson, photos: world.stats.value('photos'), seconds: world.seconds });
+      // The buttons the lesson speaks of light up (style.css).
+      if ((host.dataset.photoLesson ?? '') !== (lesson ?? '')) { if (lesson) host.dataset.photoLesson = lesson; else delete host.dataset.photoLesson; }
+      const announcements = lesson && !spoken.length ? [{ entity: { id: 'photo-lesson', label: 'Appareil photo' }, message: photoLessonText(lesson, touch), tones: '', progress: 0, style: 'lesson' as const }] : spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
       expose('announcement', announcementHud.update(announcements));
+      countdownHud.update(world.countdowns());
       ziaUi?.update();
       if (playerHistory) {
         if (world.room.battery !== undefined && world.body.level <= 0) playerHistory.end('battery');
@@ -3069,6 +3077,7 @@ export function startSession(
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();
+      countdownHud.dispose();
       ziaUi?.dispose();
       jumpLayer?.remove();
       throwGauge.remove();

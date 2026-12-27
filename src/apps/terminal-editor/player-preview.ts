@@ -64,10 +64,10 @@ export function playerPreview(view: PlayerView) {
       h('div', { className: 'dlg-pv-bubble' }, name, words('dlg-pv-text', view.text, view.symbol)));
   }
   const caption = view.channel === 'phone'
-    ? 'Téléphone : on y répond. Sans réseau, il attend.'
+    ? 'Téléphone : on y répond. Sans réseau, il arrive au retour du réseau.'
     : view.channel === 'notify'
       ? 'Notification en haut de l’écran, sans réponse. Sans réseau : la bulle d’un haut-parleur proche.'
-      : 'Bulle près du haut-parleur, tournée vers le joueur, sans réponse.';
+      : 'Bulle près du haut-parleur, tournée vers le joueur, sans réponse. Rien au téléphone.';
   return h('figure', { className: 'dlg-pv' },
     h('figcaption', { textContent: `Ce que voit le joueur · ${DIALOGUE_CHANNELS[view.channel]}` }),
     screen,

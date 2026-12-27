@@ -44,7 +44,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     const next = { ...stored(), ...patch };
     if (next.reset !== true) delete (next as { reset?: true }).reset;
     if (next.live !== true) delete (next as { live?: true }).live;
-    for (const key of ['lives', 'goal', 'choice', 'strict'] as const) if (next[key] === undefined) delete next[key];
+    for (const key of ['lives', 'goal', 'from', 'choice', 'strict'] as const) if (next[key] === undefined) delete next[key];
     if (next.window) {
       const window = Object.fromEntries(Object.entries(next.window).filter(([, value]) => value !== undefined));
       if (Object.keys(window).length) next.window = window; else delete (next as { window?: unknown }).window;
@@ -72,6 +72,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       if (MINI_GAMES[before.game].goal !== MINI_GAMES[chosen].goal) delete next.goal;
       if (MINI_GAMES[before.game].lives !== MINI_GAMES[chosen].lives) delete next.lives;
     }
+    if (!MINI_GAMES[chosen].from) delete next.from;
     stop();
     host.update(entity.id, item => {
       const terminal = item.mechanism as Terminal;
@@ -136,7 +137,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   const live = el('input', { type: 'checkbox', checked: grid.live === true });
   live.dataset.gridLive = '';
   live.onchange = () => setGrid({ live: live.checked ? true : undefined });
-  const tuned = (key: 'lives' | 'goal', label: string | undefined, max: number) => {
+  const tuned = (key: 'lives' | 'goal' | 'from', label: string | undefined, max: number) => {
     if (!label) return [];
     const input = el('input', { type: 'number', min: '1', max: String(max), step: '1', placeholder: 'Selon le niveau', value: grid[key] === undefined ? '' : String(grid[key]) });
     input.dataset.gridTune = key;
@@ -344,7 +345,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   windowFold.open = windowOpen;
   windowFold.addEventListener('toggle', () => { windowOpen = windowFold.open; });
 
-  const tuning = [...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99)];
+  const tuning = [...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99), ...tuned('from', about.from, 20)];
   const section: HTMLElement = el('section', { className: 'grid-game-settings' },
     ...kind, el('div', { className: 'mini-family' }, el('strong', {}, 'Jeu de la borne'), el('span', {}, about.label)), game,
     field(about.kind === 'grid' ? 'Taille de grille' : 'Difficulté', size),
