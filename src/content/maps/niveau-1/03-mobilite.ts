@@ -5,7 +5,7 @@
 import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
 import { CABINET_COLORS, MINI_GAMES } from '../../mini-games';
 import type { Entity } from '../../room';
-import { add as count, box, first, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { add as count, box, first, flat, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** Seconds in the room, or battery left (%), from which ZIA gives the way out away. */
 export const HINT_AFTER = 480;
@@ -147,9 +147,12 @@ export default {
       // ---- The goal, lit and signed, faces the door: with the first step under it, the first thing seen.
       box('objectif-panneau', 'Panneau « objectif »', [sommet.at[0], 7.25, 15.55], [2.4, 1.1, 0.06], '#1d2730', { solid: false }),
       sign('objectif', '★ OBJECTIF ★', [sommet.at[0], 7.05, 15.513], 'north', [2.3, 0.6], { background: '#f2b632', color: '#1d2730' }),
-      // Standing at the end of the deck, facing who arrives: what the climb was for (greg, 2026-12-27). Beside it, the way down.
-      box('plaque-sommet-support', 'Support de la plaque', [23.66, sommet.top + 0.36, 16.86], [0.05, 0.72, 1.24], '#1d2730'),
-      sign('plaque-sommet', 'BRAVO.\nLA PORTE DU BAS\nÉTAIT OUVERTE\nDEPUIS LE DÉBUT.', [23.692, sommet.top + 0.39, 16.86], 'east', [1.16, 0.6], { background: '#22262a', color: '#ffd84d' }),
+      // A small plate at the end of the deck, blank from below: its lamp lights with R-01 on the summit, and only then can it be read (greg, 2026-12-27).
+      box('plaque-sommet-support', 'Support de la plaque', [23.66, sommet.top + 0.2, 17.12], [0.04, 0.4, 0.76], '#1d2730', { surface: { material: 'plaster', tint: '#1d2730' } }),
+      flat('plaque-sommet', 'Panneau · la porte était ouverte', [23.687, sommet.top + 0.22, 17.12], 'east', [0.7, 0.32],
+        { content: 'text', text: 'BRAVO.\nLA PORTE DU BAS ÉTAIT\nOUVERTE DEPUIS LE DÉBUT.', textStyle: { font: 'condensed', bold: true, align: 'center' }, reveal: 'light', light: 'lampe-sommet' }, { color: '#ffd84d' }),
+      { id: 'lampe-sommet', label: 'Lampe de la plaque du sommet', position: [24.5, 7.6, 17], size: [0.12, 0.12, 0.12], color: '#ffe2a8', solid: false,
+        mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 1, range: 2.5, angle: 0.9, on: false, shadows: false } } as unknown as Entity,
       sign('depart', 'DÉPART', [27.6, 1.15, 13.9], 'north', [1.2, 0.3], { background: '#1e8a4c' }),
       ...ARROWS.map(([id, x, y, z, turn]) => ({ id: `fleche-${id}`, label: 'Flèche vers l’objectif', position: [x, y, z], size: [0.5, 0.01, 0.5], color: '#f2b632', solid: false, yaw: turn,
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: false, reveal: 'always' } } as Entity)),
@@ -224,6 +227,9 @@ export default {
     { id: 'sommet', label: 'Sommet atteint', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-sommet' }],
       do: [set('sommet-atteint', true), { do: 'sound', cue: 'success' },
         when([{ memory: 'reponse-fausse', is: true }], [zia('Vous y êtes. D’ici, on aperçoit presque l’accueil. Presque.', 'proud')], [zia('Le sommet. Personne n’y va jamais : la sortie est en bas. Admirez la vue, elle est comprise dans le test.', 'proud')])] },
+    { id: 'texte-sommet', label: 'Sommet : son texte se lit d’en haut seulement', group: '03 Test 2', rerun: 'restart', when: [{ on: 'turns-on', entity: 'zone-sommet' }], do: [turnOn('lampe-sommet')] },
+    { id: 'texte-sommet-fin', label: 'Sommet quitté : le texte s’efface', group: '03 Test 2', rerun: 'restart', when: [{ on: 'turns-off', entity: 'zone-sommet' }],
+      do: [wait(1), when([{ entity: 'zone-sommet', is: false }], [turnOff('lampe-sommet')])] },
     { id: 'sortie-indice', label: 'Trop long, ou batterie faible : ZIA montre la sortie', group: '03 Test 2', once: true,
       when: [{ on: 'memory-reaches', memory: 'temps-mobilite', compare: 'at-least', value: HINT_AFTER }, { on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }, { memory: 'temps-mobilite', compare: 'at-least', value: 60 }, { stat: 'battery-left', compare: 'at-most', value: HINT_BATTERY }] } }],
       if: { mode: 'all', terms: [{ entity: 'zone-mobilite', is: true }] },

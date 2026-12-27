@@ -520,14 +520,18 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     settle(world, 4);
     last = 'palier-4';
     finale();
+    expect(world.active('plaque-sommet')).toBe(false);
     leap('sommet', 0.6);
     settle(world, 6);
     expect(said(world)).toContain('Le sommet.');
     // Down on the side of the way out: no pit there.
-    // The way down, beside the plate that says the door was open.
-    goes(world, [24.2, 16], [23, 15.95]);
+    // The words that say the door was open: there on the summit, gone from anywhere else.
+    settle(world, 0.5);
+    expect(world.active('plaque-sommet')).toBe(true);
+    goes(world, [23, 16.5]);
     settle(world, 2);
     expect(height()).toBeLessThan(0.1);
+    expect(world.active('plaque-sommet')).toBe(false);
     expect(goes(world, [23, 15], [21.4, 15], [18.5, 15])).toBe(true);
   });
 });
