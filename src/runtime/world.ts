@@ -22,7 +22,7 @@ import { gripHeight, robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import type { Conveyors } from './animation/conveyors';
-import { Speakers } from './announcements';
+import { Speakers, type Countdown } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
@@ -1826,7 +1826,7 @@ export class World {
     // view of the carried photo floppies (see `projector` above).
     // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
     if ((action.type === 'photo' || action.type === 'projector') && !familyLoaded('photo')) return false;
-    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
+    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) { this.stats.add('photos'); this.capabilities.learnt('camera'); } return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
@@ -3292,6 +3292,9 @@ export class World {
     const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds), style: item.style }));
     return [...said.reverse(), ...this.speakers.current];
   }
+
+  /** Countdowns shown to the player: counters of the level marked for the screen, while above zero. */
+  countdowns(): readonly Countdown[] { return this.reactions?.countdowns() ?? []; }
 
   /** Speed of a conveyor belt now, in m/s (0 when stopped; the sound of its motor follows it, A5). */
   beltSpeed(id: string) {

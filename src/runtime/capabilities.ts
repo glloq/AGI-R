@@ -24,7 +24,7 @@ export interface CapabilityChange {
 
 const list = z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length));
 /** Saved with the room (World snapshot); absent: the level's start states. */
-export const capabilityStatesSchema = z.strictObject({ known: list, faulty: list, suspended: list });
+export const capabilityStatesSchema = z.strictObject({ known: list, faulty: list, suspended: list, taught: z.optional(list) });
 export type CapabilityStates = z.infer<typeof capabilityStatesSchema>;
 
 export interface CapabilitySetup {
@@ -46,6 +46,8 @@ export class RobotCapabilities {
   private readonly known = new Set<CapabilityId>();
   private readonly faulty = new Set<CapabilityId>();
   private readonly suspended = new Set<CapabilityId>();
+  /** Being shown to the player (`teach`), until used once. */
+  private readonly taught = new Set<CapabilityId>();
   private readonly inUse = new Set<CapabilityId>();
   /** HUD state last announced, per capability: a change is queued only when it differs. */
   private readonly shown = new Map<CapabilityId, CapabilityHudState>();
@@ -121,6 +123,7 @@ export class RobotCapabilities {
       case 'repair': this.faulty.delete(id); break;
       case 'disable': this.suspended.add(id); break;
       case 'enable': this.suspended.delete(id); break;
+      case 'teach': this.taught.add(id); break;
       case 'grant':
         this.setup.acquired.add(id);
         this.known.add(id);
@@ -150,6 +153,15 @@ export class RobotCapabilities {
     return true;
   }
 
+  isTaught(id: CapabilityId) {
+    return this.taught.has(id);
+  }
+
+  /** The player has used it: its lesson is over. */
+  learnt(id: CapabilityId) {
+    if (this.taught.delete(id)) this.changes++;
+  }
+
   /** In use now or not (lamp lit, projector on, object held, robot view…): presentation only. */
   setActive(id: CapabilityId, active: boolean) {
     if (this.inUse.has(id) === active) return false;
@@ -168,7 +180,7 @@ export class RobotCapabilities {
   /** What reactions changed since the level started; undefined when nothing did. */
   get snapshot(): CapabilityStates | undefined {
     const state = this.state;
-    return same(state.known, this.initial.known) && same(state.faulty, this.initial.faulty) && same(state.suspended, this.initial.suspended)
+    return same(state.known, this.initial.known) && same(state.faulty, this.initial.faulty) && same(state.suspended, this.initial.suspended) && !state.taught
       ? undefined : state;
   }
 
@@ -181,6 +193,7 @@ export class RobotCapabilities {
     for (const id of this.setup.acquired) this.known.add(id);
     assign(this.faulty, next.faulty);
     assign(this.suspended, next.suspended);
+    assign(this.taught, next.taught ?? []);
     this.changes++;
     for (const id of capabilityIds) this.announce(id);
   }
@@ -194,11 +207,11 @@ export class RobotCapabilities {
   }
 
   private get state(): CapabilityStates {
-    return { known: sorted(this.known), faulty: sorted(this.faulty), suspended: sorted(this.suspended) };
+    return { known: sorted(this.known), faulty: sorted(this.faulty), suspended: sorted(this.suspended), ...(this.taught.size ? { taught: sorted(this.taught) } : {}) };
   }
 
   private signature(id: CapabilityId) {
-    return `${this.setup.acquired.has(id)}${this.known.has(id)}${this.faulty.has(id)}${this.suspended.has(id)}`;
+    return `${this.setup.acquired.has(id)}${this.known.has(id)}${this.faulty.has(id)}${this.suspended.has(id)}${this.taught.has(id)}`;
   }
 
   private announce(id: CapabilityId) {

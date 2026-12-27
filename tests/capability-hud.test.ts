@@ -56,7 +56,9 @@ describe('contrat de données (schéma v40)', () => {
 
   it('action de réaction « capacité » : capacité et opération dans des listes fermées', () => {
     expect(() => room(undefined, [onSwitch(['fault', 'lamp'])])).not.toThrow();
-    for (const op of capabilityOps) expect(() => room(undefined, [onSwitch([op, 'zoom'])])).not.toThrow();
+    for (const op of capabilityOps) expect(() => room(undefined, [onSwitch([op, 'camera'])])).not.toThrow();
+    // Only the camera has a lesson to show.
+    expect(() => room(undefined, [onSwitch(['teach', 'zoom'])])).toThrow();
     expect(() => room(undefined, [onSwitch(['explode', 'lamp'])])).toThrow();
     expect(() => room(undefined, [onSwitch(['fault', 'teleport' as CapabilityId])])).toThrow();
   });
