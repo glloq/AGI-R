@@ -89,7 +89,7 @@ export interface Workbench {
   keyParts(entity: string, shares: ReadonlyMap<string, number>): boolean;
   /** Shows a joint at a share in the view while its slider moves (nothing written until `keyParts`). */
   previewPart(entity: string, part: string, share: number): void;
-  /** Lays a ready-made gesture of CLERK or of a quadruped (`ready-gestures.ts`) at the play head, as keys of its joints; makes an animation when none is open. */
+  /** Lays a ready-made gesture of a character of the kit (`content/puppets.ts`) at the play head, as keys of its joints; makes an animation when none is open. */
   layGesture(entity: Entity, gesture: string): Promise<void>;
   report(text: string): void;
   /** Draws the panels again (after a change of what is open or selected). */

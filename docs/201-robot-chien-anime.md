@@ -43,7 +43,7 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 
 ## 5. Où c'est
 
-- Contenu : `content/companion.ts` (gestes, moments), `companion-moments.ts` (fiche et réactions), `kit-joints.ts` (courses).
+- Contenu : `content/companion.ts` (gestes, moments), `puppets.ts` (liste commune avec CLERK et le Z-PET, dont vient la section « Gestes » de sa fiche), `kit-joints.ts` (courses).
 - Jeu : `runtime/companions.ts` (ce qu'il voit, ce qu'on lui demande), chargé seulement si un niveau s'en sert.
 - Image : `rendering/kit/quadruped.ts` (pose, marche, gestes).
 
@@ -63,7 +63,7 @@ Demande de greg (2026-12-27) : les mêmes curseurs directs pour le reste du kit.
 - Pendant qu'une animation tient une articulation, le travail habituel de la machine n'y touche plus ; les autres pièces continuent. À la fin, elle lui est rendue en 0,3 s.
 - Une pièce portée suit celle qui la porte : tourner la tourelle emmène tout le bras.
 - Une pièce que le jeu cache au repos se voit tant qu'une animation la tient.
-- Le bras orange a son propre lot de décor (41) : un niveau sans lui ne le charge pas.
+- Le bras orange a son propre lot de décor (42) : un niveau sans lui ne le charge pas.
 
 **Dans Complexe** (`parties/99-bras-orange.ts`) : à l'étage de ZIA, une pédale lance l'animation « Bras orange : prendre et ramener », modifiable dans Animer ; la réaction est dans Orchestrer.
 

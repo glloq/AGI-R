@@ -426,6 +426,15 @@ const mechanisms = z.discriminatedUnion('type', [
     exits: z.optional(z.array(z.strictObject({ door: id, when: id })).check(z.minLength(1), z.maxLength(CLERK_EXITS))),
   }),
   /**
+   * Z-PET (docs/199, no schema bump): the small toy that talks to R-01 within `range`. Input (absent:
+   * always): it may be awake; off, it sleeps without a sound. Output: awake. `calm`: it says nothing by
+   * itself but hello and goodbye. Its voice: `pitch` in semitones, `pace` (its moves too), `grain` of its old chip.
+   */
+  z.strictObject({
+    type: z.literal('z-pet'), range: z._default(num(1, 6), 2.5), calm: z.optional(z.literal(true)),
+    pitch: z.optional(num(-5, 5)), pace: z.optional(num(0.7, 1.4)), grain: z.optional(num(0, 2)),
+  }),
+  /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
    * it speaks `message` (a subtitle) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
    * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
@@ -874,6 +883,7 @@ export const ports: Record<MechanismType, Ports> = {
   'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   clerk: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
+  'z-pet': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   speaker: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
@@ -1516,6 +1526,8 @@ export const roomDocumentSchema = z.strictObject({
       mood: z.optional(num(...VOICE_LIMITS.mood)),
       /** COMPLEXE-5 (docs/178): her plain words come out of the speaker near R-01, even with her network. */
       speaker: z.optional(z.boolean()),
+      /** TEL-2 (docs/187): her questions stay a notification; absent, they open the phone. */
+      quiet: z.optional(z.literal(true)),
       /** VOIX-3: her loudness (absent: 1). */
       volume: z.optional(num(...VOICE_LIMITS.volume)),
     }))),

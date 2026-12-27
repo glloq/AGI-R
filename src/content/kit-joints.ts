@@ -69,6 +69,21 @@ export const QUADRUPED_JOINTS: readonly KitJoint[] = [
   ])),
 ];
 
+
+/** The Z-PET (lot Z-PET-1, docs/199): its own right and left; it rests with its eyes wide open. */
+export const Z_PET_JOINTS: readonly KitJoint[] = [
+  ...joints('Tête', [
+    ['oreille-droite', 'Oreille droite, se lève', 'z', -27.5, 27.5, '°', 0],
+    ['oreille-gauche', 'Oreille gauche, se lève', 'z', -27.5, 27.5, '°', 0],
+    ['paupiere-droite', 'Paupière droite, se ferme', 'x', 0, 100, '%', 0],
+    ['paupiere-gauche', 'Paupière gauche, se ferme', 'x', 0, 100, '%', 0],
+    ['regard-cote', 'Regard, vers sa gauche', 'x', -100, 100, '%', 0],
+    ['regard-haut', 'Regard, vers le haut', 'y', -100, 100, '%', 0],
+    ['bec', 'Bec, s’ouvre', 'x', 0, 36.7, '°', 0],
+  ]),
+  ...joints('Corps', [['bascule', 'Bascule en avant', 'x', -9.2, 9.2, '°', 0]]),
+];
+
 /** Where a value stands in the travel of its joint. */
 export const jointShare = (joint: Pick<KitJoint, 'from' | 'to'>, value: number) => (value - joint.from) / (joint.to - joint.from);
 export const jointValue = (joint: Pick<KitJoint, 'from' | 'to'>, share: number) => joint.from + (joint.to - joint.from) * share;

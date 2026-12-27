@@ -41,8 +41,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
-    // « Animer »: the alarm lamp of the red room, CLERK looking for the next in line (CLERK-2), and the orange arm (JOINTS-1).
-    expect(room.animations?.clips).toHaveLength(3);
+    // « Animer »: the alarm lamp of the red room, CLERK looking for the next in line (CLERK-2), the goodbye of the Z-PET (docs/199) and the orange arm (JOINTS-1).
+    expect(room.animations?.clips).toHaveLength(4);
     // R-01 leaves its capsule with free arms: the unboxing station is validated (docs/178).
     expect(room.settings?.trainee).toBeUndefined();
     expect(room.settings?.capabilities?.gripper).toBe('start');

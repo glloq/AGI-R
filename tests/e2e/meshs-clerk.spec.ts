@@ -44,7 +44,7 @@ test('CLERK : ses articulations réglées dans Meshs, puis son guichet dessiné 
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-model-parts', /clerk: .*tete-tourne=/, { timeout: 30_000 });
   await page.locator('[data-tree-item="clerk"]').first().click();
   await shot('meshs-clerk-4');
-  await page.locator('[data-clerk-gestures] [data-clerk-animate="denied"]').click();
+  await page.locator('[data-puppet-gestures] [data-puppet-animate="denied"]').click();
   const joints = page.locator('[data-anim-joints="clerk"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(24, { timeout: 30_000 });
   await joints.locator('[data-anim-joint="tete-tourne"]').fill('0.25');

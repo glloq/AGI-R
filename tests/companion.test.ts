@@ -1,14 +1,15 @@
 import { Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layParts } from '../src/content/animation/edit';
-import { readyClip } from '../src/content/clerk-moments';
+import { gestureClip, momentChoice, setMoment } from '../src/content/clerk-moments';
 import { COMPANION_GESTURES, companionGestures } from '../src/content/companion';
-import { companionChoice, companionUsed, setCompanionMoment } from '../src/content/companion-moments';
+import { companionUsed } from '../src/content/companion-moments';
 import { hasKitJoints } from '../src/content/jointed-models';
 import { kitJoints } from '../src/content/kit-joint-list';
 import { jointShare, QUADRUPED_JOINTS } from '../src/content/kit-joints';
 import { kitAssets } from '../src/content/kit-catalog';
 import { createPiece } from '../src/content/pieces';
+import { PUPPETS } from '../src/content/puppets';
 import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { decorLot34Rigs } from '../src/rendering/kit/assets-decor-34';
@@ -89,6 +90,8 @@ const level = (change: object = {}, rest: Partial<Room> = {}) => roomSchema.pars
   schemaVersion: ROOM_SCHEMA_VERSION, id: 'chien', title: 'Chien', spawn: [0, 0, 4], links: [], entities: [{ ...dog, ...change }], ...rest,
 });
 
+const set = (room: Room, event: string, choice: Parameters<typeof setMoment>[3]) => setMoment(room, 'chien', event, choice, PUPPETS.companion);
+
 describe('le quadrupède et R-01', () => {
   it('posé, il voit R-01 ; seul le quadrupède le peut', () => {
     expect(level().entities[0]!.companion).toEqual({ range: 1.5, watch: true });
@@ -97,15 +100,15 @@ describe('le quadrupède et R-01', () => {
   });
 
   it('la fiche choisit un geste par moment : une réaction ordinaire, changée, copiée dans Animer, retirée', () => {
-    const chosen = setCompanionMoment(level(), 'chien', 'arrives', 'g:sit');
+    const chosen = set(level(), 'arrives', 'g:sit');
     expect(roomSchema.safeParse(chosen).success).toBe(true);
-    expect([companionChoice(chosen, 'chien', 'arrives'), companionUsed(chosen, 'chien')]).toEqual(['g:sit', true]);
-    const made = readyClip(chosen, chosen.entities[0]!, COMPANION_GESTURES.sit, 'robot chien', quadrupedGestureKeys('sit'))!;
-    const played = setCompanionMoment(made.room, 'chien', 'arrives', `c:${made.clip}`);
+    expect([momentChoice(chosen, 'chien', 'arrives', PUPPETS.companion), companionUsed(chosen, 'chien')]).toEqual(['g:sit', true]);
+    const made = gestureClip(chosen, chosen.entities[0]!, 'sit', quadrupedGestureKeys('sit'), PUPPETS.companion)!;
+    const played = set(made.room, 'arrives', `c:${made.clip}`);
     expect(roomSchema.safeParse(played).error?.issues ?? []).toEqual([]);
     expect(played.reactions).toHaveLength(1);
     expect(layParts(played.animations!.clips[0]!, 'chien', quadrupedGestureKeys('paw'), COMPANION_GESTURES.paw.seconds, 5)!.duration).toBeCloseTo(8);
-    expect(setCompanionMoment(played, 'chien', 'arrives', undefined).reactions).toBeUndefined();
+    expect(set(played, 'arrives', undefined).reactions).toBeUndefined();
     // A reaction on a quadruped that no longer minds R-01 is refused.
     const { companion: _companion, ...deaf } = chosen.entities[0]!;
     void _companion;
@@ -113,7 +116,7 @@ describe('le quadrupède et R-01', () => {
   });
 
   it('arrives, leaves : un geste, une fois, sans va-et-vient sur la limite', () => {
-    const world = new World(setCompanionMoment(setCompanionMoment(level(), 'chien', 'arrives', 'g:nod'), 'chien', 'leaves', 'g:wag'));
+    const world = new World(set(set(level(), 'arrives', 'g:nod'), 'leaves', 'g:wag'));
     const go = (z: number, seconds: number) => { world.player[2] = z; for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); return world.companions!.show('chien')!; };
     expect(go(4, 0.2)).toEqual({ watch: false });
     expect(go(1.4, 0.2)).toMatchObject({ watch: true, gesture: { id: 'nod' } });
@@ -144,7 +147,7 @@ describe('le quadrupède et R-01', () => {
 
   it('dit une seule fois que R-01 lui barre la route', () => {
     const route = { points: [[4, 0, 0]] as [number, number, number][], mode: 'cycle' as const, speed: 0.5, dwell: 0 };
-    const world = new World(setCompanionMoment(level({ route }), 'chien', 'blocked', 'g:refuse'));
+    const world = new World(set(level({ route }), 'blocked', 'g:refuse'));
     world.player[0] = 1.6;
     world.player[2] = 0;
     let gestures = 0, had = false;

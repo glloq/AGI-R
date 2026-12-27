@@ -142,9 +142,9 @@ export const families = new Systems<MechanismFamilies>({
     needs: ({ text }) => PART_MECHANISM.test(text),
   },
   machines: {
-    label: 'ascenseurs, tapis roulants, caméras, imprimantes et guichets',
+    label: 'ascenseurs, tapis roulants, caméras, imprimantes, guichets et Z-PET',
     load: () => import('./machine-kit'),
-    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer|clerk)"/.test(text),
+    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer|clerk|z-pet)"/.test(text),
   },
   ai: {
     label: 'messages et dialogues des IA',

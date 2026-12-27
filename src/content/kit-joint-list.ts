@@ -1,4 +1,4 @@
-import { CLERK_JOINTS, QUADRUPED_JOINTS, type KitJoint } from './kit-joints';
+import { CLERK_JOINTS, QUADRUPED_JOINTS, Z_PET_JOINTS, type KitJoint } from './kit-joints';
 import { MACHINE_JOINTS, type JointedMachine } from './machine-joints';
 
 /* The joints of every model of the kit with their names, for the ateliers (lots CLERK-2, CHIEN-1, JOINTS-1). */
@@ -24,7 +24,7 @@ const machineJoints = (model: JointedMachine): KitJoint[] => MACHINE_JOINTS[mode
 }));
 
 const kitJointsOf = new Map<string, readonly KitJoint[]>([
-  ['clerk-station', CLERK_JOINTS], ['quadruped', QUADRUPED_JOINTS], ...(Object.keys(MACHINE_JOINTS) as JointedMachine[]).map(model => [model, machineJoints(model)] as const),
+  ['clerk-station', CLERK_JOINTS], ['quadruped', QUADRUPED_JOINTS], ['z-pet', Z_PET_JOINTS], ...(Object.keys(MACHINE_JOINTS) as JointedMachine[]).map(model => [model, machineJoints(model)] as const),
 ]);
 /** The joints of a model of the kit; undefined when an animation can only move it whole. */
 export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf.get(model));

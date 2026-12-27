@@ -16,7 +16,7 @@ export interface MachineJoint {
   /** The part that carries it; absent: the fixed body. */
   readonly on?: number;
 }
-export type JointedMachine = Exclude<MovingMachine, 'clerk-station' | 'quadruped'> | 'robot-arm';
+export type JointedMachine = Exclude<MovingMachine, 'clerk-station' | 'quadruped' | 'z-pet'> | 'robot-arm';
 
 const turn = (part: number, id: string, axis: MachineJoint['axis'], from = -360, to = 360, on?: number): MachineJoint => ({ part, id, kind: 'turn', axis, from, to, ...(on === undefined ? {} : { on }) });
 const slide = (part: number, id: string, axis: MachineJoint['axis'], from: number, to: number, on?: number): MachineJoint => ({ part, id, kind: 'slide', axis, from, to, ...(on === undefined ? {} : { on }) });
