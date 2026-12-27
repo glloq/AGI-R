@@ -815,7 +815,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     // They all had the same model until now.
     const [{ importedModel }] = changed as [Entity], puppet = puppetOf(changed[0]!);
     const manifest = importedModel ? knownModel(importedModel)?.manifest : undefined;
-    const before = manifest ? publishedEnds(manifest) : puppet?.parts.length && !importedModel ? kitEnds(puppet.parts) : undefined;
+    const before = manifest ? publishedEnds(manifest) : puppet && !importedModel ? kitEnds(puppet.parts) : undefined;
     const animations = room.animations && before ? refitParts(room.animations, new Set(changed.map(({ id }) => id)), before, after) : room.animations;
     if (!editor.commit({ ...room, entities, ...(animations ? { animations } : {}) })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
     return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
@@ -938,10 +938,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         const made = machineAsset(kit, newAssetId(), nowIso(), {
           size: localSize(entity), color: entity.color, solid: entity.solid === true, ...(mechanism?.type === 'part-source' ? { shape: mechanism.shape } : {}),
         });
-        const follows = mechanism?.type === 'part-arm' || (!!entity.route && !!mobileRobot(entity));
+        const follows = mechanism?.type === 'part-arm' || (!!entity.route && !!mobileRobot(entity) && kit !== 'quadruped');
         return opened(undefined, () => {
           model.open(made.asset, false);
-          if (puppetIn(made.asset.config.parts)) return [puppetSaid(made.asset), ...made.notes, `« Publier » : « ${name} » prendra ce modèle, ${kit === 'clerk-station' ? 'son guichet, ' : ''}ses gestes et ses animations suivront.${forWhom}`].join(' ');
+          if (puppetIn(made.asset.config.parts)) return [puppetSaid(made.asset), ...made.notes, `« Publier » : « ${name} » prendra ce modèle, ${kit === 'clerk-station' ? 'son guichet, ' : kit === 'quadruped' ? 'sa marche, ' : ''}ses gestes et ses animations suivront.${forWhom}`].join(' ');
           return [`Copie éditable de « ${kitAssets[kit].label} » : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips).`, ...made.notes,
             follows ? `« ${name} » garde son modèle : le jeu le fait suivre ${mechanism?.type === 'part-arm' ? 'les pièces de la ligne' : 'son trajet'}. « Publier » en fait un modèle du catalogue.` : `« Publier » : « ${name} » prendra le nouveau modèle et bougera comme avant.${forWhom}`].join(' ');
         }, { follows });

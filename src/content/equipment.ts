@@ -212,13 +212,18 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     ],
     next: 'do',
   },
-  // SLIME-3 (docs/147): what goes after R-01, where an author looks for an opponent.
+  // SLIME-3 (docs/147), then FINITION-9 (docs/190): who R-01 meets, friend or foe, in one place.
   enemy: {
-    name: 'Ennemis',
-    short: 'Ils suivent R-01 ou patrouillent.',
-    help: 'Slimes qui guettent R-01, le suivent, le cherchent et sautent. Leur caractère, leur vue, leurs sauts et leur patrouille se règlent dans l’inspecteur ; ce qui se passe quand ils touchent R-01, dans « Orchestrer ».',
-    types: [],
-    models: [{ value: 'slime', label: 'Slime' }],
+    name: 'Personnages',
+    short: 'Ceux que R-01 rencontre : ils le voient et réagissent.',
+    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet et les slimes. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs mouvements, dans « Animer » ; ce qu’ils déclenchent, dans « Orchestrer ».',
+    types: ['z-pet', 'clerk'],
+    assets: ['quadruped'],
+    models: [
+      ...under('Compagnons', [['z-pet', 'Z-PET'], ['kit:quadruped', 'Robot chien']]),
+      ...under('Contrôle', [['clerk', 'Guichet de CLERK']]),
+      ...under('Ennemis', [['slime', 'Slime']]),
+    ],
     next: 'when',
     unlinked: 'Ne déclenche rien encore',
   },
@@ -226,15 +231,14 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // « Sortie » of « Affiches » is only a sign (LIENS-5).
   level: {
     name: 'Départ et sortie',
-    short: 'Où R-01 démarre, reprend, se recharge, est contrôlé et finit.',
-    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, le point « Fin du niveau », invisible en jeu, qui termine le niveau quand R-01 passe dessus, et le guichet où CLERK contrôle R-01 avant d’ouvrir un passage.',
-    types: ['capsule', 'exit', 'clerk'],
+    short: 'Où R-01 démarre, reprend, se recharge et finit.',
+    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, le point « Fin du niveau », invisible en jeu, qui termine le niveau quand R-01 passe dessus. CLERK, qui contrôle R-01 avant d’ouvrir un passage, est dans « Personnages ».',
+    types: ['capsule', 'exit'],
     models: [
       { value: 'capsule', label: 'Capsule de départ' },
       { value: 'capsule-station', label: 'Station de recharge' },
       { value: 'checkpoint', label: 'Point de reprise' },
       { value: 'exit', label: 'Fin du niveau' },
-      { value: 'clerk', label: 'Guichet de CLERK' },
     ],
     next: 'do',
   },
@@ -321,7 +325,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 
 interface EquipmentRoom {
   readonly conveyorLines?: readonly { readonly id: string }[] | undefined;
-  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly jacks?: { readonly count: number; readonly angle: number } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown; readonly table?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly jacks?: { readonly count: number; readonly angle: number } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly companion?: unknown; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown; readonly table?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -409,6 +413,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const ambience = family === 'ambience' && entity.soundLoop ? `Portée ${String(entity.soundReach ?? 8).replace('.', ',')} m · volume ${Math.round((entity.soundLoop.gain ?? 1) * 100)} %` : undefined;
     const alone = mechanism.type === 'conveyor' ? (mechanism.on === false ? 'À l’arrêt, sans commande' : 'Tourne seul, sans commande')
       : mechanism.type === 'elevator' ? { signal: 'Attend une commande', cycle: 'Va et vient seul', auto: 'Part quand R-01 est dessus' }[mechanism.mode ?? 'cycle'] : undefined;
+    // FINITION-9: a character acts by itself; nothing to tie before it is worth placing.
+    const reacts = family !== 'enemy' || entity.slime ? undefined : entity.model !== 'quadruped' || entity.companion ? 'Réagit seul à R-01' : 'Ne réagit pas à R-01';
     const shoots = entity.slime?.laser ? (entity.slime.laser === 'deadly' ? 'Touché, R-01 perd la partie' : 'Touché, R-01 est sonné') : undefined;
     const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? robot ?? platform ?? spring ?? slime)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
@@ -431,7 +437,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
       ...(platform || spring ? { fixed: true as const } : {}),
-      ...(alone ?? shoots ? { alone: (alone ?? shoots)! } : {}),
+      ...(alone ?? shoots ?? reacts ? { alone: (alone ?? shoots ?? reacts)! } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,
     };

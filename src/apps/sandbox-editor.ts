@@ -67,7 +67,7 @@ import { routeStops } from '../content/route-clips';
 /** Colour of a moving platform's route in the edit view (lot P-2). */
 const ROUTE_COLOUR = [0.25, 0.6, 1] as const;
 /** Nobody jumps onto them: how high they stand is of no use to the author. */
-const NOT_CLIMBED = new Set(['clerk', 'capsule']);
+const NOT_CLIMBED = new Set(['clerk', 'capsule', 'z-pet']);
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -789,7 +789,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
-    const links = main!.slime || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
+    const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
     const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
@@ -1432,7 +1432,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
-    // A slime has reactions but nothing to wire.
+    // A slime, a robot dog have reactions but nothing to wire.
     q<HTMLElement>('[data-tool-link]').hidden = Boolean(current && !wiring?.inputs.length && !wiring?.output);
     showReactions(current);
     // How many links it has, readable while the fold is closed.

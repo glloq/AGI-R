@@ -91,6 +91,12 @@ Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) mon
 - Outil « Portes et trappes » : la rangée « Ouverture » (un ou deux vantaux, autre sens) est entre la famille et les modèles, et se choisit avant ou après le modèle.
 - Inspecteur d'une porte du plan : taille, encadrement, « S'ouvre à l'approche » et « Essayer l'ouverture » d'abord, puis « Ouverture et modèle ».
 
-## Reste
+## FINITION-9 : nouveau passage avec R-01, les machines, CLERK et le Z-PET
 
-- Écoute : les sons isolés passent le limiteur jusqu'à 1,14 (saturation légère, mesurée à la sortie) : une baisse d'environ 1 dB après le limiteur la supprimerait, pour tout le jeu.
+- **Construire** : un seul outil « Personnages » (Z-PET, robot chien, guichet de CLERK, slime), et une seule section du même nom dans le Catalogue (`personnages`). Un clic pose un gros objet à côté du départ de R-01, plus dessus (`onStart`).
+- **Catalogue** : une recherche propose aussi les outils (`toolsFor`, « Dans « Outils » : Murets »).
+- **Noms** : « Robot quadrupède » devient « Robot chien » ; « Collision LOD » devient « Précision des collisions ».
+- **Animer** : un objet articulé montre ses gestes et articulations d'abord ; place, couleur et visibilité sont dans un volet (`[data-anim-selection-more]`). Panneau Robot étroit : « Actions » et « Gestes de R-01 » restent en haut (`[data-anim-robot-jump]`), les actions rares sont repliées (`[data-anim-robot-rare]`).
+- **Orchestrer** : un volet ouvert par l'auteur ne se referme plus à chaque modification ; « Mécanismes automatiques » est ouvert tant qu'il n'y a aucune réaction. Le robot chien a ses « Liens » dans Construire.
+- **Meshs** : noms d'articulations lisibles, angles arrondis au dixième.
+- **Sons** : une courbe douce après le limiteur (`softCeiling`) garde les sons forts sous 0,98 ; rien ne change sous 0,8. Mesuré : crêtes de 1,03 et 1,11 ramenées à 0,95 et 0,97, volume moyen inchangé.

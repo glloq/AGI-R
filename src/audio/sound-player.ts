@@ -256,6 +256,38 @@ const outranks = (a: LoopLevel, b: LoopLevel, held: ReadonlyMap<string, unknown>
   return ga > gb || (ga === gb && priorityOf(a) < priorityOf(b));
 };
 
+/** Samples of `CEILING_CURVE`: every level up to ±2 after the limiter has its place in it. */
+const CEILING_STEPS = 2049;
+/** Below this level the ceiling changes nothing; above, it rounds towards `CEILING_TOP`. */
+const CEILING_KNEE = 0.8;
+const CEILING_TOP = 0.98;
+let ceilingCurve: Float32Array<ArrayBuffer> | undefined;
+
+/** The level heard for a level after the limiter: the same below the knee, never above the top. */
+export function ceilingLevel(level: number) {
+  const size = Math.abs(level);
+  if (size <= CEILING_KNEE) return level;
+  const room = CEILING_TOP - CEILING_KNEE;
+  return Math.sign(level) * (CEILING_KNEE + room * Math.tanh((size - CEILING_KNEE) / room));
+}
+
+/**
+ * The limiter lets the start of a loud sound through (measured up to 1.14, cut flat by the sound
+ * card). Rounds those peaks only: the other sounds keep their level (docs/190, FINITION-9).
+ * Returns the last node, or nothing in a browser without wave shaping.
+ */
+function softCeiling(context: AudioContext, limiter: AudioNode) {
+  if (typeof context.createWaveShaper !== 'function') return undefined;
+  ceilingCurve ??= Float32Array.from({ length: CEILING_STEPS }, (_, step) => ceilingLevel(4 * step / (CEILING_STEPS - 1) - 2));
+  // A shaper reads −1 to 1: half the level goes in, so that a peak above 1 is rounded, not cut.
+  const half = context.createGain();
+  half.gain.value = 0.5;
+  const shaper = context.createWaveShaper();
+  shaper.curve = ceilingCurve;
+  limiter.connect(half).connect(shaper);
+  return shaper;
+}
+
 /**
  * Plays cues with the Web Audio API. The context is created on the first cue after a user
  * gesture (browsers refuse audio before one) and closed with the session; a browser without
@@ -388,7 +420,8 @@ export class SoundPlayer {
         this.limiter.ratio.value = 12;
         this.limiter.attack.value = 0.003;
         this.limiter.release.value = 0.15;
-        this.master.connect(this.limiter).connect(context.destination);
+        this.master.connect(this.limiter);
+        (softCeiling(context, this.limiter) ?? this.limiter).connect(context.destination);
       } else {
         this.master.connect(context.destination);
       }

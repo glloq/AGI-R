@@ -119,7 +119,7 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.companion) {
-      kind ||= 'Robot quadrupède';
+      kind ||= 'Robot chien';
       const { range, watch, wait } = entity.companion;
       sentences.push(`Quand R-01 est à moins de ${n(range)} m : ${[watch && 'le suit de la tête', wait && 's’arrête sur son trajet et l’attend'].filter(Boolean).join(', ') || 'le voit, sans rien faire de lui-même'} ; une réaction peut lui demander un geste`);
       if (entity.route) sentences.push('Pendant un geste qui demande ses pattes : s’arrête sur son trajet, puis repart');

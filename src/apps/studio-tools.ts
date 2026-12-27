@@ -309,11 +309,26 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const ground = floors && surfaceHit(floors, [px, py, pz], [0, -1, 0], entity.id);
     return py - (ground?.point[1] ?? 0);
   }
+  /** Whether a solid piece placed there would close in on the point R-01 starts from. */
+  function onStart(entity: Entity) {
+    const spawn = editor.document?.spawn;
+    return spawn !== undefined && entity.solid && [0, 2].every(axis => Math.abs(entity.position[axis]! - spawn[axis]!) < entity.size[axis]! / 2 + 0.3)
+      && Math.abs(entity.position[1] - entity.size[1] / 2 - spawn[1]) < 0.5;
+  }
   function centre(choice: string): [number, number] {
     const rect = stage.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
-    if (mount === 'floor' || choice === 'hanging-poster') return [x, rect.top + rect.height * 0.62];
+    if (mount === 'floor' || choice === 'hanging-poster') {
+      const y = rect.top + rect.height * 0.62;
+      // FINITION-9: a wide piece (CLERK's counter) set there closed in on R-01's start: beside it instead.
+      const clear = [0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36].map(side => x + side * rect.width).find((at, index) => {
+        const proposal = propose(choice, at, y);
+        if (!proposal || proposal.kind !== 'entity' || (index && !proposal.valid)) return !index;
+        return !onStart(proposal.entity);
+      });
+      return [clear ?? x, y];
+    }
     const middle = rect.top + rect.height / 2;
     const first = propose(choice, x, middle);
     // A mechanism that goes anywhere (switch, sensor) takes the face at the centre. A display

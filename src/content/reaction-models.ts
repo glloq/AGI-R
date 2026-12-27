@@ -107,7 +107,7 @@ export const reactionModels: readonly ReactionModel[] = [
     },
   },
   {
-    id: 'timed-run', label: 'Une course chronométrée', hint: 'Attendre au départ, puis rejoindre l’arrivée avant la fin du temps : la porte s’ouvre. Trop tard, on reprend au départ.',
+    id: 'timed-run', label: 'Une course chronométrée', hint: '« 3, 2, 1, GO ! » au départ, le temps restant à l’écran. L’arrivée rejointe avant la fin ouvre la porte. Trop tard, on reprend au départ.',
     slots: [{ key: 'start', need: 'sensor', label: 'Départ', prefer: zones }, { key: 'finish', need: 'sensor', label: 'Arrivée', prefer: zones }, { key: 'target', need: 'target', label: 'Porte', prefer: doors }],
     build: (o, fresh) => {
       const state = fresh('etape-de-la-course'), left = fresh('temps-restant'), group = 'Course';
@@ -115,25 +115,27 @@ export const reactionModels: readonly ReactionModel[] = [
       const running = { mode: 'all' as const, terms: [is('en course')] };
       const say = (text: string, seconds = 2): Step => ({ do: 'say', text, seconds });
       const go = (value: string): Step => ({ do: 'set-memory', memory: state, value });
-      const refill: Step = { do: 'set-memory', memory: left, value: RUN_SECONDS };
+      // The player sees the time left while it is above zero: nothing on the screen before « GO ! » nor after the run.
+      const time = (value: number): Step => ({ do: 'set-memory', memory: left, value });
+      const count = (text: string): Step => ({ do: 'say', text, seconds: 0.8, style: 'big' });
       return {
         memories: [
           { id: state, label: 'Course', kind: 'steps', values: ['attente', 'en course', 'gagnée'] },
-          { id: left, label: 'Temps restant', kind: 'counter', min: 0, max: 999, initial: RUN_SECONDS },
+          { id: left, label: 'Temps restant', kind: 'counter', min: 0, max: 999, initial: 0, hud: 'seconds' },
         ],
         reactions: [
           { id: fresh('course-depart'), label: 'Course : départ', group, when: [{ on: 'turns-on', entity: o.start!.id }], if: { mode: 'all', terms: [is('attente')] }, rerun: 'ignore', do: [
-            say('À vos marques…'), { do: 'wait', seconds: 2 },
+            ...['3', '2', '1'].flatMap((digit): Step[] => [count(digit), { do: 'sound', cue: 'lamp' }, { do: 'wait', seconds: 0.8 }]),
             // Left too early: nothing starts, the mark is there to be taken again.
-            { do: 'if', if: { mode: 'all', terms: [{ entity: o.start!.id, is: true }] }, then: [refill, go('en course'), { do: 'sound', cue: 'success' }, say(`Partez ! ${RUN_SECONDS} secondes.`)], else: [say('Faux départ : revenez sur la marque.')] },
+            { do: 'if', if: { mode: 'all', terms: [{ entity: o.start!.id, is: true }] }, then: [time(RUN_SECONDS), go('en course'), { do: 'sound', cue: 'success' }, count('GO !')], else: [say('Faux départ : revenez sur la marque.')] },
           ] },
           { id: fresh('course-temps'), label: 'Course : une seconde passe', group, when: [{ on: 'every', seconds: 1 }], if: running, rerun: 'ignore', do: [{ do: 'add-memory', memory: left, value: -1 }] },
-          { id: fresh('course-bientot-fini'), label: 'Course : plus que 5 secondes', group, when: [{ on: 'memory-reaches', memory: left, compare: 'at-most', value: 5 }], if: running, rerun: 'ignore',
-            do: [{ do: 'sound', cue: 'click' }, say('Plus que 5 secondes !')] },
+          { id: fresh('course-bientot-fini'), label: 'Course : les trois dernières secondes', group, when: [3, 2, 1].map(value => ({ on: 'memory-reaches' as const, memory: left, compare: 'at-most' as const, value })), if: running, rerun: 'ignore',
+            do: [{ do: 'sound', cue: 'detect' }] },
           { id: fresh('course-perdue'), label: 'Course : temps écoulé', group, when: [{ on: 'memory-reaches', memory: left, compare: 'at-most', value: 0 }], if: running, rerun: 'ignore',
-            do: [go('attente'), refill, { do: 'sound', cue: 'error' }, say('Temps écoulé. Reprenez au départ.', 3)] },
+            do: [go('attente'), { do: 'sound', cue: 'error' }, say('Temps écoulé. Reprenez au départ.', 3)] },
           { id: fresh('course-arrivee'), label: 'Course : arrivée', group, when: [{ on: 'turns-on', entity: o.finish!.id }], if: running, rerun: 'ignore',
-            do: [go('gagnée'), on(o.target!.id), { do: 'sound', cue: 'success' }, say('Arrivée !', 3)] },
+            do: [go('gagnée'), time(0), on(o.target!.id), { do: 'sound', cue: 'success' }, say('Arrivée !', 3)] },
         ],
       };
     },

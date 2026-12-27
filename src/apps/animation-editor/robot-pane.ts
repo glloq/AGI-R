@@ -18,6 +18,8 @@ import { routeMarks, type RouteMark } from './guides';
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
 /** The actions a click in the view can set: a destination, a look, the object actioned. */
 type PickKind = 'goto' | 'look' | 'interact';
+/** Actions made for one scene (the straitjacket, the turntable). */
+const RARE: ReadonlySet<RobotAction['do']> = new Set(['straitjacket', 'jacket-tug', 'jacket-take', 'jacket-drop', 'carried']);
 const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']] as const;
 
 /**
@@ -28,6 +30,7 @@ const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillé
  */
 export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(): void; perform(gesture: string): void; react(mood: MoodId): void } {
   const gestures = mountGestures(bench);
+  let rareOpen = false;
   const robotTrack = (clip: AnimationClip | undefined) => clip?.tracks.find((track): track is RobotTrack => track.type === 'robot');
   const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -303,16 +306,33 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     };
   }
 
+  /** In a narrow panel the gestures are below the actions: one click goes to either (FINITION-9). */
+  function jump() {
+    const to = (selector: string) => () => root.querySelector(selector)?.scrollIntoView({ block: 'start' });
+    const actions = button('Actions', to('.anim-robot-palette'), 'Ce que R-01 fait dans l’animation ouverte');
+    const own = button(`Gestes de R-01 (${bench.animations().gestures?.length ?? 0})`, to('.anim-gestures'), 'Composer un geste : tête, bras, mains, jambes');
+    actions.dataset.animRobotJump = 'actions';
+    own.dataset.animRobotJump = 'gestures';
+    return el('div', { className: 'anim-robot-jump', role: 'group' }, actions, own);
+  }
+
   function palette(clip: AnimationClip) {
     const box = el('div', { className: 'anim-robot-palette' });
     box.append(el('h3', { className: 'anim-heading' }, `Ajouter à ${tidy(nextTime(clip))} s`));
     const list = el('div', { className: 'anim-robot-kinds' });
+    // FINITION-9: what serves one scene only waits, folded, under what every level uses.
+    const rare = el('details', { className: 'anim-more' });
+    rare.dataset.animRobotRare = '';
+    rare.open = rareOpen;
+    rare.ontoggle = () => { rareOpen = rare.open; };
+    const rareList = el('div', { className: 'anim-robot-kinds' });
+    rare.append(el('summary', { title: 'Camisole de R-01, plateau tournant' }, 'Actions plus rares'), rareList);
     for (const [kind, label] of Object.entries(ROBOT_LABELS) as [RobotAction['do'], string][]) {
       const control = button(label, () => add(kind), ROBOT_HINTS[kind]);
       control.dataset.animRobotAdd = kind;
-      list.append(control);
+      (RARE.has(kind) ? rareList : list).append(control);
     }
-    box.append(list);
+    box.append(list, rare);
     // A robot that acts alone usually needs the player's hands off the controls meanwhile. Such a
     // clip cannot be skipped (its end state depends on the game): never `skippable` here.
     const lock = clip.cinematic?.lock ?? 'none';
@@ -450,7 +470,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
           for (let index = 0; index < track.actions.length; index++) list.append(row(clip, track, index));
           list.append(hint('Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu. Dans l’aperçu, un robot de substitution va droit à ses points ; « Tester » montre le vrai trajet.'));
         }
-        root.append(palette(clip), list);
+        root.append(jump(), palette(clip), list);
         gestures.render(root);
       });
     },

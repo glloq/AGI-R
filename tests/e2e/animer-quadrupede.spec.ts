@@ -2,6 +2,7 @@
 // geste à l'approche de R-01 ; dans « Animer », ce geste en clés et une articulation au curseur.
 import { expect, test } from '@playwright/test';
 import { openTestRoom, fixtureRoom } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -29,7 +30,7 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await page.locator('[data-puppet-gestures="companion"] [data-puppet-animate="arrives"]').click();
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="chien"]');
-  await expect(joints.locator('[data-anim-joint]')).toHaveCount(16);
+  await expect(joints.locator('[data-anim-joint]')).toHaveCount(20);
   const canvas = page.locator('canvas[data-robot-model]');
   await shot('chien-animer');
   const before = await canvas.screenshot();
@@ -44,4 +45,31 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await joints.locator('[data-anim-gestures]').selectOption('paw');
   await expect(page.locator('[data-anim-message]')).toContainText('Donner la patte');
   await shot('chien-animer-geste');
+});
+
+test('quadrupède : sa copie changée dans Meshs garde sa marche, ses gestes et son trajet', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  const room = fixtureRoom('salles/switch');
+  // In front of where R-01 starts.
+  const [x, , z] = room.spawn as number[];
+  const dog = {
+    id: 'chien', label: 'Robot chien', position: [x! - 0.5, 0.25, z! - 1.9], size: [0.56, 0.5, 0.56], color: '#e2b13c', solid: true, model: 'quadruped',
+    companion: { range: 1.5, watch: true }, route: { points: [[1.2, 0, 0]], mode: 'cycle', speed: 0.5, dwell: 0 },
+  };
+  await openTestRoom(page, { ...room, entities: [...room.entities as object[], dog] }, { atelier: 'construire' });
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('Robot chien');
+  await page.locator('[data-tree-item="chien"]').first().click();
+  await page.locator('[data-open-meshes]').first().click();
+  await expect(page.locator('[data-mesh-joint-try]')).toHaveCount(20, { timeout: 30_000 });
+  await expect(page.locator('[data-mesh-inspector]')).toHaveAttribute('data-mesh-gesture-playing', 'walk');
+  await page.waitForTimeout(500);
+  const shot = async (name: string) => { if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/${name}.png` }); };
+  await shot('chien-meshs');
+  await page.locator('[data-mesh-publish]').first().click();
+  await expect(page.locator('[data-mesh-message]')).toContainText('20 pièce(s) mobile(s)', { timeout: 30_000 });
+  await page.locator(hooks.atelier.construire).click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-model-parts', /chien: .*cuisse-avant-droite=/, { timeout: 30_000 });
+  await expect(page.locator('[data-puppet-gestures="companion"]')).toBeVisible();
+  await shot('chien-copie');
 });
