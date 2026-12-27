@@ -10,11 +10,13 @@ R-01, toujours stagiaire, remplace seul une équipe de nuit de cinq robots. Il r
 |---|---|---|---|
 | Capsules | bleue | Sortir ; ZIA présente la relève | |
 | 01 Transformateur | bleue | Remettre le courant ; Bleu se réveille | Circuit A, lampes de bureau |
-| 02 CLERK | orange | Commande T puis CLERK : la formation donne le projecteur et la mémoire photo ; photographier la fiche H03 avant le conduit C1 | Circuit B |
-| 03 Disjoncteurs | jaune | Projeter H03 sur le lecteur, tout couper, Q2 puis Q1 | Circuit C |
+| 02 CLERK | orange | Commande T puis CLERK, qui ouvre le conduit C1 ; lire et retenir la fiche H03, juste à côté | Circuit B |
+| 03 Disjoncteurs | jaune | Comme sur la fiche : tout couper, Q2 puis Q1 | Circuit C |
 | 04 Serveurs | verte | Redémarrer les serveurs | Circuit D, hangar, réception |
 | Conduit C2 | rouge | Traverser le hangar replié ; trois fenêtres | |
 | Sortie | blanche | CLERK ouvre C3 ; le tapis termine le niveau | |
+
+Ni projecteur ni mémoire photo dans ce niveau (greg, 27 décembre : « on ne doit pas encore utiliser ça ici ») : ils sont coupés et rien n'en parle. L'appareil photo du niveau 2 reste, sans être demandé.
 
 La salle de repos (au nord de la réception) est facultative : rien à y faire, tout à y voir.
 
@@ -37,4 +39,4 @@ Après toute modification : `npm run game:package`.
 
 ## Tests
 
-`tests/niveau-3.test.ts` joue la partie jusqu'à la sortie, puis vérifie les limites, la ligne de vue du mot, les disjoncteurs sans procédure, le départ et la salle de repos. `tests/e2e/niveaux-en-ligne.spec.ts` ouvre le jeu en ligne.
+`tests/niveau-3.test.ts` joue la partie jusqu'à la sortie, puis vérifie les limites, la ligne de vue du mot, l'absence de projecteur et de mémoire photo, les disjoncteurs dans le mauvais ordre, le départ et la salle de repos. `tests/e2e/niveaux-en-ligne.spec.ts` ouvre le jeu en ligne.

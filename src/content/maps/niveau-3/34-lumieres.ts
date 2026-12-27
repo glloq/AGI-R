@@ -32,7 +32,7 @@ function bars(id: string, label: string, color: string, surface: object, all: re
 }
 
 /** What turns each circuit on. */
-export const CIRCUITS = [['A', 'secteur'], ['B', 'formation'], ['C', 'puissance'], ['D', 'reseau']] as const;
+export const CIRCUITS = [['A', 'secteur'], ['B', 'acces-t'], ['C', 'puissance'], ['D', 'reseau']] as const;
 const lamps = (circuit: number) => ({
   beacons: BEACONS.flatMap((row, k) => (row[4] === circuit ? [`balise-${k}`] : [])),
   strips: STRIPS.flatMap((row, k) => (row[5] === circuit ? [`rail-${k}`] : [])),

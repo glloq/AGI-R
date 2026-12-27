@@ -56,6 +56,6 @@ export default {
     // Once the network is back, Bleu knows who did it.
     { id: 'bleu-reveil', label: 'Bleu se réveille quand le courant revient', group: '31 Hangar', once: true, when: [{ on: 'turns-on', entity: 'secteur' }],
       do: [{ do: 'sound', cue: 'thud' }, wait(1), bleu('Qui a rallumé ? Ah. Un remplaçant. Je suis Bleu, la technique. La nuit, il n’y a que moi. Et le bruit.', 'sleepy'), wait(6),
-        bleu('Ligne orange. Enclenchez la commande T, puis présentez-vous à CLERK. Sans formation, il ne vous ouvre rien.', 'neutral')] },
+        bleu('Ligne orange. Enclenchez la commande T, puis présentez-vous à CLERK. Sans accès, il ne vous ouvre rien.', 'neutral')] },
   ],
 } satisfies NiveauPart;

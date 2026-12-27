@@ -27,9 +27,8 @@ export function niveau3Room(): Room {
     battery: { ...CAPSULE_BATTERY, startPercent: 50 },
     settings: {
       trainee: true,
-      // The camera and the boost come from level 2; CLERK's training gives the projector and the photo memory.
-      capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'start', boost: 'start', projector: 'disk', photoMemory: 'disk', gripper: 'off', laser: 'off' },
-      capabilityStates: { projector: { hidden: true }, photoMemory: { hidden: true } },
+      // The camera and the boost come from level 2; the projector and the photo memory, from a later level (greg, 2026-12-27).
+      capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'start', boost: 'start', projector: 'off', photoMemory: 'off', gripper: 'off', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       loading: { title: 'Niveau 03 · Relève de nuit', mode: 'level', transmissions: [
         { id: 'n03-1', text: 'Équipe de nuit incomplète. Un stagiaire compte pour cinq, sauf sur la paie.' },
@@ -49,11 +48,11 @@ export function niveau3Room(): Room {
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
       { id: 'courant', label: 'Remettre le courant', signal: 'secteur', expected: true },
-      { id: 'formation', label: 'Faire valider la formation T par CLERK', signal: 'forme', expected: true },
-      { id: 'disjoncteurs', label: 'Réarmer les disjoncteurs avec H03', signal: 'puissance', expected: true },
+      { id: 'acces', label: 'Faire valider l’accès T par CLERK', signal: 'acces', expected: true },
+      { id: 'disjoncteurs', label: 'Réarmer les disjoncteurs selon la fiche H03', signal: 'puissance', expected: true },
       { id: 'serveurs', label: 'Relancer les serveurs', signal: 'reseau', expected: true },
       { id: 'sortie', label: 'Se faire ouvrir la sortie par CLERK', signal: 'niveau03-fini', expected: true },
     ] },
-    stats: { show: ['time', 'distance', 'bumps', 'photos', 'battery-left', 'zia-answers'] },
+    stats: { show: ['time', 'distance', 'bumps', 'battery-left', 'zia-answers'] },
   }));
 }

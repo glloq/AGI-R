@@ -1,16 +1,17 @@
-// Level 3, room 31: the hangar. The transformer (1), then CLERK and its training switch (2), who
-// opens duct C1; before it, the procedure H03 to photograph. CLERK opens the way out at the end.
+// Level 3, room 31: the hangar. The transformer (1), then CLERK and its access switch (2), who
+// opens duct C1; before it, the procedure H03 to read and remember. CLERK opens the way out at the end.
 import { piece } from '../../demos/demo-kit';
-import { painted, set, sign, wait, when, zia, zone, type NiveauPart } from '../niveau-1/commun';
+import { painted, set, sign, wait, zia, zone, type NiveauPart } from '../niveau-1/commun';
 import { band } from '../niveau-1/surfaces';
-import { bleu, box, HATCH, INK, lamp, lit, NAVY, PROCEDURE, STEP, YELLOW } from './commun';
+import { bleu, box, HATCH, INK, lamp, lit, NAVY, STEP, YELLOW } from './commun';
 
 export const CLERK = 'clerk', GROUP = '31 Hangar';
 const steel = (tint: string) => ({ surface: { material: 'corrugated' as const, tint } });
 
 export default {
   memories: [
-    { id: 'forme', label: 'Formation T : projecteur et mémoire photo donnés', kind: 'flag', initial: false },
+    { id: 'acces', label: 'CLERK a validé l’accès T', kind: 'flag', initial: false },
+    { id: 'fiche-lue', label: 'R-01 est passé devant la fiche H03', kind: 'flag', initial: false },
     { id: 'niveau03-fini', label: 'Niveau 03 : CLERK a ouvert la sortie', kind: 'flag', initial: false },
   ],
   entities: ({ structure, put, add }) => {
@@ -22,17 +23,16 @@ export default {
       piece(structure, 'kit:monitor', 'zia-blue2', 'Écran de Bleu au transformateur', [2.5, -7.2], { position: [2.5, 0.75, -7.2], size: [1.12, 0.84, 0.32], zia: { tint: 'blue', gaze: true, react: true, who: 'bleu' } }),
       lit('message-blue2', 'COURANT RÉTABLI ?\nLIGNE ORANGE : CLERK', [2.5, 0.2, -7.01], 'south', [1.34, 0.3], STEP.clerk),
     );
-    // ---- 2. CLERK, its training switch, and the hatch of C1.
-    put('clerk', CLERK, 'CLERK, guichet de nuit', [-4, 0], { mechanism: { type: 'clerk', range: 1.6, call: true, refusal: 'Formation T manquante. Transformateur d’abord, commande T ensuite.', exits: [{ door: HATCH.out, when: 'reseau' }] } });
-    put('switch', 'badge', 'Commande T : formation du stagiaire', [-5.8, 0], { position: [-5.8, 0.28, 0], size: [0.32, 0.56, 0.28], color: '#ffa844' });
+    // ---- 2. CLERK, its access switch, and the hatch of C1.
+    put('clerk', CLERK, 'CLERK, guichet de nuit', [-4, 0], { mechanism: { type: 'clerk', range: 1.6, call: true, refusal: 'Accès T manquant. Transformateur d’abord, commande T ensuite.', exits: [{ door: HATCH.out, when: 'reseau' }] } });
+    put('switch', 'badge', 'Commande T : accès du stagiaire', [-5.8, 0], { position: [-5.8, 0.28, 0], size: [0.32, 0.56, 0.28], color: '#ffa844' });
     add(
-      lit('badge-t', 'T · FORMATION', [-5.8, 0.76, 0], 'south', [1.2, 0.22], STEP.clerk),
+      lit('badge-t', 'T · ACCÈS', [-5.8, 0.76, 0], 'south', [1.2, 0.22], STEP.clerk),
       lit('plaque-t', 'C1', [-7, 0.48, 1.03], 'south', [0.3, 0.22], STEP.clerk),
-      lit('rappel', '← PHOTO H03 D’ABORD', [-7, 0.88, 1.03], 'south', [1.15, 0.2], STEP.clerk),
+      lit('rappel', '← FICHE H03 D’ABORD', [-7, 0.88, 1.03], 'south', [1.15, 0.2], STEP.clerk),
       // The procedure, at the height of a folded R-01, lit on its own.
-      { ...box('fiche', 'Fiche de procédure H03', [-8.46, 0.51, 0.94], [1.68, 1.02, 0.08], '#172c40'), mechanism: { type: 'photo-clue', code: PROCEDURE } },
+      box('fiche', 'Fiche de procédure H03', [-8.46, 0.51, 0.94], [1.68, 1.02, 0.08], '#172c40'),
       lit('fiche-texte', 'H03 · RÉARMEMENT\n1   Q1 + Q2   OFF\n2   Q2   ON\n3   Q1   ON', [-8.46, 0.49, 0.992], 'south', [1.52, 0.83], '#ffecb8'),
-      { ...piece(structure, 'floppy', 'memo-h03', 'Disquette photo « H03 »', [-8.46, 1.88], { mechanism: { type: 'item', disk: { kind: 'photo', label: 'H03' } } }), color: '#ff9726' },
       lamp('lecture-fiche', 'Lampe de la fiche', [-8.46, 0.94, 1.82], [2, 2], '#fff4d6'),
       zone('zone-fiche', 'Zone · devant la fiche H03', [-8.4, 0.5, 2.2], [2.4, 1, 1.9]),
       zone('zone-retour', 'Zone · R-01 revient vers CLERK', [-3.4, 0.5, 1.9], [3.6, 1, 1.4]),
@@ -84,21 +84,19 @@ export default {
 
   },
   links: [
-    { from: 'transfo', to: 'secteur', input: 'set' }, { from: 'secteur', to: 'formation', input: 'a' }, { from: 'badge', to: 'formation', input: 'b' },
-    { from: 'formation', to: CLERK, input: 'in' }, { from: CLERK, to: HATCH.breakers, input: 'in' }, { from: CLERK, to: HATCH.out, input: 'in' }, { from: HATCH.out, to: 'fin', input: 'in' },
+    { from: 'transfo', to: 'secteur', input: 'set' }, { from: 'secteur', to: 'acces-t', input: 'a' }, { from: 'badge', to: 'acces-t', input: 'b' },
+    { from: 'acces-t', to: CLERK, input: 'in' }, { from: CLERK, to: HATCH.breakers, input: 'in' }, { from: CLERK, to: HATCH.out, input: 'in' }, { from: HATCH.out, to: 'fin', input: 'in' },
     ...['bureau-lux0', 'bureau-lux1', 'secours0', 'lecture-fiche'].map(to => ({ from: 'secteur', to, input: 'in' as const })),
     ...['neon3', 'neon4'].map(to => ({ from: 'reseau', to, input: 'in' as const })),
   ],
   reactions: [
-    // The training of T is what R-01 lacks for H03: its projector and its photo memory.
-    { id: 'formation-t', label: 'CLERK valide la formation T : projecteur et mémoire photo', group: GROUP, once: true, when: [{ on: 'turns-on', entity: HATCH.breakers }],
-      do: [{ do: 'capability', capability: 'projector', op: 'grant' }, { do: 'capability', capability: 'photoMemory', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('forme', true), wait(1),
-        zia('Formation T terminée. Durée : une seconde. Vous disposez maintenant d’un projecteur et d’une mémoire photo.', 'proud'), wait(5.5),
-        bleu('Avant le conduit, photographiez la fiche H03. De l’autre côté, il n’y a personne pour vous la relire.', 'neutral')] },
-    { id: 'fiche-lecon', label: 'Devant la fiche H03 : comment prendre une photo', group: GROUP, once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'forme', is: true }, { entity: 'zone-fiche', is: true }] } }],
-      do: [wait(3), when([{ memory: 'photo-prise', is: false }], [{ do: 'capability', capability: 'camera', op: 'teach' }])] },
-    { id: 'photo-h03', label: 'Une photo est prise : la garder', group: GROUP, once: true, when: [{ on: 'stat-reaches', stat: 'photos', compare: 'at-least', value: 1 }],
-      do: [set('photo-prise', true), wait(1.5), when([{ entity: 'zone-fiche', is: true }], [zia('Photo reçue. La disquette au sol permet de la garder en mémoire : la prochaine photo ne l’effacera pas.', 'neutral')])] },
+    // No photo here, projector and photo memory come in a later level (greg, 2026-12-27): the sheet is read and remembered.
+    { id: 'acces-t-ok', label: 'CLERK valide l’accès T : le conduit C1 s’ouvre', group: GROUP, once: true, when: [{ on: 'turns-on', entity: HATCH.breakers }],
+      do: [{ do: 'sound', cue: 'insert' }, set('acces', true), wait(1),
+        zia('Accès T validé. Le conduit C1 est ouvert. CLERK a vérifié votre dossier : il est vide, donc sans tache.', 'proud'), wait(5.5),
+        bleu('Avant le conduit, lisez la fiche H03 et retenez-la. De l’autre côté, il n’y a personne pour vous la relire.', 'neutral')] },
+    { id: 'fiche-vue', label: 'R-01 s’arrête devant la fiche H03', group: GROUP, once: true, when: [{ on: 'turns-on', entity: 'zone-fiche' }],
+      do: [set('fiche-lue', true), wait(2.5), zia('Trois lignes à retenir. Prenez votre temps : la nuit est payée au forfait.', 'neutral')] },
     { id: 'retour-clerk', label: 'Réseau rétabli, R-01 revient au guichet', group: GROUP, once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'reseau', is: true }, { entity: 'zone-retour', is: true }] } }],
       do: [zia('Le hangar est relevé. Présentez votre dossier à CLERK. Il fera comme s’il ne vous avait jamais vu.', 'neutral')] },
     { id: 'sortie-ouverte', label: 'CLERK ouvre la sortie', group: GROUP, once: true, when: [{ on: 'turns-on', entity: HATCH.out }],
@@ -107,7 +105,7 @@ export default {
   routes: [
     { id: 'sol-0', profile: 'floor-line', color: 'blue', style: 'solid', arrows: 'forward', head: 'chevron', width: 0.13, points: [[0, 11.5], [0, 5.6], [1.5, 5.6], [1.5, -4], [0, -4], [0, -6.5]] },
     { id: 'sol-1', profile: 'floor-line', color: 'orange', style: 'dashed', arrows: 'forward', head: 'chevron', width: 0.13, points: [[0, -6.5], [-1.5, -6.5], [-1.5, 1.8], [-7, 1.8], [-7, 1]] },
-    { id: 'detour-photo', profile: 'floor-line', color: 'orange', style: 'dashed', arrows: 'forward', width: 0.1, points: [[-7, 1.8], [-8.46, 1.8]] },
+    { id: 'detour-fiche', profile: 'floor-line', color: 'orange', style: 'dashed', arrows: 'forward', width: 0.1, points: [[-7, 1.8], [-8.46, 1.8]] },
     { id: 'sol-5', profile: 'floor-line', color: 'red', style: 'double', arrows: 'forward', head: 'chevron', width: 0.13, points: [[14, 6], [14, 6.8], [15, 6.8], [15, 1], [8, 1], [8, 4.15], [1, 4.15], [1, 2.1], [-4, 2.1]] },
     { id: 'sol-6', profile: 'floor-line', color: 'white', style: 'dashed', arrows: 'forward', head: 'chevron', width: 0.13, points: [[-4, 1.58], [-0.6, 1.58], [-0.6, 6], [2, 6]] },
     band('hangar-bande', 'west', [[-9.925, 1.1, -7.9], [-9.925, 1.1, 2.55]], 'yellow', 0.05, 'hazard'),

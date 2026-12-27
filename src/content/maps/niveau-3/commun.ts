@@ -17,8 +17,6 @@ export const DUCTS = { breakers: 't', view: 'vue', out: 'fin' } as const;
 export const HATCH = { breakers: 'plan-duct-t-hatch-1', view: 'plan-duct-vue-hatch-1', out: 'plan-duct-fin-hatch-1' } as const;
 /** Where the word of the level reads: R-01 folded, in front of the middle window of C2 (`fragments.ts`). */
 export const VIEWPOINT = { x: 0, z: 3, floor: 2 } as const;
-/** The procedure photographed before C1 and shown to the reader of the breakers. */
-export const PROCEDURE = 'pr-h03';
 
 /** The colour of each step, on the floor and on its signs. */
 export const STEP = { power: '#4aa8ff', clerk: '#ffa23d', breakers: '#ffe15a', servers: '#4fe09a', duct: '#ff7a78', out: '#f2f6f8' } as const;

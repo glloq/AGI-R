@@ -18,7 +18,6 @@ import { intersectBox } from '../src/core/segment';
 import { AnimationBinder, type AnimatedItem } from '../src/rendering/animation/binder';
 import { RoomLights } from '../src/rendering/room-lights';
 import { inspectable } from '../src/runtime/affordance';
-import { firstPhotoSurface, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
 
@@ -45,7 +44,7 @@ function stage(world: World, ids: string[]) {
 }
 
 describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
-  it('se joue de la capsule à la sortie de CLERK : alimentation, habilitation T, mémoire H03, disjoncteurs, serveurs et sortie unique', () => {
+  it('se joue de la capsule à la sortie de CLERK : alimentation, accès T, fiche H03, disjoncteurs, serveurs et sortie unique', () => {
       expect(room.floorPlan!.ducts.map((d) => d.id)).toEqual(['t', 'vue', 'fin']);
   const w = new World(room);
   expect(['projector', 'photoMemory', 'gripper'].map(id => w.can(id as 'projector'))).toEqual([false, false, false]);
@@ -114,58 +113,15 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
   verify();
   chk(last, false);
 
-  go([-7, 1.8], [-8.46, 2.3]);
-  use('memo-h03');
-  go([-8.46, 2.52]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.17, roll: 0 });
-  wait();
-  const see = () => {
-    const { eye, direction } = robotSight(w, { height: w.body.head, yaw: 0, pitch: w.body.aim[1] });
-    return firstPhotoSurface(w, eye, direction)?.entity;
-  };
-  const clue = see();
-  expect(clue?.id).toBe('fiche');
-  function snap(code: string) {
-    w.apply({ type: 'photo', content: { code, images: [], throwRatio: 1.5, aspect: 4 / 3 } });
-  }
-  if (clue?.mechanism?.type !== 'photo-clue') throw new Error('Fiche H03 hors cadre');
-  const code = clue.mechanism.code;
-  snap(code);
-  expect(w.apply({ type: 'memorize' })).toBe(true);
-  snap('autre');
+  // The sheet H03 is read on the way, nothing else to take.
+  go([-8.46, 2.3], [-8.46, 2.52]);
   go([-7, 2.52], [-7, 1], [-7, -4], [-12, -4], [-13, -4], [-13, -4.95]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.15, roll: 0 });
-  wait();
-  expect(see()?.id).toBe('lecteur');
   const toggle = (j: number) => {
     go([-13, -5.53], [-14 + 2 * j, -5.53]);
     use('q' + j);
     go([-13, -5.53]);
   };
-  toggle(1);
-  toggle(0);
-  chk('puissance', false);
-  toggle(0);
-  toggle(1);
-  go([-13, -4.95]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.15, roll: 0 });
-  wait();
-  expect(w.readPhoto(see()!, 'autre')).toBe(false);
-  chk('lecteur', false);
-  w.apply({ type: 'projector', slot: 'last', on: true });
-  wait();
-  chk('lecteur', false);
-  w.apply({ type: 'projector', slot: 'memory', on: true });
-  wait();
-  chk('lecteur');
-  chk('origine');
-  w.apply({ type: 'projector', on: false });
-  snap('autre');
-  wait();
-  chk('lecteur');
+  // Q1 first: nothing. Both off again, then Q2, then Q1.
   toggle(0);
   toggle(1);
   chk('puissance', false);
@@ -229,6 +185,12 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     expect(lamps!.percent, lamps!.text).toBeLessThanOrEqual(100);
   });
 
+  it('ne donne ni projecteur ni mémoire photo, et rien n’en parle (greg, 2026-12-27)', () => {
+    expect(level.settings?.capabilities).toMatchObject({ projector: 'off', photoMemory: 'off' });
+    expect(level.entities.filter(entity => ['photo-clue', 'photo-reader', 'item'].includes(entity.mechanism?.type ?? '')).map(entity => entity.id)).toEqual([]);
+    expect(JSON.stringify([level.reactions, level.memories, level.objectives, level.settings, level.entities.map(({ label, mechanism }) => [label, mechanism])])).not.toMatch(/photograph|projet|mémoire photo|formation/i);
+  });
+
   it('garde la camisole, ne donne rien à lire avec E, et seuls ZIA et Bleu parlent', () => {
     expect(level.settings?.trainee).toBe(true);
     expect(level.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
@@ -259,7 +221,7 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     expect(CIRCUITS).toHaveLength(4);
   });
 
-  it('les deux disjoncteurs sans la procédure, puis dans le mauvais ordre : Bleu dit quoi faire, rien n’est perdu', () => {
+  it('les disjoncteurs sans avoir lu la fiche, puis dans le mauvais ordre : Bleu dit quoi faire, rien n’est perdu', () => {
     const world = new World(room);
     world.player[0] = -13; world.player[2] = -4.6;
     settle(world, 8);
@@ -272,7 +234,7 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
       drive(world, [[-13, -5.3]]);
     }
     settle(world, 2);
-    expect(said(world)).toContain('le lecteur n’a pas vu la procédure');
+    expect(said(world)).toContain('Mauvais ordre');
     expect(world.active('puissance')).toBe(false);
   });
 

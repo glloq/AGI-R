@@ -39,7 +39,7 @@ export default {
       cladding('reception-lambris', 'Lambris', d, 'south', [10.08, 15.92], [0, 1], ['wood', '#a67a5c']),
       sign('reception-nom', 'RÉCEPTION\nOUVERTE LE JOUR. IL FAIT NUIT.', [12, 2.4, 7.915], 'north', [2.8, 0.5], { background: PAPER, color: INK }),
       framed('employe-nuit', 'Employé de la nuit', 'portrait', [15.915, 1.7, 2.6], 'west', [0.62, 0.8]),
-      sign('employe-nuit-nom', 'EMPLOYÉ DE LA NUIT\n(photo prise dans le noir)', [15.915, 1.12, 2.6], 'west', [1, 0.22], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
+      sign('employe-nuit-nom', 'EMPLOYÉ DE LA NUIT\n(portrait fait dans le noir)', [15.915, 1.12, 2.6], 'west', [1, 0.22], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
       ...mockDoor('sortie-jour', 'human', 'SORTIE\nDEMAIN', 'east', [15.925, 5]),
       sign('repos-nom', 'REPOS · ÉQUIPE DE NUIT\nCHUT', [13.2, 1.8, 0.085], 'south', [1.4, 0.36], { background: '#3b3f6b' }),
       poster('affiche-reception', 'agir-pause', [14.6, 1.75, 0.085], 'south'),
