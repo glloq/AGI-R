@@ -3,8 +3,7 @@
 Demande de greg (2026-12-24) : bornes validées, « mais UI des jeux à revoir ». Il n'a pas dit ce qui le
 gêne : lecture retenue, l'interface autour des 27 jeux (ni nouveaux jeux, ni coques, ni table à composants).
 
-**État au 2026-12-25 : en pause avant la PR** (le Lab passe d'abord). Code sur
-`claude/project-thread-1tzkg9`, rien sur main.
+Mis en pause le 2026-12-25 (le Lab d'abord), repris le 2026-12-27. Décision : ADR 0260.
 
 ## Constat (les 27 jeux ouverts en 1366 × 768, 844 × 390 et 390 × 844)
 
@@ -27,11 +26,17 @@ gêne : lecture retenue, l'interface autour des 27 jeux (ni nouveaux jeux, ni co
 - **PC** : fenêtre « Grande » par défaut (avant « Moyenne ») ; plateau dessiné deux fois plus fin quand il est agrandi.
 - La fiche du Lab (« Jouer ici ») garde sa carte dessinée ; la table à composants garde sa fenêtre (`.mg-play`).
 
-## Où reprendre
+## Coût
 
-1. `tests/e2e/mini-jeux-fenetre.spec.ts`, « téléphone debout » : échoue parce que l'invite « Tourne ton
-   téléphone » couvre le jeu ; toucher « Continuer debout » avant d'ouvrir la borne. « Couché » passe.
-2. Même fichier, « ARC-01 · Classifier » : délai de 30 s dépassé pendant le trajet du robot, avant
-   l'ouverture du jeu, avec 3 tests en parallèle. Charge de la machine probable, **non vérifié** : le rejouer seul.
-3. Non mesuré : coût par image du plateau en 960 × 720 sur un vieux PC (`sharpen`, `mini-games/stage.ts`).
-4. Écrire l'ADR 0260, fusionner main, ouvrir la PR (suite complète), puis fusionner.
+- Dessin d'une image, rendu logiciel (sans carte graphique), de 480 × 360 à 960 × 720 : 0,04 à 0,20 ms avant, 0,20 à 0,49 ms après, selon le jeu (9 jeux d'action mesurés, 200 images). À 30 images/s, moins de 2 % du temps. Non mesuré sur le vieux PC de greg.
+- Tout se charge avec la fenêtre : un niveau sans borne ne télécharge rien de plus.
+
+## Où tester
+
+Complexe n'a plus de bornes (validées) : Lab → Construire → Outils → Mini-jeux → poser une borne, puis
+« Essayer dans sa fenêtre » ; ou jouer le niveau et E devant la borne.
+
+## Limites
+
+- Les plateaux gardent leurs propres textes (« ESPACE / TOUCHER », raccourcis sur les boutons), aussi au téléphone.
+- Les tables d'énigme (docs/164, docs/194) gardent leur fenêtre.

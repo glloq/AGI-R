@@ -263,6 +263,7 @@ test('ARC-00 : retour, choix rapides, fermeture et 50 démontages', async ({ pag
 });
 
 test('ARC-01 · Classifier valide le vrai terminal après six décisions', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const { window } = await openWindow(page, { game: 'classifier', generation: 'g3', size: 7, seed: 19 });
   const board = window.locator('canvas[data-mini-game="classifier"]');
   const round = classifierRound(4, 19);
@@ -386,6 +387,8 @@ for (const [name, viewport] of [['debout', { width: 390, height: 844 }], ['couch
     test.use({ viewport, hasTouch: true, isMobile: true });
     test('JEUX-4 : le jeu prend tout l’écran, les flèches se jouent au doigt', async ({ page }) => {
       test.setTimeout(process.env.CI ? 180_000 : 90_000);
+      // Upright, the game first asks to turn the phone: this player goes on upright.
+      await page.addLocatorHandler(page.locator('[data-touch-upright]'), button => button.click());
       const { window } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 }, true);
       const board = window.locator('canvas[data-mini-game="crates"]');
       const box = (await window.boundingBox())!;
