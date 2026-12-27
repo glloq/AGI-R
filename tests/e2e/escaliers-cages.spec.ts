@@ -127,7 +127,7 @@ test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage d
   await side.locator('[data-room-height-value]').fill('5');
   await side.locator('[data-room-height-value]').press('Enter');
   await expect(view).toHaveAttribute('data-room-heights', /hall 5 0/);
-  await expect(side.locator('[data-room-size]')).toContainText('elle traverse');
+  await expect(side.locator('[data-room-size]')).toContainText('monte jusqu’à « Étage 1 »');
   // The technical room has a room over it: refused, and why.
   await side.locator('[data-room-item="local"]').click();
   await side.locator('[data-room-height-value]').fill('5');
