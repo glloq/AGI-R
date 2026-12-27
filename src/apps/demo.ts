@@ -1,7 +1,7 @@
 import { reportBoot } from '../loading/browser';
 import { resolveLabScene } from '../content/lab-catalog';
 import { initialProfile, type GraphicsProfile } from '../core/profile-advisor';
-import { graphicsProfile, layout } from './layout';
+import { graphicsProfile, openPlaySettings, playLayout } from './layout';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
@@ -9,15 +9,13 @@ import { readAuthorModel } from './author-sources';
 
 /**
  * Player version of a demo room (`?page=jouer&scene=<clé>`, a scene or a station of the Lab
- * catalogue; the first demo when the key is missing): the same room and runtime as the Lab, with
- * the game's controls only — restart, help and settings. No file, editing or diagnostic
- * tool.
+ * catalogue; the first demo when the key is missing): the same room and runtime as the Lab, the game
+ * view alone. Restart, help and settings are in its gear; no file, editing or diagnostic tool.
  */
 export function mount(host: HTMLElement) {
   const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('complexe')!;
   const station = requested.station ? requested.scene.stations?.find(item => item.key === requested.station) : undefined;
-  const stage = layout(host, station?.label ?? requested.scene.label, 'AGI-R · Démo', '', `
-    <button type="button" data-restart>Recommencer</button>`);
+  const stage = playLayout(host, station?.label ?? requested.scene.label, 'AGI-R · Démo');
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const lifecycle = new AbortController();
   let session: ReturnType<typeof startSession> | undefined;
@@ -33,7 +31,7 @@ export function mount(host: HTMLElement) {
   function play() {
     let next: ReturnType<typeof startSession>;
     try {
-      next = startSession(stage, room, undefined, undefined, undefined, { robotBoot: true, onRestart: () => play(), ...(session ? { profile: profile.value } : {}) });
+      next = startSession(stage, room, undefined, undefined, undefined, { robotBoot: true, onRestart: () => play(), onSettings: () => openPlaySettings(host), ...(session ? { profile: profile.value } : {}) });
     } catch (error) {
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return;
@@ -49,7 +47,6 @@ export function mount(host: HTMLElement) {
     stage.querySelector('canvas')?.focus();
   }
 
-  host.querySelector<HTMLButtonElement>('[data-restart]')!.onclick = () => { if (session) play(); };
   profile.onchange = () => {
     graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     session?.setProfile(profile.value);
