@@ -4,7 +4,7 @@ import type { Entity, Room } from '../content/room';
 import { CUES } from '../content/sound-cues';
 import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { withSlot } from './sound-editor/sound-slots';
-import { cuesOf, isSoundSource, SOUND_NAMES, usageOf } from './sound-editor/source-kind';
+import { cuesOf, isSoundSource, originName, SOUND_NAMES, usageOf } from './sound-editor/source-kind';
 import { SOUND_LOOP_LABELS } from './sound-editor/tune-presets';
 
 /**
@@ -67,7 +67,7 @@ export function mountObjectSounds(box: HTMLDetailsElement, host: {
         element.append(...options);
         return element;
       };
-      choose.append(new Option(`D’origine · ${SOUND_NAMES[cue]}`, cue), new Option('Aucun son', 'silent'));
+      choose.append(new Option(`D’origine · ${originName(entity, cue)}`, cue), new Option('Aucun son', 'silent'));
       if (own.length) choose.append(group('Sons du niveau', own.map(([id, label]) => new Option(label, id))));
       choose.append(group('Sons du moteur', CUES.filter(item => item !== cue).map(item => new Option(SOUND_NAMES[item], item))));
       choose.value = entity.soundCues?.[cue] === 'silent' ? 'silent' : resolveCue(cue, entity.soundCues?.[cue]) ?? cue;

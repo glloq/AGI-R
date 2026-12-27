@@ -9,7 +9,7 @@ import type { KitAssetId } from './asset-kit';
 export const MOVING_MACHINES = [
   'part-chute', 'wash-tunnel', 'cool-tunnel', 'polish-tunnel', 'part-grinder', 'cube-press', 'paint-booth', 'check-gantry',
   'part-drill', 'dice-stamper', 'cube-saw', 'cube-molder', 'laser-marker', 'part-labeller', 'carton-packer', 'carton-strapper', 'part-rounder', 'part-assembler', 'carton-opener', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift',
-  'stacker-arm', 'fork-arm', 'pallet-agv', 'pallet-truck', 'agv', 'robot-vacuum', 'quadruped', 'drone', 'clerk-station',
+  'stacker-arm', 'fork-arm', 'pallet-agv', 'pallet-truck', 'agv', 'robot-vacuum', 'quadruped', 'drone', 'clerk-station', 'z-pet',
 ] as const satisfies readonly KitAssetId[];
 export type MovingMachine = (typeof MOVING_MACHINES)[number];
 

@@ -48,4 +48,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   38: ['logic-table'],
   // Lot CLERK-1 (docs/197): the clerk of transit at its counter.
   40: ['clerk-station'],
+  // Lot Z-PET-1 (docs/199): the toy that talks to R-01.
+  41: ['z-pet'],
 };

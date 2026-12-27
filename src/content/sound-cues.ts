@@ -40,6 +40,13 @@ export const SLIME_SOUNDS = { sees: 'detect', touches: 'thud', home: 'insert', j
 /** CLERK-1 (docs/197): the sounds of a counter besides that of its output; `soundCues` of the counter replaces each one. */
 export const CLERK_SOUNDS = { arrives: 'click', stamps: 'thud', denied: 'error' } as const satisfies Record<string, Cue>;
 
+/**
+ * Z-PET-1 (docs/199): the two sounds of a Z-PET, its voice and its little motors, made for each
+ * gesture by `audio/z-pet-voice.ts`. The cues only name them: a sound put in their place in
+ * `soundCues` plays instead, « Aucun son » silences them.
+ */
+export const Z_PET_SOUNDS = { voice: 'chime', motors: 'lift' } as const satisfies Record<string, Cue>;
+
 export type ActionSound = keyof typeof ACTION_SOUNDS;
 
 export type VariantId = `son-${string}`;

@@ -9,9 +9,10 @@ import { positionAt, positionsText, readNotches, type Positions } from '../../co
 import type { Vec3 } from '../../geometry/mesh';
 import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
-import { clerkPartsOf, partShareOf } from '../../content/clerk-parts';
-import { CLERK_GESTURES, clerkGestures, type ClerkGesture } from '../../content/clerk-gestures';
-import { CLERK_JOINTS, jointValue } from '../../content/kit-joints';
+import { partShareOf } from '../../content/clerk-parts';
+import { puppetIn } from '../../content/puppets';
+import { jointValue } from '../../content/kit-joints';
+import { puppetGestureKeys } from '../puppet-keys';
 import type { MeshEditorModel } from './model';
 import { assetCost } from './cost';
 import { DEFAULT_DENSITY, pictureBytes, pictureDensities, pictureExtents, pictureSize, type PictureDensity } from '../../content/mesh-asset-pictures';
@@ -376,29 +377,29 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     step();
     if (element.dataset.meshClipPlaying === id) motion = setInterval(step, 50);
   }
-  /** The gesture of CLERK last chosen in « Gestes » (lot CLERK-3). */
-  let gesture: ClerkGesture = 'type';
-  /** Plays a gesture of the game on a copy of CLERK, round and round, each part kept within its limits (view only). */
-  async function playGesture(id: ClerkGesture) {
+  /** The gesture last chosen in « Gestes » of a character of the kit (lot CLERK-3). */
+  let gesture = '';
+  /** Plays a gesture of the game on a copy of CLERK or of the Z-PET, round and round, each part kept within its limits (view only). */
+  async function playGesture(id: string) {
     stopMotion();
+    const puppet = puppetIn(model.asset.config.parts)?.puppet;
+    if (!puppet?.gestures[id]) return;
     gesture = id;
     const { id: played } = model.asset;
-    const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
-    const tracks = new Map(clerkGestureKeys(id).map(track => [track.part, track.keys]));
-    const joints = new Map(CLERK_JOINTS.map(joint => [joint.id, joint]));
-    const { seconds } = CLERK_GESTURES[id];
+    const tracks = new Map((await puppetGestureKeys(puppet, id)).map(track => [track.part, track.keys]));
+    const { seconds } = puppet.gestures[id];
     stopMotion();
     const since = performance.now() / 1000;
     element.dataset.meshGesturePlaying = id;
     const step = () => {
-      const parts = clerkPartsOf(model.asset.config.parts);
+      const parts = puppetIn(model.asset.config.parts)?.parts;
       if (model.mode !== 'configure' || model.asset.id !== played || !parts || element.closest('[hidden]')) { stopMotion(); return; }
       const time = (performance.now() / 1000 - since) % seconds;
       model.previewPose(new Map(parts.map(({ part, kit }) => {
         const keys = tracks.get(kit.joint.id)!, next = keys.findIndex(key => key[0] > time);
         const b = keys[next < 0 ? keys.length - 1 : next]!, a = next > 0 ? keys[next - 1]! : b;
         const share = b[0] > a[0] ? a[1] + (b[1] - a[1]) * (time - a[0]) / (b[0] - a[0]) : b[1];
-        return [part.id, partShareOf(kit, part, jointValue(joints.get(kit.joint.id)!, share))];
+        return [part.id, partShareOf(kit, part, jointValue(kit.joint, share))];
       })));
     };
     step();
@@ -406,17 +407,20 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     draw();
   }
 
-  /** « Gestes de CLERK » (lot CLERK-3): what the game will ask of its joints, tried within the limits set here. */
+  /** « Gestes de CLERK », « Gestes de Z-PET » (lot CLERK-3): what the game will ask of its joints, tried within the limits set here. */
   function gesturesBox() {
-    if (!clerkPartsOf(model.asset.config.parts)) return undefined;
+    const copy = puppetIn(model.asset.config.parts);
+    if (!copy) return undefined;
+    const { gestures, name, first } = copy.puppet;
+    if (!gestures[gesture]) gesture = first;
     const playing = element.dataset.meshGesturePlaying !== undefined;
-    const pick = choice(clerkGestures.map(id => [id, `${CLERK_GESTURES[id].label} (${String(CLERK_GESTURES[id].seconds).replace('.', ',')} s)`] as Pair), gesture, value => void playGesture(value as ClerkGesture), 'Geste à essayer');
+    const pick = choice(Object.entries(gestures).map(([id, { label, seconds }]) => [id, `${label} (${String(seconds).replace('.', ',')} s)`] as Pair), gesture, value => void playGesture(value), 'Geste à essayer');
     pick.dataset.meshGesture = '';
-    const made = box('Gestes de CLERK', h('div', { className: 'mesh-row' }, pick,
+    const made = box(`Gestes de ${name}`, h('div', { className: 'mesh-row' }, pick,
       button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) { stopMotion(); model.restAll(); draw(); } else void playGesture(gesture); }, playing ? 'Arrête le geste et revient à la pose modelée' : 'Joue le geste en boucle dans la vue', { meshGesturePlay: '' })),
-      h('p', { className: 'mesh-note', textContent: 'Chaque pièce s’arrête à son min et à son max, comme en jeu. Les gestes se choisissent dans la fiche de CLERK et se modifient dans Animer.' }));
-    if (model.asset.config.clips.some(clip => clerkPartsOf(model.asset.config.parts)!.some(({ part }) => clip.parts.includes(part.id)))) {
-      made.append(h('p', { className: 'mesh-warning', textContent: 'Une pièce prise dans un clip ne suit plus les gestes de CLERK en jeu.' }));
+      h('p', { className: 'mesh-note', textContent: `Chaque pièce s’arrête à son min et à son max, comme en jeu. Les gestes se choisissent dans la fiche de ${name} et se modifient dans Animer.` }));
+    if (model.asset.config.clips.some(clip => copy.parts.some(({ part }) => clip.parts.includes(part.id)))) {
+      made.append(h('p', { className: 'mesh-warning', textContent: `Une pièce prise dans un clip ne suit plus les gestes de ${name} en jeu.` }));
     }
     return made;
   }
@@ -964,7 +968,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function jointsBox() {
     const { parts } = model.asset.config;
-    const kits = new Map(clerkPartsOf(parts)?.map(({ part, kit }) => [part.id, kit]));
+    const kits = new Map(puppetIn(parts)?.parts.map(({ part, kit }) => [part.id, kit]));
     let group: string | undefined;
     const rows = parts.flatMap(part => {
       const kit = kits.get(part.id);

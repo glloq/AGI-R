@@ -164,6 +164,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'part-chute': '#5b8bb0', 'wash-tunnel': '#7cc4d8', 'heat-tunnel': '#c4622d', 'cool-tunnel': '#4f8fc0', 'line-console': '#dfe5e6', 'panel-lamp': '#35c46a', 'polish-tunnel': '#8a7fb5', 'part-grinder': '#6f7a55', 'cube-press': '#d0492f', 'paint-booth': '#e8eef0', 'check-gantry': '#5b8bb0', 'stacker-arm': '#f08a24', 'pallet-stand': '#e2b13c', 'pallet-place': '#e2b13c', 'pallet-agv': '#2f6fd0', 'fork-arm': '#f2c230', 'pallet-truck': '#e8eef0',
   // Lot CLERK-1 (docs/197).
   'clerk-station': '#e9ad20',
+  // Lot Z-PET-1 (docs/199).
+  'z-pet': '#465267',
   // Lot LOGIQUE-1 (docs/164): the components table.
   'logic-table': '#4a6472',
 };
@@ -813,6 +815,7 @@ export const kitAssetRules = {
   'safety-mat': { mechanisms: ['zone'], decor: true },
   'count-display': { mechanisms: ['count'], decor: true },
   'clerk-station': { mechanisms: ['clerk'], decor: true },
+  'z-pet': { mechanisms: ['z-pet'], decor: true },
   'utility-post': { mechanisms: ['switch'], decor: true },
   'agv-dock': DECOR,
   'hydraulic-unit': DECOR,

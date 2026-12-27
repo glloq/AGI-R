@@ -27,6 +27,8 @@ import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
 import type { ClerkHost, Clerks } from './clerks';
+import type { ZPetHost, ZPets } from './z-pets';
+import type { ZPetGesture } from '../content/z-pet';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
@@ -198,7 +200,7 @@ const NO_MACHINES = {
   count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length, order: () => false, receives: () => false,
   landings: () => [], points: () => [], outputs: () => [], show: () => undefined, offset: () => undefined, offsetOf: () => undefined, call: () => false,
   speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
-} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks;
+} as unknown as Elevators & Conveyors & Cameras & Printers & Clerks & ZPets;
 /** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
 const NO_DIALOGUES = {
   active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, awaits: () => [], step: () => false, snapshot: () => undefined, restore: () => undefined,
@@ -329,6 +331,8 @@ export class World {
   private readonly printers: Printers;
   /** Counters of CLERK (docs/197). */
   private readonly clerks: Clerks;
+  /** Z-PETs (docs/199). */
+  private readonly zPets: ZPets;
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
@@ -719,6 +723,7 @@ export class World {
     this.cameras = machines ? new machines.Cameras(this.room.entities) : NO_MACHINES;
     this.printers = machines ? new machines.Printers(this.room.entities) : NO_MACHINES;
     this.clerks = machines ? new machines.Clerks(this.room.entities, this.room.links, this.clerkHost()) : NO_MACHINES;
+    this.zPets = machines ? new machines.ZPets(this.room.entities, this.zPetHost()) : NO_MACHINES;
     this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
     const ai = families.of('ai', this.room);
@@ -883,6 +888,7 @@ export class World {
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
     for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
+    for (const [id, value] of this.zPets.outputs()) this.outputs.set(id, value);
     this.refreshSignals();
     for (const { id, now } of this.edged) this.edges.set(id, now(this.signals));
     for (const { id, mechanism } of this.room.entities) {
@@ -1146,6 +1152,7 @@ export class World {
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
+      zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
       placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
@@ -1370,6 +1377,7 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
+      ...(this.zPets.count ? { zPets: this.zPets.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
@@ -1451,6 +1459,7 @@ export class World {
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
     if (!this.clerks.restore(state.clerks)) return false;
+    if (!this.zPets.restore(state.zPets)) return false;
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.capsules && !this.capsules.count) return false;
     if (!this.capsules.restore(state.capsules)) return false;
@@ -1529,6 +1538,7 @@ export class World {
     assign(this.edges, state.edges ?? {});
     for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
     for (const [id, value] of this.clerks.outputs()) this.outputs.set(id, value);
+    for (const [id, value] of this.zPets.outputs()) this.outputs.set(id, value);
     this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.zia.restore(state.zia);
     this.dialogues.restore(state.dialogues);
@@ -2890,6 +2900,26 @@ export class World {
   /** What a counter is doing and what its display says; undefined for anything else. */
   clerk(id: string) {
     return this.clerks.show(id);
+  }
+  /** What Z-PETs just started to do, for their voice; undefined: it goes quiet. The page takes them. */
+  readonly zPetCues: { readonly entity: string; readonly gesture: ZPetGesture | undefined }[] = [];
+  private zPetHost(): ZPetHost {
+    return {
+      player: this.player,
+      input: (id, port) => this.inputValue(id, port),
+      position: id => this.position(this.entities.get(id)!),
+      event: (entity, event) => this.reactions?.zPet(entity, event),
+      // Only what it does last is heard: a reaction may have changed its mind at once.
+      sound: (entity, gesture) => {
+        const before = this.zPetCues.findIndex(cue => cue.entity === entity);
+        if (before >= 0) this.zPetCues.splice(before, 1);
+        this.zPetCues.push({ entity, gesture });
+      },
+    };
+  }
+  /** What a Z-PET is doing; undefined for anything else. */
+  zPet(id: string) {
+    return this.zPets.show(id);
   }
   private slimeHost(): SlimeHost {
     const body = this.body;
@@ -4362,6 +4392,11 @@ export class World {
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
+    if (this.zPets.count) {
+      const { outputs, moved } = this.zPets.step(seconds);
+      this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
     if (this.speakers.count) {
       const changes = this.speakers.advance(seconds, (id, port) => this.inputValue(id, port));
       if (changes.length) this.commitOutputs(changes);
@@ -4865,6 +4900,7 @@ export class World {
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       const hand = interactive && !this.directed && !this.terminals?.of(entity.id) ? handGesture(entity) : undefined;
       // CLERK answers whoever stands before its counter, wide as it is (CLERK-2).
+      if (entity.mechanism?.type === 'z-pet' && !this.zPets.receives(entity.id)) continue;
       if (entity.mechanism?.type === 'clerk' ? !this.clerks.receives(entity.id) : hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
@@ -5234,6 +5270,12 @@ export class World {
     // CLERK-2: E presents the file, or presses the one who looks at it.
     clerk: ({ id }) => {
       if (!this.clerks.call(id)) return false;
+      this.changes++;
+      return true;
+    },
+    // Z-PET-1: E strokes the toy, which answers.
+    'z-pet': ({ id }) => {
+      if (!this.zPets.call(id)) return false;
       this.changes++;
       return true;
     },

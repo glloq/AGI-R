@@ -9,7 +9,8 @@ import type { MeshAsset } from '../../content/mesh-asset';
 import type { Entity } from '../../content/room';
 import { kitAssetFor, kitColors } from '../../content/asset-kit';
 import { mobileRobot } from '../../content/mobile-robots';
-import { clerkEnds, publishedEnds, refitParts, type PartEnds } from '../../content/clerk-copy';
+import { kitEnds, publishedEnds, refitParts, type PartEnds } from '../../content/clerk-copy';
+import { puppetIn, puppetOf } from '../../content/puppets';
 import { knownModel } from '../../content/model-pieces';
 import { isMovingMachine, type MovingMachine } from '../../content/moving-machines';
 import { localSize } from '../../content/room-edit';
@@ -812,9 +813,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     // The keys of the level keep their angles whatever the new ends of the parts (CLERK-3).
     const after: PartEnds = new Map(model.asset.config.parts.map(part => [part.id, [part.min ?? 0, part.travel]]));
     // They all had the same model until now.
-    const [{ importedModel, mechanism }] = changed as [Entity];
+    const [{ importedModel }] = changed as [Entity], puppet = puppetOf(changed[0]!);
     const manifest = importedModel ? knownModel(importedModel)?.manifest : undefined;
-    const before = manifest ? publishedEnds(manifest) : mechanism?.type === 'clerk' && !importedModel ? clerkEnds : undefined;
+    const before = manifest ? publishedEnds(manifest) : puppet && !importedModel ? kitEnds(puppet.parts) : undefined;
     const animations = room.animations && before ? refitParts(room.animations, new Set(changed.map(({ id }) => id)), before, after) : room.animations;
     if (!editor.commit({ ...room, entities, ...(animations ? { animations } : {}) })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
     return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
@@ -940,7 +941,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         const follows = mechanism?.type === 'part-arm' || (!!entity.route && !!mobileRobot(entity));
         return opened(undefined, () => {
           model.open(made.asset, false);
-          if (kit === 'clerk-station') return [clerkSaid(made.asset), ...made.notes, `« Publier » : « ${name} » prendra ce modèle, son guichet, ses gestes et ses animations suivront.${forWhom}`].join(' ');
+          if (puppetIn(made.asset.config.parts)) return [puppetSaid(made.asset), ...made.notes, `« Publier » : « ${name} » prendra ce modèle, ${kit === 'clerk-station' ? 'son guichet, ' : ''}ses gestes et ses animations suivront.${forWhom}`].join(' ');
           return [`Copie éditable de « ${kitAssets[kit].label} » : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips).`, ...made.notes,
             follows ? `« ${name} » garde son modèle : le jeu le fait suivre ${mechanism?.type === 'part-arm' ? 'les pièces de la ligne' : 'son trajet'}. « Publier » en fait un modèle du catalogue.` : `« Publier » : « ${name} » prendra le nouveau modèle et bougera comme avant.${forWhom}`].join(' ');
         }, { follows });
@@ -1027,12 +1028,16 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     });
   }
 
-  /** What moves is shown moving: the cycle of a machine, CLERK at its keyboard (CLERK-3). */
+  /** What moves is shown moving: the cycle of a machine, CLERK at its keyboard, the Z-PET dancing (CLERK-3). */
   function startMachine() {
-    if (model.asset.config.clips.length) inspector.play('cycle');
-    else void inspector.playGesture('type');
+    const puppet = puppetIn(model.asset.config.parts)?.puppet;
+    if (puppet) void inspector.playGesture(puppet.first);
+    else inspector.play('cycle');
   }
-  const clerkSaid = (asset: MeshAsset) => `CLERK : ${asset.config.parts.length} pièces mobiles (Mouvement : curseurs, min et max de chacune), ses gestes à essayer dans « Gestes de CLERK ».`;
+  const puppetSaid = (asset: MeshAsset) => {
+    const { name } = puppetIn(asset.config.parts)!.puppet;
+    return `${name} : ${asset.config.parts.length} pièces mobiles (Mouvement : curseurs, min et max de chacune), ses gestes à essayer dans « Gestes de ${name} ».`;
+  };
 
   /** A machine of the production line or a mobile robot of the kit, in its moving parts (MESHS-9). */
   async function openMachine(id: MovingMachine) {
@@ -1045,7 +1050,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         model.open(made.asset, false);
         setMode('configure');
         startMachine();
-        if (id === 'clerk-station') return [clerkSaid(made.asset), ...made.notes, '« Publier » en fait un modèle du catalogue ; pour changer celui d’un niveau, ouvrez-le depuis Construire.'].join(' ');
+        if (puppetIn(made.asset.config.parts)) return [puppetSaid(made.asset), ...made.notes, '« Publier » en fait un modèle du catalogue ; pour changer celui d’un niveau, ouvrez-le depuis Construire.'].join(' ');
         return [`${kitAssets[id].label} : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips : jouer, régler).`, ...made.notes, '« Publier » en fait un modèle du catalogue.'].join(' ');
       });
     });
