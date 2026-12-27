@@ -2,6 +2,7 @@
 // who want it (greg, 2026-12-27: a real one, that R-01 presses with its head, in place of the mini-game,
 // and nothing that holds the player back). Four big pads round a bay open to the door: two in front,
 // one on each side. R-01 rolls in, SIMONE lights a sequence, R-01 pushes the pads in the same order.
+// The Z-PET (docs/199) keeps her company on the north side: silent while she shows and listens, it dances when she is satisfied.
 import { turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity, Room } from '../../room';
 import { add as addTo, call, first, painted, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
@@ -25,6 +26,8 @@ export const PADS: readonly Pad[] = [
   { id: 'bleu', label: 'bleue', tint: '#123a80', hertz: 196, at: [3.98, BAY.north + TRAVEL / 2], size: [0.7, TRAVEL], way: [0, -1], zone: [3.72, 4.34, BAY.north, BAY.north + TOUCH], lamp: [-0.23, 1.63] },
 ];
 
+/** The toy greg wanted here (2026-12-27), on a low stand that whoever comes in sees on the right. */
+export const PET = { id: 'z-pet-reserve', x: 5, z: 9.4, stand: 0.24 } as const;
 /** One clear note a pad, as the machine had. */
 export const SIMONE_SOUNDS = Object.fromEntries(PADS.map(({ id, label, hertz }) => [`son-simone-${id}`, {
   label: `SIMONE · touche ${label}`, base: 'lamp', recipe: { pitch: 1, gain: 1, layers: [{ wave: 'triangle', from: hertz, to: hertz, seconds: 0.42, gain: 0.22, decay: 'hold' }, { wave: 'square', from: hertz * 2, to: hertz * 2, seconds: 0.3, gain: 0.025 }] },
@@ -46,7 +49,7 @@ export default {
     { id: RANK, label: 'SIMONE : touches justes à la suite', kind: 'counter', min: 0, max: SIMONE.to, initial: 0 },
     ...RANKS.map(rank => ({ id: note(rank), label: `SIMONE : touche ${rank + 1} de la séquence`, kind: 'counter' as const, min: 0, max: PADS.length - 1, initial: 0 })),
   ],
-  entities: ({ add }) => {
+  entities: ({ put, add }) => {
     const shell = '#23272c', H = 0.56;
     add(
       // ---- Her body: the frames behind the pads stop R-01 where its head has pushed them in.
@@ -61,15 +64,22 @@ export default {
       sign('simone-plaque', 'SIMONE A FORMÉ 17 STAGIAIRES.\nELLE N’EN RECONNAÎT AUCUN.', [3.115, 2.14, BAY.middle], 'east', [1.9, 0.3], { background: PAPER, color: INK }),
       sign('simone-regle', 'REGARDEZ. PUIS POUSSEZ AVEC LA TÊTE.', [3.115, 0.74, BAY.middle], 'east', [2, 0.18], { background: NAVY }),
       { ...painted('sol-simone', 'ICI', [5.1, BAY.middle], [0.6, 0.3], '#ffffff'), yaw: 1 } as Entity,
+      // ---- The Z-PET on its stand.
+      box('z-pet-socle', 'Socle du Z-PET', [PET.x, PET.stand / 2, PET.z], [0.62, PET.stand, 0.5], '#5a3d66'),
+      sign('z-pet-nom', 'Z-PET · NE PAS NOURRIR', [PET.x, PET.stand / 2, PET.z + 0.258], 'south', [0.56, 0.13], { background: PAPER, color: INK }),
       zone('zone-simone', 'Zone · devant SIMONE', [4.9, 0.5, BAY.middle], [1.2, 1, 1.5]),
       zone('zone-simone-loin', 'Zone · la réserve', [5, 0.5, 11.25], [3.8, 1, 5.3]),
       ...PADS.map(({ id, label, zone: [x0, x1, z0, z1] }) => zone(`zone-simone-${id}`, `Zone · touche ${label}`, [(x0 + x1) / 2, 0.5, (z0 + z1) / 2], [x1 - x0, 1, z1 - z0])),
     );
+    put('z-pet', PET.id, 'Z-PET', [PET.x, PET.z], { position: [PET.x, PET.stand + 0.155, PET.z], mechanism: { type: 'z-pet', range: 2.5 } } as Partial<Entity>);
   },
   reactions: [
     { id: 'simone-bonjour', label: 'SIMONE : ZIA la présente', group: GROUP, once: true, when: [{ on: 'turns-on', entity: 'zone-simone' }],
       do: [zia('Voici SIMONE, retraitée. Elle répète. Vous aussi, si vous y tenez : rien ne vous y oblige.', 'neutral'),
         { do: 'say', text: 'Regardez la séquence, puis poussez les touches avec la tête, dans le même ordre.', seconds: 7 }] },
+    { id: 'z-pet-silence', label: 'Z-PET : se tait pendant que SIMONE montre et écoute', group: GROUP, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: STATE, compare: 'at-least', value: 1 }, { memory: STATE, compare: 'at-most', value: 2 }] } }],
+      do: [{ do: 'z-pet', entity: PET.id, order: 'sleep' }] },
+    { id: 'z-pet-reveil', label: 'Z-PET : SIMONE s’est rendormie', group: GROUP, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [is(STATE, 0)] } }], do: [{ do: 'z-pet', entity: PET.id, order: 'wake' }] },
     { id: 'simone-debut', label: 'SIMONE : une nouvelle séquence', group: GROUP, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ entity: 'zone-simone', is: true }, is(STATE, 0)] } }],
       do: [set(STATE, 1), set(LENGTH, SIMONE.from), ...RANKS.map(rank => ({ do: 'choose', by: 'random', cases: PADS.map((_, k) => ({ steps: [set(note(rank), k)] })) }) as unknown as Step), wait(2), call('simone-montre')] },
     { id: 'simone-montre', label: 'SIMONE : montre sa séquence', group: GROUP, when: [], rerun: 'restart',
@@ -89,7 +99,7 @@ export default {
     { id: 'simone-faux', label: 'SIMONE : mauvaise touche, elle recommence', group: GROUP, when: [],
       do: [set(STATE, 1), wait(0.5), { do: 'sound', cue: 'error' }, wait(0.8), call('simone-montre')] },
     { id: 'simone-gagne', label: 'SIMONE : satisfaite', group: GROUP, when: [],
-      do: [...[0, 1, 2, 3, 0, 1, 2, 3].flatMap(k => [call(`simone-eclat-${PADS[k]!.id}`), wait(0.16)]), wait(0.4), { do: 'sound', cue: 'success' }, { do: 'say', text: 'SIMONE EST FIÈRE DE VOUS', seconds: 5, style: 'party' }, wait(1.5),
+      do: [...[0, 1, 2, 3, 0, 1, 2, 3].flatMap(k => [call(`simone-eclat-${PADS[k]!.id}`), wait(0.16)]), wait(0.4), { do: 'sound', cue: 'success' }, { do: 'say', text: 'SIMONE EST FIÈRE DE VOUS', seconds: 5, style: 'party' }, { do: 'z-pet', entity: PET.id, order: 'wake', gesture: 'dance' }, wait(1.5),
         zia('Dix-huit stagiaires. Elle vous aura oublié dans une minute. Profitez-en.', 'neutral')] },
     { id: 'simone-depart', label: 'SIMONE : R-01 s’en va, elle se rendort', group: GROUP, when: [{ on: 'turns-off', entity: 'zone-simone-loin' }],
       do: [{ do: 'stop-reaction', reaction: 'simone-montre' }, { do: 'stop-reaction', reaction: 'simone-debut' }, { do: 'stop-reaction', reaction: 'simone-faux' }, { do: 'stop-reaction', reaction: 'simone-juste' }, set(STATE, 0)] },

@@ -36,7 +36,7 @@ Demande de greg (26 décembre) : « un effort pour l'habillage du niveau 2 ». U
 | Sas | Tôle bleue, sol à pastilles, bandes de sécurité, tickets d'attente, porte cernée de vert |
 | Test 04 | Clinique : carrelage menthe, mur de lecture bleu, planche encadrée de lumière, yeux peints, lunettes en néon |
 | Test 05 | Archives : moquette et papier peint violets, boiseries, bandes magnétiques, fichier, rappels qui ne rappellent rien |
-| Réserve | Pièce facultative à l'ouest du test 05 : souvenirs des anciens stagiaires, SIMONE |
+| Réserve | Pièce facultative à l'ouest du test 05 : souvenirs des anciens stagiaires, SIMONE, le Z-PET (docs/199) sur son socle : il salue, répond à E, se tait pendant SIMONE et danse quand elle est satisfaite |
 | Test 06 | Stade : piste rouge, pelouse, calicots, sponsors, record, tribune en carton, podium |
 | Résultats | Cérémonie : tapis rouge, cordons, marbre, dorures |
 

@@ -7,7 +7,7 @@ import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/
 import { BOOTH, CHART, HIGH_WORD, SLOTS } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { cell, CONES, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
-import { PADS, SIMONE } from '../src/content/maps/niveau-2/26-simone';
+import { PADS, PET, SIMONE } from '../src/content/maps/niveau-2/26-simone';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
@@ -268,6 +268,27 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     // What is behind the wall: half a metre further, away from the side the door is seen from.
     const behind = ({ position: [x, y, z], yaw }: Entity) => { const [dx, dz] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[(yaw ?? 0) as 0]!; return [x + dx * 0.5, y, z + dz * 0.5]; };
     expect(doors.filter(door => inside(behind(door), 0)).map(door => door.id)).toEqual([]);
+  });
+
+  it('Z-PET : salue R-01 dans la réserve, répond à E, et dort pendant que SIMONE joue (greg, 2026-12-27)', () => {
+    const world = start();
+    place(world, 6.4, 12.5);
+    settle(world, 1);
+    expect(goes(world, [5, 11.2], [5, 10.1])).toBe(true);
+    settle(world, 1);
+    expect(world.active(PET.id)).toBe(true);
+    world.heading = 0;
+    expect(world.apply({ type: 'interact', entity: PET.id })).toBe(true);
+    expect(goes(world, [5, 11.2], [4.9, 12.5])).toBe(true);
+    settle(world, 1);
+    expect([memo(world, 'simone-etat'), world.active(PET.id)]).toEqual([1, false]);
+    // R-01 gone, SIMONE rests and the toy is awake again for the next visit.
+    expect(goes(world, [6.5, 12.5], [8.2, 12.5])).toBe(true);
+    settle(world, 1);
+    expect(memo(world, 'simone-etat')).toBe(0);
+    expect(goes(world, [6.4, 12.5], [5.6, 11.2], [5, 10.1])).toBe(true);
+    settle(world, 1);
+    expect(world.active(PET.id)).toBe(true);
   });
 
   it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {
