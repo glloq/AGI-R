@@ -30,7 +30,7 @@ R-01 arrive devant le comptoir. CLERK lève la tête, lit le dossier, puis tampo
 
 Porté du prototype V12 dans le lot de décor 40 : meuble, bibliothèque, buste télescopique, tête à visière, deux bras à cinématique inverse, afficheur à segments. Trois occupations : clavier et lecture, archivage, tampon sur le bouton rouge. Pas de voix, pas de lumière à lui.
 
-Il se redessine 10 fois par seconde de près, 4 fois de loin, jamais hors de l'image. La logique, elle, avance toujours.
+Il se redessine à chaque image de près, 10 fois par seconde de loin, jamais hors de l'image (CLERK-5). La logique, elle, avance toujours.
 
 ## 4. Dans Complexe
 
@@ -85,4 +85,4 @@ Demande de greg (2026-12-27) : pointer la sortie avec les pinces, les bouger de 
 - **« Chasser de la main »** (`shoo`, 2,5 s) : la pince pend devant lui, puis part du revers vers la sortie en s'ouvrant, deux fois. Ses yeux redescendent sur son travail.
 - Les deux gestes suivent la sortie ouverte, à droite comme à gauche. Dans Animer et Meshs, où aucune sortie n'est ouverte, il montre le sol à sa droite.
 - Aucune articulation ajoutée : « Poignet, plie » porte le battement, « Pince, s'ouvre » le « ouste ». Les clés se règlent dans Animer comme les autres.
-- Un geste demandé se redessine 20 fois par seconde de près, au lieu de 10 pour son travail. Au niveau 1, la caméra `vue-clerk` est un peu plus serrée et reste 6,5 s.
+- Au niveau 1, la caméra `vue-clerk` est un peu plus serrée et reste 6,5 s.
