@@ -117,6 +117,12 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       sentences.push('Quand elle penche trop ou trop vite : R-01 perd l’équilibre et glisse, l’humanoïde en premier, le tank replié jamais');
     }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
+    if (entity.companion) {
+      kind ||= 'Robot quadrupède';
+      const { range, watch, wait } = entity.companion;
+      sentences.push(`Quand R-01 est à moins de ${n(range)} m : ${[watch && 'le suit de la tête', wait && 's’arrête sur son trajet et l’attend'].filter(Boolean).join(', ') || 'le voit, sans rien faire de lui-même'} ; une réaction peut lui demander un geste`);
+      if (entity.route) sentences.push('Pendant un geste qui demande ses pattes : s’arrête sur son trajet, puis repart');
+    }
     if (entity.slime) {
       kind ||= 'Slime';
       sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis attend sur place');

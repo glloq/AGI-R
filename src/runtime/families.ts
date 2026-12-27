@@ -9,6 +9,7 @@ import type * as TalkKit from './talk-kit';
 import type { TalkVoice } from '../content/talk/base';
 import type * as Typos from '../content/talk/typos';
 import type { Slimes } from './slimes';
+import type { Companions } from './companions';
 import type { JackDecks } from './jacks';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
@@ -41,6 +42,8 @@ export interface MechanismFamilies {
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  /** Quadrupeds that mind R-01 (docs/201), under 1 kB gz. */
+  readonly companions: typeof Companions;
   /** Platforms on jacks (docs/195), about 1.5 kB gz. */
   readonly jacks: typeof JackDecks;
   /** Pieces of the production lines (docs/161). */
@@ -116,6 +119,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'slimes',
     load: () => import('./slimes').then(module => module.Slimes),
     needs: ({ text }) => /"slime":/.test(text),
+  },
+  companions: {
+    label: 'robots quadrupèdes qui réagissent à R-01',
+    load: () => import('./companions').then(module => module.Companions),
+    needs: ({ text }) => /"companion":/.test(text),
   },
   jacks: {
     label: 'plateformes à vérins',

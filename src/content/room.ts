@@ -43,6 +43,7 @@ import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
+import { canCompanion } from './companion';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { SOUND_FAMILIES } from './material-sounds';
@@ -1878,6 +1879,8 @@ export const roomDocumentSchema = z.strictObject({
       // SLIME-4: laser cannons on its sides, and what a hit does to R-01; absent: none.
       laser: z.optional(z.enum(['stun', 'deadly'])),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
+    /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
+    companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
      * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
@@ -2270,6 +2273,9 @@ export const roomDocumentSchema = z.strictObject({
       if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount || route || trap || spring || tilt) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'slime'], message: 'Un slime est un objet solide, droit et sans autre rôle : ni mécanisme, ni trajet, ni piège, ni tremplin.' });
       }
+    }
+    if (room.entities[index]!.companion && !canCompanion(room.entities[index]!)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot quadrupède réagit ainsi à R-01.' });
     }
     if (room.entities[index]!.spring) {
       const where = ['entities', index, 'spring'];

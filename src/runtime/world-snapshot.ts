@@ -1,5 +1,6 @@
 import { aiCastIds, type AiCastId } from '../content/ai-cast';
 import { clerkGestures } from '../content/clerk-gestures';
+import { companionGestures } from '../content/companion';
 import { faceIds } from '../content/console-faces';
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
@@ -208,6 +209,8 @@ export const worldSnapshotSchema = z.strictObject({
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
   cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
+  /** Quadrupeds that mind R-01 (docs/201); absent without any. */
+  companions: z.optional(z.record(id, z.strictObject({ near: z.boolean(), held: z.boolean(), asked: z.optional(z.strictObject({ gesture: z.enum(companionGestures), seconds: positive, lasts: positive })) }))),
   /** Counters of CLERK (docs/197): their phase, their validation; absent without counters. */
   clerks: z.optional(z.record(id, z.strictObject({ phase: z.enum(['work', 'greet', 'check', 'stamp', 'denied', 'open', 'next']), seconds: positive, granted: z.boolean(), crossing: z.boolean(),
     called: z.optional(z.literal(true)), pestered: z.optional(z.int().check(z.gte(0))),

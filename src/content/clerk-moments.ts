@@ -46,10 +46,11 @@ export function setMoment(room: Room, clerk: string, event: ClerkEvent, choice: 
 }
 
 /** An animation of the level made of the keys of a gesture, ready to change; CLERK goes back to its work at its end. */
-export function gestureClip(room: Room, clerk: Pick<Entity, 'id' | 'label'>, gesture: ClerkGesture, keys: readonly PartKeys[]): { room: Room; clip: string } | undefined {
-  const { label, seconds } = CLERK_GESTURES[gesture];
-  const loops = 'loop' in CLERK_GESTURES[gesture];
-  const made = newClip(room.animations, `${label} (CLERK)`, { duration: seconds, end: 'reset', ...(loops ? { loop: 'loop' as const } : {}) });
+export const gestureClip = (room: Room, clerk: Pick<Entity, 'id' | 'label'>, gesture: ClerkGesture, keys: readonly PartKeys[]) => readyClip(room, clerk, CLERK_GESTURES[gesture], 'CLERK', keys);
+/** The same for any object with ready-made gestures; `who` ends the name of the animation. */
+export function readyClip(room: Room, clerk: Pick<Entity, 'id' | 'label'>, gesture: { readonly label: string; readonly seconds: number; readonly loop?: true }, who: string, keys: readonly PartKeys[]): { room: Room; clip: string } | undefined {
+  const { label, seconds, loop: loops } = gesture;
+  const made = newClip(room.animations, `${label} (${who})`, { duration: seconds, end: 'reset', ...(loops ? { loop: 'loop' as const } : {}) });
   const laid = layParts(made, clerk.id, keys, seconds, 0, clerk.label);
   return laid && { room: { ...room, animations: addClip(room.animations, laid) }, clip: laid.id };
 }

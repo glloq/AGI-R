@@ -81,6 +81,8 @@ function clerkWork(entity: Entity, world: World, camera: T.Camera, object: T.Obj
 }
 function workOf(entity: Entity, world: World): RigWork | undefined {
   if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
+  const companion = entity.companion && world.companions?.show(entity.id);
+  if (companion) return { on: true, companion: { ...companion, robot: world.player } };
   const { parts } = world;
   if (!parts || !lineMachine(entity)) return undefined;
   const { id } = entity;
@@ -1363,7 +1365,7 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
       const clerk = entity.mechanism?.type === 'clerk';
-      if (object.visible && item.walker?.update(object, world.seconds, clerk ? clerkWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
+      if (object.visible && item.walker?.update(object, world.seconds, clerk ? clerkWork(entity, world, this.camera, object, this.still) : this.still && entity.companion ? undefined : workOf(entity, world))) {
         this.changes++;
         // The arms of CLERK leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
         if (!clerk) this.shadowMoved(entity, object);
@@ -2550,7 +2552,7 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || entity.mechanism?.type === 'clerk') ? kitRigs[entity.model] : undefined;
+    const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || entity.mechanism?.type === 'clerk') ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const mover = walker ?? this.clerkCopy(entity, object, own?.model);

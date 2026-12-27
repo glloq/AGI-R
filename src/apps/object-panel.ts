@@ -38,6 +38,7 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { clerkExitsSection, clerkGesturesSection } from './clerk-panel';
+import { companionSection } from './companion-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -2170,6 +2171,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (exits) body.append(exits);
       const gestures = clerkGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
       if (gestures) body.append(gestures);
+      const minds = companionSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      if (minds) body.append(minds);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));

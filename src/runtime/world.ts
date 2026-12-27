@@ -26,6 +26,7 @@ import { Speakers } from './announcements';
 import type { Zia } from './zia';
 import { ZiaMemory } from './zia-memory';
 import type { CLERK_SOUNDS } from '../content/sound-cues';
+import type { Companions } from './companions';
 import type { ClerkHost, Clerks } from './clerks';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
@@ -930,6 +931,9 @@ export class World {
       throwUp: speed => { this.fall = speed; },
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
+    if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), event: (entity, event) => this.reactions?.companion(entity, event),
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.findRests();
@@ -1145,6 +1149,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
+      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
       placeBlock: (entity: string, at: string | undefined) => { this.placing.set(entity, at ?? ''); },
@@ -1369,6 +1374,7 @@ export class World {
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
+      ...(this.companions ? { companions: this.companions.snapshot() } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.capsules.count ? { capsules: this.capsules.snapshot, ...(this.capsuleMode ? { capsuleMode: this.capsuleMode } : {}) } : {}),
@@ -1472,6 +1478,7 @@ export class World {
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.jacks && !this.jacks?.restore(state.jacks)) return false;
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
+    if (!(this.companions?.restore(state.companions) ?? !state.companions)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
     if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
     this.lasers?.restore(state.laser);
@@ -2869,6 +2876,9 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
+  companions: Companions | undefined;
+  private readonly companionScratch: Position = [0, 0, 0];
   /** Pieces of the production lines (docs/161); undefined in a room without one. */
   parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
@@ -2993,6 +3003,7 @@ export class World {
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return true;
+        if (this.companions?.stays(id)) return true;
         // Called for every moving solid at every tick: nothing is allocated here beyond positions.
         const [sx, sy, sz] = current;
         let riding = false;
@@ -3011,6 +3022,7 @@ export class World {
           // The robot stays where it is: only the solid that moves can come onto it.
           for (const body of bodies) hit ||= this.hits(body, px, pz, py);
         }
+        if (hit) this.companions?.stopped(id);
         if (!hit && pushables.length) {
           for (const body of bodies) {
             if (!body.solid) continue;
@@ -4247,6 +4259,7 @@ export class World {
     }
     if (this.jacks?.step(seconds)) this.changes++;
     if (this.slimes?.step(seconds)) this.changes++;
+    if (this.companions?.step(seconds)) this.changes++;
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;
     this.borne[1] = this.player[2] - startZ;

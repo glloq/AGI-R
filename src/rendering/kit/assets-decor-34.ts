@@ -1,9 +1,13 @@
-import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { Matrix4, Vector3, type Object3D } from 'three';
 import type { KitAssetId } from '../../content/asset-kit';
-import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
+import { Mesher, rgb, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
+import { cyan, place, REST, rubber, shell, visor, X, Y, type Model, type Motion } from './mobile-robot';
+import { quadruped, QuadrupedBody } from './quadruped';
 import { bake, PosedParts } from './posed';
-import type { KitRig, KitRigSpec } from './rigs';
+import type { KitRig, KitRigSpec, RigWork } from './rigs';
+
+export { REST, type Motion } from './mobile-robot';
 
 /*
  * Lot 34 of the kit: the mobile robots (lot ROBOTS-1, docs/133, ADR 0205), drawn again from lot 9.
@@ -14,56 +18,7 @@ import type { KitRig, KitRigSpec } from './rigs';
  * the same parts posed at each picture (`rigs.ts`).
  */
 
-const cyan = rgb('#4fd1e0');
 const green = rgb('#35c46a');
-const rubber = rgb('#23282c');
-
-/** What a robot is doing, read from the way it moved since the last picture. */
-export interface Motion {
-  /** Metres gone forward (negative: backing up) and radians turned, since the start. */
-  forward: number;
-  turned: number;
-  /** 0 at rest, 1 under way, in between while it starts or stops. */
-  going: number;
-  /** 0 on the ground with its propellers still, 1 flying. */
-  air: number;
-  /** Forward speed (m/s), smoothed. */
-  speed: number;
-  seconds: number;
-}
-export const REST: Motion = { forward: 0, turned: 0, going: 0, air: 0, speed: 0, seconds: 0 };
-
-export interface Model {
-  /** Size it is modelled at (m): width, height, depth. */
-  readonly size: Vec3;
-  /** Its parts, each in the frame of its own joint. */
-  build(color: string): Mesher[];
-  /** Places each part, metres at the modelled size, the base at y = 0. */
-  pose(motion: Motion, out: readonly Matrix4[]): void;
-}
-
-const X = new Vector3(1, 0, 0);
-const Y = new Vector3(0, 1, 0);
-const ONE = new Vector3(1, 1, 1);
-const spot = new Vector3();
-const spin = new Quaternion();
-/** `out` = a part whose joint is at (x, y, z), turned by `angle` about `axis`. */
-const place = (out: Matrix4, x: number, y: number, z: number, axis = X, angle = 0) => out.compose(spot.set(x, y, z), spin.setFromAxisAngle(axis, angle), ONE);
-
-/** A box with its four upright edges cut: `hw` × `hd` half sizes, corners cut by `cut`, shrunk at the top by `inset`. */
-function shell(m: Mesher, y0: number, y1: number, hw: number, hd: number, cut: number, color: RGB, inset = 0) {
-  const ring = (y: number, less: number): Vec3[] => {
-    const a = hw - less, b = hd - less, c = cut;
-    return [[a - c, y, b], [a, y, b - c], [a, y, -b + c], [a - c, y, -b], [-a + c, y, -b], [-a, y, -b + c], [-a, y, b - c], [-a + c, y, b]];
-  };
-  m.loft(ring(y0, 0), ring(y1, inset), color);
-}
-
-/** The visor: a dark block standing out of the front, two cyan eyes on it. */
-function visor(m: Mesher, y: number, z0: number, z1: number, width: number, height: number, eye: number) {
-  m.box([0, y, (z0 + z1) / 2], [width, height, z1 - z0], black);
-  for (const side of [-1, 1]) m.face([side * width * 0.24, y, z1 + skin], [eye, eye * 0.62, 0], 2, 1, cyan);
-}
 
 /* ---------- Robot mobile autonome (AGV) ---------- */
 
@@ -136,78 +91,6 @@ const vacuum: Model = {
     place(out[2]!, 0.105, 0.005, 0.11, Y, -way * 24);
   },
 };
-
-/* ---------- Robot quadrupède ---------- */
-
-const HIP: Vec3 = [0.115, 0.3, 0.15];
-const THIGH = 0.165;
-const SHIN = 0.165;
-/** Length of a stride (m), half of it with the foot on the ground, and how high a foot lifts. */
-const STRIDE = 0.3;
-const LIFT = 0.05;
-const quadruped: Model = {
-  size: [0.56, 0.5, 0.56],
-  build(color) {
-    const c = shades(color);
-    const body = new Mesher();
-    // Eight-sided trunk along z, narrower at both ends.
-    const ring = (z: number, hw: number, hh: number, y = 0.335): Vec3[] => [[hw - 0.03, y + hh, z], [hw, y + hh - 0.03, z], [hw, y - hh + 0.03, z], [hw - 0.03, y - hh, z], [-hw + 0.03, y - hh, z], [-hw, y - hh + 0.03, z], [-hw, y + hh - 0.03, z], [-hw + 0.03, y + hh, z]];
-    body.loft(ring(-0.19, 0.09, 0.062), ring(0.17, 0.09, 0.062), c.base);
-    body.loft(ring(-0.225, 0.07, 0.048), ring(-0.19, 0.086, 0.058), darkSteel);
-    body.loft(ring(0.17, 0.086, 0.058), ring(0.2, 0.06, 0.045), darkSteel);
-    // Saddle with its line of light, neck, head and its two ears.
-    body.box([0, 0.401, -0.02], [0.1, 0.014, 0.26], darkSteel);
-    body.face([0, 0.408 + skin, -0.02], [0.02, 0, 0.2], 1, 1, cyan);
-    body.box([0, 0.36, 0.205], [0.05, 0.05, 0.04], black);
-    shellHead(body, c.base);
-    // Aerial at the back, its tip red.
-    body.tube([0, 0.38, -0.2], [0, 0.476, -0.25], 0.005, 5, black);
-    body.box([0, 0.482, -0.252], [0.016, 0.016, 0.016], alarm);
-    const thigh = (side: number) => {
-      const m = new Mesher();
-      m.prism([0, 0, 0], 0, side * -0.022, side * 0.022, 0.036, 8, darkSteel);
-      m.tube([side * 0.012, -0.01, 0], [side * 0.012, -THIGH, 0], 0.024, 6, c.base, 0.017);
-      return m;
-    };
-    const shin = (side: number) => {
-      const m = new Mesher();
-      m.prism([side * 0.012, 0, 0], 0, side * -0.009, side * 0.033, 0.02, 6, black);
-      m.tube([side * 0.012, -0.005, 0], [side * 0.012, -SHIN + 0.008, 0], 0.013, 5, darkSteel, 0.01);
-      m.box([side * 0.012, -SHIN, 0], [0.03, 0.022, 0.034], rubber);
-      return m;
-    };
-    return [body, ...LEGS.flatMap(([side]) => [thigh(side), shin(side)])];
-  },
-  pose({ forward, turned, going }, out) {
-    const phase = (forward + 0.16 * turned) / STRIDE;
-    const bob = going * 0.008 * Math.cos(4 * Math.PI * phase);
-    place(out[0]!, 0, bob, 0);
-    LEGS.forEach(([side, end], leg) => {
-      // Opposite corners step together (a trot): half a stride on the ground, half through the air.
-      const own = ((phase + (side * end > 0 ? 0 : 0.5)) % 1 + 1) % 1;
-      const ground = own < 0.5;
-      const swing = (own - 0.5) * 2;
-      const dz = going * STRIDE / 4 * (ground ? 1 - 4 * own : -Math.cos(Math.PI * swing));
-      const lift = ground ? 0 : going * LIFT * Math.sin(Math.PI * swing);
-      const down = HIP[1] + bob - 0.011 - lift;
-      const reach = Math.min(THIGH + SHIN - 1e-4, Math.hypot(down, dz));
-      const aim = Math.atan2(-dz, down);
-      // Both knees point back, as on a robot dog.
-      const upper = aim + Math.acos((THIGH ** 2 + reach ** 2 - SHIN ** 2) / (2 * THIGH * reach));
-      const lower = aim - Math.acos((SHIN ** 2 + reach ** 2 - THIGH ** 2) / (2 * SHIN * reach));
-      const x = side * HIP[0], y = HIP[1] + bob, z = end * HIP[2];
-      place(out[1 + leg * 2]!, x, y, z, X, upper);
-      place(out[2 + leg * 2]!, x, y - THIGH * Math.cos(upper), z - THIGH * Math.sin(upper), X, lower);
-    });
-  },
-};
-/** Its legs: side (−1 left) and end (1 front). */
-const LEGS = [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const;
-function shellHead(m: Mesher, color: RGB) {
-  m.box([0, 0.395, 0.215], [0.11, 0.09, 0.07], color);
-  visor(m, 0.395, 0.24, 0.268, 0.1, 0.068, 0.028);
-  for (const side of [-1, 1]) m.box([side * 0.042, 0.4525, 0.2], [0.018, 0.025, 0.022], darkSteel);
-}
 
 /* ---------- Drone quadrirotor ---------- */
 
@@ -282,10 +165,14 @@ class Rig implements KitRig {
   private readonly last = { position: new Vector3(), heading: 0, seconds: 0, seen: false };
   private readonly front = new Vector3();
   private readonly scale: number;
+  /** Its joints, when gestures and animations move them one by one (lot CHIEN-1). */
+  private readonly joints: QuadrupedBody | undefined;
+  private readonly robot = new Vector3();
 
   constructor(private readonly model: Model, private readonly spec: KitRigSpec) {
     const parts = model.build(spec.color);
     this.frames = parts.map(() => new Matrix4());
+    this.joints = model === quadruped ? new QuadrupedBody() : undefined;
     this.motion = { ...REST, air: spec.takesOff ? 0 : 1 };
     this.scale = scaleOf(model, spec.size);
     this.fit.makeScale(this.scale, this.scale, this.scale).setPosition(0, -spec.size[1] / 2, 0);
@@ -296,7 +183,15 @@ class Rig implements KitRig {
     if (!spec.takesOff) this.draw();
   }
 
-  update(object: Object3D, seconds: number) {
+  pose(id: string, share: number) {
+    this.joints?.drive(id, share);
+  }
+
+  release(id: string) {
+    this.joints?.drive(id);
+  }
+
+  update(object: Object3D, seconds: number, work?: RigWork) {
     const { motion, last } = this;
     this.front.set(0, 0, 1).applyQuaternion(object.quaternion);
     const heading = Math.atan2(this.front.x, this.front.z);
@@ -325,7 +220,12 @@ class Rig implements KitRig {
     motion.seconds = seconds;
     const settling = Math.abs(before - motion.going - motion.air - motion.speed) > 1e-4;
     const hovers = this.model === drone && motion.air > 0 && passed > 0;
-    if (!going && !settling && !hovers) return false;
+    const companion = work?.companion;
+    // R-01 in its own frame, the ground at 0, metres at the size it is modelled.
+    const robot = companion?.watch ? this.robot.fromArray(companion.robot).sub(object.position).applyAxisAngle(Y, -heading).divideScalar(this.scale) : undefined;
+    if (robot) robot.y += this.spec.size[1] / 2 / this.scale;
+    const lively = this.joints?.update(motion, passed, robot, companion?.gesture);
+    if (!going && !settling && !hovers && !lively) return false;
     this.draw();
     return true;
   }
@@ -333,7 +233,8 @@ class Rig implements KitRig {
   /** Puts every vertex where its part is. */
   private draw() {
     this.body.settle();
-    this.model.pose(this.motion, this.frames);
+    if (this.joints) this.joints.place(this.frames);
+    else this.model.pose(this.motion, this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit);
     this.body.draw();
   }

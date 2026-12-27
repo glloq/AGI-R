@@ -2,6 +2,7 @@ import type { BufferGeometry, Matrix4, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
 import type { ClerkPhase } from '../../content/clerk';
 import type { ClerkGesture } from '../../content/clerk-gestures';
+import type { CompanionGesture } from '../../content/companion';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -25,6 +26,8 @@ export interface KitRig {
   dispose(): void;
 }
 
+export interface AskedGesture { readonly id: CompanionGesture; readonly seconds: number; readonly lasts: number }
+
 /** What a machine of a production line is doing (lot USINE-1, docs/161). */
 export interface RigWork {
   /** Share of its work done, 0 to 1; undefined while it has no piece. */
@@ -39,6 +42,8 @@ export interface RigWork {
     /** The gesture asked of it, how long it has been at it (CLERK-2); where the exit it opened is; the Lab shows it at rest: no way between two poses. */
     readonly gesture?: { readonly id: ClerkGesture; readonly seconds: number } | undefined; readonly exit?: readonly number[] | undefined; readonly still?: boolean;
   };
+  /** A quadruped that minds R-01 (lot CHIEN-1): whether its head stays on it, where it is in the room, the gesture asked, how long it has been at it and lasts. */
+  readonly companion?: { readonly watch: boolean; readonly robot: readonly number[]; readonly gesture?: AskedGesture | undefined } | undefined;
   /** The number it shows (a counter). */
   readonly value?: number;
 }

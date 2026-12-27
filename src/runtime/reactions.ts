@@ -1,6 +1,7 @@
 import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
 import type { ClerkEvent } from '../content/clerk';
+import type { CompanionEvent } from '../content/companion';
 import {
   calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
@@ -58,6 +59,8 @@ export interface ReactionHost {
   lose?(text: string | undefined): void;
   /** SLIME-2: a slime falls asleep, wakes up or goes home. */
   slime?(entity: string, order: SlimeOrder): void;
+  /** CHIEN-1: a quadruped makes a gesture. */
+  companion?(order: Extract<Step, { do: 'companion' }>): void;
   /** CLERK-2: a counter makes a gesture or writes on its display. */
   clerk?(order: Extract<Step, { do: 'clerk' }>): void;
   /** ADR 0255: a mode of the robot unlocked or locked. */
@@ -270,6 +273,10 @@ export class Reactions {
   /** CLERK-1: a counter received R-01, turned it down or saw it leave. */
   clerk(entity: string, event: ClerkEvent) {
     this.activated.add(`clerk:${entity}:${event}`);
+  }
+  /** CHIEN-1: a quadruped saw R-01 come or go, or was stopped by it. */
+  companion(entity: string, event: CompanionEvent) {
+    this.activated.add(`companion:${entity}:${event}`);
   }
   /** HJ-5: a capsule started charging R-01, or filled its battery (read at the next tick). */
   capsule(entity: string, event: CapsuleEvent) {
@@ -488,6 +495,7 @@ export class Reactions {
       case 'activated': return activated.has(trigger.entity);
       case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
       case 'shot': return activated.has(`shot:${trigger.entity}`);
+      case 'companion': return activated.has(`companion:${trigger.entity}:${trigger.event}`);
       case 'clerk': return activated.has(`clerk:${trigger.entity}:${trigger.event}`);
       case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
       case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
@@ -731,6 +739,7 @@ export class Reactions {
       case 'scores': this.host.scores?.(step.board); break;
       case 'lose': this.host.lose?.(step.text); break;
       case 'slime': this.host.slime?.(step.entity, step.order); break;
+      case 'companion': this.host.companion?.(step); break;
       case 'clerk': this.host.clerk?.(step); break;
       case 'robot-mode': this.host.robotMode?.(step.op, step.mode); break;
       case 'place-block': this.host.placeBlock?.(step.entity, step.at); break;

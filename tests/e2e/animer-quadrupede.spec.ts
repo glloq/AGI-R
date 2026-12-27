@@ -1,0 +1,47 @@
+// Lot CHIEN-1 (greg, 2026-12-27 ; docs/201) : le quadrupède s'anime comme CLERK. Depuis sa fiche, un
+// geste à l'approche de R-01 ; dans « Animer », ce geste en clés et une articulation au curseur.
+import { expect, test } from '@playwright/test';
+import { openTestRoom, fixtureRoom } from './helpers';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par articulation dans Animer', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const room = fixtureRoom('salles/switch');
+  const dog = { id: 'chien', label: 'Robot chien', position: [0, 0.25, -1.2], size: [0.56, 0.5, 0.56], color: '#e2b13c', solid: true, model: 'quadruped' };
+  await openTestRoom(page, { ...room, entities: [...room.entities as object[], dog] }, { atelier: 'construire' });
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('Robot chien');
+  await page.locator('[data-tree-item="chien"]').first().click();
+  const shot = async (name: string) => { if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/${name}.png` }); };
+
+  // Placed before this lot, it does not mind R-01: one box, then its gestures.
+  const sheet = page.locator('[data-companion]');
+  await expect(sheet).toHaveAttribute('data-companion', 'off');
+  await sheet.locator('[data-companion-set="on"]').check();
+  await expect(sheet).toHaveAttribute('data-companion', 'on');
+  const arrives = sheet.locator('[data-companion-moment="arrives"]');
+  await arrives.selectOption('g:sit');
+  await expect(arrives).toHaveValue('g:sit');
+  await expect(sheet.locator('[data-companion-set="on"]')).toBeDisabled();
+  await shot('chien-fiche');
+
+  await sheet.locator('[data-companion-animate="arrives"]').click();
+  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  const joints = page.locator('[data-anim-joints="chien"]');
+  await expect(joints.locator('[data-anim-joint]')).toHaveCount(16);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await shot('chien-animer');
+  const before = await canvas.screenshot();
+  await joints.locator('[data-anim-joint="tete-tourne"]').fill('0');
+  await expect(joints.locator('[data-anim-joint-key="tete-tourne"]')).toHaveClass(/is-keyed/);
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  await shot('chien-animer-tete');
+
+  const time = page.locator('[data-anim-goto]');
+  await time.fill('4');
+  await time.press('Enter');
+  await joints.locator('[data-anim-gestures]').selectOption('paw');
+  await expect(page.locator('[data-anim-message]')).toContainText('Donner la patte');
+  await shot('chien-animer-geste');
+});
