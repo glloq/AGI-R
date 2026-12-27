@@ -1,6 +1,6 @@
 // Lignes au sol (docs/54, lot L0) : un seul appel de dessin pour toutes les lignes du niveau, et
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
 import { hooks } from './ui';
 
@@ -13,14 +13,28 @@ async function open(page: Page) {
   return view;
 }
 
+/**
+ * The draws of a view at rest. The count is written twice a second and the frames that follow the
+ * loading draw more (4 here): it is read once it has not changed for 2 s, not after a fixed wait.
+ */
+async function settledCalls(view: Locator) {
+  let last = '';
+  let since = 0;
+  await expect.poll(async () => {
+    const calls = await view.getAttribute('data-draw-calls') ?? '';
+    if (calls !== last) [last, since] = [calls, Date.now()];
+    return Date.now() - since;
+  }, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(2000);
+  return Number(last);
+}
+
 test('lignes au sol : toutes les lignes en un appel de dessin, la salle tient sans leur module', async ({ page, browser }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   const view = await open(page);
   // 7 lines on a ramp, a landing and stairs, one across a floor hatch: the triangles of the
   // generator (tests/floor-lines.test.ts), 178 for the level and 5 on the hatch's lid.
   await expect(view).toHaveAttribute('data-floor-lines', '183');
-  await page.waitForTimeout(500);
-  const withLines = Number(await view.getAttribute('data-draw-calls'));
+  const withLines = await settledCalls(view);
   if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/floor-lines.png` });
 
   // Same scene, same first frame, the module refused: no line, one draw call less, nothing broken.
@@ -29,9 +43,8 @@ test('lignes au sol : toutes les lignes en un appel de dessin, la salle tient sa
   await bare.route(/\/floor-lines-(?!loader|lab)[^/]*\.js$/, route => route.abort());
   const without = await open(bare);
   await expect(without).not.toHaveAttribute('data-floor-lines', /./);
-  await bare.waitForTimeout(500);
   // One draw for the level's lines, one for the piece on the hatch.
-  expect(Number(await without.getAttribute('data-draw-calls'))).toBe(withLines - 2);
+  expect(await settledCalls(without)).toBe(withLines - 2);
   await context.close();
 
   // Edit view: the lines are drawn too (every entity is its own object there).
