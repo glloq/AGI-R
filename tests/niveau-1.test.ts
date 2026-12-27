@@ -524,7 +524,8 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     settle(world, 6);
     expect(said(world)).toContain('Le sommet.');
     // Down on the side of the way out: no pit there.
-    goes(world, [23, 16.5]);
+    // The way down, beside the plate that says the door was open.
+    goes(world, [24.2, 16], [23, 15.95]);
     settle(world, 2);
     expect(height()).toBeLessThan(0.1);
     expect(goes(world, [23, 15], [21.4, 15], [18.5, 15])).toBe(true);

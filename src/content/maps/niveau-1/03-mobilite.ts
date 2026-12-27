@@ -145,10 +145,11 @@ export default {
       zone('zone-palier', 'Zone · dernier palier', [palier.at[0], palier.top + 0.3, palier.at[1]], [0.7, 0.6, 0.9]),
       zone('zone-sommet', 'Zone · sommet', [sommet.at[0], sommet.top + 0.3, sommet.at[1]], [1.6, 0.6, 1.8]),
       // ---- The goal, lit and signed, faces the door: with the first step under it, the first thing seen.
-      box('objectif-panneau', 'Panneau « objectif »', [sommet.at[0], 7.05, 15.55], [2.4, 0.7, 0.06], '#1d2730', { solid: false }),
+      box('objectif-panneau', 'Panneau « objectif »', [sommet.at[0], 7.25, 15.55], [2.4, 1.1, 0.06], '#1d2730', { solid: false }),
       sign('objectif', '★ OBJECTIF ★', [sommet.at[0], 7.05, 15.513], 'north', [2.3, 0.6], { background: '#f2b632', color: '#1d2730' }),
-      ...[-1.1, 1.1].map((dx, k) => box(`objectif-suspente-${k + 1}`, 'Suspente', [sommet.at[0] + dx, 7.6, 15.55], [0.03, 0.4, 0.03], '#5d666e', { solid: false })),
-      sign('plaque-sommet', 'BRAVO.\nLA SORTIE EST EN BAS.', [sommet.at[0], 7.05, 15.587], 'south', [2.3, 0.6], { background: '#22262a', color: '#ffd84d' }),
+      // Standing at the end of the deck, facing who arrives: what the climb was for (greg, 2026-12-27). Beside it, the way down.
+      box('plaque-sommet-support', 'Support de la plaque', [23.66, sommet.top + 0.36, 16.86], [0.05, 0.72, 1.24], '#1d2730'),
+      sign('plaque-sommet', 'BRAVO.\nLA PORTE DU BAS\nÉTAIT OUVERTE\nDEPUIS LE DÉBUT.', [23.692, sommet.top + 0.39, 16.86], 'east', [1.16, 0.6], { background: '#22262a', color: '#ffd84d' }),
       sign('depart', 'DÉPART', [27.6, 1.15, 13.9], 'north', [1.2, 0.3], { background: '#1e8a4c' }),
       ...ARROWS.map(([id, x, y, z, turn]) => ({ id: `fleche-${id}`, label: 'Flèche vers l’objectif', position: [x, y, z], size: [0.5, 0.01, 0.5], color: '#f2b632', solid: false, yaw: turn,
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: false, reveal: 'always' } } as Entity)),
@@ -156,7 +157,7 @@ export default {
       { id: 'phare-objectif', label: 'Éclairage de l’objectif', position: [sommet.at[0], 6.9, 13.6], size: [0.12, 0.12, 0.12], color: '#ffe2a8', solid: false,
         mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 4, range: 5, angle: 0.8, yaw: Math.PI, pitch: -0.7, on: true, shadows: false } } as unknown as Entity,
     );
-    put('kit:trophy-cabinet', 'coupe', 'Vitrine à coupes (vide)', [23.85, 17.1], { position: [23.85, sommet.top + 0.3, 17.1], size: [0.3, 0.6, 0.7] });
+    put('kit:trophy-cabinet', 'coupe', 'Vitrine à coupes (vide)', [24.8, 15.72], { position: [24.8, sommet.top + 0.3, 15.72], size: [0.7, 0.6, 0.3] });
     // ---- West, a partition before the way out (greg, 2026-12-26): posters and an arcade cabinet on the side of the entrance, two leaves to push behind it, shut like any wall.
     add(box('cloison', 'Cloison', [PARTITION.x, PARTITION.height / 2, (PARTITION.z0 + PARTITION.z1) / 2], [0.12, PARTITION.height, PARTITION.z1 - PARTITION.z0], '#e8dfc8', { surface: { material: 'plaster', tint: '#e8dfc8' } }),
       poster('affiche-idee', 'agir-idee', [PARTITION.x + 0.066, 1.5, 11], 'east', [0.8, 0.8]),
