@@ -1,6 +1,6 @@
-import { roomRects } from './floor-plan-data';
+import { inRoom, roomCeilingY, roomFloorY, roomRects } from './room-rects';
 import { numberedName } from './numbered-name';
-import { cutSlabs, storeyElevation, storeyHeight, storeyLabel } from './floor-plan-storeys';
+import { cutSlabs, stairsShape, storeyElevation, storeyHeight, storeyLabel, tallRoomPieces } from './floor-plan-storeys';
 import { subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -32,6 +32,7 @@ export function voidProblems(plan: FloorPlan): string[] {
 /** What is wrong with one open room, if anything. */
 function voidProblem(plan: FloorPlan, room: PlanRoom): string | undefined {
   const name = `Pièce « ${room.label} »`;
+  if (room.elevation) return `${name} : posée en hauteur, elle ne peut pas aussi être sans sol.`;
   if (!storeyOf(room)) return `${name} : seule une pièce d’étage peut être ouverte sur l’étage du dessous.`;
   const below = plan.rooms.filter(item => storeyOf(item) === storeyOf(room) - 1).flatMap(roomRects);
   // Its whole footprint over rooms of the storey below: else the hole would open onto nothing.
@@ -73,14 +74,16 @@ function openHole(plan: FloorPlan, entities: Entity[], storey: number, rects: re
   const wall = plan.wall;
   const floor = round(storeyElevation(plan, storey));
   const base = storeyElevation(plan, storey - 1);
+  const under = rects.flatMap(rect => roomsUnder(plan, storey - 1, rect));
+  // Never the floor of the room below, raised or set in the air.
+  const low = round(base + 0.6 + Math.max(0, ...under.map(roomFloorY)));
   let all = entities;
-  for (const rect of rects) all = cutSlabs(all, rect, round(floor + raise + 0.02), round(base + 0.6));
+  for (const rect of rects) all = cutSlabs(all, rect, round(floor + raise + 0.02), low);
   // The generated ceiling lamps of the room below, under the hole, would hang in the air: left out.
   const inHole = (x: number, z: number) => rects.some(hole => x > hole.x && x < hole.x + hole.width && z > hole.z && z < hole.z + hole.depth);
   all = all.filter(entity => !(entity.id.startsWith('plan-light-') && entity.position[1] > base + 0.6 && entity.position[1] < floor && inHole(entity.position[0], entity.position[2])));
   // The ceiling below, under the hole: the lowest one there (the band starts at it).
-  const under = rects.flatMap(rect => roomsUnder(plan, storey - 1, rect));
-  const ceiling = Math.min(...under.map(item => base + (item.raise ?? 0) + (item.height ?? plan.height)));
+  const ceiling = Math.min(...under.map(item => base + roomCeilingY(plan, item)));
   const surface = { material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) } as NonNullable<Entity['surface']>;
   const sides = outlineSides(rects);
   const box = (id: string, name: string, side: (typeof sides)[number], low: number, high: number, thick: number, extra: Partial<Entity> = {}) => {
@@ -104,12 +107,12 @@ export function withStoreyVoids(plan: FloorPlan, entities: Entity[]): Entity[] {
   let all = entities;
   for (const room of plan.rooms) {
     if (!room.open || voidProblem(plan, room)) continue;
-    all = openHole(plan, all, storeyOf(room), roomRects(room), `void-${room.id}`, room.label, room.walls, false, room.raise ?? 0);
+    all = openHole(plan, all, storeyOf(room), roomRects(room), `void-${room.id}`, room.label, room.walls, false, roomFloorY(room));
   }
   for (const well of plan.wells ?? []) {
     if (wellProblem(plan, well)) continue;
     const room = roomHolding(plan, well.storey, wellRect(well))!;
-    all = openHole(plan, all, well.storey, [wellRect(well)], `well-${well.id}`, `trémie ${well.id}`, room.walls, well.rail === true, room.raise ?? 0);
+    all = openHole(plan, all, well.storey, [wellRect(well)], `well-${well.id}`, `trémie ${well.id}`, room.walls, well.rail === true, roomFloorY(room));
   }
   return all;
 }
@@ -154,45 +157,22 @@ export function addWell(plan: FloorPlan, storey: number, x: number, z: number, i
   return { reason: 'Trémie refusée ici.' };
 }
 
-/**
- * Rooms taller than their storey (PIECES-19, greg 2026-12-18: « gérer la hauteur des pièces d'un étage,
- * des pièces plus grandes ou plus petites sur un même étage »). A storey of a fixed height keeps the
- * storey above where it is; a room taller than it goes up through the storeys above: built as itself up
- * to its storey's height, then as open rooms (no floor, PIECES-14) of the same footprint on each storey
- * it crosses, up to its own ceiling. Nothing may stand over it there.
- */
-function tallRoomPieces(plan: FloorPlan, room: PlanRoom): { storey: number; height: number }[] {
-  const storey = storeyOf(room);
-  const count = plan.storeys?.length ?? 1;
-  const top = storeyElevation(plan, storey) + (room.raise ?? 0) + (room.height ?? plan.height);
-  const pieces: { storey: number; height: number }[] = [];
-  for (let above = storey + 1; above < count && top > storeyElevation(plan, above) + 0.05; above++) {
-    const floor = storeyElevation(plan, above);
-    pieces.push({ storey: above, height: round(Math.max(0.3, Math.min(top - floor, storeyHeight(plan, above)))) });
-  }
-  return pieces;
-}
-
-/** What stands over a room taller than its storey (French, for the author). */
+/** What stands over a room taller than its storey, or in the way of one set high up (French, for the author). */
 export function tallRoomProblems(plan: FloorPlan): string[] {
-  return plan.rooms.flatMap(room => tallRoomPieces(plan, room).flatMap(piece => {
-    const over = roomsUnder(plan, piece.storey, roomRects(room)[0]!).concat(...roomRects(room).slice(1).map(rect => roomsUnder(plan, piece.storey, rect)));
-    const first = over[0];
-    return first ? [`Pièce « ${room.label} » : plus haute que ${storeyLabel(plan, storeyOf(room))} (${String(storeyHeight(plan, storeyOf(room))).replace('.', ',')} m), elle traverse ${storeyLabel(plan, piece.storey)}, où « ${first.label} » est au-dessus d’elle ; baissez-la, montez la hauteur de l’étage ou déplacez « ${first.label} ».`] : [];
-  }));
-}
-
-/** The plan as built (PIECES-19): each room taller than its storey cut at it, open rooms above for the rest. */
-export function withTallRooms(plan: FloorPlan): FloorPlan {
-  if ((plan.storeys?.length ?? 1) < 2 || !plan.storeys?.some(item => item.height !== undefined)) return plan;
-  const added: PlanRoom[] = [];
-  const rooms = plan.rooms.map(room => {
-    const pieces = tallRoomPieces(plan, room);
-    if (!pieces.length) return room;
-    const { raise: _raise, ...rest } = room;
-    void _raise;
-    pieces.forEach((piece, index) => added.push({ ...rest, id: `${room.id}-haut-${index + 1}`, storey: piece.storey, height: piece.height, open: true, lights: index === pieces.length - 1 ? room.lights : false } as PlanRoom));
-    return { ...room, height: round(storeyHeight(plan, storeyOf(room)) - (room.raise ?? 0)) };
+  return plan.rooms.flatMap(room => {
+    const storey = storeyOf(room);
+    const next = storey + 1 < (plan.storeys?.length ?? 1) ? storeyElevation(plan, storey + 1) - storeyElevation(plan, storey) : Infinity;
+    if ((room.elevation ?? 0) > next - 1.2) return [`Pièce « ${room.label} » : posée à ${metres(room.elevation!)} m, elle est à la hauteur de ${storeyLabel(plan, storey + 1)} : mettez-la à cet étage.`];
+    const stairs = room.elevation ? plan.stairs.find(item => {
+      const holds = (x: number, z: number) => inRoom(room, x, z);
+      const shape = stairsShape(plan, item);
+      return ((item.storey ?? 0) === storey && holds(shape.rect.x + shape.rect.width / 2, shape.rect.z + shape.rect.depth / 2)) || ((item.storey ?? 0) === storey - 1 && holds(...shape.top));
+    }) : undefined;
+    if (stairs) return [`Pièce « ${room.label} » : « ${numberedName('Escalier', stairs.id)} » s’appuie sur le sol de son étage ; retirez-le avant de la poser en hauteur.`];
+    return tallRoomPieces(plan, room).flatMap(piece => {
+      const first = roomRects(room).flatMap(rect => roomsUnder(plan, piece.storey, rect))[0];
+      return first ? [`Pièce « ${room.label} » : plus haute que ${storeyLabel(plan, storey)} (${metres(storeyHeight(plan, storey))} m), elle traverse ${storeyLabel(plan, piece.storey)}, où « ${first.label} » est au-dessus d’elle ; baissez-la, montez la hauteur de l’étage ou déplacez « ${first.label} ».`] : [];
+    });
   });
-  return added.length ? { ...plan, rooms: [...rooms, ...added] } : plan;
 }
+const metres = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');

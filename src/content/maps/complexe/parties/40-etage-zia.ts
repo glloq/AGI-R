@@ -40,6 +40,6 @@ export default {
     // Upstairs (TR-10, TR-7b): a cable tray across the ceiling, a floor protector, a hazard band.
     { id: 'chemin-cables', profile: 'cable', look: 'tray', color: 'grey', radius: 0.025, sag: 0, points: [on.ceiling(0.4, 3.5, 0.025, UP + UPSTAIRS_HEIGHT - HEIGHT), on.ceiling(8.6, 3.5, 0.025, UP + UPSTAIRS_HEIGHT - HEIGHT)] },
     { id: 'passe-cable', profile: 'cable', look: 'protector', color: 'yellow', radius: 0.015, sag: 0, points: [on.floor(5, 0.2, 0.015, UP), on.floor(5, 2.2, 0.015, UP)] },
-    { id: 'bande-danger', profile: 'barrier', kind: 'paint', style: 'hazard', color: 'yellow', radius: 0.05, height: 0.03, solid: false, points: [on.south(0.4, UP + 0.4, 7, 0), on.south(2.6, UP + 0.4, 7, 0)] },
+    { id: 'bande-danger', profile: 'barrier', kind: 'paint', style: 'hazard', color: 'yellow', radius: 0.05, height: 0.03, solid: false, points: [on.south(1.95, UP + 0.4, 7, 0), on.south(3.6, UP + 0.4, 7, 0)] },
   ],
 } satisfies ComplexePart;

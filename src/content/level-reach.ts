@@ -1,4 +1,5 @@
 import { roomRects } from './floor-plan';
+import { roomFloorY } from './room-rects';
 import { storeyElevation } from './floor-plan-storeys';
 import { framingCamera } from './reaction-clips';
 import { walkSteps, type Condition, type Reaction, type Term, type Trigger } from './reactions';
@@ -88,7 +89,7 @@ function sweptBox(entity: Entity): Box {
 
 /** The volumes of a room of the plan: a slab of air at mid-height over each of its rectangles. */
 function roomAir(plan: NonNullable<Room['floorPlan']>, room: NonNullable<Room['floorPlan']>['rooms'][number]): Box[] {
-  const floor = storeyElevation(plan, room.storey ?? 0) + (room.raise ?? 0);
+  const floor = storeyElevation(plan, room.storey ?? 0) + roomFloorY(room);
   const middle = floor + (room.height ?? plan.height) / 2;
   return roomRects(room).map(rect => ({
     min: [rect.x + 0.3, middle - 0.05, rect.z + 0.3], max: [rect.x + rect.width - 0.3, middle + 0.05, rect.z + rect.depth - 0.3],

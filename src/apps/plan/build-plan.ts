@@ -175,7 +175,7 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       const storey = plan.storey;
       const shown = storeyCount(whole) > 1 ? storeyPlan(whole, storey) : whole;
       const room = roomAt(shown, at[0], at[1]);
-      const top = storeyElevation(whole, storey) + (room?.height ?? whole.height) + (room?.raise ?? 0) - 0.05;
+      const top = storeyElevation(whole, storey) + (room?.elevation ?? 0) + (room?.height ?? whole.height) + (room?.raise ?? 0) - 0.05;
       return { origin: [at[0], top, at[1]], direction: [0, -1, 0] };
     },
     dispose() {

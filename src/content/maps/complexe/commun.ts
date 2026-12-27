@@ -36,6 +36,10 @@ const ROOMS = [
     storey: 1, height: UPSTAIRS_HEIGHT,
     floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', skirtingHeight: 0.2, skirtingFinish: { material: 'resin', tint: '#2f6f8f', relief: 0.6 }, fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
   }),
+  // PIECES-23 (docs/205): one volume from the ground up to ZIA's ceiling (ground storey fixed at 2.8 m), ZIA's
+  // storey opens onto it; beside it a room set 1.5 m up, no storey for it, steps up to its opening.
+  room('grand-hall', 'Grand hall', [0, 7, 7, 5], 'storage', 'cold', { height: 7.4, fixtures: { kind: 'glow' }, ziaNetwork: 1 }),
+  room('perche', 'Local perché', [7, 8, 3, 3], 'technical', 'warm', { elevation: 1.5, height: 2.4, fixtures: { kind: 'glow' }, ziaNetwork: 1 }),
 ];
 
 /** Code painted on the floor of the dark room, read with the robot's lamp. */
@@ -55,11 +59,17 @@ export function complexePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: WALL,
     ambience: { level: 0.8, shadows: false },
-    storeys: [{ label: 'Rez-de-chaussée' }, { label: 'Étage de ZIA' }],
+    storeys: [{ label: 'Rez-de-chaussée', height: HEIGHT }, { label: 'Étage de ZIA' }],
     rooms: ROOMS,
     // Lot AC-1 (docs/93): the red room's industrial door slides in two leaves, the dark room's fire
     // door swings on its hinges (its look's own motion, it never rises).
-    doors: MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
+    doors: [
+      ...MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
+      // The tall hall: in from the ground floor, seen from ZIA's storey over a guard rail, steps up to the room set high.
+      { id: 'passage-hall', x: 6.3, z: 7, kind: 'passage' as const, width: 0.8 },
+      { id: 'balcon-zia', storey: 1, x: 1.2, z: 7, kind: 'passage' as const, width: 1.2, rail: true as const },
+      { id: 'passage-perche', x: 7, z: 9.5, kind: 'passage' as const, width: 1, height: 1.2, climb: true },
+    ],
     stairs: [CAGE],
     ducts: [
       // From the hall through the east wall into the dark room; CLERK opens its hatch in the hall (docs/197).

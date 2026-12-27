@@ -1,5 +1,6 @@
 import { announcementSeconds } from '../../runtime/announcements';
 import { roomAt, roomHeight, roomRaise, roomRects } from '../../content/floor-plan';
+import { roomFloorY } from '../../content/room-rects';
 import { storeyElevation, storeyPlan } from '../../content/floor-plan-storeys';
 import type { LogicOpen } from '../../content/level-logic';
 import { commandedInputs } from '../../content/reactions';
@@ -82,8 +83,8 @@ export function ambienceTrigger(room: Room, source: Entity, storey: number, comm
   const makeZone = button('Utiliser la pièce du haut-parleur', () => {
     const rect = footprint[0];
     if (!plan || !local || !rect || footprint.length !== 1) return;
-    const floor = roomRaise(local);
-    const height = roomHeight(plan, local) - floor;
+    const floor = roomFloorY(local);
+    const height = roomHeight(plan, local) - roomRaise(local);
     const zone: Entity = {
       id: `zone-son-${crypto.randomUUID()}`,
       label: `Ambiance · ${local.label}`.slice(0, 80),
