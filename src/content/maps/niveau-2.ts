@@ -9,9 +9,10 @@ import optique from './niveau-2/21-optique';
 import memoire from './niveau-2/22-memoire';
 import sport from './niveau-2/23-sport';
 import bilan from './niveau-2/24-bilan';
+import simone, { SIMONE_SOUNDS } from './niveau-2/26-simone';
 import habillage from './niveau-2/25-habillage';
 
-const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan, habillage];
+const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan, habillage, simone];
 
 /**
  * Level 2, « Qualification sensorielle et sportive » (docs/198, ADR 0270; greg's design document,
@@ -24,9 +25,10 @@ export function niveau2Room(): Room {
   return withSolidBodies(demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
     spawn: [1.7, 0, 2.9],
     spawnHeading: -90,
-    battery: { ...CAPSULE_BATTERY, startPercent: 60 },
+    battery: { ...CAPSULE_BATTERY, startPercent: 50 },
     settings: {
       trainee: true,
+      soundLibrary: SIMONE_SOUNDS,
       // The zoom comes from level 1 on; the camera is given in test 05, the boost in test 06.
       capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'disk', boost: 'disk', projector: 'off', photoMemory: 'off', gripper: 'off', laser: 'off' },
       capabilityStates: { camera: { hidden: true }, boost: { hidden: true } },

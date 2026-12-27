@@ -1,7 +1,7 @@
 // Level 2, room 22, test 05: the memory of R-01. It is given its camera (one picture, a new one
-// replaces it), then: a row of signs to give back at the desk, a display where one piece changes
-// behind a shutter, and the memory console (three, four, then five signals). In any order for the
-// console; a mistake costs nothing.
+// replaces it), then: a row of signs to give back at the desk, and a display where one piece changes
+// behind a shutter. A mistake costs nothing. The sequence to repeat is next door, for those who want
+// it (26-simone.ts; greg, 2026-12-27).
 import { turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { add as addTo, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
@@ -28,9 +28,6 @@ const PIECES = [
   ['cone', { r: 0.13, h: 0.26 }, '#e98a3c'], ['cylinder', { r: 0.13, h: 0.18, n: 6 }, '#7d5ba6'], ['cylinder', { r: 0.15, h: 0.22, n: 4 }, '#c9992e'],
 ] as const;
 
-/** The memory console: lengths of the first and last sequences. At the level « Facile » a signal lasts 0.8 s, its dark included. */
-export const SIMON = { from: 3, to: 5, seed: 4107 } as const;
-
 /** A sign pressed at the desk: the next one of the row, or everything again. */
 const press = (name: Sign): Step[] => {
   const ranks = MOTIF.flatMap((item, k) => (item === name ? [k] : []));
@@ -38,7 +35,7 @@ const press = (name: Sign): Step[] => {
   const right = (rank: number): Step[] => [addTo('motif-rang'), turnOn(`motif-voyant-${rank + 1}`), { do: 'sound', cue: 'click' }];
   return [when([{ memory: 'motif-pass', is: false }], ranks.length ? [first(ranks.map(rank => [[{ memory: 'motif-rang', compare: 'equal', value: rank }], right(rank)] as const), wrong)] : wrong)];
 };
-const TESTS = ['motif-pass', ...(INSPECTION ? ['inspection-pass'] : []), 'simon-pass'];
+const TESTS = ['motif-pass', ...(INSPECTION ? ['inspection-pass'] : [])];
 
 export default {
   memories: [
@@ -50,7 +47,6 @@ export default {
     { id: 'presentoir-vu', label: 'Test 05 B : le présentoir a été observé', kind: 'flag', initial: false },
     { id: 'inspection-lancee', label: 'Test 05 B : une pièce a changé', kind: 'flag', initial: false },
     { id: 'inspection-pass', label: 'Test 05 B : le changement est trouvé', kind: 'flag', initial: false },
-    { id: 'simon-pass', label: 'Test 05 : la borne est qualifiée', kind: 'flag', initial: false },
     { id: 'test05-pass', label: 'Test 05 réussi', kind: 'flag', initial: false },
   ],
   entities: ({ put, add }) => {
@@ -94,14 +90,6 @@ export default {
         add({ ...thing(`piece-${k + 1}-bis`, DISPLAY.top - 0.14, { mechanism: { type: 'door', travel: [0, 0.26, 0], seconds: 0.3 } }), size: [0.24, 0.24, 0.24], color: '#3aa7a0', form: { shape: 'box', params: { w: 0.24, h: 0.24, d: 0.24 } }, surface: { material: 'plaster', tint: '#3aa7a0' } } as unknown as Entity);
       });
     }
-    // ---- The memory console, north-east: a compact G0 terminal on its stand.
-    add(box('borne-socle', 'Socle de la borne', [15.3, 0.2, 8.6], [0.6, 0.4, 0.6], '#2c6b55'),
-      { id: 'borne-memoire', label: 'Borne de mémoire séquentielle', position: [15.3, 0.6055, 8.6], size: [0.36144, 0.411, 0.445405], color: '#e8508e', solid: true, yaw: 3, model: 'arcade-cabinet',
-        mechanism: { type: 'terminal', prompt: 'Reproduire la séquence', answers: ['séquence'], hint: 'Trois signaux, puis quatre, puis cinq. Une erreur montre la séquence à nouveau.',
-          grid: { generation: 'g0', game: 'sequence', size: 3, seed: SIMON.seed, from: SIMON.from, goal: SIMON.to, lives: 9 } } } as unknown as Entity,
-      sign('borne-titre', 'MÉMOIRE SÉQUENTIELLE', [15.915, 1.26, 8.6], 'west', [2.2, 0.24], { background: '#143727', color: '#8dffc0' }),
-      sign('borne-agrement', 'Dispositif de qualification agréé.\nToute ressemblance avec un jeu\nest fortuite.', [15.915, 1.57, 8.6], 'west', [2.2, 0.34], { background: PAPER, color: INK }));
-    put('kit:signal-lamp', 'voyant-borne', 'Voyant de la borne', [15.3, 9.15], { position: [15.62, 0.08, 9.15], mechanism: { type: 'lamp' } });
     // ---- The room.
     put('kit:tambour-cabinet', 'armoire-memoire-1', 'Armoire : souvenirs classés', [7.7, 13.6], {}, 2);
     put('kit:tambour-cabinet', 'armoire-memoire-2', 'Armoire : souvenirs égarés', [8.8, 13.6], {}, 2);
@@ -115,7 +103,7 @@ export default {
       cladding('bande-sud-1', 'Bandeau', ROOMS.memoire, 'south', [7.08, 10.43], [0.95, 1.12], violet),
       cladding('bande-sud-2', 'Bandeau', ROOMS.memoire, 'south', [12.07, 15.92], [0.95, 1.12], violet),
       sign('test-05', 'TEST 05 · MÉMOIRE', [13.9, 2.7, 7.085], 'south', [3, 0.42], { background: NAVY }),
-      sign('test-05-regle', 'A : symboles. B : pièces.\nBorne : séquence.', [13.9, 2.28, 7.085], 'south', [3, 0.32], { background: PAPER, color: INK }),
+      sign('test-05-regle', 'A : des symboles à restituer.\nB : une pièce à surveiller.', [13.9, 2.28, 7.085], 'south', [3, 0.32], { background: PAPER, color: INK }),
       sign('fleche-coin', '← A et B, derrière la cloison', [10.07, 1.62, 9.8], 'east', [2.6, 0.2], { background: YELLOW, color: INK }),
       poster('affiche-memoire-1', 'agir-donees', [8.6, 1.85, 7.085], 'south'),
       poster('affiche-memoire-2', 'agir-logique', [8.2, 1.95, 13.915], 'north'),
@@ -133,13 +121,12 @@ export default {
       { kind: 'end', id: 'fin' },
     ],
   }] : [],
-  links: [{ from: 'borne-memoire', to: 'voyant-borne' }],
   reactions: [
     { id: 'memoire-debut', label: 'Test 05 : l’appareil photo', group: '22 Test 05', once: true, when: [{ on: 'turns-on', entity: 'zone-memoire' }],
       do: [wait(0.6), { do: 'capability', capability: 'camera', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('photo-donnee', true),
         zia('Votre mémoire a été étendue à une photographie. Merci de ne pas photographier n’importe quoi.', 'neutral'),
         { do: 'say', text: 'Vue du robot, puis bouton photo. La nouvelle photo remplace l’ancienne ; un clic sur la vignette l’agrandit.', seconds: 9 }, wait(7),
-        zia('Exercice A : retenez les symboles derrière la cloison, puis restituez-les au pupitre. La borne, elle, vous attend quand vous voulez.', 'neutral')] },
+        zia('Exercice A : retenez les symboles derrière la cloison, puis restituez-les au pupitre. Votre appareil photo sert à cela.', 'neutral')] },
     { id: 'photo-capture', label: 'Une photo est prise', group: '22 Test 05', once: true, when: [{ on: 'stat-reaches', stat: 'photos', compare: 'at-least', value: 1 }], do: [set('photo-capture', true)] },
     ...SIGNS.map(name => ({ id: `touche-${name}`, label: `Pupitre : ${name}`, group: '22 Test 05', rerun: 'queue' as const, when: [{ on: 'activated' as const, entity: `touche-${name}` }], do: press(name) })),
     { id: 'motif-erreur', label: 'Bloc : erreur au pupitre', group: '22 Test 05', when: [], rerun: 'ignore',
@@ -160,8 +147,6 @@ export default {
         do: [zia('Vous revenez sans photographie. L’exercice consiste précisément à en prendre une.', 'neutral')] },
       { id: 'inspection-pass', label: 'Test 05 B réussi', group: '22 Test 05', once: true as const, when: [{ on: 'message' as const, message: 'inspection-juste' }], do: [set('inspection-pass', true), { do: 'sound' as const, cue: 'success' as const }] },
     ] : []),
-    { id: 'simon-pass', label: 'Borne qualifiée', group: '22 Test 05', once: true, when: [{ on: 'turns-on', entity: 'borne-memoire' }],
-      do: [set('simon-pass', true), { do: 'sound', cue: 'success' }, zia('Séquence conforme. Ce dispositif de qualification n’est pas un jeu. Vous l’avez très bien employé.', 'neutral')] },
     { id: 'test05-pass', label: 'Test 05 réussi : le sport s’ouvre', group: '22 Test 05', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: TESTS.map(memory => ({ memory, is: true })) } }],
       do: [set('test05-pass', true), wait(3), zia('Test 05 validé. Votre mémoire est enregistrée. La nôtre aussi.', 'neutral'), turnOn('plan-door-test-06'), { do: 'sound', cue: 'door-open' }] },
   ],

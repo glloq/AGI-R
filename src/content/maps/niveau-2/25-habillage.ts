@@ -68,13 +68,12 @@ function memoire({ put, add }: Kit) {
     cladding('lambris-m-sud-2', 'Lambris', r, 'south', [12.07, 15.92], [0, 0.95], wood),
     cladding('lambris-m-ouest', 'Lambris', r, 'west', [7.08, 11.8], [0, 0.95], wood),
     covering('tapis-memoire', 'Tapis du pupitre', [12.4, 15.4], [11.6, 13.2], ['carpet', '#c08ad0']),
-    covering('tapis-borne', 'Tapis de la borne', [13.9, 15.7], [7.7, 9.5], ['carpet', '#6cc4a0']),
     // Reminders that remind of nothing.
     note(1, 'PENSER\nÀ Y PENSER', 9.5, 2.05, '#ffe066'), note(2, 'NE PAS\nOUBLIER', 9.45, 1.5, '#ff9fb0'), note(3, 'QUOI ?', 7.65, 1.55, '#9fe0c0'),
     framed('oublie-1', 'Portrait d’un collègue', 'portrait', [15.915, 2.1, 10.2], 'west', [0.6, 0.78]),
     sign('oublie-1-nom', 'EMPLOYÉ OUBLIÉ DU MOIS', [15.915, 1.6, 10.2], 'west', [0.95, 0.12], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     sign('memoire-libre', 'MÉMOIRE DISPONIBLE : 1 PHOTO', [11.15, 2.75, 13.915], 'north', [2.4, 0.26], { background: '#14181b', color: '#8dffc0' }),
-    sign('reserve-nom', 'RÉSERVE DES SOUVENIRS\n(facultatif, comme eux)', [7.085, 2.55, 12.5], 'east', [1.8, 0.36], { background: '#5a3d66' }),
+    sign('reserve-nom', 'SIMONE · RÉSERVE\n(facultatif : elle répète)', [7.085, 2.55, 12.5], 'east', [1.8, 0.36], { background: '#5a3d66' }),
     ...mockDoor('oublies', 'human', 'SALLE DES…\n(oublié)', 'north', [12.6, 7.075]),
   );
   for (const [k, z] of [10.05, 10.75].entries()) put('kit:tape-drive', `bande-${k + 1}`, 'Mémoire à bandes', [15.6, z], {}, 3);
@@ -92,12 +91,12 @@ function reserve({ put, add }: Kit) {
       framed(`ancien-${k + 1}`, `Photo souvenir de ${name}`, k === 2 ? 'robot-poster' : 'machine-photo', [x, 1.75, 8.585], 'south', [0.7, 0.8], 'wood'),
       sign(`ancien-nom-${k + 1}`, `${name}\n${end}`, [x, 1.2, 8.585], 'south', [0.8, 0.2], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     ]),
-    sign('reserve-regle', 'NE RIEN TOUCHER.\nILS NE REVIENDRONT PAS LE CHERCHER.', [5.1, 1.85, 13.915], 'north', [2.4, 0.4], { background: PAPER, color: INK }),
+    sign('reserve-regle', 'NE RIEN TOUCHER.\nSAUF SIMONE.', [5.6, 1.85, 13.915], 'north', [2.4, 0.4], { background: PAPER, color: INK }),
   );
-  put('kit:mobile-shelving', 'rayon-souvenirs', 'Rayonnage des souvenirs', [3.72, 10.6], {}, 1);
+  put('kit:mobile-shelving', 'rayon-souvenirs', 'Rayonnage des souvenirs', [3.72, 9.85], {}, 1);
   put('kit:old-robot', 'ancien-stagiaire', 'Ancien stagiaire (contrat terminé)', [5, 9.05]);
   put('kit:robot-crate', 'caisse-depart', 'Caisse de départ', [6.45, 9.15]);
-  put('kit:lost-and-found', 'objets-trouves', 'Objets trouvés, propriétaires perdus', [4.1, 13.55], {}, 2);
+  put('kit:lost-and-found', 'objets-trouves', 'Objets trouvés, propriétaires perdus', [5.6, 13.55], {}, 2);
   put('kit:archive-boxes', 'boites-souvenirs', 'Souvenirs à trier', [6.55, 10.4], {}, 3);
 }
 

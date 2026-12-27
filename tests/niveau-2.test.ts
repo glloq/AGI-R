@@ -6,6 +6,7 @@ import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
 import { CHART } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
+import { PADS, SIMONE } from '../src/content/maps/niveau-2/26-simone';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
@@ -67,8 +68,6 @@ const memory = (world: World) => {
   expect(goes(world, [8.6, 12.3], [10.9, 12.3], [13.9, 12.6])).toBe(true);
   settle(world, 9);
   choose(world, `Place ${CHANGED}`);
-  expect(goes(world, [12.6, 11.5], [14.6, 8.6])).toBe(true);
-  expect(world.apply({ type: 'answer', entity: 'borne-memoire', text: 'séquence' })).toBe('accepted');
   settle(world, 6);
 };
 type Points = readonly (readonly [number, number])[];
@@ -174,6 +173,37 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     }
   });
 
+  it('SIMONE : R-01 pousse les touches avec la tête, se trompe, recommence et gagne ; rien ne l’oblige à y passer (greg, 2026-12-27)', () => {
+    const world = start();
+    place(world, 6, 12.5);
+    expect(goes(world, [4.6, 12.5])).toBe(true);
+    const state = () => memo(world, 'simone-etat'), until = (wanted: number) => { let t = 0; while (state() !== wanted && t++ < 40) settle(world, 0.5); expect(state()).toBe(wanted); };
+    /** Rolls to the pad until its frame stops R-01, then back to the middle of the bay. */
+    const push = (k: number) => {
+      const { zone: [x0, x1, z0, z1] } = PADS[k]!, side = k === 0 || k === 3, z = (z0 + z1) / 2, x = side ? 4.05 : (x0 + x1) / 2;
+      drive(world, [[4.05, side ? 12.5 : z], side ? [x, k === 0 ? 13.6 : 11.4] : [3.2, z]], () => world.active(`zone-simone-${PADS[k]!.id}`));
+      expect(world.active(`zone-simone-${PADS[k]!.id}`), PADS[k]!.id).toBe(true);
+      settle(world, 0.2);
+      expect(goes(world, [4.15, side ? 12.5 : z], [4.4, 12.5])).toBe(true);
+    };
+    const tune = () => Array.from({ length: memo(world, 'simone-longueur') as number }, (_, k) => memo(world, `simone-note-${k + 1}`) as number);
+    until(2);
+    push((tune()[0]! + 1) % 4);
+    settle(world, 0.5);
+    expect(state()).toBe(1);
+    for (let length = SIMONE.from; length <= SIMONE.to; length++) {
+      until(2);
+      expect(tune()).toHaveLength(length);
+      for (const k of tune()) push(k);
+      settle(world, 1);
+    }
+    until(3);
+    settle(world, 5);
+    expect(goes(world, [6.5, 12.5], [8, 12.5])).toBe(true);
+    settle(world, 0.5);
+    expect(state()).toBe(0);
+  });
+
   it('test 06 : le slalom ne se traverse pas en ligne droite', () => {
     for (const z of [17.9, 18.4, 20, 20.5]) {
       const world = start();
@@ -228,7 +258,8 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(memo(world, 'inspection-pass')).toBe(false);
     choose(world, `Place ${CHANGED}`);
     expect(memo(world, 'inspection-pass')).toBe(true);
-    expect(open(world, 'test-06')).toBe(false);
+    settle(world, 4);
+    expect(open(world, 'test-06')).toBe(true);
   });
 
   /** At the entrance of the sport room, the boost given. */
