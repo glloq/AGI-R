@@ -6,7 +6,7 @@ import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } f
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
 import type { Room } from '../content/room';
-import { graphicsProfile, layout } from './layout';
+import { graphicsProfile, openPlaySettings, playLayout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { loadRoomLots } from './room-lots';
 import { startSession } from './session';
@@ -65,11 +65,10 @@ export interface PlayerBoot {
 export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author: AuthorSources = {}, options: PlayerOptions = {}) {
   const journey = new Journey([...campaign.rooms], campaign.manifest);
   const campaignTitle = journey.campaignTitle ?? 'AGI-R';
-  const stage = layout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
-    <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle) : ''}`, `${options.menus ? '\n    <button type="button" data-open-menu title="Pause, aide, réglages, accueil">Menu</button>' : ''}
-    <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></span>
-    <button type="button" data-restart hidden>Recommencer la salle</button>`);
-  const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
+  // The state of the visit is read in the pause menu; the Lab's Player has none, it stays in its quiet bar.
+  const info = '<p class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></p>';
+  const stage = playLayout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
+    <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle, info) : ''}`, options.menus ? '' : info);
   // The home screen covers the view (the stage is the positioned box).
   const homeScreen = host.querySelector<HTMLElement>('[data-game-home]');
   if (homeScreen) stage.append(homeScreen);
@@ -93,6 +92,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     profileNote.hidden = !auto;
     profileNote.textContent = auto ? ' · Profil Économique choisi pour cette machine (Réglages pour le changer)' : '';
   }
+  let openMenu: (() => void) | undefined;
   const sessionOptions = {
     // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
     onPhotoDisk: (record: DiskRecord) => keepDiskPhoto(record),
@@ -100,7 +100,9 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     robotBoot: true,
     // Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the room from zero (the Neural
     // Boot branch routes this same restart through its mini-world).
-    onRestart: () => restart.click(),
+    onRestart: () => void restartRoom(),
+    onSettings: () => openPlaySettings(host),
+    ...(options.menus ? { onMenu: () => openMenu?.() } : {}),
     onInterval: (interval: number | undefined, rate: number, floor: boolean) => {
       // Only a first launch left in « Normal » is judged, never against the player's settings, and
       // only once the adaptive resolution has nothing left to give (ADR 0135).
@@ -116,10 +118,9 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   if (options.menus) {
     // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
     // opens the page again on its home screen.
-    const openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
+    openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
       void save(true).catch(() => undefined).finally(() => location.reload());
     });
-    host.querySelector<HTMLButtonElement>('[data-open-menu]')!.onclick = openMenu;
   }
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
   const completion = host.querySelector<HTMLElement>('[data-completion]')!;
@@ -128,7 +129,6 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     const rooms = journey.roomIds;
     visited.add(journey.active.room.id);
     const attempt = journey.attempt > 1 ? ` · essai ${journey.attempt}` : '';
-    restart.hidden = !session?.world.body.empty;
     const carried = journey.carryingLabels;
     const cargo = carried.length ? ` · Transporte : ${carried.join(', ')}` : '';
     progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length}${attempt} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session${cargo}`;
@@ -392,7 +392,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     const dressed = session;
     if (dressed) models.dress(dressed, dressed.world.room, () => session === dressed);
   };
-  restart.onclick = async () => {
+  async function restartRoom() {
     if (!session || opening) return;
     session.endPlay('restart');
     const before = journey.checkpoint();
@@ -421,7 +421,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     stage.querySelector('canvas')?.focus();
     describe();
     save(true);
-  };
+  }
   profile.onchange = () => {
     graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     showProfile('manual');
