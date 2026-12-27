@@ -176,7 +176,9 @@ async function settle(page: Page) {
  * prompt tells close labels apart (« Interrupteur » and « Interrupteur d’armement »).
  */
 export async function approachPrompt(page: Page, heading: number, prompt: string | RegExp) {
-  await face(page, heading);
+  // Aimed finely, not only faced: on a slow renderer (CI) the coarse turn overshoots by 10° and
+  // more, and in a presentation room R-01 then stops at the next station.
+  await aim(page, heading, 0.08);
   const status = page.locator('[data-status]');
   const offered = async () => {
     const text = await status.textContent() ?? '';

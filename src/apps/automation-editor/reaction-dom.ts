@@ -78,4 +78,19 @@ export function textField(key: string, value: string, onchange: (value: string) 
   node.onchange = () => onchange(node.value.trim());
   return node;
 }
-
+/** A sentence, on as many lines as it takes: it grows as it is written. Enter validates, Maj + Enter starts a line. */
+export function textArea(key: string, value: string, onchange: (value: string) => void, props: { label: string; max: number }) {
+  const node = el('textarea', { 'data-key': key, class: 'rx-words', rows: '1', 'aria-label': props.label });
+  node.maxLength = props.max;
+  node.value = value;
+  const fit = () => { node.style.height = 'auto'; node.style.height = `${node.scrollHeight + 2}px`; };
+  node.oninput = fit;
+  node.onchange = () => onchange(node.value.trim());
+  node.onkeydown = event => {
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    if (node.value.trim() !== value) onchange(node.value.trim());
+  };
+  requestAnimationFrame(fit);
+  return node;
+}

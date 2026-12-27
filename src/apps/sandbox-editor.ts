@@ -66,6 +66,8 @@ import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
 const ROUTE_COLOUR = [0.25, 0.6, 1] as const;
+/** Nobody jumps onto them: how high they stand is of no use to the author. */
+const NOT_CLIMBED = new Set(['clerk', 'capsule']);
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -394,6 +396,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     dragEnd: () => host.dragItem?.end(),
     select: id => { setTool('select'); select(id); },
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
+    // « Fin du niveau » laid in a duct (docs/200): the tool lets go, the object is chosen.
+    addObject: entity => {
+      if (!draft) return false;
+      setTool('select');
+      const [named] = withFreshLabels(draft, [entity]);
+      if (!commit({ ...draft, entities: [...draft.entities, named!] }, named!.id)) return false;
+      message.textContent = `${named!.label} : posé dans le conduit (Ctrl+Z pour revenir).`;
+      return true;
+    },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
     commitPlan: room => commitPlan(room, undefined),
     // « Pièces » (PIECES-4): the storeys above the one shaped, hidden while it works; only what it hid comes back.
@@ -778,7 +789,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
-    const links = main!.slime || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
+    const links = main!.slime || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
     const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
