@@ -212,6 +212,9 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(room.entities.find(entity => entity.id === 'clerk-depart-bout')!.mesh?.hidden).toBe(true);
     expect(goes(world, [8.3, 20.9])).toBe(false);
     expect(world.player[0]).toBeLessThan(7.1);
+    // Straight on for ten metres before it: from there, no end in sight. And the way back stays free (greg, 2026-12-27).
+    expect(niveau1Plan().ducts!.find(duct => duct.id === WAY_OUT_DUCT)!.points[1]![0] - 7.1).toBeGreaterThan(10);
+    expect(goes(world, [4, 20.9], [1.7, 20.9])).toBe(true);
     // Only the end table gives the answer: nothing on the walls does any more.
     expect(exitWords(room.entities.find(entity => entity.id === taken))?.answer).toBe('NIVEAU SUIVANT');
     expect(JSON.stringify([room.reactions, room.entities.filter(entity => entity.id !== taken)]).toLowerCase()).not.toContain('niveau suivant');

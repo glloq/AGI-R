@@ -21,7 +21,7 @@ export interface ClerkWayOut {
   readonly duct: string;
   /** Where the duct finishes the level, on its floor, clear of the hatch. */
   readonly exit: readonly [x: number, z: number];
-  /** Something nobody sees that stops R-01 further on (middle on the floor, size x and z), where the duct seems to go on. */
+  /** Something nobody sees that stops R-01 further on (middle on the floor, size x and z), where the duct seems to go on: draw it straight for some ten metres more. */
   readonly stop?: { readonly at: readonly [x: number, z: number]; readonly size: readonly [width: number, depth: number] };
   /** Name of the way out, line and word of the end table, group of the reactions in « Orchestrer ». */
   readonly label: string;

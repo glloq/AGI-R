@@ -61,7 +61,7 @@ export function niveau1Plan(): FloorPlanInput {
       { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'wood', motion: 'slide', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
     ],
-    ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [8.4, 20.9], [8.4, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
+    ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [17.6, 20.9], [17.6, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
     lamps: [
       // The waiting room: warm bulbs over the old side, cold panels over the robots' one.
       { id: 'vieille-1', x: 9.5, z: 2, look: 'globe', color: '#ffc98a', intensity: 3.2 },
