@@ -1,7 +1,7 @@
-// Lots SORTIE-1/3/4 (scène de greg du 2026-12-20, docs/189) sur sa petite carte, « Retrait de la camisole » :
+// Lots SORTIE-1/3/4/5 (scène de greg du 2026-12-20, docs/189) sur sa petite carte, « Retrait de la camisole » :
 // R-01 commence en stagiaire (camisole) ; il roule sur le plateau, des cales tiennent ses chenilles, le
 // plateau le lève et le tourne dos au bras, qui tire la camisole (un 1er essai raté, puis un 2e), la montre
-// et la jette dans le chariot à linge ; ses bras sortent, la pince est rendue.
+// et la lance dans la poubelle ; ses bras sortent, la pince est rendue.
 import { expect, test } from '@playwright/test';
 import { untilPlayable } from './helpers';
 
@@ -31,7 +31,7 @@ test('Retrait de la camisole : le bras l’ôte à R-01 sur le plateau, ses bras
   // With AGI_R_SAVE_PHOTOS, a picture every quarter of a second (the frames of the report's GIF).
   const photos = process.env.AGI_R_SAVE_PHOTOS;
   if (photos) {
-    for (let frame = 0; frame < 80 && await canvas.getAttribute('data-cinematic') !== 'none'; frame++) {
+    for (let frame = 0; frame < 96 && await canvas.getAttribute('data-cinematic') !== 'none'; frame++) {
       await canvas.screenshot({ path: `${photos}/camisole-${String(frame).padStart(2, '0')}.png` });
       await page.clock.runFor(250);
     }

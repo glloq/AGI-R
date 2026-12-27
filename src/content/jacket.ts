@@ -19,6 +19,39 @@ export function tugPull(t: number): number {
   return Math.cos(after * 26) * Math.exp(-7 * after) * (1 - after / (TUG.seconds - TUG.release));
 }
 
+/**
+ * Pulled for good (lot SORTIE-5): three heaves, each further, then held trembling at `most` times the
+ * failed try's stretch. A gripper takes it at `take`; if none does, it snaps back from `release`.
+ */
+export const HAUL = { most: 2.1, take: 1.25, release: 1.5, seconds: 2.15 } as const;
+/** From, to (s), stretch reached: it gives a little between two heaves. */
+const HEAVES = [[0, 0.3, 0.95], [0.3, 0.42, 0.8], [0.42, 0.7, 1.5], [0.7, 0.8, 1.35], [0.8, 1.1, HAUL.most]] as const;
+
+/** The stretch at `t` seconds of the good pull, in the failed try's (1: `TUG.back`). */
+export function haulPull(t: number): number {
+  if (t <= 0 || t >= HAUL.seconds) return 0;
+  if (t >= HAUL.release) return HAUL.most * snapBack(t - HAUL.release) * (1 - (t - HAUL.release) / (HAUL.seconds - HAUL.release));
+  let from = 0;
+  for (const [start, end, to] of HEAVES) {
+    if (t < end) return from + (to - from) * (1 - Math.cos((t - start) / (end - start) * Math.PI)) / 2;
+    from = to;
+  }
+  return HAUL.most + 0.05 * Math.sin((t - 1.1) * 70);
+}
+
+/** What is left of a stretch `t` seconds after the cloth goes free: it springs past its shape a few times. */
+export const snapBack = (t: number) => Math.cos(t * 24) * Math.exp(-6 * t);
+
+/** Thrown into a bin: how far it rises above the higher end of its way, its weight (m/s², it hangs a little), its turns. */
+export const TOSS = { over: 0.85, gravity: 7, turns: 2 } as const;
+
+/** The throw from one height to another: its speed up, how long it flies (s). */
+export function tossFlight(from: number, to: number) {
+  const top = Math.max(from, to) + TOSS.over;
+  const up = Math.sqrt(2 * TOSS.gravity * (top - from));
+  return { up, seconds: up / TOSS.gravity + Math.sqrt(2 * (top - to) / TOSS.gravity) };
+}
+
 /** How much a point of the jacket follows the pull: its two front tips stay, all that is held goes. */
 export function tugShare(z: number): number {
   const t = Math.max(0, Math.min(1, (z + 0.19) / 0.19));

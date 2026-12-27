@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Box3, Group, Object3D, Vector3, type Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { JACKET_GRIP, TUG, tugPull } from '../src/content/jacket';
-import { ARM, camisoleClip, camisoleRoom, DROP_AT, LEAVE, SCENE, SECONDS, solveArm, SPOT, TAKE_AT, TUG_AT, TURN, TURNTABLE } from '../src/content/maps/camisole';
+import { HAUL, haulPull, JACKET_GRIP, tossFlight, TOSS, TUG, tugPull } from '../src/content/jacket';
+import { ARM, BIN, camisoleClip, camisoleRoom, DROP_AT, HAUL_AT, LANDED_AT, LEAVE, SCENE, SECONDS, solveArm, SPOT, TAKE_AT, TUG_AT, TURN, TURNTABLE } from '../src/content/maps/camisole';
 import { BETA_VEST_FILE } from '../src/rendering/robot-beta';
 import { RobotJacket } from '../src/rendering/robot-jacket';
 import { World } from '../src/runtime/world';
@@ -31,11 +31,18 @@ describe('Retrait de la camisole, la carte (SORTIE-4)', () => {
     settle(world, TUG_AT - 4.4 + 0.1);
     expect(world.jacketGesture?.mode).toBe('tug');
     expect(world.straitjacket).toBe(true);
-    settle(world, TAKE_AT - TUG_AT);
+    expect(world.jacketGesture?.hard).toBeUndefined();
+    settle(world, HAUL_AT - TUG_AT);
+    expect(world.jacketGesture).toMatchObject({ mode: 'tug', hard: true });
+    expect(world.straitjacket).toBe(true);
+    settle(world, TAKE_AT - HAUL_AT);
     expect(world.jacketGesture).toMatchObject({ mode: 'take', entity: ARM, part: 'outil' });
     expect(world.straitjacket).toBe(false);
     settle(world, DROP_AT - TAKE_AT);
-    expect(world.jacketGesture?.mode).toBe('drop');
+    const bin = camisoleRoom().entities.find(entity => entity.id === BIN)!;
+    expect(world.jacketGesture).toMatchObject({ mode: 'drop', into: [bin.position[0], bin.position[2]] });
+    // The clip's landing (sounds, the bin's knock) is the drawing's, within an image or two.
+    expect(LANDED_AT - DROP_AT).toBeCloseTo(tossFlight(1.33, 0.42).seconds, 1);
     settle(world, SECONDS - DROP_AT);
     expect(world.can('gripper')).toBe(true);
     expect(world.player[1]).toBeLessThan(0.07);
@@ -51,25 +58,79 @@ describe('Retrait de la camisole, la carte (SORTIE-4)', () => {
   });
 });
 
-describe('La camisole tirée, tenue, jetée (SORTIE-4)', () => {
+describe('La camisole tirée, tenue, jetée (SORTIE-4, SORTIE-5)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('s’étire puis reprend sa forme ; jetée, elle finit à plat à la hauteur voulue', async () => {
-    let now = 1000;
-    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  /** The jacket alone on a still chassis, its clock turned by hand. */
+  async function alone() {
+    const clock = { now: 1000 };
+    vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
     const bytes = readFileSync(`public/${BETA_VEST_FILE}`);
     const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
     const root = new Group();
     const chassis = new Object3D();
     root.add(chassis);
     const jacket = new RobotJacket((gltf.scene.getObjectByProperty('isMesh', true) as Mesh).geometry, chassis);
+    return { clock, root, jacket, place: () => new Box3().setFromObject(jacket.mesh, true) };
+  }
+
+  it('tirée à fond, elle s’étire deux fois plus, cède sans saut, puis reprend sa forme', async () => {
+    const { clock, root, jacket, place } = await alone();
+    const still = place();
+    const tug = { mode: 'tug', key: 'haul', hard: true } as const;
+    jacket.play(tug, undefined);
+    clock.now += HAUL.take * 1000;
+    jacket.play(tug, undefined);
+    const stretched = place();
+    expect(stretched.max.z - still.max.z).toBeCloseTo(TUG.back * haulPull(HAUL.take), 3);
+    expect(haulPull(HAUL.take)).toBeGreaterThan(2);
+    // Its front tips stay on R-01's arms.
+    expect(stretched.min.z).toBeCloseTo(still.min.z, 3);
+    const holder = new Object3D();
+    root.add(holder);
+    jacket.wear(false);
+    const take = { mode: 'take', key: 'take' } as const;
+    jacket.play(take, holder);
+    expect(place().max.z).toBeCloseTo(stretched.max.z, 3);
+    expect(place().min.z).toBeCloseTo(stretched.min.z, 3);
+    for (let k = 0; k < 75; k++) { clock.now += 20; jacket.play(take, holder); }
+    const size = place().getSize(new Vector3()), before = still.getSize(new Vector3());
+    expect(size.distanceTo(before)).toBeLessThan(0.01);
+    jacket.dispose();
+  });
+
+  it('lancée dans une poubelle, elle monte en cloche et finit debout dedans, d’où qu’elle parte', async () => {
+    const { clock, root, jacket, place } = await alone();
+    const holder = new Object3D();
+    root.add(holder);
+    jacket.wear(false);
+    jacket.play({ mode: 'take', key: 'take' }, holder);
+    holder.position.set(0.3, 1, 0.2);
+    const drop = { mode: 'drop', key: 'drop', rest: 0.2, into: [2.4, -0.6] } as const;
+    jacket.play(drop, undefined);
+    // It leaves from where the jaws are now.
+    const from = place().getCenter(new Vector3());
+    expect(from.y).toBeGreaterThan(1);
+    let top = 0;
+    for (let k = 0; k < 150 && jacket.busy; k++) { clock.now += 20; jacket.play(drop, undefined); top = Math.max(top, place().getCenter(new Vector3()).y); }
+    expect(jacket.busy).toBe(false);
+    expect(top).toBeCloseTo(from.y + TOSS.over, 1);
+    const box = place(), middle = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
+    expect(Math.hypot(middle.x - 2.4, middle.z + 0.6)).toBeLessThan(0.04);
+    expect(box.min.y).toBeCloseTo(0.2, 1);
+    expect(size.y).toBeGreaterThan(Math.max(size.x, size.z));
+    jacket.dispose();
+  });
+
+  it('s’étire puis reprend sa forme ; jetée, elle finit à plat à la hauteur voulue', async () => {
+    const { clock, root, jacket, place } = await alone();
     const back = () => { jacket.mesh.geometry.computeBoundingBox(); return jacket.mesh.geometry.boundingBox!.max.z; };
     const still = back();
     jacket.play({ mode: 'tug', key: 'tug' }, undefined);
-    now += TUG.strain * 1000;
+    clock.now += TUG.strain * 1000;
     jacket.play({ mode: 'tug', key: 'tug' }, undefined);
     expect(back() - still).toBeCloseTo(TUG.back * tugPull(TUG.strain), 3);
-    now += TUG.seconds * 1000;
+    clock.now += TUG.seconds * 1000;
     jacket.play({ mode: 'tug', key: 'tug' }, undefined);
     expect(back()).toBeCloseTo(still, 6);
     // Taken by a holder that goes up and aside, then let go.
@@ -80,15 +141,14 @@ describe('La camisole tirée, tenue, jetée (SORTIE-4)', () => {
     const take = { mode: 'take', key: 'take' } as const;
     jacket.play(take, holder);
     for (let k = 0; k < 50; k++) {
-      now += 20;
+      clock.now += 20;
       holder.position.y += 0.012;
       holder.position.x += 0.01;
       jacket.play(take, holder);
     }
-    const place = () => new Box3().setFromObject(jacket.mesh, true);
     expect(place().getCenter(new Vector3()).y).toBeGreaterThan(0.4);
     for (let k = 0; k < 100; k++) {
-      now += 20;
+      clock.now += 20;
       jacket.play({ mode: 'drop', key: 'drop', rest: 0.3 }, undefined);
     }
     expect(jacket.busy).toBe(false);
