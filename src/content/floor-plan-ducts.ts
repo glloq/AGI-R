@@ -1214,7 +1214,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const strip = round(grade > EPS ? Math.min(0.3, length * 0.6) : Math.min(1.2, length * 0.6));
       const middle = side.axis === 'x' ? (side.from[0] + side.to[0]) / 2 : (side.from[1] + side.to[1]) / 2;
       entities.push({
-        id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière · conduit ${ductName(duct.id)}`, structure: 'light', solid: false, castShadow: false,
+        id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière ${index + 1} · conduit ${ductName(duct.id)}`, structure: 'light', solid: false, castShadow: false,
         // Under its roof where it is (greg 2026-12-20 « bien placer les lumières »): on a slope, at
         // the height of its middle, not of its higher end.
         position: [round((side.from[0] + side.to[0]) / 2), round(levelAlong(duct, index, middle) + height - 0.02 - grade * strip / 2), round((side.from[1] + side.to[1]) / 2)],

@@ -303,7 +303,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-history { display: inline-flex; gap: 4px; flex: none; }
 .studio-file-status { position: absolute; left: 10px; right: 10px; top: 100%; z-index: 6; margin-top: 4px; padding: 4px 8px; border-radius: 5px;
   background: rgba(12, 17, 21, .92); color: #d8e3e8; font-size: .8rem; }
-.studio-file-status:empty { display: none; }
+.studio-file-status:empty, .studio-file-status[data-past] { display: none; }
 .studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-title h1.can-rename { cursor: text; }
 .studio-title h1.can-rename:hover { text-decoration: underline dotted; }

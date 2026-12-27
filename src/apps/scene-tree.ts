@@ -1,6 +1,7 @@
 import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
 import { OPENING_DEFAULTS, ROOM_LIGHT_MODES } from '../content/floor-plan-data';
 import { bareOpenings } from '../content/plan-openings';
+import { doorRooms } from '../content/floor-plan';
 import { planRoomGroups } from '../content/room-groups';
 import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
@@ -199,13 +200,14 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       markLight(lights, id);
       list.append(lights);
       // Roots of the group: members whose support is not in the same room.
-      for (const node of sceneTree(subset)) list.append(item(node, selected, active));
+      for (const node of sceneTree(subset)) list.append(item(node, selected, active, name));
       li.append(list);
     }
     return li;
   }
 
-  function item(node: TreeNode, selected: ReadonlySet<string>, active: string | undefined): HTMLLIElement {
+  /** `inside`: the room whose branch it stands in, not said again after its name (« Mur · Accueil »). */
+  function item(node: TreeNode, selected: ReadonlySet<string>, active: string | undefined, inside?: string): HTMLLIElement {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');
     li.dataset.treeItem = node.entity.id;
@@ -230,7 +232,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     } else toggle.disabled = true;
     const label = document.createElement('span');
     label.className = 'scene-tree-label';
-    label.textContent = node.entity.label;
+    label.textContent = inside && node.entity.structure && node.entity.label.endsWith(` · ${inside}`) ? node.entity.label.slice(0, -inside.length - 3) : node.entity.label;
     // Mesh kind (Config Mesh): grey visual, green simple, blue geometric, yellow trigger.
     const mark = meshKindMark(meshKind(node.entity));
     const tag = document.createElement('span');
@@ -370,7 +372,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const openingRows = bare.length ? [branch('level:openings', 'Ouvertures sans cadre', `${bare.length}`, {
       mark: iconMark('plan', 'Ouvertures'),
       title: 'Arches et passages nus : rien à cliquer dans la vue, ils se changent dans l’outil « Portes et trappes »',
-      children: () => bare.map(door => branch(`opening:${door.id}`, door.id, OPENING_DEFAULTS[door.kind].label.replace(/ \(.*/, ''), {
+      children: () => bare.map(door => branch(`opening:${door.id}`, doorRooms(room.floorPlan!, door), OPENING_DEFAULTS[door.kind].label.replace(/ \(.*/, ''), {
         title: 'Changer ou supprimer cette ouverture dans l’outil « Portes et trappes »',
         onClick: () => level?.openOpening?.(door.id),
       })),

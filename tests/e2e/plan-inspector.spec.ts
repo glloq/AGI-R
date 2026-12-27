@@ -37,7 +37,10 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   await floor.locator('[data-surface-tab="room"]').click();
   await floor.locator('[data-plan-room-name="hall"]').fill('Grand hall');
   await floor.locator('[data-plan-room-name="hall"]').press('Enter');
-  await expect(page.locator('[data-tree-item="plan-floor-hall"]')).toContainText('Grand hall');
+  // The tree says the name on the branch of the room, not again after its floor (docs/200).
+  const branch = page.locator('[data-tree-item="room:hall"]');
+  await expect(branch.locator('.scene-tree-label').first()).toHaveText('Grand hall');
+  await expect(branch.locator('[data-tree-item="plan-floor-hall"] .scene-tree-label').first()).toHaveText('Sol');
   await expect(floor.locator('[data-plan-lock]')).toHaveAttribute('data-plan-lock', 'true');
   await floor.locator('[data-plan-lock]').click();
   await expect(page.locator('[data-plan-element="room:hall"] [data-plan-lock]')).toHaveAttribute('data-plan-lock', 'false');
