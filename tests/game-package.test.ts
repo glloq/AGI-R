@@ -4,7 +4,7 @@ import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { levelReach } from '../src/content/level-reach';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { n1Room } from '../src/content/maps/une-piece';
-import { publishedManifest, publishedRooms } from '../src/content/published-game';
+import { niveau2Manifest, niveau2Rooms, publishedManifest, publishedRooms } from '../src/content/published-game';
 import { gamePackageOf } from '../src/content/game-export';
 import { GAME_PACKAGE_VERSION, readGamePackage, readPackagedLevel } from '../src/content/game-package';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
@@ -15,7 +15,8 @@ import { World } from '../src/runtime/world';
 
 /**
  * Game packages written by the Studio's export and kept equal to it here (lot G3, ADR 0103): the
- * published game (`public/game/`, the level 01, played at the site's root), the former one (`tests/fixtures/jeu-n1/`,
+ * published game (`public/game/`, the level 01, played at the site's root), the level 02 (`public/niveau-2/game/`, at
+ * niveau-2/), the former one (`tests/fixtures/jeu-n1/`,
  * the empty room N1: a light game for the e2e tests that look at the player, not at a level) and the former campaign
  * « Complexe R-01 » (`tests/fixtures/campagne-r01/`, the engine's multi-room test package, served
  * in place of the published one by the e2e tests that cross rooms). After a change of a level or of
@@ -23,6 +24,7 @@ import { World } from '../src/runtime/world';
  */
 const PACKAGES = [
   { name: 'jeu publié (niveau 01)', dir: 'public/game', rooms: publishedRooms(), manifest: publishedManifest as unknown, interactions: 0 },
+  { name: 'niveau 02', dir: 'public/niveau-2/game', rooms: niveau2Rooms(), manifest: niveau2Manifest as unknown, interactions: 0 },
   { name: 'ancien jeu publié (N1)', dir: 'tests/fixtures/jeu-n1', rooms: [n1Room()], manifest: { id: 'agi-r-n1', title: 'AGI-R', entry: 'niveau-n1', migratesFrom: [], routes: [] }, interactions: 0 },
   { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
 ];

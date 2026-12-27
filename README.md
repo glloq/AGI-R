@@ -6,9 +6,9 @@ AGI-R (à lire « agir ») est un jeu d'énigmes en 3D dans le navigateur, livr�
 
 ## Essayer
 
-**[▶ Jouer au niveau 1 · Recrutement](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=niveau-1)**
+**[▶ Jouer au niveau 1 · Recrutement](https://glloq.github.io/AGI-R/)**
 
-**[▶ Jouer au niveau 2 · Qualification](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=niveau-2)**
+**[▶ Jouer au niveau 2 · Qualification](https://glloq.github.io/AGI-R/niveau-2/)**
 
 **[Niveau 3 · Relève de nuit V13](docs/niveau-3/README.md)** — carte jouable du Lab avec procédure photo H03.
 
@@ -25,7 +25,7 @@ AGI-R (à lire « agir ») est un jeu d'énigmes en 3D dans le navigateur, livr�
 | Acoustic Lab | Le banc du moteur sonore | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=acoustic-lab) · [Lab](https://glloq.github.io/AGI-R/Lab/acoustic-lab) |
 | Campagne R‑01 | Sept salles enchaînées, avec sauvegarde | [Jouer](https://glloq.github.io/AGI-R/studio/#/play) |
 
-Les niveaux 1 et 2 s'ouvrent aussi dans le Lab : [niveau 1](https://glloq.github.io/AGI-R/Lab/niveau-1), [niveau 2](https://glloq.github.io/AGI-R/Lab/niveau-2). La [racine du site](https://glloq.github.io/AGI-R/) joue le niveau 1.
+Les niveaux 1 et 2 s'ouvrent aussi dans le Lab : [niveau 1](https://glloq.github.io/AGI-R/Lab/niveau-1), [niveau 2](https://glloq.github.io/AGI-R/Lab/niveau-2).
 
 ## Commandes
 
