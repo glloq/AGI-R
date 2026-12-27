@@ -95,7 +95,8 @@ describe('roulement de R-01 selon le sol (MS-4)', () => {
     expect(player.rollingKind).toBeUndefined();
     expect(player.rollingGain).toBe(0);
     player.stop();
-    expect(made.slice(1).every(node => node.disconnect.mock.calls.length > 0)).toBe(true);
+    // Both volumes stay for the next sounds, every node of the voice is released.
+    expect(made.filter(node => node.disconnect.mock.calls.length > 0)).toHaveLength(6);
     player.dispose();
   });
 
