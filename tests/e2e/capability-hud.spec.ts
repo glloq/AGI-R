@@ -120,7 +120,7 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   await page.locator('[data-rx-reaction="repair-lamp"]').click();
   await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Réparer la capacité « Lampe »');
   await expect(page.locator('[data-rx-card] [data-key="do.0.subject"]')).toHaveValue('k:lamp');
-  await expect(page.locator('[data-rx-card] [data-key="do.0.verb"] option')).toHaveText(['Faire connaître', 'Cacher', 'Mettre en panne', 'Réparer', 'Couper', 'Rétablir', 'Installer']);
+  await expect(page.locator('[data-rx-card] [data-key="do.0.verb"] option')).toHaveText(['Installer', 'Faire connaître', 'Cacher', 'Mettre en panne', 'Réparer', 'Couper', 'Rétablir']);
   await page.locator(hooks.atelier.construire).click();
 
   // Testing the level: the same runtime, the edited start states.

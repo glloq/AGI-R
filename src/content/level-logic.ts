@@ -1,3 +1,4 @@
+import { isSecondLeaf } from './approach-door';
 import type { Room } from './room';
 import type { Reaction } from './reactions';
 import { reactionSummary } from './reaction-words';
@@ -166,7 +167,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   const ruleLines: LogicLine[] = [];
   const wired = new Map<string, Set<string>>();
   for (const group of ruleSentences(room)) {
-    for (const sentence of group.sentences) ruleLines.push(ruleLine(room, sentence, group.label));
+    for (const sentence of group.sentences) if (!isSecondLeaf(sentence.edge.to)) ruleLines.push(ruleLine(room, sentence, group.label));
   }
   for (const link of room.links) {
     const target = room.entities.find(entity => entity.id === link.to);

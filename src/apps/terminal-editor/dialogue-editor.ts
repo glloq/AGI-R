@@ -235,8 +235,13 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   linkTo.setAttribute('aria-label', 'Relier le nœud choisi à…');
   linkTo.title = 'Relier une sortie libre du nœud choisi à un nœud déjà posé (plusieurs réponses peuvent mener à la même suite)';
   linkTo.dataset.dlgLinkTo = '';
+  // Three questions are three « Mots »: what each one says tells them apart (docs/200).
+  const saidNode = (of: Dialogue, node: DialogueNode) => {
+    const text = 'text' in node && node.text ? node.text : '';
+    return text ? `${calledNode(of, node.id)} · « ${text.length > 32 ? `${text.slice(0, 31)}…` : text} »` : calledNode(of, node.id);
+  };
   const linkable = chosenNode && nodeOuts(chosenNode).length ? chosenNode : undefined;
-  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(calledNode(dialogue, node.id), node.id)) : []));
+  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(saidNode(dialogue, node), node.id)) : []));
   linkTo.disabled = !linkable;
   linkTo.onchange = () => {
     if (!dialogue || !linkable || !linkTo.value) return;

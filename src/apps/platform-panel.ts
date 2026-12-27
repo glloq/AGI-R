@@ -1,3 +1,4 @@
+import { isInteractive } from '../content/reaction-words';
 import { wayTracing } from './way-tool';
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
@@ -441,9 +442,20 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
   return box;
 }
 
-/** What may command a platform: the yes/no outputs of the other objects of the room. */
+/**
+ * What may command a platform: the yes/no outputs of the other objects of the room, the nearest
+ * control or plate first (docs/200): the first one is taken, and a door elsewhere was.
+ */
 function signalSources(entity: Entity, room: Room | undefined) {
-  return room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+  if (!room) return [];
+  const found = ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@'));
+  const objects = new Map(room.entities.map(item => [item.id, item]));
+  const rank = (id: string) => {
+    const item = objects.get(id)!;
+    return item.structure ? 2 : isInteractive(item) || ['plate', 'weight-plate'].includes(item.mechanism?.type ?? '') ? 0 : 1;
+  };
+  const away = (id: string) => Math.hypot(...objects.get(id)!.position.map((value, axis) => value - entity.position[axis]!));
+  return found.sort((a, b) => rank(a.entity!) - rank(b.entity!) || away(a.entity!) - away(b.entity!));
 }
 
 /** What sends a number: a step button, a selector… */

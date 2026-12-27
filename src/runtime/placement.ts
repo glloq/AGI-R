@@ -1,4 +1,5 @@
 import { unseenVolume } from '../content/unseen-volumes';
+import { isDuctRoof } from '../content/floor-plan-ducts';
 import type { Entity, Room } from '../content/room';
 import { UPRIGHT_SUPPORTS } from '../content/room';
 import type { Face } from '../content/surface-materials';
@@ -57,6 +58,9 @@ export function surfaceHit(room: Pick<Room, 'entities'>, origin: Vec3, direction
 /** Where a catalogue element may be placed: on top of things, on walls, under the ceiling, or anywhere. */
 export type Mount = 'floor' | 'wall' | 'ceiling' | 'any';
 
+/** Side of an unseen volume laid in a duct (m): clear of the walls of the usual one. */
+const IN_DUCT = 0.46;
+
 export interface Placement {
   readonly entity: Entity;
   readonly valid: boolean;
@@ -75,9 +79,17 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
   const kind = hit.normal[1] > 0.5 ? 'floor' : hit.normal[1] < -0.5 ? 'ceiling' : 'wall';
   if (mount !== 'any' && mount !== kind) {
     const where = { floor: 'sur une surface horizontale', wall: 'sur une paroi verticale', ceiling: 'au plafond' }[mount];
-    return { entity, valid: false, reason: `Cet élément se pose ${where}.` };
+    return { entity, valid: false, reason: `Cet élément se pose ${where} : ici, le curseur est sur « ${hit.entity.label} ».` };
   }
   let placed: Entity = structuredClone(entity);
+  const unseen = unseenVolume(entity);
+  if (unseen && kind === 'floor' && isDuctRoof(hit.entity.id)) {
+    // Dropped on a duct, a zone or the end of the level goes inside, between its walls (docs/200):
+    // R-01 drives through it there, not over the roof.
+    const under = surfaceHit(room, [hit.point[0], hit.entity.position[1] - hit.entity.size[1] / 2 - 0.01, hit.point[2]], [0, -1, 0]);
+    if (under) hit = under;
+    placed.size = [Math.min(placed.size[0], IN_DUCT), placed.size[1], Math.min(placed.size[2], IN_DUCT)];
+  }
   if (kind === 'wall') {
     // Wall items face the room: quarter turns bring their front (+Z) along the normal, and every
     // stored direction (marking side, light aim, door travel) turns with them.
@@ -93,7 +105,8 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
   // The grid applies in the surface plane; the distance to the surface follows the contact.
   for (let k = 0; k < 3; k++) if (k !== axis) position[k] = snap(position[k]!, grid);
   placed = { ...placed, position: position.map(value => Number(value.toFixed(3))) as Vec3 };
-  const blocker = overlapping(room, placed);
+  // What the game never draws may cross a wall or a duct: nothing touches it.
+  const blocker = unseen ? undefined : overlapping(room, placed);
   return blocker
     ? { entity: placed, valid: false, reason: `Chevauche « ${blocker.label} ».` }
     : { entity: placed, valid: true };

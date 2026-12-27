@@ -66,13 +66,27 @@ export const DIALOGUE_TEMPLATES: readonly DialogueTemplate[] = [
     ],
   },
   {
-    id: 'ecrit', label: 'Réponse écrite', summary: 'Une question au téléphone ; le joueur écrit, ses mots choisissent la suite ; un mot de passe envoie un message.',
+    id: 'ecrit', label: 'Réponse écrite', summary: 'Une question au téléphone ; le joueur écrit, ses mots choisissent la suite. Le bon mot envoie un message ; sinon, elle redemande.',
     nodes: [
       start('question'),
       { kind: 'typed', id: 'question', at: [C, 0], text: 'Quel est le mot de passe ?', outs: [{ label: 'bon mot', words: ['robot'], next: 'bravo', send: 'mot-de-passe' }], other: { next: 'rate' } },
       { kind: 'say', id: 'bravo', at: [2 * C, -R / 2], channel: 'phone', say: 'bravo', mood: 'happy', next: 'fin' },
-      { kind: 'say', id: 'rate', at: [2 * C, R / 2], channel: 'phone', say: 'fail', mood: 'concerned', next: 'fin' },
+      // It says « encore un essai »: the question comes back.
+      { kind: 'say', id: 'rate', at: [2 * C, R / 2], channel: 'phone', say: 'fail', mood: 'concerned', next: 'question' },
       { kind: 'end', id: 'fin', at: [3 * C, 0] },
+    ],
+  },
+  {
+    id: 'examen', label: 'Examen : deux mots à trouver', summary: 'Deux questions à la suite, chacune redemandée avec un indice tant que le mot écrit n’est pas le bon ; puis « examen-reussi » part vers Orchestrer.',
+    nodes: [
+      start('consigne'),
+      { kind: 'say', id: 'consigne', at: [C, 0], channel: 'phone', text: 'Examen. Trouvez les mots, écrivez-les ici. Vous pouvez vous déplacer : je reste en ligne.', next: 'mot-1' },
+      { kind: 'typed', id: 'mot-1', at: [2 * C, 0], text: 'Quel est le premier mot ?', outs: [{ label: 'bon mot', words: ['robot'], next: 'mot-2', send: 'mot-1-trouve' }], other: { next: 'indice-1' } },
+      { kind: 'say', id: 'indice-1', at: [2 * C, 1.6 * R], channel: 'phone', text: 'Non. Un indice : regardez de plus près.', next: 'mot-1' },
+      { kind: 'typed', id: 'mot-2', at: [3 * C, 0], text: 'Exact. Quel est le deuxième mot ?', outs: [{ label: 'bon mot', words: ['usine'], next: 'bravo', send: 'mot-2-trouve' }], other: { next: 'indice-2' } },
+      { kind: 'say', id: 'indice-2', at: [3 * C, 1.6 * R], channel: 'phone', text: 'Non. Un indice : changez de hauteur.', next: 'mot-2' },
+      { kind: 'say', id: 'bravo', at: [4 * C, 0], channel: 'phone', say: 'bravo', mood: 'happy', next: 'fin' },
+      { kind: 'end', id: 'fin', at: [5 * C, 0], send: 'examen-reussi' },
     ],
   },
 ];

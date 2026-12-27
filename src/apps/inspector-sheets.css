@@ -34,7 +34,7 @@
 .fitting-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fitting-supply { font-size: 12px; }
 .object-settings [data-parts-settings] .settings-slider, [data-parts-settings] .settings-slider { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) !important; }
-[data-parts-settings] .settings-slider select { width: 100%; }
+:is([data-parts-settings], .platform-settings) .settings-slider select { width: 100%; }
 /* An option of a platform (docs/103): a fold whose title reads like the former heading. */
 .platform-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .platform-fold[open] { display: grid; gap: 6px; }

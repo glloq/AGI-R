@@ -117,7 +117,16 @@ export function mount(host: HTMLElement) {
     models.dress(dressed, editing?.editor.document ?? dressed.world.room, () => active && session === dressed);
   };
   const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
-  const editStatus = host.querySelector('[data-edit-status]')!;
+  const editStatus = host.querySelector<HTMLElement>('[data-edit-status]')!;
+  // It stands over the tabs of the left panel: read, it goes (docs/200). The bar at the bottom keeps it.
+  let statusTimer = 0;
+  const statusSeen = () => { clearTimeout(statusTimer); editStatus.dataset.past = ''; };
+  editStatus.onclick = statusSeen;
+  new MutationObserver(() => {
+    clearTimeout(statusTimer);
+    delete editStatus.dataset.past;
+    statusTimer = window.setTimeout(statusSeen, 8000);
+  }).observe(editStatus, { childList: true, characterData: true, subtree: true });
   let active = false;
   let mounted = true;
   // A room edited and not exported survives a reload or a crash (docs/39 § 10.6): counted on the

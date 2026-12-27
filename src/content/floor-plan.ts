@@ -582,7 +582,7 @@ function doorFrames(plan: FloorPlan, segments: readonly Segment[]) {
       base: doorBase(door, segments), height: door.height, wall: plan.wall, ceiling: segmentHeight(plan, first),
     };
     const size = door.kind === 'crawl' ? 'crawl' as const : 'door' as const;
-    return [{ door, opening, size, entity: { ...frameFor(opening, { style: door.frame, size }), id: `plan-frame-${door.id}`, label: `Encadrement · ${door.id}`, structure: 'lintel' } as Entity }];
+    return [{ door, opening, size, entity: { ...frameFor(opening, { style: door.frame, size }), id: `plan-frame-${door.id}`, label: nameOf(`Encadrement · ${doorRooms(plan, door, segments)}`), structure: 'lintel' } as Entity }];
   });
 }
 
