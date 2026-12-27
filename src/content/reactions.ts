@@ -7,7 +7,7 @@ import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
-import { capabilityIds, capabilityOps } from './level-settings';
+import { capabilityIds, capabilityOps, taughtCapabilities } from './level-settings';
 import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
 import { artworkIds } from './surface-materials';
 import { statIds, type StatId } from './play-stats';
@@ -44,8 +44,8 @@ export const REACTION_LIMITS = {
   wait: 600, every: 600,
 } as const;
 
-/** How « Afficher un message » shows it (absent: a subtitle); `party`: the title, and paper confetti falling in front of the camera. */
-export const sayStyles = ['title', 'note', 'party'] as const;
+/** How « Afficher un message » shows it (absent: a subtitle); `big`: a word or a digit read at a glance (a count, STOP); `party`: the title, and paper confetti falling in front of the camera. */
+export const sayStyles = ['title', 'note', 'party', 'big'] as const;
 export type SayStyle = (typeof sayStyles)[number];
 export const comparisons = ['equal', 'at-least', 'at-most'] as const;
 export type Comparison = (typeof comparisons)[number];
@@ -57,9 +57,15 @@ export const compareValue = (mode: Comparison, value: number, target: number) =>
 
 /** Z-11 (greg 2026-12-12): kept between the plays of the level, on the player's machine (a counter of tries, a flag « déjà vu »…). */
 const keep = z.optional(z.literal(true));
+/**
+ * A counter shown on the player's screen as a countdown while it is above zero (greg 2026-12-26):
+ * its value is the time left, in seconds or in tenths. The level makes it go down; zero hides it.
+ */
+export const hudUnits = ['seconds', 'tenths'] as const;
+const hud = z.optional(z.enum(hudUnits));
 const memorySchema = z.discriminatedUnion('kind', [
   z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false), keep }),
-  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0), keep, hud }),
   /** The step of a puzzle: one of `values`; its signal is the number of the step (1 to N). */
   z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)), keep }),
 ]);
@@ -816,6 +822,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'capability': if (step.op === 'teach' && !taughtCapabilities.includes(step.capability)) issue([...at, 'op'], 'Seul l’appareil photo a une explication à l’écran.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
         case 'companion': if (!entities.get(step.entity)?.companion) issue([...at, 'entity'], 'Cette action commande un robot quadrupède absent du niveau, ou qui ne réagit pas à R-01.'); break;
         case 'clerk':

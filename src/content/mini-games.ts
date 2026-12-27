@@ -15,6 +15,8 @@ export type MiniGameId = typeof ALL_MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
   readonly generation: Generation;
+  /** Other generations whose cabinet also takes it (docs/198: the memory console on a G0 terminal). */
+  readonly also?: readonly Generation[];
   readonly ready?: true;
   readonly label: string;
   /** « grid »: the size is the side of the grid (3 to 6); « arcade »: the size is the level (3 easy … 6 expert). */
@@ -26,6 +28,8 @@ export interface MiniGameInfo {
   /** MJ-3 (answer 566): what « lives » and « goal » mean for this game, when the author may set them. */
   readonly lives?: string;
   readonly goal?: string;
+  /** What `from` means, when the first round may ask for more than one (docs/198). */
+  readonly from?: string;
 }
 
 /**
@@ -58,7 +62,7 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   pairs: { generation: 'g1', ready: true, label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
   lights: { generation: 'g0', ready: true, label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
   sliding: { generation: 'g0', ready: true, label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
-  sequence: { generation: 'g1', ready: true, label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
+  sequence: { generation: 'g1', also: ['g0'], ready: true, label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code', from: 'Longueur au départ' },
   pipes: { generation: 'g2', ready: true, label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
   dodge: { generation: 'g1', ready: true, label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
   paddle: { generation: 'g1', ready: true, label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
@@ -123,7 +127,7 @@ export function inkOn(hex: string) {
 
 /** Readiness is independent of a title's permanent home. No generation means the original 18. */
 export const catalogue = (generation?: Generation): readonly MiniGameId[] => generation === undefined
-  ? MINI_GAME_IDS : ALL_MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === generation && MINI_GAMES[id].ready);
+  ? MINI_GAME_IDS : ALL_MINI_GAME_IDS.filter(id => (MINI_GAMES[id].generation === generation || MINI_GAMES[id].also?.includes(generation)) && MINI_GAMES[id].ready);
 
 export const defaultGame = (id: Generation) => id === 'g1' ? 'paddle' : catalogue(id)[0]!;
 
