@@ -15,7 +15,8 @@ import type { World } from '../../runtime/world';
  *   R-01 stands (no notification on entering it); a click opens the phone;
  * - the phone (C): one conversation per AI (her messages, the answers to pick, her pictures), the only
  *   place to answer; with several AIs, a menu says who writes, what is unread and who waits for an
- *   answer (lot TEL-1, docs/187). An AI is listed once she wrote, or when the level lets the player write to her;
+ *   answer (lot TEL-1, docs/187). A question opens it by itself on her conversation, once R-01 stands
+ *   still (lot TEL-2, greg 2026-12-27), and it goes away when R-01 drives off, the question answered; An AI is listed once she wrote, or when the level lets the player write to her;
  * - without network, a bubble in the 3D view by the speaker she speaks through: no shadow, no
  *   button, it only floats a few seconds.
  * Loaded on demand, only in a level that uses her; its DOM changes only when what it shows does.
@@ -37,10 +38,14 @@ export interface ZiaUiOptions {
   /** VOIX-1 (docs/109): says her words aloud in the voice of the AI that writes; `from` as for `sound`. */
   speak?(post: ZiaPost, from?: string): void;
   expose(value: string): void;
+  /** TEL-2: R-01 is driven, or the picture is taken (a shot, another window): the phone does not open by itself now. */
+  busy(): 'driving' | 'taken' | false;
   /** Asks for a frame (a click changed what shows). */
   wake(): void;
 }
 
+/** TEL-2: how long R-01 must have stood still before a question opens the phone (s). */
+const STILL = 0.5;
 /** Letters per second of her words on a medium network. */
 const TYPING = 24;
 /** Seconds a notification or a bubble stays: a base, then per letter, then for a question. */
@@ -223,6 +228,10 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let notifyShown = '-';
   let phoneShown = '-';
   let badge = -1;
+  /** TEL-2: the question that will open the phone, since when R-01 stands still, and whether the phone opened by itself. */
+  let asking: ZiaPost | undefined;
+  let stillSince: number | undefined;
+  let openedAlone = false;
   const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number }[] = [];
   /** Lot ZIA-NOEUDS-5: how far the bubble stands out of its speaker, toward the player (m). */
   const BUBBLE_OUT = 0.35;
@@ -256,6 +265,24 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
 
+  /** TEL-2: a message still waiting for an answer, to pick or to write. */
+  const open = (post: ZiaPost) => (post.choices ? post.answered === undefined && zia.state.posts.includes(post) : world.dialogues.asks(post.seq));
+  const opensPhone = (post: ZiaPost) => open(post) && world.room.settings?.voices?.[post.who ?? 'zia']?.quiet !== true;
+
+  /** TEL-2: opens the phone on the question asked as soon as R-01 stands still; puts it away when R-01 drives off, nothing left to answer. */
+  function follow() {
+    const busy = options.busy();
+    if (busy || world.airborne) stillSince = undefined;
+    else stillSince ??= world.seconds;
+    if (asking && (!open(asking) || !phone.hidden)) asking = undefined;
+    if (asking && network >= ZIA_ANSWER_NETWORK && stillSince !== undefined && world.seconds - stillSince >= STILL) {
+      setPhone(true, asking.who ?? 'zia');
+      asking = undefined;
+      openedAlone = true;
+    } else if (asking && stillSince !== undefined) options.wake();
+    else if (openedAlone && busy === 'driving' && !phone.hidden && shown !== 'menu' && !waitsFor(shown)) setPhone(false);
+  }
+
   /** Shows a conversation, or the menu of all of them. */
   function show(next: AiCastId | 'menu') {
     if (shown !== 'menu') drafts.set(shown, typingInput.value);
@@ -279,6 +306,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       return;
     }
     phone.hidden = !open;
+    openedAlone = false;
     wifi.setAttribute('aria-expanded', String(open));
     notifyShown = '-';
     const all = contacts();
@@ -556,12 +584,14 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
             // The menu shows her on her row; her own conversation shows the message itself.
             if (phone.hidden || (shown !== 'menu' && !viewed(post.who ?? 'zia'))) {
               notifying = { post, until: world.seconds + readSeconds(ziaText(post), !!post.choices) };
+              if (opensPhone(post)) asking = post;
             }
           }
         }
         seen = said;
         changed = true;
       }
+      follow();
       if (notifying && (world.seconds > notifying.until || network === 0)) notifying = undefined;
       if (renderNotify()) changed = true;
       // Lot IA-3: the notification shows the face of the AI that writes, in her own mood.
