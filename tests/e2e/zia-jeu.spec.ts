@@ -23,7 +23,8 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
       { id: 'oui', label: 'Oui', when: [{ on: 'message', message: 'oui' }], rerun: 'ignore',
         do: [{ do: 'zia', text: 'Merci ! Un souvenir pour toi.', mood: 'happy', image: 'landscape' }, { do: 'wait', seconds: 1.5 },
           { do: 'zia-network', value: 0 }, { do: 'zia', text: 'Coupure : je parle par le haut-parleur.' },
-          { do: 'zia', text: 'Ça va ?', choices: [{ label: 'Oui', send: 'ok' }] }] },
+          { do: 'zia', text: 'Ça va ?', choices: [{ label: 'Oui', send: 'ok' }] },
+          { do: 'wait', seconds: 12 }, { do: 'zia-network', value: 3 }] },
     ],
   };
   await openTestRoom(page, room, { start: 'sandbox' });
@@ -53,12 +54,9 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   await expect(phone.locator('.zia-phone-mood')).toContainText('joyeuse');
   await page.screenshot({ path: test.info().outputPath('zia-telephone.png') });
   // The network is cut: the phone closes and does not open again (answer 481); her words float by
-  // the speaker; her question waits, shown compact with a red network icon (answer 482).
+  // the speaker; her question waits, and nothing announces it (TEL-3).
   await expect(wifi).toHaveAttribute('data-level', '0');
   await expect(phone).toBeHidden();
-  await expect(notify).toHaveAttribute('data-compact', 'true');
-  await expect(notify).toContainText('Un message en attente du réseau');
-  await expect(notify.locator('[data-zia-notify-net]')).toHaveAttribute('data-level', '0');
   const bubble = page.locator('[data-zia-bubble]');
   await expect(bubble).toContainText('Coupure : je parle par le haut-parleur.');
   await expect(bubble).toBeVisible();
@@ -74,7 +72,18 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   await page.keyboard.press('c');
   await wifi.click();
   await expect(phone).toBeHidden();
+  await expect(notify).toBeHidden();
+  await expect(wifi).toHaveAttribute('data-unread', '');
+  await expect(wifi).toHaveAttribute('data-level', '0');
   await page.screenshot({ path: test.info().outputPath('zia-bulle.png') });
+  // The network is back: her question comes with its notification; the speaker's words are not in the phone.
+  await expect(wifi).toHaveAttribute('data-level', '3', { timeout: 60_000 });
+  await expect(notify).toContainText('Ça va ?');
+  await expect(wifi).toHaveAttribute('data-unread', '1');
+  await notify.click();
+  await expect(phone).toContainText('Ça va ?');
+  await expect(phone).toContainText('Merci ! Un souvenir pour toi.');
+  await expect(phone).not.toContainText('Coupure : je parle par le haut-parleur.');
 });
 
 test('ZIA : le joueur lui écrit au téléphone, elle répond à ses mots-clés (ZA-3)', async ({ page }) => {

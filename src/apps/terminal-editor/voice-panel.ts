@@ -98,7 +98,7 @@ export function mountVoicePanel(host: VoicePanelHost) {
   const element = h('details', { className: 'voice-panel' }, summary,
     h('label', { className: 'voice-row' }, h('span', { textContent: 'Voix' }), base),
     knobs,
-    h('label', { className: 'voice-row voice-mute', title: 'Ses messages sortent du haut-parleur le plus proche de R-01 (8 m, même pièce), même avec du réseau. Questions, images et réponses restent au téléphone.' },
+    h('label', { className: 'voice-row voice-mute', title: 'Ses messages sortent du haut-parleur le plus proche de R-01 (8 m, même pièce), même avec du réseau, et ne vont pas dans le téléphone. Questions, images et réponses restent au téléphone.' },
       aloud, h('span', { textContent: 'Parle par le haut-parleur proche' })),
     h('label', { className: 'voice-row voice-mute', title: 'Quand elle pose une question, le téléphone s’ouvre tout seul sur sa conversation dès que R-01 est à l’arrêt. Décochée, la question reste une notification.' },
       opens, h('span', { textContent: 'Ouvre le téléphone pour ses questions' })),

@@ -34,7 +34,7 @@ Taille par défaut (lot CA-4, greg 2026-12-13 : un tiers plus petite, R-01 y ren
 
 5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.
 
-Design validé de la tête repliée (mode compact, ADR 0150) : vérin rentré replié de 90° vers l'avant, tête posée à l'avant du tank, vue robot imposée, 30° vers le bas, 85° vers le haut, 12° sur les côtés.
+Design validé de la tête repliée (mode compact, ADR 0150) : vérin rentré replié de 90° vers l'avant, tête posée à l'avant du tank, vue robot imposée, 45° vers le bas (30° jusqu'au 2026-12-27), 85° vers le haut, 12° sur les côtés.
 
 ## Scène de départ (greg, 2026-12-22)
 
