@@ -968,6 +968,8 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function jointsBox() {
     const { parts } = model.asset.config;
+    // « cuisse-avant-droite » reads as words; its identifier stays in its own settings (FINITION-9).
+    const spoken = (id: string) => { const words = id.replace(/-/g, ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
     const kits = new Map(puppetIn(parts)?.parts.map(({ part, kit }) => [part.id, kit]));
     let group: string | undefined;
     const rows = parts.flatMap(part => {
@@ -987,12 +989,12 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         model.posePart(part.id, Number(slider.value));
         value.textContent = read(Number(slider.value));
       };
-      const name = button(kit?.label ?? part.id, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
+      const name = button(kit?.label ?? spoken(part.id), () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
       name.className = 'mesh-joint-name';
       // Its two ends, on each side of its slider: set here, or one by one in the part's own settings.
       const limits = unit === '°' ? { step: 5, min: -3600, max: 3600 } : { step: 0.01, min: -10, max: 10 };
       const end = (label: string, at: number, data: string, change: (value: number) => void) => {
-        const control = numberField(`${label} (${unit})`, at, change, { ...limits, data: `joint-${part.id}-${data}` }).querySelector('input')!;
+        const control = numberField(`${label} (${unit})`, unit === '°' ? Math.round(at * 10) / 10 : at, change, { ...limits, data: `joint-${part.id}-${data}` }).querySelector('input')!;
         control.title = `${label} de « ${kit?.label ?? part.id} », en ${unit}`;
         return control;
       };

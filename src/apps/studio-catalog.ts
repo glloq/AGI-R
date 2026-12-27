@@ -5,15 +5,24 @@ import { movingSections } from '../content/moving-catalog';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import { drawnPictures } from './drawn-pictures';
 import type { KitAssetId } from '../content/asset-kit';
+import { TOOL_GROUPS } from './route-tool';
+
+/** Other words for what the tools of « Outils » make (FINITION-9). */
+const toolWords: Readonly<Record<string, string>> = {
+  rooms: 'mur sol plafond plinthe pilier cloison étage', 'low-wall': 'mur bas brique', light: 'lumière veilleuse bandeau LED', ducts: 'tunnel passage aération', doors: 'ouverture sas',
+  stairs: 'rampe marche', display: 'poster texte panneau document', machine: 'télévision moniteur', projector: 'image diaporama', speaker: 'enceinte voix', camera: 'surveillance', ambience: 'bruit musique',
+  level: 'capsule fin arrivée recharge reprise', actuator: 'bouton levier interrupteur digicode plaque zone détection', platform: 'tapis robot trou tremplin', minigame: 'arcade borne jeu', enemy: 'compagnon ennemi CLERK slime jouet chien robot',
+  teleport: 'piège', furnishing: 'meuble étagère bureau', industry: 'machine bras palette', cable: 'câble prise fil gaine', pipe: 'tube conduite', barrier: 'barrière garde-corps cordon main', marking: 'ligne flèche peinture usure trace',
+};
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
 const searchAliases: Readonly<Record<string, string>> = {
   'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon',
   // RANGEMENT-1 (docs/182): other words for what R-01 meets, and the room of a lamp now sorted with the lamps.
-  'z-pet': 'jouet peluche animal compagnon robot oiseau oreilles parle furby mascotte',
+  'z-pet': 'ami jouet peluche animal compagnon robot oiseau oreilles parle furby mascotte',
   clerk: 'greffier contrôle robot fixe dossier tampon passage conduit bureau', slime: 'ennemi monstre adversaire boule', capsule: 'début commencer apparition', exit: 'sortie arrivée finir terminer invisible point', checkpoint: 'sauvegarde respawn', 'capsule-station': 'batterie',
   lift: 'plateforme élévatrice monte-charge', pit: 'vide piège chute', conveyor: 'tapis roulant', 'push-block': 'caisse à pousser', zone: 'détection présence', plate: 'dalle',
-  'kit:quadruped': 'chien', 'kit:agv': 'chariot AGV', 'kit:drone': 'volant',
+  'kit:quadruped': 'quadrupède compagnon animal personnage', 'kit:agv': 'chariot AGV', 'kit:drone': 'volant',
   'kit:desk-lamp': 'bureau', 'kit:architect-lamp': 'bureau', 'kit:exam-lamp': 'infirmerie', 'kit:safelight': 'laboratoire photo', 'kit:magnifier-lamp': 'atelier', 'kit:grow-lamp': 'serre', 'kit:hanging-neon': 'abandon',
   'kit:tv-stand': 'télévision', 'kit:ceiling-projector': 'réunion', 'kit:projection-screen': 'réunion',
 };
@@ -110,9 +119,17 @@ export function mountCatalog(root: HTMLElement, actions: {
   add(value: string): void;
   /** The pointer or the keyboard is on an entry (its label and tile), or left it (undefined). */
   hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
+  /** Opens a tool of « Outils » (its key): what is drawn there is no tile here. */
+  openTool?(key: string): void;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
+  // FINITION-9: a search says which tool makes what is not a tile (« muret », « plinthe », « conduit »).
+  const toolHits = document.createElement('p');
+  toolHits.className = 'catalog-tools';
+  toolHits.dataset.catalogTools = '';
+  toolHits.hidden = true;
+  groups.before(toolHits);
   const normalise = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const pictures = new Map<string, string>(drawnPictures);
   const controller = new AbortController();
@@ -270,6 +287,10 @@ export function mountCatalog(root: HTMLElement, actions: {
     return row;
   }
 
+  /** The tools whose name or other words answer a search of three letters or more. */
+  const toolsFor = (query: string) => (query.length < 3 ? [] : TOOL_GROUPS.flatMap(group => group.tools)
+    .filter(tool => tool.kind !== 'soon' && tool.under === undefined && normalise(`${tool.name} ${toolWords[tool.key] ?? ''}`).split(/[\s’']+/).some(word => word.startsWith(query.replace(/s$/, '')))).slice(0, 4));
+
   function render() {
     for (const tab of tabs.querySelectorAll<HTMLButtonElement>('[data-catalog-part]')) tab.setAttribute('aria-pressed', String(tab.dataset.catalogPart === part));
     root.dataset.catalogPart = part;
@@ -291,6 +312,21 @@ export function mountCatalog(root: HTMLElement, actions: {
     const active = filtering && filter !== '';
     const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label} ${familyNames.get(section.family) ?? ''} ${searchAliases[value] ?? ''}`).includes(query);
 
+    const tools = query && actions.openTool ? toolsFor(query) : [];
+    toolHits.hidden = !tools.length;
+    toolHits.replaceChildren('Dans « Outils » : ', ...tools.map(tool => {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.dataset.catalogTool = tool.key;
+      open.textContent = tool.name;
+      open.onclick = () => actions.openTool!(tool.key);
+      return open;
+    }));
+    // A search shows first the sections where the word is in a name, not only in a family (« robot »).
+    if (query) {
+      const named = new Set(all.filter(section => section.items.flatMap(itemValues).some(value => normalise(names.get(value) ?? value).split(/[\s’'(-]+/).some(word => word.startsWith(query)))));
+      all.sort((a, b) => Number(named.has(b)) - Number(named.has(a)));
+    }
     // Every element is in the page (pictures load once); only the chosen family, or the search
     // results across all families, are shown. A search lists every matching variant on its own.
     groups.replaceChildren(...all.map(section => {

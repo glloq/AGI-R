@@ -94,12 +94,12 @@ describe('Le slime trouve son chemin (SLIME-3)', () => {
   });
 });
 
-describe('Outils › Ennemis (SLIME-3)', () => {
+describe('Outils › Personnages (SLIME-3, FINITION-9)', () => {
   it('range le slime dans son outil, plus dans Industrie', () => {
     const one = room([], small([5, 5.5], 'hunter', { asleep: true }));
     expect(equipmentOf(one, 'enemy').map(({ id, detail }) => [id, detail])).toEqual([['s', 'Chasseur, endormi']]);
     expect(equipmentOf(one, 'industry')).toEqual([]);
-    expect(EQUIPMENT.enemy.models.map(model => model.value)).toEqual(['slime']);
+    expect(EQUIPMENT.enemy.models.map(model => model.value)).toEqual(['z-pet', 'kit:quadruped', 'clerk', 'slime']);
   });
 });
 

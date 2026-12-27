@@ -64,6 +64,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   /** The settings of a behaviour's track beside « Comportements », as the author left them there. */
   let trackMore = false;
 
+  /** The settings of the whole object under its joints, as the author left them. */
+  let selectionMore = false;
+
   function selectionSection(clip: AnimationClip | undefined) {
     const entities = bench.selected();
     if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
@@ -77,6 +80,17 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const off = el('details', { className: 'anim-off' });
     off.dataset.animOff = '';
     const offList = el('div', { className: 'anim-off-list' });
+    // FINITION-9: an articulated character shows its gestures and joints first; its place, colour
+    // and visibility wait below, folded until the author opens them.
+    const joints = entities.length === 1 ? articulations(entities[0]!, clip) : undefined;
+    const rest = joints ? el('details', { className: 'anim-more' }) : box;
+    if (joints) {
+      rest.dataset.animSelectionMore = '';
+      (rest as HTMLDetailsElement).open = selectionMore;
+      rest.append(el('summary', { title: 'Déplacer, tourner, agrandir, colorer ou cacher l’objet entier' }, 'L’objet entier : place, couleur, visibilité'));
+      rest.ontoggle = () => { selectionMore = (rest as HTMLDetailsElement).open; };
+      box.append(joints, rest);
+    }
     for (const id of propertyIds) {
       const property = properties[id];
       // A model part needs the name of the part: it is set from its own track.
@@ -104,11 +118,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       key.dataset.animKeyValue = id;
       line.append(name, editor, key);
       if (accepted.length < entities.length) line.append(el('small', { title: refusals.find(reason => reason !== undefined) ?? '' }, `${accepted.length}/${entities.length}`));
-      box.append(line);
-    }
-    if (entities.length === 1) {
-      const joints = articulations(entities[0]!, clip);
-      if (joints) box.append(joints);
+      rest.append(line);
     }
     if (offList.childElementCount) {
       off.append(el('summary', { title: 'Propriétés que cette sélection ne peut pas animer (survoler une ligne pour la raison)' }, `Non animable ici (${offList.childElementCount})`), offList);

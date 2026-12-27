@@ -21,7 +21,7 @@ Quinze, dans `content/z-pet-gestures.ts` : les dix réactions parlées du protot
 
 ## 3. Dans le Lab
 
-- **Construire** : Catalogue › Compagnons › « Z-PET ». Sa fiche règle la distance, le bavardage, la hauteur de sa voix, son débit et son grain ; « Gestes » choisit ce qu'il fait à chaque moment.
+- **Construire** : Outils › Interactions › Personnages › « Z-PET », ou le Catalogue. Sa fiche règle la distance, le bavardage, la hauteur de sa voix, son débit et son grain ; « Gestes » choisit ce qu'il fait à chaque moment.
 - **Animer** : ses huit articulations ont un curseur, un geste tout fait se pose en clés. ✎ dans sa fiche en fait une animation du niveau : les mouvements viennent de l'animation, la voix reste celle du geste.
 - **Meshs** : 12 pièces mobiles avec leur min et leur max, ses gestes à essayer. Une copie publiée reste un Z-PET, bougé par le jeu.
 - **Orchestrer** : « Quand il voit R-01 arriver », « est touché », « est touché trop souvent », « voit R-01 partir », se réveille, s'endort ; actions : chaque geste, l'endormir jusqu'à nouvel ordre, le réveiller. Ce qu'il fait seul y est écrit en phrases.

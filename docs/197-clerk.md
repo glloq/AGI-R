@@ -22,7 +22,7 @@ R-01 arrive devant le comptoir. CLERK lève la tête, lit le dossier, puis tampo
 
 ## 2. Dans le Lab
 
-- **Construire** : Outils › Interactions › Départ et sortie › « Guichet de CLERK », ou le Catalogue.
+- **Construire** : Outils › Interactions › Personnages › « Guichet de CLERK », ou le Catalogue.
 - **Fiche** : code affiché, distance d'accueil, fermeture, puis « Sorties » (ajouter, condition, retirer).
 - **Orchestrer** : « Quand il reçoit R-01 », « valide le dossier », « refuse le dossier », « a vu R-01 passer une sortie ». Les fils des sorties y apparaissent comme les autres : aucune logique cachée.
 

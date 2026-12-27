@@ -2287,7 +2287,7 @@ export const roomDocumentSchema = z.strictObject({
       }
     }
     if (room.entities[index]!.companion && !canCompanion(room.entities[index]!)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot quadrupède réagit ainsi à R-01.' });
+      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot chien réagit ainsi à R-01.' });
     }
     if (room.entities[index]!.spring) {
       const where = ['entities', index, 'spring'];

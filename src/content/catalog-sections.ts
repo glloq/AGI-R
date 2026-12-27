@@ -72,9 +72,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'plateformes', label: 'Plateformes et trous', items: ['lift', 'jump-step', kits('platform-block', 'platform-plate'), 'pit'] },
       { id: 'tapis', label: 'Tapis roulants', items: ['floor-belt', 'conveyor'] },
       { id: 'robots', label: 'Robots mobiles', items: kit('quadruped', 'drone', 'robot-vacuum', 'agv', 'pallet-agv', 'pallet-truck') },
-      { id: 'guichet', label: 'Guichet de CLERK', items: ['clerk'] },
-      { id: 'compagnons', label: 'Compagnons', items: ['z-pet'] },
-      { id: 'ennemis', label: 'Ennemis', items: ['slime'] },
+      { id: 'personnages', label: 'Personnages', items: ['z-pet', 'clerk', 'slime'] },
     ],
   },
   {

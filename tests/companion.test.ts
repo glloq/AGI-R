@@ -96,7 +96,7 @@ describe('le quadrupède et R-01', () => {
   it('posé, il voit R-01 ; seul le quadrupède le peut', () => {
     expect(level().entities[0]!.companion).toEqual({ range: 1.5, watch: true });
     const bad = roomSchema.safeParse({ ...level(), entities: [{ ...level().entities[0], model: 'desk' }] });
-    expect(bad.error?.issues.map(issue => issue.message)).toContain('Seul un robot quadrupède réagit ainsi à R-01.');
+    expect(bad.error?.issues.map(issue => issue.message)).toContain('Seul un robot chien réagit ainsi à R-01.');
   });
 
   it('la fiche choisit un geste par moment : une réaction ordinaire, changée, copiée dans Animer, retirée', () => {

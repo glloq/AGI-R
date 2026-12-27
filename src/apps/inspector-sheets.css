@@ -115,7 +115,7 @@
 .studio-shell .assembly-trial { grid-template-columns: max-content 1fr; }
 
 /* TRAJETS-1: the way traced in the view, first and alone on its line. */
-.platform-trace.platform-trace { width: 100%; min-height: 30px; font-weight: 600; }
+.platform-trace.platform-trace { width: 100%; margin-top: 4px; min-height: 30px; font-weight: 600; }
 
 /* « Particules » (docs/175): one card per jet, in the inspector of Construire and in Meshs. */
 .particles-sheet .particles-jet { display: grid; gap: 6px; min-width: 0; margin: 0 0 8px; padding: 6px 8px 8px; border: 1px solid rgb(255 255 255 / .14); border-radius: 6px; }
