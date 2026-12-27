@@ -46,7 +46,7 @@ export function niveau1Plan(): FloorPlanInput {
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
-      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 5.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
+      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
       room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),

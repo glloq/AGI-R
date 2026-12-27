@@ -5,7 +5,7 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
 import { TABLE } from '../src/content/maps/niveau-1/02-formes';
-import { COURSE, LANDING, PARTITION } from '../src/content/maps/niveau-1/03-mobilite';
+import { COURSE, LANDINGS, LIFT_UP, PARTITION, PIT, TRIPS } from '../src/content/maps/niveau-1/03-mobilite';
 import { SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
 import { exitWords } from '../src/content/exit-words';
 import { freshHistory } from '../src/content/player-history';
@@ -17,6 +17,7 @@ import { withRobotStart } from '../src/apps/robot-settings';
 import { robotTarget } from '../src/runtime/action-spots';
 import { inspectable } from '../src/runtime/affordance';
 import type { WorldAction } from '../src/runtime/world-snapshot';
+import { climb } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
 
@@ -107,14 +108,34 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(world.apply({ type: 'interact', entity: 'disquette-tete' })).toBe(true);
   });
 
-  it('la zone de chute couvre le sol sous chaque dalle à temps limité, et rien de solide n’y est posé', () => {
-    const inside = (x: number, z: number) => LANDING.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
-    const slabs = COURSE.filter(({ id }) => id.startsWith('dalle-') || id === 'dernier-palier');
-    expect(slabs).toHaveLength(5);
-    for (const { id, at: [x, z], w, d } of slabs) for (const dx of [-w / 2, w / 2]) for (const dz of [-d / 2, d / 2]) expect(inside(x + dx, z + dz), id).toBe(true);
+  it('la fosse laisse libre le sol qui mène à la sortie, et celui sous un bord de chaque palier', () => {
+    const inside = (x: number, z: number) => PIT.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    for (const { id, at: [x, z], w, d } of [...LANDINGS, COURSE.at(-1)!]) {
+      const beside = [[x - w / 2 - 0.3, z], [x + w / 2 + 0.3, z], [x, z - d / 2 - 0.3], [x, z + d / 2 + 0.3]] as const;
+      expect(beside.some(([px, pz]) => !inside(px, pz)), id).toBe(true);
+    }
+    for (const [x, z] of [[25, 11], [23.6, 12], [23.6, 15], [21, 15], [20.9, 17.2], [31.4, 16], [28, 21.4]] as const) expect(inside(x, z)).toBe(false);
     const low = room.entities.filter(({ id, solid, position: [x, y, z], size: [w, h, d], mechanism }) => solid && !mechanism && id !== 'plan-floor-mobilite' && y - h / 2 < 0.5 &&
-      LANDING.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1));
-    expect(low.map(entity => entity.id)).toEqual([]);
+      PIT.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1));
+    expect(low.map(entity => entity.id).sort()).toEqual(['axe-plateau', 'palier-1', 'palier-2']);
+  });
+
+  it('chaque étape des sauts se franchit, une au moins demande le saut chargé, et aucune ne se saute', () => {
+    /** The deck at both ends of its trip: [x0, x1, z0, z1, top]. */
+    const places = COURSE.map(({ id, at: [x, z], w, d, top }) => {
+      const trip = id === 'monte-charge' ? [0, LIFT_UP, 0] : TRIPS[id];
+      return [[0, 0, 0], ...(trip ? [trip] : [])].map(([dx, dy, dz]) => ({ x0: x + dx! - w / 2, x1: x + dx! + w / 2, z0: z + dz! - d / 2, z1: z + dz! + d / 2, top: top + dy! }));
+    });
+    const how = (from: number, to: number) => {
+      const ways = places[from]!.flatMap(a => places[to]!.map(b => climb(Math.max(0, b.top - a.top), Math.hypot(Math.max(0, b.x0 - a.x1, a.x0 - b.x1), Math.max(0, b.z0 - a.z1, a.z0 - b.z1)))));
+      return (['walk', 'hop', 'charged'] as const).find(way => ways.includes(way)) ?? 'none';
+    };
+    const steps = COURSE.slice(1).map(({ id }, k) => [id, how(k, k + 1)] as const);
+    // From the springboard, its throw takes R-01 up.
+    expect(steps.filter(([, way]) => way === 'none').map(([id]) => id)).toEqual(['palier-4']);
+    expect(steps.filter(([, way]) => way === 'charged').map(([id]) => id)).toContain('marche-3');
+    const cuts = COURSE.flatMap(({ id }, from) => COURSE.slice(from + 2).filter((_, k) => how(from, from + 2 + k) !== 'none').map(to => `${id} → ${to.id}`));
+    expect(cuts).toEqual([]);
   });
 
   it('garde la camisole, et ne fait parler que ZIA et Rouge', () => {
@@ -366,60 +387,110 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(said(world)).toContain('Félicitations');
   });
 
-  it('le parcours des sauts se monte en entier, et le dernier palier ne cède qu’une fois', () => {
+  it('le parcours des sauts se monte en entier, une chute rend le dernier palier, et le dernier palier ne cède qu’une fois', () => {
     const world = start();
     world.player[0] = 25; world.player[2] = 11.2;
     talk(world, 3);
     takeJump(world);
-    const top = (id: string) => { const item = COURSE.find(deck => deck.id === id)!; const at = world.position(world.room.entities.find(entity => entity.id === id)!); return { ...item, at: [at[0], at[2]] as const }; };
-    let last = '';
-    /** Runs to the edge, `early` metres before it, and leaps to the next deck. */
-    const leap = (id: string, power: number, early = 0.3) => {
+    world.zia.setNetwork('rooms');
+    type Id = (typeof COURSE)[number]['id'];
+    const place = (id: Id) => { const at = world.position(world.room.entities.find(entity => entity.id === id)!), deck = COURSE.find(item => item.id === id)!; return { ...deck, x: at[0], z: at[2], y: deck.by === 'step' || deck.by === 'landing' ? deck.top : at[1] + world.room.entities.find(entity => entity.id === id)!.size[1] / 2 }; };
+    let last: Id | undefined;
+    /** Runs to the edge, `early` metres before it, leaps to the next deck and stops on it. */
+    const leap = (id: Id, power: number, early = 0.12, stay = 0.1) => {
       let leapt = false;
-      for (let i = 0; i < 300; i++) {
-        const to = top(id), under = last ? top(last) : undefined;
-        const dx = to.at[0] - world.player[0], dz = to.at[1] - world.player[2], left = Math.hypot(dx, dz);
-        if (left < 0.1) break;
-        const edge = under ? Math.abs(world.player[0] + dx / left * early - under.at[0]) > under.w / 2 || Math.abs(world.player[2] + dz / left * early - under.at[1]) > under.d / 2 : left < to.w / 2 + 0.35;
+      for (let i = 0; i < 200; i++) {
+        const to = place(id), under = last ? place(last) : undefined;
+        const dx = to.x - world.player[0], dz = to.z - world.player[2], left = Math.hypot(dx, dz);
+        if (left < 0.12) break;
+        const edge = under ? Math.abs(world.player[0] + dx / left * early - under.x) > under.w / 2 || Math.abs(world.player[2] + dz / left * early - under.z) > under.d / 2 : left < to.w / 2 + 0.35;
         if (edge && !leapt) leapt = world.apply({ type: 'jump', power }) === true;
         world.step(dx / left, dz / left, 1 / 30);
       }
-      settle(world, 0.1);
+      settle(world, stay);
       last = id;
-      return world.player[1];
+      expect(world.player[1], id).toBeCloseTo(place(id).y, 1);
     };
-    const until = (there: () => boolean) => { for (let i = 0; i < 900 && !there(); i++) world.step(0, 0, 1 / 30); };
-    const shuttle = () => top('navette').at[0];
-    const climb = () => {
-      last = '';
-      goes(world, [24.2, 13]);
-      expect(leap('marche-1', 0)).toBeCloseTo(0.12, 1);
-      expect(leap('marche-2', 0.6)).toBeCloseTo(0.38, 1);
-      expect(leap('marche-3', 0.6)).toBeCloseTo(0.66, 1);
-      expect(leap('monte-charge', 0)).toBeGreaterThan(0.7);
-      settle(world, 2.6);
-      expect(leap('passerelle', 0)).toBeCloseTo(1.76, 1);
-      // The springboard throws R-01 up; it lands on the way by rolling on.
-      for (let i = 0; i < 150 && !(world.player[1] > 2.2 && world.player[2] > 18.2); i++) world.step(0, world.player[2] < 18.6 ? 1 : 0, 1 / 30);
-      settle(world, 0.6);
-      expect(world.player[1]).toBeCloseTo(2.3, 1);
-      last = 'palier-haut';
-      expect(leap('plateau', 0.8)).toBeCloseTo(2.36, 1);
-      // The turntable takes R-01 round; the shuttle leaves, then comes back: time for the slab.
-      until(() => shuttle() < 22.75); until(() => shuttle() > 23.1);
-      expect(leap('dalle-minute', 0.6, 0.1)).toBeCloseTo(2.5, 1);
-      until(() => shuttle() > 24.65);
-      expect(leap('navette', 0.8, 0.15)).toBeCloseTo(2.55, 1);
-      until(() => shuttle() < 22.75);
-      expect(leap('dalle-1', 0.6)).toBeCloseTo(2.7, 1);
-      for (const id of ['dalle-2', 'dalle-3', 'dernier-palier']) expect(leap(id, 0.8, 0.15), id).toBeCloseTo(top(id).top, 1);
+    const until = (there: () => boolean) => { for (let i = 0; i < 900 && !there(); i++) world.step(0, 0, 1 / 30); expect(there()).toBe(true); };
+    /** Waits until the platform comes near its place, or its other end. */
+    const comes = (id: Id, far = false) => { const home = COURSE.find(deck => deck.id === id)!, [tx, ty, tz] = TRIPS[id]!; until(() => { const at = place(id); return Math.hypot(at.x - home.at[0] - (far ? tx : 0), at.y - home.top - (far ? ty : 0), at.z - home.at[1] - (far ? tz : 0)) < 0.03; }); };
+    /** Waits for the moment the slabs of this half come up. */
+    const pulse = (half: 'a' | 'b') => { until(() => !world.active(`rythme-${half}`)); until(() => world.active(`rythme-${half}`)); settle(world, 0.35); };
+    const height = () => world.player[1];
+
+    // 1 · Steps, the third one with the jump held.
+    goes(world, [24.2, 13]);
+    leap('marche-1', 0); leap('marche-2', 0.3);
+    const before = [...world.player];
+    expect(world.apply({ type: 'jump', power: 0 })).toBe(true);
+    for (let i = 0; i < 30; i++) world.step(1, 0, 1 / 30);
+    expect(height()).toBeLessThan(0.9);
+    [world.player[0], world.player[1], world.player[2]] = before as [number, number, number];
+    leap('marche-3', 1); leap('monte-charge', 0.3);
+    settle(world, 2.6);
+    leap('palier-1', 0.3, 0.12, 0.5);
+    expect(said(world)).toContain('Palier enregistré');
+    // A step into the void: the pit gives R-01 back to the landing.
+    for (let i = 0; i < 60 && height() > 1; i++) world.step(-1, 0, 1 / 30);
+    settle(world, 4);
+    expect(height()).toBeCloseTo(2.1, 1);
+    expect([world.player[0], world.player[2]]).toEqual([30.4, 14.75]);
+    expect(world.stats.state.values['pit-falls']).toBe(1);
+    // Down on the floor instead, one rolls back into it.
+    for (let i = 0; i < 90 && height() > 0.1; i++) world.step(1, 0, 1 / 30);
+    settle(world, 1);
+    expect(height()).toBeLessThan(0.1);
+    for (let i = 0; i < 60 && height() < 1; i++) world.step(-1, 0, 1 / 30);
+    settle(world, 2);
+    expect(height()).toBeCloseTo(2.1, 1);
+
+    // 2 · What moves.
+    comes('navette-1'); leap('navette-1', 0.3);
+    comes('navette-1', true); comes('ascenseur'); comes('navette-1', true); 
+    leap('ascenseur', 0.6);
+    comes('ascenseur', true); leap('plateau', 0.6);
+    leap('palier-2', 0.6, 0.12, 0.5);
+
+    // 3 · What does not hold.
+    for (const id of ['dalle-1', 'dalle-2', 'corniche'] as const) leap(id, 0.6, 0.12, 0);
+    pulse('a');
+    leap('rythme-1', 0.6); 
+    pulse('b');
+    leap('rythme-2', 0.6);
+    pulse('a');
+    leap('rythme-3', 0.6);
+    leap('palier-3', 0.6, 0.12, 0.5);
+
+    // 4 · What pushes: on a belt, R-01 drives on without a stop.
+    leap('tapis-1', 0.6, 0.12, 0);
+    for (let i = 0; i < 200 && world.player[2] > 11.35; i++) world.step(0, -1, 1 / 30);
+    leap('tapis-2', 0.8, 0.12, 0);
+    leap('tremplin', 0.3, 0.12, 0);
+    for (let i = 0; i < 120 && !(height() > 5.3 && world.player[0] > 26.2); i++) world.step(world.player[0] < 26.5 ? 1 : 0, 0, 1 / 30);
+    settle(world, 0.6);
+    last = 'palier-4';
+    expect(height()).toBeCloseTo(5.35, 1);
+
+    // 5 · The finale, twice: the last landing gives way the first time.
+    const finale = () => {
+      comes('navette-2'); leap('navette-2', 0.6);
+      comes('navette-2', true); pulse('b');
+      leap('rythme-4', 0.6); leap('dalle-3', 0.6, 0.12, 0); leap('tapis-3', 0.6, 0.12, 0); leap('dernier-palier', 0.6, 0.12, 0);
     };
-    climb();
-    settle(world, 3);
-    expect(world.player[1]).toBeLessThan(0.1);
+    finale();
+    settle(world, 5);
+    expect(height()).toBeCloseTo(5.35, 1);
+    expect(said(world)).toContain('Un incident technique');
+    settle(world, 4);
+    last = 'palier-4';
+    finale();
+    leap('sommet', 0.6);
     settle(world, 6);
-    goes(world, [22.7, 14.6], [24.2, 13.2]);
-    climb();
-    expect(leap('sommet', 1, 0.15)).toBeCloseTo(3.32, 1);
+    expect(said(world)).toContain('Le sommet.');
+    // Down on the side of the way out: no pit there.
+    goes(world, [23, 16.5]);
+    settle(world, 2);
+    expect(height()).toBeLessThan(0.1);
+    expect(goes(world, [23, 15], [21.4, 15], [18.5, 15])).toBe(true);
   });
 });
