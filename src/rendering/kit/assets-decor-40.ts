@@ -670,8 +670,11 @@ const station: Builder = ({ body }, { size, color }) => {
 
 /** The seconds it takes to go from one thing to the next: longer out of the archives. */
 const PASS = 0.6, RETURN = 1.1;
-/** Seconds between two poses: near, for a gesture asked of it (quicker than its work), and from afar (docs/CLERK.md). */
-const NEAR = 0.1, ASKED = 0.05, FAR = 0.25, DRIVEN = 1 / 30;
+/**
+ * Seconds between two poses: near, one for each picture (greg, 2026-12-27: ten a second looked like the
+ * game lagging, and saved a tenth of a millisecond each); from afar, ten a second.
+ */
+const NEAR = 1 / 30, FAR = 0.1;
 
 /**
  * A copy of CLERK made in Meshs, at a counter of a level (lot CLERK-3): the game decides as for the
@@ -765,7 +768,7 @@ class ClerkRig implements KitRig {
     const [own, t] = doing(clerk?.phase ?? 'work', clerk?.seconds ?? 0, seconds);
     const gesture = clerk?.gesture?.id ?? own, at = clerk?.gesture ? clerk.gesture.seconds % CLERK_GESTURES[clerk.gesture.id].seconds : t;
     const changed = gesture !== seen.gesture, text = clerk?.text || (gesture === 'file' ? 'ARCHIVAGE' : 'OCCUPE');
-    const pace = clerk?.far ? FAR : this.touched ? DRIVEN : clerk?.gesture || own === 'point' ? ASKED : NEAR;
+    const pace = clerk?.far ? FAR : NEAR;
     if (!changed && !(this.touched && (clerk?.still || !driven.size)) && text === seen.text && seconds - seen.seconds < pace - 1e-6) return false;
     // Not in the picture: it goes on from where it will be seen next.
     if (clerk?.hidden && !clerk.still) return false;

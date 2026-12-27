@@ -1368,7 +1368,7 @@ export class View {
       const puppet = isPuppet(entity);
       if (object.visible && item.walker?.update(object, world.seconds, puppet ? puppetWork(entity, world, this.camera, object, this.still) : workOf(entity, world))) {
         this.changes++;
-        // The gestures of CLERK or of a Z-PET leave its shadow as it is: drawn again ten times a second, it would cost more than it shows.
+        // The gestures of CLERK or of a Z-PET leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
         if (!puppet) this.shadowMoved(entity, object);
       }
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
@@ -1596,7 +1596,12 @@ export class View {
     this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}` } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
-    if (this.renderer.domElement.dataset.robotVest !== vest) this.renderer.domElement.dataset.robotVest = vest;
+    if (this.renderer.domElement.dataset.robotVest !== vest) {
+      this.renderer.domElement.dataset.robotVest = vest;
+      // The jacket comes after the robot: its program is made ready now, not in the middle of play, when
+      // a camera first shows R-01 from outside (level 1, in front of CLERK: half a second on a slow PC).
+      if (vest === 'true') this.rewarm();
+    }
     // ACTIONS-1: a control pressed with the head, a tap per key of a code (a new world starts at 0).
     if (world !== this.strikeWorld) {
       this.strikeWorld = world;

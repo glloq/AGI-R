@@ -3,7 +3,7 @@ import { iconSvg } from './icons-play';
 
 /**
  * The controls of a phone (TACTILE-2, docs/142): a stick under the left thumb, the jump and the
- * boost under the right one, the lamp above them, the robot view under R-01's modes. Each exists
+ * boost under the right one, the lamp above them, the robot view and the neck under R-01's modes. Each exists
  * only when R-01 has the capability in this level; what acts on a thing is on the thing itself
  * (`action-spots-hud.ts`). In the robot view the shutter takes the place of the jump. Loaded on a
  * touch screen only, after the first frame.
@@ -13,11 +13,16 @@ const GLYPHS = {
   boost: '<path d="M13 3L5 13h6l-1 8 8-11h-6z"/>',
   lamp: '<path d="M4 10h7l5-4v12l-5-4H4z"/><path d="M19 9l2-1M19.5 12H22M19 15l2 1"/>',
   laser: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  up: '<path d="M7 8l5-5 5 5"/><rect x="4" y="12" width="16" height="9" rx="3"/><path d="M9 16.5h.01M15 16.5h.01"/>',
+  down: '<rect x="4" y="3" width="16" height="9" rx="3"/><path d="M9 7.5h.01M15 7.5h.01M7 16l5 5 5-5"/>',
   view: '<rect x="3" y="7" width="18" height="11" rx="3"/><circle cx="8.5" cy="12.5" r="2"/><circle cx="15.5" cy="12.5" r="2"/>',
 } as const;
 
 /** The stick: travel of its knob (CSS pixels), share of it that does nothing. */
 const STICK = { travel: 44, dead: 0.18 } as const;
+
+/** The neck, held: the first notch at once, the next ones after a pause (a tap is one notch), all the way in a second. */
+const NECK = { wait: 280, every: 70 } as const;
 
 /** Where the thumb is, as throttle and steering (-1 to 1), from its offset to the stick's centre. */
 export function stickDrive(dx: number, dy: number): [throttle: number, steering: number] {
@@ -38,6 +43,8 @@ export interface TouchActions {
   /** Held, the laser comes out and aims; let go, it fires (docs/165). */
   laser(held: boolean): void;
   view(): void;
+  /** One notch of the telescopic neck, as H and B. */
+  neck(direction: 1 | -1): void;
   /** Two fingers on the view: how much farther apart they are than the last time (ratio). */
   pinch(ratio: number): void;
 }
@@ -52,6 +59,8 @@ export interface TouchState {
   readonly lampOn: boolean;
   readonly laser: ControlPresence;
   readonly laserOut: boolean;
+  /** The neck in this mode: fixed (no buttons), free, or at one end of its travel. */
+  readonly neck: 'fixed' | 'free' | 'top' | 'bottom';
 }
 
 export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes: HTMLElement, actions: TouchActions) {
@@ -148,7 +157,27 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
   view.addEventListener('pointerdown', event => event.preventDefault());
   view.addEventListener('click', actions.view);
   viewGroup.append(view);
-  modes.append(viewGroup);
+
+  // Beside it, one above the other: the neck up and down (docs/142). Last, so that nothing moves when it goes.
+  const neckGroup = Object.assign(document.createElement('div'), { className: 'robot-modes touch-neck', hidden: true });
+  const neckButton = (name: 'up' | 'down', label: string, direction: 1 | -1) => {
+    const element = button(name, label);
+    element.classList.replace('touch-button', 'robot-mode');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const step = (wait: number) => {
+      actions.neck(direction);
+      timer = setTimeout(step, wait, NECK.every);
+    };
+    hold(element, held => {
+      clearTimeout(timer);
+      if (held) step(NECK.wait);
+    });
+    neckGroup.append(element);
+    return element;
+  };
+  const up = neckButton('up', 'Monter la tête (maintenu : jusqu’en haut)', 1);
+  const down = neckButton('down', 'Baisser la tête (maintenu : jusqu’en bas)', -1);
+  modes.append(viewGroup, neckGroup);
 
   // Two fingers on the view: closer or farther (the lens in the robot view).
   const fingers = new Map<number, readonly [number, number]>();
@@ -182,7 +211,10 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
       if (key === shown) return;
       shown = key;
       layer.hidden = state.away;
-      if (state.away) releaseAll();
+      neckGroup.hidden = state.neck === 'fixed';
+      if (state.away || neckGroup.hidden) releaseAll();
+      up.setAttribute('aria-disabled', String(state.neck === 'top'));
+      down.setAttribute('aria-disabled', String(state.neck === 'bottom'));
       const present = (element: HTMLElement, presence: ControlPresence, release?: () => void) => {
         element.hidden = presence === 'hidden';
         element.dataset.presence = presence;
@@ -202,6 +234,7 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
       lifecycle.abort();
       layer.remove();
       viewGroup.remove();
+      neckGroup.remove();
     },
   };
 }
