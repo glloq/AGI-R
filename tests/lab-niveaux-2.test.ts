@@ -109,3 +109,11 @@ it('une énigme se retire d’un coup, avec les mémoires qu’elle est seule à
   expect(withoutPuzzle(called, 'Simon')).toEqual({ refusal: expect.stringContaining('Autre énigme') });
   expect(room.memories!.some(item => item.id === 'simon-etat')).toBe(true);
 });
+
+it('énigme : le repère où une caisse revient se change comme ses autres objets', () => {
+  const base = write([...track, zone('ailleurs', -2)], 'timed-run', ['depart']);
+  const back = { id: 'retour', label: 'Retour', group: 'Caisse', when: [{ on: 'turns-on' as const, entity: 'depart' }], do: [{ do: 'place-block' as const, entity: 'porte', at: 'arrivee' }], rerun: 'ignore' as const };
+  const room = { ...base, reactions: [...base.reactions!, back] };
+  expect(puzzleObjects(room, 'Caisse').map(item => item.id)).toContain('arrivee');
+  expect(swapInPuzzle(room, 'Caisse', 'arrivee', 'ailleurs').reactions!.at(-1)!.do).toEqual([{ do: 'place-block', entity: 'porte', at: 'ailleurs' }]);
+});

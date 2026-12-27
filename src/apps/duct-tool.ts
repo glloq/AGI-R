@@ -76,6 +76,8 @@ type DuctHere = 'fall' | 'trap' | 'grate' | 'fan' | 'point' | 'end' | 'stop';
 export interface PointHandle { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }
 
 const GRAB = 14;
+/** Shortest side, in pixels on screen, whose « + » can be clicked. */
+const PLUS_SIDE = 5 * GRAB;
 // The Lab's one look of 3D points (lot POINTS-1).
 const WHITE = POINT_COLORS.point;
 const HOT = POINT_COLORS.hot;
@@ -268,7 +270,10 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     // The arrow over the whole duct's handle (lot CONDUITS-5): the duct up or down, as a move tool's.
     const [ax, ay] = host.project(liftOf(centre));
     if (!host.gizmo && Math.hypot(ax - x, ay - y) <= GRAB) return { index: -1, whole: true, rise: true };
-    return grabPoint(ductHandles(whole, duct), duct.points.length < 16 ? ductMiddles(whole, duct) : undefined, host.project, x, y, GRAB);
+    // From afar a side is short on screen: its « + » would take every click meant for a place of the duct (docs/200).
+    const handles = ductHandles(whole, duct), ends = handles.map(at => host.project(at));
+    const middles = ductMiddles(whole, duct).map((at, index) => (Math.hypot(ends[index]![0] - ends[index + 1]![0], ends[index]![1] - ends[index + 1]![1]) >= PLUS_SIDE ? at : undefined));
+    return grabPoint(handles, duct.points.length < 16 ? middles : undefined, host.project, x, y, GRAB);
   }
 
   /** Where the green arrow that lifts the whole duct stands (lot CONDUITS-5): over its handle. */

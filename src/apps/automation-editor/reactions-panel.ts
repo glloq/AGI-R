@@ -43,6 +43,7 @@ import { timelineView } from './reaction-timeline-view';
 import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
 import { linkTargets, type LinkDraft } from '../../content/state-links';
 import { levelLogic } from '../../content/level-logic';
+import { dialogueFromTemplate } from '../../content/dialogue-templates';
 import { puzzleObjects, retargetChoices, retargetReaction, swapInPuzzle, withoutPuzzle } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
@@ -82,6 +83,8 @@ export interface ReactionsPanelHost {
   camera?(pose: CameraPose | undefined): void;
   /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/62 PM-2). */
   openRule?(edge: { readonly to: string; readonly input: string }): void;
+  /** Opens a conversation in « ZIA ». */
+  openDialogue?(id: string): void;
   /** The reaction the card shows, after each drawing of the card (the plan follows it, lot PV-2). */
   shown?(reaction: Reaction | undefined): void;
 }
@@ -1155,6 +1158,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
             add(pick.id === 'calc' ? subjectStep('calc')! : { do: 'add-memory', memory: memory.id, value: 1 }, pick.label);
           } }];
         }
+        // No conversation yet: a first one is made with the action, to be drawn in « ZIA » (docs/200).
+        if (pick.id === 'dialogue' && !room?.dialogues?.length) {
+          return [{ id: pick.id, label: pick.label, hint: 'en crée un premier, à écrire ensuite dans l’onglet ZIA', icon: pick.icon, family: pick.family, act() {
+            const made = dialogueFromTemplate(room!, 'bonjour')!;
+            room = { ...room!, dialogues: [made] };
+            add({ do: 'dialogue', dialogue: made.id }, pick.label);
+          } }];
+        }
         const refusal = pickRefusal(pick.id, depth);
         return [{ id: pick.id, label: pick.label, hint: pick.hint, icon: pick.icon, family: pick.family, refusal,
           ...(special[pick.id] ?? { act: () => { const step = subjectStep(pick.id); if (step) add(step, pick.label); } }) }];
@@ -1303,7 +1314,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         break;
       }
       case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
-      case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
+      case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue'));
+        if (host.openDialogue) line.append(button('Écrire dans ZIA', { 'data-rx-open-dialogue': '', title: 'Ouvrir cette conversation dans l’onglet ZIA' }, () => host.openDialogue!(step.dialogue)));
+        break;
       case 'clerk':
         line.append(textField(`${key}.text`, step.text ?? '', typed => {
           // Its display has capitals without accents only.
@@ -1313,7 +1326,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         line.append(numberField(`${key}.seconds`, step.seconds ?? (step.gesture ? CLERK_GESTURES[step.gesture].seconds : 3), seconds => put({ ...step, seconds }), { min: 0.5, max: 60, step: 0.5, label: 'Durée' }), ' s');
         break;
       case 'place-block':
-        line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity).map(item => [item.id, `au pied de « ${item.label} »`] as const)], step.at ?? '',
+        line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity)
+          // What the author placed first, the walls and lamps of the plan last.
+          .sort((a, b) => Number(a.id.startsWith('plan-')) - Number(b.id.startsWith('plan-'))).map(item => [item.id, `au pied de « ${item.label} »`] as const)], step.at ?? '',
           at => put(at ? { ...step, at } : without(step, 'at') as Step), 'Où'));
         break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;

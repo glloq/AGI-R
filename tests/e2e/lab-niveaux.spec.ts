@@ -61,3 +61,17 @@ test('Orchestrer : une énigme toute prête montre ses objets, les change partou
   await puzzle.locator('[data-rx-puzzle-remove]').click();
   await expect(page.locator('[data-phrase]')).toHaveCount(before);
 });
+
+test('Orchestrer : sans dialogue dans le niveau, l’action en crée un et l’ouvre dans ZIA', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-mode-new]').click();
+  const when = page.locator('[data-rx-picker="when"]');
+  await when.locator('[data-rx-pick="level"]').click();
+  await when.locator('[data-rx-option]').first().click();
+  await page.locator('[data-rx-picker="do"] [data-rx-pick="dialogue"]').click();
+  await expect(page.locator('[data-key="do.0.dialogue"]')).toHaveValue(/./);
+  await page.locator('[data-rx-open-dialogue]').click();
+  await expect(page.locator('[data-dlg-node]').first()).toBeVisible({ timeout: 20_000 });
+});

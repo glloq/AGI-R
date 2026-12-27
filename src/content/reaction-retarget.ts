@@ -33,8 +33,10 @@ export function retargetChoices(room: ReactionRoom, reaction: Reaction): Retarge
 function swapped<T>(value: T, swap: ReadonlyMap<string, string>): T {
   if (Array.isArray(value)) return value.map(item => swapped(item, swap)) as T;
   if (!value || typeof value !== 'object') return value;
+  // The mark a crate goes back to, the board of the scores: objects too.
+  const mark = 'do' in value && (value.do === 'place-block' ? 'at' : value.do === 'scores' ? 'board' : undefined);
   return Object.fromEntries(Object.entries(value).map(([key, inner]) =>
-    [key, key === 'entity' && typeof inner === 'string' ? (swap.get(inner) ?? inner) : key === 'also' ? (inner as string[]).map(id => swap.get(id) ?? id) : swapped(inner, swap)])) as T;
+    [key, (key === 'entity' || key === mark) && typeof inner === 'string' ? (swap.get(inner) ?? inner) : key === 'also' ? (inner as string[]).map(id => swap.get(id) ?? id) : swapped(inner, swap)])) as T;
 }
 
 /**
@@ -84,6 +86,7 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
     'est actionné': isInteractive,
     'détecte': detects,
     'est commandé': (entity: LevelRoom['entities'][number]) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
+    'sert de repère': () => true,
   };
   const mine = (room.reactions ?? []).filter(item => item.group === group);
   /** What the puzzle asks of each object, first what starts it. */
@@ -91,7 +94,10 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
   const note = (id: string, use: keyof typeof uses) => asked.set(id, (asked.get(id) ?? new Set()).add(use));
   for (const item of mine) {
     for (const trigger of item.when) if ('entity' in trigger) note(trigger.entity, trigger.on === 'activated' ? 'est actionné' : 'détecte');
-    for (const { step } of walkSteps(item.do)) if ('entity' in step && typeof step.entity === 'string') note(step.entity, 'est commandé');
+    for (const { step } of walkSteps(item.do)) {
+      if ('entity' in step && typeof step.entity === 'string') note(step.entity, 'est commandé');
+      if (step.do === 'place-block' && step.at) note(step.at, 'sert de repère');
+    }
   }
   const named = new Set(mine.flatMap(item => [...reactionEntities(item)]));
   const all = reactionObjects(room);

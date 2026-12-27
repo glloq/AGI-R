@@ -38,10 +38,13 @@ Ces épreuves du niveau 2 tiennent en 5 à 18 réactions écrites en code. À la
 - Le même modèle écrit deux fois fait deux énigmes (« Course », « Course 2 »).
 - ZIA : « Relier à… » montre la phrase du nœud ; les champs ont la couleur du Lab.
 
+## Lot 3
+
+- « Lancer un dialogue » n'est plus grisé dans un niveau sans dialogue : il en crée un premier avec l'action, et « Écrire dans ZIA » l'ouvre.
+- « Remettre une caisse » : le choix « au pied de » liste les objets posés par l'auteur avant ceux du plan. Le repère suit « Réemployer » et « Objets de l'énigme ».
+- De loin, le « + » d'un côté de conduit trop court à l'écran (moins de 70 pixels) ne prend plus le clic.
+
 ## Reste
 
 - Le décompte de la course ne s'affiche pas encore à l'écran : le champ `hud` des mémoires est sur la branche du niveau 2.
-
-- « Lancer un dialogue » et « Lancer une réaction » restent grisés sans dialogue ni autre réaction (la raison est dite).
-- « Remettre à la place de » un autre objet (`place-block … at`) ne se choisit pas dans Orchestrer.
-- De loin, le « + » du milieu d'un conduit prend le clic voulu pour un endroit.
+- « Lancer une réaction » reste grisé sans autre réaction (la raison est dite).
