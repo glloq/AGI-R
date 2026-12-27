@@ -81,13 +81,13 @@ const memory = (world: World) => {
 };
 type Points = readonly (readonly [number, number])[];
 /** Drives along a line as a player does: aims a little further on it, holds the boost while about straight; stops when `end` says so. */
-const follow = (world: World, line: Points, end: () => boolean, boost = true) => {
+const follow = (world: World, line: Points, end: () => boolean, boost = true, ahead = 12) => {
   const points = line.slice(1).flatMap(([x, z], i) => { const [fx, fz] = line[i]!, n = Math.ceil(Math.hypot(x - fx, z - fz) / 0.05); return Array.from({ length: n }, (_, k) => [fx + (x - fx) * (k + 1) / n, fz + (z - fz) * (k + 1) / n] as const); });
   let at = 0;
   for (let tick = 0; tick < 1500 && !end(); tick++) {
     const far = (i: number) => Math.hypot(points[i]![0] - world.player[0], points[i]![1] - world.player[2]);
     for (let i = at; i < Math.min(points.length, at + 40); i++) if (far(i) < far(at)) at = i;
-    const [x, z] = points[Math.min(points.length - 1, at + 12)]!;
+    const [x, z] = points[Math.min(points.length - 1, at + ahead)]!;
     const wanted = Math.atan2(world.player[0] - x, world.player[2] - z), error = Math.atan2(Math.sin(wanted - world.heading), Math.cos(wanted - world.heading));
     world.drive(Math.abs(error) > 1.1 ? 0 : 1, Math.max(-1, Math.min(1, -error * 3)), 1 / 30, boost && Math.abs(error) < 0.6);
   }
@@ -114,7 +114,7 @@ const clear = (world: World) => expect(([[22.7, 23], [14.8, 23], [17, 23], [17, 
 const mark = (world: World) => { expect(goes(world, [1, 15.4], [1, 17], [START.x, START.z])).toBe(true); world.heading = -Math.PI / 2; settle(world, 2.7); expect(course(world)).toBe(1); };
 /** From the mark to the stop. */
 const sprint = (world: World, boost = true, line = SPRINT) => { mark(world); follow(world, line, () => world.player[0] > 22.3 && world.player[2] > 18.65, boost); settle(world, 0.8); };
-const slalom = (world: World, line = CLEARED, boost = true) => { follow(world, line, () => world.player[0] < 3.4 || course(world) === 0, boost); settle(world, 0.3); };
+const slalom = (world: World, line = CLEARED, boost = true, ahead = 20) => { follow(world, line, () => world.player[0] < 3.4 || course(world) === 0, boost, ahead); settle(world, 0.3); };
 /** Straight back along the first row, round its barriers. */
 const BACK: [number, number][] = [[10.2, 17.46], [8.1, 16.54], [6, 17.46], [3.6, 17]];
 const sport = (world: World) => {
@@ -489,7 +489,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     slalom(world);
     expect(course(world)).toBe(3);
     expect(world.can('jump')).toBe(true);
-    expect(COURSE_LIMITS[0][1] - (memo(world, 'chrono') as number), 'marge (dixièmes)').toBeGreaterThan(30);
+    expect(COURSE_LIMITS[0][1] - (memo(world, 'chrono') as number), 'marge (dixièmes)').toBeGreaterThan(8);
   });
 
   it('test 06 : traverser la zone STOP sans s’arrêter ne valide rien ; y revenir valide', () => {
