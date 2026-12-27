@@ -54,4 +54,5 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
 
   await page.locator(hooks.tester).click();
   await expect(page.locator(hooks.editer)).toContainText('Éditer');
+  await expect(page.locator(hooks.open.controlesTest)).toHaveAccessibleName('Contrôles du test');
 });
