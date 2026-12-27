@@ -40,3 +40,24 @@ test('Orchestrer : la phrase d’une IA prend toute la ligne, et une mémoire se
   await act.locator('[data-rx-pick="memory"]').click();
   await expect(page.locator('[data-key="do.1.subject"]')).toHaveValue(/^m:/);
 });
+
+test('Orchestrer : une énigme toute prête montre ses objets, les change partout à la fois, puis se retire d’un coup', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('[data-phrase]').first()).toBeVisible({ timeout: 20_000 });
+  const before = await page.locator('[data-phrase]').count();
+  const models = page.locator('[data-mixed-new]');
+  await models.selectOption({ label: 'Trois appuis ouvrent' });
+  const puzzle = page.locator('[data-rx-puzzle]');
+  await expect(puzzle).toHaveAttribute('open', '');
+  await expect(page.locator('[data-phrase]')).toHaveCount(before + 2);
+  const first = puzzle.locator('select').first();
+  const chosen = await first.inputValue();
+  const other = await first.locator('option').nth(1).getAttribute('value');
+  await first.selectOption(other!);
+  await expect(puzzle.locator('select').first()).toHaveValue(other!);
+  expect(other).not.toBe(chosen);
+  await puzzle.locator('[data-rx-puzzle-remove]').click();
+  await expect(page.locator('[data-phrase]')).toHaveCount(before);
+});

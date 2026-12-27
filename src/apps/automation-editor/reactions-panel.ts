@@ -43,7 +43,7 @@ import { timelineView } from './reaction-timeline-view';
 import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
 import { linkTargets, type LinkDraft } from '../../content/state-links';
 import { levelLogic } from '../../content/level-logic';
-import { retargetChoices, retargetReaction } from '../../content/reaction-retarget';
+import { puzzleObjects, retargetChoices, retargetReaction, swapInPuzzle, withoutPuzzle } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 import { allowedRobotModes, robotModeLabels, robotModeOpLabels, robotModeOps } from '../../content/robot-modes';
@@ -545,6 +545,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const result = applyModel(room, model, [host.selected() ?? '']);
     closeModels(false);
     if ('refusal' in result) return host.report(result.refusal);
+    openPuzzle = result.reactions[0]!.group;
     if (save(result.room, result.text)) choose({ kind: 'reaction', id: result.reactions[0]!.id });
   }
   function removeReaction(id: string) {
@@ -561,6 +562,32 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const copy: Reaction = { ...structuredClone(reaction), id: freshId(reaction.id, roomIds(room)), label: `${reaction.label} (copie)`.slice(0, 80) };
     if (save({ ...room, reactions: [...reactions(), copy] }, `Réaction copiée : « ${copy.label} ».`)) choose({ kind: 'reaction', id: copy.id });
+  }
+  /** The puzzle whose list of objects is unfolded (docs/200): the one a model has just written, or the author opened. */
+  let openPuzzle: string | undefined;
+  /** Every object of an « Énigme » of several reactions, each changed everywhere at once. */
+  function puzzleBox(group: string | undefined) {
+    if (!room || !group || reactions().filter(item => item.group === group).length < 2) return undefined;
+    const named = puzzleObjects(room, group);
+    const box = el('details', { class: 'rx-puzzle', 'data-rx-puzzle': '' }, el('summary', { text: `Objets de l’énigme « ${group} » (${named.length})`, title: 'Changer un objet ici le change dans toutes les réactions de l’énigme' }));
+    box.open = openPuzzle === group;
+    box.ontoggle = () => { if (box.open) openPuzzle = group; else if (openPuzzle === group) openPuzzle = undefined; };
+    const rows = el('div', { class: 'rx-puzzle-rows' });
+    for (const item of named) {
+      const pick = select(`puzzle-${item.id}`, item.options.map(option => [option.id, option.label] as const), item.id, value => {
+        const other = item.options.find(option => option.id === value);
+        if (room && other) save(swapInPuzzle(room, group, item.id, value), `« ${other.label} » remplace « ${item.label} » dans toute l’énigme « ${group} » (Ctrl+Z pour revenir).`);
+      }, `Objet de l’énigme : ${item.label}`);
+      pick.disabled = item.options.length < 2;
+      rows.append(el('label', { class: 'rx-puzzle-row' }, el('span', { text: item.role }), pick));
+    }
+    box.append(rows, button('Supprimer toute l’énigme', { class: 'rx-add rx-danger', 'data-rx-puzzle-remove': '', title: 'Ses réactions, et les mémoires qu’elles sont seules à employer' }, () => {
+      if (!room) return;
+      const made = withoutPuzzle(room, group);
+      if ('refusal' in made) return host.report(made.refusal);
+      if (save(made.room, made.text)) choose(undefined);
+    }));
+    return box;
   }
   /** PM-5: « Copier pour d’autres objets » — each object of the reaction, and the one it becomes. */
   function retargetBox(reaction: Reaction, choices: ReturnType<typeof retargetChoices>) {
@@ -1659,6 +1686,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     fieldset.append(head);
     if (retarget?.reaction === reaction.id && choices.length) fieldset.append(retargetBox(reaction, choices));
     fieldset.append(el('div', { class: 'rx-meta' }, el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' }))));
+    const puzzle = puzzleBox(reaction.group);
+    if (puzzle) fieldset.append(puzzle);
     fieldset.append(sentenceNode(reaction));
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));
     // Quand

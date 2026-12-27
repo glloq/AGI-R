@@ -4,8 +4,8 @@
  * mechanism, so the same inputs and signal), and its name follows. Pure: the panel shows the choices
  * and saves the copy, which the room's own checks validate like any other reaction.
  */
-import { reactionEntities, REACTION_LIMITS, type Reaction, type ReactionRoom, type Step } from './reactions';
-import { freshId } from './reaction-words';
+import { reactionEntities, REACTION_LIMITS, walkSteps, type Reaction, type ReactionRoom, type Step } from './reactions';
+import { commandableInputs, detects, freshId, isInteractive, reactionObjects, type ReactionRoom as LevelRoom } from './reaction-words';
 
 export interface RetargetChoice {
   /** An object the reaction names. */
@@ -67,4 +67,68 @@ export function retargetReaction(room: ReactionRoom, reaction: Reaction, swap: R
   };
   const words = changes.map(([from, to]) => `« ${byId.get(from)!.label} » → « ${byId.get(to)!.label} »`).join(', ');
   return { reaction: copy, text: `Réaction copiée pour d’autres objets : « ${label} » (${words}).` };
+}
+
+export interface PuzzleObject extends RetargetChoice {
+  /** What the puzzle uses it as, in the author's words. */
+  readonly role: string;
+}
+
+/**
+ * The objects of a puzzle (the reactions of one « Énigme »), each with those that can take its
+ * place: same kind, or used the same way (a lever for a button, a plate for a zone). docs/200.
+ */
+export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
+  const byId = new Map(room.entities.map(entity => [entity.id, entity]));
+  const uses = {
+    'est actionné': isInteractive,
+    'détecte': detects,
+    'est commandé': (entity: LevelRoom['entities'][number]) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
+  };
+  const mine = (room.reactions ?? []).filter(item => item.group === group);
+  /** What the puzzle asks of each object, first what starts it. */
+  const asked = new Map<string, Set<keyof typeof uses>>();
+  const note = (id: string, use: keyof typeof uses) => asked.set(id, (asked.get(id) ?? new Set()).add(use));
+  for (const item of mine) {
+    for (const trigger of item.when) if ('entity' in trigger) note(trigger.entity, trigger.on === 'activated' ? 'est actionné' : 'détecte');
+    for (const { step } of walkSteps(item.do)) if ('entity' in step && typeof step.entity === 'string') note(step.entity, 'est commandé');
+  }
+  const named = new Set(mine.flatMap(item => [...reactionEntities(item)]));
+  const all = reactionObjects(room);
+  return [...named].flatMap(id => {
+    const entity = byId.get(id);
+    if (!entity) return [];
+    const roles = [...asked.get(id) ?? []];
+    // The parts of the plan (its ceiling lamps first of all) after what the author placed.
+    const others = all.filter(other => other.id !== id && (kindOf(other) === kindOf(entity) || (roles.length > 0 && roles.every(use => uses[use](other)))))
+      .sort((a, b) => Number(a.id.startsWith('plan-')) - Number(b.id.startsWith('plan-')));
+    return [{ id, label: entity.label, role: roles.join(', '), options: [entity, ...others].map(item => ({ id: item.id, label: item.label })) }];
+  });
+}
+
+/** `from` becomes `to` in every reaction of the puzzle; `to` was already in it: the two trade places. */
+export function swapInPuzzle<R extends LevelRoom>(room: R, group: string, from: string, to: string): R {
+  const swap = new Map([[from, to], [to, from]]);
+  return { ...room, reactions: (room.reactions ?? []).map(item => (item.group !== group ? item : {
+    ...item, when: swapped(item.when, swap), ...(item.if ? { if: swapped(item.if, swap) } : {}), do: swapped<Step[]>(item.do as Step[], swap),
+  })) };
+}
+
+/**
+ * The room without a whole puzzle: its reactions, and the memories only they used. A model writes
+ * a dozen of them at once; they leave at once too. Refused while another reaction calls one of them.
+ */
+export function withoutPuzzle<R extends LevelRoom>(room: R, group: string): { readonly room: R; readonly text: string } | { readonly refusal: string } {
+  const gone = (room.reactions ?? []).filter(item => item.group === group), rest = (room.reactions ?? []).filter(item => item.group !== group);
+  const ids = new Set(gone.map(item => item.id));
+  const callers = rest.filter(item => [...walkSteps(item.do)].some(({ step }) => (step.do === 'call' || step.do === 'stop-reaction') && !!step.reaction && ids.has(step.reaction)));
+  if (callers.length) return { refusal: `L’énigme « ${group} » est lancée ou arrêtée par ${callers.map(item => `« ${item.label} »`).join(', ')} : retirez d’abord cette action.` };
+  const memories = room.memories ?? [], inside = JSON.stringify(gone);
+  const outside = JSON.stringify({ ...room, reactions: rest, memories: [] });
+  const kept = memories.filter(item => !inside.includes(`"${item.id}"`) || outside.includes(`"${item.id}"`));
+  const lost = memories.length - kept.length;
+  return {
+    room: { ...room, reactions: rest, ...(room.memories ? { memories: kept } : {}) },
+    text: `Énigme « ${group} » supprimée : ${gone.length} réaction${gone.length > 1 ? 's' : ''}${lost ? `, ${lost} mémoire${lost > 1 ? 's' : ''}` : ''} (Ctrl+Z pour revenir).`,
+  };
 }

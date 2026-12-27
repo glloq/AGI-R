@@ -25,7 +25,22 @@ Refaits : trois pièces, passage bas, porte à deux vantaux, porte sur un mur ex
 - Le choix de l'action s'ouvre en entier dans la fenêtre. Les lampes du plan passent après les autres objets. Une porte est « entre deux pièces ».
 - Capacités : « Installer » d'abord.
 
+## Lot 2 : vue, course, Simon, sortie
+
+Ces épreuves du niveau 2 tiennent en 5 à 18 réactions écrites en code. À la main dans Orchestrer, c'était long et facile à rater. Elles se choisissent maintenant dans « + Énigme, autre… » (`src/content/reaction-models.ts`), en vraies réactions que l'auteur change ensuite.
+
+- **Une course chronométrée** : départ, arrivée, porte. Faux départ, décompte, temps écoulé, nouvel essai. 20 s, à changer dans la mémoire « Temps restant » et dans « Course : départ ».
+- **Un Simon à quatre touches** : quatre boutons, quatre lampes (chacune la plus proche de son bouton), une porte. Suite tirée au hasard, de 2 à 4 ; une erreur la remontre.
+- **CLERK fait attendre, puis montre la sortie** : les gestes communs aux niveaux 1 et 2.
+- **Examen : deux mots à trouver** (ZIA › Modèles) : chaque question revient avec un indice tant que le mot n'est pas le bon. « Réponse écrite » redemande aussi : elle annonçait « encore un essai » puis s'arrêtait.
+- **Objets de l'énigme** : dans la fiche, la liste des objets de toute l'énigme ; en changer un le change dans toutes ses réactions (`puzzleObjects`, `swapInPuzzle`). « Supprimer toute l'énigme » retire ses réactions et ses mémoires (`withoutPuzzle`).
+- **Objets pris d'office** : ni caisse à pousser pour un bouton, ni fin du niveau pour une porte (elle se verrouillait en silence), ni volume de conduit, trou noir ou point de reprise pour une zone, ni plafonnier avant un voyant. Un refus dit tout ce qui manque.
+- Le même modèle écrit deux fois fait deux énigmes (« Course », « Course 2 »).
+- ZIA : « Relier à… » montre la phrase du nœud ; les champs ont la couleur du Lab.
+
 ## Reste
+
+- Le décompte de la course ne s'affiche pas encore à l'écran : le champ `hud` des mémoires est sur la branche du niveau 2.
 
 - « Lancer un dialogue » et « Lancer une réaction » restent grisés sans dialogue ni autre réaction (la raison est dite).
 - « Remettre à la place de » un autre objet (`place-block … at`) ne se choisit pas dans Orchestrer.

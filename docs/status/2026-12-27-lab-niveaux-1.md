@@ -2,6 +2,8 @@
 
 Détail : docs/200. Pour l'auteur : un conduit peut finir le niveau d'un clic, une zone couvre toute la pièce, la phrase d'une IA se lit en entier, une porte à deux vantaux est un seul objet, et une vingtaine de gênes en moins.
 
+Lot 2 : modèles « Une course chronométrée », « Un Simon à quatre touches », « CLERK… montre la sortie » (Orchestrer) et « Examen » (ZIA) ; les objets d'une énigme se changent ou se retirent d'un coup.
+
 - Schéma : rien de nouveau, aucune migration. Aucun code propre à un niveau.
 - Complexe : non modifiée (rien de nouveau en jeu, seulement des outils).
-- Tests : `tests/lab-niveaux.test.ts`, `tests/e2e/lab-niveaux.spec.ts`.
+- Tests : `tests/lab-niveaux.test.ts`, `tests/lab-niveaux-2.test.ts` (la course et le Simon joués jusqu'au bout), `tests/e2e/lab-niveaux.spec.ts`.
