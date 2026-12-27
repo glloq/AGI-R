@@ -384,6 +384,8 @@
 .rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .rx-row select { height: 26px; max-width: 16rem; min-width: 0; padding: 1px 4px; box-sizing: border-box; }
 .rx-row input[type="text"] { height: 26px; width: 13rem; max-width: 100%; box-sizing: border-box; font-size: .82rem; }
+/* The words of an AI: the whole line, as high as they are long. */
+.rx-words { flex: 1 1 100%; width: 100%; box-sizing: border-box; min-height: 30px; padding: 5px 7px; resize: none; overflow: hidden; font: inherit; font-size: .86rem; line-height: 1.35; }
 .rx-number { width: 5.2em; height: 26px; box-sizing: border-box; font-size: .82rem; }
 .rx-lead { min-width: 1.6em; color: var(--muted); font-size: .78rem; text-align: right; }
 .rx-step > .rx-row { padding: 2px 4px; border: 1px solid transparent; border-radius: 6px; }

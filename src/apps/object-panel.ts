@@ -1441,7 +1441,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, 'Encadrement changé');
     // AC-5: a low passage shut by a robot flap or a grille opens like a door.
     const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
-    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => {
+      // The line under it says what opens the door: written again with the box still in hand.
+      if (withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) void render(true);
+    }) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
     // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
@@ -1796,14 +1799,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * units, degrees; fine settings folded under « Réglages fins ». Each change is validated by the
    * room schema. Nothing to set (logic gates, presence plate, indicator): no section.
    */
-  function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
+  function genericSection(entity: Entity, mechanism: Mechanism, said: readonly string[] = []): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
     // Way and speed of a drawn line belong to the line (« Tapis tracé »): set on one piece, they
     // would be lost at the next change of the line.
     const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
-      if (line && (key === 'axis' || key === 'speed')) continue;
+      if (said.includes(key) || (line && (key === 'axis' || key === 'speed'))) continue;
       if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;
       const control = mechanismField(entity, mechanism, key, spec);
       if (!control) continue;
@@ -1814,8 +1817,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Nothing to set: one line says what it does (its connections set the rest).
     const hint = mechanismHints[mechanism.type];
     // A light already wired, or a picture projector, says it in its own line.
-    const said = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
-    if (section.childElementCount === 1 && hint && !said) section.append(el('p', { className: 'hint' }, hint));
+    const told = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
+    if (section.childElementCount === 1 && hint && !told) section.append(el('p', { className: 'hint' }, hint));
     return section.childElementCount > 1 ? section : undefined;
   }
 
@@ -2106,7 +2109,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }));
       actions.planSlot?.replaceChildren();
       // Its capsule's own settings after them (recharge, light).
-      const capsule = entity?.mechanism && genericSection(entity, entity.mechanism);
+      // « R-01 démarre dedans » and its opening are said above, in « Départ ».
+      const capsule = entity?.mechanism && genericSection(entity, entity.mechanism, ['start', 'opening']);
       if (capsule) body.append(capsule);
     } else if (!entity && lightShown !== undefined) {
       // The level's light, or a room's (lot LUMIERE-PIECE): from the « Lumière » rows of the tree.

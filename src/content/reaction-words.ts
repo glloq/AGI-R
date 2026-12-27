@@ -1,4 +1,4 @@
-import { inputHeld } from './approach-door';
+import { inputHeld, isSecondLeaf } from './approach-door';
 import { clerkEvents, clerkEventWords } from './clerk';
 import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
 import { logicMechanisms } from './asset-kit';
@@ -55,8 +55,8 @@ const objectCompared = (entity: Pick<Entity, 'mechanism'> | undefined, mode: Com
 
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
-/** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
-export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || (item.mechanism && !isLogic(item.mechanism.type)));
+/** Objects of the room a reaction may name: not the logic blocks of the advanced wiring, nor the second leaf of a door. */
+export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => !isSecondLeaf(item.id) && (item.slime || (item.mechanism && !isLogic(item.mechanism.type))));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
 export const firesLaser = (room: Pick<ReactionRoom, 'settings'> & Partial<Pick<ReactionRoom, 'entities'>>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off') || Boolean(room.entities?.some(item => item.slime?.laser));

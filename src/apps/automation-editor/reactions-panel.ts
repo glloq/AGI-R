@@ -516,11 +516,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     choose({ kind: 'reaction', id: reaction.id });
     return true;
   }
+  const newCounter = (): Memory => ({ id: freshId('memoire', roomIds(room!)), label: `Mémoire ${memories().length + 1}`, kind: 'counter', min: 0, max: 9, initial: 0 });
   function newMemory() {
     if (!room || !editing()) return;
     if (memories().length >= REACTION_LIMITS.memories) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.memories} mémoires.`);
-    const id = freshId('memoire', roomIds(room));
-    const memory: Memory = { id, label: `Mémoire ${memories().length + 1}`, kind: 'counter', min: 0, max: 9, initial: 0 };
+    const memory = newCounter();
+    const { id } = memory;
     if (save({ ...room, memories: [...memories(), memory] }, 'Mémoire créée : un compteur de 0 à 9. Changez sa sorte et son nom dans la fiche.')) choose({ kind: 'memory', id });
   }
   /** A reaction started by a memory: « Quand « Appuis » atteint 3… ». */
@@ -945,8 +946,6 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (room && isMotionPick(id)) { const made = motionStep(room, id, host.selected()); return 'refusal' in made ? made.refusal : undefined; }
     if ((id === 'repeat' || id === 'if' || id === 'choose') && depth >= REACTION_LIMITS.depth) return `${REACTION_LIMITS.depth} niveaux au plus`;
     if (id === 'call' && reactions().length < 2) return 'aucune autre réaction dans le niveau';
-    if (id === 'calc' && !memories().some(item => item.kind === 'counter')) return 'créez d’abord une mémoire « compteur »';
-    if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
     if (id === 'robot-mode' && !lockableModes().length) return 'seul le tank compact est autorisé ici (Robot, « Modes »)';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans le niveau';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
@@ -982,13 +981,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   /** The rooms of the plan: the objects of the rooms this reaction already names come first. */
   function objectItems(suits: (entity: Room['entities'][number]) => boolean, options: (entity: Room['entities'][number]) => readonly PickOption[]): PickItem[] {
     const places = new Map<string, string>();
-    for (const group of planRoomGroups(room!)?.groups ?? []) for (const id of group.members) places.set(id, group.label);
+    const rooms = planRoomGroups(room!);
+    for (const group of rooms?.groups ?? []) for (const id of group.members) places.set(id, group.label);
+    // A door stands in a wall two rooms share: it is in none of them, not out of them all.
+    const between = new Set(rooms?.shared);
     const named = new Set(draft ? room!.entities.filter(item => objectRoles(draft!, item.id).size).map(item => item.id) : []);
     const selected = host.selected();
     const here = new Set((selected ? [selected, ...named] : [...named]).map(id => places.get(id)));
     const rank = (id: string) => (id === `e:${selected}` ? 0 : named.has(id.slice(2)) ? 1 : 2);
     const near = (id: string) => !here.size || here.has(places.get(id));
-    return objects().filter(suits).map(entity => ({ id: `e:${entity.id}`, label: entity.label, hint: places.get(entity.id) ?? (places.size ? 'hors des pièces' : ''), icon: 'hand' as IconName, family: 'object', far: !near(entity.id), options: () => options(entity) }))
+    return objects().filter(suits).map(entity => ({ id: `e:${entity.id}`, label: entity.label, hint: places.get(entity.id) ?? (between.has(entity.id) ? 'entre deux pièces' : places.size ? 'hors des pièces' : ''), icon: 'hand' as IconName, family: 'object', far: !near(entity.id), options: () => options(entity) }))
       // The object selected, then those of the reaction, then the order of the level.
       .sort((a, b) => rank(a.id) - rank(b.id));
   }
@@ -1080,10 +1082,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       // « + action à t s »: placed at that instant (with the group there, or after it).
       const step = placeAt !== undefined && !path.length && draft ? { ...picked, ...timingAt(draft.do, placeAt, room?.motions ?? []) } as Step : picked;
       placeAt = undefined;
-      focusAfter = `${key}.${at}.subject`;
+      // What an AI says is written next: its field takes the keyboard.
+      const field = step.do === 'zia' ? 'text' : 'subject';
+      focusAfter = `${key}.${at}.${field}`;
       // LIENS-6: the « Attendre 1 s » a new reaction starts with only holds the place of its first action.
       const held = !path.length && draft !== undefined && placeholders.delete(draft.id) && count === 1 && isPlaceholder(draft.do[0]!);
-      if (held) focusAfter = `${key}.0.subject`;
+      if (held) focusAfter = `${key}.0.${field}`;
       changeSteps(path, list => (held ? [step] : [...list.slice(0, at), step, ...list.slice(at)]), `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
     };
     const option = (group: string | undefined, name: string, optionKey: string, step: Step): PickOption => ({ key: optionKey, label: name, ...(group ? { group } : {}), act: () => add(step, name) });
@@ -1110,6 +1114,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         // One line for each memory, animation and terminal; the general entry says why there is none.
         const each = pick.id === 'memory' ? memoryOptions() : pick.id === 'clip' ? clipOptions() : pick.id === 'terminal' ? terminalOptions() : [];
         if (each.length) return each.map(([id, text]) => ({ id, label: text, hint: pick.hint, icon: pick.icon, family: pick.family, options: verbs(id) }));
+        // No memory to change yet: choosing the action makes the counter too, in the same step of undo.
+        if ((pick.id === 'memory' || pick.id === 'calc') && !memories().some(item => item.kind === 'counter' || pick.id === 'memory')) {
+          return [{ id: pick.id, label: pick.label, hint: 'crée aussi un compteur, à nommer ensuite', icon: pick.icon, family: pick.family, act() {
+            const memory = newCounter();
+            room = { ...room!, memories: [...memories(), memory] };
+            add(pick.id === 'calc' ? subjectStep('calc')! : { do: 'add-memory', memory: memory.id, value: 1 }, pick.label);
+          } }];
+        }
         const refusal = pickRefusal(pick.id, depth);
         return [{ id: pick.id, label: pick.label, hint: pick.hint, icon: pick.icon, family: pick.family, refusal,
           ...(special[pick.id] ?? { act: () => { const step = subjectStep(pick.id); if (step) add(step, pick.label); } }) }];
