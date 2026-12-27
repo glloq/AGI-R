@@ -12,6 +12,12 @@ interface Wire { readonly from: string; readonly to: string; readonly input?: st
 /** The wire a plan makes from the approach volume of a door to its leaf. */
 export const isApproachLink = (link: Wire) => link.from.startsWith('plan-zone-') && link.to === `plan-door-${link.from.slice('plan-zone-'.length)}`;
 
+/**
+ * The second leaf of a double door of the plan: it follows the first one, by a wire the plan makes.
+ * The author has one door: this leaf is no object of its own in lists and links (docs/200).
+ */
+export const isSecondLeaf = (id: string) => id.startsWith('plan-leaf-');
+
 /** Whether an input is held by a wire the author has to remove first. */
 export const inputHeld = (room: { readonly links: readonly Wire[] }, entity: string, input: string) =>
   room.links.some(link => link.to === entity && (link.input ?? 'in') === input && !isApproachLink(link));
