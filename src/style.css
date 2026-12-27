@@ -961,6 +961,8 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .stage[data-touch] > .robot-view-right > * { z-index: 4; }
 .stage[data-touch] .robot-shutter { position: absolute; right: 18px; bottom: 16px; width: 76px; height: 76px; }
 .stage[data-touch] .robot-shutter svg { width: 34px; height: 34px; }
+/* Folded up, R-01 jumps from the robot view: the jump keeps its place under the thumb, the shutter goes past the lens. */
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]):has(.touch-jump:not([hidden])) .robot-shutter { right: 166px; bottom: 16px; width: 60px; height: 60px; }
 .stage[data-touch] .zoom-slider { position: absolute; right: 112px; bottom: 16px; width: 44px; height: min(160px, 42%); border-radius: 22px; }
 .stage[data-touch] .zoom-rail { left: 19px; }
 .stage[data-touch] .robot-projector-row { position: absolute; right: 112px; bottom: calc(16px + min(160px, 42%) + 10px); }
@@ -1014,6 +1016,8 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
   .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-laser { right: 35px; bottom: 182px; }
   .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 172px; right: auto; bottom: 26px; }
   .stage[data-touch] .zoom-slider { right: 112px; bottom: 26px; height: 150px; }
+  .stage[data-touch]:has(> canvas[data-view-mode="robot"]):has(.touch-jump:not([hidden])) .robot-shutter { bottom: 90px; }
+  .stage[data-touch]:has(> canvas[data-view-mode="robot"]):has(.touch-jump:not([hidden])) .robot-projector-row { bottom: 158px; }
   .stage[data-touch] .robot-projector-row { right: 176px; bottom: 132px; }
   .stage[data-touch] > .robot-head { left: 70px; top: 134px; }
   .stage[data-touch] > .announcement:not([data-style="note"]) { bottom: 250px; max-width: calc(100% - 24px); }

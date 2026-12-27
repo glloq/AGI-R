@@ -29,6 +29,8 @@ export interface KeyHintSource {
   /** The arms are out (R, RIG-12); something is in the gripper. */
   readonly arms?: boolean;
   readonly holding?: boolean;
+  /** R-01 jumps from this view (Space): folded up only. */
+  readonly jump?: boolean;
   /** A photo to project (P). */
   readonly photo: boolean;
   /** The level uses ZIA: C opens her phone (lot Z-6). */
@@ -66,6 +68,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.turn) right.push(cap('V', 'Tête ←'), cap('N', 'Tête →'));
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
+  if (source.jump) notes.push('Espace : sauter');
   if (source.can('projector') && source.photo) notes.push('P : projeter');
   if (source.zia) notes.push('C : téléphone');
   if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
