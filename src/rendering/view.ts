@@ -47,6 +47,8 @@ installSpecularReflections();
 /** How long the warm-up works in one go, and how often it looks whether its draws are done (ms). */
 const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
+/** Longest warm-up before the game shows; what is left is paid frame by frame, as it was (ms). */
+const WARM_AHEAD_MS = 30_000;
 /** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
 const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
@@ -666,6 +668,12 @@ export class View {
   private warmRun = 0;
   /** Light sets to warm (set by the session), kept for the robot model that arrives later. */
   private warmPlan?: { lamp: boolean; spots: number };
+  /** The head lamp counts among the lights of the room, lit or not: one set of programs for both. */
+  private lampSteady = false;
+  /** The lamp's shadow map once something was drawn in it. */
+  private lampMap: T.LightShadow['map'] = null;
+  /** The warm-up runs before the game shows (`warmAhead`): it draws by itself, no frame around it. */
+  private warmFirst: { progress(share: number): void; end(): void } | undefined;
   /** What the warm-up has drawn once already (material, kind of mesh, set of lights). */
   private readonly warmed = new Set<string>();
   /** The sets of the projector were compiled once: not again for a robot model or another profile. */
@@ -982,6 +990,10 @@ export class View {
         leanShadowMap(this.renderer, light as T.Light & { shadow: T.LightShadow });
         light.shadow.autoUpdate = false;
         light.shadow.needsUpdate = this.shadowQueue ? light === next || (this.dirtyLights.has(light) && !this.shadowQueue.includes(light)) : this.shadowsDirty || this.dirtyLights.has(light);
+        // The lamp is off: nobody reads its map, drawn again when it is lit (`lampShadowKey`). Drawn
+        // once all the same: some drivers finish a program again when a real map replaces none.
+        if (light === this.lamp && !this.lamp.intensity && light.shadow.map === this.lampMap) light.shadow.needsUpdate = false;
+        if (light === this.lamp && light.shadow.needsUpdate) this.lampMap = light.shadow.map;
       }
       this.shadowsWarm = true;
       if (this.shadowQueue) {
@@ -1654,7 +1666,10 @@ export class View {
         this.dirtyLights.add(this.lamp);
       }
     }
-    this.lamp.visible = lamp;
+    // In play, a lamp the level may use stays among the lights even when off (black, it costs no
+    // lighting nor shadow lookup): lighting it changes no program (docs/196).
+    this.lampSteady ||= !this.editable && world.capability('lamp') !== 'off';
+    this.lamp.visible = lamp || this.lampSteady;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
     const glide = look.slowTransition ? INTRO_TRANSITION : VIEW_TRANSITION;
@@ -2817,7 +2832,8 @@ export class View {
   }
 
   private noCachedShadow(object: T.Object3D) {
-    object.traverse(node => { node.castShadow = false; });
+    // R-01's lamp keeps its own: it follows the shadow plan, and its programs with it.
+    object.traverse(node => { if (!(node as T.Light).isLight) node.castShadow = false; });
   }
 
   /**
@@ -3376,19 +3392,52 @@ export class View {
     this.rewarm();
   }
 
+  /**
+   * The same warm-up done whole before R-01 opens its eyes (docs/196): each program that the driver
+   * finishes at its first draw freezes the page, and twenty of them in the four seconds of the
+   * capsule made its opening a slide show. No frame of the room is drawn meanwhile. Resolves when
+   * it is through, or after WARM_AHEAD_MS (the frames then pay what is left).
+   */
+  async warmAhead(plan: { lamp: boolean; spots: number }, progress: (share: number) => void) {
+    // R-01 first: arriving later, it would need a pass of its own, in the middle of the opening.
+    await Promise.race([this.robotArrival, new Promise<void>(resolve => { setTimeout(resolve, ROBOT_ARRIVAL_MS); })]);
+    if (this.disposed) return;
+    await new Promise<void>(resolve => {
+      const end = () => {
+        clearTimeout(limit);
+        this.warmFirst = undefined;
+        resolve();
+      };
+      const limit = setTimeout(end, WARM_AHEAD_MS);
+      this.warmFirst = { progress, end };
+      this.warmShaders(plan);
+    });
+  }
+
   private rewarm() {
     if (!this.warmPlan || this.editable || this.disposed) return;
     const run = ++this.warmRun;
     this.warmOwed = [];
     this.warmMissed = false;
     this.expose('shaderWarmup', 'en cours');
-    void this.warmSteps(run, this.warmPlan).catch(() => undefined);
+    void this.warmSteps(run, this.warmPlan).catch(() => undefined).finally(() => { if (run === this.warmRun) this.warmFirst?.end(); });
   }
 
   private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
     if (plan.lamp) await this.loadBeam().catch(() => undefined);
     const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
     if (!live()) return;
+    // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
+    // first draw does it all.
+    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
+    if (this.warmFirst) {
+      // R-01 came after the room was compiled.
+      if (this.reflectionsDirty) this.applyReflections();
+      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
+      this.roomLights.prepare(this.scene);
+      if (parallel) await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      if (!live()) return;
+    }
     const spots = this.projection.lights.slice(0, Math.max(0, plan.spots));
     const lamp = this.lamp.visible;
     const shown = spots.map(spot => spot.visible);
@@ -3396,7 +3445,7 @@ export class View {
     // view then was never drawn), lamp, projector, both, then the images in mirrors.
     const sets: [boolean, number][] = [[lamp, shown.filter(Boolean).length]];
     for (let count = 0; count <= (this.warmedSpots ? 0 : spots.length); count++) {
-      for (const withLamp of plan.lamp ? [false, true] : [false]) {
+      for (const withLamp of this.lampSteady ? [true] : plan.lamp ? [false, true] : [false]) {
         if (withLamp === lamp && count === shown.filter(Boolean).length) continue;
         sets.push([withLamp, count]);
       }
@@ -3432,9 +3481,6 @@ export class View {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       if (materials.some(material => !(this.renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram)) undrawn.set(`${id}|${kind}`, mesh);
     }
-    // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
-    // first draw does it all.
-    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
     let since = performance.now();
     for (const [withLamp, count] of sets) {
       const lights = [[this.lamp, withLamp] as const, ...spots.map((spot, index) => [spot, index < count] as const)];
@@ -3444,6 +3490,12 @@ export class View {
         this.warmOwed.push({ id, mesh, lights, caster });
         this.changes++;
       };
+      if (withLamp && !count) {
+        // What only the lit lamp draws: its shadow map and its beam. The map first: some drivers
+        // finish a program again once it reads a real map instead of none.
+        if (this.lamp.castShadow) for (const [key, mesh] of casters) owe(`ombre|${key}`, mesh, this.lamp);
+        if (this.lampBeam) owe('faisceau', this.lampBeam.mesh);
+      }
       // Unlit: the set on screen is enough, the lights change nothing for them.
       for (const [key, mesh] of sets[0]![0] === withLamp && sets[0]![1] === count ? [...meshes, ...undrawn] : meshes) {
         if (!count && this.warmed.has(`${this.profile}|${key}|${withLamp}`)) continue;
@@ -3470,10 +3522,14 @@ export class View {
         // The projector's sets are many (one per image in a mirror): compiled only.
         if (!count) owe(key, mesh);
       }
-      if (!withLamp || count) continue;
-      // What only the lit lamp draws: its shadow map and its beam.
-      if (this.lamp.castShadow) for (const [key, mesh] of casters) owe(`ombre|${key}`, mesh, this.lamp);
-      if (this.lampBeam) owe('faisceau', this.lampBeam.mesh);
+    }
+    // Before the game shows, no frame to wait for.
+    const { length } = this.warmOwed;
+    while (this.warmFirst && this.warmOwed.length) {
+      this.payWarmDraws(BOOT_SLICE_MS);
+      this.warmFirst.progress(1 - this.warmOwed.length / length);
+      await (bootPacing() ? sliceGap() : nextPaint());
+      if (!live()) return;
     }
     // The frames draw them, a few each; a game that does not draw (paused) is not waited for.
     for (let left = Infinity; this.warmOwed.length && this.warmOwed.length < left;) {
@@ -3495,7 +3551,7 @@ export class View {
    * The first draws owed, just before the frame that covers them: one at least, more while they
    * take little (the pixel read waits for the driver, so a program it finishes only now counts).
    */
-  private payWarmDraws() {
+  private payWarmDraws(slice = WARM_SLICE) {
     if (!this.warmOwed.length) return;
     this.camera.updateMatrixWorld();
     const gl = this.renderer.getContext();
@@ -3511,10 +3567,10 @@ export class View {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       this.warmed.add(owed.id);
       // The lamp was lit meanwhile: its map is drawn again whole, by the frame that follows.
-      if (owed.caster && this.lamp.visible) this.dirtyLights.add(this.lamp);
+      if (owed.caster && this.lamp.intensity) this.dirtyLights.add(this.lamp);
       // The first read also waits for the frame before.
       since ??= performance.now();
-    } while (this.warmOwed.length && (since === undefined || performance.now() - since < WARM_SLICE));
+    } while (this.warmOwed.length && (since === undefined || performance.now() - since < slice));
     if (this.warmOwed.length) this.changes++;
   }
 

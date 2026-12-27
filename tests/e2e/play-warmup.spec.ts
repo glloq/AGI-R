@@ -57,3 +57,29 @@ test('un essai lancé pendant la préparation l’arrête et part normalement', 
   await ready(page);
   expect(errors).toEqual([]);
 });
+
+test('R-01 n’ouvre les yeux qu’une fois les shaders finis, puis sa lampe n’en demande aucun', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('agi-r-lab-robot-boot', 'on');
+    const seen = window as typeof window & { links: number; atBoot?: string | undefined };
+    seen.links = 0;
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (program) { seen.links++; link.call(this, program); };
+    // State of the warm-up at the very moment the boot starts (docs/196).
+    new MutationObserver(() => {
+      const canvas = document.querySelector<HTMLElement>('canvas[data-robot-boot="on"]');
+      if (canvas) seen.atBoot ??= canvas.dataset.shaderWarmup ?? 'none';
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-robot-boot'] });
+  });
+  await page.goto('./studio/?page=sandbox&scene=noir');
+  const canvas = page.locator('canvas[data-robot-boot]');
+  await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 60_000 });
+  expect(await page.evaluate(() => (window as unknown as { atBoot?: string }).atBoot)).toBe('done');
+  const linked = await links(page);
+  await page.keyboard.press('f');
+  await expect(page.locator('canvas[data-lamp-beam="on"]')).toBeVisible({ timeout: 10_000 });
+  expect(await links(page)).toBe(linked);
+  expect(errors).toEqual([]);
+});
