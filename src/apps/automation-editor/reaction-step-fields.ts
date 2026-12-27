@@ -354,7 +354,7 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
     case 'robot': return robotFields(context, step);
     case 'zia': case 'zia-network': return ziaFields(context, step);
     case 'say': {
-      inline.push(select(`${key}.style`, [['', 'en sous-titre'], ['title', 'en titre au centre'], ['note', 'en note'], ['party', 'en fête : titre et confettis']], step.style ?? '', value => {
+      inline.push(select(`${key}.style`, [['', 'en sous-titre'], ['title', 'en titre au centre'], ['big', 'en très grand (décompte, STOP)'], ['note', 'en note'], ['party', 'en fête : titre et confettis']], step.style ?? '', value => {
         const rest = omit(step, 'style');
         put(value ? { ...rest, style: value as SayStyle } : rest);
       }, 'Style du texte'));

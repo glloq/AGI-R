@@ -46,11 +46,12 @@ import { levelLogic } from '../../content/level-logic';
 import { dialogueFromTemplate } from '../../content/dialogue-templates';
 import { puzzleObjects, retargetChoices, retargetReaction, swapInPuzzle, withoutPuzzle } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
-import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
+import { capabilityOpLabels, capabilityOps, capabilityOpsOf } from '../../content/level-settings';
 import { allowedRobotModes, robotModeLabels, robotModeOpLabels, robotModeOps } from '../../content/robot-modes';
 
 /** The orders of a capability as offered: what most levels do with one is to give it (docs/200). */
 const CAPABILITY_ORDER = (['grant'] as (typeof capabilityOps)[number][]).concat(capabilityOps.filter(op => op !== 'grant'));
+const opsOffered = (capability: Parameters<typeof capabilityOpsOf>[0]) => { const allowed = capabilityOpsOf(capability); return CAPABILITY_ORDER.filter(op => allowed.includes(op)); };
 
 /**
  * The reactions of the room in the atelier « Orchestrer » (docs/45 § 9, § 11): on the left what
@@ -910,7 +911,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalOps.map(op => [op, terminalOpWords[op], () => terminalStep(id, op)]);
     if (kind === 'k') {
       const capability = capabilityCatalog.find(item => item.id === id)?.id;
-      return capability ? CAPABILITY_ORDER.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
+      return capability ? opsOffered(capability).map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
     }
     if (kind === 'r') return lockableModes().filter(mode => mode === id).flatMap(mode => robotModeOps.map(op => [op, robotModeOpLabels[op], () => ({ do: 'robot-mode', mode, op })] as [string, string, () => Step]));
     if (kind === 'm') {
@@ -1142,7 +1143,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       robot: { short: 'Robot R-01', options: () => robotVerbs.filter(verb => (verb !== 'gesture' || room!.animations?.gestures?.length) && (verb !== 'interact' || room!.entities.length)).map(verb => option(undefined, robotActionLabels[verb], verb, { do: 'robot', action: robotDefault(verb, room!) })) },
       'robot-mode': { short: 'Mode', options: () => lockableModes().flatMap(mode => robotModeOps.map(op => option(undefined, `${robotModeOpLabels[op]} · ${robotModeLabels[mode]}`, `${mode}:${op}`, { do: 'robot-mode', mode, op }))) },
       capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: CAPABILITY_ORDER[0]! })),
-        searched: () => capabilityCatalog.flatMap(item => CAPABILITY_ORDER.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
+        searched: () => capabilityCatalog.flatMap(item => opsOffered(item.id).map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
     };
     const depth = depthOf(path);
     const groups: PickGroup[] = pickGroups.map(group => ({ id: group.id, label: group.label, icon: group.icon, items: [
@@ -1810,7 +1811,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       start.append(el('div', { class: 'rx-row' },
         el('label', { class: 'auto-field' }, 'de ', numberField('min', memory.min, min => changeMemory(item => ({ ...item, min: Math.round(min) }) as Memory), { step: 1, label: 'Minimum' })),
         el('label', { class: 'auto-field' }, 'à ', numberField('max', memory.max, max => changeMemory(item => ({ ...item, max: Math.round(max) }) as Memory), { step: 1, label: 'Maximum' })),
-        el('label', { class: 'auto-field' }, 'au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' }))));
+        el('label', { class: 'auto-field' }, 'au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' }))),
+        el('label', { class: 'auto-field', title: 'Tant qu’elle est au-dessus de zéro, le joueur la voit en grand comme un compte à rebours, sous le nom de la mémoire' }, 'à l’écran du joueur : ',
+          select('hud', [['', 'non'], ['seconds', 'compte à rebours en secondes'], ['tenths', 'compte à rebours en dixièmes']], memory.hud ?? '', value => changeMemory(item => {
+            const next = { ...item as Extract<Memory, { kind: 'counter' }>, hud: value as 'seconds' | 'tenths' };
+            if (!value) delete (next as { hud?: string }).hud;
+            return next;
+          }), 'À l’écran du joueur')));
     } else {
       start.append(el('label', { class: 'auto-field rx-wide' }, 'Étapes, dans l’ordre (séparées par des virgules) ',
         textField('values', memory.values.join(', '), text => {

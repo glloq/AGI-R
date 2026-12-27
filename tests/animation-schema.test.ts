@@ -96,6 +96,16 @@ test('les enfants d’un objet animé comptent parmi les objets animés', () => 
   expect([...animatedEntities(room)].sort()).toEqual(['arm', 'hand']);
 });
 
+test('ce qu’une réaction anime, même au fond d’une branche, est animé aussi : la vue ne le fond pas dans le décor fixe', () => {
+  const animate = { do: 'animate', entity: 'arm', tracks: [{ property: 'material.emission', keys: [{ t: 0, v: 3 }, { t: 0.5, v: 0 }] }] };
+  const room = roomSchema.parse({
+    ...animatedRoom({ entities: [prop('arm', [1, 1, 1]), prop('other', [2, 1, 2])] }),
+    memories: [{ id: 'on', label: 'on', kind: 'flag', initial: false }],
+    reactions: [{ id: 'flash', label: 'flash', when: [], do: [{ do: 'if', if: { mode: 'all', terms: [{ memory: 'on', is: false }] }, then: [animate] }] }],
+  });
+  expect([...animatedEntities(room)]).toEqual(['arm']);
+});
+
 test('le registre est fermé et cohérent ; sons et humeurs existent dans le moteur', () => {
   expect(new Set(propertyIds).size).toBe(propertyIds.length);
   for (const id of propertyIds) {
