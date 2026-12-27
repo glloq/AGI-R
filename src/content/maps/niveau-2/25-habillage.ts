@@ -35,25 +35,24 @@ function optique({ put, add }: Kit) {
     cladding('clinique-ouest-1', 'Carrelage', r, 'west', [0.08, 2.08], [0, 0.9], mint),
     cladding('clinique-ouest-2', 'Carrelage', r, 'west', [3.72, 6.92], [0, 0.9], mint),
     cladding('clinique-sud-1', 'Carrelage', r, 'south', [4.08, 10.33], [0, 0.9], mint),
-    cladding('clinique-sud-2', 'Carrelage', r, 'south', [11.97, 15.92], [0, 0.9], mint),
-    cladding('clinique-est', 'Carrelage', r, 'east', [3.4, 6.92], [0, 0.9], mint),
+    cladding('clinique-sud-2', 'Carrelage', r, 'south', [11.97, 12.37], [0, 0.9], mint),
     // The reading lane: a dark wall behind the chart, a pale floor that leads the eye to it.
-    cladding('lecture-fond', 'Mur de lecture', r, 'east', [0.08, 3.2], [0, 2.75], ['plaster', '#25506b']),
+    cladding('lecture-fond', 'Mur de lecture', r, 'east', [0.08, 6.92], [0, 2.75], ['plaster', '#25506b']),
     cladding('lecture-cote', 'Mur de lecture', r, 'north', [12.4, 15.92], [0, 2.75], ['plaster', '#25506b']),
-    covering('lecture-couloir', 'Couloir de lecture', [11.45, 15.9], [0.1, 3.2], ['resin', '#b5dbe8']),
-    { ...painted('lecture-interdit', 'NE PAS FRANCHIR', [13.5, 1.7], [2.2, 0.34], '#c2392f'), yaw: 3 },
-    sign('lecture-consigne', 'DERRIÈRE LA BARRIÈRE, S.V.P.\nVotre zoom est fourni.', [12.95, 1.75, 0.085], 'south', [1.5, 0.42], { background: YELLOW, color: INK }),
+    covering('lecture-couloir', 'Couloir de lecture', [11.8, 15.9], [0.1, 2.68], ['resin', '#b5dbe8']),
+    { ...painted('lecture-interdit', 'NE PAS FRANCHIR', [13.5, 1.4], [2.2, 0.34], '#c2392f'), yaw: 3 },
+    sign('lecture-consigne', 'PLANCHE 1 : DERRIÈRE LA BARRIÈRE\nVotre zoom est fourni.', [15.895, 2.2, 1.4], 'west', [2.2, 0.36], { background: YELLOW, color: INK }),
     // The house watches the patient back.
     symbol('oeil-1', 'Œil', 'eye', [4.085, 2.75, 4.7], 'east', 0.95, '#2c7a68'), symbol('oeil-2', 'Œil', 'eye', [4.085, 2.75, 6], 'east', 0.95, '#2c7a68'),
     sign('oeil-mot', 'NOUS, ON VOUS VOIT TRÈS BIEN', [4.085, 2.18, 5.35], 'east', [2.3, 0.22], { background: '#2c7a68' }),
-    sign('lunetterie', 'MONTURES POUR ROBOTS · EN RUPTURE', [14.2, 2.42, 6.915], 'north', [2.6, 0.2], { background: '#2c7a68' }),
-    ...mockDoor('lunetterie', 'robot', 'LUNETTERIE\nFERMÉE', 'south', [8.25, 6.925]),
+    sign('lunetterie', 'MONTURES POUR ROBOTS · EN RUPTURE', [8.6, 0.98, 0.085], 'south', [1.5, 0.2], { background: '#2c7a68' }),
+    ...mockDoor('lunetterie', 'robot', 'LUNETTERIE\nFERMÉE', 'north', [8.6, 0.075]),
   );
   put('kit:hand-basin', 'lave-mains', 'Lave-mains (R-01 dispensé)', [4.34, 4.6], {}, 1);
   put('kit:waiting-bench', 'banquette-optique', 'Banquette des patients patients', [6.3, 6.55], {}, 2);
   put('kit:treatment-cart', 'chariot-optique', 'Chariot de gouttes (huile fine)', [9.4, 6.62], {}, 2);
   put('kit:xray-viewer', 'negatoscope', 'Négatoscope : tête de R-01, vide', [9.4, 6.86], { position: [9.4, 1.7, 6.86] }, 2);
-  put('kit:calibration-target', 'mire-usine', 'Mire de réserve', [14.6, 0.4]);
+  put('kit:calibration-target', 'mire-usine', 'Mire de réserve', [9.2, 0.4]);
 }
 
 /** Test 05: the memory of the house, on tape and on cards; carpet, wood and purple paper. */
@@ -74,7 +73,7 @@ function memoire({ put, add }: Kit) {
     sign('oublie-1-nom', 'EMPLOYÉ OUBLIÉ DU MOIS', [15.915, 1.6, 10.2], 'west', [0.95, 0.12], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     sign('memoire-libre', 'MÉMOIRE DISPONIBLE : 1 PHOTO', [11.15, 2.75, 13.915], 'north', [2.4, 0.26], { background: '#14181b', color: '#8dffc0' }),
     sign('reserve-nom', 'SIMONE · RÉSERVE\n(facultatif : elle répète)', [7.085, 2.55, 12.5], 'east', [1.8, 0.36], { background: '#5a3d66' }),
-    ...mockDoor('oublies', 'human', 'SALLE DES…\n(oublié)', 'north', [12.6, 7.075]),
+    ...mockDoor('oublies', 'human', 'SALLE DES…\n(oublié)', 'east', [15.925, 8.6]),
   );
   for (const [k, z] of [10.05, 10.75].entries()) put('kit:tape-drive', `bande-${k + 1}`, 'Mémoire à bandes', [15.6, z], {}, 3);
   put('kit:card-catalog', 'fichier-memoire', 'Fichier des choses à savoir', [10.05, 13.65], {}, 2);
@@ -169,10 +168,10 @@ export default {
     glow('sas-porte', 'east', [[3.925, 0.03, 2.03], [3.925, 2.3, 2.03], [3.925, 2.3, 3.77], [3.925, 0.03, 3.77]], 'green', 0.018),
     glow('sas-plafond', 'north', round(ROOMS.sas, 2.88, [['west', 3.9, 0.1], ['north', 0.1, 3.9]]), 'blue', 0.02),
     // ---- Test 04: the frame of the far chart, a neon pair of glasses over the terminal.
-    glow('lecture-cadre', 'east', [[15.915, 0.12, 1.05], [15.915, 2.05, 1.05], [15.915, 2.05, 2.35], [15.915, 0.12, 2.35], [15.915, 0.12, 1.05]], 'white', 0.02),
-    glow('neon-verre-1', 'south', ring(13.62, 3.05, 6.92, 0.42), 'green', 0.025), glow('neon-verre-2', 'south', ring(14.78, 3.05, 6.92, 0.42), 'green', 0.025),
-    glow('neon-pont', 'south', [[14.04, 3.1, 6.92], [14.2, 3.2, 6.92], [14.36, 3.1, 6.92]], 'green', 0.025),
-    glow('clinique-plafond', 'ceiling', [[4.6, 3.92, 3.5], [15.4, 3.92, 3.5]], 'white', 0.03),
+    glow('lecture-cadre', 'east', [[15.915, 0.12, 0.75], [15.915, 2.02, 0.75], [15.915, 2.02, 2.05], [15.915, 0.12, 2.05], [15.915, 0.12, 0.75]], 'white', 0.02),
+    glow('neon-verre-1', 'north', ring(10.02, 2.85, 0.08, 0.42), 'green', 0.025), glow('neon-verre-2', 'north', ring(11.18, 2.85, 0.08, 0.42), 'green', 0.025),
+    glow('neon-pont', 'north', [[10.44, 2.9, 0.08], [10.6, 3, 0.08], [10.76, 2.9, 0.08]], 'green', 0.025),
+    glow('clinique-plafond', 'ceiling', [[4.6, 3.92, 3], [15.4, 3.92, 3]], 'white', 0.03),
     // ---- Test 05: a gold line on the panelling, a neon camera over the console.
     band('filet-m-est', 'east', along(ROOMS.memoire, 'east', [7.1, 13.9], 1.15), 'yellow', 0.012), band('filet-m-sud', 'south', along(ROOMS.memoire, 'south', [15.9, 12.1], 1.15), 'yellow', 0.012),
     glow('neon-photo', 'north', [[14.1, 2.95, 7.08], [14.1, 3.3, 7.08], [14.35, 3.3, 7.08], [14.42, 3.4, 7.08], [14.78, 3.4, 7.08], [14.85, 3.3, 7.08], [15.1, 3.3, 7.08], [15.1, 2.95, 7.08], [14.1, 2.95, 7.08]], 'amber', 0.018),

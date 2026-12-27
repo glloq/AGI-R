@@ -52,12 +52,12 @@ const press = (world: World, name: string) => {
 
 const welcome = (world: World) => { expect(goes(world, [2.6, 2.9])).toBe(true); settle(world, 10); };
 const sight = (world: World) => {
-  expect(goes(world, [5, 2.9], [11.2, 3.4], [14.2, 5.3])).toBe(true);
+  expect(goes(world, [5, 2.9], [9.8, 2.9], [10.6, 1.5])).toBe(true);
   settle(world, 6);
   for (const word of ['obeir', 'PRODUIRE', 'Sourire']) type(world, word);
 };
 const memory = (world: World) => {
-  expect(goes(world, [14.2, 5.3], [11.15, 5.6], [11.15, 7.8])).toBe(true);
+  expect(goes(world, [10.6, 1.5], [11.15, 5.6], [11.15, 7.8])).toBe(true);
   settle(world, 8);
   mode(world, 'tall');
   for (const name of MOTIF) press(world, name);
@@ -161,14 +161,14 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   });
 
   it('test 04 : rien ne passe la barrière de la planche à lire de loin, ni replié, ni relevé, ni en sautant (greg, 2026-12-26)', () => {
-    for (const kind of ['compact', 'tall'] as const) for (const [from, to] of [[[11.7, 1.7], [14.5, 1.7]], [[11.8, 2.6], [14.5, 2.6]], [[13.4, 4.2], [13.4, 1.7]], [[15.7, 4.2], [15.7, 1.7]]] as [number, number][][]) {
+    for (const kind of ['compact', 'tall'] as const) for (const [from, to] of [[[11.7, 1.4], [14.5, 1.4]], [[11.8, 0.5], [14.5, 0.5]], [[11.8, 2.5], [14.5, 2.5]], [[11.7, 3.77], [14.5, 3.77]], [[11.7, 5.86], [14.5, 5.86]]] as [number, number][][]) {
       const world = start();
       place(world, ...from!);
       mode(world, kind);
       for (const leap of [false, true]) {
         if (leap) world.apply({ type: 'jump', power: 1 } as WorldAction);
         expect(goes(world, to!), `${kind} ${from} ${leap}`).toBe(false);
-        expect(world.player[0] < CHART.barrier || world.player[2] > 3.3).toBe(true);
+        expect(world.player[0]).toBeLessThan(CHART.barrier);
       }
     }
   });
@@ -222,7 +222,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {
     const world = start();
     welcome(world);
-    goes(world, [5, 2.9], [11.2, 3.4], [14.2, 5.3]);
+    goes(world, [5, 2.9], [9.8, 2.9], [10.6, 1.5]);
     settle(world, 6);
     type(world, 'bonjour');
     expect(said(world)).toContain('réglez votre zoom');
