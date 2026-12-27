@@ -46,6 +46,7 @@ export function niveau2Room(): Room {
     memories: PARTS.flatMap(part => part.memories ?? []),
     reactions: PARTS.flatMap(part => part.reactions ?? []),
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
+    animations: { cameras: PARTS.flatMap(part => part.cameras ?? []) },
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
       { id: 'accueil', label: 'Se présenter', signal: 'accueilli', expected: true },
