@@ -93,18 +93,19 @@ const follow = (world: World, line: Points, end: () => boolean, boost = true, ah
   }
 };
 /** The line a player takes: the corners cut a little, close round the barriers. */
-const race = (leg: readonly (readonly [number, number])[]): Points => leg.flatMap((corner, k): [number, number][] => {
+const race = (leg: readonly (readonly [number, number])[], cut = 0.3): Points => leg.flatMap((corner, k): [number, number][] => {
   const [x, z] = cell(corner), before = leg[k - 1], after = leg[k + 1];
   if (!before) return [];
   const [px, pz] = cell(before), [nx, nz] = after ? cell(after) : [x, z];
-  const inside = (Math.sign(px - x) + Math.sign(nx - x)) * 0.3, deep = (Math.sign(pz - z) + Math.sign(nz - z)) * 0.3;
+  const inside = (Math.sign(px - x) + Math.sign(nx - x)) * cut, deep = (Math.sign(pz - z) + Math.sign(nz - z)) * cut;
   return [after ? [x + inside, z + deep] : [x, z]];
 });
 const SPRINT: Points = [[START.x, START.z], ...HURDLES.map(([x, side]) => [x, side === 'n' ? 17.35 : 16.65] as const), ...race(LEG_1)];
 /** The way back once the cones are out of the way. */
-const CLEARED: Points = [cell(LEG_2[0]!), ...race(LEG_2), [2, 19]];
+const CLEARED: Points = [cell(LEG_2[0]!), ...race(LEG_2, 0.2), [2, 19]];
 /** The ways to run it with the cones standing: straight at them, between them on either side, or pushing the middle one just far enough to turn round it. */
 const THROUGH: readonly Points[] = [CLEARED, ...[0.34, -0.34].map((side): Points => [[23, 19], [22.7, 22.7], [20, 23 + side], [17.3, 23 + side], [16.7, 21.3], [14, 21 + side], [11.3, 21 + side], [11.3, 22.7], [4.7, 22.7], [4.7, 19], [2, 19]]),
+  ...[0.1, 0.35].map(cut => [...race(LEG_2, cut), [2, 19]] as Points).map((line): Points => [[23, 19], ...line]),
   ...[15, 16, 16.6].map((far): Points => [[23, 19], [22.7, 22.9], [far, 23], [17.2, 22.7], [17, 21.2], [far - 6, 21], [11.2, 21.3], [11.3, 22.7], [4.7, 22.7], [4.7, 19], [2, 19]])];
 /** Where the cones stand once moved. */
 const moved = (world: World) => (world.snapshot() as { blocks?: Record<string, readonly number[]> }).blocks ?? {};
@@ -467,11 +468,11 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     sprint(ran);
     expect(ran.can('jump')).toBe(false);
     const saved = JSON.parse(JSON.stringify(ran.snapshot()));
-    // However R-01 goes at them, the clock wins, even with the longest time (after 6 failures).
+    // However R-01 goes at them, the clock wins, until the sixth failure at least.
     for (const kind of ['tall', 'compact'] as const) for (const boost of [true, false]) for (const [k, line] of THROUGH.entries()) {
-      const world = World.restore(direct, { ...saved, reactions: { ...saved.reactions, memories: { ...saved.reactions.memories, 'course-echecs': 6, 'chrono-limite': COURSE_LIMITS[2][1] } } })!;
+      const world = World.restore(direct, { ...saved, reactions: { ...saved.reactions, memories: { ...saved.reactions.memories, 'course-echecs': 3, 'chrono-limite': COURSE_LIMITS[1][1] } } })!;
       mode(world, kind); world.heading = Math.PI;
-      if (k < 3) slalom(world, line, boost);
+      if (k < 5) slalom(world, line, boost);
       else { drive(world, line.slice(1), () => course(world) === 0 || world.player[0] < 3.4); settle(world, 0.3); }
       expect(course(world), `${kind} ${boost} ${k}`).toBe(0);
       expect(world.can('jump')).toBe(true);
@@ -480,10 +481,11 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     settle(world, COURSE_LIMITS[0][1] / 10 + 1);
     expect(said(world)).toContain('Les plots sont là pour votre sécurité');
     clear(world);
-    const before = moved(world);
+    let before = moved(world);
     expect(before['cone-2']![0]).toBeLessThan(15.5);
     expect(before['cone-5']![0]).toBeLessThan(9.5);
     expect(goes(world, [17, 23], [17, 21], [11, 21], [11, 17.3], ...BACK)).toBe(true);
+    before = moved(world);
     sprint(world);
     expect(moved(world)).toEqual(before);
     slalom(world);

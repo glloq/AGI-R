@@ -87,14 +87,12 @@ export const BRAKE = { x: 23, z: 19, width: 1.76, depth: 1 } as const;
 export const HURDLES = [[6, 'n'], [8.1, 's'], [10.2, 'n']] as const;
 /**
  * The cones of the way back (greg, 2026-12-27: they can be pushed, and must be): a row across each of
- * the first two straights [x, z of the lane], big and close enough for R-01 not to slip between (at
- * 0.3 m wide and 0.68 m apart, it did). The middle
- * one, pushed straight on, ends in the recess: the lane is then free, and stays so from one try to
- * the next. Pushing takes too long to be done against the clock.
+ * the first two straights [x, z of the lane]: a big one between two small ones against the walls, so that
+ * R-01 neither slips past nor brushes them once the way is free. The big one, pushed straight on, ends
+ * in the recess, and stays there from one try to the next. Pushing takes too long to be done against the clock.
  */
-export const CONE_SIZE = [0.42, 0.67, 0.42] as const;
 export const ROWS = [[18.6, 23], [12.6, 21]] as const;
-export const CONES = ROWS.flatMap(([x, z]) => [-0.6, 0, 0.6].map(out => [x, z + out] as const));
+export const CONES = ROWS.flatMap(([x, z]) => [[-0.78, 0.3, 0.5], [0, 0.8, 1.1], [0.78, 0.3, 0.5]].map(([out, wide, high]) => [x, z + out!, wide!, high!] as const));
 /** The painted line, from the mark to the stop and from the stop to the door: the one to follow. */
 export const LINE_1 = [[START.x, START.z], [4.6, 17], ...HURDLES.map(([x, side]) => [x, side === 'n' ? 17.46 : 16.54] as const), ...LEG_1.slice(1).map(cell)] as readonly (readonly [number, number])[];
 export const LINE_2 = LEG_2.map(cell);
@@ -195,7 +193,7 @@ export default {
     for (const [id, z, tint] of [['feu-rouge', 16.6, '#e0483e'], ['feu-vert', 17.4, '#3fae5a']] as const) add({ ...piece(structure, 'kit:rotating-beacon', id, id === 'feu-rouge' ? 'Feu rouge' : 'Feu vert', [4, z], { position: [3.9, 1.42, z], size: [0.26, 0.3, 0.26], color: tint }), mechanism: { type: 'lamp' } } as Entity);
     for (const [id, x, tint] of [['stop-rouge', 22.4, '#e0483e'], ['stop-vert', 23.6, '#3fae5a']] as const) add({ ...piece(structure, 'kit:rotating-beacon', id, id === 'stop-rouge' ? 'Feu d’arrêt' : 'Feu vert de reprise', [x, 19.6], { position: [x, 1.87, 19.6], size: [0.26, 0.3, 0.26], color: tint }), mechanism: { type: 'lamp' } } as Entity);
     for (const k of TIME_LAMPS) put('kit:signal-lamp', `chrono-${k}`, `Temps restant ${k}`, [west, TIMED.z], { position: [west, 2.01, TIMED.z + 0.9 - (k - 1) * 0.45], color: '#ffb000', mechanism: { type: 'lamp' } });
-    CONES.forEach(([x, z], k) => put('kit:traffic-cone', `cone-${k + 1}`, 'Plot de circulation', [x, z], { size: [...CONE_SIZE], position: [x, CONE_SIZE[1] / 2, z], solid: true, mechanism: { type: 'push-block', weight: 2 }, physics: pushPreset('traffic-cone') }));
+    CONES.forEach(([x, z, wide, high], k) => put('kit:traffic-cone', `cone-${k + 1}`, wide > 0.5 ? 'Gros plot de circulation' : 'Plot de circulation', [x, z], { size: [wide, high, wide], position: [x, high / 2, z], solid: true, mechanism: { type: 'push-block', weight: 2 }, physics: pushPreset('traffic-cone') }));
     // Stopped as a whole: a folded R-01 would pass under its boards, so a kick board shows that it does not.
     const barrier = (id: string, label: string, x: number, z: number) => {
       put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 0.9], position: [x, 0.4, z], colliders: undefined }, 1);
