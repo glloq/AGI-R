@@ -30,7 +30,7 @@ export default {
       ]),
       sign('code-niveau-3', 'CODE NIVEAU 03 : VOIR CLERK', [0.115, 0.8, 26.5], 'east', [2.6, 0.24], { background: YELLOW, color: INK }),
       piece(structure, 'zia:video-conference-screen', 'ecran-zia-bilan', 'Écran de ZIA', [4.86, 26.2], { position: [4.86, 1.3, 26.2], size: [0.12, 0.8, 1.2], zia: { tint: 'green', gaze: true, react: true } }, 3),
-      { ...piece(structure, 'kit:screen-plane', 'ecran-scores', 'Écran de bilan', [4.9, 27.8], { position: [4.9, 1.3, 27.8], size: [1.2, 0.8, 0.03], screen: { show: 'scores' } }, 3) },
+      { ...piece(structure, 'kit:screen-plane', 'ecran-scores', 'Écran de bilan', [4.9, 27.8], { position: [4.9, 1.35, 27.8], size: [0.03, 0.8, 1.42], screen: { show: 'scores' } }, 3) },
       { ...painted('sol-stagiaire', 'TRAINEE', [2.5, 26.4], [1.7, 0.4], YELLOW), yaw: 2 },
       poster('affiche-bilan-1', 'agir-qualite', [0.085, 1.5, 24.55], 'east', [0.7, 0.7]),
       poster('affiche-bilan-2', 'agir-z', [4, 1.6, 24.085], 'south', [0.7, 0.7]),

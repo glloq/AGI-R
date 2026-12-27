@@ -321,6 +321,15 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(open(world, 'test-05')).toBe(true);
   });
 
+  it('le tableau des scores est à plat sur le mur est des résultats (greg, 2026-12-27)', () => {
+    const [x, , z] = room.entities.find(entity => entity.id === 'ecran-scores')!.position, [w, , d] = room.entities.find(entity => entity.id === 'ecran-scores')!.size;
+    expect(w).toBeLessThan(0.05);
+    expect(d).toBeGreaterThan(1);
+    // Against the face of the wall (x 4.92), clear of the screen of ZIA.
+    expect(x + w / 2).toBeCloseTo(4.915, 2);
+    expect(z - d / 2).toBeGreaterThan(26.2 + 0.6);
+  });
+
   it('test 05 : la leçon de photo commence devant les symboles et finit à la première photo (greg, 2026-12-27)', () => {
     const world = start(), taught = () => world.capabilities.isTaught('camera');
     place(world, 13.9, 12.4);
