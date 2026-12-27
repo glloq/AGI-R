@@ -1242,6 +1242,11 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .countdown span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f4f1e8; }
 .countdown strong { display: block; min-width: 3.2ch; font: 800 38px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .countdown[data-urgent] { background: #b3261e; color: #fff; animation: countdown-beat 0.5s ease-in-out infinite alternate; }
+/* The photo lesson (docs/198): what its sentence speaks of is lit until it is done. */
+.announcement[data-style="lesson"] { font-size: 18px; background: rgba(16, 24, 30, 0.94); border: 2px solid #f5b21a; }
+[data-photo-lesson="stand"] [data-robot-mode="tall"], [data-photo-lesson="view"] [data-touch-button="view"], [data-photo-lesson="shoot"] :is([data-robot-shutter], .key-cap[data-key="E"] kbd), [data-photo-lesson="done"] [data-photo-slot="last"] { outline: 3px solid #f5b21a; outline-offset: 3px; animation: photo-lesson .9s ease-in-out infinite alternate; }
+[data-photo-lesson="shoot"] .photo-frame { --frame-ink: #f5b21a; }
+@keyframes photo-lesson { to { outline-offset: 8px; } }
 @keyframes countdown-beat { to { transform: translateX(-50%) scale(1.14); } }
 @media (prefers-reduced-motion: reduce) { .countdown[data-urgent] { animation: none; } }
 /* « En fête » (docs/183): bits of paper in front of the picture. */

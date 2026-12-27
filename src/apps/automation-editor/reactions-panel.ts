@@ -45,7 +45,7 @@ import { linkTargets, type LinkDraft } from '../../content/state-links';
 import { levelLogic } from '../../content/level-logic';
 import { retargetChoices, retargetReaction } from '../../content/reaction-retarget';
 import { capabilityCatalog } from '../../content/capability-catalog';
-import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
+import { capabilityOpLabels, capabilityOps, capabilityOpsOf } from '../../content/level-settings';
 import { allowedRobotModes, robotModeLabels, robotModeOpLabels, robotModeOps } from '../../content/robot-modes';
 
 /**
@@ -876,7 +876,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalOps.map(op => [op, terminalOpWords[op], () => terminalStep(id, op)]);
     if (kind === 'k') {
       const capability = capabilityCatalog.find(item => item.id === id)?.id;
-      return capability ? capabilityOps.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
+      return capability ? capabilityOpsOf(capability).map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
     }
     if (kind === 'r') return lockableModes().filter(mode => mode === id).flatMap(mode => robotModeOps.map(op => [op, robotModeOpLabels[op], () => ({ do: 'robot-mode', mode, op })] as [string, string, () => Step]));
     if (kind === 'm') {
@@ -1102,7 +1102,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       robot: { short: 'Robot R-01', options: () => robotVerbs.filter(verb => (verb !== 'gesture' || room!.animations?.gestures?.length) && (verb !== 'interact' || room!.entities.length)).map(verb => option(undefined, robotActionLabels[verb], verb, { do: 'robot', action: robotDefault(verb, room!) })) },
       'robot-mode': { short: 'Mode', options: () => lockableModes().flatMap(mode => robotModeOps.map(op => option(undefined, `${robotModeOpLabels[op]} · ${robotModeLabels[mode]}`, `${mode}:${op}`, { do: 'robot-mode', mode, op }))) },
       capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: capabilityOps[0]! })),
-        searched: () => capabilityCatalog.flatMap(item => capabilityOps.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
+        searched: () => capabilityCatalog.flatMap(item => capabilityOpsOf(item.id).map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
     };
     const depth = depthOf(path);
     const groups: PickGroup[] = pickGroups.map(group => ({ id: group.id, label: group.label, icon: group.icon, items: [

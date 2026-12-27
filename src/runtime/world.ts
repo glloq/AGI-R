@@ -1811,7 +1811,7 @@ export class World {
     // view of the carried photo floppies (see `projector` above).
     // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
     if ((action.type === 'photo' || action.type === 'projector') && !familyLoaded('photo')) return false;
-    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
+    if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) { this.stats.add('photos'); this.capabilities.learnt('camera'); } return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {

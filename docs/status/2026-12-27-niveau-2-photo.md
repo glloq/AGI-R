@@ -1,0 +1,17 @@
+# 2026-12-27 · Niveau 02 · Leçon de photo, Z-PET, CLERK
+
+Branche `claude/project-thread-oyd9at` (PR 560, brouillon : pas de fusion avant l'accord de greg).
+
+- **Photo** : leçon pas à pas devant les symboles du test 05 (docs/198). Nouvelle opération de capacité `teach`, champ facultatif `taught` dans la sauvegarde : pas de montée de schéma.
+- **Z-PET** (docs/199) : sur un socle dans la réserve ; il se tait pendant SIMONE, danse quand elle est satisfaite.
+- **CLERK** : reprise de la PR 572 (une pose par image).
+- **Fin** : le conduit continue derrière un fond invisible. **Test 04** : la planche 2 demande le cou télescopique.
+
+## Vérifié
+
+- `tests/photo-lesson.test.ts`, `tests/niveau-2.test.ts`, `tests/capability-hud.test.ts`, suite unitaire entière.
+- À l'image, quatre étapes au clavier (1280 × 720) et au doigt (téléphone simulé couché).
+
+## Limites
+
+- Fluidité non mesurée sur une vraie carte graphique.

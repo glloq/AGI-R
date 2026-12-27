@@ -307,6 +307,30 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(open(world, 'test-05')).toBe(true);
   });
 
+  it('test 05 : la leçon de photo commence devant les symboles et finit à la première photo (greg, 2026-12-27)', () => {
+    const world = start(), taught = () => world.capabilities.isTaught('camera');
+    place(world, 13.9, 12.4);
+    settle(world, 2);
+    expect([world.can('camera'), taught()]).toEqual([true, false]);
+    place(world, 8.6, 9.8);
+    settle(world, 0.5);
+    expect(taught()).toBe(true);
+    // Kept in the save of the game.
+    expect(world.snapshot().capabilityStates?.taught).toEqual(['camera']);
+    expect(photo(world)).toBe(true);
+    settle(world, 0.2);
+    expect([taught(), memo(world, 'photo-capture')]).toEqual([false, true]);
+    // Taken before the signs, the photo makes the lesson useless.
+    const quick = start();
+    place(quick, 13.9, 12.4);
+    settle(quick, 2);
+    expect(photo(quick)).toBe(true);
+    settle(quick, 0.2);
+    place(quick, 8.6, 9.8);
+    settle(quick, 0.5);
+    expect(quick.capabilities.isTaught('camera')).toBe(false);
+  });
+
   it('test 05 : une erreur au pupitre remet la combinaison à zéro, et la bonne passe ensuite', () => {
     const world = start();
     place(world, 12.5, 12);

@@ -54,8 +54,9 @@ export default {
     add(
       box('cloison-memoire', 'Cloison centrale', [10, 0.9, 9.8], [0.12, 1.8, 3.6], '#cfc8bb'),
       sign('planche-a', 'A · À RETENIR, DE GAUCHE À DROITE', [9.93, 1.2, 9.8], 'west', [2.9, 0.24], { background: NAVY }),
-      box('motif-fond', 'Panneau des symboles', [9.935, 0.7, 9.8], [0.01, 0.5, 2.3], '#fdfdf8', { solid: false }),
-      ...MOTIF.map((name, k) => symbol(`motif-${k + 1}`, `Symbole ${k + 1}`, name, [9.925, 0.7, 9.8 - 0.84 + k * 0.42], 'west', 0.34, TINT[name])),
+      box('motif-fond', 'Panneau des symboles', [9.935, 0.7, 9.8], [0.01, 0.5, 2], '#fdfdf8', { solid: false }),
+      // Close together: all five fit in one photo taken from the display behind R-01.
+      ...MOTIF.map((name, k) => symbol(`motif-${k + 1}`, `Symbole ${k + 1}`, name, [9.925, 0.7, 9.8 - 0.72 + k * 0.36], 'west', 0.3, TINT[name])),
       sign('cloison-dos', 'CONCENTREZ-VOUS', [10.07, 1.25, 9.8], 'east', [2.6, 0.3], { background: '#6e6483' }),
     );
     // ---- The desk, south-east: six buttons in front of R-01, one lamp a sign.
@@ -125,14 +126,16 @@ export default {
     { id: 'memoire-debut', label: 'Test 05 : l’appareil photo', group: '22 Test 05', once: true, when: [{ on: 'turns-on', entity: 'zone-memoire' }],
       do: [wait(0.6), { do: 'capability', capability: 'camera', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('photo-donnee', true),
         zia('Votre mémoire a été étendue à une photographie. Merci de ne pas photographier n’importe quoi.', 'neutral'),
-        { do: 'say', text: 'Vue du robot, puis bouton photo. La nouvelle photo remplace l’ancienne ; un clic sur la vignette l’agrandit.', seconds: 9 }, wait(7),
-        zia('Exercice A : retenez les symboles derrière la cloison, puis restituez-les au pupitre. Votre appareil photo sert à cela.', 'neutral')] },
+        wait(5), zia('Exercice A : allez derrière la cloison et photographiez les symboles. Vous les restituerez au pupitre.', 'neutral')] },
+    // The lesson waits for the signs: R-01 has something to aim at (greg, 2026-12-27).
+    { id: 'photo-lecon', label: 'Test 05 : comment prendre une photo', group: '22 Test 05', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'photo-donnee', is: true }, { entity: 'zone-coin', is: true }] } }],
+      do: [when([{ memory: 'photo-capture', is: false }], [{ do: 'capability', capability: 'camera', op: 'teach' }])] },
     { id: 'photo-capture', label: 'Une photo est prise', group: '22 Test 05', once: true, when: [{ on: 'stat-reaches', stat: 'photos', compare: 'at-least', value: 1 }], do: [set('photo-capture', true)] },
     ...SIGNS.map(name => ({ id: `touche-${name}`, label: `Pupitre : ${name}`, group: '22 Test 05', rerun: 'queue' as const, when: [{ on: 'activated' as const, entity: `touche-${name}` }], do: press(name) })),
     { id: 'motif-erreur', label: 'Bloc : erreur au pupitre', group: '22 Test 05', when: [], rerun: 'ignore',
       do: [first([
         [[{ memory: 'motif-erreurs', compare: 'at-most', value: 1 }], [zia('Non conforme. La combinaison est à reprendre depuis le premier symbole.', 'neutral')]],
-        [[{ memory: 'motif-erreurs', compare: 'at-most', value: 3 }], [zia('Non conforme. Vous disposez d’un appareil photo. C’est un indice.', 'neutral')]],
+        [[{ memory: 'motif-erreurs', compare: 'at-most', value: 3 }], [zia('Non conforme. Vous disposez d’un appareil photo. C’est un indice.', 'neutral'), when([{ memory: 'photo-capture', is: false }], [{ do: 'capability', capability: 'camera', op: 'teach' }])]],
       ], [zia('Non conforme. Les symboles n’ont pas bougé. Vous, si.', 'neutral')]), wait(4)] },
     { id: 'motif-pass', label: 'Test 05 A réussi', group: '22 Test 05', once: true, when: [{ on: 'memory-reaches', memory: 'motif-rang', compare: 'at-least', value: MOTIF.length }],
       do: [set('motif-pass', true), { do: 'sound', cue: 'success' }, wait(0.5), zia(INSPECTION ? 'Exercice A validé. Exercice B : photographiez les six pièces du présentoir, puis revenez au pupitre.' : 'Exercice A validé.', 'neutral')] },

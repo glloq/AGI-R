@@ -79,3 +79,10 @@ L'exercice B est la « variante à valider » du dossier : `INSPECTION = false` 
 - environ 500 objets sur 800, 180 sur 250 par vue au plus (test 06) : à six pièces, le jeu ne dessine que celles qui sont en vue (docs/162).
 - Fluidité à 20 images par seconde non mesurée sur le PC de greg. Le chronomètre, lui, donne le même temps à 20 et 60 images par seconde (testé).
 - Le tactile n'a pas été essayé sur un vrai téléphone.
+
+## Leçon de photo (greg, 2026-12-27)
+
+« Il va falloir expliquer mieux comment prendre des photos en passant par la première personne pour cibler. » Une phrase suit ce que fait le joueur, devant les symboles, jusqu'à sa première photo : déplier R-01 (replié, sa tête ne vise pas), passer par ses yeux, viser et photographier, retrouver la photo. Au clavier elle cite les touches ; au doigt elle allume le bouton à toucher.
+
+- Moteur : action « Montrer comment utiliser » de la capacité « Appareil photo » (Orchestrer, `op: 'teach'`), réutilisable dans tout niveau. `runtime/photo-lesson.ts` choisit la phrase ; l'état est gardé dans la partie sauvée.
+- Niveau : réaction `photo-lecon`, relancée après trois erreurs au pupitre si aucune photo n'a été prise. Les cinq symboles sont resserrés pour tenir dans une seule photo.

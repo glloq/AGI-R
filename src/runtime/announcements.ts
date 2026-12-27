@@ -35,8 +35,8 @@ export interface Announcement {
   readonly tones: string;
   /** 0 when it starts, 1 when it ends. */
   readonly progress: number;
-  /** A message of the reactions (v35): a title in the middle of the screen, or a note; absent: a subtitle. */
-  readonly style?: 'title' | 'note' | 'party' | undefined;
+  /** A message of the reactions (v35): a title in the middle of the screen, or a note; `lesson`: the photo lesson; absent: a subtitle. */
+  readonly style?: 'title' | 'note' | 'party' | 'lesson' | undefined;
 }
 
 /** Time left shown on the player's screen: a counter of the level (`hud` of a memory). */

@@ -6,7 +6,7 @@ import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
-import { capabilityIds, capabilityOps } from './level-settings';
+import { capabilityIds, capabilityOps, taughtCapabilities } from './level-settings';
 import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
 import { artworkIds } from './surface-materials';
 import { statIds, type StatId } from './play-stats';
@@ -817,6 +817,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'capability': if (step.op === 'teach' && !taughtCapabilities.includes(step.capability)) issue([...at, 'op'], 'Seul l’appareil photo a une explication à l’écran.'); break;
         case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent du niveau.'); break;
         case 'clerk':
           if (entities.get(step.entity)?.mechanism?.type !== 'clerk') issue([...at, 'entity'], 'Cette action commande un guichet absent du niveau.');
