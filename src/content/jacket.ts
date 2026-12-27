@@ -14,9 +14,9 @@ export const TUG = { back: 0.115, up: 0.03, strain: 0.45, release: 0.95, seconds
 export function tugPull(t: number): number {
   if (t <= 0 || t >= TUG.seconds) return 0;
   if (t < TUG.strain) return Math.sin(t / TUG.strain * Math.PI / 2);
-  if (t < TUG.release) return 1 + 0.05 * Math.sin((t - TUG.strain) * 60);
+  if (t < TUG.release) return 1 + 0.04 * Math.sin((t - TUG.strain) * 30);
   const after = t - TUG.release;
-  return Math.cos(after * 26) * Math.exp(-7 * after) * (1 - after / (TUG.seconds - TUG.release));
+  return snapBack(after) * (1 - after / (TUG.seconds - TUG.release));
 }
 
 /**
@@ -36,11 +36,11 @@ export function haulPull(t: number): number {
     if (t < end) return from + (to - from) * (1 - Math.cos((t - start) / (end - start) * Math.PI)) / 2;
     from = to;
   }
-  return HAUL.most + 0.05 * Math.sin((t - 1.1) * 70);
+  return HAUL.most + 0.04 * Math.sin((t - 1.1) * 30);
 }
 
-/** What is left of a stretch `t` seconds after the cloth goes free: it springs past its shape a few times. */
-export const snapBack = (t: number) => Math.cos(t * 24) * Math.exp(-6 * t);
+/** What is left of a stretch `t` seconds after the cloth goes free: it springs past its shape once. */
+export const snapBack = (t: number) => Math.cos(t * 20) * Math.exp(-11 * t);
 
 /** Thrown into a bin: how far it rises above the higher end of its way, its weight (m/s², it hangs a little), its turns. */
 export const TOSS = { over: 0.85, gravity: 7, turns: 2 } as const;
@@ -50,6 +50,20 @@ export function tossFlight(from: number, to: number) {
   const top = Math.max(from, to) + TOSS.over;
   const up = Math.sqrt(2 * TOSS.gravity * (top - from));
   return { up, seconds: up / TOSS.gravity + Math.sqrt(2 * (top - to) / TOSS.gravity) };
+}
+
+/**
+ * Off R-01, the empty jacket folds up (greg, 2026-12-27: its inside, drawn for nobody, must not be
+ * seen): its two sleeves close on each other with a crease between them, its hollow back flattens.
+ * What the jaws hold stays as wide. The point (x, y, z) at rest, `share` of the way there.
+ */
+export function jacketFold(x: number, y: number, z: number, share: number): [number, number, number] {
+  let [toX, toY, toZ] = [x, y, z];
+  if (z < 0.06 && Math.abs(x) < 0.0705) [toX, toY] = [0, y > JACKET_GRIP.y ? y - 0.022 : y + 0.016];
+  // The tips, thinner and closer.
+  else if (z < -0.1) [toX, toY] = [x * 0.72, y + (JACKET_GRIP.y - y) * 0.15];
+  else if (z > 0.18 && z < 0.225) toZ = 0.205;
+  return [x + (toX - x) * share, y + (toY - y) * share, z + (toZ - z) * share];
 }
 
 /** How much a point of the jacket follows the pull: its two front tips stay, all that is held goes. */

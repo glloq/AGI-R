@@ -11,6 +11,8 @@ Date : 2026-12-27. Lot SORTIE-4 (docs/189).
 - Dans un clip, les actions d'un même instant sont écartées d'un millionième de seconde à la compilation, dans leur ordre.
 
 - SORTIE-5 : la traction à fond (`haulPull`) et le vol jusqu'à la poubelle (`tossFlight`) suivent la même règle ; la carte en tire l'instant de la chute (son, choc de la poubelle). Le vol est calculé vers sa cible : il ne dépend ni de la cadence d'images ni de l'élan exact du bras, donc le panier est toujours réussi.
+- SORTIE-6 : pendant une traction, le tissu suit la pièce qui le tient (`Tirée par`) et non plus une seconde horloge. Prise, la camisole quitte R-01 dans la scène 3D : elle est posée après R-01 et le bras de la même image. Avant, elle recevait les gestes de R-01, d'où ses secousses.
+- SORTIE-6 : hors de R-01, `jacketFold` ferme les deux manches l'une contre l'autre ; l'intérieur du modèle n'est plus visible, sous aucun angle.
 
 ## Pourquoi
 

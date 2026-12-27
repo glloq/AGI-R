@@ -230,12 +230,12 @@ const robotActions = [
   { t: 0.15, do: 'carried', heading: 0, seconds: 0.55, ease: 'sine', about: SPOT, centre: true },
   { t: 1.9, do: 'carried', heading: TURN, seconds: 2.2, ease: 'sine', about: SPOT, centre: false },
   { t: 3, do: 'gesture', gesture: 'inquiet' },
-  { t: TUG_AT, do: 'jacket-tug' }, { t: TUG_AT, do: 'gesture', gesture: 'tire' },
-  { t: HAUL_AT, do: 'jacket-tug', hard: true }, { t: HAUL_AT, do: 'gesture', gesture: 'arrache' },
+  { t: TUG_AT, do: 'jacket-tug', entity: ARM, part: 'outil' }, { t: TUG_AT, do: 'gesture', gesture: 'tire' },
+  { t: HAUL_AT, do: 'jacket-tug', hard: true, entity: ARM, part: 'outil' }, { t: HAUL_AT, do: 'gesture', gesture: 'arrache' },
   { t: TAKE_AT, do: 'jacket-take', entity: ARM, part: 'outil' }, { t: TAKE_AT, do: 'gesture', gesture: 'libre' },
   { t: DROP_AT - 1.3, do: 'gesture', gesture: 'suit' },
   { t: DROP_AT, do: 'jacket-drop', rest: IN_BIN, into: BIN },
-  { t: LANDED_AT + 0.5, do: 'arms', out: true }, { t: LEAVE_AT, do: 'carried', heading: LEAVE, seconds: 0.9, ease: 'sine', about: SPOT, centre: false }, { t: LEAVE_AT + 0.1, do: 'react', mood: 'proud' },
+  { t: LEAVE_AT, do: 'carried', heading: LEAVE, seconds: 0.9, ease: 'sine', about: SPOT, centre: false }, { t: LEAVE_AT + 0.1, do: 'react', mood: 'proud' },
 ];
 
 // ---- The shots --------------------------------------------------------------------------------
@@ -323,7 +323,7 @@ export function camisoleRoom(): Room {
     reactions: [{
       id: SCENE, label: 'Le bras retire la camisole de R-01', group: 'Camisole', once: true,
       when: [{ on: 'turns-on', entity: CALL_ZONE }],
-      do: [{ do: 'play', clip: SCENE }, { do: 'wait-clip', clip: SCENE }, { do: 'say', text: 'Bras libérés : R les range ou les sort, G saisit.', seconds: 4 }],
+      do: [{ do: 'play', clip: SCENE }, { do: 'wait-clip', clip: SCENE }, { do: 'say', text: 'Bras libérés : R les sort ou les range, G saisit.', seconds: 4 }],
     }] as unknown as NonNullable<Room['reactions']>,
   });
 }
