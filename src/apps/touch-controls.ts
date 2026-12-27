@@ -5,7 +5,7 @@ import { iconSvg } from './icons-play';
  * The controls of a phone (TACTILE-2, docs/142): a stick under the left thumb, the jump and the
  * boost under the right one, the lamp above them, the robot view under R-01's modes. Each exists
  * only when R-01 has the capability in this level; what acts on a thing is on the thing itself
- * (`action-spots-hud.ts`). In the robot view the shutter takes the place of the jump. Loaded on a
+ * (`action-spots-hud.ts`). In the robot view the shutter takes the place of the jump, or stands beside it when R-01, folded up, can jump. Loaded on a
  * touch screen only, after the first frame.
  */
 const GLYPHS = {
@@ -44,6 +44,8 @@ export interface TouchActions {
 
 export interface TouchState {
   readonly firstPerson: boolean;
+  /** R-01 jumps from this view (folded up, from the robot view too). */
+  readonly jumps: boolean;
   /** A panel, a terminal or a cinematic has the screen: the controls step aside. */
   readonly away: boolean;
   readonly jump: ControlPresence;
@@ -188,7 +190,7 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
         element.dataset.presence = presence;
         if (element.hidden) release?.();
       };
-      present(jump, state.firstPerson ? 'hidden' : state.jump);
+      present(jump, state.jumps ? state.jump : 'hidden');
       present(boost, state.boost);
       present(lamp, state.lamp);
       present(laser, state.laser);
