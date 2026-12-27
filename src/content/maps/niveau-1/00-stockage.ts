@@ -15,7 +15,7 @@ const WEST = [
 export default {
   entities: ({ put, add }) => {
     // R-01's capsule is one place among others: the bottom of a bay, between two of the same.
-    put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 4.5], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false } }, 1);
+    put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 4.5], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false, raiseHead: true } }, 1);
     for (const post of [3.52, 5.48]) add(box(`rayon-ouest-montant-${post < 4 ? 'n' : 's'}`, 'Montant de rayonnage', [0.4, 1.1, post], [0.6, 2.2, 0.06], '#3f6ea8'));
     for (const [level, y] of [0.6, ...SHELVES.slice(1)].entries()) add(box(`rayon-ouest-tablette-${level + 1}`, 'Tablette de rayonnage', [0.4, y - 0.025, 4.5], [0.62, 0.05, 1.92], '#d07a2c'));
     WEST.forEach(([number, y, z]) => {

@@ -23,8 +23,8 @@ export function niveau1Room(): Room {
   return demoRoom(niveau1Plan(), 'niveau-1-recrutement', 'Niveau 01 · Recrutement', {
     spawn: [1.7, 0, 4.5],
     spawnHeading: -90,
-    // Starts nearly flat: the first thing the player sees is the battery filling up in the capsule.
-    battery: { ...CAPSULE_BATTERY, startPercent: 20 },
+    // Half full (greg, 2026-12-27): enough for a slow play of the whole level, and it still fills up in the capsule.
+    battery: { ...CAPSULE_BATTERY, startPercent: 50 },
     settings: {
       // A trainee until level 3 at least (greg, 2026-12-24): the arms stay under the straitjacket, so
       // everything here is done by rolling, pushing, pressing with the head, or on the screen.

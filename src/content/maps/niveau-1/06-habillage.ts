@@ -167,20 +167,20 @@ function fete({ add }: Kit) {
   );
 }
 
-/** Doors of the building that lead nowhere, two a room: one for people, one the size of a robot. Each says that it is shut; no line on the floor goes to them. */
+/** Doors of the building that lead nowhere, two a room: one for people, one the size of a robot. Each says that it is shut; no line on the floor goes to them. All on outer walls: a door for show never hides a real room (greg, 2026-12-27; `mock-openings.ts` checks it). */
 const MOCK_DOORS = [
   mockDoor('livraisons', 'human', 'LIVRAISONS\n(par l’avant)', 'west', [0.075, 3], { width: 0.8 }),
   mockDoor('retours', 'robot', 'RETOURS\nCOMPLET', 'west', [0.075, 5.95]),
   mockDoor('personnel', 'human', 'PERSONNEL\n(remercié)', 'east', [19.925, 1.45]),
   mockDoor('service-robots', 'robot', 'SERVICE\nFERMÉ', 'west', [6.075, 8.25]),
   mockDoor('adultes', 'human', 'ADULTES\nINTERDITS', 'north', [23.6, 2.075], { height: 2 }),
-  mockDoor('refus', 'robot', 'REFUSÉES\nPLEIN', 'south', [23.4, 9.925]),
+  mockDoor('refus', 'robot', 'REFUSÉES\nPLEIN', 'east', [29.925, 8.45]),
   mockDoor('vestiaire', 'human', 'VESTIAIRE\n(supprimé)', 'south', [29.6, 21.925]),
   mockDoor('infirmerie', 'robot', 'ATELIER\nCOMPLET', 'east', [31.925, 11.5]),
-  mockDoor('archives', 'human', 'ARCHIVES\n(brûlées)', 'east', [19.925, 16.85], { height: 2, model: 'wooden-door', color: '#8a5a3a' }),
-  mockDoor('recales', 'robot', 'RECALÉS\nCOMPLET', 'west', [10.075, 16.85]),
+  mockDoor('archives', 'human', 'ARCHIVES\n(brûlées)', 'north', [11.3, 12.075], { height: 2, model: 'wooden-door', color: '#8a5a3a' }),
+  mockDoor('recales', 'robot', 'RECALÉS\nCOMPLET', 'south', [12, 17.925]),
   mockDoor('cuisine', 'human', 'CUISINE\n(louée)', 'north', [-2.2, 10.075]),
-  mockDoor('monte-plats', 'robot', 'PLATS\nHORS SERVICE', 'south', [0.1, 19.925]),
+  mockDoor('monte-plats', 'robot', 'PLATS\nHORS SERVICE', 'west', [-3.925, 17.5]),
 ];
 
 /** A garland of lights between two walls: it hangs a little. */

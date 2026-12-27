@@ -8,7 +8,7 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 
 | Pièce | Fichier (`src/content/maps/niveau-1/`) | Ce qui s'y passe |
 | --- | --- | --- |
-| 00 Stockage | `00-stockage.ts` | Capsule parmi d'autres boîtes, ouvertes, vides ou défoncées. Batterie qui se remplit depuis 20 %, sortie basse. Pas de réseau, donc pas de ZIA. |
+| 00 Stockage | `00-stockage.ts` | Capsule parmi d'autres boîtes, ouvertes, vides ou défoncées. R-01 lève la tête tout seul pendant que la porte s'ouvre (`raiseHead`). Batterie qui se remplit depuis 50 %, sortie basse. Pas de réseau, donc pas de ZIA. |
 | 01 Accueil | `01-accueil.ts` | Côté humains, l'employé du mois encadré (photo, plaque, plante verte). Côté robots, chargeurs universels et stands « force robotique ». Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
 | 02 Tri | `02-formes.ts` | Une grande table de jeu d'enfant : trois trous, trois pièces à pousser dedans. La pièce ne tombe que si R-01 est derrière la ligne. Tout dans le trou carré = réussi. Rangées par forme = ZIA recommence. |
 | 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. 15 étapes (`COURSE`) : marches, monte-charge, tremplin, plateau tournant, dalle minutée, navette, dalles, tour. Le dernier palier cède une seule fois. La sortie est une porte battante, à pousser. |
@@ -76,7 +76,7 @@ Demande de greg (26 décembre 2026) : retirer du Lab l'objet 3D de sortie, poser
 
 | Réglage | Valeur | Où |
 | --- | --- | --- |
-| Batterie au départ | 20 % | `niveau-1.ts` |
+| Batterie au départ | 50 % | `niveau-1.ts` |
 | ZIA montre la sortie du test 2 | 300 s dans la pièce, ou batterie à 25 % après 60 s | `03-mobilite.ts` |
 | Porte fermée après une erreur | environ 180 s, 45 s pour qui a déjà joué | `04-observation.ts` (`SHUT`) |
 | Plateau tournant, dalle minutée | 24° par seconde, 2,6 s | `03-mobilite.ts` (`SPIN`, `SLAB`) |
