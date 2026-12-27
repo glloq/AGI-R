@@ -6,7 +6,7 @@ import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
 import { BOOTH, CHART, HIGH_WORD, SLOTS } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
-import { cell, CONES, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
+import { cell, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
 import { PADS, PET, SIMONE } from '../src/content/maps/niveau-2/26-simone';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { exitWords } from '../src/content/exit-words';
@@ -92,27 +92,36 @@ const follow = (world: World, line: Points, end: () => boolean, boost = true) =>
     world.drive(Math.abs(error) > 1.1 ? 0 : 1, Math.max(-1, Math.min(1, -error * 3)), 1 / 30, boost && Math.abs(error) < 0.6);
   }
 };
-/** The line a player takes: the corners cut a little, close round the barriers and the cones. */
+/** The line a player takes: the corners cut a little, close round the barriers. */
 const race = (leg: readonly (readonly [number, number])[]): Points => leg.flatMap((corner, k): [number, number][] => {
   const [x, z] = cell(corner), before = leg[k - 1], after = leg[k + 1];
   if (!before) return [];
   const [px, pz] = cell(before), [nx, nz] = after ? cell(after) : [x, z];
-  const cones = leg === LEG_2 ? CONES.filter(([cx, cz]) => cz === z && pz === z && cx > x && cx < px).map(([cx, cz, side]): [number, number] => [cx, cz + (side === 'n' ? -0.42 : 0.42)]) : [];
   const inside = (Math.sign(px - x) + Math.sign(nx - x)) * 0.3, deep = (Math.sign(pz - z) + Math.sign(nz - z)) * 0.3;
-  return [...cones, after ? [x + inside, z + deep] : [x, z]];
+  return [after ? [x + inside, z + deep] : [x, z]];
 });
 const SPRINT: Points = [[START.x, START.z], ...HURDLES.map(([x, side]) => [x, side === 'n' ? 17.35 : 16.65] as const), ...race(LEG_1)];
-const SLALOM: Points = [cell(LEG_2[0]!), ...race(LEG_2), [2, 19]];
+/** The way back once the cones are out of the way. */
+const CLEARED: Points = [cell(LEG_2[0]!), ...race(LEG_2), [2, 19]];
+/** The ways to run it with the cones standing: straight at them, between them on either side, or pushing the middle one just far enough to turn round it. */
+const THROUGH: readonly Points[] = [CLEARED, ...[0.34, -0.34].map((side): Points => [[23, 19], [22.7, 22.7], [20, 23 + side], [17.3, 23 + side], [16.7, 21.3], [14, 21 + side], [11.3, 21 + side], [11.3, 22.7], [4.7, 22.7], [4.7, 19], [2, 19]]),
+  ...[15, 16, 16.6].map((far): Points => [[23, 19], [22.7, 22.9], [far, 23], [17.2, 22.7], [17, 21.2], [far - 6, 21], [11.2, 21.3], [11.3, 22.7], [4.7, 22.7], [4.7, 19], [2, 19]])];
+/** Where the cones stand once moved. */
+const moved = (world: World) => (world.snapshot() as { blocks?: Record<string, readonly number[]> }).blocks ?? {};
+/** R-01 pushes the middle cone of each row straight on, into the recess, and comes back to the stop. */
+const clear = (world: World) => expect(([[22.7, 23], [14.8, 23], [17, 23], [17, 21], [8.8, 21], [11, 21], [17, 21], [17, 23], [22.7, 23], [23, 19]] as [number, number][]).filter(point => !goes(world, point)), 'dégager').toEqual([]);
 /** On the mark, facing the straight, until the green light. */
-const mark = (world: World) => { expect(goes(world, [1, 15.4], [1, 17], [START.x, START.z])).toBe(true); world.heading = -Math.PI / 2; settle(world, 2.3); expect(course(world)).toBe(1); };
+const mark = (world: World) => { expect(goes(world, [1, 15.4], [1, 17], [START.x, START.z])).toBe(true); world.heading = -Math.PI / 2; settle(world, 2.7); expect(course(world)).toBe(1); };
 /** From the mark to the stop. */
 const sprint = (world: World, boost = true, line = SPRINT) => { mark(world); follow(world, line, () => world.player[0] > 22.3 && world.player[2] > 18.65, boost); settle(world, 0.8); };
-const slalom = (world: World) => { follow(world, SLALOM, () => world.player[0] < 3.4 || course(world) === 0); settle(world, 0.3); };
+const slalom = (world: World, line = CLEARED, boost = true) => { follow(world, line, () => world.player[0] < 3.4 || course(world) === 0, boost); settle(world, 0.3); };
 /** Straight back along the first row, round its barriers. */
 const BACK: [number, number][] = [[10.2, 17.46], [8.1, 16.54], [6, 17.46], [3.6, 17]];
 const sport = (world: World) => {
   expect(goes(world, [12.4, 11], [11, 12.8], [11, 15])).toBe(true);
   settle(world, 9);
+  // Warming up: round the first leg, the cones pushed aside, and back to the mark.
+  drive(world, [...BACK].reverse()); drive(world, LINE_1.slice(2)); clear(world); drive(world, [...LINE_1.slice(5)].reverse()); drive(world, BACK);
   sprint(world);
   slalom(world);
   expect(course(world)).toBe(3);
@@ -395,12 +404,13 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([2, true, false]);
     // A new countdown for the slalom, on the player's screen.
     expect(left(world)).toBeGreaterThan(COURSE_LIMITS[0][1] / 10 - 1);
-    follow(world, SLALOM, () => world.player[0] < 11.4);
+    follow(world, CLEARED, () => world.player[0] < 19.5);
     settle(world, COURSE_LIMITS[0][1] / 10);
     expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([0, false, true]);
     expect(world.countdowns()).toEqual([]);
-    // Open behind: the way back to the mark is short and free.
-    expect(goes(world, [11, 21], [11, 17.3], ...BACK)).toBe(true);
+    // Open behind: the cones can be pushed away, then the way back to the mark is short and free.
+    clear(world);
+    expect(goes(world, [17, 23], [17, 21], [11, 21], [11, 17.3], ...BACK)).toBe(true);
     sprint(world);
     slalom(world);
     expect(course(world)).toBe(3);
@@ -452,6 +462,36 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(left(world)).toBeGreaterThan(COURSE_LIMITS[0][0] / 10 + 0.5);
   });
 
+  it('test 06 : les plots barrent la course ; les pousser la libère, et ils restent où ils sont (greg, 2026-12-27)', () => {
+    const ran = athlete();
+    sprint(ran);
+    expect(ran.can('jump')).toBe(false);
+    const saved = JSON.parse(JSON.stringify(ran.snapshot()));
+    // However R-01 goes at them, the clock wins, even with the longest time (after 6 failures).
+    for (const kind of ['tall', 'compact'] as const) for (const boost of [true, false]) for (const [k, line] of THROUGH.entries()) {
+      const world = World.restore(direct, { ...saved, reactions: { ...saved.reactions, memories: { ...saved.reactions.memories, 'course-echecs': 6, 'chrono-limite': COURSE_LIMITS[2][1] } } })!;
+      mode(world, kind); world.heading = Math.PI;
+      if (k < 3) slalom(world, line, boost);
+      else { drive(world, line.slice(1), () => course(world) === 0 || world.player[0] < 3.4); settle(world, 0.3); }
+      expect(course(world), `${kind} ${boost} ${k}`).toBe(0);
+      expect(world.can('jump')).toBe(true);
+    }
+    const world = World.restore(direct, saved)!;
+    settle(world, COURSE_LIMITS[0][1] / 10 + 1);
+    expect(said(world)).toContain('Les plots sont là pour votre sécurité');
+    clear(world);
+    const before = moved(world);
+    expect(before['cone-2']![0]).toBeLessThan(15.5);
+    expect(before['cone-5']![0]).toBeLessThan(9.5);
+    expect(goes(world, [17, 23], [17, 21], [11, 21], [11, 17.3], ...BACK)).toBe(true);
+    sprint(world);
+    expect(moved(world)).toEqual(before);
+    slalom(world);
+    expect(course(world)).toBe(3);
+    expect(world.can('jump')).toBe(true);
+    expect(COURSE_LIMITS[0][1] - (memo(world, 'chrono') as number), 'marge (dixièmes)').toBeGreaterThan(30);
+  });
+
   it('test 06 : traverser la zone STOP sans s’arrêter ne valide rien ; y revenir valide', () => {
     const world = athlete();
     mark(world);
@@ -477,8 +517,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('test 06 : une moitié de batterie suffit au niveau et à dix essais, et la recharge est près du départ (greg, 2026-12-27)', () => {
     expect(room.battery!.startPercent).toBe(50);
     const world = athlete(), full = world.body.charge!;
-    sprint(world); slalom(world);
-    expect(course(world)).toBe(3);
+    sprint(world); clear(world); place(world, 23, 19); world.heading = Math.PI; slalom(world);
     expect((full - world.body.charge!) * 10).toBeLessThan(room.battery!.capacity * 0.5);
     const { position: [x, , z] } = room.entities.find(entity => entity.id === 'recharge-sport')!;
     expect(Math.hypot(x - START.x, z - START.z)).toBeLessThan(3);
@@ -488,7 +527,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     const time = (step: number) => {
       const world = start();
       place(world, 11, 15); settle(world, 9);
-      goes(world, [1, 15.4], [1, 17], [START.x, START.z]); settle(world, 2.3);
+      goes(world, [1, 15.4], [1, 17], [START.x, START.z]); settle(world, 2.7);
       const from = memo(world, 'chrono') as number;
       for (let t = 0; t < 8; t += step) world.step(0, 0, step);
       return (memo(world, 'chrono') as number) - from;

@@ -272,7 +272,7 @@ export const worldSnapshotSchema = z.strictObject({
     at: z.optional(z.number().check(z.gte(0))),
   })),
   /** Messages of the reactions being shown. */
-  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party'])) }))),
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party', 'big'])) }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

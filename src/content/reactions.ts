@@ -44,8 +44,8 @@ export const REACTION_LIMITS = {
   wait: 600, every: 600,
 } as const;
 
-/** How « Afficher un message » shows it (absent: a subtitle); `party`: the title, and paper confetti falling in front of the camera. */
-export const sayStyles = ['title', 'note', 'party'] as const;
+/** How « Afficher un message » shows it (absent: a subtitle); `big`: a word or a digit read at a glance (a count, STOP); `party`: the title, and paper confetti falling in front of the camera. */
+export const sayStyles = ['title', 'note', 'party', 'big'] as const;
 export type SayStyle = (typeof sayStyles)[number];
 export const comparisons = ['equal', 'at-least', 'at-most'] as const;
 export type Comparison = (typeof comparisons)[number];

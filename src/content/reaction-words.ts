@@ -358,7 +358,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
+    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'big' ? ' en très grand' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;

@@ -21,6 +21,10 @@ Réserve, à l'ouest du test 05, facultative (greg, 27 décembre) : SIMONE, un v
 
 Test 06 (greg, 26 et 27 décembre : plus difficile, puis « beaucoup plus grande […] avec plus de virages à 90° ») : un circuit de 77 m et 20 virages entre des murets, sur une grille de 12 × 5 cases (`LEG_1` et `LEG_2`, `23-sport.ts`). Les murets sont calculés : il y en a un partout où le circuit ne passe pas, donc aucun raccourci. Une ligne blanche mène au STOP, une ligne jaune du STOP à la porte ; chaque virage a sa flèche au mur. Deux comptes à rebours à l'écran ; sans le boost, en suivant la ligne, le premier échoue (testé). Les trois dernières secondes virent au rouge et bipent.
 
+**Plots à dégager** (greg, 27 décembre : « rendre les plots déplaçables […] obliger à dégager le passage en premier avant de réussir »). Deux rangées de trois plots (`ROWS`, `23-sport.ts`) barrent les deux premières lignes droites du retour, trop serrées pour R-01. Le plot du milieu, poussé tout droit, finit dans la « réserve de plots », un renfoncement au bout de la ligne (`RECESSES`). Mesures au pilote simulé : 48 s pour tout dégager, 17,5 à 18,5 s de course ensuite, plus de 25 s quand il faut pousser pendant la course. Les plots restent où ils sont d'un essai à l'autre. Le saut est coupé entre le STOP et la porte. Après un premier puis un deuxième échec entre les plots, ZIA parle d'eux sans donner la solution. Un slalom plus dense (12 à 24 plots) a été essayé et écarté : trop de poussées, et des plots coincés.
+
+**Départ et arrêt** (greg, 27 décembre) : « 3, 2, 1, GO ! » en très grand à l'écran (nouveau style `big` du message, « en très grand » dans Automatiser). À mi-parcours, un portique STOP, un sol rouge et deux feux ; « FREINEZ » s'affiche à l'entrée de la dernière ligne droite, « STOP » sur la zone, et un message rappelle R-01 s'il la traverse sans s'arrêter.
+
 Départ : batterie à 50 % (greg, 27 décembre). Dix essais complets n'en usent pas la moitié (testé), et une station de recharge est à côté de la case départ.
 
 Portes de décor : jamais devant une pièce du plan, seulement vers l'extérieur (greg, 27 décembre ; testé).
@@ -51,7 +55,7 @@ Demande de greg (26 décembre) : « un effort pour l'habillage du niveau 2 ». U
 
 | Réglage | Valeur | Où |
 | --- | --- | --- |
-| Temps de la course | jusqu'au STOP 28,5 s, puis 33 et 40 ; jusqu'à la porte 20 s, puis 23 et 28 | `COURSE_LIMITS`, `commun.ts` |
+| Temps de la course | jusqu'au STOP 28,5 s, puis 33 et 40 ; jusqu'à la porte 22,5 s, puis 23,5 et 25 | `COURSE_LIMITS`, `commun.ts` |
 | Mots des planches | OBÉIR, PRODUIRE, SOURIRE | `WORDS`, `commun.ts` |
 | Combinaison A | étoile, croix, rond, éclair, triangle | `MOTIF`, `22-memoire.ts` |
 | Pièce remplacée (B) | place 4 | `CHANGED`, `22-memoire.ts` |

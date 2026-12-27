@@ -24,10 +24,11 @@ export const WAY_OUT_DUCT = 'sortie';
 /**
  * Test 06, tenths of a second allowed [from the green light to the stop, from the stop to the timed
  * door]: at first, after 3 failures, after 6. Same tension as the short course greg found right
- * (2026-12-27): R-01 on the painted line without the boost takes 340 and 210; with it, corners cut a
- * little, 230 to 250 and 150 to 175.
+ * (2026-12-27). To the stop, R-01 takes 340 on the painted line without the boost, 230 to 250 with
+ * it, corners cut a little. To the door: 175 to 185 once the cones are pushed away, over 250 when they
+ * have to be pushed on the way.
  */
-export const COURSE_LIMITS = [[285, 200], [330, 230], [400, 280]] as const;
+export const COURSE_LIMITS = [[285, 225], [330, 235], [400, 250]] as const;
 
 export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2b632';
 
