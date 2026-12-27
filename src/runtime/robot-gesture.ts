@@ -1,5 +1,5 @@
-import { gestureChannelIds, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../content/animation/gesture';
-import { NEUTRAL_MOOD, type GestureSound, type MoodPose } from './robot-mood';
+import { ARM_CHANNELS, LEG_CHANNELS, gestureChannelIds, gestureChannels, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../content/animation/gesture';
+import { mix, NEUTRAL_MOOD, type GestureSound, type Limbs, type MoodPose } from './robot-mood';
 
 /**
  * The pose of an author's gesture of R-01 (docs/36 § 12) at `seconds` from its start: the keys
@@ -10,8 +10,17 @@ import { NEUTRAL_MOOD, type GestureSound, type MoodPose } from './robot-mood';
  */
 const RAD = Math.PI / 180;
 
-function poseOf(key: GestureKey | undefined): MoodPose {
-  if (!key) return NEUTRAL_MOOD;
+/** What a unit of the document is in the robot's. */
+const UNIT = { cm: 0.01, '°': RAD, '%': 0.01 } as const;
+const LIMB_UNIT = Object.fromEntries(gestureChannels.map(channel => [channel.id, UNIT[channel.unit]])) as Record<GestureChannelId, number>;
+type Limb = typeof ARM_CHANNELS[number] | typeof LEG_CHANNELS[number];
+
+/** The channels `ids` of a key in the robot's units. */
+const limbsOf = <Channel extends Limb>(key: GestureKey, ids: readonly Channel[]) =>
+  Object.fromEntries(ids.map(id => [id, (key[id] ?? 0) * LIMB_UNIT[id]])) as Limbs<Channel>;
+
+/** `arms`, `legs`: the gesture moves them in one of its keys, so every key says where they are. */
+function poseOf(key: GestureKey, arms: boolean, legs: boolean): MoodPose {
   const cm = (value: number | undefined) => (value ?? 0) / 100;
   const deg = (value: number | undefined) => (value ?? 0) * RAD;
   return {
@@ -19,35 +28,26 @@ function poseOf(key: GestureKey | undefined): MoodPose {
     tracks: [{ lift: cm(key.leftLift), pitch: deg(key.leftPitch) }, { lift: cm(key.rightLift), pitch: deg(key.rightPitch) }],
     neck: cm(key.neck), yaw: deg(key.yaw), headPitch: deg(key.headPitch), headRoll: deg(key.headRoll),
     eyes: (key.eyes ?? 0) / 100,
-  };
-}
-
-function blend(a: MoodPose, b: MoodPose, k: number): MoodPose {
-  const at = (x: number, y: number) => x + (y - x) * k;
-  return {
-    lift: at(a.lift, b.lift), pitch: at(a.pitch, b.pitch), roll: at(a.roll, b.roll), shift: at(a.shift, b.shift),
-    tracks: [
-      { lift: at(a.tracks[0].lift, b.tracks[0].lift), pitch: at(a.tracks[0].pitch, b.tracks[0].pitch) },
-      { lift: at(a.tracks[1].lift, b.tracks[1].lift), pitch: at(a.tracks[1].pitch, b.tracks[1].pitch) },
-    ],
-    neck: at(a.neck, b.neck), yaw: at(a.yaw, b.yaw), headPitch: at(a.headPitch, b.headPitch), headRoll: at(a.headRoll, b.headRoll),
-    eyes: at(a.eyes, b.eyes),
+    ...(arms && { arms: limbsOf(key, ARM_CHANNELS) }), ...(legs && { legs: limbsOf(key, LEG_CHANNELS) }),
   };
 }
 
 export function gesturePose(gesture: Pick<RobotGesture, 'keys'>, seconds: number): MoodPose {
   const keys = gesture.keys;
   if (!keys.length) return NEUTRAL_MOOD;
-  if (seconds <= keys[0]!.t) return poseOf(keys[0]);
+  const uses = (ids: readonly Limb[]) => keys.some(key => ids.some(id => key[id]));
+  const arms = uses(ARM_CHANNELS), legs = uses(LEG_CHANNELS);
+  const at = (key: GestureKey) => poseOf(key, arms, legs);
+  if (seconds <= keys[0]!.t) return at(keys[0]!);
   for (let k = 1; k < keys.length; k++) {
     const to = keys[k]!;
     if (seconds > to.t) continue;
     const from = keys[k - 1]!;
     const linear = (seconds - from.t) / (to.t - from.t);
     const share = to.ease === 'snap' ? (seconds >= to.t ? 1 : 0) : to.ease === 'linear' ? linear : linear * linear * (3 - 2 * linear);
-    return blend(poseOf(from), poseOf(to), share);
+    return mix(at(from), at(to), share);
   }
-  return poseOf(keys[keys.length - 1]);
+  return at(keys[keys.length - 1]!);
 }
 
 /**
@@ -77,6 +77,7 @@ export function poseChannel(pose: MoodPose, id: GestureChannelId): number {
       case 'leftPitch': return pose.tracks[0].pitch / RAD;
       case 'rightLift': return pose.tracks[1].lift * 100;
       case 'rightPitch': return pose.tracks[1].pitch / RAD;
+      default: return ((pose.arms as Partial<Limbs<Limb>> | undefined)?.[id] ?? (pose.legs as Partial<Limbs<Limb>> | undefined)?.[id] ?? 0) / LIMB_UNIT[id];
     }
   })();
   // Back from radians and metres: no 29.999999999999996 for 30.

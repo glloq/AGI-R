@@ -110,6 +110,6 @@ export interface ComplexePart {
   ziaKeywords?: Part<'ziaKeywords'>;
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
-  animations?: Pick<Part<'animations'>, 'clips'>;
+  animations?: Partial<Pick<Part<'animations'>, 'clips' | 'gestures'>>;
   finish?: (room: Room) => Room;
 }

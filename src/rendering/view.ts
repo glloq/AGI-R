@@ -161,6 +161,8 @@ import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 /** From the hand to its flight, a thing thrown takes this long to join (s). */
 const TOSS_JOIN = 0.15;
+/** docs/202: the arms come out for an author's gesture in this many seconds. */
+const GESTURE_ARMS_SECONDS = 0.5;
 /** Both hands side by side on one handle: from one to the other (m). */
 const HANDS_TOGETHER = 0.06;
 
@@ -1581,7 +1583,9 @@ export class View {
     this.rig.cock?.(look.toss?.id);
     this.rig.holdObject(Boolean(world.heldObject ?? world.dragged));
     // The arms just asked out or in: the images after this one follow their way.
-    this.rig.deploy?.(world.arms && !this.editable);
+    // docs/202: a gesture that uses them brings them out by itself, faster; in the editor, at once.
+    const gestured = look.mood?.arms !== undefined && !world.straitjacket;
+    this.rig.deploy?.(gestured || (world.arms && !this.editable), this.editable ? 0 : gestured ? GESTURE_ARMS_SECONDS : undefined);
     if (this.rig.moving) this.changes++;
     this.drawHeld(world);
     this.rig.battery?.(world.body.level);
@@ -1643,6 +1647,7 @@ export class View {
         for (const mood of this.ghostMoods) {
           this.rig.setPose(pose);
           express(mood);
+          this.rig.walkLegs?.();
           this.rig.outline(points);
         }
         this.rig.setPose(pose);
@@ -3326,6 +3331,11 @@ export class View {
     const y = back < 0 ? height : (1 - ndc.y) / 2 * height;
     const held = [Math.max(margin.side, Math.min(width - margin.side, x)), Math.max(margin.top, Math.min(height - margin.bottom, y))] as const;
     return { x: held[0], y: held[1], inside: back > 0 && held[0] === x && held[1] === y };
+  }
+
+  /** Where a hand of R-01 is drawn (world); none: the model on screen has none to pose. */
+  robotHand(side: 'L' | 'R') {
+    return this.rig.handAt?.(side);
   }
 
   /** Client coordinates of a world point seen by the last frame's camera. */

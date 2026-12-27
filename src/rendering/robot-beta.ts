@@ -99,6 +99,18 @@ const JUMP_DROP = 0.08;
 const JUMP_LEAN = 0.18;
 /** RIG-11b (greg 2026-12-21 5 h 53): standing, how far the hull drops (m) and bows (rad) to pick up. */
 const PICK = { drop: 0.2, bow: 0.6, lean: 0.5 };
+/** docs/202: standing, the knees of a gesture bent all the way: as low as that, the back straighter. */
+const SQUAT = { drop: 0.16, bow: 0.3 };
+/** docs/202: how fast an arm joins or leaves a gesture (share per second), how far its fingers spread (degrees each). */
+const GESTURE_JOIN = 10;
+const HAND_WIDE = 80;
+/** How far behind its rest a standing arm swings (degrees). */
+const ARM_BACK = 45;
+/** A lifted foot: the part its telescope takes, the knee bending for the rest. */
+const FOOT_SHARE = 0.6;
+/** How far a shin leans forward for a lifted foot (rad); knees already bent, a foot rises less (down to this share). */
+const KNEE_AHEAD = -1;
+const FOOT_LOW = 0.4;
 /**
  * The tall tank's legs (lot ROBOT, greg 2026-12-16): the thighs a little relaxed (rad, the knees
  * lower) and the shins a little longer (m); the hull rises by what that takes, the neck's piston
@@ -285,6 +297,8 @@ export class BetaRobot implements RobotRig {
   private crouchLegs: Legs | undefined;
   /** The knees bent to take a thing off the floor, standing (RIG-11b). */
   private pickLegs: Legs | undefined;
+  /** docs/202: the knees of a gesture, bent all the way. */
+  private squatLegs: Legs | undefined;
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
@@ -841,6 +855,7 @@ export class BetaRobot implements RobotRig {
     this.crouchLegs = kneel(JUMP_DROP, JUMP_LEAN, JUMP_FOLD);
     // RIG-11b: to take a small thing off the floor, lower still and bowing forward, shins all in.
     this.pickLegs = kneel(PICK.drop, PICK.bow, 1);
+    this.squatLegs = kneel(SQUAT.drop, SQUAT.bow, 1);
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
     return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, neck: HUMANOID_NECK, stand: 1 };
@@ -1041,6 +1056,8 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
+  /** What `fitLegs` was last asked, for the legs that come back together after a gesture. */
+  private readonly fitted = { lean: 0, slide: 0 };
   /**
    * The legs follow the hull wherever it is (RIG-1, greg 2026-12-20: « tout doit être mieux lié »):
    * the knee (front end of the thigh) is put back on the top of its shin, whatever moved the hull
@@ -1052,6 +1069,8 @@ export class BetaRobot implements RobotRig {
    */
   private fitLegs(asked = this.pose.lean, slideWant = this.pose.shin) {
     if (!this.upperBase.length) return;
+    this.fitted.lean = asked;
+    this.fitted.slide = slideWant;
     this.ankles();
     // The sway from the feet (RIG-6) leans the shins with the hull.
     const want = asked + this.footSway;
@@ -1128,6 +1147,9 @@ export class BetaRobot implements RobotRig {
   // ---- RIG-18: the humanoid walks up human steps (robot-stair-walk.ts). ----
   private readonly stairPose = newStairPose();
   private stairNow: StairPose | undefined;
+  /** docs/202: the feet of a gesture (no flight under it), followed by the legs as on the stairs. */
+  private readonly gestureFeet = newStairPose();
+  private feetAsked: StairPose | undefined;
   private stairWeight = 0;
   private readonly trackPitch = [0, 0];
   private readonly flatPose = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
@@ -1215,6 +1237,35 @@ export class BetaRobot implements RobotRig {
   }
 
   /**
+   * docs/202: one leg of a gesture, its knee always ahead: whatever the author asks, a small change
+   * of the keys is a small change of the leg (no jump from one way of reaching to another). The
+   * telescope keeps `slideWant`, comes out when the foot is too far, and works at the end of the lean.
+   */
+  private kneeAhead(py: number, pz: number, hy: number, hz: number, slideWant: number) {
+    const top = this.upperTop.y, tz = this.upperTop.z;
+    const length = Math.hypot(this.knee.y, this.knee.z);
+    const dy = hy - py, dz = hz - pz;
+    const far = Math.hypot(dy, dz);
+    const longest = Math.sqrt(Math.max(0, (far - length) ** 2 - tz * tz)) - top;
+    let slide = Math.max(0, Math.min(this.stroke, far > length ? Math.max(slideWant, longest) : slideWant));
+    const u = Math.hypot(top + slide, tz);
+    const bend = Math.acos(Math.max(-1, Math.min(1, (u * u + far * far - length * length) / (2 * u * far))));
+    let lean = Math.atan2(dz, dy) - bend - Math.atan2(tz, top + slide);
+    if (lean < KNEE_AHEAD) {
+      lean = KNEE_AHEAD;
+      // Along the shin at its end, the crossing with the thigh's circle nearest to the slide asked.
+      const wy = -dy - tz * Math.sin(lean), wz = -dz + tz * Math.cos(lean);
+      const b = Math.cos(lean) * wy + Math.sin(lean) * wz;
+      const root = Math.sqrt(Math.max(0, b * b - (wy * wy + wz * wz - length * length)));
+      const near = (one: number, other: number) => (Math.abs(one - slide) <= Math.abs(other - slide) ? one : other);
+      slide = Math.max(0, Math.min(this.stroke, near(-b + root - top, -b - root - top)));
+    }
+    lean = Math.min(LEAN_RANGE[1], lean);
+    const ky = (top + slide) * Math.cos(lean) - tz * Math.sin(lean) - dy, kz = (top + slide) * Math.sin(lean) + tz * Math.cos(lean) - dz;
+    return { lean, slide, miss: Math.abs(Math.hypot(ky, kz) - length) };
+  }
+
+  /**
    * The legs of the gait, asked LAST in the image (after the moods and the head): each leg is solved
    * alone for its own foot, each track follows its foot. Off the flight, the legs as they are posed
    * (both alike), their vertices put back once.
@@ -1223,7 +1274,7 @@ export class BetaRobot implements RobotRig {
     const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
     if (!mesh || !this.upperBase.length) return;
     const position = mesh.geometry.getAttribute('position');
-    const pose = this.stairNow;
+    const pose = this.stairNow ?? this.feetAsked;
     if (!pose) {
       if (!this.walking) return;
       this.walking = false;
@@ -1235,7 +1286,7 @@ export class BetaRobot implements RobotRig {
       // Every vertex written again by the pose of both legs.
       this.slideNow = NaN;
       this.feetMoved = true;
-      this.fitLegs();
+      this.fitLegs(this.fitted.lean, this.fitted.slide);
       return;
     }
     if (!this.upperZ) {
@@ -1247,6 +1298,7 @@ export class BetaRobot implements RobotRig {
     const c = this.chassis.position, a = this.chassis.rotation.x;
     const p = this.shins.position;
     const node = this.shins.rotation.x;
+    const gestured = pose === this.feetAsked, shin = this.slideNow;
     const cos0 = Math.cos(node), sin0 = Math.sin(node);
     const top = this.upperTop.y, tz = this.upperTop.z;
     const length = Math.hypot(this.knee.y, this.knee.z);
@@ -1261,7 +1313,7 @@ export class BetaRobot implements RobotRig {
         const foot = pose.feet[side];
         const py = p.y + foot.up, pz = p.z - foot.ahead;
         // Each leg close to its lean of the last image: no jump between two ways of reaching.
-        const { lean, slide, miss } = this.legAt(py, pz, hy, hz, this.walkLean[side]!, this.pose.shin);
+        const { lean, slide, miss } = gestured ? this.kneeAhead(py, pz, hy, hz, Math.max(0, shin - foot.up * FOOT_SHARE)) : this.legAt(py, pz, hy, hz, this.walkLean[side]!, this.pose.shin);
         const ky = py + (top + slide) * Math.cos(lean) - tz * Math.sin(lean);
         const kz = pz + (top + slide) * Math.sin(lean) + tz * Math.cos(lean);
         const far = Math.hypot(ky - hy, kz - hz);
@@ -1379,7 +1431,8 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>) {
+  express(mood: Parameters<RobotRig['express']>[0]) {
+    this.gestureArms(mood.arms);
     for (const [index, track] of this.tracks.entries()) {
       track.position.y += mood.tracks[index]!.lift;
       track.rotation.x += mood.tracks[index]!.pitch;
@@ -1395,7 +1448,72 @@ export class BetaRobot implements RobotRig {
       this.chassis.rotation.x += mood.stagger.pitch * this.pose.stand;
       this.chassis.rotation.z += mood.stagger.roll * this.pose.stand;
     }
-    this.fitLegs();
+    this.gestureLegs(mood.legs);
+  }
+
+  /** docs/202: how much of a gesture each arm follows: not one that carries, takes or is folded away. */
+  private readonly gestureShare: Record<'L' | 'R', number> = { L: 0, R: 0 };
+  private gestureAt = 0;
+  /** What the gesture under way adds to each arm's joints, drawn on top of its pose. */
+  private gestured: Record<'L' | 'R', ArmPose> | undefined;
+
+  /** The arms of a gesture (docs/202), from the arms held out in the mode. */
+  private gestureArms(asked: MoodPose['arms']) {
+    if (!asked && !this.gestured) return;
+    const now = performance.now();
+    // At rest in the editor, the pose asked at once; in play, an arm that lets go joins the gesture smoothly.
+    const step = this.posed ? 1 : 1 - Math.exp(-Math.min(0.1, (now - this.gestureAt) / 1000) * GESTURE_JOIN);
+    this.gestureAt = now;
+    // On their way out, the arms join it as they come.
+    const path = this.armPath;
+    const out = path && path.seconds > 0 ? Math.min(1, (now - path.start) / 1000 / path.seconds) : 1;
+    const stand = this.current === 'humanoid' ? 1 : -1;
+    const next = (side: 'L' | 'R'): ArmPose => {
+      const busy = !asked || this.current === 'compact' || this.trainee_ || this.carries(side) || [...this.gestures.values()].some(gesture => gesture.sides.includes(side));
+      this.gestureShare[side] += ((busy ? 0 : out) - this.gestureShare[side]) * step;
+      const share = this.gestureShare[side], turn = share * 180 / Math.PI;
+      if (!asked || !share) return {};
+      const [raise, open, elbow, reach, wrist, hand] = side === 'L'
+        ? [asked.leftRaise, asked.leftOpen, asked.leftElbow, asked.leftReach, asked.leftWrist, asked.leftHand]
+        : [asked.rightRaise, asked.rightOpen, asked.rightElbow, asked.rightReach, asked.rightWrist, asked.rightHand];
+      const { reach: upper, ram } = ARM_JOINTS;
+      const long = share * reach / (upper.max + ram.max);
+      return {
+        plate: raise * turn, shoulder: -stand * open * turn, elbow: -elbow * turn, wrist: wrist * turn,
+        reach: long * upper.max, ram: long * ram.max,
+        fingerA1: hand * share * HAND_WIDE, fingerB1: -hand * share * HAND_WIDE,
+      };
+    };
+    this.gestured = asked ? { L: next('L'), R: next('R') } : undefined;
+    if (!asked) this.gestureShare.L = this.gestureShare.R = 0;
+    if (this.arms) this.arms.dirty = true;
+    this.placeArms();
+  }
+
+  /** The legs of a gesture (docs/202): knees bent as for a jump, then lower; standing, each foot off its ground. */
+  private gestureLegs(asked: MoodPose['legs']) {
+    this.feetAsked = undefined;
+    const up = this.pose.stand;
+    if (!asked || this.current === 'compact') return this.fitLegs();
+    if (this.current === 'tall' || !this.squatLegs) {
+      this.chassis.position.y -= CROUCH * asked.knees;
+      return this.fitLegs();
+    }
+    const at = (key: (typeof LEG_KEYS)[number]) => (this.squatLegs![key] - this.pose[key]) * asked.knees * up;
+    this.chassis.position.y += at('lift');
+    this.chassis.position.z += at('ahead');
+    this.chassis.rotation.x += at('tilt');
+    // The head keeps its attitude: the author's own keys tilt it.
+    this.level.rotation.x -= at('tilt');
+    if (asked.leftFoot || asked.leftStep || asked.rightFoot || asked.rightStep) {
+      const { feet: [left, right] } = this.feetAsked = this.gestureFeet;
+      const rise = up * (1 - (1 - FOOT_LOW) * asked.knees);
+      left.up = asked.leftFoot * rise;
+      left.ahead = asked.leftStep * up;
+      right.up = asked.rightFoot * rise;
+      right.ahead = asked.rightStep * up;
+    }
+    this.fitLegs(this.pose.lean + at('lean'), this.pose.shin + at('shin'));
   }
 
   closeEyes(closed: number) {
@@ -1530,11 +1648,21 @@ export class BetaRobot implements RobotRig {
     return this.armsOut ? ARM_OUT[mode] : ARM_STOWED;
   }
 
-  /** Brings the arms out or stows them (RIG-12); asked at each image, it waits for a gesture's end. */
-  deploy(out: boolean) {
+  /** docs/202: the arms are put where they are asked at once (a still picture, in the editor). */
+  private posed = false;
+
+  /**
+   * Brings the arms out or stows them (RIG-12); asked at each image, it waits for a gesture's end.
+   * `seconds`: the whole way in that time (docs/202: an author's gesture that uses them; 0: at once).
+   */
+  deploy(out: boolean, seconds?: number) {
+    this.posed = seconds === 0;
     if (out === this.armsOut || this.gestures.size) return;
     this.armsOut = out;
     this.armsTo(this.current);
+    if (seconds === undefined || !this.armPath) return;
+    this.armPath.seconds = seconds;
+    if (!seconds) this.stepArms(performance.now());
   }
 
   /** Poses an arm (RIG-5), within the limits of the mode (`joined`: the hinge a little past them, both hands together); returns the pose kept. */
@@ -1596,6 +1724,10 @@ export class BetaRobot implements RobotRig {
     const first = at('fingerA1').add(at('fingerB1')).multiplyScalar(0.5);
     const second = at('fingerA2').add(at('fingerB2')).multiplyScalar(0.5);
     return second.add(second.clone().sub(first).multiplyScalar(0.6));
+  }
+
+  handAt(side: 'L' | 'R'): Vector3Tuple | undefined {
+    return this.arms && !this.trainee_ ? this.handPoint(side).applyMatrix4(this.hullFrame()).toArray() : undefined;
   }
 
   /** A hand's place for a pose of its arm, in the hull's frame (the nodes are posed back after). */
@@ -1999,7 +2131,8 @@ export class BetaRobot implements RobotRig {
   private stepLife(now: number) {
     const arms = this.arms;
     if (!arms) return;
-    const still = !this.armsOut || !!this.armPath || this.gestures.size > 0 || !!this.trainee_;
+    // Neither for a still picture: in the editor, a gesture's keys are seen exactly (docs/202).
+    const still = this.posed || !this.armsOut || !!this.armPath || this.gestures.size > 0 || !!this.trainee_;
     const free = (side: 'L' | 'R') => !still && !this.carries(side);
     const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion, this.stagger);
     const live = this.bodyNow;
@@ -2030,7 +2163,8 @@ export class BetaRobot implements RobotRig {
     const lively = this.lively?.[side];
     const steady = this.steady.get(side);
     const others = steady ? this.gripBend - this.ownBend[side] : 0;
-    if (!lively && others <= 0) return pose;
+    const gestured = this.gestured?.[side];
+    if (!lively && others <= 0 && !gestured) return pose;
     const out = { ...pose };
     if (steady && others > 0) for (const [joint, turn] of Object.entries(steady) as [ArmJoint, number][]) out[joint] = (pose[joint] ?? 0) + turn * others;
     // The hand that reaches a thing arrives exactly: no small movement left over it.
@@ -2039,6 +2173,14 @@ export class BetaRobot implements RobotRig {
       const { min, max } = ARM_JOINTS[joint];
       const own = out[joint]!;
       out[joint] = Math.max(Math.min(min, own), Math.min(Math.max(max, own), own + offset * share));
+    }
+    if (gestured) {
+      const limits = this.armLimits(side);
+      for (const [joint, offset] of Object.entries(gestured) as [ArmJoint, number][]) {
+        const limit = limits[joint];
+        // Standing, the arm at rest is at its plate's end: a little further back is the other way round.
+        if (limit) out[joint] = Math.max(joint === 'plate' && limit[0] === ARM_JOINTS.plate.min ? limit[0] - ARM_BACK : limit[0], Math.min(limit[1], out[joint]! + offset));
+      }
     }
     return out;
   }

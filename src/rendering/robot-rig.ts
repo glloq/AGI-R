@@ -29,7 +29,7 @@ export interface RobotRig {
   readonly triangles: number;
   setPose(pose: SuspensionPose): void;
   crouch(seconds: number): void;
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>): void;
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger' | 'arms' | 'legs'>): void;
   closeEyes(closed: number): void;
   fold(folded: boolean): void;
   /** The robot mode, for a model that changes shape with it (the low-poly one only folds its head). */
@@ -45,8 +45,8 @@ export interface RobotRig {
   balance?(pitch: number, roll: number): void;
   /** RIG-18: the legs of that gait, asked last in the image. */
   walkLegs?(): void;
-  /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
-  deploy?(out: boolean): void;
+  /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`); `seconds`: in that time, 0 at once. */
+  deploy?(out: boolean, seconds?: number): void;
   /** RIG-13: a small movement of the arms is due at rest: a still picture has to be drawn again. */
   restless?(calm: boolean): boolean;
   holdObject(held: boolean): void;
@@ -57,6 +57,8 @@ export interface RobotRig {
   /** G is held on that thing (MAINS-8): the arms wind up to throw it; nothing: they are let go. Called at each image. */
   cock?(id: string | undefined): void;
   /** Where the carried thing is drawn now (world); nothing: where the game puts it. */
+  /** Where a hand is drawn (world), for the editor's « Poser » (docs/202). */
+  handAt?(side: 'L' | 'R'): Vector3Tuple | undefined;
   heldPoint?(id?: string): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;

@@ -3,7 +3,8 @@ import { animationCues } from './cues';
 
 /**
  * Gestures of R-01 (docs/36 § 12): short poses of the robot's own joints made by the author — the
- * hull (height, pitch, lean, sideways shift), the two tracks, the neck and the head — played by a
+ * hull (height, pitch, lean, sideways shift), the two tracks, the neck, the head, the arms with their
+ * hands and the legs (docs/202) — played by a
  * robot track of an animation or by a reaction. Presentation only, like the robot's moods: a
  * gesture never moves the robot in the world, never changes the replay, the save or a puzzle.
  *
@@ -20,7 +21,7 @@ export interface GestureChannel {
   readonly min: number;
   readonly max: number;
   readonly step: number;
-  readonly group: 'head' | 'hull' | 'tracks';
+  readonly group: 'head' | 'hull' | 'tracks' | 'leftArm' | 'rightArm' | 'legs';
 }
 
 /** Channels of a key, in the author's units (centimetres and degrees). */
@@ -39,10 +40,33 @@ export const gestureChannels = [
   { id: 'leftPitch', label: 'Chenille gauche : cabrer', unit: '°', min: -6, max: 12, step: 1, group: 'tracks' },
   { id: 'rightLift', label: 'Chenille droite : lever', unit: 'cm', min: 0, max: 3, step: 0.5, group: 'tracks' },
   { id: 'rightPitch', label: 'Chenille droite : cabrer', unit: '°', min: -6, max: 12, step: 1, group: 'tracks' },
+  /** docs/202: from the arms held out, in the tall tank and standing; the compact tank keeps them folded. */
+  { id: 'leftRaise', label: 'Bras gauche : lever (haut +)', unit: '°', min: -45, max: 180, step: 5, group: 'leftArm' },
+  { id: 'leftOpen', label: 'Bras gauche : écarter', unit: '°', min: 0, max: 90, step: 5, group: 'leftArm' },
+  { id: 'leftElbow', label: 'Bras gauche : plier le coude (déplier −)', unit: '°', min: -30, max: 120, step: 5, group: 'leftArm' },
+  { id: 'leftReach', label: 'Bras gauche : allonger', unit: 'cm', min: 0, max: 10, step: 0.5, group: 'leftArm' },
+  { id: 'leftWrist', label: 'Main gauche : tourner', unit: '°', min: -180, max: 180, step: 5, group: 'leftArm' },
+  { id: 'leftHand', label: 'Main gauche : ouvrir', unit: '%', min: 0, max: 100, step: 10, group: 'leftArm' },
+  { id: 'rightRaise', label: 'Bras droit : lever (haut +)', unit: '°', min: -45, max: 180, step: 5, group: 'rightArm' },
+  { id: 'rightOpen', label: 'Bras droit : écarter', unit: '°', min: 0, max: 90, step: 5, group: 'rightArm' },
+  { id: 'rightElbow', label: 'Bras droit : plier le coude (déplier −)', unit: '°', min: -30, max: 120, step: 5, group: 'rightArm' },
+  { id: 'rightReach', label: 'Bras droit : allonger', unit: 'cm', min: 0, max: 10, step: 0.5, group: 'rightArm' },
+  { id: 'rightWrist', label: 'Main droite : tourner', unit: '°', min: -180, max: 180, step: 5, group: 'rightArm' },
+  { id: 'rightHand', label: 'Main droite : ouvrir', unit: '%', min: 0, max: 100, step: 10, group: 'rightArm' },
+  /** The knees bend in the tall tank and standing; a foot leaves the ground standing only. */
+  { id: 'knees', label: 'Genoux : plier', unit: '%', min: 0, max: 100, step: 5, group: 'legs' },
+  { id: 'leftFoot', label: 'Pied gauche : lever', unit: 'cm', min: 0, max: 10, step: 0.5, group: 'legs' },
+  { id: 'leftStep', label: 'Pied gauche : avancer', unit: 'cm', min: -8, max: 10, step: 0.5, group: 'legs' },
+  { id: 'rightFoot', label: 'Pied droit : lever', unit: 'cm', min: 0, max: 10, step: 0.5, group: 'legs' },
+  { id: 'rightStep', label: 'Pied droit : avancer', unit: 'cm', min: -8, max: 10, step: 0.5, group: 'legs' },
 ] as const satisfies readonly (Omit<GestureChannel, 'id'> & { id: string })[];
 
 export type GestureChannelId = typeof gestureChannels[number]['id'];
 export const gestureChannelIds = gestureChannels.map(channel => channel.id) as [GestureChannelId, ...GestureChannelId[]];
+
+/** The channels of the arms and hands, then of the legs: a gesture that sets none of them never moves them. */
+export const ARM_CHANNELS = ['leftRaise', 'leftOpen', 'leftElbow', 'leftReach', 'leftWrist', 'leftHand', 'rightRaise', 'rightOpen', 'rightElbow', 'rightReach', 'rightWrist', 'rightHand'] as const satisfies readonly GestureChannelId[];
+export const LEG_CHANNELS = ['knees', 'leftFoot', 'leftStep', 'rightFoot', 'rightStep'] as const satisfies readonly GestureChannelId[];
 
 /** Loudness of a key's sound, in per cent (schema v53). */
 export const GESTURE_VOLUME = { min: 10, max: 100, step: 10 } as const;
