@@ -84,7 +84,7 @@ test('onglet ZIA : un mot deviné de la phrase d’essai passe dans la prononcia
   await page.screenshot({ path: test.info().outputPath('voix-lexique.png') });
 });
 
-test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui malgré le réseau, et reste lisible au téléphone', async ({ page }) => {
+test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui malgré le réseau, et rien n’en reste au téléphone (TEL-3)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
@@ -98,9 +98,9 @@ test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui
   };
   await openTestRoom(page, room, { start: 'sandbox' });
   await expect(page.locator('[data-zia-bubble]')).toContainText('Je parle d’ici.');
-  // Her question opens the phone (TEL-2), where what she said aloud is kept.
+  // Her question opens the phone (TEL-2), without what she said aloud (TEL-3).
   await expect(page.locator('[data-zia-phone]')).toContainText('Tu réponds ?', { timeout: 15_000 });
-  await expect(page.locator('[data-zia-phone]')).toContainText('Je parle d’ici.');
+  await expect(page.locator('[data-zia-phone]')).not.toContainText('Je parle d’ici.');
 });
 
 test('COMPLEXE-5 : la case « Parle par le haut-parleur proche » suit l’IA choisie et survit à « Voix de base »', async ({ page }) => {

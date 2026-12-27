@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { Zia } from '../src/runtime/zia';
 import { Dialogues, type DialogueHost } from '../src/runtime/dialogues';
 import type { Dialogue } from '../src/content/dialogues';
+import type { Entity } from '../src/content/room';
 import { ZIA_LIMITS } from '../src/content/zia';
 
 const here = [0, 0, 0] as const;
@@ -13,6 +14,15 @@ it('une IA bavarde n’efface pas la conversation d’une autre', () => {
   for (let i = 0; i < ZIA_LIMITS.history + 10; i++) zia.post({ do: 'zia', text: `Message ${i}` }, i, here);
   expect(zia.state.posts.filter(post => post.who === 'noir').map(post => post.text)).toEqual(['Une seule question.']);
   expect(zia.state.posts.filter(post => !post.who)).toHaveLength(ZIA_LIMITS.history);
+});
+
+it('TEL-3 : les mots dits au haut-parleur n’effacent rien de la conversation', () => {
+  const speaker = { id: 'hp', position: [0, 1, 1], mechanism: { type: 'speaker', message: '', tones: '', seconds: 2 } } as unknown as Entity;
+  const zia = new Zia(undefined, [speaker], undefined, { zia: { speaker: true } });
+  zia.post({ do: 'zia', text: 'Question ?', choices: [{ label: 'Oui', send: 'oui' }] }, 0, here);
+  for (let i = 0; i < ZIA_LIMITS.history + 10; i++) zia.post({ do: 'zia', text: `Annonce ${i}` }, i, here);
+  expect(zia.state.posts.filter(post => post.via === 'network').map(post => post.text)).toEqual(['Question ?']);
+  expect(zia.state.posts.filter(post => post.via === 'speaker')).toHaveLength(ZIA_LIMITS.history);
 });
 
 it('les mots écrits à une IA ne répondent pas à la question d’une autre, et restent sous sa question', () => {

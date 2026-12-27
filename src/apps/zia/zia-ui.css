@@ -31,11 +31,6 @@
 .zia-notify-net rect { fill: currentColor; opacity: .22; }
 .zia-notify-net rect.on { opacity: 1; }
 .zia-notify-net[data-level="1"] { color: #ffb347; }
-.zia-notify-net[data-level="0"] { color: #ff5a4f; }
-.zia-notify-net[data-level="0"] rect { opacity: .55; }
-.zia-notify[data-compact="true"] { width: auto; min-width: 0; padding: 4px 6px 4px 6px; cursor: default; }
-.zia-notify[data-compact="true"] .zia-avatar { width: 28px; height: 28px; }
-.zia-notify[data-compact="true"] .zia-avatar canvas { width: 24px; height: 24px; }
 .player-zia-network[data-refused] { animation: zia-refuse .3s linear 2; }
 @keyframes zia-refuse { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .zia-notify-close { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #d83a3a; color: #fff; font-weight: 700; cursor: pointer; padding: 0; }
