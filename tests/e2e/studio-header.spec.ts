@@ -19,7 +19,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     await expect(page.locator(hooks.editer)).toBeVisible();
     await expect(ateliers).toBeHidden();
     for (const name of ['Annuler', 'Rétablir', 'Plan', 'Réglages niveau']) await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Pourquoi ?' })).toBeVisible();
+    await expect(page.locator(hooks.open.controlesTest)).toBeVisible();
 
     // Editing: « Tester » sits with the file buttons; these are icons that keep their names.
     await page.locator(hooks.editer).click();
@@ -36,7 +36,7 @@ for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) 
     await expect(build).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator(hooks.open.plan)).toBeVisible();
     await expect(page.locator(hooks.open.reglagesNiveau)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Pourquoi ?' })).toBeHidden();
+    await expect(page.locator(hooks.open.controlesTest)).toBeHidden();
     await oneLine();
 
     // « Animer » : the other atelier; the floor plan belongs to « Construire ».

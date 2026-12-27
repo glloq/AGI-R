@@ -39,6 +39,8 @@ export const hooks = {
     aide: '[data-open-help]',
     reglagesLab: '[data-open-settings]',
     controlesTest: '[data-open-test]',
+    /** « Qu'est-ce qui bloque ? », in « Contrôles du test ». */
+    pourquoi: '[data-open-why]',
   },
   dialog: {
     charger: 'dialog[data-load]',

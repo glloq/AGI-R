@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openSettings, openTestRoom } from './helpers';
 
 test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3 boutons, luminosité, aide en grille', async ({ page }) => {
   test.setTimeout(120_000);
@@ -34,7 +34,7 @@ test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3
   await expect(help).toContainText('Boost 8 m');
   await help.getByRole('button', { name: 'Fermer' }).click();
   await expect(panel).toBeHidden();
-  await page.getByRole('button', { name: 'Réglages du Lab' }).click();
+  await openSettings(page);
   await page.locator('[data-brightness-pref]').fill('1.4');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('agi-r-brightness'))).toBe('1.4');
   await page.getByRole('dialog', { name: 'Réglages du Lab' }).getByRole('button', { name: 'Fermer' }).click();
