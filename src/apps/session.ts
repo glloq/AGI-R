@@ -1482,7 +1482,7 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head (ADR 0092): folded (compact), 30° down, 85° up, 12° aside (ADR 0150).
+    // The mode bounds the head (ADR 0092): folded (compact), 45° down, 85° up, 12° aside (ADR 0150).
     const range = aimRange(world.body.mode);
     aimGoal[0] = clamp(aimGoal[0] + yaw, ...range.yaw);
     aimGoal[1] = clamp(aimGoal[1] + pitch, ...range.pitch);

@@ -67,7 +67,7 @@ import type { Air } from './flight';
 import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
+import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -967,7 +967,7 @@ export class World {
       if (wanted !== 'compact' && this.robotModes.includes('compact')) {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
-        this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
+        this.body.aim = clampAimFor('compact', [0, -CAPSULE_LOOK_DOWN, 0]);
         if (!this.collides(x, z, y)) {
           if ((capsule.mechanism as CapsuleMechanism).standUp !== false) this.capsuleMode = wanted;
           return;
@@ -975,7 +975,7 @@ export class World {
         this.body.mode = wanted;
         this.body.head = ROBOT_MODES[wanted].neck.rest;
       }
-      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down, 0]);
+      this.body.aim = clampAimFor(this.body.mode, [0, -CAPSULE_LOOK_DOWN, 0]);
     }
     if (!this.collides(x, z, y)) return;
     for (const mode of (['tall', 'compact'] as const)) {
@@ -1016,7 +1016,7 @@ export class World {
     const opened = this.capsules.advance(seconds);
     if (raising) {
       const t = this.capsules.state(this.capsules.start!.id)!.progress;
-      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down * (1 - t * t * (3 - 2 * t)), 0]);
+      this.body.aim = clampAimFor(this.body.mode, [0, -CAPSULE_LOOK_DOWN * (1 - t * t * (3 - 2 * t)), 0]);
     }
     for (const id of opened) this.commitOutput(id, true);
     if (this.capsules.light(seconds, opened)) this.changes++;
