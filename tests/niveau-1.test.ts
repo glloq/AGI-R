@@ -4,6 +4,7 @@ import '../src/runtime/families-all';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau1Plan, WAY_OUT_DUCT } from '../src/content/maps/niveau-1/commun';
+import { CALL_AFTER } from '../src/content/maps/niveau-1/00-stockage';
 import { TABLE } from '../src/content/maps/niveau-1/02-formes';
 import { COURSE, LANDINGS, LIFT_UP, PARTITION, PIT, TRIPS } from '../src/content/maps/niveau-1/03-mobilite';
 import { QUIET, SHUT, STAND } from '../src/content/maps/niveau-1/04-observation';
@@ -96,6 +97,25 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
 
   it('affiches, panneaux et flèches ne proposent aucune lecture (greg, 2026-12-25)', () => {
     expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
+  });
+
+  it('R-01 resté dans sa capsule, ZIA l’appelle au haut-parleur entre 2 et 5 secondes ; s’il part, elle se tait', () => {
+    const stays = new World(room);
+    expect(stays.apply({ type: 'capsule-start' })).toBe(true);
+    settle(stays, CALL_AFTER - 0.2);
+    expect(stays.capsules.starting).toBeUndefined();
+    expect(stays.zia.state.posts).toEqual([]);
+    settle(stays, 0.5);
+    expect(stays.zia.state.posts).toMatchObject([{ via: 'speaker', speaker: 'voix-stockage' }]);
+    expect(said(stays)).toContain('dans la pièce suivante');
+    expect(CALL_AFTER).toBeGreaterThanOrEqual(2);
+    expect(CALL_AFTER).toBeLessThanOrEqual(5);
+    const leaves = new World(room);
+    leaves.apply({ type: 'capsule-start' });
+    settle(leaves, 1.8);
+    goes(leaves, [2.5, 4.5]);
+    settle(leaves, 5);
+    expect(said(leaves)).toBe('');
   });
 
   it('replié, en vue du robot, E prend la disquette', () => {
@@ -520,13 +540,18 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     settle(world, 4);
     last = 'palier-4';
     finale();
+    expect(world.active('plaque-sommet')).toBe(false);
     leap('sommet', 0.6);
     settle(world, 6);
     expect(said(world)).toContain('Le sommet.');
     // Down on the side of the way out: no pit there.
+    // The words that say the door was open: there on the summit, gone from anywhere else.
+    settle(world, 0.5);
+    expect(world.active('plaque-sommet')).toBe(true);
     goes(world, [23, 16.5]);
     settle(world, 2);
     expect(height()).toBeLessThan(0.1);
+    expect(world.active('plaque-sommet')).toBe(false);
     expect(goes(world, [23, 15], [21.4, 15], [18.5, 15])).toBe(true);
   });
 });
