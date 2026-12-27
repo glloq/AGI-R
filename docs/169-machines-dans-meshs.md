@@ -25,6 +25,8 @@ Le jeu dessine une machine (`kit/assets-decor-37.ts`) ou un robot (`assets-decor
 - Un assemblage (« Petite ligne de production ») garde les pièces mobiles de ses machines, dans la limite de 24 par asset ; au-delà, une note le dit.
 - Une copie publiée à la place d'une machine de la ligne suit son travail (`ModelRig.update`, part du cycle).
 
+- Depuis JOINTS-1 (docs/201 § 7), ces pièces ont aussi leurs curseurs dans Animer, sans copie ; Meshs et Animer lisent la même liste. Droite et gauche sont celles du robot (elles étaient inversées sur les AGV, le camion et le drone).
+
 ## 3. Limites
 - Four de passage, palettes et place de palette : rien n'y tourne ni ne coulisse, ils restent fixes.
 - Gouttes, étincelles, vapeur, peinture : effets du jeu, absents de la copie.

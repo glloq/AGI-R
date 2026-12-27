@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { KitAssetId } from '../../content/asset-kit';
+import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
 import { NORMALS } from '../../content/fitting-place';
 import { needPorts } from '../../content/fittings';
 import { port } from './fittings';
@@ -804,4 +805,6 @@ export const decorLot37Builders = {
   'panel-lamp': panelLamp,
 };
 
-export const decorLot37Rigs = Object.fromEntries(Object.entries(models).filter(([, model]) => model !== stand).map(([id, model]) => [id, rigOf(model)]));
+/** What an animation can hold in them (lot JOINTS-1). */
+const joints: Readonly<Record<string, readonly MachineJoint[] | undefined>> = MACHINE_JOINTS;
+export const decorLot37Rigs = Object.fromEntries(Object.entries(models).filter(([, model]) => model !== stand).map(([id, model]) => [id, rigOf(model, joints[id])]));
