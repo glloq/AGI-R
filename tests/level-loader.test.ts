@@ -40,10 +40,10 @@ describe('chargeur de niveau unique', () => {
     expect(() => openLevel(encode(legacy), readCurrentRoom)).toThrow();
   });
 
-  it('refuse un fichier trop lourd, une salle JSON de plus d’1 Mio, des octets illisibles', () => {
+  it('refuse un fichier trop lourd, une salle JSON de plus de 8 Mio, des octets illisibles', () => {
     expect(() => openLevel(new Uint8Array(MAX_LEVEL_FILE_BYTES + 1), readRoom)).toThrow(/48 Mio/);
     const padded = new TextEncoder().encode(JSON.stringify(room()) + ' '.repeat(MAX_ROOM_JSON_BYTES));
-    expect(() => openLevel(padded, readRoom)).toThrow(/1 Mio/);
+    expect(() => openLevel(padded, readRoom)).toThrow(/8 Mio/);
     expect(() => openLevel(new Uint8Array([0xff, 0xfe, 0x00, 0x41]), readRoom)).toThrow(/illisible/);
   });
 });

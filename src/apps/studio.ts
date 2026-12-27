@@ -256,7 +256,7 @@ export function mount(host: HTMLElement) {
     if (!selected) return;
     roomFile.disabled = true;
     try {
-      if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
+      if (selected.size > 8 * 1024 * 1024) throw new Error('Le JSON dépasse 8 Mio.');
       const text = await selected.text();
       roomSchema.parse(JSON.parse(text));
       if (disposed) return;

@@ -26,6 +26,8 @@ import { mountRoomRecovery } from './room-recovery';
 import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
+import type { OpenedLevel } from '../content/level-loader';
+import { savedResources } from '../content/saved-level';
 import type { ResourceMonitorHandle } from './resource-monitor';
 import { roomAt } from '../content/floor-plan';
 import type { Room } from '../content/room';
@@ -45,9 +47,14 @@ const ATELIERS = {
   sons: '[data-sounds-mode]',
 } as const;
 
-/** The room of a scene: the one already asked for with the page, else its own request. */
-const openScene = async (scene: LabScene, station?: string) =>
-  await takeSceneAhead(scene.key, station)?.catch(() => undefined) ?? scene.load(station);
+/**
+ * The room of a scene: the one already asked for with the page, else its own request. It says which
+ * scene of which version it is: its file, once changed and sent back, is compared with that one (docs/200).
+ */
+const openScene = async (scene: LabScene, station?: string) => {
+  const room = await takeSceneAhead(scene.key, station)?.catch(() => undefined) ?? await scene.load(station);
+  return /^[0-9a-f]{7,40}$/.test(__AGI_R_COMMIT__) ? { ...room as Room, origin: { scene: scene.key, commit: __AGI_R_COMMIT__ } } : room;
+};
 
 export function mount(host: HTMLElement) {
   // A scene, or a station of a presentation room (the former scene keys keep working).
@@ -191,6 +198,7 @@ export function mount(host: HTMLElement) {
     let room: unknown;
     try {
       room = await openScene(selected, station);
+      await sceneResources(selected.key);
       // Before the view, which would otherwise build parts of its picture twice (docs/162).
       await loadRoomLots([room as Room]);
     } catch (error) {
@@ -383,6 +391,31 @@ export function mount(host: HTMLElement) {
   host.addEventListener('pointerover', event => {
     if (!editing && (event.target as Element | null)?.closest(intents)) void ensureEditing();
   }, { capture: true, signal: kitLifetime.signal });
+  /** The imported images and models a level's file carries, stored in this browser once the whole file is known to be valid. */
+  async function keepResources(bundle: Pick<OpenedLevel, 'images' | 'models'>) {
+    const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
+    const known = new Set((await listTextures()).map(texture => texture.id));
+    if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
+      throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir ce niveau.`);
+    }
+    for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
+    await textures.refresh();
+    // Imported models travel with the room (bundle v2): stored under their ids, checked again when drawn.
+    if (!bundle.models.length) return;
+    const { storeModel } = await import('../loading/model-store');
+    for (const model of bundle.models) {
+      await storeModel({ id: model.id, label: model.label, manifest: model.manifest, bytes: new Blob([model.bytes as Uint8Array<ArrayBuffer>], { type: 'model/gltf-binary' }) });
+    }
+    models.reset()?.dispose();
+    await modelPanel.refresh();
+  }
+  /** A level given back as a file may carry its own textures and models (docs/200): stored before it is drawn. */
+  async function sceneResources(key: string) {
+    const address = await savedResources(key)?.();
+    if (!address) return;
+    const { openLevel } = await import('../content/level-loader');
+    await keepResources(openLevel(new Uint8Array(await (await fetch(address)).arrayBuffer()), readRoom));
+  }
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
@@ -398,23 +431,7 @@ export function mount(host: HTMLElement) {
       const room: Room = bundle.room;
       let note = '';
       if (bundle.format !== 'room') {
-        // Images and models are stored only once the whole file is known to be valid.
-        const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
-        const known = new Set((await listTextures()).map(texture => texture.id));
-        if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
-          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir ce niveau.`);
-        }
-        for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
-        await textures.refresh();
-        // Imported models travel with the room (bundle v2): stored under their ids, checked again when drawn.
-        if (bundle.models.length) {
-          const { storeModel } = await import('../loading/model-store');
-          for (const model of bundle.models) {
-            await storeModel({ id: model.id, label: model.label, manifest: model.manifest, bytes: new Blob([model.bytes as Uint8Array<ArrayBuffer>], { type: 'model/gltf-binary' }) });
-          }
-          models.reset()?.dispose();
-          await modelPanel.refresh();
-        }
+        await keepResources(bundle);
         // Models shipped with the game are never in the file: they are not missing.
         const { bundledModel } = await import('../content/bundled-models');
         const missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
@@ -658,6 +675,7 @@ export function mount(host: HTMLElement) {
     void import('./lab-editing').catch(() => undefined);
     try {
       room = readRoom(await openScene(selected, currentStation));
+      await sceneResources(selected.key);
     } catch {
       return token === generation && mounted ? reset() : false;
     }

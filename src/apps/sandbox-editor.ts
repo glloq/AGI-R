@@ -35,7 +35,7 @@ import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-
 import { floorsOf, levelStoreys } from '../content/storey-view';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
-import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
+import { attach, carryChildren, descendants, detach, withAssemblyTree } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
@@ -1709,12 +1709,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     tested = undefined;
     // A room without any link gets its assembly tree from the contacts (table on the floor,
     // paper on the table, poster on its wall…); authors refine it with K / Maj+K.
-    if (!room.entities.some(item => item.parent)) {
-      try {
-        room = roomSchema.parse(inferParents(room));
-      } catch {
-        // Keep the room as it is: links are an editing aid.
-      }
+    try {
+      const tree = withAssemblyTree(room);
+      if (tree !== room) room = roomSchema.parse(tree);
+    } catch {
+      // Keep the room as it is: links are an editing aid.
     }
     host.rebuild(room, true);
     draft = room;

@@ -1,4 +1,4 @@
-// Limites d'un niveau affichées dans le Lab (docs/180) : 800 objets, et dans une même vue 250 objets,
+// Limites d'un niveau affichées dans le Lab (docs/180) : 1200 objets, et dans une même vue 250 objets,
 // 70 000 triangles et 4 vraies lampes ; une vue est la moyenne d'un tour complet.
 import { describe, expect, it } from 'vitest';
 import { usineRoom } from '../src/content/maps/usine';
@@ -10,7 +10,7 @@ import { limitLines } from '../src/content/resources/verdict';
 
 describe('repère d’un niveau', () => {
   it('les valeurs acceptées par greg le 2026-12-24, et le plafond du schéma', () => {
-    expect(LEVEL_LIMITS.map(({ id }) => designBudget(id, 'low-spec'))).toEqual([800, 250, 70_000, 4]);
+    expect(LEVEL_LIMITS.map(({ id }) => designBudget(id, 'low-spec'))).toEqual([1200, 250, 70_000, 4]);
     expect(designBudget('level.objects', 'standard')).toBe(ROOM_LIMITS.entities);
   });
 
@@ -18,7 +18,7 @@ describe('repère d’un niveau', () => {
     const room = usineRoom();
     const report = analyzeLevel({ room });
     const lines = limitLines(report);
-    expect(lines[0]).toMatchObject({ name: 'Objets du niveau', text: `${room.entities.length} / 800` });
+    expect(lines[0]).toMatchObject({ name: 'Objets du niveau', text: expect.stringMatching(new RegExp(`^${room.entities.length} / 1\\s200$`)) });
     expect(lines[0]!.room).toBeUndefined();
     expect(lines[1]).toMatchObject({ name: 'Objets par vue', room: 'Halle de production' });
     // Sans vue ouverte, les triangles sont inconnus, jamais 0.

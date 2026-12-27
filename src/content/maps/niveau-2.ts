@@ -1,3 +1,4 @@
+import { savedLevel } from '../saved-level';
 import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
@@ -20,7 +21,10 @@ const PARTS: readonly NiveauPart[] = [sas, optique, memoire, sport, bilan, habil
  * trainee, has its sight, its memory and its speed checked, gets its camera and its boost, and
  * reads its results. Its own map at /AGI-R/Lab/niveau-2: nothing leads to it until greg has played it.
  */
-export function niveau2Room(): Room {
+export const niveau2Room = (): Room => savedLevel(import.meta.glob('../levels/niveau-2.json', { eager: true, import: 'default' })) ?? niveau2Written();
+
+/** As written in code, until a file takes its place (docs/200, lot 5). */
+function niveau2Written(): Room {
   // The barrier of test 04 is solid: its boxes are computed like the Studio does.
   return withSolidBodies(demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
     spawn: [1.7, 0, 2.9],

@@ -120,6 +120,11 @@ export function inferParents<R extends { entities: Entity[] }>(room: R, ids?: It
   return next;
 }
 
+/** The level as the Lab opens it: one without any link gets its assembly tree from the contacts. */
+export function withAssemblyTree<R extends { entities: Entity[] }>(room: R): R {
+  return room.entities.some(item => item.parent) ? room : inferParents(room);
+}
+
 const mulVec = (m: readonly number[], v: readonly number[]): Vec3 => [
   m[0]! * v[0]! + m[1]! * v[1]! + m[2]! * v[2]!, m[3]! * v[0]! + m[4]! * v[1]! + m[5]! * v[2]!, m[6]! * v[0]! + m[7]! * v[1]! + m[8]! * v[2]!,
 ];

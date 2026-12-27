@@ -4,6 +4,8 @@ import { roomSchema } from './room-migrations';
 import { gameTerminals } from './terminals';
 import { campaignManifestSchema } from './campaign-manifest';
 import { packGame } from './game-package';
+import { levelFile } from './level-container';
+import type { OpenedLevel } from './level-loader';
 import { soundsForPlay } from './sound-export';
 import { levelReach, withinReach, type ReachOptions } from './level-reach';
 import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
@@ -68,6 +70,7 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   delete copy.logicSheets;
+  delete copy.origin;
   // The points of conveyor lines: the game reads only the pieces they made (docs/132).
   delete copy.conveyorLines;
   if (copy.settings?.exportKeep) {
@@ -314,16 +317,22 @@ function accepts(schema: unknown, value: unknown) {
   return !(result instanceof Promise) && !result.issues;
 }
 
+/** The imported textures and models a level's file carries. */
+type LevelResources = Pick<OpenedLevel, 'images' | 'models'>;
+
 /**
  * « Exporter le jeu » (lot G3, ADR 0103): every room of a campaign compiled for the game
  * (`gameLevel`), then written as a package (manifest and one file per level). The rooms are read
  * with migrations first: the Studio may hold older documents, the package holds the current version.
  */
-export function gamePackageOf(rooms: readonly unknown[], campaign: unknown) {
+export function gamePackageOf(rooms: readonly unknown[], campaign: unknown, resources: (id: string) => LevelResources | undefined = () => undefined, shipped?: (id: string) => boolean) {
   const manifest = campaignManifestSchema.parse(campaign);
   return packGame(manifest, rooms.map(input => {
     const room = roomSchema.parse(input);
-    return { room: gameLevel(room, { arrivals: arrivalsOf(manifest, room.id) }).room };
+    const { room: compiled } = gameLevel(room, { arrivals: arrivalsOf(manifest, room.id) });
+    const carried = resources(room.id);
+    const content = carried && levelFile(compiled, carried.images, carried.models, shipped).content;
+    return { room: compiled, ...(content instanceof Uint8Array ? { file: { name: `${room.id}.agir`, bytes: content } } : {}) };
   }));
 }
 

@@ -196,7 +196,7 @@ export const kitAssetRules = {
   'push-button': { mechanisms: ['switch', 'counter', 'timed-button', 'step-button'] },
   'logic-unit': { mechanisms: logicMechanisms },
   'signal-lamp': { mechanisms: ['lamp'] },
-  'blast-door': { mechanisms: ['door', 'slider', 'exit'] },
+  'blast-door': { mechanisms: ['door', 'slider', 'exit'], decor: true },
   shutter: { mechanisms: ['slider', 'door'] },
   crank: { mechanisms: ['crank'] },
   lever: { mechanisms: ['lever'] },
