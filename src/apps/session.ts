@@ -819,6 +819,8 @@ export function startSession(
    * the phone and her bubbles by the speakers; loaded only in a level that uses her.
    */
   let ziaUi: ZiaUi | undefined;
+  /** The player drives R-01 at this tick. */
+  let driven = false;
   /** What ZIA had already said when the play opened: anything later is news, even said before her window is loaded (LIENS-34). */
   const ziaSaid = world.zia.state.seq;
   const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
@@ -1241,6 +1243,7 @@ export function startSession(
           });
         },
         expose: value => expose('zia', value),
+        busy: () => (paused || ending || terminalUi?.busy || focusPanel.open || cinematicCamera() ? 'taken' : driven || charging ? 'driving' : false),
         wake,
       });
       wake();
@@ -1654,6 +1657,7 @@ export function startSession(
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    driven = drive[0] !== 0 || drive[1] !== 0;
     if (using) {
       if (using.ticks === USE_TICKS) using.gesture?.();
       if (--using.ticks <= 0) {

@@ -62,6 +62,8 @@ export function mountVoicePanel(host: VoicePanelHost) {
   mute.dataset.voiceMute = '';
   const aloud = h('input', { type: 'checkbox' });
   aloud.dataset.voiceSpeaker = '';
+  const opens = h('input', { type: 'checkbox' });
+  opens.dataset.voicePhone = '';
   const rows = new Map<VoiceKnob, { input: HTMLInputElement; value: HTMLElement }>();
   const knobs = h('div', { className: 'voice-knobs' });
   for (const knob of KNOBS) {
@@ -98,6 +100,8 @@ export function mountVoicePanel(host: VoicePanelHost) {
     knobs,
     h('label', { className: 'voice-row voice-mute', title: 'Ses messages sortent du haut-parleur le plus proche de R-01 (8 m, même pièce), même avec du réseau. Questions, images et réponses restent au téléphone.' },
       aloud, h('span', { textContent: 'Parle par le haut-parleur proche' })),
+    h('label', { className: 'voice-row voice-mute', title: 'Quand elle pose une question, le téléphone s’ouvre tout seul sur sa conversation dès que R-01 est à l’arrêt. Décochée, la question reste une notification.' },
+      opens, h('span', { textContent: 'Ouvre le téléphone pour ses questions' })),
     h('label', { className: 'voice-row voice-mute' }, mute, h('span', { textContent: 'Muette (messages seulement écrits)' })),
     sample, h('div', { className: 'voice-actions' }, listen, trialMood, reset), lexicon.element);
   element.dataset.voicePanel = '';
@@ -106,6 +110,7 @@ export function mountVoicePanel(host: VoicePanelHost) {
   };
   base.onchange = () => set({ base: base.value as VoiceBase }, true);
   aloud.onchange = () => set({ speaker: aloud.checked || undefined });
+  opens.onchange = () => set({ quiet: opens.checked ? undefined : true });
   mute.onchange = () => set({ mute: mute.checked || undefined });
 
   function write(next: AiVoice | undefined, said: string) {
@@ -123,14 +128,15 @@ export function mountVoicePanel(host: VoicePanelHost) {
   /** Changes some settings of the chosen AI's voice; a new base forgets the knobs. */
   function set(change: Partial<Record<keyof AiVoice, unknown>>, newBase = false) {
     const own = host.room()?.settings?.voices?.[who] ?? {};
-    const next = Object.fromEntries(Object.entries(newBase ? { mute: own.mute, speaker: own.speaker, ...change } : { ...own, ...change })
+    const next = Object.fromEntries(Object.entries(newBase ? { mute: own.mute, speaker: own.speaker, quiet: own.quiet, ...change } : { ...own, ...change })
       .filter(([key, value]) => value !== undefined && !(key === 'base' && value === DEFAULT_VOICE_BASE[who]))) as AiVoice;
     write(next, `Voix de ${aiCast[who].name} réglée.`);
   }
   function clear() {
-    // Where she speaks is no part of her voice: it stays.
-    const aloudToo = host.room()?.settings?.voices?.[who]?.speaker;
-    write(aloudToo ? { speaker: true } : undefined, `${aiCast[who].name} reprend sa voix de base.`);
+    // Where she speaks, and whether she opens the phone, are no part of her voice: they stay.
+    const own = host.room()?.settings?.voices?.[who];
+    const kept = { ...(own?.speaker ? { speaker: true } : {}), ...(own?.quiet ? { quiet: own.quiet } : {}) };
+    write(Object.keys(kept).length ? kept : undefined, `${aiCast[who].name} reprend sa voix de base.`);
   }
 
   async function play(text = sample.value) {
@@ -169,6 +175,7 @@ export function mountVoicePanel(host: VoicePanelHost) {
     if (document.activeElement !== base) base.value = voice.base;
     mute.checked = !!voice.mute;
     aloud.checked = !!voice.speaker;
+    opens.checked = !voice.quiet;
     knobs.classList.toggle('voice-off', !!voice.mute);
     for (const [key, { input, value }] of rows) {
       const shown = voice[key] ?? baseValue(key, voice.base, profiles);

@@ -10,7 +10,8 @@ test('Téléphone : menu des IA, conversations séparées, réponse à Rouge san
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   await openTestRoom(page, {
-    ...fixture, title: 'Deux IA au téléphone',
+    // Rouge's question stays a notification: the menu comes first.
+    ...fixture, title: 'Deux IA au téléphone', settings: { ...fixture.settings, voices: { noir: { quiet: true } } },
     ziaKeywords: { entries: [{ id: 'merci', words: ['merci'], text: 'De rien, petit robot.' }] },
     dialogues: [{ id: 'question', label: 'Question', who: 'noir', nodes: [
       { kind: 'start', id: 'debut', next: 'demande' },

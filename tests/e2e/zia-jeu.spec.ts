@@ -12,7 +12,8 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   const room = {
-    ...fixture, title: 'ZIA en jeu',
+    // Her questions stay a notification here: what this test looks at first.
+    ...fixture, title: 'ZIA en jeu', settings: { ...fixture.settings, voices: { zia: { quiet: true } } },
     entities: [...fixture.entities,
       { id: 'hp-zia', label: 'Haut-parleur', position: [0.3, 0.9, 0.8], size: [0.3, 0.2, 0.2], color: '#3a3f44', solid: false, mechanism: { type: 'speaker', message: 'Bip.', tones: '', seconds: 2 } },
     ],
