@@ -145,6 +145,9 @@ export function startSession(
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Game over (empty battery): restarts the level from zero; the screen's button calls it. */
     onRestart?: () => void;
+    /** Pages of the game: what the gear also opens, the page having no bar (`playLayout`). */
+    onSettings?: () => void;
+    onMenu?: () => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
     /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
@@ -1213,6 +1216,8 @@ export function startSession(
       return (select?.value ?? 'normal') as Quality;
     },
     ...(options.onRestart ? { restart: options.onRestart } : {}),
+    ...(options.onSettings ? { settings: options.onSettings } : {}),
+    ...(options.onMenu ? { menu: options.onMenu } : {}),
   });
   if (usesZia) {
     void import('./zia/zia-ui').then(({ mountZiaUi }) => {

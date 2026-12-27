@@ -237,8 +237,10 @@ test('derrière le Neural Boot, le niveau ne parle ni ne joue ; quitté, il se t
   await expect(page.locator('[data-zia-notify]')).toBeVisible();
   expect(await voices()).toBe(1);
   // Restarted while she speaks: her voice stops as the boot comes, long before the new room is built.
+  await page.locator('[data-game-settings-button]').click();
+  await page.locator('[data-restart-room]').click();
   expect(await page.evaluate(() => {
-    document.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-restart-room]')!.click();
     return { boot: document.querySelectorAll('#neural-boot').length, voices: (window as unknown as { voices: Set<unknown> }).voices.size };
   })).toEqual({ boot: 1, voices: 0 });
   await silentBehindBoot();

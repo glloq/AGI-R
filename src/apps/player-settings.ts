@@ -168,7 +168,18 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     close();
     actions.restart?.();
   };
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton, restart);
+  /** What the page itself opens: its other settings, its pause menu (greg, 2026-12-27: no bar above the view). */
+  const pageButton = (name: string, sign: string, label: string, act: (() => void) | undefined) => {
+    if (!act) return [];
+    const element = button('player-help-button', label);
+    element.dataset[name] = '';
+    element.innerHTML = `${sign}<span>${label}</span>`;
+    element.onclick = () => { close(); act(); };
+    return [element];
+  };
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen,
+    ...pageButton('moreSettings', playIcon('settings'), 'Autres réglages', actions.settings), helpButton, restart,
+    ...pageButton('openMenu', icon('pause'), 'Pause, accueil', actions.menu));
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';

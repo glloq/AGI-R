@@ -223,14 +223,33 @@ function wireVolume(host: HTMLElement, name: string, keep: (set?: number) => num
  * under the view.
  */
 export function layout(host: HTMLElement, title: string, mode: string, controls = '', actions = '') {
+  return page(host, title, mode, controls, `<div class="game-actions">${actions}
+          <button type="button" data-open-help>Aide</button>
+          <button type="button" data-open-settings>Réglages</button>
+        </div>`);
+}
+
+/**
+ * Page of a level being played (the game, its export, the player pages): the game view alone, over
+ * the whole window, with no button around it (greg, 2026-12-27). The title and the state of the play
+ * (`info`) stay for screen readers; what a player needs is in the gear of the view. `controls` lie
+ * over the view.
+ */
+export function playLayout(host: HTMLElement, title: string, mode: string, controls = '', info = '') {
+  const stage = page(host, title, mode, controls, info);
+  stage.parentElement!.classList.add('game-shell--bare');
+  return stage;
+}
+
+/** « Autres réglages » of the gear: the page's « Réglages » window (volume, look, measures). */
+export const openPlaySettings = (host: HTMLElement) => host.querySelector<HTMLDialogElement>('[data-settings]')!.showModal();
+
+function page(host: HTMLElement, title: string, mode: string, controls: string, bar: string) {
   host.innerHTML = `
     <section class="workspace game-shell">
       <div class="toolbar game-bar">
         <div class="studio-title"><p class="mode"></p><h1></h1></div>
-        <div class="game-actions">${actions}
-          <button type="button" data-open-help>Aide</button>
-          <button type="button" data-open-settings>Réglages</button>
-        </div>
+        ${bar}
       </div>
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
@@ -253,7 +272,8 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   host.querySelector('h1')!.textContent = title;
   host.querySelector('.mode')!.textContent = mode;
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
-    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+    const opener = host.querySelector<HTMLButtonElement>(button);
+    if (opener) opener.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
   wirePreferences(host);
   return host.querySelector<HTMLElement>('.stage')!;

@@ -132,8 +132,11 @@ function withoutHiddenNames(room: Room): Room {
 
 /**
  * The floor plan in play: its rooms' rectangles light each room alone (`room-mask.ts`, `levelNeeds`).
- * The game never rebuilds the plan: doors, pillars, lamps, interior walls, ambience and the themes and
- * generated lights of the rooms are already objects and lighting of the level.
+ * The game never rebuilds the plan: pillars, lamps, interior walls, ambience and the themes and
+ * generated lights of the rooms are already objects and lighting of the level. Where its openings
+ * and ducts are stays: the rooms seen through them (`room-sight.ts`) and the light that goes
+ * through them (`spills`) are read from there. Without them, the next room had no walls until
+ * R-01 stood in the doorway (greg, 2026-12-27).
  */
 function withPlanForPlay(room: Room): Room {
   const plan = room.floorPlan;
@@ -149,7 +152,12 @@ function withPlanForPlay(room: Room): Room {
         x, z, width, depth, parts, floor, ceiling, walls,
         ...(light ? { light } : {}), ...(ziaNetwork !== undefined ? { ziaNetwork } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
       })),
-      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [], stairs: [],
+      doors: plan.doors.map(({ id, storey, x, z, kind, width, height, auto }) => ({ id, ...(storey ? { storey } : {}), x, z, kind, width, height, auto })),
+      ducts: plan.ducts.map(({ id, storey, points, elevation, levels, capped, openings }) => ({
+        id, ...(storey ? { storey } : {}), points, ...(elevation !== undefined ? { elevation } : {}), ...(levels ? { levels } : {}), ...(capped ? { capped } : {}),
+        ...(openings ? { openings: openings.map(({ side, at, face }) => ({ side, at, face })) } : {}),
+      })),
+      pillars: [], lamps: [], partitions: [], portals: [], stairs: [],
     },
   } as Room;
 }
