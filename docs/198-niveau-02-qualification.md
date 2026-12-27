@@ -37,7 +37,7 @@ Demande de greg (26 décembre) : « un effort pour l'habillage du niveau 2 ». U
 ## Aucune impasse
 
 - Une erreur ne fait rien perdre : le mot est redemandé, le pupitre repart du premier symbole, la borne montre à nouveau la séquence.
-- Course ratée : un portillon ramène au départ. Le temps augmente après 3 puis 6 échecs. Un faux départ rouvre le portillon.
+- Course ratée : un portillon ramène au départ. Le temps augmente après 3 puis 6 échecs. Un faux départ rouvre le portillon. R-01 sous la porte ou derrière elle à la fin du temps : passage accordé, rien ne se ferme derrière lui (greg, 27 décembre).
 - Revenir au pupitre sans photo : ZIA le dit, l'exercice B attend.
 - Portes, exercices, chronomètre et pièce remplacée sont gardés par la sauvegarde.
 

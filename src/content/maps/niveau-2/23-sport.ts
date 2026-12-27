@@ -79,6 +79,8 @@ export default {
       { ...painted('sol-sprint', 'SPRINT', [5.4, 14.75], [1.6, 0.4], '#ffffff'), yaw: 3 },
       { ...painted('sol-frein', 'STOP', [(BRAKE.x0 + BRAKE.x1) / 2, START.z], [1.1, 0.42], '#ffffff'), yaw: 3 },
       zone('zone-freinage', 'Zone · freinage', [(BRAKE.x0 + BRAKE.x1) / 2, 0.5, 15.6], [BRAKE.x1 - BRAKE.x0, 1, 3]),
+      // R-01 under the door when the time runs out has made it: nothing shuts behind it.
+      zone('zone-seuil', 'Zone · seuil de la porte temporisée', [west, 0.5, TIMED.z], [0.56, 1, TIMED.width]),
       zone('zone-porte-passee', 'Zone · porte temporisée passée', [2.45, 0.5, 19.15], [4.6, 1, 3.7]),
       zone('zone-arrivee', 'Zone · arrivée', [2.45, 0.5, 22.75], [4.6, 1, 2.1]),
       { ...painted('sol-arrivee', 'ARRIVÉE', [2.5, 22.5], [1.7, 0.42], '#ffffff'), yaw: 2 },
@@ -146,8 +148,12 @@ export default {
           [[{ memory: 'course-echecs', compare: 'equal', value: 3 }], [zia('Temps écoulé. Nous avons mal réglé le chronomètre. Il est maintenant réglé pour vous.', 'neutral')]],
           [[{ memory: 'course-echecs', compare: 'equal', value: 6 }], [zia('Temps écoulé. La porte attendra davantage. Elle est en contrat à durée indéterminée.', 'neutral')]],
         ], [zia('Temps écoulé. Votre endurance à l’échec est notée.', 'neutral')])] },
-    { id: 'porte-passee', label: 'Test 06 : porte temporisée passée', group: '23 Test 06', when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(2), { entity: 'zone-porte-passee', is: true }] } }],
-      do: [set(STATE, 3), set(LEFT, 0), turnOn('portillon-retour'), { do: 'sound', cue: 'detect' }, { do: 'say', text: 'La porte reste ouverte. Repliez-vous pour le passage bas : [1].', seconds: 5 }] },
+    { id: 'porte-passee', label: 'Test 06 : porte temporisée passée', group: '23 Test 06', // Also after the time (0): R-01 slipped through while the door was closing must never stay shut in there (greg, 2026-12-27).
+      when: [
+        { on: 'becomes-true', if: { mode: 'all', terms: [at(2), { entity: 'zone-seuil', is: true }] } },
+        { on: 'becomes-true', if: { mode: 'all', terms: [{ memory: STATE, compare: 'at-most', value: 2 }, { memory: 'boost-donne', is: true }, { entity: 'zone-porte-passee', is: true }] } },
+      ],
+      do: [set(STATE, 3), set(LEFT, 0), turnOn('porte-chrono'), turnOff('feu-rouge'), turnOn('portillon-retour'), { do: 'sound', cue: 'detect' }, { do: 'say', text: 'La porte reste ouverte. Repliez-vous pour le passage bas : [1].', seconds: 5 }] },
     { id: 'course-pass', label: 'Test 06 : arrivée', group: '23 Test 06', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(3), { entity: 'zone-arrivee', is: true }] } }], do: [set(STATE, 4), call('test06-pass')] },
     { id: 'test06-pass', label: 'Test 06 réussi : les résultats s’ouvrent', group: '23 Test 06', once: true, when: [],
       do: [set('test06-pass', true), ...TIME_LAMPS.map(k => turnOff(`chrono-${k}`)), { do: 'sound', cue: 'success' },

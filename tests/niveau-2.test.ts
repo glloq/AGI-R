@@ -256,6 +256,39 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(world.countdowns()).toEqual([]);
   });
 
+  it('test 06 : où que soit R-01 quand le temps finit, il peut finir ou recommencer (greg, 2026-12-27)', () => {
+    const ran = athlete();
+    sprint(ran);
+    const saved = JSON.parse(JSON.stringify(ran.snapshot()));
+    const later = COURSE_LIMITS[0][1] / 10 + 1;
+    for (const kind of ['compact', 'tall'] as const) {
+      // Under the door, pressed against it, or just before it.
+      for (const x of [6, 5.6, 5.3, 5.26, 5.2, 5.1, 5, 4.9, 4.7, 4.4]) for (const z of [18.8, 19.2, 19.6]) {
+        const world = World.restore(direct, saved)!;
+        place(world, x, z); mode(world, kind); settle(world, later);
+        expect(course(world), `${kind} ${x} ${z}`).toBe(x < 5.28 ? 3 : 0);
+        expect(world.active('porte-chrono')).toBe(x < 5.28);
+        expect(World.restore(direct, JSON.parse(JSON.stringify(world.snapshot()))), 'la partie se recharge').toBeDefined();
+        if (x < 5.28) { expect(goes(world, [3.4, 19.2])).toBe(true); mode(world, 'compact'); expect(goes(world, [2.5, 20.2], [2.5, 22.5])).toBe(true); }
+        else {
+          // Pushing on the shut door does not open it; the way back does.
+          expect(goes(world, [4, 19.2])).toBe(false);
+          expect(course(world)).toBe(0);
+          expect(goes(world, [5.9, 19.2], [5.9, 16], [3.6, 15.65])).toBe(true);
+        }
+      }
+      // Rolling through while it shuts, a tenth of a second at a time.
+      for (let early = -12; early <= 6; early++) {
+        const world = World.restore(direct, saved)!;
+        place(world, 6.1, 19.2); mode(world, kind); world.heading = Math.PI / 2;
+        for (let i = 0; i < 700 && course(world) === 2 && (memo(world, 'chrono') as number) < COURSE_LIMITS[0][1] + early; i++) world.step(0, 0, 1 / 30);
+        for (let i = 0; i < 40; i++) world.drive(1, 0, 1 / 30, true);
+        settle(world, 0.5);
+        expect(course(world), `${kind} ${early}`).toBe(world.player[0] < 5 ? 3 : 0);
+      }
+    }
+  });
+
   it('test 06 : sans accélérer, même sans faute, le sprint ne passe pas ; après trois échecs le temps s’allonge (greg, 2026-12-26)', () => {
     const world = athlete();
     for (let k = 0; k < 3; k++) {
