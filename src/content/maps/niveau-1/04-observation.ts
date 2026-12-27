@@ -1,5 +1,5 @@
 // Level 1, room 04: test 3, what R-01 has seen (docs/183; greg, 2026-12-24). Rouge, here for the first
-// time, has R-01 climb on a stand under red spotlights and asks one question on the phone; its answer hangs in the waiting room since the first minute,
+// time, has R-01 stand on a round that turns it to the screen and goes up under red spotlights, and asks one question on the phone; its answer hangs in the waiting room since the first minute,
 // and nothing said it would count. R-01 types it. Wrong: Rouge picks on its memory, the door stays
 // shut for a while, then ZIA gives the climb back; the poster is only a new start of the level away.
 import { piece, turnOff, turnOn } from '../../demos/demo-kit';
@@ -7,7 +7,7 @@ import type { Entity } from '../../room';
 import type { Music } from '../../music';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Dialogue } from '../../dialogues';
-import { call, first, paper, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
+import { box, call, first, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
 
 /** How long the room stays shut after the first wrong answer (s): the first time, and for who has played before. */
 export const SHUT = 165;
@@ -27,8 +27,12 @@ const FIRST = { next: 'faux-1', send: 'reponse-fausse' };
 const AGAIN = { next: 'faux-2', also: ['faux-3', 'faux-4', 'faux-5'], vary: 'order' as const, send: 'reponse-fausse' };
 const wrong = (id: string, text: string, mood: 'angry' | 'mischief' | 'concerned' = 'angry') => ({ kind: 'say', id, channel: 'phone', mood, text, next: 'souffle' }) as const;
 
-/** Where R-01 stands: the middle of the stand (x, z) and its height. */
-export const STAND = { at: [15, 15.2], top: 0.36 } as const;
+/** Where R-01 stands: the middle of the stand (x, z), its height when R-01 comes, and how far it goes up with R-01. */
+export const STAND = { at: [15, 15.2], top: 0.05, rise: 0.5 } as const;
+/** How long it takes to turn R-01 to the screen of Rouge (s). */
+const TURN = 2.2;
+/** The table of the jury, under the screen: where its three seats are. */
+const JURY = [13.4, 15, 16.6] as const;
 /** The spotlights: [x, z] under the ceiling, all turned to the stand; they light up one after the other. */
 const SPOTS = [[15, 13.3], [12.9, 16.6], [17.1, 16.6]] as const;
 
@@ -51,8 +55,8 @@ function tension(): Music {
 function spotlight(rank: number, x: number, z: number): Entity[] {
   const [dx, dz] = [STAND.at[0] - x, STAND.at[1] - z];
   return [
-    { id: `projecteur-${rank}`, label: `Projecteur rouge ${rank}`, position: [x, 2.6, z], size: [0.2, 0.2, 0.3], color: '#ff8478', solid: false, model: 'lamp-spot',
-      mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 9, range: 4.5, angle: 0.42, yaw: Math.atan2(dx, -dz), pitch: -Math.atan2(2.6 - STAND.top, Math.hypot(dx, dz)), on: false, shadows: false } } as unknown as Entity,
+    { id: `projecteur-${rank}`, label: `Projecteur rouge ${rank}`, position: [x, 3.3, z], size: [0.2, 0.2, 0.3], color: '#ff8478', solid: false, model: 'lamp-spot',
+      mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 9, range: 5.2, angle: 0.42, yaw: Math.atan2(dx, -dz), pitch: -Math.atan2(3.3 - STAND.top - STAND.rise, Math.hypot(dx, dz)), on: false, shadows: false } } as unknown as Entity,
   ];
 }
 
@@ -68,6 +72,8 @@ const pressure: Step[] = PRESSURE.flatMap(([seconds, text]) => [wait(seconds), w
   turnOff('projecteur-1'), { do: 'sound', cue: 'thud' }, wait(0.25), turnOn('projecteur-1'), zia(text, 'angry', { who: 'noir' })])]);
 
 export default {
+  // Behind R-01, low enough to look up at Rouge over the empty desk.
+  cameras: [{ id: 'vue-rouge', label: 'R-01 face à l’écran de Rouge', position: [15, 1.75, 17.75], target: [15, 1.5, 12.2], fov: 52 }],
   memories: [
     { id: 'reponse-fausse', label: 'Test 3 : une mauvaise réponse donnée', kind: 'flag', initial: false },
     { id: 'convocation', label: 'Test 3 : Rouge attend R-01 sur l’estrade', kind: 'flag', initial: false },
@@ -76,32 +82,32 @@ export default {
     { id: 'question-reussie', label: 'Test 3 réussi', kind: 'flag', initial: false },
   ],
   entities: ({ structure, put, add }) => {
-    // ---- The office of the direction: a desk nobody sits at, a screen over it.
-    put('kit:desk', 'bureau-direction', 'Bureau de la direction', [15, 13.08]);
-    put('kit:office-chair', 'fauteuil-direction', 'Fauteuil de la direction', [15, 12.4], { position: [15, 0.5, 12.4] });
-    put('kit:hotline-phone', 'telephone-rouge', 'Téléphone rouge', [15.45, 13.08], { position: [15.45, 0.92, 13.08], color: '#c0392b' });
-    put('kit:rubber-stamp', 'tampon', 'Tampon « REFUSÉ » (neuf : il y en a trois)', [14.6, 13.12], { position: [14.6, 0.8, 13.12] });
+    // ---- The table of a jury that never came, empty under the screen of Rouge, high on the wall (greg, 2026-12-26).
     put('kit:office-safe', 'coffre-direction', 'Coffre (contient la clé du coffre)', [17.4, 12.45]);
     put('kit:binder-shelf', 'classeurs-direction', 'Licenciements, A à M', [12.4, 12.3]);
     put('kit:trophy-cabinet', 'vitrine-direction', 'Vitrine : meilleures économies', [18.9, 12.35]);
     add(
-      piece(structure, 'zia:video-conference-screen', 'ecran-rouge', 'Écran de la direction', [15, 12.14], { position: [15, 1.75, 12.14], size: [1.9, 1.15, 0.12], zia: { tint: 'green', gaze: true, react: true, who: 'noir' } }),
-      sign('test-3', 'TEST 3 · OBSERVATION', [15, 2.55, 12.085], 'south', [2.6, 0.26], { background: '#7a2420' }),
-      paper('memoire', 'FICHE TECHNIQUE', ['Stagiaire R-01', 'Mémoire : 64 Ko', 'Extension : refusée', '(motif : oublié)'], [12.8, 1.5, 17.915], 'north', [0.46, 0.6]),
-      poster('affiche-porte', 'agir-porte', [17, 1.5, 17.915], 'north'),
-      poster('affiche-controle', 'agir-controle', [14.6, 1.5, 17.915], 'north'),
+      piece(structure, 'zia:video-conference-screen', 'ecran-rouge', 'Écran de la direction', [15, 12.14], { position: [15, 2.2, 12.14], size: [2.1, 1.27, 0.12], zia: { tint: 'green', gaze: true, react: true, who: 'noir' } }),
+      sign('test-3', 'TEST 3 · OBSERVATION', [15, 3.32, 12.085], 'south', [2.6, 0.26], { background: '#7a2420' }),
       zone('zone-direction', 'Zone · entrée du test 3', [18.6, 0.5, 15], [2.2, 1, 5.4]),
-      zone('zone-estrade', 'Zone · sur l’estrade', [STAND.at[0], STAND.top + 0.3, STAND.at[1]], [1.1, 0.6, 1.1]),
-      // ---- The stand: R-01 in the middle of the room, alone in the light.
-      platform('estrade-direction', 'Estrade du candidat', STAND.at, STAND.top, { w: 1.9, d: 1.9, h: STAND.top, kind: 1, style: 4, edge: 0 }),
-      { id: 'estrade-rampe', label: 'Rampe de l’estrade', position: [STAND.at[0] + 1.52, STAND.top / 2, STAND.at[1]], size: [1.4, STAND.top, 0.9], color: '#7a2420', solid: false, shape: 'ramp', slope: '-x', surface: { material: 'carpet', tint: '#7a2420' } } as Entity,
-      { id: 'estrade-cible', label: 'Marque du candidat', position: [STAND.at[0], STAND.top + 0.006, STAND.at[1]], size: [1.1, 0.01, 1.1], color: '#ff6a5a', solid: false,
+      zone('zone-estrade', 'Zone · sur l’estrade', [STAND.at[0], 0.4, STAND.at[1]], [0.7, 0.7, 0.7]),
+      // ---- The stand: level with the floor or nearly, R-01 drives on it; it turns R-01 to Rouge, then goes up, lit (greg, 2026-12-26).
+      platform('estrade-direction', 'Estrade du candidat', STAND.at, STAND.top, { w: 1.9, d: 1.9, h: STAND.rise + 0.1, kind: 1, style: 0, edge: 2 }, { route: { points: [[0, STAND.rise, 0]], mode: 'signal', on: 'projecteur-2', speed: 0.35 } } as Partial<Entity>),
+      { id: 'estrade-cible', label: 'Marque du candidat', position: [STAND.at[0], STAND.top + 0.006, STAND.at[1]], size: [1.1, 0.01, 1.1], color: '#ff6a5a', solid: false, parent: 'estrade-direction',
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'circle', frame: 'none', clue: false, reveal: 'always' } } as Entity,
       ...SPOTS.flatMap(([x, z], k) => spotlight(k + 1, x, z)),
       piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 9, mechanism: { type: 'speaker', message: '♪ (tension, très bas) ♪', tones: '', seconds: 4, music: tension() } }, 3),
-      sign('estrade-regle', 'NE PAS BOUGER\nNE PAS HÉSITER', [15, STAND.top / 2, STAND.at[1] - 0.965], 'north', [0.8, 0.2], { background: '#7a2420', color: '#ffe9a8' }),
-      // Three chairs of a jury that never came.
-      ...[13.4, 15, 16.6].map((x, k) => piece(structure, 'kit:meeting-chair', `jury-${k + 1}`, 'Chaise du jury (absent excusé)', [x, 17.4], {}, 2)),
+      box('jury-table', 'Table du jury', [15, 0.4, 13.2], [4.4, 0.8, 0.44], '#c08a5c', { surface: { material: 'wood', tint: '#c08a5c' } }),
+      // The seats, by their number; why each is empty stands on the table, on an easel.
+      ...JURY.flatMap((x, k) => [
+        piece(structure, 'kit:meeting-chair', `jury-${k + 1}`, 'Chaise du jury', [x, 12.62], {}),
+        sign(`jury-nom-${k + 1}`, `JURÉ ${k + 1}`, [x, 0.5, 13.43], 'south', [0.8, 0.24], { background: '#e6dcc0', color: '#2a1d08', font: 'serif' }),
+        box(`jury-chevalet-${k + 1}`, 'Présentoir', [x, 0.93, 13.2], [0.74, 0.26, 0.05], '#c9992e'),
+        sign(`jury-motif-${k + 1}`, ['ABSENT', 'EXCUSÉ', 'EN ATTENTE\nDE SÉLECTION'][k]!, [x, 0.93, 13.232], 'south', [0.68, 0.2], { background: '#1d2730', color: '#ffe9a8' }),
+      ]),
+      // ---- Across the room, behind R-01: the bosses and the industry.
+      ...([['z-rouge', 'agir-style-rouge-1', 11.3, 0.8, 1.06], ['chef', 'agir-performances', 12.75, 1, 1], ['patron', 'agir-z-jaune', 14.25, 1, 1], ['tour', 'agir-style-4', 15.65, 0.8, 1.06], ['cadence-chef', 'agir-discipline', 17.05, 1, 1], ['qualite', 'agir-qualite', 18.5, 1, 1]] as const)
+        .map(([id, name, x, w, h]) => poster(`affiche-${id}`, name, [x, 1.9, 17.915], 'north', [w, h])),
     );
     put('kit:eye-chart', 'echelle-vue', 'Échelle de vue', [19.915, 13], { position: [19.915, 1.5, 13] }, 3);
     put('kit:cctv-camera', 'camera-observation', 'Caméra (elle aussi observe)', [10.4, 12.4], { position: [10.4, 2.4, 12.4] });
@@ -145,15 +151,20 @@ export default {
           ], [set('passage-direct', true), zia('Vous avez pris la porte ouverte. Sans monter. Nous allons devoir justifier le prix de la tour.', 'curious')]),
           wait(4), zia('Test trois : l’observation. La direction va vous poser une question. Pour des raisons de sécurité, je ne suis pas autorisée à vous communiquer la réponse.', 'neutral'), wait(4)]),
         zia('Sur l’estrade. Au centre. La lumière vous trouvera.', 'angry', { who: 'noir' }), turnOn('projecteur-1'), { do: 'sound', cue: 'thud' }, set('convocation', true)] },
-    { id: 'estrade-montee', label: 'Sur l’estrade : les projecteurs, puis la question', group: '04 Test 3', once: true,
+    // On the round: the stand turns R-01, and the camera behind it, to the screen of Rouge.
+    { id: 'estrade-arrivee', label: 'Sur le rond : l’estrade se tourne vers Rouge', group: '04 Test 3', when: [{ on: 'turns-on', entity: 'zone-estrade' }], if: { mode: 'all', terms: [{ memory: 'question-posee', is: false }] }, do: [call('estrade-tourne')] },
+    { id: 'estrade-tourne', label: 'Bloc : l’estrade tourne avec R-01', group: '04 Test 3', when: [], rerun: 'ignore', lock: 'move',
+      do: [{ do: 'sound', cue: 'thud' }, { do: 'robot', action: { do: 'carried', heading: 0, seconds: TURN, ease: 'ease-in-out', about: [...STAND.at] } }, wait(TURN)] },
+    { id: 'estrade-montee', label: 'Face à Rouge : l’estrade monte, les projecteurs s’allument, puis la question', group: '04 Test 3', once: true, lock: 'move',
       when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'convocation', is: true }, { entity: 'zone-estrade', is: true }] } }],
-      do: [turnOn('tension'), wait(0.6), turnOn('projecteur-2'), { do: 'sound', cue: 'thud' }, wait(0.6), turnOn('projecteur-3'), { do: 'sound', cue: 'thud' }, when([REPLAY], [wait(0.3)], [wait(1.8)]),
+      do: [call('estrade-tourne'), wait(TURN + 0.1), turnOn('tension'), turnOn('projecteur-2'), call('estrade-vue'), { do: 'sound', cue: 'thud' }, wait(0.6), turnOn('projecteur-3'), { do: 'sound', cue: 'thud' }, when([REPLAY], [wait(0.3)], [wait(1.8)]),
         { do: 'dialogue', dialogue: 'question-direction' }, set('question-posee', true), call('direction-presse')] },
+    { id: 'estrade-vue', label: 'Bloc : la caméra montre R-01 face à l’écran de Rouge', group: '04 Test 3', when: [], do: [{ do: 'shot', camera: 'vue-rouge', framing: 'medium', seconds: 6 }] },
     { id: 'direction-presse', label: 'Bloc : Rouge met la pression tant que rien n’est écrit', group: '04 Test 3', when: [], rerun: 'ignore', do: pressure },
     { id: 'question-repondue', label: 'Une réponse est écrite : Rouge cesse de presser', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-fausse' }, { on: 'message', message: 'reponse-juste' }], do: [set('question-repondue', true)] },
     // Shut in for a while; then the climb is open again, the waiting room is not.
     { id: 'mauvaise-reponse', label: 'Mauvaise réponse : la salle reste fermée', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-fausse' }],
-      do: [set('reponse-fausse', true), { do: 'sound', cue: 'error' }, wait(12), when([{ memory: 'question-reussie', is: false }], [
+      do: [set('reponse-fausse', true), { do: 'sound', cue: 'error' }, wait(12), when([{ memory: 'question-reussie', is: false }], [turnOff('projecteur-2'),
         zia('La réponse est à l’accueil. Elle y était déjà à votre arrivée. La porte reste fermée : c’est le délai légal de réflexion.', 'mischief'),
         when([REPLAY], [wait(SHUT_AGAIN)], [wait(SHUT)]),
         when([{ memory: 'question-reussie', is: false }], [

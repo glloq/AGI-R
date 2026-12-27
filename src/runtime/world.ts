@@ -66,7 +66,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
@@ -245,8 +245,8 @@ const WIND_TICKS = 5;
 const BUMP_TRAVEL = 0.25;
 /** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
 const BUMP_SHARE = 0.2;
-/** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
-const LANDING_SPEED = 2.5;
+/** Coming down faster than this (m/s, a drop of about 40 cm: more than a plain jump) is a hard landing that knocks. */
+const LANDING_SPEED = 2.8;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
@@ -3459,17 +3459,16 @@ export class World {
   }
 
   /**
-   * A jump: only standing on the ground. A hop (`power` 0) needs room above the head for its
-   * whole rise (a low beam refuses it); a charged jump rises as high as the room above allows,
-   * at least a hop's height. Gravity does the rest (settle); the speed is in the snapshot.
+   * A jump: only standing on the ground, with a little room above the head (a low beam refuses
+   * it). It rises as high as its power says (0: a press of Space) and the room above allows. Gravity does the rest (settle); the speed is in the snapshot.
    */
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || this.gripper.heavy || this.gripper.drag || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
     const ground = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
-    if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
+    if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_ROOM)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
-    let height = JUMP_HEIGHT;
+    let height = JUMP_ROOM;
     for (const goal = jumpHeight(power); height < goal - 1e-9;) {
       const next = Math.min(goal, height + 0.04);
       if (this.collides(x, z, floor + next)) break;

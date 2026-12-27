@@ -154,7 +154,7 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   await expect(canvas).toHaveAttribute('data-view-zoom', before!);
 });
 
-test('saut chargé : appui court = petit saut, deux secondes d’appui = saut d’environ 45 cm', async ({ page }) => {
+test('saut : un appui = environ 35 cm, deux secondes d’appui = un peu plus haut, sans jauge à l’écran', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   await openTestRoom(page, fixtureRoom('salles/photo-lock'));
   const canvas = page.locator('canvas[data-robot-model]');
@@ -171,13 +171,13 @@ test('saut chargé : appui court = petit saut, deux secondes d’appui = saut d�
   };
   await page.keyboard.press(' ');
   const hop = await peak();
-  expect(hop).toBeGreaterThan(0.02);
-  expect(hop).toBeLessThan(0.1);
+  expect(hop).toBeGreaterThan(0.25);
+  expect(hop).toBeLessThan(0.37);
   await expect.poll(height).toBe(0);
-  // Held: the gauge fills, the hull crouches; released at full charge, a high jump.
+  // Held: nothing on screen but the hull that crouches; released at full charge, a high jump.
   await page.keyboard.down(' ');
   await expect(canvas).toHaveAttribute('data-jump-charge', /^0\./);
-  await expect(page.locator('.jump-charge')).toBeVisible();
+  await expect(page.locator('.throw-charge')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-jump-charge', '1.00', { timeout: 15_000 });
   await page.keyboard.up(' ');
   await expect(canvas).toHaveAttribute('data-jump-charge', 'off');

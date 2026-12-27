@@ -565,6 +565,8 @@ export class PushBlocks {
       const under = this.under;
       this.tests += this.solids.length;
       let busy = false;
+      // Held up in the air by R-01 alone: it stays awake, and falls once R-01 has left (greg 2026-12-26).
+      let waiting = false;
       if (floor - bottom > 1e-6) {
         this.positions.set(id, [at[0], floor + half, at[2]]);
         moved = busy = true;
@@ -581,7 +583,7 @@ export class PushBlocks {
           this.positions.set(id, to);
           if (cargo.length) this.raise(cargo, drop, locate);
           moved = busy = true;
-        }
+        } else waiting = true;
         if (!busy || to[1] - half - floor <= 1e-6) {
           // A9: landing hard enough knocks (presentation only).
           if (-velocity[1] >= KNOCK_SPEED) this.knocks.push({ block, speed: -velocity[1], landed: true });
@@ -652,7 +654,7 @@ export class PushBlocks {
         }
         if (done !== 0) moved = busy = true;
       }
-      if (!busy && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);
+      if (!busy && !waiting && velocity[0] === 0 && velocity[1] === 0 && velocity[2] === 0) this.motion.delete(id);
     }
     return moved;
   }

@@ -24,10 +24,11 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
 /**
  * A volume that detects R-01 (doors, screens, announcements, ducts), drawn as a translucent box in
  * the editor only (« Zones de détection »), and where a production line merges or takes its parts
- * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports stay shown.
+ * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports and the
+ * end of the level stay shown.
  */
-export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model'>) {
-  return unseenVolume(entity) && entity.mechanism?.type !== 'teleport';
+export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model' | 'importedModel'>) {
+  return unseenVolume(entity) && entity.mechanism?.type !== 'teleport' && entity.mechanism?.type !== 'exit';
 }
 
 export interface ViewAids {

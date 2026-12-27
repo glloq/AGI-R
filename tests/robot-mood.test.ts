@@ -112,14 +112,14 @@ describe('humeurs de R-01 (docs/36)', () => {
     expect(mood.current).toBe('wake');
   });
 
-  it('chute de plus de 30 cm : tête rentrée en tombant, étourdi à l’atterrissage ; un petit saut ne fait rien', () => {
+  it('chute de plus de 40 cm : tête rentrée en tombant, étourdi à l’atterrissage ; un saut simple ne fait rien', () => {
     const mood = new RobotMood({ idleDelay: 10, reduced: false });
     // Off a 50 cm crate: 0.32 s of fall.
     const seen = run(mood, 1, 30, now => now < 0.32 ? { airborne: true, height: Math.max(0, 0.5 - 4.9 * now * now) } : { height: 0 });
     expect(seen).toContain('fall');
     expect(seen).toContain('dizzy');
     const hop = new RobotMood({ idleDelay: 10, reduced: false });
-    const small = run(hop, 1, 30, now => now < 0.25 ? { airborne: true, height: 0.08 * Math.sin(Math.PI * now / 0.25) } : { height: 0 });
+    const small = run(hop, 1, 30, now => now < 0.53 ? { airborne: true, height: 0.35 * Math.sin(Math.PI * now / 0.53) } : { height: 0 });
     expect(small.size).toBe(0);
   });
 

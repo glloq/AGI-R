@@ -38,7 +38,7 @@ export const coursePrefabs: Record<string, Prefab> = {
   // Lot VERINS-1 (docs/195): a deck on three or six jacks, low and flat until R-01 is on it.
   'platform-jacks-3': { label: 'Plateforme à 3 vérins', entities: [jackDeck(3, 'waves')] },
   'platform-jacks-6': { label: 'Plateforme à 6 vérins', entities: [jackDeck(6, 'all')] },
-  // Four decks climbing 12 cm each (small hops), 20 cm apart, towards −z.
+  // Four decks climbing 12 cm each (plain jumps), 20 cm apart, towards −z.
   'course-steps': {
     label: 'Escalier de plateformes',
     entities: [0.12, 0.24, 0.36, 0.48].map((h, index) =>
@@ -55,7 +55,7 @@ export const coursePrefabs: Record<string, Prefab> = {
       deck('arrivee', 'Quai d’arrivée', [1.65, 0], { w: 0.7, d: 1, h: 0.07, style: 4, edge: 2 }),
     ],
   },
-  // What R-01 can reach: a step (small hop), a crate (charged jump), a landing at the limit, and
+  // What R-01 can reach: a step, a crate and a landing (plain jumps), and
   // a springboard to a high ledge out of any jump.
   'course-jumps': {
     label: 'Salle de sauts',

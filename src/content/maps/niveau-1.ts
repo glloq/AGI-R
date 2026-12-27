@@ -30,7 +30,7 @@ export function niveau1Room(): Room {
       // everything here is done by rolling, pushing, pressing with the head, or on the screen.
       trainee: true,
       // The jump comes with test 2 (its floppy, right behind the door); the head that rises, with the waiting room's.
-      capabilities: { lamp: 'start', jump: 'disk', camera: 'off', projector: 'off', gripper: 'off', laser: 'off' },
+      capabilities: { lamp: 'start', jump: 'disk', camera: 'off', projector: 'off', gripper: 'off', laser: 'off', boost: 'off' },
       capabilityStates: { jump: { hidden: true } },
       robotModes: { allowed: ['compact', 'tall'], start: 'compact', locked: ['tall'] },
       loading: { title: 'Niveau 01 · Recrutement', mode: 'level', transmissions: [
@@ -56,6 +56,7 @@ export function niveau1Room(): Room {
         do: PLACES.map(place => ({ do: 'if' as const, if: { mode: 'all' as const, terms: [{ entity: `zone-${place}`, is: true }] }, then: [add(`temps-${place}`)] })) },
     ],
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
+    animations: { cameras: PARTS.flatMap(part => part.cameras ?? []) },
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
       { id: 'connexion', label: 'Se présenter à ZIA', signal: 'connecte', expected: true },

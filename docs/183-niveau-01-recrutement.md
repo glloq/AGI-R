@@ -12,7 +12,7 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 | 01 Accueil | `01-accueil.ts` | Côté humains, l'employé du mois encadré (photo, plaque, plante verte). Côté robots, chargeurs universels et stands « force robotique ». Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
 | 02 Tri | `02-formes.ts` | Une grande table de jeu d'enfant : trois trous, trois pièces à pousser dedans. La pièce ne tombe que si R-01 est derrière la ligne. Tout dans le trou carré = réussi. Rangées par forme = ZIA recommence. |
 | 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. 15 étapes (`COURSE`) : marches, monte-charge, tremplin, plateau tournant, dalle minutée, navette, dalles, tour. Le dernier palier cède une seule fois. La sortie est une porte battante, à pousser. |
-| 04 Direction | `04-observation.ts` | La porte se ferme. Rouge fait monter R-01 sur l'estrade : trois projecteurs rouges, une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
+| 04 Direction | `04-observation.ts` | La porte se ferme. Sur le rond, l'estrade tourne R-01 vers l'écran de Rouge, puis monte pendant que les projecteurs s'allument ; un plan de caméra (`vue-rouge`) montre les deux. Suivent une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
 | 05 Cérémonie, cagibi | `05-fete.ts` | L'ancienne salle des fêtes devenue débarras. Scores projetés au mur du fond, fête coupée net, phrases selon le temps mis. Dans le cagibi, CLERK tient la trappe du conduit qui finit le niveau. |
 
 ## L'habillage
@@ -26,7 +26,7 @@ Demande de greg (2026-12-25) : « chercher à mieux habiller le niveau 1 ». Une
 | Accueil | Deux époques : lambris usé et file d'attente au nord, stand neuf, sol clair et LED bleues au sud, portique « humains / robots » |
 | Test 1 | Salle de jeux pour tout-petits : murs crème et bleu, formes géantes, anneaux, boulier, tapis en mousse, mobile |
 | Test 2 | Gymnase : parquet, murs rembourrés, repères de hauteur à 2, 3 et 4 m, tapis de chute, espalier, bannières |
-| Test 3 | Tribunal : boiseries, papier peint rouge, rideaux, table du jury absent, portraits, anneau rouge de l'estrade |
+| Test 3 | Tribunal : boiseries, papier peint rouge, rideaux, table vide sous l'écran de Rouge, plaques JURÉ 1 à 3 et présentoirs (absent, excusé, en attente de sélection), affiches de chefs et d'industrie en face, anneau rouge de l'estrade |
 | Fête | Rayonnages garnis, guirlandes lumineuses, rideaux de scène, gâteau, cadeaux, photos des fêtes passées |
 
 Ce qui brille est un tracé `glow`, qui n'éclaire rien et ne coûte pas de lampe. La porte de la fête est en bois et non plus
@@ -52,13 +52,25 @@ permis : ajouter encore du décor demande d'en retirer.
 
 Demande de greg (26 décembre 2026) : à la fin, CLERK ouvre une trappe de conduit, a toujours l'air occupé et fait attendre un court instant ; entrer dans le conduit finit le niveau et affiche la solution pour le niveau 2.
 
-- Le cagibi mesure 6 × 5 m. CLERK y reçoit R-01 à 2,2 m, sans E. Il finit sa ligne (« OCCUPE », 2,4 s), dit « UN INSTANT », contrôle, tamponne : la trappe s'ouvre environ 6 s après l'arrivée. Puis il se remet au travail.
-- Au bout du conduit (`conduit-niveau-2`), une trappe au sol finit le niveau quand R-01 roule dessus.
+- Le cagibi mesure 3,4 × 4 m (greg, 26 décembre, FIN-CLERK-1) : CLERK y est à l'étroit, avec la trappe pour seule sortie. Il reçoit R-01 à 1,1 m, sans E. Il finit sa ligne (« OCCUPE », 2,4 s), dit « UN INSTANT », contrôle, tamponne : la trappe s'ouvre environ 6 s après l'arrivée. Il la montre du doigt, chasse R-01 de la main (geste « Chasser de la main »), puis se remet au travail ; un plan de caméra (`vue-clerk`) montre le geste et la trappe.
+- Le conduit semble continuer après un coude, mais un fond invisible arrête R-01. La sortie n'est pas dessinée : l'écran de fin s'affiche quand R-01 passe dessus.
 - L'écran de fin donne la solution en grand : « NIVEAU SUIVANT », à écrire dans le formulaire de Big Z, qui est hors du jeu. Elle n'est plus écrite nulle part dans le décor ni dite par ZIA.
 - Le montage est partagé : `clerkWayOut` (`src/content/maps/clerk-way-out.ts`) pose CLERK, son fil, la sortie et ses deux réactions ; la carte dessine le conduit.
-- **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Sortie », écrits dans Orchestrer.
+- **Moteur** : champs facultatifs d'une sortie, `walk` (se prend en roulant dessus, sans E), `note` et `answer` (phrase et mot en grand de l'écran de fin). Réglables dans la fiche « Fin du niveau », écrits dans Orchestrer.
+
+### Le point « Fin du niveau » (FIN-1)
+
+Demande de greg (26 décembre 2026) : retirer du Lab l'objet 3D de sortie, poser un point à la place ; l'écran de fin s'affiche quand R-01 passe dessus.
+
+- **Où** : Outils › Interactions › « Départ et sortie » › « Fin du niveau », ou le Catalogue. Dans le Lab, un volume vert avec un drapeau ; en jeu, rien n'est dessiné.
+- **Données** : une sortie `walk: true` sans `model` (`isLevelEnd`, `src/content/unseen-volumes.ts`). Aucun champ nouveau, aucune migration. `size` règle la zone, `locked` attend un signal, `note` et `answer` remplissent l'écran de fin, qui s'affiche même sans eux.
+- **Anciens niveaux** : une sortie avec sa trappe (`exit-hatch`) reste visible et se prend comme avant. Sa fiche offre « En faire un point invisible ». La trappe n'est plus proposée ni dans le Catalogue, ni dans Outils, ni dans Meshs.
 
 - La disquette de saut est un objet, sur un carré jaune juste derrière la porte du test 2 ; E l'installe. ZIA la rappelle après 25 s (26 décembre 2026). L'étape « Test 2 » est validée en sortant par la porte battante, disquette prise ou non.
+
+- Salle des sauts (26 décembre 2026) : une cloison remplace le rayonnage et les cartons qui cachaient la porte battante. Côté entrée, deux posters et la borne « Traverser la route » (mini-jeu Traversée). Elle ne fait rien avancer : ZIA commente la productivité et les réflexes quand R-01 la quitte.
+- Pas de boost dans ce niveau (26 décembre 2026) : le niveau 02 l'apprend au joueur. Le tri réussi, ZIA indique la porte suivante, à gauche en revenant des trous, et la rappelle après 25 s.
+- Arrêt d'urgence du test 1 (greg, 26 décembre 2026) : trop haut depuis le sol, il s'atteint en revenant avec le saut du test 2 (E en plein saut). Il n'arrête rien : l'avertisseur clignote et ZIA le commente, trois répliques puis plus rien. Ni le tri, ni les portes, ni les objectifs ne changent. Réaction `arret-urgence` de `02-formes.ts`.
 
 ## Valeurs choisies, à ajuster après essai
 

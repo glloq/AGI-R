@@ -1,7 +1,7 @@
 // Level 1, room 02: test 1, the sorting (docs/183). The machine delivers a cube, a round piece and a
 // triangle, one at a time, on a toddler's shape sorter as big as R-01, straight on the square hole, which takes them all. Sorting by
 // shape works too, but ZIA finds it inefficient and starts again.
-import { say, turnOn } from '../../demos/demo-kit';
+import { say, turnOff, turnOn } from '../../demos/demo-kit';
 import { createFormPiece, withFormChange } from '../../forms';
 import type { Entity } from '../../room';
 import { add as count, box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
@@ -79,6 +79,7 @@ export default {
     { id: 'tri-cote', label: 'Tri : pièces rangées par forme', kind: 'counter', min: 0, max: 3, initial: 0 },
     { id: 'tri-essais', label: 'Tri : essais', kind: 'counter', min: 0, max: 99, initial: 0 },
     { id: 'tri-reussi', label: 'Test 1 réussi', kind: 'flag', initial: false },
+    { id: 'arret-coups', label: 'Arrêt d’urgence : coups donnés', kind: 'counter', min: 0, max: 9, initial: 0 },
   ],
   entities: ({ put, add }) => {
     // ---- The table: a toy for toddlers at the scale of R-01, three holes to push the pieces into.
@@ -135,11 +136,11 @@ export default {
     put('timed-button', 'bouton-piece', 'Bouton « Redonner la pièce »', [24.9, 4.6], { position: [24.9, top + 0.35, 4.6], mechanism: { type: 'timed-button', seconds: 1 } }, 1);
     add(box('borne-piece', 'Borne du bouton', [24.8, top + 0.25, 4.6], [0.12, 0.5, 0.24], '#46505a'),
       sign('bouton-piece-texte', 'REDONNER\nLA PIÈCE', [24.87, top + 0.62, 4.6], 'east', [0.34, 0.18], { background: '#22262a' }));
-    put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15] });
+    put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15], mechanism: { type: 'lamp' } });
     put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22.5, 9.4], {}, 2);
     put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [29.4, 9.4]);
     add(...toy('z', 'Z', [20.75, 0, 9.3], 0.8, '#2f7fd0', 'north'), ...toy('i', 'I', [21.7, 0, 9.35], 0.7, '#d8452e', 'north'), ...toy('a', 'A', [21.2, 0.8, 9.35], 0.6, '#3f9a4a', 'north'));
-    put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22, 2.14], { position: [22, 1, 2.14] });
+    put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22.35, 2.14], { position: [22.35, 0.92, 2.14], mechanism: { type: 'timed-button', seconds: 3 } });
     add(
       sign('test-1', 'TEST 1 · CHAQUE CHOSE À SA PLACE', [24.6, 2.6, 2.085], 'south', [3.6, 0.36]),
       sign('test-1-age', 'DÈS 18 MOIS', [27.9, 2.55, 2.085], 'south', [1.5, 0.4], { background: '#f2b632', color: '#1d2730' }),
@@ -177,7 +178,10 @@ export default {
           first([[[REPLAY, { memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le carré, sans une hésitation. Vous n’apprenez pas, vous vous souvenez. C’est moins cher.', 'mischief')]],
             [[{ memory: 'tri-essais', compare: 'at-most', value: 1 }], [zia('Tout dans le trou carré, du premier coup. Félicitations. C’est suspect. Votre dossier porte désormais la mention « a déjà réfléchi ».', 'curious')]]],
             [zia('Tout dans le trou carré. Vous avez fourni beaucoup d’efforts inutiles avant d’apprendre à ne pas en faire. C’est ce que nous appelons la formation.', 'proud')]),
-          set('tri-reussi', true), { do: 'sound', cue: 'success' }, wait(1.5), turnOn('plan-door-porte-mobilite')], [
+          set('tri-reussi', true), { do: 'sound', cue: 'success' }, wait(1.5), turnOn('plan-door-porte-mobilite'),
+          // Where next (greg, 2026-12-26): R-01 has just pushed towards the holes, the door is on its left once it has turned back.
+          wait(2.5), zia('Étape suivante : faites demi-tour. La porte est à votre gauche, au bout du toboggan rouge.', 'neutral'), wait(25),
+          when([{ entity: 'zone-formes', is: true }, { memory: 'saut-installe', is: false }], [zia('La porte de l’étape suivante est ouverte. Toboggan rouge, tout droit. Le trou carré n’a plus besoin de vous.', 'mischief')])], [
           first([
             [[{ memory: 'tri-essais', compare: 'at-least', value: 3 }], [zia('Toujours aussi soigneux. Le trou carré est juste devant la machine et il se sent sous-employé. Recommençons.', 'concerned')]],
             [[{ memory: 'tri-cote', compare: 'equal', value: 2 }], [zia('Chaque pièce est à sa place. C’est précisément le problème : trois trajets, deux virages. Recommençons, en moins bien et plus vite.', 'angry')]],
@@ -185,6 +189,15 @@ export default {
           { do: 'sound', cue: 'error' }, set('tri-rang', 0), set('tri-cote', 0), wait(2.5), set('tri-actif', true), call('tri-livrer')])] },
     { id: 'tri-derriere', label: 'R-01 tombe dans un trou', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-derriere' }],
       do: [zia('Vous n’êtes pas une pièce. Techniquement, le trou carré vous accepte quand même. La sortie est au sud, sous la table. Le toboggan se remonte.', 'mischief')] },
+    // Too high from the floor: only who comes back with the jump of test 2 gets there (greg, 2026-12-26). It stops nothing and comes back out by itself.
+    { id: 'arret-urgence', label: 'Arrêt d’urgence atteint en sautant : ZIA commente', group: '02 Test 1', rerun: 'ignore', when: [{ on: 'turns-on', entity: 'arret-tri' }],
+      do: [count('arret-coups'), turnOn('sirene-tri'), { do: 'sound', cue: 'shutter' }, wait(0.8),
+        first([
+          [[{ memory: 'arret-coups', compare: 'equal', value: 1 }], [zia('Vous êtes revenu avec une disquette de saut pour frapper l’arrêt d’urgence. Il n’arrête rien : il est décoratif. Vous êtes le premier à le vérifier.', 'mischief')]],
+          [[{ memory: 'arret-coups', compare: 'equal', value: 2 }], [zia('Toujours décoratif. L’urgence, elle, vous attend au test deux.', 'concerned')]],
+          [[{ memory: 'arret-coups', compare: 'equal', value: 3 }], [zia('Trois coups. Nous notons « persévérance » dans votre dossier, colonne « défauts ». Je ne commenterai plus ce bouton.', 'sleepy')]],
+        ]),
+        wait(2), turnOff('sirene-tri')] },
     { id: 'tri-aide', label: 'Aide : pousser', group: '02 Test 1', once: true, when: [{ on: 'message', message: 'tri-aide' }], do: [say('Roulez contre une pièce pour la pousser jusqu’au trou.', 4)] },
     { id: 'tri-aide-lance', label: 'Aide : après 20 s', group: '02 Test 1', once: true, when: [{ on: 'turns-on', entity: 'zone-formes' }],
       do: [wait(20), when([{ memory: 'tri-rang', compare: 'equal', value: 0 }, { memory: 'tri-essais', compare: 'equal', value: 0 }], [{ do: 'send', message: 'tri-aide' }])] },

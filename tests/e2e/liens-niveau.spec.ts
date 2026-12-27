@@ -100,11 +100,11 @@ test('LIENS-28 à 32 : deux leviers pour une sortie, et un dialogue de ZIA lanc�
   await lever.click();
   const message = page.locator('[data-edit-message]');
   await page.locator('[data-create-target="exit"]').click();
-  await expect(message).toContainText('commande maintenant « Sortie »');
+  await expect(message).toContainText('commande maintenant « Fin du niveau »');
   await lever.click();
   await page.locator('[data-command-step]').selectOption('2');
   const add = page.locator('[data-connection-add]');
-  const both = (await add.locator('option').allTextContents()).find(text => /^Sortie.*les deux/.test(text))!;
+  const both = (await add.locator('option').allTextContents()).find(text => /^Fin du niveau.*les deux/.test(text))!;
   await add.selectOption({ label: both });
   await expect(message).toContainText('attend les deux');
 
@@ -124,7 +124,7 @@ test('LIENS-28 à 32 : deux leviers pour une sortie, et un dialogue de ZIA lanc�
   await expect(page.locator('.zia-notify')).toContainText('Bonjour');
 });
 
-test('LIENS-36 : une cible laser des Actionneurs ouvre la sortie, et la garde ouverte', async ({ page }) => {
+test('LIENS-36 : une cible laser des Actionneurs déverrouille la fin du niveau', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await open(page);
   await page.locator('[data-left-tab="tools"]').click();
@@ -138,11 +138,11 @@ test('LIENS-36 : une cible laser des Actionneurs ouvre la sortie, et la garde ou
   if (!await at.first().isVisible()) await page.locator('summary', { hasText: 'Place et taille' }).click();
   for (const [axis, value] of [[0, '4'], [1, '0.58'], [2, '1.9']] as const) {
     await at.nth(axis).fill(value);
-    // The last field is left by the click on « + Sortie »: that click counts.
+    // The last field is left by the click on « + Fin du niveau »: that click counts.
     if (axis < 2) await at.nth(axis).press('Enter');
   }
   await page.locator('[data-create-target="exit"]').click();
-  await expect(page.locator('[data-edit-message]')).toContainText('« Cible laser » commande maintenant « Sortie »');
+  await expect(page.locator('[data-edit-message]')).toContainText('« Cible laser » commande maintenant « Fin du niveau »');
 
   // Nothing fires yet: the level says so, and one button settles it.
   await page.keyboard.press('Escape');
@@ -154,8 +154,8 @@ test('LIENS-36 : une cible laser des Actionneurs ouvre la sortie, et la garde ou
 
   await page.locator('[data-edit-mode]').click();
   await expect(canvas(page)).toBeFocused({ timeout: 60_000 });
-  const status = page.locator('[data-status]').first();
-  await expect(status).toContainText('Sortie · verrouillé', { timeout: 20_000 });
+  // R-01 already stands on the point: locked, it ends nothing, and nothing shows it.
+  const end = page.locator('[data-end-table]');
   // X counts once the simulation runs: pressed again until the sight shows.
   await expect(async () => {
     await page.keyboard.up('KeyX');
@@ -163,10 +163,8 @@ test('LIENS-36 : une cible laser des Actionneurs ouvre la sortie, et la garde ou
     await expect(page.locator('[data-laser-sight]')).toHaveAttribute('data-laser-sight', 'aiming', { timeout: 2_000 });
   }).toPass({ timeout: 40_000 });
   await page.waitForTimeout(600);
+  await expect(end).toHaveCount(0);
   await page.keyboard.up('KeyX');
-  // Lit by the shot, and still so once a bare detector would be dark again (half a second).
-  await expect(status).not.toContainText('verrouillé', { timeout: 20_000 });
-  await page.waitForTimeout(2500);
-  await expect(status).toContainText('Sortie');
-  await expect(status).not.toContainText('verrouillé');
+  // Lit by the shot: the point is unlocked under R-01, and the level ends.
+  await expect(end).toBeVisible({ timeout: 20_000 });
 });

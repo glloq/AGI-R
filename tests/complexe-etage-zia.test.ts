@@ -48,9 +48,9 @@ describe('Complexe, l’étage de ZIA', () => {
     const room = complexeValidesRoom();
     const block = (id: string) => room.entities.find(entity => entity.id === id)!;
     const links = jumpLinks(mainTop(block('saut-marche'))!, room.entities);
-    expect(links.find(link => link.to === 'saut-caisse')!.up).toBe('charged');
+    expect(links.find(link => link.to === 'saut-caisse')!.up).toBe('hop');
     const caisse = jumpLinks(mainTop(block('saut-caisse'))!, room.entities);
-    expect(caisse.find(link => link.to === 'saut-palier')!.up).toBe('charged');
+    expect(caisse.find(link => link.to === 'saut-palier')!.up).toBe('hop');
     expect(caisse.find(link => link.to === 'floor')).toBeDefined();
     expect(links.find(link => link.to === 'floor')!.up).toBe('hop');
   });
