@@ -10,6 +10,8 @@ AGI-R (à lire « agir ») est un jeu d'énigmes en 3D dans le navigateur, livr�
 
 **[▶ Jouer au niveau 2 · Qualification](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=niveau-2)**
 
+**[Niveau 3 · Relève de nuit V13](docs/niveau-3/README.md)** — carte jouable du Lab avec procédure photo H03.
+
 **[🛠 Ouvrir le Lab](https://glloq.github.io/AGI-R/Lab)** : une pièce vide, prête à construire.
 
 ### Niveaux de test
