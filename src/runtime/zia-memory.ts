@@ -52,14 +52,14 @@ export interface ZiaState {
   pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
 }
 
-export type PlanRooms = Pick<FloorPlan, 'rooms' | 'height'>;
+export type PlanRooms = Pick<FloorPlan, 'rooms' | 'height'> & Partial<Pick<FloorPlan, 'storeys'>>;
 
 /** Floor heights of the storeys of a plan, roughly as the plan builds them (enough to tell R-01's storey). */
 function storeyFloors(plan: PlanRooms) {
   const floors = [0];
-  for (let storey = 1; storey < 3; storey++) {
+  for (let storey = 1; storey <= Math.max(...plan.rooms.map(room => room.storey ?? 0)); storey++) {
     const below = plan.rooms.filter(room => (room.storey ?? 0) === storey - 1);
-    floors.push(floors[storey - 1]! + Math.max(plan.height, ...below.map(room => (room.elevation ?? 0) + (room.height ?? plan.height) + (room.raise ?? 0))) + 0.2);
+    floors.push(floors[storey - 1]! + (plan.storeys?.[storey - 1]?.height ?? Math.max(plan.height, ...below.map(room => (room.elevation ?? 0) + (room.height ?? plan.height) + (room.raise ?? 0)))) + 0.2);
   }
   return floors;
 }
