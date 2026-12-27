@@ -50,6 +50,9 @@ const pieces = {
   // Lot CLERK-1 (docs/197): a robot fixed to its counter; the doors it opens are wired to it.
   clerk: { label: 'CLERK, guichet de transit', solid: true, size: [2.66, 2.23, 1.82], y: 1.115, color: '#e9ad20', model: 'clerk-station',
     mechanism: { type: 'clerk', range: 1.6 } },
+  // Lot Z-PET-1 (docs/199): greg's toy, 30 cm high.
+  'z-pet': { label: 'Z-PET', solid: true, size: [0.36, 0.31, 0.23], y: 0.155, color: '#465267', model: 'z-pet',
+    mechanism: { type: 'z-pet', range: 2.5 } },
   lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
     mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
   'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,

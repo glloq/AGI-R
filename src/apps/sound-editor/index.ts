@@ -9,7 +9,9 @@ import { planCorner, storeyChip } from './plan-corner';
 import { planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
-import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind, SOUND_NAMES as labels } from './source-kind';
+import { isZPet } from '../../content/z-pet';
+import { Z_PET_SOUNDS } from '../../content/sound-cues';
+import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, originName, ownSoundName, usageOf, type SoundKind, SOUND_NAMES as labels } from './source-kind';
 import type { LogicOpen } from '../../content/level-logic';
 import { scriptedOpen, scriptedSounds, withScriptedCue } from './scripted-sounds';
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
@@ -121,9 +123,9 @@ const actionLabels: Record<ActionSound, string> = {
   'robot-ready': 'R-01 prêt (fin du démarrage)',
 };
 
-function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void) {
+function assignmentField(room: Room, label: string, original: Cue, current: CueAssignment | undefined, change: (value: CueAssignment | undefined) => void, origin = labels[original]) {
   const select = el('select', { ariaLabel: label },
-    el('option', { value: '' }, `Son d’origine · ${labels[original]}`),
+    el('option', { value: '' }, `Son d’origine · ${origin}`),
     el('option', { value: 'silent' }, 'Aucun son'),
     ...CUES.filter(cue => cue !== original).map(cue => el('option', { value: cue }, labels[cue])),
     ...Object.entries(room.settings?.soundLibrary ?? {}).flatMap(([value, variant]) => variant ? [el('option', { value }, variant.label)] : []));
@@ -789,6 +791,17 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     const value = slotValue(room, place);
     return value === undefined ? undefined : value === 'silent' ? 'Aucun son' : soundLabel(value);
   };
+  /** The voice or the little motors of a Z-PET (docs/199), as it says hello at the listening point. */
+  async function listenOwn(source: Entity, cue: Cue) {
+    if (!isZPet(source)) return;
+    if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
+    const { zPetSamples, Z_PET_RATE } = await import('../../audio/z-pet-voice');
+    const { pitch, pace, grain } = source.mechanism, muffled = muffledAtListener(source);
+    if (player.clip(source.id, zPetSamples('hello', { pitch, pace, grain }, { voice: cue === Z_PET_SOUNDS.voice, motors: cue === Z_PET_SOUNDS.motors }), Z_PET_RATE, gainFromListener(source) * level.valueAsNumber / 100, muffled)) {
+      stop.disabled = false;
+      previewing(`Préécoute · ${ownSoundName(source, cue)}${muffled ? ' · assourdi par un mur' : ''}`);
+    } else status.textContent = 'Source inaudible au point d’écoute.';
+  }
   let gagTurn = 0;
   function listenSlot(place: SoundSlot) {
     const room = editor.document;
@@ -799,7 +812,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       // A shock of its own (2026-12-17): heard as in the game, a metal knock and the next gag of its tin body.
       if ((place.key === 'bump' || place.key === 'landing') && sound === 'thud') listen('thud', bumpSettings('metal', gagTurn++));
       else if (sound) listen(sound);
-    } else if (place.at === 'cue') { if (sound) listen(sound, undefined, source); }
+    } else if (place.at === 'cue') { if (source && sound === place.cue && ownSoundName(source, place.cue)) void listenOwn(source, place.cue); else if (sound) listen(sound, undefined, source); }
     else {
       const family = slotFamily(room, place)!;
       if (place.at === 'family' && place.use === 'roll') listenRoll(family, sound as VariantId | undefined);
@@ -1535,17 +1548,19 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
             if (replacement === undefined) delete soundCues[cue];
             else soundCues[cue] = replacement;
             update({ ...source, soundCues: Object.keys(soundCues).length ? soundCues : undefined });
-          });
+          }, originName(source, cue));
+          // A voice of its own (docs/199): heard as in the game, set in the sheet of the object.
+          const own = effective === cue ? ownSoundName(source, cue) : undefined;
           keyed(choice.querySelector('select')!, `sound:${cue}`);
-          const play = keyed(glyphButton('', 'sound', () => { if (effective) listen(effective, undefined, source); }), `play:${cue}`);
+          const play = keyed(glyphButton('', 'sound', () => { if (own) void listenOwn(source, cue); else if (effective) listen(effective, undefined, source); }), `play:${cue}`);
           play.disabled = !effective;
-          play.setAttribute('aria-label', effective ? `Écouter ${soundLabel(effective)}` : 'Aucun son à écouter');
-          play.title = effective ? `Écouter ${soundLabel(effective)}` : 'Usage sans son';
+          play.setAttribute('aria-label', effective ? `Écouter ${own ?? soundLabel(effective)}` : 'Aucun son à écouter');
+          play.title = effective ? `Écouter ${own ?? soundLabel(effective)}` : 'Usage sans son';
           const edit = keyed(glyphButton('', 'sliders', () => { if (effective) editCue(effective); }), `edit:${cue}`);
-          edit.disabled = !effective;
+          edit.disabled = !effective || own !== undefined;
           edit.dataset.editEvent = cue;
           edit.setAttribute('aria-label', effective ? `Modifier le son ${soundLabel(effective)}` : 'Aucun son à modifier');
-          edit.title = effective ? `Modifier ${soundLabel(effective)} pour ce niveau (tous les objets qui le jouent)` : 'Usage sans son';
+          edit.title = own ? 'Sa hauteur, son débit et son grain se règlent dans la fiche de l’objet (Construire)' : effective ? `Modifier ${soundLabel(effective)} pour ce niveau (tous les objets qui le jouent)` : 'Usage sans son';
           const choose = keyed(glyphButton('Toute la bibliothèque', 'folder', () => selectSlot({ at: 'cue', id: source.id, cue })), `choose:${cue}`);
           choose.dataset.chooseSound = cue;
           choose.className = 'sound-usage-choose';

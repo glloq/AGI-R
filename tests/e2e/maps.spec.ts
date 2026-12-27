@@ -56,7 +56,8 @@ test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démar
 });
 
 test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le conduit', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  // The longest drive of the suite: 232 s on a slow runner of main (2026-12-27), against 104 s on a fast one.
+  test.setTimeout(process.env.CI ? 360_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await page.goto('./?page=jouer&scene=complexe');
@@ -77,8 +78,7 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   if (process.env.AGI_R_SAVE_PHOTOS) await face(page, Math.PI, true);
   await page.clock.runFor(5000);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-clerk.png` });
-  await page.clock.runFor(4000);
-  // Past the counter, south of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
+  // CLERK opens its hatch while R-01 drives there. Past the counter, south of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
   await goTo(page, 2.6, 4.3);
   await goTo(page, 3.05, 5.75);
   await goTo(page, 5.8, 5.83);

@@ -1,6 +1,6 @@
 import { cueForSignal, type Cue } from '../../audio/cues';
 import type { Reaction } from '../../content/reactions';
-import { CLERK_SOUNDS, SLIME_SOUNDS } from '../../content/sound-cues';
+import { CLERK_SOUNDS, SLIME_SOUNDS, Z_PET_SOUNDS } from '../../content/sound-cues';
 import type { Entity, Room } from '../../content/room';
 import { playsLoop } from '../../content/sound-loops';
 import type { IconName } from '../icons';
@@ -77,6 +77,7 @@ export function soundKindOf(room: Room, entity: Entity): SoundKind {
 export function cuesOf(entity: Entity): Cue[] {
   if (entity.slime) return Object.entries(SLIME_SOUNDS).filter(([event]) => entity.slime!.laser || (event !== 'aims' && event !== 'fires')).map(([, cue]) => cue);
   if (entity.mechanism?.type === 'clerk') return [...Object.values(CLERK_SOUNDS), cueForSignal(entity, true)!];
+  if (entity.mechanism?.type === 'z-pet') return Object.values(Z_PET_SOUNDS);
   return [...new Set([cueForSignal(entity, true), cueForSignal(entity, false)])]
     .filter((cue): cue is Cue => cue !== undefined);
 }
@@ -87,6 +88,11 @@ export const SOUND_NAMES: Readonly<Record<Cue, string>> = {
   success: 'Validation', error: 'Erreur', thud: 'Choc', insert: 'Insertion', lift: 'Levage',
   detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon', laser: 'Tir laser',
 };
+
+/** The sound a source has of its own, that no engine sound is (docs/199); undefined: the engine's. */
+export const ownSoundName = (entity: Entity, cue: Cue) => (entity.mechanism?.type !== 'z-pet' ? undefined : cue === Z_PET_SOUNDS.voice ? 'Voix du Z-PET' : 'Petits moteurs');
+/** The name of the sound of origin of a source. */
+export const originName = (entity: Entity, cue: Cue) => ownSoundName(entity, cue) ?? SOUND_NAMES[cue];
 
 const USAGES: Readonly<Record<Cue, string>> = {
   click: 'À chaque manœuvre', 'door-open': 'À l’ouverture', 'door-close': 'À la fermeture', unlock: 'Au déverrouillage',
@@ -106,6 +112,7 @@ export function isSoundSource(entity: Entity) {
 export function usageOf(entity: Entity, cue: Cue) {
   if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : cue === SLIME_SOUNDS.jumps ? 'Quand il saute' : cue === SLIME_SOUNDS.aims ? 'Quand il vise R-01' : cue === SLIME_SOUNDS.fires ? 'Quand il tire' : 'Quand il est rentré chez lui';
   if (entity.mechanism?.type === 'clerk') return cue === CLERK_SOUNDS.arrives ? 'Quand R-01 arrive au guichet' : cue === CLERK_SOUNDS.stamps ? 'Quand il tamponne' : cue === CLERK_SOUNDS.denied ? 'Quand il refuse le dossier' : 'Quand le dossier est validé';
+  if (entity.mechanism?.type === 'z-pet') return cue === Z_PET_SOUNDS.voice ? 'Quand il parle' : 'Quand il bouge';
   return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
 }
 

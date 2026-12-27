@@ -14,4 +14,5 @@
 - **Traces sur les pièces** (USINE-3, 2026-12-23) : dans la géométrie des pièces, 0 appel de dessin ; 8 à 28 triangles par trace vue, aucune mémoire si aucune machine du niveau n'en laisse.
 - **Options des machines** (USINE-3, 2026-12-23) : armoire et points de branchement dans la géométrie de la machine, 0 appel de dessin, ~330 triangles pour les six, rien sans option ; les câbles et tuyaux restent dans le mesh unique des tracés.
 - **Guichet de CLERK** (CLERK-1, 2026-12-26) : 1 738 triangles, un appel de dessin, budget nommé de 2 000 ; pose calculée sur le processeur 10 fois par seconde de près, 4 de loin, 0 hors de l'image ; pas de lumière, ombre non redessinée à chaque pose. Une articulation animée dans Animer (CLERK-2) le fait recalculer jusqu'à 30 fois par seconde de près, le temps de l'animation ; 4 de loin.
+- **Z-PET** (Z-PET-1, 2026-12-27) : 503 triangles, un appel de dessin ; redessiné seulement quand une articulation bouge, 20 fois par seconde au plus endormi, 10 de loin, 0 hors de l'image ; pas de lumière, ombre non redessinée à chaque pose.
 - **Revu le** : 2026-12-23.

@@ -24,7 +24,7 @@ export default {
     add(board('panneau-accueil', 'À essayer', [
       'Salle rouge et mur sud : 11 tables [E].',
       'Mur ouest : levier, manivelle [E].',
-      'Mur sud : CLERK et son conduit.',
+      'Mur sud : CLERK. Au sol : Z-PET [E].',
       'Pédale à l’ouest : le « Programme ».',
       'Boîtes et cônes : [R], puis [G].',
       '[3] humanoïde : la grande boîte.',
