@@ -124,6 +124,20 @@ describe('le quadrupède et R-01', () => {
     expect(go(1.9, 0.2)).toMatchObject({ watch: false, gesture: { id: 'wag' } });
   });
 
+  it('un mur lui cache R-01, pas un meuble bas ; un poteau qui passe ne le lui fait pas perdre', () => {
+    const wall = (height: number, width = 3) => ({ id: 'mur', label: 'Mur', position: [0, height / 2, 0.7], size: [width, height, 0.1], color: '#ffffff', solid: true });
+    const seen = (screen: object) => {
+      const world = new World(roomSchema.parse({ ...level(), entities: [level().entities[0], screen] }));
+      world.player[2] = 1.3;
+      const go = (x: number, seconds: number) => { world.player[0] = x; for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); return world.companions!.show('chien')!.watch; };
+      return go;
+    };
+    expect(seen(wall(2.4))(0, 1)).toBe(false);
+    expect(seen(wall(0.2))(0, 1)).toBe(true);
+    const post = seen(wall(2.4, 0.3));
+    expect([post(0, 0.5), post(0.7, 0.2), post(0, 0.3), post(0, 0.5)]).toEqual([false, true, true, false]);
+  });
+
   it('un geste des pattes arrête son trajet, un geste de la tête non ; la sauvegarde garde tout', () => {
     const route = { points: [[4, 0, 0]] as [number, number, number][], mode: 'cycle' as const, speed: 0.5, dwell: 0 };
     const room = level({ route }), entity = room.entities[0]!;

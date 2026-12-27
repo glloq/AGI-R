@@ -942,7 +942,8 @@ export class World {
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
-      player: this.player, locate: entity => this.where(entity, this.companionScratch), event: (entity, event) => this.reactions?.companion(entity, event),
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
+      clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());

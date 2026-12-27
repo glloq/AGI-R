@@ -34,9 +34,9 @@ interface Placed {
   readonly tilt?: unknown;
 }
 
-/** The mobile robot an object is, if it stands upright and wears the kit's own model. */
+/** The mobile robot an object is, if it stands upright and wears the kit's own model, or that of a quadruped changed in Meshs (it still walks, docs/201 § 8). */
 export function mobileRobot(entity: Placed): MobileRobot | undefined {
-  return entity.model !== undefined && !entity.importedModel && !entity.tilt && Object.hasOwn(MOBILE_ROBOTS, entity.model) ? MOBILE_ROBOTS[entity.model] : undefined;
+  return entity.model !== undefined && (!entity.importedModel || entity.model === 'quadruped') && !entity.tilt && Object.hasOwn(MOBILE_ROBOTS, entity.model) ? MOBILE_ROBOTS[entity.model] : undefined;
 }
 
 /** Where its front points as placed (degrees about y, 0 towards +z, 90 towards +x). */
