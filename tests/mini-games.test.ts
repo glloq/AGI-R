@@ -152,7 +152,7 @@ describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
   });
 
   it('la fenêtre remplit ses réglages par défaut et choisit une encre lisible', () => {
-    expect(windowOf(undefined)).toMatchObject({ frame: 'console', size: 'medium' });
+    expect(windowOf(undefined)).toMatchObject({ frame: 'console', size: 'large' });
     expect(windowOf({ size: 'full', accent: '#ff0000' })).toMatchObject({ frame: 'console', size: 'full', accent: '#ff0000' });
     expect(inkOn('#ffffff')).toBe('#11181c');
     expect(inkOn('#000000')).toBe('#e8eef1');

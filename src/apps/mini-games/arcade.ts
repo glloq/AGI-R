@@ -3,12 +3,12 @@
  * (`init`, `step`) and a drawing; this module reads the keys and the pointer, steps the game at
  * most 30 times a second (docs/03: no extra frame), and draws the start, lost and won screens.
  */
-import { MINI_GAMES, levelOf, type MiniGameId } from '../../content/mini-games';
+import { LEVEL_WORDS, MINI_GAMES, levelOf, type MiniGameId } from '../../content/mini-games';
 import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { keepRecord, recordOf, secondsWords } from './records';
 import { beep, note, stepBeep, type Tally } from './beeps';
 import { soundEnabled } from '../layout';
-import { canvasPoint, mix, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
+import { canvasPoint, mix, sharpen, stageCanvas, type MiniGameContext, type MountMiniGame, type Palette } from './stage';
 
 export type Phase = 'ready' | 'play' | 'won' | 'lost';
 
@@ -90,7 +90,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     };
     // MJ-4: the time of the game, for the record of this game and level in this browser.
     const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
-    let played = 0, newRecord = false;
+    let played = 0, newRecord = false, ended = 0;
     // MJ-5: P (or leaving the board) pauses a game being played; a click or P again goes on.
     let pausedGame = false;
     const record = () => { const best = recordOf(recordKey()); return best === undefined ? '' : ` · Record : ${secondsWords(best)}`; };
@@ -99,9 +99,21 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       canvas.dataset.miniPhase = state.phase;
       canvas.dataset.miniStatus = game.status(state);
       context.status(state.phase === 'won' ? `${rules.done} En ${secondsWords(played)}${newRecord ? ' : nouveau record !' : record()}` : state.phase === 'lost' ? `Perdu. ${game.status(state)}` : `${game.status(state)}${state.phase === 'ready' ? record() : ''}`);
-      if (!g) return;
-      game.draw(g, state, context.palette);
-      if (state.phase === 'play' && !pausedGame) return;
+      if (g) game.draw(g, state, context.palette);
+      if (context.card) {
+        // JEUX-4: the window lays a real card over the board; the text of a loss is the game's line.
+        const playing = state.phase === 'play' && !pausedGame;
+        const best = recordOf(recordKey());
+        context.card(playing ? undefined : {
+          kind: pausedGame ? 'pause' : state.phase as Exclude<Phase, 'play'>,
+          level: LEVEL_WORDS[level + 1]!,
+          ...(pausedGame || state.phase === 'ready' ? {} : { text: state.phase === 'won' ? `${resultOf(rules.done)} En ${secondsWords(played)}.` : game.status(state) }),
+          ...(newRecord && state.phase === 'won' ? { record: 'Nouveau record !' } : best === undefined ? {} : { record: `Record : ${secondsWords(best)}` }),
+          go: () => { if (pausedGame) pause(false); else start(); canvas.focus(); },
+        });
+        return;
+      }
+      if (!g || (state.phase === 'play' && !pausedGame)) return;
       // Start, lost and won screens: a card over the dimmed board (MJ-11).
       const tint = state.phase === 'won' && !pausedGame ? context.palette.good : state.phase === 'lost' && !pausedGame ? context.palette.bad : context.palette.accent;
       g.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -187,6 +199,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       const voice = game.voice?.(state) ?? 0;
       if (voice > 0 && voice !== heard) note(voice, soundEnabled());
       if (context.session && (state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
+      if ((state.phase as Phase) !== 'play') ended = performance.now();
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       if ((state.phase as Phase) === 'lost') {
         losses++;
@@ -234,7 +247,9 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (key === 'p' && state.phase === 'play' && !event.repeat) { pause(!pausedGame); return; }
       if (pausedGame) return;
       if (state.phase !== 'play') {
-        if ((key === ' ' || key === 'enter') && !game.startsOnTap) start();
+        // JEUX-4: keys still hit in the heat of a game that just ended do not skip its result.
+        if (context.card ? performance.now() - ended < 500 || event.repeat : game.startsOnTap) return;
+        if (key === ' ' || key === 'enter') start();
         return;
       }
       if (game.eventDriven) {
@@ -261,27 +276,36 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       const point = canvasPoint(canvas, event);
       pointer = point;
       if (pausedGame) { pause(false); return; }
-      if (state.phase !== 'play') { start(); return; }
+      if (state.phase !== 'play') {
+        // JEUX-4: once over, only « Rejouer » starts again: the result stays readable.
+        if (!context.card || state.phase === 'ready') start();
+        return;
+      }
       if (game.eventDriven) {
         advance({ ...NO_INPUT, taps: [event.button === 2 ? { ...point, alt: true } : point] }, 0);
         return;
       }
       taps.push(event.button === 2 ? { ...point, alt: true } : point);
     });
+    const settle = sharpen(canvas, show);
     show();
     return {
       element: canvas,
       focus: () => canvas.focus(),
+      pause: () => { if (state.phase === 'play') pause(!pausedGame); },
       restart: () => {
         pausedGame = false;
         if (game.eventDriven) { release(); delete canvas.dataset.miniPaused; }
         state = fresh();
         show();
       },
-      dispose: () => { events.abort(); cancelAnimationFrame(frame); frame = 0; },
+      dispose: () => { events.abort(); settle(); cancelAnimationFrame(frame); frame = 0; },
     };
   };
 }
+
+/** « Réussi : viseur calibré. » under a title that already says « Réussi ». */
+export const resultOf = (done: string) => done.replace(/^Réussi : (.)/, (_, first: string) => first.toUpperCase());
 
 /** Text on two lines at most, centred. */
 function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number) {
