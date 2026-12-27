@@ -1,6 +1,32 @@
+// Level 3 (docs/204): its document, then the shift played from the capsule to CLERK's way out.
+import { FIXED_LIGHTS, plannedLights } from '../src/content/light-budget';
 import * as T from 'three';
+import { describe, expect, it } from 'vitest';
+import '../src/runtime/families-all';
+import { withRobotStart } from '../src/apps/robot-settings';
+import { checkFloorPlan } from '../src/content/floor-plan';
+import { handIssues, levelIssues } from '../src/content/level-checks';
+import { niveau3Room } from '../src/content/maps/niveau-3';
+import { CIRCUITS } from '../src/content/maps/niveau-3/34-lumieres';
+import { niveau3Plan, VIEWPOINT } from '../src/content/maps/niveau-3/commun';
+import { analyzeLevel } from '../src/content/resources/analysis';
+import { limitLines } from '../src/content/resources/verdict';
+import { floorPlanSchema, type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { routeSchema } from '../src/content/route-schema';
+import { intersectBox } from '../src/core/segment';
 import { AnimationBinder, type AnimatedItem } from '../src/rendering/animation/binder';
 import { RoomLights } from '../src/rendering/room-lights';
+import { inspectable } from '../src/runtime/affordance';
+import { firstPhotoSurface, robotSight } from '../src/runtime/photo-sight';
+import { World } from '../src/runtime/world';
+import { drive, settle } from './complexe-kit';
+
+const level = niveau3Room();
+/** R-01 straight on the floor, without its capsule: the scene of the start is tested apart. */
+const room = roomSchema.parse(withRobotStart(level, 'direct'));
+const said = (world: World) => world.zia.state.posts.map(post => post.text ?? '').join('\n');
+
 function stage(world: World, ids: string[]) {
   const scene = new T.Scene();
   const shared = new T.MeshStandardMaterial({ color: '#283646', emissiveIntensity: 0 });
@@ -18,16 +44,13 @@ function stage(world: World, ids: string[]) {
   return { scene, shared, items, lights, binder };
 }
 
-import { firstPhotoSurface, robotSight } from '../src/runtime/photo-sight';
-import { it, expect } from 'vitest';
-import { checkFloorPlan } from '../src/content/floor-plan';
-import { niveau3Room } from '../src/content/maps/niveau-3';
-import { World } from '../src/runtime/world';
-it('hangar V13 : alimentation, habilitation T, mémoire H03, disjoncteurs, serveurs et sortie unique', () => {
-  const room = niveau3Room();
-  expect(checkFloorPlan(room.floorPlan!)).toEqual([]);
-  expect(room.floorPlan!.ducts.map((d) => d.id)).toEqual(['t', 'vue', 'fin']);
+describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
+  it('se joue de la capsule à la sortie de CLERK : alimentation, habilitation T, mémoire H03, disjoncteurs, serveurs et sortie unique', () => {
+      expect(room.floorPlan!.ducts.map((d) => d.id)).toEqual(['t', 'vue', 'fin']);
   const w = new World(room);
+  expect(['projector', 'photoMemory', 'gripper'].map(id => w.can(id as 'projector'))).toEqual([false, false, false]);
+  // Folded all along: the ducts ask for it.
+  expect(w.apply({ type: 'mode', mode: 'compact' })).toBe(true);
   const sets = room.animations!.clips.map((c) =>
     c.tracks.flatMap(t => t.type === 'keys' && t.property === 'material.emission' ? t.targets : []),
   );
@@ -191,4 +214,86 @@ it('hangar V13 : alimentation, habilitation T, mémoire H03, disjoncteurs, serve
     if (w.takeWalkedExit()) out++;
   }
   expect(out).toBe(1);
+});
+
+  it('a un plan sans défaut, des tracés valides et tient dans les limites d’un PC modeste', () => {
+    expect(checkFloorPlan(floorPlanSchema.parse(niveau3Plan()))).toEqual([]);
+    for (const route of level.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
+    expect(handIssues(level)).toEqual([]);
+    expect(levelIssues(level)).toEqual([]);
+    // Beyond the sixteen lamps the renderer lights at once, the last ones of the level stay dark.
+    expect(plannedLights(level.entities).length).toBeLessThanOrEqual(FIXED_LIGHTS);
+    const [objects, view, , lamps] = limitLines(analyzeLevel({ room: level }));
+    expect(objects!.percent, objects!.text).toBeLessThanOrEqual(100);
+    expect(view!.percent, `${view!.text} ${view!.room}`).toBeLessThanOrEqual(100);
+    expect(lamps!.percent, lamps!.text).toBeLessThanOrEqual(100);
+  });
+
+  it('garde la camisole, ne donne rien à lire avec E, et seuls ZIA et Bleu parlent', () => {
+    expect(level.settings?.trainee).toBe(true);
+    expect(level.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
+    const who = [...JSON.stringify([level.reactions, level.dialogues, level.entities]).matchAll(/"who":"(\w+)"/g)].map(match => match[1]);
+    expect(new Set(who)).toEqual(new Set(['bleu']));
+  });
+
+  it('aucun meuble n’en traverse un autre', () => {
+    const flat = (entity: Entity) => ['zone', 'decal', 'light', 'door', 'exit'].includes(entity.mechanism?.type ?? '') || entity.structure !== undefined || entity.id.startsWith('plan-') || Math.min(...entity.size) <= 0.015;
+    const things = level.entities.filter(entity => entity.solid && !flat(entity) && !/^(tole|bord|grille|capots|suspentes|montants|portique)-/.test(entity.id));
+    const crossed = things.flatMap((a, index) => things.slice(index + 1).filter(b =>
+      ([0, 1, 2] as const).every(axis => (a.size[axis] + b.size[axis]) / 2 - Math.abs(a.position[axis] - b.position[axis]) > 0.025)).map(b => `${a.id} × ${b.id}`));
+    expect(crossed).toEqual([]);
+  });
+
+  it('le mot se lit depuis la fenêtre du milieu : rien de solide ne cache ses réglettes', () => {
+    const eye: [number, number, number] = [VIEWPOINT.x, VIEWPOINT.floor + 0.22, VIEWPOINT.z];
+    const solid = level.entities.filter(entity => entity.solid && entity.mesh?.optics !== false && entity.mechanism?.type !== 'zone');
+    const hidden = level.entities.filter(entity => entity.id.startsWith('rail-')).flatMap(strip => solid.filter(entity => {
+      const boxes = entity.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }];
+      return boxes.some(({ min, max }) => {
+        const size = min.map((low, axis) => (max[axis]! - low) * entity.size[axis]!) as [number, number, number];
+        const middle = min.map((low, axis) => entity.position[axis]! + ((low + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as [number, number, number];
+        return intersectBox(eye, strip.position, middle, size) !== null;
+      });
+    }).map(entity => `${entity.id} devant ${strip.id}`));
+    expect(hidden).toEqual([]);
+    expect(CIRCUITS).toHaveLength(4);
+  });
+
+  it('les deux disjoncteurs sans la procédure, puis dans le mauvais ordre : Bleu dit quoi faire, rien n’est perdu', () => {
+    const world = new World(room);
+    world.player[0] = -13; world.player[2] = -4.6;
+    settle(world, 8);
+    expect(said(world)).toContain('La fiche aussi');
+    for (const id of ['q1', 'q0']) {
+      drive(world, [[id === 'q0' ? -14 : -12, -5.5]]);
+      world.heading = 0;
+      expect(world.apply({ type: 'interact', entity: id }), id).toBe(true);
+      settle(world, 1.5);
+      drive(world, [[-13, -5.3]]);
+    }
+    settle(world, 2);
+    expect(said(world)).toContain('le lecteur n’a pas vu la procédure');
+    expect(world.active('puissance')).toBe(false);
+  });
+
+  it('à l’ouverture de la capsule, R-01 se relève et ZIA présente la relève', () => {
+    const world = new World(level);
+    world.apply({ type: 'capsule-start' });
+    settle(world, 4);
+    expect(world.body.aim[1]).toBeCloseTo(0, 5);
+    drive(world, [[0, 11]]);
+    settle(world, 9);
+    expect(world.body.mode).toBe('tall');
+    expect(said(world)).toContain('Suivez la ligne bleue');
+  });
+
+  it('la salle de repos est facultative et s’ouvre toute seule', () => {
+    const world = new World(room);
+    world.player[0] = 11.6; world.player[2] = 1.6;
+    settle(world, 1);
+    drive(world, [[11.6, -1]]);
+    settle(world, 3);
+    expect(world.player[2]).toBeLessThan(-0.8);
+    expect(said(world)).toContain('Ne touchez pas au réveil');
+  });
 });
