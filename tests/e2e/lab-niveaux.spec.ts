@@ -23,17 +23,13 @@ test('un conduit finit le niveau : son bout fermé reçoit « Fin du niveau »',
 test('Orchestrer : la phrase d’une IA prend toute la ligne, et une mémoire se crée depuis l’action', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const room = fixtureRoom('salles/conduit');
-  await openTestRoom(page, room, { atelier: 'automatiser', start: 'sandbox' });
-  const pick = async (words: string) => {
-    await page.locator('[data-rx-pick-search]').fill(words);
-    await page.locator('[data-rx-picker] [role="menuitem"]').first().click();
-  };
-  await page.locator('[data-phrase-new], [data-rx-new-phrase], [data-new-phrase]').or(page.getByRole('button', { name: '+ Quand… faire…' })).first().click();
-  await pick('début du niveau');
-  const option = page.locator('[data-rx-option]').first();
-  if (await option.isVisible()) await option.click();
-  await pick('IA écrit');
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'automatiser', start: 'sandbox' });
+  await page.locator('[data-mode-new]').click();
+  const when = page.locator('[data-rx-picker="when"]');
+  await when.locator('[data-rx-pick="level"]').click();
+  const act = page.locator('[data-rx-picker="do"]');
+  await when.locator('[data-rx-option]').first().click();
+  await act.locator('[data-rx-pick="zia"]').click();
   const words = page.locator('textarea[data-key="do.0.text"]');
   await expect(words).toBeFocused();
   const low = (await words.boundingBox())!.height;
@@ -41,6 +37,6 @@ test('Orchestrer : la phrase d’une IA prend toute la ligne, et une mémoire se
   expect((await words.boundingBox())!.height).toBeGreaterThan(low);
   await words.press('Enter');
   await page.locator('[data-key="do.add"]').click();
-  await page.locator('[data-rx-pick="memory"]').first().click();
+  await act.locator('[data-rx-pick="memory"]').click();
   await expect(page.locator('[data-key="do.1.subject"]')).toHaveValue(/^m:/);
 });

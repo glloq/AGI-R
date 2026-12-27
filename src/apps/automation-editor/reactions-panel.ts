@@ -1080,16 +1080,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const key = listKey(path);
     const add = (picked: Step, name: string) => {
       picker = undefined;
+      // What an AI says is written next: its field takes the keyboard.
+      const field = picked.do === 'zia' ? 'text' : 'subject';
       if (swap) {
-        focusAfter = `${key}.${at}.subject`;
+        focusAfter = `${key}.${at}.${field}`;
         changeSteps(path, list => list.map((item, index) => (index === at ? keepTiming(item, picked) : item)), `Action changée en « ${name} » (Ctrl+Z pour revenir).`);
         return;
       }
       // « + action à t s »: placed at that instant (with the group there, or after it).
       const step = placeAt !== undefined && !path.length && draft ? { ...picked, ...timingAt(draft.do, placeAt, room?.motions ?? []) } as Step : picked;
       placeAt = undefined;
-      // What an AI says is written next: its field takes the keyboard.
-      const field = step.do === 'zia' ? 'text' : 'subject';
       focusAfter = `${key}.${at}.${field}`;
       // LIENS-6: the « Attendre 1 s » a new reaction starts with only holds the place of its first action.
       const held = !path.length && draft !== undefined && placeholders.delete(draft.id) && count === 1 && isPlaceholder(draft.do[0]!);
