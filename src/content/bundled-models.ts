@@ -35,6 +35,9 @@ const ARM_JOINTS = [
 /** Id of the robot arm: `mdl-` and the first 16 hex digits of the SHA-256 of its GLB. */
 export const ROBOT_ARM_MODEL = 'mdl-0791f799eb73d81c';
 
+/** The same arm with a tool as wide as R-01's straitjacket (SORTIE-4, tools/robot-arm/make-grabber.mjs). */
+export const GRABBER_ARM_MODEL = 'mdl-59f44374586d4c51';
+
 export const bundledModels: readonly BundledModel[] = [{
   id: ROBOT_ARM_MODEL,
   label: 'Bras robotique',
@@ -52,6 +55,26 @@ export const bundledModels: readonly BundledModel[] = [{
       id, node, kind: 'turn', axis, travel: 100, input: 'value', seconds: joint < 4 ? 1.2 : 0.5,
       positions: { table: ROBOT_ARM_POSES.map(pose => pose.angles[joint]!) },
     })),
+  }),
+}, {
+  id: GRABBER_ARM_MODEL,
+  label: 'Bras à pince large',
+  file: 'robot/agi-r-bras-pince.glb',
+  manifest: modelManifestSchema.parse({
+    version: 1,
+    label: 'Bras à pince large',
+    size: [2.474, 2.0327, 1.06],
+    center: [0.647, 1.0164, 0],
+    role: 'articulated',
+    solid: true,
+    // The joints of the yellow arm (a share of 1 is 100°), then the tool: it turns on itself (1 is
+    // a full turn) and its two jaws slide apart (1 is 10 cm of the file, each).
+    parts: [
+      ...ARM_JOINTS.slice(0, 4).map(([id, node, axis]) => ({ id, node, kind: 'turn', axis, travel: 100, input: 'value', seconds: 1.2 })),
+      { id: 'outil', node: 'pivot_outil', kind: 'turn', axis: 'y', travel: 360, input: 'value', seconds: 0.8 },
+      { id: 'machoire-gauche', node: 'machoire_gauche', kind: 'slide', axis: 'z', travel: -0.1, input: 'value', seconds: 0.4 },
+      { id: 'machoire-droite', node: 'machoire_droite', kind: 'slide', axis: 'z', travel: 0.1, input: 'value', seconds: 0.4 },
+    ],
   }),
 }];
 

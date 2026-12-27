@@ -41,6 +41,8 @@ test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie el
     const left = (box.width - side * scale) / 2, top = (box.height - side * scale) / 2;
     await board.click({ position: { x: left + (18 + (cell % 3) * 56 + 28) * scale, y: top + (18 + Math.floor(cell / 3) * 56 + 28) * scale } });
   };
+  // JEUX-4: a fresh grid opens on its card (the rule and the controls).
+  await panel.locator('[data-mini-go]').click();
   // One turn, then the panel is closed and opened again: the grid kept it (answer 422).
   const first = clicks.findIndex(count => count > 0);
   await click(first);
@@ -75,6 +77,7 @@ async function openGame(page: Page, game: GridGameId, seed: number) {
   const board = panel.locator(`canvas[data-grid-game="${game}"]`);
   await expect(board).toBeVisible();
   await expect(board).toHaveAttribute('data-grid-tiles', gridPuzzle(game, 3, seed).tiles.join(','));
+  await panel.locator('[data-mini-go]').click();
   const click = async (cell: number) => {
     // The board is drawn « contain » in the window's stage (lot MJ-1): centred, letterboxed.
     const box = (await board.boundingBox())!;

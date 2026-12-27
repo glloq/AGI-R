@@ -211,6 +211,7 @@
 .anim-gesture-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
 .anim-gesture-curves { margin: 2px 7px 4px; display: grid; gap: 3px; }
 .anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
+.anim-gesture-fold > summary { cursor: pointer; }
 .anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
 .anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .anim-logic, .anim-diag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }

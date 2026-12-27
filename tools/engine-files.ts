@@ -10,7 +10,7 @@ import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from '../src/content/schema-vers
 import { KIT_OBJECT_MODULE } from './kit-objects.ts';
 
 /** Files of `public/` the game fetches by name; the rest of that folder is the site's own (demos, archives, the Lab's addresses). */
-const PUBLIC_FILES = ['robot/r01-beta.glb', 'robot/r01-vest.glb', 'robot/agi-r-bras.glb'];
+const PUBLIC_FILES = ['robot/r01-beta.glb', 'robot/r01-vest.glb', 'robot/agi-r-bras.glb', 'robot/agi-r-bras-pince.glb'];
 
 export interface BuiltChunk {
   readonly file: string;
