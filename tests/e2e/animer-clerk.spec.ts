@@ -14,13 +14,13 @@ test('CLERK : un geste choisi dans sa fiche, puis changé articulation par artic
   await page.locator('[data-left-tab="tree"]').click();
   await page.locator('[data-tree-filter]').fill('CLERK');
   await page.locator('[data-tree-item="clerk"]').first().click();
-  const gestures = page.locator('[data-clerk-gestures]');
-  const denied = gestures.locator('[data-clerk-moment="denied"]');
+  const gestures = page.locator('[data-puppet-gestures]');
+  const denied = gestures.locator('[data-puppet-moment="denied"]');
   await denied.selectOption('g:shrug');
   await expect(denied).toHaveValue('g:shrug');
 
   // ✎ : the gesture becomes an animation of the level, opened in « Animer ».
-  await gestures.locator('[data-clerk-animate="denied"]').click();
+  await gestures.locator('[data-puppet-animate="denied"]').click();
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="clerk"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(22);

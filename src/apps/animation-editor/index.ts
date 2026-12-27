@@ -17,7 +17,8 @@ import { properties, propertyIds, type AnimationValue, type PropertyId } from '.
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type CameraView, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
-import { CLERK_GESTURES } from '../../content/clerk-gestures';
+import { puppetOf } from '../../content/puppets';
+import { puppetGestureKeys } from '../puppet-keys';
 import { gestureClip } from '../../content/clerk-moments';
 import { entityMotions, gestureKeysFor } from '../../content/clerk-copy';
 import type { ModelManifest } from '../../content/model-manifest';
@@ -1230,10 +1231,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
     },
     async layGesture(entity, gesture) {
-      const { clerkGestureKeys } = await import('../../rendering/kit/assets-decor-40');
-      const current = clip(), { label, seconds } = CLERK_GESTURES[gesture];
+      const puppet = puppetOf(entity);
+      if (!puppet) return;
+      const keys = gestureKeysFor(await puppetGestureKeys(puppet, gesture), manifestOf(entity));
+      const current = clip(), { label, seconds } = puppet.gestures[gesture]!;
       if (current) {
-        const laid = layParts(current, entity.id, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)), seconds, time, entity.label);
+        const laid = layParts(current, entity.id, keys, seconds, time, entity.label);
         if (!laid) return report('Ce geste n’a plus de place dans l’animation : ouvrez-en une autre.');
         pendingParts.delete(entity.id);
         if (changeClip(() => laid, `« ${label} » posé à ${tidy(time)} s : chaque clé se déplace et se change.`)) seek(Math.min(laid.duration, time + seconds));
@@ -1242,8 +1245,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const base = room();
       if (!base) return;
       if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
-      const made = gestureClip(base, entity, gesture, gestureKeysFor(clerkGestureKeys(gesture), manifestOf(entity)));
-      if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de CLERK, « Gestes ».`)) {
+      const made = gestureClip(base, entity, gesture, keys, puppet);
+      if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de ${puppet.id === 'clerk' ? 'CLERK' : 'l’objet'}, « Gestes ».`)) {
         const text = message.textContent ?? '';
         openClip(made.clip);
         showTab('timeline');

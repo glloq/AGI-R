@@ -608,6 +608,7 @@ const kitAssetLabels = {
   'safety-mat': { label: 'Tapis de sécurité', size: [1.2, 0.4, 1], category: 'mécanisme' },
   'part-sensor': { label: 'Capteur de pièces', size: [0.16, 0.5, 0.8], category: 'mécanisme' },
   'clerk-station': { label: 'CLERK, guichet de transit', size: [2.66, 2.23, 1.82], category: 'mécanisme' },
+  'z-pet': { label: 'Z-PET', size: [0.36, 0.31, 0.23], category: 'mécanisme' },
   'count-display': { label: 'Compteur de production', size: [0.66, 0.36, 0.12], category: 'mécanisme' },
   'hydraulic-unit': { label: 'Centrale hydraulique', size: [1, 1.1, 0.7], category: 'décor' },
   'vacuum-unit': { label: 'Centrale de vide', size: [1, 1.1, 0.6], category: 'décor' },

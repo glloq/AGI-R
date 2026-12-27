@@ -73,7 +73,8 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
-import { CLERK_SOUNDS, SLIME_SOUNDS } from '../content/sound-cues';
+import { CLERK_SOUNDS, SLIME_SOUNDS, Z_PET_SOUNDS } from '../content/sound-cues';
+import { isZPet } from '../content/z-pet';
 import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
@@ -395,6 +396,9 @@ export function startSession(
   let soundsDisposed = false;
   let sounds: SessionSounds = ready ? makeSounds(ready) : silentSounds();
   if (!ready) void loadSoundPlayer().then(Player => { if (!soundsDisposed) sounds = makeSounds(Player); }, () => undefined);
+  // The voice of the Z-PETs (docs/199) comes with the first level that has one.
+  let petVoice: typeof import('../audio/z-pet-voice') | undefined;
+  if (!options.editable && !options.autopilot && world.room.entities.some(isZPet)) void import('../audio/z-pet-voice').then(module => { petVoice = module; }, () => undefined);
   const audioBarriers = soundBarriers(world.room.entities);
   // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
   // the view's (the next room rises with the opening, and falls to its least once it is shut).
@@ -2040,6 +2044,20 @@ export function startSession(
         if (gain > 0 && sounds.play(resolveCue(cue, clerk.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
       world.clerkCues.length = 0;
+    }
+    // Z-PET-1: a gesture and what it says; a sound put in the place of its voice or of its motors plays instead.
+    if (world.zPetCues.length) {
+      for (const { entity: id, gesture } of world.zPetCues) {
+        const pet = entityById.get(id);
+        if (!pet || !isZPet(pet) || options.editable || options.autopilot) continue;
+        const { gain, muffled } = soundPath(pet, world.player, audioBarriers, openForAudio, world.position(pet));
+        if (!gesture || !running || !petVoice || gain <= 0) { sounds.clip(id); continue; }
+        const { voice, motors } = Z_PET_SOUNDS, own = (cue: typeof voice | typeof motors) => pet.soundCues?.[cue] === undefined || pet.soundCues[cue] === cue;
+        const { pitch, pace, grain } = pet.mechanism;
+        if (sounds.clip(id, petVoice.zPetSamples(gesture, { pitch, pace, grain }, { voice: own(voice), motors: own(motors) }), petVoice.Z_PET_RATE, gain, muffled)) expose('zPetSaid', `${id}:${gesture}`);
+        for (const cue of [voice, motors]) if (!own(cue) && sounds.play(resolveCue(cue, pet.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+      world.zPetCues.length = 0;
     }
     // SLIME-2: a slime sees R-01, touches it or is back home; its own sounds (« Sons ») replace these.
     if (world.slimeCues.length) {

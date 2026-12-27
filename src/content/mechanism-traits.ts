@@ -54,6 +54,7 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'security-camera': { showsState: true, initial: off },
   printer: { showsState: true, initial: off },
   clerk: { initial: off },
+  'z-pet': { initial: off },
   speaker: { showsState: true, initial: off },
   'signal-timer': { showsState: true, initial: off },
   latch: { showsState: true, initial: mechanism => mechanism.type === 'latch' && mechanism.initial },
