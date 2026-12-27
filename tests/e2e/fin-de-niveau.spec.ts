@@ -58,11 +58,21 @@ test('SORTIE-1 : rouler sur la sortie finit le niveau sans E, et le tableau donn
     entities: [...fixture.entities.filter((entity: { id: string }) => entity.id !== 'interrupteur' && entity.id !== 'poteau'),
       { id: 'sortie', label: 'Sortie', position: [fixture.spawn[0], 0.02, fixture.spawn[2]], size: [3, 0.04, 3], color: '#7bd88f', solid: false,
         mechanism: { type: 'exit', walk: true, note: 'Pour la suite, écrivez :', answer: 'NIVEAU SUIVANT' } }],
-    stats: { show: [] },
+    stats: { show: ['time', 'distance', 'jumps', 'drops', 'bumps', 'pit-falls', 'battery-left', 'rooms', 'zia-answers'] },
   });
   const table = page.locator('[data-end-table]');
   await expect(table.locator('[data-end-words]')).toContainText('NIVEAU SUIVANT', { timeout: 60_000 });
-  await expect(table.locator('[data-end-stat]')).toHaveCount(0);
+  await expect(table.locator('[data-end-stat]')).toHaveCount(9);
+  // Whole in the window, without scrolling, the word by far the largest: a computer, a small window, a phone each way.
+  for (const [width, height] of [[1440, 900], [1000, 600], [390, 844], [360, 640], [844, 390], [667, 375]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => table.evaluate(box => {
+      const panel = box.firstElementChild as HTMLElement, outer = box.getBoundingClientRect(), size = (query: string) => parseFloat(getComputedStyle(panel.querySelector(query)!).fontSize);
+      const inside = [panel, ...panel.children].filter(node => getComputedStyle(node).display !== 'none').every(node => { const { top, bottom, left, right } = node.getBoundingClientRect(); return top >= Math.max(0, outer.top) - 1 && left >= -1 && bottom <= Math.min(innerHeight, outer.bottom) + 1 && right <= innerWidth + 1; });
+      return { inside, still: panel.scrollHeight <= panel.clientHeight + 1, word: size('[data-end-words] strong') >= 2 * size('h2') };
+    }), { message: `${width} × ${height}` }).toEqual({ inside: true, still: true, word: true });
+    await page.screenshot({ path: `test-results/fin-${width}x${height}.png` });
+  }
   await table.locator('[data-end-table-continue]').click();
   await expect(table).toBeHidden();
 });
