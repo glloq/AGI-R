@@ -15,3 +15,8 @@ Branche `claude/project-thread-oyd9at` (PR 560, brouillon : pas de fusion avant 
 ## Limites
 
 - Fluidité non mesurée sur une vraie carte graphique.
+
+## Téléphone ouvert par les questions (TEL-2)
+
+- La question du présentoir (test 05 B) attend que R-01 soit retourné voir et revenu au pupitre : elle ouvre le téléphone toute seule.
+- Téléphone couché : la fenêtre est plus haute et plus large, la question reste visible au-dessus de ses réponses.

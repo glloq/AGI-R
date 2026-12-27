@@ -38,6 +38,11 @@ const course = (world: World) => memo(world, 'course');
 const goes = (world: World, ...route: [number, number][]) => { drive(world, route); const [x, z] = route.at(-1)!; return Math.hypot(world.player[0] - x, world.player[2] - z) < 0.3; };
 const place = (world: World, x: number, z: number) => { world.player[0] = x; world.player[2] = z; };
 const type = (world: World, text: string, seconds = 4) => { expect(world.apply({ type: 'zia-type', text, to: 'zia' } as WorldAction), text).toBe(true); settle(world, seconds); };
+/** Behind the partition to see what changed, and back at the desk. */
+const lookAgain = (world: World) => {
+  expect(goes(world, [10.9, 12.3], [8.6, 12.3], [8.6, 9.8])).toBe(true); settle(world, 1);
+  expect(goes(world, [8.6, 12.3], [10.9, 12.3], [13.9, 12.6])).toBe(true); settle(world, 3);
+};
 /** Answers the last question of ZIA with a choice. */
 const choose = (world: World, label: string) => {
   const post = [...world.zia.state.posts].reverse().find(item => item.choices)!;
@@ -70,6 +75,7 @@ const memory = (world: World) => {
   expect(photo(world)).toBe(true);
   expect(goes(world, [8.6, 12.3], [10.9, 12.3], [13.9, 12.6])).toBe(true);
   settle(world, 9);
+  lookAgain(world);
   choose(world, `Place ${CHANGED}`);
   settle(world, 6);
 };
@@ -350,6 +356,9 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(photo(world)).toBe(true);
     settle(world, 9);
     expect(world.active(`piece-${CHANGED}`)).toBe(true);
+    // ZIA asks once R-01 has been to look and is back at the desk: her question opens the phone.
+    expect(world.zia.state.posts.some(item => item.choices)).toBe(false);
+    lookAgain(world);
     choose(world, 'Place 2');
     expect(memo(world, 'inspection-pass')).toBe(false);
     choose(world, `Place ${CHANGED}`);
