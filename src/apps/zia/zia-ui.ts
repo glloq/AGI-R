@@ -6,6 +6,7 @@ import type { ZiaPost } from '../../runtime/zia-memory';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { listens } from '../../content/zia-keywords';
 import type { World } from '../../runtime/world';
+import { keyCap, keyText } from '../../core/keyboard';
 
 /**
  * ZIA in the player's view (lots Z-3 to Z-7, docs/72 § 7; greg 2026-12-12):
@@ -72,7 +73,7 @@ const button = (className: string, label: string, text = '') => {
 
 /** Her words (the line of a meaning is drawn by the world when she posts it). */
 export function ziaText(post: Pick<ZiaPost, 'text'>) {
-  return post.text ?? '';
+  return keyText(post.text ?? '');
 }
 
 /** A paragraph of her words, a direction's big symbol before them (Z-10). */
@@ -181,7 +182,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const phoneName = el('strong', 'zia-phone-name');
   phoneTitles.append(phoneName, phoneMood);
   const phoneBars = el('span', 'zia-phone-bars');
-  const phoneClose = button('zia-phone-close', 'Ranger le téléphone (C)', '✕');
+  const phoneClose = button('zia-phone-close', `Ranger le téléphone (${keyCap('C')})`, '✕');
   phoneHead.append(phoneBack, phoneAvatar, phoneTitles, phoneBars, phoneClose);
   const menu = el('ul', 'zia-phone-contacts');
   menu.dataset.ziaContacts = '';
@@ -260,7 +261,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   /** Whether her last message waits for an answer: a choice to pick, or words to write. */
   const waitsFor = (who: AiCastId) => {
     const last = thread(who).at(-1);
-    return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined);
+    return world.dialogues.awaits().includes(who) || (last?.choices !== undefined && last.answered === undefined)
+      || thread(who).some(post => post.choices && post.answered === undefined && world.dialogues.waits(post.seq));
   };
   const viewed = (who: AiCastId) => phone.hidden !== true && shown === who;
   const typed = (post: ZiaPost, text: string) => (network === 2 && post.via === 'network' ? text.slice(0, Math.max(1, Math.floor((world.seconds - post.at) * TYPING))) : text);
@@ -590,7 +592,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         // Lot TEL-1: the messages not read yet stay counted on the network icon once the notification is gone.
         badge = count;
         wifi.dataset.unread = count ? String(count) : '';
-        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]}${count ? ` — ${plural(count, 'message')} à lire` : ''} — ouvrir le téléphone (C)`;
+        wifi.title = `Réseau de ZIA : ${ZIA_NETWORK_WORDS[now]}${count ? ` — ${plural(count, 'message')} à lire` : ''} — ouvrir le téléphone (${keyCap('C')})`;
         wifi.setAttribute('aria-label', wifi.title);
         changed = true;
       }

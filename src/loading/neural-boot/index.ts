@@ -1,3 +1,4 @@
+import { capAt, learnKeyboard, onKeyboard } from '../../core/keyboard';
 import { NEURAL_BOOT_CSS, NEURAL_BOOT_MARKUP, startNeuralBoot, type NeuralBootConfig, type NeuralBootEngine, type NeuralBootMetrics } from './engine';
 
 export type { NeuralBootConfig } from './engine';
@@ -70,6 +71,13 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
   style.textContent = NEURAL_BOOT_CSS;
   root.innerHTML = NEURAL_BOOT_MARKUP;
   root.prepend(style);
+  // The four driving keys, in the letters of the player's keyboard.
+  root.querySelector('[aria-label="Déplacement ZQSD"]')?.setAttribute('aria-label', 'Déplacement');
+  const writeKeys = () => { for (const key of root.querySelectorAll<HTMLElement>('[data-code]')) key.textContent = capAt(key.dataset.code!) ?? ''; };
+  writeKeys();
+  const listening = new AbortController();
+  onKeyboard(writeKeys, listening.signal);
+  window.addEventListener('keydown', learnKeyboard, { signal: listening.signal });
   let phase: NeuralBootPhase = 'boot-visible';
   let engine: NeuralBootEngine | null | undefined;
   const lines: string[] = [];
@@ -86,6 +94,7 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
   function release(next: 'disposed' | 'failed') {
     if (phase === 'disposed' || phase === 'failed') return;
     phase = next;
+    listening.abort();
     engine?.dispose();
     engine = undefined;
     root.replaceChildren();
@@ -119,6 +128,7 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     },
   });
   if (!engine) {
+    listening.abort();
     root.replaceChildren();
     return undefined;
   }

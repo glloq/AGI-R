@@ -1,3 +1,4 @@
+import { keyText } from '../../core/keyboard';
 import type { artworkIds } from '../../content/surface-materials';
 import type { DOCUMENT_STYLES } from '../../content/room';
 
@@ -380,7 +381,8 @@ export function panelTokens(line: string): { key: boolean; text: string }[] {
 }
 
 /**
- * A control board: dark sign, yellow title, and lines where [X] is drawn as a key cap. Painted
+ * A control board: dark sign, yellow title, and lines where [X] is drawn as a key cap (written for
+ * an AZERTY, drawn in the letters of the player's keyboard). Painted
  * once per room at load (no per-frame cost); 512 px on its long side to stay legible.
  */
 function paintPanel(document_: { title: string; lines: readonly string[] }, extent: [number, number], resolution: number) {
@@ -416,7 +418,7 @@ function paintPanel(document_: { title: string; lines: readonly string[] }, exte
   document_.lines.forEach((line, index) => {
     let x = margin;
     const y = top + row * (index + 0.5);
-    for (const token of panelTokens(line)) {
+    for (const token of panelTokens(keyText(line))) {
       if (!token.key) {
         g.fillStyle = '#e8eef0';
         g.font = `${size}px sans-serif`;

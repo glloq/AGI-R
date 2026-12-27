@@ -97,7 +97,8 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     const run = runner.state.runs[0];
     const face = runner.state.faces && Object.entries(runner.state.faces).find(([, item]) => item && time < item.until);
     // Redrawn only when the step changes (a text being typed stays).
-    const key = JSON.stringify([run?.node, run?.seq, run?.until, face?.[0], face?.[1]?.face]);
+    const nudging = run?.seq !== undefined;
+    const key = JSON.stringify([run?.node, run?.seq, nudging ? undefined : run?.until, face?.[0], face?.[1]?.face]);
     if (key === shown) return;
     shown = key;
     answers.replaceChildren();
@@ -110,6 +111,10 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     if (face) answers.append(h('p', { className: 'term-hint', textContent: `Visage : ${consoleFaces[face[1]!.face]?.label ?? face[1]!.face}` }));
     if (node?.kind === 'wait' && run.until !== undefined) {
       answers.append(button(`Passer l’attente (${(run.until - time).toFixed(1)} s)`, () => { time = run.until!; tick(); }, 'Aller à la fin de l’attente', { dlgTestSkip: '' }));
+    }
+    // REPLIQUES-3: a question that nudges: no need to wait for it here.
+    if ((node?.kind === 'choice' || node?.kind === 'typed') && node.nudge && nudging) {
+      answers.append(button('Laisser sans réponse', () => { time = Math.max(time, run.until ?? time); tick(); }, `Voir sa relance (après ${node.nudge.after} s)`, { dlgTestNudge: '' }));
     }
     if (node?.kind === 'choice' && run.seq !== undefined) {
       asked.get(run.seq)?.choices?.forEach((item, index) => answers.append(button(item.label, () => {

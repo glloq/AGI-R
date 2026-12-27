@@ -1,4 +1,5 @@
 import './end-table.css';
+import { controlKey } from '../core/keyboard';
 
 /**
  * A lit score board read in large (lot Z-13, greg's answer 660): E in front of it opens its rows,
@@ -38,7 +39,7 @@ export function openScoreBoard(host: HTMLElement, title: string, rows: readonly 
   close.onclick = () => closed();
   dialog.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.key === 'Escape' || event.key.toLowerCase() === 'e') { event.preventDefault(); closed(); }
+    if (event.key === 'Escape' || controlKey(event) === 'e') { event.preventDefault(); closed(); }
   });
   panel.append(kicker, heading, table, close);
   dialog.append(panel);
