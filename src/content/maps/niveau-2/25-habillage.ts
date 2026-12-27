@@ -63,8 +63,8 @@ function memoire({ put, add }: Kit) {
     cladding('lambris-m-nord-1', 'Lambris', r, 'north', [7.08, 10.33], [0, 0.95], wood),
     cladding('lambris-m-nord-2', 'Lambris', r, 'north', [11.97, 15.92], [0, 0.95], wood),
     cladding('lambris-m-est', 'Lambris', r, 'east', [7.08, 13.92], [0, 0.95], wood),
-    cladding('lambris-m-sud-1', 'Lambris', r, 'south', [7.08, 10.43], [0, 0.95], wood),
-    cladding('lambris-m-sud-2', 'Lambris', r, 'south', [12.07, 15.92], [0, 0.95], wood),
+    cladding('lambris-m-sud-1', 'Lambris', r, 'south', [7.08, 10.18], [0, 0.95], wood),
+    cladding('lambris-m-sud-2', 'Lambris', r, 'south', [11.82, 15.92], [0, 0.95], wood),
     cladding('lambris-m-ouest', 'Lambris', r, 'west', [7.08, 11.8], [0, 0.95], wood),
     covering('tapis-memoire', 'Tapis du pupitre', [12.4, 15.4], [11.6, 13.2], ['carpet', '#c08ad0']),
     // Reminders that remind of nothing.
@@ -103,43 +103,45 @@ function reserve({ put, add }: Kit) {
 function sport({ put, add }: Kit) {
   const r = ROOMS.sport, blue = ['plaster', '#2f6fae'] as const, track = ['resin', '#c2573f'] as const;
   add(
-    covering('piste-1', 'Piste', [0.1, 17.55], [14.12, 17.1], track, 0.003), covering('piste-2', 'Piste', [5.1, 17.88], [17.3, 21.12], track, 0.003),
-    covering('pelouse', 'Pelouse (synthétique, comme l’ambiance)', [0.1, 4.9], [17.3, 23.88], ['carpet', '#8fd69a'], 0.003),
-    covering('ligne-finale', 'Ligne d’arrivée', [0.1, 4.9], [21.75, 22.1], ['checker', '#f4f6f6'], 0.005),
-    cladding('stade-nord-1', 'Mur du stade', r, 'north', [0.08, 10.43], [0.7, 1.35], blue), cladding('stade-nord-2', 'Mur du stade', r, 'north', [12.07, 17.92], [0.7, 1.35], blue),
-    cladding('stade-ouest', 'Mur du stade', r, 'west', [14.08, 23.92], [0.7, 1.35], blue), cladding('stade-est', 'Mur du stade', r, 'east', [14.08, 21.9], [0.7, 1.35], blue),
-    cladding('stade-sud', 'Mur du stade', r, 'south', [3.32, 17.92], [0.7, 1.35], blue),
-    ...([['1', 14.55], ['2', 16.75]] as const).map(([text, z]) => ({ ...painted(`couloir-${text}`, text, [4.75, z], [0.5, 0.5], '#ffffff'), yaw: 3 })),
+    // Red, the circuit; green, the cells it goes round.
+    covering('piste-1', 'Piste', [4, 23.92], [16.06, 23.92], track, 0.003), covering('piste-2', 'Piste', [12.06, 23.92], [14.08, 16.06], track, 0.003),
+    ...([[3, 4, 2], [3, 4, 3], [6, 7, 4], [9, 10, 3]] as const).map(([from, to, row], k) => covering(`pelouse-${k + 2}`, 'Pelouse (synthétique, comme l’ambiance)', [from * 2, to * 2 + 2], [14 + row * 2, 16 + row * 2], ['carpet', '#8fd69a'], 0.006)),
+    covering('pelouse', 'Pelouse (synthétique, comme l’ambiance)', [0.1, 3.94], [18.06, 23.88], ['carpet', '#8fd69a'], 0.003),
+    covering('ligne-finale', 'Ligne d’arrivée', [0.1, 3.94], [21.75, 22.1], ['checker', '#f4f6f6'], 0.005),
+    cladding('stade-nord-1', 'Mur du stade', r, 'north', [0.08, 10.18], [0.7, 1.35], blue), cladding('stade-nord-2', 'Mur du stade', r, 'north', [11.82, 23.92], [0.7, 1.35], blue),
+    cladding('stade-ouest', 'Mur du stade', r, 'west', [14.08, 23.92], [0.7, 1.35], blue), cladding('stade-est', 'Mur du stade', r, 'east', [14.08, 22.4], [0.7, 1.35], blue),
+    cladding('stade-sud', 'Mur du stade', r, 'south', [3.32, 23.92], [0.7, 1.35], blue),
     // Over the first lane, read by who runs under them.
-    ...([[7, 'PLUS VITE', '#c2392f'], [10.4, 'ENCORE PLUS VITE', '#2f6fae'], [13.8, 'FREINEZ', '#2c8a4c']] as const).flatMap(([x, text, tint], k) => [
-      box(`calicot-${k + 1}`, 'Calicot', [x, 3.05, 15.6], [0.03, 0.56, 2.7], tint, { solid: false }),
-      sign(`calicot-mot-${k + 1}`, text, [x - 0.022, 3.05, 15.6], 'west', [2.6, 0.5], { background: tint }),
+    ...([[5.4, 'PLUS VITE', '#c2392f'], [7.8, 'ENCORE PLUS VITE', '#2f6fae'], [10.2, 'TOURNEZ', '#2c8a4c']] as const).flatMap(([x, text, tint], k) => [
+      box(`calicot-${k + 1}`, 'Calicot', [x, 3.05, 17], [0.03, 0.5, 2], tint, { solid: false }),
+      sign(`calicot-mot-${k + 1}`, text, [x - 0.022, 3.05, 17], 'west', [1.95, 0.44], { background: tint }),
     ]),
     // What the runner sees at the end of the straight.
-    box('score-fond', 'Tableau des scores', [17.9, 2.45, 15.6], [0.04, 1.3, 2.6], '#14181b', { solid: false }),
-    sign('score-titre', 'RECORD DU COULOIR', [17.872, 2.88, 15.6], 'west', [2.4, 0.28], { background: '#14181b', color: YELLOW }),
-    sign('score-lignes', '1. CHARIOT (en descente)\n2. R-00\n3. PORTE COUPE-FEU', [17.872, 2.32, 15.6], 'west', [2.4, 0.74], { background: '#14181b', color: '#8dffc0', align: 'left' }),
-    // Sponsors, on both sides of the wall between the lanes.
-    ...([[8.2, 'Z INDUSTRIES', NAVY, '#ffffff'], [11, 'HUILE Z', YELLOW, INK], [13.8, 'BOULON & FILS', '#2c8a4c', '#ffffff']] as const).flatMap(([x, text, background, color], k) => [
-      sign(`sponsor-n-${k + 1}`, text, [x, 0.55, 17.132], 'north', [2.2, 0.5], { background, color }), sign(`sponsor-s-${k + 1}`, text, [x, 0.55, 17.268], 'south', [2.2, 0.5], { background, color }),
+    box('score-fond', 'Tableau des scores', [23.9, 2.45, 17], [0.04, 1.3, 2.6], '#14181b', { solid: false }),
+    sign('score-titre', 'RECORD DU COULOIR', [23.872, 2.88, 17], 'west', [2.4, 0.28], { background: '#14181b', color: YELLOW }),
+    sign('score-lignes', '1. CHARIOT (en descente)\n2. R-00\n3. PORTE COUPE-FEU', [23.872, 2.32, 17], 'west', [2.4, 0.74], { background: '#14181b', color: '#8dffc0', align: 'left' }),
+    // Sponsors, on both sides of the first straight.
+    ...([[5.4, 'Z INDUSTRIES', NAVY, '#ffffff'], [7.7, 'HUILE Z', YELLOW, INK], [9.8, 'BOULON & FILS', '#2c8a4c', '#ffffff']] as const).flatMap(([x, text, background, color], k) => [
+      sign(`sponsor-n-${k + 1}`, text, [x, 0.55, 17.932], 'north', [1.8, 0.42], { background, color }), sign(`sponsor-s-${k + 1}`, text, [x, 0.55, 16.068], 'south', [1.8, 0.42], { background, color }),
     ]),
-    // The stand, behind the low wall: two steps, three rows of cardboard.
-    box('gradin-1', 'Gradin', [7.8, 0.16, 22.7], [5.3, 0.32, 0.8], '#8a949a'), box('gradin-2', 'Gradin', [7.8, 0.32, 23.5], [5.3, 0.64, 0.8], '#7a848a'),
-    ...([[6.05, 22.7, 0.32], [7.8, 23.5, 0.64], [9.55, 22.7, 0.32]] as const).flatMap(([x, z, y], k) => [
+    // The stand, in the middle of the circuit: two steps, three rows of cardboard.
+    box('gradin-1', 'Gradin', [8, 0.16, 18.7], [3.7, 0.32, 0.7], '#8a949a'), box('gradin-2', 'Gradin', [8, 0.32, 19.4], [3.7, 0.64, 0.7], '#7a848a'),
+    ...([[7.05, 18.7, 0.32], [8, 19.3, 0.64], [8.95, 18.7, 0.32]] as const).flatMap(([x, z, y], k) => [
       box(`public-${k + 1}`, 'Public (carton)', [x, y + 0.42, z], [1.36, 0.84, 0.03], '#b98d57', { solid: false }),
       framed(`public-photo-${k + 1}`, 'Public (carton)', 'team-photo', [x, y + 0.44, z - 0.022], 'north', [1.28, 0.76], 'thin'),
     ]),
-    sign('public-mot', 'TRIBUNE · PUBLIC RÉMUNÉRÉ', [7.8, 2.75, 23.915], 'north', [3.2, 0.3], { background: '#2f6fae' }),
+    box('public-panneau', 'Tribune', [8, 1.3, 19.66], [3.4, 1.32, 0.04], '#2f6fae', { solid: false }),
+    sign('public-mot', 'TRIBUNE · PUBLIC RÉMUNÉRÉ', [8, 1.78, 19.63], 'north', [3.2, 0.28], { background: '#2f6fae' }),
     // The podium of the arrival: three steps, one candidate.
-    ...([[4.05, 0.42, '1', YELLOW], [3.55, 0.28, '2', '#c9d2d8'], [4.55, 0.18, '3', '#c98a55']] as const).flatMap(([x, height, text, tint]) => [
+    ...([[0.88, 0.42, '1', YELLOW], [0.38, 0.28, '2', '#c9d2d8'], [1.38, 0.18, '3', '#c98a55']] as const).flatMap(([x, height, text, tint]) => [
       box(`podium-${text}`, `Podium, marche ${text}`, [x, height / 2, 23.62], [0.48, height, 0.46], tint),
       sign(`podium-nom-${text}`, text, [x, height / 2, 23.385], 'north', [0.16, 0.14], { background: tint, color: INK }),
     ]),
-    sign('podium-mot', 'LE PODIUM EST COMPLET', [4.05, 1.62, 23.915], 'north', [1.5, 0.2], { background: NAVY }),
-    ...mockDoor('infirmerie-sport', 'robot', 'KINÉ\nEN ARRÊT', 'south', [12.7, 23.925]),
+    sign('podium-mot', 'LE PODIUM EST COMPLET', [0.85, 1.62, 23.915], 'north', [1.4, 0.2], { background: NAVY }),
+    ...mockDoor('infirmerie-sport', 'robot', 'KINÉ\nEN ARRÊT', 'south', [13, 23.925]),
   );
-  put('kit:trophy-cabinet', 'vitrine-trophees', 'Trophées (loués)', [0.3, 18.4], {}, 1);
-  for (const [k, x] of [5.6, 9, 12.2, 15.6].entries()) put('kit:truss-beam', `ferme-${k + 1}`, 'Poutre du stade', [x, 18.95], { position: [x, 3.68, 18.95], size: [0.1, 0.4, 9.7] }, 1);
+  put('kit:trophy-cabinet', 'vitrine-trophees', 'Trophées (loués)', [0.3, 19.3], {}, 1);
+  for (const [k, x] of [4.6, 11.4, 15.8, 20.2].entries()) put('kit:truss-beam', `ferme-${k + 1}`, 'Poutre du stade', [x, 18.95], { position: [x, 3.68, 18.95], size: [0.1, 0.4, 9.7] }, 1);
 }
 
 /** The results: a ceremony with a carpet, gold and marble, for a provisional pass. */
@@ -180,11 +182,8 @@ export default {
     // ---- The store: night lights only.
     glow('reserve-veilles', 'south', round(ROOMS.reserve, 0.12, [['north', 3.2, 6.8], ['east', 8.7, 11.7]]), 'amber', 0.02, 0.6),
     // ---- Test 06: lanes, floodlights, the finish.
-    { id: 'couloir-ligne', profile: 'floor-line', color: 'white', width: 0.06, points: [[3.2, 16.3], [15.6, 16.3]] },
-    { id: 'couloir-bord-2', profile: 'floor-line', color: 'white', width: 0.06, points: [[5.4, 17.5], [17.6, 17.5], [17.6, 20.95], [5.4, 20.95]] },
-    glow('stade-projecteurs-1', 'ceiling', [[1, 3.92, 15.6], [17.4, 3.92, 15.6]], 'white', 0.04), glow('stade-projecteurs-2', 'ceiling', [[5.6, 3.92, 20], [17.4, 3.92, 20]], 'white', 0.04),
-    band('stade-filet', 'north', round(ROOMS.sport, 1.38, [['west', 23.9, 14.1], ['north', 0.1, 10.4]]), 'yellow', 0.03), band('stade-filet-2', 'north', round(ROOMS.sport, 1.38, [['north', 12.1, 17.9], ['east', 14.1, 21.8]]), 'yellow', 0.03),
-    glow('muret-lueur', 'north', [[5.2, 0.62, 21.17], [17.8, 0.62, 21.17]], 'blue', 0.02),
+    glow('stade-projecteurs-1', 'ceiling', [[1, 3.92, 15.6], [23.4, 3.92, 15.6]], 'white', 0.04), glow('stade-projecteurs-2', 'ceiling', [[1, 3.92, 20.5], [23.4, 3.92, 20.5]], 'white', 0.04),
+    band('stade-filet', 'north', round(ROOMS.sport, 1.38, [['west', 23.9, 14.1], ['north', 0.1, 10.1]]), 'yellow', 0.03), band('stade-filet-2', 'north', round(ROOMS.sport, 1.38, [['north', 11.9, 23.9], ['east', 14.1, 22.3]]), 'yellow', 0.03),
     // ---- Results: gold all round, ropes along the carpet, the hatch in green.
     glow('bilan-or', 'north', round(ROOMS.bilan, 2.86, [['east', 29.9, 24.1], ['north', 4.9, 0.1], ['west', 24.1, 29.9]]), 'warm', 0.022),
     band('bilan-filet', 'east', along(ROOMS.bilan, 'east', [24.1, 29.9], 0.88), 'yellow', 0.014),

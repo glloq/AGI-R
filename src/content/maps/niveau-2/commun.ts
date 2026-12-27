@@ -9,7 +9,7 @@ export const box = (id: string, label: string, position: readonly [number, numbe
 
 /** Each room as a box [x, z, width, depth], for its decor, its zone and the tests (greg's document, § 6). */
 export const ROOMS = {
-  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], reserve: [3, 8.5, 4, 5.5], sport: [0, 14, 18, 10], bilan: [0, 24, 5, 6],
+  sas: [0, 0, 4, 4], optique: [4, 0, 12, 7], memoire: [7, 7, 9, 7], reserve: [3, 8.5, 4, 5.5], sport: [0, 14, 24, 10], bilan: [0, 24, 5, 6],
 } as const satisfies Record<string, Rect>;
 export type Room2 = keyof typeof ROOMS;
 
@@ -23,10 +23,11 @@ export const LEVEL_3_CODE = 'À DÉFINIR';
 export const WAY_OUT_DUCT = 'sortie';
 /**
  * Test 06, tenths of a second allowed [from the green light to the stop, from the stop to the timed
- * door]: at first, after 3 failures, after 6. A perfect line without the boost takes 116
- * up to the stop; with it 75 to 95, then 110 to 150 up to the door (greg 2026-12-26: the boost must be needed, and the course tense).
+ * door]: at first, after 3 failures, after 6. Same tension as the short course greg found right
+ * (2026-12-27): R-01 on the painted line without the boost takes 340 and 210; with it, corners cut a
+ * little, 230 to 250 and 150 to 175.
  */
-export const COURSE_LIMITS = [[105, 165], [120, 190], [145, 230]] as const;
+export const COURSE_LIMITS = [[285, 200], [330, 230], [400, 280]] as const;
 
 export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2b632';
 
@@ -38,9 +39,9 @@ export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2
  *     z 4  └──────┤                          │
  *     z 7         └────┬─────────↓───────────┤
  *            Réserve ← │ 05 Mémoire          │
- *     z 14 ┌───────────┴─────────↓───────────┴──┐
- *          │ 06 Sport                           │
- *     z 24 ├──↓───┬─────────────────────────────┘
+ *     z 14 ┌───────────┴─────────↓───────────┴────────────┐
+ *          │ 06 Sport : the circuit (`23-sport.ts`)       │
+ *     z 24 ├──↓───┬───────────────────────────────────────┘
  *          │ Bilan│
  *     z 30 └────↓─┘  CLERK's duct
  */
@@ -62,15 +63,15 @@ export function niveau2Plan(): FloorPlanInput {
     ],
     // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`).
     ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 32.3]], hatch: [true, false], capped: [false, true], leds: true }],
-    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11.25, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }],
+    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],
       ['optique-1', 6, 3.8], ['optique-2', 10, 3.8], ['optique-3', 14, 3.8],
       ['memoire-1', 8.6, 10], ['memoire-2', 12.4, 9.6], ['memoire-3', 13.4, 12.4],
       ['reserve-1', 5.2, 11.4],
-      ['sport-1', 3, 16], ['sport-2', 13, 16], ['sport-3', 3, 21], ['sport-4', 13, 20.6],
+      ['sport-1', 5, 16.5], ['sport-2', 17.5, 16.5], ['sport-3', 5, 21.5], ['sport-4', 17.5, 21.5],
       ['bilan-1', 1.6, 26.5], ['bilan-2', 3.4, 26.5],
-    ] as const).map(([id, x, z]) => ({ id, x, z, look: id.startsWith('sport') ? 'tubes' as const : 'panel' as const, color: id.startsWith('memoire') ? '#fff1dc' : '#eef6ff', intensity: id.startsWith('sas') || id.startsWith('bilan') ? 3 : 5 })),
+    ] as const).map(([id, x, z]) => ({ id, x, z, look: id.startsWith('sport') ? 'tubes' as const : 'panel' as const, color: id.startsWith('memoire') ? '#fff1dc' : '#eef6ff', intensity: id.startsWith('sas') || id.startsWith('bilan') ? 3 : id.startsWith('sport') ? 6 : 5 })),
   };
 }
 

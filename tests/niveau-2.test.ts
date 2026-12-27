@@ -6,6 +6,7 @@ import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
 import { CHART } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
+import { cell, CONES, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
 import { PADS, SIMONE } from '../src/content/maps/niveau-2/26-simone';
 import { buttonX, CHANGED, MOTIF, SIGNS } from '../src/content/maps/niveau-2/22-memoire';
 import { exitWords } from '../src/content/exit-words';
@@ -83,22 +84,32 @@ const follow = (world: World, line: Points, end: () => boolean, boost = true) =>
     world.drive(Math.abs(error) > 1.1 ? 0 : 1, Math.max(-1, Math.min(1, -error * 3)), 1 / 30, boost && Math.abs(error) < 0.6);
   }
 };
-const SPRINT: Points = [[2.3, 15.65], [5, 15.6], [7.2, 15.05], [9.7, 16.2], [12.2, 15.05], [14, 15.4], [16.4, 15.6]];
-/** Round the cones, one side then the other. */
-const SLALOM: Points = [[16.4, 15.6], [16.75, 17], [16.55, 18], [15.9, 18.55], [15.4, 18.7], ...[13.65, 11.9, 10.15, 8.4, 6.65].flatMap((x, k) => [[x + 0.87, 19.2], [x, k % 2 ? 18.7 : 19.7]] as const), [5.8, 19.2], [3.5, 19.2]];
-/** On the mark, facing the lane, until the green light. */
-const mark = (world: World) => { expect(goes(world, [3.2, 15.65], [2.3, 15.65])).toBe(true); world.heading = -Math.PI / 2; settle(world, 2.3); expect(course(world)).toBe(1); };
-/** From the mark to the stop in the zone. */
-const sprint = (world: World, boost = true) => { mark(world); follow(world, SPRINT, () => world.player[0] > 16.05, boost); settle(world, 0.7); };
-const slalom = (world: World) => { follow(world, SLALOM, () => world.player[0] < 4.4 || course(world) === 0); settle(world, 0.3); };
+/** The line a player takes: the corners cut a little, close round the barriers and the cones. */
+const race = (leg: readonly (readonly [number, number])[]): Points => leg.flatMap((corner, k): [number, number][] => {
+  const [x, z] = cell(corner), before = leg[k - 1], after = leg[k + 1];
+  if (!before) return [];
+  const [px, pz] = cell(before), [nx, nz] = after ? cell(after) : [x, z];
+  const cones = leg === LEG_2 ? CONES.filter(([cx, cz]) => cz === z && pz === z && cx > x && cx < px).map(([cx, cz, side]): [number, number] => [cx, cz + (side === 'n' ? -0.42 : 0.42)]) : [];
+  const inside = (Math.sign(px - x) + Math.sign(nx - x)) * 0.3, deep = (Math.sign(pz - z) + Math.sign(nz - z)) * 0.3;
+  return [...cones, after ? [x + inside, z + deep] : [x, z]];
+});
+const SPRINT: Points = [[START.x, START.z], ...HURDLES.map(([x, side]) => [x, side === 'n' ? 17.35 : 16.65] as const), ...race(LEG_1)];
+const SLALOM: Points = [cell(LEG_2[0]!), ...race(LEG_2), [2, 19]];
+/** On the mark, facing the straight, until the green light. */
+const mark = (world: World) => { expect(goes(world, [1, 15.4], [1, 17], [START.x, START.z])).toBe(true); world.heading = -Math.PI / 2; settle(world, 2.3); expect(course(world)).toBe(1); };
+/** From the mark to the stop. */
+const sprint = (world: World, boost = true, line = SPRINT) => { mark(world); follow(world, line, () => world.player[0] > 22.3 && world.player[2] > 18.65, boost); settle(world, 0.8); };
+const slalom = (world: World) => { follow(world, SLALOM, () => world.player[0] < 3.4 || course(world) === 0); settle(world, 0.3); };
+/** Straight back along the first row, round its barriers. */
+const BACK: [number, number][] = [[10.2, 17.46], [8.1, 16.54], [6, 17.46], [3.6, 17]];
 const sport = (world: World) => {
-  expect(goes(world, [12.4, 11], [11.25, 12.8], [11.25, 15.2])).toBe(true);
+  expect(goes(world, [12.4, 11], [11, 12.8], [11, 15])).toBe(true);
   settle(world, 9);
   sprint(world);
   slalom(world);
   expect(course(world)).toBe(3);
   mode(world, 'compact');
-  expect(goes(world, [2.5, 20.2], [2.5, 22.5])).toBe(true);
+  expect(goes(world, [2, 20.2], [2, 22.5])).toBe(true);
   settle(world, 2);
 };
 
@@ -106,7 +117,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('a un plan sans défaut, des tracés valides et tient dans les limites', () => {
     expect(checkFloorPlan(floorPlanSchema.parse(niveau2Plan()))).toEqual([]);
     for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
-    expect(room.entities.length).toBeLessThan(500);
+    expect(room.entities.length).toBeLessThan(560);
     expect(handIssues(room)).toEqual([]);
   });
 
@@ -212,11 +223,14 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     }
   });
 
-  it('chaque porte de décor est devant son mur', () => {
+  it('chaque porte de décor est contre un mur, et ne donne sur aucune pièce du plan (greg, 2026-12-27)', () => {
     const doors = room.entities.filter(entity => /^decor-[a-z-]+$/.test(entity.id) && !/-(cadre|nom)$/.test(entity.id));
     expect(doors.length).toBeGreaterThanOrEqual(7);
-    const inside = ([x, , z]: readonly number[]) => Object.values(ROOMS).some(([x0, z0, w, d]) => x! > x0 + 0.075 && x! < x0 + w - 0.075 && z! > z0 + 0.075 && z! < z0 + d - 0.075);
-    expect(doors.filter(door => !inside(door.position)).map(door => door.id)).toEqual([]);
+    const inside = ([x, , z]: readonly number[], edge: number) => Object.values(ROOMS).some(([x0, z0, w, d]) => x! > x0 + edge && x! < x0 + w - edge && z! > z0 + edge && z! < z0 + d - edge);
+    expect(doors.filter(door => !inside(door.position, 0.075)).map(door => door.id)).toEqual([]);
+    // What is behind the wall: half a metre further, away from the side the door is seen from.
+    const behind = ({ position: [x, y, z], yaw }: Entity) => { const [dx, dz] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[(yaw ?? 0) as 0]!; return [x + dx * 0.5, y, z + dz * 0.5]; };
+    expect(doors.filter(door => inside(behind(door), 0)).map(door => door.id)).toEqual([]);
   });
 
   it('test 04 : une erreur, puis le mot d’une autre planche, ne bloquent rien', () => {
@@ -263,23 +277,22 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   });
 
   /** At the entrance of the sport room, the boost given. */
-  const athlete = () => { const world = start(); place(world, 11.25, 15.2); settle(world, 9); return world; };
+  const athlete = () => { const world = start(); place(world, 11, 15); settle(world, 9); return world; };
   const left = (world: World) => world.countdowns()[0]?.seconds;
 
   it('test 06 : le temps écoulé referme la porte, ouvre le retour, et la course se retente', () => {
     const world = athlete();
     expect(world.countdowns()).toEqual([]);
     sprint(world);
-    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour')]).toEqual([2, true, false]);
+    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([2, true, false]);
     // A new countdown for the slalom, on the player's screen.
     expect(left(world)).toBeGreaterThan(COURSE_LIMITS[0][1] / 10 - 1);
-    follow(world, SLALOM, () => world.player[0] < 6);
+    follow(world, SLALOM, () => world.player[0] < 11.4);
     settle(world, COURSE_LIMITS[0][1] / 10);
-    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour')]).toEqual([0, false, true]);
+    expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([0, false, true]);
     expect(world.countdowns()).toEqual([]);
-    // Shut in front, open behind: the way back to the mark is short and free.
-    expect(goes(world, [4, 19.2])).toBe(false);
-    expect(goes(world, [5.9, 18.4], [5.9, 16], [3.6, 15.65])).toBe(true);
+    // Open behind: the way back to the mark is short and free.
+    expect(goes(world, [11, 21], [11, 17.3], ...BACK)).toBe(true);
     sprint(world);
     slalom(world);
     expect(course(world)).toBe(3);
@@ -294,28 +307,28 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     const later = COURSE_LIMITS[0][1] / 10 + 1;
     for (const kind of ['compact', 'tall'] as const) {
       // Under the door, pressed against it, or just before it.
-      for (const x of [6, 5.6, 5.3, 5.26, 5.2, 5.1, 5, 4.9, 4.7, 4.4]) for (const z of [18.8, 19.2, 19.6]) {
+      for (const x of [5, 4.6, 4.3, 4.26, 4.2, 4.1, 4, 3.9, 3.7, 3.4]) for (const z of [18.6, 19, 19.4]) {
         const world = World.restore(direct, saved)!;
         place(world, x, z); mode(world, kind); settle(world, later);
-        expect(course(world), `${kind} ${x} ${z}`).toBe(x < 5.28 ? 3 : 0);
-        expect(world.active('porte-chrono')).toBe(x < 5.28);
+        expect(course(world), `${kind} ${x} ${z}`).toBe(x < 4.28 ? 3 : 0);
+        expect(world.active('porte-chrono')).toBe(x < 4.28);
         expect(World.restore(direct, JSON.parse(JSON.stringify(world.snapshot()))), 'la partie se recharge').toBeDefined();
-        if (x < 5.28) { expect(goes(world, [3.4, 19.2])).toBe(true); mode(world, 'compact'); expect(goes(world, [2.5, 20.2], [2.5, 22.5])).toBe(true); }
+        if (x < 4.28) { expect(goes(world, [2.4, 19])).toBe(true); mode(world, 'compact'); expect(goes(world, [2, 20.2], [2, 22.5])).toBe(true); }
         else {
           // Pushing on the shut door does not open it; the way back does.
-          expect(goes(world, [4, 19.2])).toBe(false);
+          expect(goes(world, [3, 19])).toBe(false);
           expect(course(world)).toBe(0);
-          expect(goes(world, [5.9, 19.2], [5.9, 16], [3.6, 15.65])).toBe(true);
+          expect(goes(world, [5, 19], [5, 17], [3.6, 17])).toBe(true);
         }
       }
       // Rolling through while it shuts, a tenth of a second at a time.
       for (let early = -12; early <= 6; early++) {
         const world = World.restore(direct, saved)!;
-        place(world, 6.1, 19.2); mode(world, kind); world.heading = Math.PI / 2;
+        place(world, 5.1, 19); mode(world, kind); world.heading = Math.PI / 2;
         for (let i = 0; i < 700 && course(world) === 2 && (memo(world, 'chrono') as number) < COURSE_LIMITS[0][1] + early; i++) world.step(0, 0, 1 / 30);
         for (let i = 0; i < 40; i++) world.drive(1, 0, 1 / 30, true);
         settle(world, 0.5);
-        expect(course(world), `${kind} ${early}`).toBe(world.player[0] < 5 ? 3 : 0);
+        expect(course(world), `${kind} ${early}`).toBe(world.player[0] < 4 ? 3 : 0);
       }
     }
   });
@@ -323,9 +336,9 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('test 06 : sans accélérer, même sans faute, le sprint ne passe pas ; après trois échecs le temps s’allonge (greg, 2026-12-26)', () => {
     const world = athlete();
     for (let k = 0; k < 3; k++) {
-      sprint(world, false);
+      sprint(world, false, LINE_1);
       expect([course(world), memo(world, 'course-echecs')]).toEqual([0, k + 1]);
-      follow(world, [...SPRINT].reverse(), () => world.player[0] < 4);
+      expect(goes(world, [world.player[0], 17], [12.6, 17], ...BACK)).toBe(true);
     }
     mark(world);
     expect(left(world)).toBeGreaterThan(COURSE_LIMITS[0][0] / 10 + 0.5);
@@ -334,17 +347,40 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('test 06 : traverser la zone STOP sans s’arrêter ne valide rien ; y revenir valide', () => {
     const world = athlete();
     mark(world);
-    follow(world, [...SPRINT, [17.5, 15.6]], () => world.player[0] > 17.2);
+    follow(world, [...SPRINT, [23, 21]], () => world.player[2] > 20.6);
     expect(course(world)).toBe(1);
-    expect(goes(world, [16.4, 15.6])).toBe(true); settle(world, 0.8);
+    expect(goes(world, [23, 19])).toBe(true); settle(world, 0.8);
     expect(course(world)).toBe(2);
+  });
+
+  it('test 06 : le circuit est long, tourne souvent à angle droit, et rien ne le raccourcit (greg, 2026-12-27)', () => {
+    const long = (line: Points) => line.slice(1).reduce((sum, [x, z], k) => sum + Math.hypot(x - line[k]![0], z - line[k]![1]), 0);
+    expect(long(LINE_1) + long(LINE_2)).toBeGreaterThan(75);
+    expect(LEG_1.length + LEG_2.length - 4).toBeGreaterThanOrEqual(18);
+    // Gates shut (before the first start, and all along a run), no wall lets R-01 through, even jumping.
+    const world = athlete();
+    for (const [a, b] of RETURNS) for (const [from, to] of [[a, b], [b, a]] as const) {
+      place(world, ...cell(from)); mode(world, 'tall');
+      world.apply({ type: 'jump', power: 1 } as WorldAction);
+      expect(goes(world, [...cell(to)] as [number, number]), `${from} → ${to}`).toBe(false);
+    }
+  });
+
+  it('test 06 : une moitié de batterie suffit au niveau et à dix essais, et la recharge est près du départ (greg, 2026-12-27)', () => {
+    expect(room.battery!.startPercent).toBe(50);
+    const world = athlete(), full = world.body.charge!;
+    sprint(world); slalom(world);
+    expect(course(world)).toBe(3);
+    expect((full - world.body.charge!) * 10).toBeLessThan(room.battery!.capacity * 0.5);
+    const { position: [x, , z] } = room.entities.find(entity => entity.id === 'recharge-sport')!;
+    expect(Math.hypot(x - START.x, z - START.z)).toBeLessThan(3);
   });
 
   it('le chronomètre ne dépend pas des images par seconde', () => {
     const time = (step: number) => {
       const world = start();
-      place(world, 11.25, 15.2); settle(world, 9);
-      goes(world, [2.3, 15.65]); settle(world, 2.3);
+      place(world, 11, 15); settle(world, 9);
+      goes(world, [1, 15.4], [1, 17], [START.x, START.z]); settle(world, 2.3);
       const from = memo(world, 'chrono') as number;
       for (let t = 0; t < 8; t += step) world.step(0, 0, step);
       return (memo(world, 'chrono') as number) - from;

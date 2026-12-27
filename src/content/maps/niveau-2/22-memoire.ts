@@ -100,8 +100,8 @@ export default {
       cladding('bande-est', 'Bandeau', ROOMS.memoire, 'east', [7.08, 13.92], [0.95, 1.12], violet),
       cladding('bande-nord-1', 'Bandeau', ROOMS.memoire, 'north', [7.08, 10.33], [0.95, 1.12], violet),
       cladding('bande-nord-2', 'Bandeau', ROOMS.memoire, 'north', [11.97, 15.92], [0.95, 1.12], violet),
-      cladding('bande-sud-1', 'Bandeau', ROOMS.memoire, 'south', [7.08, 10.43], [0.95, 1.12], violet),
-      cladding('bande-sud-2', 'Bandeau', ROOMS.memoire, 'south', [12.07, 15.92], [0.95, 1.12], violet),
+      cladding('bande-sud-1', 'Bandeau', ROOMS.memoire, 'south', [7.08, 10.18], [0.95, 1.12], violet),
+      cladding('bande-sud-2', 'Bandeau', ROOMS.memoire, 'south', [11.82, 15.92], [0.95, 1.12], violet),
       sign('test-05', 'TEST 05 · MÉMOIRE', [13.9, 2.7, 7.085], 'south', [3, 0.42], { background: NAVY }),
       sign('test-05-regle', 'A : des symboles à restituer.\nB : une pièce à surveiller.', [13.9, 2.28, 7.085], 'south', [3, 0.32], { background: PAPER, color: INK }),
       sign('fleche-coin', '← A et B, derrière la cloison', [10.07, 1.62, 9.8], 'east', [2.6, 0.2], { background: YELLOW, color: INK }),
@@ -152,6 +152,6 @@ export default {
   ],
   routes: [
     { id: 'zone-memoire-sol', profile: 'floor-line', color: 'white', width: 0.06, points: [[7.75, 8.1], [9.7, 8.1], [9.7, 11.5], [7.75, 11.5]] },
-    { id: 'circulation-memoire', profile: 'floor-line', color: 'yellow', width: 0.1, arrows: 'forward', points: [[11.15, 7.3], [11.2, 13.7]] },
+    { id: 'circulation-memoire', profile: 'floor-line', color: 'yellow', width: 0.1, arrows: 'forward', points: [[11.15, 7.3], [11, 13.7]] },
   ],
 } satisfies NiveauPart;
