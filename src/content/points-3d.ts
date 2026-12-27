@@ -105,10 +105,11 @@ export interface Grab { readonly index: number; readonly insert?: number }
  * (`middles[i]` sits on part i, between points i and i + 1). A point wins over a « + » at the same
  * place (a short part). `middles` is left out when no point may be added.
  */
-export function grabAt(points: readonly Vec3[], middles: readonly Vec3[] | undefined, project: (at: Vec3) => readonly [number, number], x: number, y: number, radius = GRAB_PX): Grab | undefined {
-  const nearest = (list: readonly Vec3[]) => {
+export function grabAt(points: readonly Vec3[], middles: readonly (Vec3 | undefined)[] | undefined, project: (at: Vec3) => readonly [number, number], x: number, y: number, radius = GRAB_PX): Grab | undefined {
+  const nearest = (list: readonly (Vec3 | undefined)[]) => {
     let best: { index: number; distance: number } | undefined;
     list.forEach((at, index) => {
+      if (!at) return;
       const [sx, sy] = project(at);
       const distance = Math.hypot(sx - x, sy - y);
       if (distance <= radius && (!best || distance < best.distance)) best = { index, distance };

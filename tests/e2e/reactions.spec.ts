@@ -68,7 +68,9 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   // ORCH-CLAIR: the families, then each object by its name; a level without animation or terminal says why.
   await expect(card.locator('[data-rx-pick-family]')).toHaveCount(9);
   await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="e:free-lamp"]')).toBeVisible();
-  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="dialogue"]')).toHaveAttribute('aria-disabled', 'true');
+  // Without any dialogue, the action makes the first one (docs/200): it is offered, never greyed.
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="dialogue"]')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="terminal"]')).toHaveAttribute('aria-disabled', 'true');
   await card.locator('[data-rx-pick="wait"]').click();
   await expect(card.locator('[data-rx-picker]')).toHaveCount(0);
   await card.locator('[data-key="do.1.seconds"]').fill('2');

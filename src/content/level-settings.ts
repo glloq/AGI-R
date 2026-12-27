@@ -42,14 +42,19 @@ export type CapabilityStart = z.infer<typeof capabilityStartSchema>;
 
 /**
  * What a reaction may do to a capability while playing (v40, ADR 0087): show it in the HUD or hide
- * it, break or repair it, switch it off or back on, or install it as its floppy would. None of them
+ * it, break or repair it, switch it off or back on, install it as its floppy would, or show on the
+ * screen how to use it until the player has done so once (`teach`). None of them
  * goes past the level: a capability `off` here stays off.
  */
-export const capabilityOps = ['reveal', 'hide', 'fault', 'repair', 'disable', 'enable', 'grant'] as const;
+export const capabilityOps = ['reveal', 'hide', 'fault', 'repair', 'disable', 'enable', 'grant', 'teach'] as const;
 export type CapabilityOp = typeof capabilityOps[number];
+/** The capabilities whose use can be shown to the player, step by step on the screen (`runtime/photo-lesson.ts`). */
+export const taughtCapabilities: readonly CapabilityId[] = ['camera'];
+/** What the reactions may do to this capability. */
+export const capabilityOpsOf = (id: CapabilityId): readonly CapabilityOp[] => capabilityOps.filter(op => op !== 'teach' || taughtCapabilities.includes(id));
 export const capabilityOpLabels: Readonly<Record<CapabilityOp, string>> = {
   reveal: 'Faire connaître', hide: 'Cacher', fault: 'Mettre en panne', repair: 'Réparer',
-  disable: 'Couper', enable: 'Rétablir', grant: 'Installer',
+  disable: 'Couper', enable: 'Rétablir', grant: 'Installer', teach: 'Montrer comment utiliser',
 };
 
 /**

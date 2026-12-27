@@ -1,3 +1,4 @@
+import { zoneOverRoom } from '../content/zone-room';
 import { armPlaces, beltSpot, MARK_WORDS, PALLET_CARRIERS, PART_MARKS, PART_SHAPES, type PartShape } from '../content/parts';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { fittable } from '../content/fittings';
@@ -16,6 +17,9 @@ const SHAPES: Record<PartShape, string> = {
 const MOST_COLORS = 12;
 const MOST_VEHICLES = 4;
 
+/** What a zone watches besides pieces: R-01 (nothing written), or a vehicle and its load. */
+const ZONE_WATCHES = [['', 'R-01'], ['any', 'Tout véhicule'], ['loaded', 'Véhicule chargé'], ['full', 'Véhicule plein'], ['empty', 'Véhicule sans pièces']] as const;
+
 /** Whether this object is a machine of a production line with something to choose here. */
 export const hasPartsSection = ({ mechanism }: Entity) => ['part-source', 'part-station', 'part-arm', 'part-exit'].includes(mechanism?.type ?? '')
   // A zone of its own may watch for the pieces (docs/172), not one that belongs to a duct, a pit or a landing.
@@ -28,7 +32,7 @@ export const hasPartsSection = ({ mechanism }: Entity) => ['part-source', 'part-
  */
 export function partsSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
   const mechanism = entity.mechanism as PartMechanism;
-  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Ligne de production'));
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, mechanism.type === 'zone' ? 'Zone' : 'Ligne de production'));
   section.dataset.partsSettings = mechanism.type;
   /** Keys set to undefined are taken off. */
   const write = (change: Record<string, unknown>, live = false) => {
@@ -78,7 +82,28 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
   if (mechanism.type === 'zone') {
     // The sensor made for it sees nothing else; a plain zone can also watch for R-01 or a vehicle.
     const only = entity.model === 'part-sensor';
-    section.append(pick('Détecte les pièces', 'part', mechanism.part ?? '', [...(only ? [] : [['', 'Non : R-01 ou un véhicule']] as const), ['any', 'Toutes les pièces'], ...shapes]));
+    // One choice for what it watches: R-01, a vehicle or the pieces of a line (docs/200).
+    const pieces = [['any', 'Toutes les pièces'], ...shapes] as const;
+    const watched = el('select', {}, ...(only ? [] : ZONE_WATCHES.map(([value, text]) => el('option', { value: `v:${value}` }, text))),
+      el('optgroup', { label: 'Pièces d’une ligne de production' }, ...pieces.map(([value, text]) => el('option', { value }, text))));
+    watched.value = mechanism.part ?? `v:${mechanism.vehicle ?? ''}`;
+    watched.setAttribute('aria-label', 'Réagit à');
+    watched.dataset.parts = 'part';
+    watched.onchange = () => write(watched.value.startsWith('v:') ? { vehicle: watched.value.slice(2) || undefined, part: undefined, partColor: undefined, partMark: undefined } : { part: watched.value, vehicle: undefined });
+    section.append(el('label', { className: 'settings-slider' }, 'Réagit à', watched));
+    if (mechanism.vehicle) section.append(hint('Un véhicule est un robot mobile qui suit un trajet. R-01 ne la déclenche plus : reliée à une porte, elle fait une trappe réservée aux véhicules.'));
+    const over = !only && !entity.model && room ? zoneOverRoom(room, entity) : undefined;
+    if (over) {
+      const cover = el('button', { type: 'button', title: `La zone prend toute la pièce « ${over.label} », à 30 cm des murs` }, '⛶ Couvrir toute la pièce');
+      cover.dataset.zoneCover = '';
+      cover.disabled = JSON.stringify([over.zone.position, over.zone.size]) === JSON.stringify([entity.position, entity.size]);
+      cover.onclick = () => {
+        let next: Entity | undefined;
+        update(entity.id, item => (next = room && zoneOverRoom(room, item)?.zone) ?? item);
+        if (next) section.replaceWith(partsSection(next, update, room, edit));
+      };
+      section.append(cover);
+    }
     if (!mechanism.part) return section;
     section.append(pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
     section.append(pick('Avec la trace', 'partMark', mechanism.partMark ?? '', [['', 'Peu importe'], ...marks]));

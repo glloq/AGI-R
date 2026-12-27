@@ -76,6 +76,26 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions, 
     if (html) node.innerHTML = html;
     return node;
   };
+  /** A click on the thumbnail enlarges the photo (no projector in the level); another click, « Fermer » or Escape puts it back. */
+  let zooms = false;
+  let wanted = '';
+  let enlarged: ReturnType<typeof import('./photo-enlarged').openPhoto> | undefined;
+  const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); enlarge(''); } };
+  function enlarge(url: string) {
+    wanted = url;
+    if (!url) {
+      enlarged?.remove();
+      enlarged = undefined;
+      window.removeEventListener('keydown', closeOnEscape, true);
+      return;
+    }
+    if (enlarged) { enlarged.show(url); return; }
+    void import('./photo-enlarged').then(module => {
+      if (!wanted || enlarged) return;
+      enlarged = module.openPhoto(host, wanted, () => enlarge(''));
+      window.addEventListener('keydown', closeOnEscape, true);
+    }, () => { wanted = ''; });
+  }
   // Photo slots: the last photo in front, the kept one behind it (right and lower).
   const slots = el('div', { className: 'photo-slots' });
   const slot = (id: PhotoSlotId, label: string) => {
@@ -84,7 +104,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions, 
     const image = el('img', { alt: label });
     if (id === 'last') image.className = 'robot-thumbnail';
     button.append(image);
-    button.onclick = () => actions.select(id);
+    button.onclick = () => (zooms && id === 'last' ? enlarge(wanted ? '' : image.src) : actions.select(id));
     return { button, image };
   };
   const memorySlot = slot('memory', 'Photo gardée en mémoire');
@@ -122,7 +142,11 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions, 
           ready();
         }, () => { loading = false; });
       }
+      // Docs/198: a level without a projector has a plain camera, one picture that a click enlarges.
+      const plain = next.projector === 'hidden';
+      if (wanted && (!plain || !next.last)) enlarge('');
       const fields = [
+        plain,
         next.last, next.memory, next.selected, next.canMemorize, next.disk?.label, next.disk?.index, next.disk?.count, next.disk?.protected,
         next.undo.last, next.undo.memory,
       ];
@@ -140,12 +164,16 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions, 
       keep.title = next.disk?.protected ? `Disquette ${diskName} protégée en écriture` : `Enregistrer la dernière photo sur la disquette ${diskName} (une photo par disquette)`;
       keep.querySelector('span')!.textContent = next.disk?.protected ? 'Protégée' : 'Garder';
       memorySlot.button.title = `Photo de la disquette ${diskName} : cliquer pour la projeter`;
-      undoLast.hidden = !next.undo.last;
+      undoLast.hidden = plain || !next.undo.last;
+      lastSlot.button.title = plain ? 'Dernière photo du robot : cliquer pour l’agrandir' : 'Dernière photo du robot : cliquer pour la projeter';
+      zooms = plain;
+      if (wanted && next.last) enlarge(next.last);
       undoDisk.hidden = !next.undo.memory;
       nextDisk.hidden = !next.disk || next.disk.count < 2;
     },
     dispose() {
       disposed = true;
+      enlarge('');
       controls?.dispose();
       slots.remove();
     },

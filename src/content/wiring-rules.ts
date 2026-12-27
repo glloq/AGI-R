@@ -1,3 +1,4 @@
+import { isSecondLeaf } from './approach-door';
 import { leadOfBelt } from './belt-lead';
 import { freshId } from './animation/edit';
 import type { AnimationClip } from './animation/schema';
@@ -149,7 +150,7 @@ export function ruleSources(room: RoomLike): RuleSource[] {
   for (const entity of room.entities) {
     const output = entity.mechanism ? ports[entity.mechanism.type].output : undefined;
     // A state reader is listed once, by what it reads.
-    if (!entity.mechanism || !output || readers.has(entity.id)) continue;
+    if (!entity.mechanism || !output || readers.has(entity.id) || isSecondLeaf(entity.id)) continue;
     out.push({ key: entity.id, label: entity.label, subject: entity.label, group: isLogic(entity.mechanism.type) ? 'logic' : 'object', type: output, entity: entity.id });
   }
   return [...out.filter(source => source.group === 'object'), ...states, ...out.filter(source => source.group === 'logic')];

@@ -12,6 +12,7 @@ import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
 
 const door = (id: string) => ({ id, label: 'Porte', position: [-3, 0.45, -3], size: [0.8, 0.9, 0.13], color: '#dd8050', solid: true, mechanism: { type: 'door', travel: [0, 0.95, 0] } });
+const lamp = (id: string, x: number) => ({ id, label: `Lampe ${x}`, position: [x, 0.5, 3], size: [0.1, 0.1, 0.1], color: '#888888', solid: false, mechanism: { type: 'lamp' } });
 const plate = (id: string, x: number) => ({ id, label: `Plaque ${id}`, position: [x, 0.02, -1], size: [0.5, 0.04, 0.5], color: '#888888', solid: false, mechanism: { type: 'plate' } });
 const base = (more: Record<string, unknown> = {}, links: unknown[] = []): Room =>
   roomSchema.parse({ ...animatedRoom({ entities: [toggle('s'), door('d'), plate('p', 2), plate('q', 3)], links }), ...more });
@@ -47,8 +48,8 @@ test('identifiants : un nom devient un identifiant libre', () => {
 });
 
 test('modèles : chacun écrit des réactions valides avec les objets de la salle, la sélection d’abord', () => {
-  const room = base({ entities: [...base().entities, ...['s2', 's3'].map(id => ({ ...toggle(id), label: id })),
-    { id: 'slime', label: 'Slime', position: [2, 0.35, 2], size: [0.7, 0.7, 0.7], color: '#ef1b17', solid: true, slime: { temper: 'hunter' } }] });
+  const room = base({ entities: [...base().entities, ...['s2', 's3', 's4'].map(id => ({ ...toggle(id), label: id })), ...[1, 2, 3, 4].map(k => lamp(`l${k}`, k)),
+    { id: 'slime', label: 'Slime', position: [2, 0.35, 2], size: [0.7, 0.7, 0.7], color: '#ef1b17', solid: true, slime: { temper: 'hunter' } }, { id: 'clerk', label: 'CLERK', position: [-2, 0.5, 2], size: [1, 1, 0.6], color: '#888888', solid: true, mechanism: { type: 'clerk' } }] });
   for (const model of reactionModels) {
     const result = applyModel(room, model, ['q']);
     expect('refusal' in result ? result.refusal : '', model.id).toBe('');

@@ -116,10 +116,14 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
   // created here; its card opens at the right, the graph kept.
   const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
-  add.append(new Option('+ Autre…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
+  add.append(new Option('+ Énigme, autre…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
   const models = document.createElement('optgroup');
   models.label = 'Énigmes toutes prêtes';
-  reactionModels.forEach((model, index) => models.append(new Option(model.label, `model:${index}`)));
+  reactionModels.forEach((model, index) => {
+    const option = new Option(model.label, `model:${index}`);
+    option.title = model.hint;
+    models.append(option);
+  });
   add.append(models);
   add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
   add.hidden = !make;

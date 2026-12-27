@@ -91,6 +91,8 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   // The robot starts inside a solid object: it cannot move (16 cm above its start point).
   const start = [room.spawn[0], room.spawn[1] + 0.16, room.spawn[2]];
   for (const entity of room.entities) {
+    // Its start capsule holds it: that is where it starts (docs/200).
+    if (entity.mechanism?.type === 'capsule' && entity.mechanism.start) continue;
     if (entity.solid && !entity.shape && inside(entity, start)) {
       issues.push({ severity: 'error', text: `Le départ du robot est dans « ${entity.label} » : déplacez le robot ou l’objet.`, entity: entity.id });
     }

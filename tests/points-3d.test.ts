@@ -46,3 +46,10 @@ describe('modèle unique de points 3D (POINTS-1)', () => {
     expect(crosses.lines).toHaveLength(2);
   });
 });
+
+it('un « + » absent (côté trop court à l’écran) ne prend pas le clic et garde le rang des autres', () => {
+  const flat = (at: readonly [number, number, number]) => [at[0], at[2]] as const;
+  const points = [[0, 0, 0], [40, 0, 0], [240, 0, 0]] as const;
+  expect(grabAt(points, [undefined, [140, 0, 0]], flat, 20, 0)).toBeUndefined();
+  expect(grabAt(points, [undefined, [140, 0, 0]], flat, 140, 0)).toEqual({ index: 2, insert: 1 });
+});

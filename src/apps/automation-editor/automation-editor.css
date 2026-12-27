@@ -384,6 +384,8 @@
 .rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .rx-row select { height: 26px; max-width: 16rem; min-width: 0; padding: 1px 4px; box-sizing: border-box; }
 .rx-row input[type="text"] { height: 26px; width: 13rem; max-width: 100%; box-sizing: border-box; font-size: .82rem; }
+/* The words of an AI: the whole line, as high as they are long. */
+.rx-words { flex: 1 1 100%; width: 100%; box-sizing: border-box; min-height: 30px; padding: 5px 7px; resize: none; overflow: hidden; font: inherit; font-size: .86rem; line-height: 1.35; }
 .rx-number { width: 5.2em; height: 26px; box-sizing: border-box; font-size: .82rem; }
 .rx-lead { min-width: 1.6em; color: var(--muted); font-size: .78rem; text-align: right; }
 .rx-step > .rx-row { padding: 2px 4px; border: 1px solid transparent; border-radius: 6px; }
@@ -608,6 +610,13 @@
 /* PM-5 : copier une logique pour d'autres objets, coller des actions. */
 .rx-retarget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 8px; border: 1px dashed var(--line, #556); border-radius: 6px; }
 .rx-retarget-help { flex-basis: 100%; margin: 0; }
+.rx-puzzle { margin: 6px 0; padding: 5px 8px; border: 1px solid #2c3f4c; border-radius: 6px; }
+.rx-puzzle summary { cursor: pointer; font-size: .82rem; }
+.rx-puzzle-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 5px 12px; margin-top: 6px; }
+.rx-puzzle > .rx-add { margin-top: 8px; }
+.rx-puzzle-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 6px; font-size: .78rem; }
+.rx-puzzle-row span { color: var(--muted); }
+.rx-puzzle-row select { width: 100%; min-width: 0; }
 .rx-retarget-row { display: inline-flex; align-items: center; gap: 4px; }
 .rx-step-add .rx-paste { margin-left: 6px; }
 /* PM-6 : clic droit sur un objet de la vue 3D. */
