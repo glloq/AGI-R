@@ -4,7 +4,7 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
-import { CHART } from '../src/content/maps/niveau-2/21-optique';
+import { BOOTH, CHART, HIGH_WORD, NECK, SLOTS } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { cell, CONES, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
 import { PADS, SIMONE } from '../src/content/maps/niveau-2/26-simone';
@@ -15,6 +15,8 @@ import { floorPlanSchema, type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { routeSchema } from '../src/content/route-schema';
 import { withRobotStart } from '../src/apps/robot-settings';
+import { intersectBox } from '../src/core/segment';
+import { robotSight } from '../src/runtime/photo-sight';
 import { inspectable } from '../src/runtime/affordance';
 import type { WorldAction } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
@@ -193,6 +195,30 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
         expect(world.player[0]).toBeLessThan(CHART.barrier);
       }
     }
+  });
+
+  it.runIf(NECK)('test 04 : le mot de la planche 2 ne se voit que cou sorti, de près ; pas de saut dans la salle (greg, 2026-12-27)', () => {
+    const world = start();
+    const panels = room.entities.filter(entity => entity.id.startsWith('cabine-haute-'));
+    /** Whether the eye sees the middle of the word: the straight line meets no panel of the booth. */
+    const sees = () => {
+      const { eye } = robotSight(world, { height: world.body.head, yaw: 0, pitch: 0, roll: 0 }), to: [number, number, number] = [BOOTH.back - 0.01, HIGH_WORD.y, SLOTS.high[0]];
+      return !panels.some(({ position, size }) => intersectBox(eye, to, position, size) !== null);
+    };
+    const look = (x: number) => { place(world, x, SLOTS.high[0]); world.heading = -Math.PI / 2; return sees(); };
+    const everywhere = Array.from({ length: 36 }, (_, k) => BOOTH.front - 0.24 - k * 0.2);
+    place(world, 9, 3.77); settle(world, 1);
+    expect(world.can('jump')).toBe(false);
+    for (const kind of ['compact', 'tall'] as const) { mode(world, kind); expect(everywhere.filter(look), kind).toEqual([]); }
+    // The neck out: seen up close, and with a notch to spare.
+    place(world, 12.1, 3.77);
+    for (let k = 0; k < 4; k++) expect(world.apply({ type: 'head', direction: 1 })).toBe(true);
+    expect([12.15, 12.05].map(look)).toEqual([true, true]);
+    world.apply({ type: 'head', direction: 1 });
+    expect([12.15, 12, 11.85].map(look)).toEqual([true, true, true]);
+    expect(look(9)).toBe(false);
+    place(world, 11, 15); settle(world, 1);
+    expect(world.can('jump')).toBe(true);
   });
 
   it('SIMONE : R-01 pousse les touches avec la tête, se trompe, recommence et gagne ; rien ne l’oblige à y passer (greg, 2026-12-27)', () => {
