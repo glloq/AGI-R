@@ -1,7 +1,7 @@
 import { planSegments, roomAt, roomRects } from './floor-plan';
 import { ductFootprint, junctionAt } from './floor-plan-ducts';
 import { servedStoreys, liftFrom } from './floor-plan-lifts';
-import { stairsShape, storeyCount, storeyElevation, storeyPlan } from './floor-plan-storeys';
+import { stairsShape, storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import { intersection } from './plan-rects';
 import { ports, type Entity, type FloorPlan, type Mechanism, type Room } from './room';
 
@@ -109,11 +109,12 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   const above = new Map<string, string>();
   const root = (id: string): string => { let at = id; while (above.has(at)) at = above.get(at)!; return at; };
   const join = (...ids: (string | undefined)[]) => {
-    const [first, ...others] = ids.filter((id): id is string => id !== undefined);
+    // The upper part of a tall room is that room (PIECES-23).
+    const [first, ...others] = ids.filter((id): id is string => id !== undefined).map(id => tallRoomOf(plan, id)?.id ?? id);
     if (first === undefined) return;
     for (const other of others) { const [a, b] = [root(first), root(other)]; if (a !== b) above.set(b, a); }
   };
-  const storeys = Array.from({ length: storeyCount(plan) }, (_, storey) => ({ ...plan, rooms: plan.rooms.filter(item => (item.storey ?? 0) === storey) }));
+  const storeys = Array.from({ length: storeyCount(plan) }, (_, storey) => ({ ...plan, rooms: storeyPlan(plan, storey).rooms }));
   const at = (storey: number, x: number, z: number) => storeys[storey] && roomAt(storeys[storey], x, z)?.id;
   const touching = (storey: number, rect: { x: number; z: number; width: number; depth: number }) =>
     (storeys[storey]?.rooms ?? []).filter(item => roomRects(item).some(part => intersection(part, rect))).map(item => item.id);

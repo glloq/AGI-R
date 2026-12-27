@@ -2,6 +2,7 @@ import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, 
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import { flightSides, sideModes, stairTrims } from './floor-plan-stair-trims';
+import { inRoom, roomCeilingY } from './room-rects';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -19,6 +20,7 @@ const round = (value: number) => Math.round(value * 10000) / 10000;
 
 type Storeyed = { readonly storey?: number | undefined };
 const storeyOf = (item: Storeyed) => item.storey ?? 0;
+type PlanRoom = FloorPlan['rooms'][number];
 
 /** Number of storeys of a plan (1 without `storeys`). */
 export const storeyCount = (plan: Pick<FloorPlan, 'storeys'>) => plan.storeys?.length ?? 1;
@@ -46,10 +48,90 @@ export function storeyHeight(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial
   const fixed = plan.storeys?.[storey]?.height;
   if (fixed !== undefined) return fixed;
   const rooms = plan.rooms.filter(room => storeyOf(room) === storey);
-  return Math.max(plan.height, ...rooms.map(room => (room.height ?? plan.height) + (room.raise ?? 0)));
+  return Math.max(plan.height, ...rooms.map(room => roomCeilingY(plan, room) + (room.raise ?? 0)));
 }
 
-/** The plan of one storey: its own rooms, walls, pillars, lamps, openings, ducts, and the teleports between its ducts. */
+/**
+ * Rooms taller than their storey (PIECES-19, greg 2026-12-18: « gérer la hauteur des pièces d'un étage,
+ * des pièces plus grandes ou plus petites sur un même étage »). A storey of a fixed height keeps the
+ * storey above where it is; a room taller than it goes up through the storeys above: built as itself up
+ * to its storey's height, then as open rooms (no floor, PIECES-14) of the same footprint on each storey
+ * it crosses, up to its own ceiling. Nothing may stand over it there.
+ */
+export function tallRoomPieces(plan: FloorPlan, room: PlanRoom): { storey: number; height: number }[] {
+  if (plan.storeys?.[storeyOf(room)]?.height === undefined) return [];
+  const count = storeyCount(plan);
+  const top = storeyElevation(plan, storeyOf(room)) + roomCeilingY(plan, room);
+  const pieces: { storey: number; height: number }[] = [];
+  for (let above = storeyOf(room) + 1; above < count && top > storeyElevation(plan, above) + 0.05; above++) {
+    const floor = storeyElevation(plan, above);
+    // Each piece stops at its storey, the last one at the room's own ceiling.
+    const over = above + 1 < count && top > storeyElevation(plan, above + 1) + 0.05;
+    pieces.push({ storey: above, height: round(Math.max(0.3, over ? storeyHeight(plan, above) : top - floor)) });
+  }
+  return pieces;
+}
+
+/** The upper parts of a tall room, as rooms of the storeys it crosses. */
+function piecesAsRooms(plan: FloorPlan, room: PlanRoom): PlanRoom[] {
+  const { raise: _raise, elevation: _elevation, skirting: _skirting, ...rest } = room;
+  void _raise;
+  void _elevation;
+  void _skirting;
+  const pieces = tallRoomPieces(plan, room);
+  return pieces.map((piece, index) => ({ ...rest, id: `${room.id}-haut-${index + 1}`, storey: piece.storey, height: piece.height, open: true, lights: index === pieces.length - 1 ? room.lights : false }) as PlanRoom);
+}
+
+/** The room a part of a tall room comes from (`hall-haut-1` → `hall`), or undefined for a room of its own. */
+export function tallRoomOf(plan: Pick<FloorPlan, 'rooms'>, id: string): PlanRoom | undefined {
+  if (plan.rooms.some(room => room.id === id && !room.open)) return undefined;
+  const base = /^(.+)-haut-\d+$/.exec(id)?.[1];
+  return base === undefined ? undefined : plan.rooms.find(room => room.id === base);
+}
+
+/** The plan as built (PIECES-19): each room taller than its storey cut at it, open rooms above for the rest. */
+export function withTallRooms(plan: FloorPlan): FloorPlan {
+  if (storeyCount(plan) < 2 || !plan.storeys?.some(item => item.height !== undefined)) return plan;
+  const added: PlanRoom[] = [];
+  const tops = new Map<PlanRoom, number>();
+  const rooms = plan.rooms.map(room => {
+    const pieces = piecesAsRooms(plan, room);
+    if (!pieces.length) return room;
+    added.push(...pieces);
+    tops.set(room, pieces.at(-1)!.storey!);
+    return { ...room, height: round(storeyHeight(plan, storeyOf(room)) - (room.elevation ?? 0)) };
+  });
+  if (!added.length) return plan;
+  // A lamp laid in it hangs from its ceiling, at the top.
+  const lamps = plan.lamps.map(lamp => {
+    const top = [...tops].find(([room]) => storeyOf(room) === storeyOf(lamp) && inRoom(room, lamp.x, lamp.z))?.[1];
+    return top === undefined ? lamp : { ...lamp, storey: top };
+  });
+  return { ...plan, rooms: [...rooms, ...added], lamps };
+}
+
+/** The pillars and interior walls of a tall room, up to its ceiling in one piece (they are built on its own storey). */
+export function withTallPosts(plan: FloorPlan, entities: Entity[], roomOf: (item: { readonly pillar?: FloorPlan['pillars'][number]; readonly partition?: FloorPlan['partitions'][number] }) => PlanRoom | undefined): Entity[] {
+  const heights = new Map<string, number>();
+  const note = (key: string, room: PlanRoom | undefined) => {
+    if (room && tallRoomPieces(plan, room).length) heights.set(key, roomCeilingY(plan, room) - (room.elevation ?? 0));
+  };
+  for (const pillar of plan.pillars) note(`plan-pillar-${pillar.id}`, roomOf({ pillar }));
+  for (const partition of plan.partitions) note(`plan-partition-${partition.id}`, roomOf({ partition }));
+  if (!heights.size) return entities;
+  return entities.map(entity => {
+    const height = heights.get(entity.id) ?? (entity.id.startsWith('plan-partition-') ? heights.get(entity.id.replace(/-\d+(-e\d+)?$/, '')) : undefined);
+    if (height === undefined) return entity;
+    const bottom = entity.position[1] - entity.size[1] / 2;
+    return { ...entity, position: [entity.position[0], round(bottom + height / 2), entity.position[2]], size: [entity.size[0], round(height), entity.size[2]] } as Entity;
+  });
+}
+
+/**
+ * The plan of one storey: its own rooms, walls, pillars, lamps, openings, ducts, and the teleports between
+ * its ducts. A room of a storey below that goes up through it is there too, as an open room (PIECES-23):
+ * a wall between it and a room of this storey has two sides, so an opening there leads somewhere.
+ */
 export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   const mine = <T extends Storeyed>(items: readonly T[]) => items.filter(item => storeyOf(item) === storey).map(item => {
     const copy = { ...item } as T & { storey?: number };
@@ -65,7 +147,7 @@ export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   delete rest.lifts;
   delete rest.wells;
   return {
-    ...rest, rooms: mine(plan.rooms), pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
+    ...rest, rooms: [...mine(plan.rooms), ...mine(plan.rooms.filter(room => storeyOf(room) < storey).flatMap(room => piecesAsRooms(plan, room)))], pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
     ducts, doors: mine(plan.doors), portals: plan.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)), stairs: mine(plan.stairs),
   };
 }
@@ -76,6 +158,9 @@ export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
  * get a suffix; teleports that join two storeys stay.
  */
 export function withStorey(plan: FloorPlan, storey: number, edited: FloorPlan): FloorPlan {
+  // The upper part of a room of a storey below is that room's: it is set there, never kept here.
+  const parts = new Set(edited.rooms.filter(room => tallRoomOf(plan, room.id)).map(room => room.id));
+  if (parts.size) edited = { ...edited, rooms: edited.rooms.filter(room => !parts.has(room.id)) };
   const others = <T extends Storeyed>(items: readonly T[]) => items.filter(item => storeyOf(item) !== storey);
   const taken = new Set([...others(plan.stairs), ...others(plan.rooms), ...others(plan.pillars), ...others(plan.lamps), ...others(plan.partitions), ...others(plan.ducts), ...others(plan.doors)].map(item => (item as unknown as { id: string }).id));
   const renamed = new Map<string, string>();

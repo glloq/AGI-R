@@ -1,4 +1,5 @@
 import { roomRects } from './floor-plan-data';
+import { roomFloorY } from './room-rects';
 import { numberedName } from './numbered-name';
 import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
@@ -49,7 +50,7 @@ export function withFloorHatches(plan: FloorPlan, entities: Entity[]): Entity[] 
     if (hatchProblems({ ...plan, hatches: [hatch] }).length) continue;
     const rect = square(hatch);
     const room = roomHolding(plan, hatch.storey, rect)!;
-    const floor = round(storeyElevation(plan, hatch.storey) + (room.raise ?? 0));
+    const floor = round(storeyElevation(plan, hatch.storey) + roomFloorY(room));
     all = cutSlabs(all, rect, round(floor + 0.02), round(floor - 1.2));
     all.push({
       id: `plan-hatch-${hatch.id}`, label: numberedName('Trappe', hatch.id), structure: 'floor', solid: true, ...LEAF_LOOK,

@@ -5,7 +5,7 @@ import type { Entity } from '../../../room';
 
 /** The big posters of the hall (greg: five at most in the arrival room): where along which wall, share of its height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number, string][] = [
-  [4.2, 'south', 0.75, 'agir-z'], [6.4, 'south', 0.5, 'agir-recharger'], [1.6, 'west', 0.6, 'agir-energie'],
+  [4.2, 'south', 0.75, 'agir-z'], [1.6, 'west', 0.6, 'agir-energie'],
 ];
 /** Radius of the signal cable. */
 const r = 0.012;
@@ -22,6 +22,7 @@ export default {
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
     // What is still to judge on the ground floor (docs/178), nearest first.
     add(board('panneau-accueil', 'À essayer', [
+      'Passage au sud : le grand hall.',
       'Salle rouge et mur sud : 11 tables [E].',
       'Mur ouest : levier, manivelle [E].',
       'Mur sud : CLERK. Au sol : Z-PET [E].',

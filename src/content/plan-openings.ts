@@ -13,10 +13,10 @@ type Vec3 = readonly number[];
 
 /** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
 export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string): PlanDoor | undefined {
-  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step)-(.+)$/.exec(id);
+  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step|rail)-(.+)$/.exec(id);
   if (!match) return undefined;
-  // A step ends with its side (« plan-step-<door>-1 »); every other part with the door's id.
-  return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
+  // A step and a guard rail end with their side (« plan-step-<door>-1 »); every other part with the door's id.
+  return match[1] === 'step' || match[1] === 'rail' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
 }
 
 /** The part that stands for an opening in the view and the inspector: its leaf, else its frame, lintel or sill (an arch has none). */

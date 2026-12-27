@@ -152,7 +152,7 @@ uniform vec4 agiFixedRoomBox;
 uniform vec4 agiFixedStoreys;
 float agiFixedRoomAt( vec3 p ) {
   // Each storey in its own rows of the grid (lot GR-12, room-mask.ts \`foldZ\`).
-  p.z += agiFixedStoreys.w * ( step( agiFixedStoreys.x, p.y ) + step( agiFixedStoreys.y, p.y ) );
+  p.z += agiFixedStoreys.w * ( step( agiFixedStoreys.x, p.y ) + step( agiFixedStoreys.y, p.y ) + step( agiFixedStoreys.z, p.y ) );
   vec2 uv = ( p.xz - agiFixedRoomBox.xy ) / agiFixedRoomBox.zw;
   if ( agiFixedRoomOn < 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 0.0;
   return floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 );

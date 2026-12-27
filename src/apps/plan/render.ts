@@ -1,4 +1,5 @@
-import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { roomFloorY } from '../../content/room-rects';
 import { stairsShape } from '../../content/floor-plan-storeys';
 import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, ductWidth, DUCT, openingPlaces, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
@@ -234,7 +235,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.fillStyle = overlay.resources ? '#ffffff' : '#b5c3cb';
       ctx.fillText(overlay.resources ? usage?.text ?? '—' : room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
       // A raised floor (PL-10b-3) and a ceiling of its own (PL-15).
-      const notes = [room.raise ? `Sol ↑ ${Math.round(room.raise * 100)} cm` : '', room.height !== undefined ? `Plafond ${fixed(room.height)} m` : ''].filter(Boolean);
+      const notes = [room.elevation ? `Posée à ${fixed(room.elevation)} m` : '', room.raise ? `Sol ↑ ${Math.round(room.raise * 100)} cm` : '', room.height !== undefined ? `Plafond ${fixed(room.height)} m` : ''].filter(Boolean);
       if (notes.length) {
         ctx.fillStyle = '#ffd98a';
         ctx.fillText(notes.join(' · '), cx, cz + 28);
@@ -298,7 +299,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       });
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
-    const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
+    const raiseAt = (x: number, z: number) => roomFloorY(roomAt(plan, x, z));
     for (const ramp of ductRamps(duct, raiseAt, plan.ducts)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
     // A way out through a raised floor (PL-10b-3b): its stairs, and its floor hatch outlined.
     for (const end of ductEnds(duct, raiseAt, plan.ducts)) {

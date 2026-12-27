@@ -66,7 +66,7 @@ export class RoomSight {
   constructor({ floorPlan, entities }: { readonly floorPlan: Pick<FloorPlan, 'rooms' | 'doors' | 'ducts' | 'height'>; readonly entities: Room['entities'] }) {
     this.rects = floorPlan.rooms.map(room => [room, ...(room.parts ?? [])]);
     this.seen = [...this.rects.map(() => true), true];
-    this.top = Math.max(floorPlan.height, ...floorPlan.rooms.map(room => room.height ?? 0));
+    this.top = Math.max(floorPlan.height, ...floorPlan.rooms.map(room => (room.elevation ?? 0) + (room.height ?? floorPlan.height)));
     const byId = new Map(entities.map(entity => [entity.id, entity]));
     for (const door of floorPlan.doors) {
       const rooms = this.beside(door.x, door.z);
