@@ -27,10 +27,13 @@ it('course chronométrée : gagnée à temps, la porte s’ouvre', () => {
   seconds(world, 1);
   world.force('depart', true); seconds(world, 3);
   expect(step(world, 'Course')).toBe('en course');
+  expect(world.countdowns()).toEqual([expect.objectContaining({ label: 'Temps restant', tenths: false })]);
   world.force('depart', false); seconds(world, 10);
   expect(Number(memory(world, 'Temps restant'))).toBeLessThan(12);
   world.force('arrivee', true); seconds(world, 1);
   expect(step(world, 'Course')).toBe('gagnée');
+  // Won: the time leaves the screen.
+  expect(world.countdowns()).toEqual([]);
   expect(world.signalValue('porte')).toBe(true);
 });
 
@@ -42,7 +45,7 @@ it('course chronométrée : faux départ, temps écoulé, puis un nouvel essai',
   world.force('depart', true); seconds(world, 3);
   world.force('depart', false); seconds(world, 21);
   expect(step(world, 'Course')).toBe('attente');
-  expect(memory(world, 'Temps restant')).toBe(20);
+  expect(world.countdowns()).toEqual([]);
   world.force('arrivee', true); seconds(world, 1);
   expect(world.signalValue('porte')).toBe(false);
   world.force('arrivee', false); world.force('depart', true); seconds(world, 3);

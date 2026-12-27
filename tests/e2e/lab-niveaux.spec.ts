@@ -75,3 +75,38 @@ test('Orchestrer : sans dialogue dans le niveau, l’action en crée un et l’o
   await page.locator('[data-rx-open-dialogue]').click();
   await expect(page.locator('[data-dlg-node]').first()).toBeVisible({ timeout: 20_000 });
 });
+
+test('Orchestrer : la course toute prête compte 3, 2, 1, GO, puis montre le temps restant au joueur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const room = fixtureRoom('salles/reactions') as ReturnType<typeof fixtureRoom> & { entities: unknown[] };
+  // The start of the run is in front of R-01: what is already on when a level starts triggers nothing.
+  const mark = (id: string, label: string, x: number, z: number, deep = 0.8) => ({ id, label, position: [x, 0.5, z], size: [0.8, 1, deep], color: '#88cc88', solid: false, mechanism: { type: 'zone' } });
+  await openTestRoom(page, { ...room, spawn: [0, 0, 2], entities: [...room.entities, mark('marque', 'Départ', 0, 0.9, 1.2), mark('but', 'Arrivée', 1.5, 2)] }, { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('[data-phrase]').first()).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-mixed-new]').selectOption({ label: 'Une course chronométrée' });
+  const puzzle = page.locator('[data-rx-puzzle]');
+  await expect(puzzle).toHaveAttribute('open', '');
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seenWords: string[] }).seenWords = seen;
+    new MutationObserver(() => {
+      const word = document.querySelector('[data-announcement-hud]:not([hidden]) .announcement-message')?.textContent;
+      if (word && seen.at(-1) !== word) seen.push(word);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  });
+  await page.locator(hooks.tester).click();
+  const left = page.locator('[data-countdown-hud]');
+  await expect(left).toBeHidden();
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await page.keyboard.down('w');
+  // Looked at on every frame: R-01 would leave the mark between two slower looks (a false start).
+  await page.waitForFunction(() => document.querySelector('[data-announcement-hud]:not([hidden]) .announcement-message')?.textContent === '3', undefined, { timeout: 20_000 });
+  await page.keyboard.up('w');
+  await expect(left).toBeVisible({ timeout: 30_000 });
+  await expect(left).toContainText('Temps restant');
+  await expect(left.locator('strong')).toHaveText(/^(20|1\d)$/);
+  expect(await page.evaluate(() => (window as unknown as { seenWords: string[] }).seenWords)).toEqual(expect.arrayContaining(['3', '2', '1', 'GO !']));
+});
