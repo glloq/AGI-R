@@ -99,8 +99,9 @@ export class Zia extends ZiaMemory {
   private keep(post: ZiaPost) {
     const { posts } = this.state;
     posts.push(post);
-    // Lot TEL-1: each AI has her own conversation, a talkative one never erases another's.
-    const own = posts.filter(item => item.who === post.who);
+    // Lot TEL-1: each AI has her own conversation, a talkative one never erases another's; nor do her
+    // words by the speakers, which are no part of it (TEL-3).
+    const own = posts.filter(item => item.who === post.who && item.via === post.via);
     if (own.length > ZIA_LIMITS.history) posts.splice(posts.indexOf(own[0]!), 1);
     return true;
   }
