@@ -328,9 +328,6 @@ const KEYED: Partial<Record<ClerkGesture, { readonly keys: readonly Key[]; /** T
   refuse: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.2, 0, 0, 24, 0, ...R, ...L, 0.1, 0.1], [0.55, 0, 0, -24, 0, ...R, ...L, 0.1, 0.1], [0.9, 0, 0, 20, 0, ...R, ...L, 0.1, 0.1], [1.25, 0, 0, -12, 0, ...R, ...L, 0.1, 0.1], [1.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
   wave: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.5, 0.06, 0, 0, -6, -0.62, 0.72, 0.18, ...L, 1, 0.1], [0.85, 0.06, 0, 0, 0, -0.34, 0.8, 0.18, ...L, 1, 0.1], [1.2, 0.06, 0, 0, -6, -0.62, 0.72, 0.18, ...L, 1, 0.1], [1.55, 0.06, 0, 0, 0, -0.34, 0.8, 0.18, ...L, 1, 0.1], [2.4, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
   nod: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.3, 0, 0, 0, 22, ...R, ...L, 0.1, 0.1], [0.6, 0, 0, 0, -8, ...R, ...L, 0.1, 0.1], [0.95, 0, 0, 0, 20, ...R, ...L, 0.1, 0.1], [1.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
-  point: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.6, 0.2, 0, 0, 0, -0.66, 0.56, 0.42, ...L, 0, 0.1], [2, 0.2, 0, 0, 0, -0.66, 0.5, 0.46, ...L, 0, 0.1], [2.6, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
-  // « Off you go »: the back of its hand sweeps out twice, its eye already going down to its work.
-  shoo: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.4, 0.05, 0, 0, 4, -0.16, 0.34, 0.42, ...L, 0.6, 0.1], [0.7, 0.05, 0, 0, 8, -0.6, 0.44, 0.44, ...L, 1, 0.1], [1.05, 0.05, 0, 0, 10, -0.2, 0.34, 0.44, ...L, 0.6, 0.1], [1.35, 0.05, 0, 0, 16, -0.62, 0.44, 0.44, ...L, 1, 0.1], [1.7, 0.04, 0, 0, 26, -0.4, 0.3, 0.44, ...L, 0.6, 0.1], [2.4, 0, 0, 0, 30, ...R, ...L, 0.1, 0.1]] },
   patience: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.45, 0.02, 0, 0, 8, -0.24, 0.42, 0.52, ...L, 1, 0.1], [0.9, 0.02, 0, 0, 2, -0.24, 0.36, 0.58, ...L, 1, 0.1], [1.35, 0.02, 0, 0, 8, -0.24, 0.42, 0.52, ...L, 1, 0.1], [2.2, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
   knock: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.3, 0.05, 0, 0, 6, -0.34, 0.3, 0.44, ...L, 0, 0.1], [0.45, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [0.7, 0.03, 0, 0, 6, -0.34, 0.26, 0.44, ...L, 0, 0.1], [0.85, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [1.1, 0.03, 0, 0, 6, -0.34, 0.26, 0.44, ...L, 0, 0.1], [1.25, 0, 0, 0, 14, -0.34, -0.03, 0.48, ...L, 0, 0.1], [1.8, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
   shrug: { watch: true, keys: [[0, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1], [0.5, 0.07, 0, 12, -10, -0.62, 0.28, 0.34, 0.62, 0.28, 0.34, 1, 1], [1.2, 0.07, 0, -12, -10, -0.62, 0.32, 0.34, 0.62, 0.32, 0.34, 1, 1], [2, 0, 0, 0, 0, ...R, ...L, 0.1, 0.1]] },
@@ -341,6 +338,12 @@ const KEYED: Partial<Record<ClerkGesture, { readonly keys: readonly Key[]; /** T
   sleep: { keys: [[0, 0, 0, 14, 42, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3], [3, 0.025, 0, 14, 36, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3], [6, 0, 0, 14, 42, -0.1, -0.01, 0.4, 0.12, -0.01, 0.4, 0.3, 0.3]] },
   dance: { keys: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k): Key => [k / 2, k % 2 ? 0.02 : 0.16, k === 8 || !k ? 0 : k % 4 < 2 ? 32 : -32, k % 2 ? 20 : -20, k % 2 ? 10 : -12, ...(k % 4 < 2 ? [-0.5, 0.72, 0.2, 0.42, 0.16, 0.42] : [-0.42, 0.16, 0.42, 0.5, 0.72, 0.2]), 0.7, 0.7]) },
 };
+/** Where the way out is when no exit says it (« Animer », Meshs): on the floor, on its right. */
+const WAY_OUT = vec(-1.5, 0.35, 1.9);
+/** « Montrer la sortie »: how far its arm is up, how far its claws are lifted off the way out, how much its eye is on it (the rest on R-01). */
+const POINT: readonly Key[] = [[0, 0, 0, 0], [0.55, 1, 1, 0.6], [0.85, 1, 0, 1], [1.3, 1, 0, 1], [1.55, 1, 1, 0], [1.8, 1, 0, 0], [2.05, 1, 1, 0], [2.3, 1, 0, 0], [2.55, 1, 1, 0], [2.8, 1, 0, 1], [3.4, 1, 0, 1], [4, 0, 0, 0]];
+/** « Chasser de la main »: how far its arm is up, how far its claws have swept R-01 off, its eye going down to its work. */
+const SHOO: readonly Key[] = [[0, 0, 0, 0], [0.45, 1, 0, 0], [0.7, 1, 1, 0], [0.9, 1, 1, 0], [1.2, 1, 0, 0], [1.45, 1, 1.15, 0], [1.75, 1, 1.15, 0.4], [2.5, 0, 0, 1]];
 /** When it takes and puts down its sheet, then its box (twice). */
 const SHEET: readonly [number, number] = [6.15, 9.72], TAKES = [4.5, 13.8] as const, DROPS = [10.5, 20.5] as const;
 const ROOT: readonly Key[] = [[0, 0, 0], [0.5, 0, 0], [2.5, 0.6, 180], [5.5, 0.6, 180], [8.5, 0, 0], [15, 0, 0], [18, 0.6, 180], [21.5, 0.6, 180], [24, 0, 0]];
@@ -422,7 +425,8 @@ class Joints {
     if (gesture === 'type') this.typing(t);
     else if (gesture === 'file') this.filing(t);
     else if (gesture === 'check' || gesture === 'stamp' || gesture === 'attend') this.receive(gesture, t, clock);
-    else this.keyed(gesture, t, exit);
+    else if (gesture === 'point' || gesture === 'shoo') this.sendOff(gesture, t, exit ?? WAY_OUT);
+    else this.keyed(gesture, t);
     this.hold();
   }
 
@@ -448,7 +452,7 @@ class Joints {
     this.head.rotation.x = mix(tilt, this.head.rotation.x, share);
   }
 
-  private keyed(gesture: ClerkGesture, t: number, exit: Vector3 | undefined) {
+  private keyed(gesture: ClerkGesture, t: number) {
     const { keys, watch } = KEYED[gesture]!;
     const [lift, yaw, side, tilt, rx, ry, rz, lx, ly, lz, right, left] = track(t, keys) as [number, number, number, number, number, number, number, number, number, number, number, number];
     this.stand(lift, yaw * DEGREE);
@@ -457,20 +461,45 @@ class Joints {
     this.turn.rotation.y += side * DEGREE;
     this.head.rotation.x = clamp(this.head.rotation.x + tilt * DEGREE, -Math.PI / 4, Math.PI / 4);
     const tips = [vec(rx, ry, rz), vec(lx, ly, lz)] as const;
-    if (gesture === 'point' && exit) {
-      // The arm on the side of the exit goes for it, as far as it can.
-      const to = this.body.worldToLocal(exit.clone()), index = to.x > 0 ? 1 : 0;
-      const amount = track(t, [[0, 0], [0.6, 1], [2, 1], [2.6, 0]])[0]!;
-      const shoulder = this.arms[index]!.yaw.position;
-      const aimed = to.sub(shoulder).normalize().multiplyScalar(0.72).add(shoulder);
-      if (index) tips[0].set(...R);
-      tips[index].fromArray(index ? L : R).lerp(aimed, amount);
-    }
     tips.forEach((tip, k) => {
       const index = k as 0 | 1, shoulder = this.arms[index]!.yaw.position;
       // Low, the fingers point at the counter; raised, they go on along the arm.
       const along = DOWN.clone().lerp(tip.clone().sub(shoulder).normalize(), smooth((tip.y - shoulder.y + 0.2) / 0.2)).normalize();
       this.reach(index, this.body.localToWorld(tip), along.applyQuaternion(this.body.quaternion), index ? left : right);
+    });
+  }
+
+  /**
+   * R-01 shown the way out, then sent there (greg, 2026-12-27): the arm on that side goes up over the
+   * counter, its claws aim at the exit and beat up and down on it; or they sweep it off, twice.
+   */
+  private sendOff(gesture: 'point' | 'shoo', t: number, exit: Vector3) {
+    const point = gesture === 'point', [up, beat, eye] = track(t, point ? POINT : SHOO) as [number, number, number];
+    const index = exit.x > 0 ? 1 : 0, side = index ? 1 : -1;
+    // It stands up and turns to the exit a little: the arm shows clear of its body.
+    this.stand((point ? 0.24 : 0.14) * up, clamp(Math.atan2(exit.x, exit.z) * 0.4, -0.6, 0.6) * up);
+    this.look(this.robot);
+    if (point) this.glance(exit, eye);
+    else this.head.rotation.x = mix(this.head.rotation.x, 0.6, eye);
+    const shoulder = this.arms[index]!.yaw.position, to = this.body.worldToLocal(exit.clone()).sub(shoulder);
+    const flat = vec(to.x, 0, to.z).normalize(), wrist = vec(0, 0, 0), along = vec(0, 0, 0);
+    if (point) {
+      wrist.copy(flat).multiplyScalar(0.5).add(vec(0, 0.3 + 0.07 * beat, 0));
+      along.copy(to).sub(wrist).normalize();
+      // Lifted: up along the same line, never aside.
+      const pitch = Math.asin(along.y) + 1.25 * beat;
+      along.copy(flat).multiplyScalar(Math.cos(pitch)).add(vec(0, Math.sin(pitch), 0));
+    } else {
+      // The claws hang before its chest, then the back of the hand throws them out to the way out.
+      wrist.set(-side * 0.02, 0.12, 0.42).lerp(flat.clone().multiplyScalar(0.55).add(vec(0, 0.26, 0)), beat);
+      const swing = -2 + 2.5 * beat;
+      along.copy(flat).multiplyScalar(Math.cos(swing)).add(vec(0, Math.sin(swing), 0));
+    }
+    wrist.add(shoulder);
+    ([R, L] as const).forEach((rest, k) => {
+      const hand = new Vector3(...rest).addScaledVector(DOWN, -FINGER), way = DOWN.clone();
+      if (k === index) { hand.lerp(wrist, up); way.lerp(along, up).normalize(); }
+      this.reach(k as 0 | 1, this.body.localToWorld(hand.addScaledVector(way, FINGER)), way.applyQuaternion(this.body.quaternion), k !== index ? 0.1 : point ? 0.1 * (1 - up) : mix(0.1, 0.35 + 0.65 * beat, up));
     });
   }
 
@@ -641,8 +670,8 @@ const station: Builder = ({ body }, { size, color }) => {
 
 /** The seconds it takes to go from one thing to the next: longer out of the archives. */
 const PASS = 0.6, RETURN = 1.1;
-/** Seconds between two poses: near, and from afar (docs/CLERK.md). */
-const NEAR = 0.1, FAR = 0.25, DRIVEN = 1 / 30;
+/** Seconds between two poses: near, for a gesture asked of it (quicker than its work), and from afar (docs/CLERK.md). */
+const NEAR = 0.1, ASKED = 0.05, FAR = 0.25, DRIVEN = 1 / 30;
 
 /**
  * A copy of CLERK made in Meshs, at a counter of a level (lot CLERK-3): the game decides as for the
@@ -736,7 +765,7 @@ class ClerkRig implements KitRig {
     const [own, t] = doing(clerk?.phase ?? 'work', clerk?.seconds ?? 0, seconds);
     const gesture = clerk?.gesture?.id ?? own, at = clerk?.gesture ? clerk.gesture.seconds % CLERK_GESTURES[clerk.gesture.id].seconds : t;
     const changed = gesture !== seen.gesture, text = clerk?.text || (gesture === 'file' ? 'ARCHIVAGE' : 'OCCUPE');
-    const pace = clerk?.far ? FAR : this.touched ? DRIVEN : NEAR;
+    const pace = clerk?.far ? FAR : this.touched ? DRIVEN : clerk?.gesture || own === 'point' ? ASKED : NEAR;
     if (!changed && !(this.touched && (clerk?.still || !driven.size)) && text === seen.text && seconds - seen.seconds < pace - 1e-6) return false;
     // Not in the picture: it goes on from where it will be seen next.
     if (clerk?.hidden && !clerk.still) return false;

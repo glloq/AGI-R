@@ -56,7 +56,7 @@ const balloon = (rank: number, x: number, y: number, z: number, tint: string): E
 
 export default {
   // From the corner across the hatch: the finger of CLERK and what it points at, in one picture.
-  cameras: [{ id: 'vue-clerk', label: 'CLERK montre la trappe', position: [0.3, 1.9, 20.4], target: [2.35, 0.98, 22.2], fov: 58 }],
+  cameras: [{ id: 'vue-clerk', label: 'CLERK montre la trappe', position: [0.3, 1.9, 20.4], target: [2.3, 0.97, 22.2], fov: 54 }],
   memories: [
     { id: 'fete-en-cours', label: 'La cérémonie est en cours', kind: 'flag', initial: false },
     { id: 'profil', label: 'Profil du candidat', kind: 'steps', values: ['non classé', 'fulgurant', 'rapide', 'standard', 'lent', 'très lent'] },

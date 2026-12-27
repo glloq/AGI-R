@@ -173,7 +173,8 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     talk(world, 7);
     expect(world.active(HATCH)).toBe(true);
     expect(world.stats.state.values.objectives).toBe(6);
-    talk(world, 3);
+    // The view stays on CLERK while it shows the hatch, then waves R-01 off; then R-01 is free.
+    talk(world, 5);
     expect(said(world)).toContain('repliez-vous');
     expect(world.takeWalkedExit()).toBeUndefined();
     expect(goes(world, [1.7, 20.9], [2.3, 20.9])).toBe(true);
