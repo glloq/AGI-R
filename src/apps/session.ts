@@ -242,6 +242,8 @@ export function startSession(
   /** When the player last touched a key, the mouse or the wheel (seconds, page clock). */
   let lastInputAt = performance.now() / 1000;
   let aimSmooth: [number, number, number] = [...world.body.aim];
+  /** R-01 raises its head by itself out of its start capsule: the goal follows it until it is up. */
+  let headRising = world.raisingHead;
   /** Mode the head goal was last bounded for (a mode change re-bounds it, and redraws the selector). */
   let aimMode: RobotModeId | undefined;
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
@@ -1616,6 +1618,10 @@ export function startSession(
       // The head turns back straight by itself when the player has let it be (greg, answer 342).
       aimGoal[0] = 0;
       aimGoal[2] = 0;
+    }
+    if (headRising) {
+      aimGoal[1] = aimSmooth[1] = world.body.aim[1];
+      headRising = world.raisingHead;
     }
     const damping = 1 - Math.exp(-18 * seconds);
     const slow = 1 - Math.exp(-HEAD_BACK_RATE * seconds);

@@ -202,6 +202,9 @@ test('capsule ouverte en façade : « Se relever à la sortie » se décoche et 
   await expect(standUp).toBeVisible();
   await expect(standUp).toBeChecked();
   await standUp.uncheck();
+  const raiseHead = page.locator('[data-robot-settings] [data-robot-capsule-raise-head]');
+  await expect(raiseHead).not.toBeChecked();
+  await raiseHead.check();
   const capsule = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'capsule-depart').mechanism;
-  expect(capsule).toMatchObject({ opening: 'facade', standUp: false });
+  expect(capsule).toMatchObject({ opening: 'facade', standUp: false, raiseHead: true });
 });

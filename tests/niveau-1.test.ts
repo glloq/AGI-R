@@ -196,6 +196,18 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(JSON.stringify([room.reactions, room.entities.filter(entity => entity.id !== taken)]).toLowerCase()).not.toContain('niveau suivant');
   });
 
+  it('commence à 50 % de batterie, assez pour une partie très lente sans recharge ; la tête se lève seule (greg, 2026-12-27)', () => {
+    const battery = room.battery!;
+    expect(battery.startPercent).toBe(50);
+    // Three quarters of an hour with the lamp on, 900 m rolled, 300 rad turned, 100 actions.
+    const slow = 45 * 60 * (battery.idlePerSecond! + battery.lampPerSecond!) + 900 * battery.perMetre! + 300 * battery.perRadian! + 100 * battery.perAction!;
+    expect(slow).toBeLessThan(battery.capacity * 0.5);
+    const world = start();
+    world.apply({ type: 'capsule-start' });
+    talk(world, 3);
+    expect(world.body.aim[1]).toBeCloseTo(0, 5);
+  });
+
   it('la trappe du conduit reste fermée tant que CLERK n’a pas tamponné', () => {
     const world = start();
     world.player[0] = 2.2; world.player[2] = 20.9;

@@ -272,6 +272,33 @@ test('capsule ouverte en façade, « Se relever à la sortie » décoché : R-01
   expect(world.body.mode).toBe('compact');
 });
 
+test('capsule ouverte en façade, « Lever la tête à l’ouverture » : la tête monte avec la porte, sinon elle reste au joueur (greg, 2026-12-27)', () => {
+  const play = (raiseHead: boolean) => {
+    const room = facadeStart({ allowed: ['compact'], start: 'compact' });
+    const start = room.entities.find(item => item.id === 'capsule-depart')!;
+    if (raiseHead && start.mechanism?.type === 'capsule') start.mechanism.raiseHead = true;
+    return new World(roomSchema.parse(room));
+  };
+  const world = play(true);
+  const down = world.body.aim[1];
+  expect(down).toBeLessThan(-0.4);
+  // Under R-01's boot, the simulation held: the door moves, so does the head.
+  world.openStartUnderBoot(0.4, true);
+  expect(world.body.aim[1]).toBeGreaterThan(down);
+  expect(world.raisingHead).toBe(true);
+  tick(world, 60);
+  expect(world.body.aim[1]).toBeCloseTo(0, 5);
+  expect(world.raisingHead).toBe(false);
+  // Up, it is the player's again.
+  world.apply({ type: 'aim', yaw: 0, pitch: -0.2, roll: 0 });
+  tick(world, 5);
+  expect(world.body.aim[1]).toBeCloseTo(-0.2, 3);
+  const still = play(false);
+  still.apply({ type: 'capsule-start' });
+  tick(still, 60);
+  expect(still.body.aim[1]).toBeCloseTo(down, 5);
+});
+
 test('capsule ouverte en façade, tank déplié interdit : R-01 reste replié (CX-2, réponse 500)', () => {
   const world = new World(facadeStart({ allowed: ['compact'], start: 'compact' }));
   world.apply({ type: 'capsule-start' });

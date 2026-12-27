@@ -104,6 +104,7 @@ export const mechanismFields: MechanismFields = {
     rechargeSeconds: { ...seconds('Durée d’une recharge complète', 1, 9.9), advanced: true },
     light: { kind: 'toggle', label: 'Lumière douce une fois ouverte' },
     standUp: custom('Robot R-01'),
+    raiseHead: custom('Robot R-01'),
   },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },

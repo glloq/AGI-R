@@ -364,6 +364,11 @@ const mechanisms = z.discriminatedUnion('type', [
      * (compact), seen through its eyes. Absent = true.
      */
     standUp: z.optional(z.boolean()),
+    /**
+     * Out of a start capsule that opens only at the front, R-01 looks down; `true`: it raises its
+     * head by itself while the door opens (greg, 2026-12-27). Absent: the player raises it.
+     */
+    raiseHead: z.optional(z.literal(true)),
   }),
   /**
    * Hidden teleport (v64, docs/57 § 2.3): R-01 crossing the box's middle plane across `axis`, going

@@ -176,7 +176,20 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       };
       const standUpField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.' }, standUp, ' Se relever à la sortie');
       standUpField.hidden = current.mechanism.opening !== 'facade';
-      body.push(field('Ouverture', opening), standUpField,
+      const raiseHead = el('input', { type: 'checkbox', checked: current.mechanism.raiseHead === true });
+      raiseHead.dataset.robotCapsuleRaiseHead = '';
+      raiseHead.onchange = () => {
+        const level = latest();
+        commit({ ...level, entities: level.entities.map(entity => {
+          if (entity.id !== current.id || !isCapsule(entity)) return entity;
+          const mechanism = { ...entity.mechanism };
+          if (raiseHead.checked) mechanism.raiseHead = true; else delete mechanism.raiseHead;
+          return { ...entity, mechanism } as Entity;
+        }) });
+      };
+      const raiseHeadField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 lève la tête tout seul pendant que la façade s’ouvre ; décoché, il regarde le sol et le joueur la lève.' }, raiseHead, ' Lever la tête à l’ouverture');
+      raiseHeadField.hidden = current.mechanism.opening !== 'facade';
+      body.push(field('Ouverture', opening), standUpField, raiseHeadField,
         hint('La capsule fixe l’endroit et la direction du départ : déplacez-la et tournez-la dans la vue.'));
     } else {
       if (host.placeStart) {
