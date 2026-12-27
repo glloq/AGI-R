@@ -70,14 +70,11 @@ for (let run = 0; run < RUNS; run++) {
       return { control: Number(host.neuralFirstFrame), ready: Number(host.neuralReadyAt), playable: Number(host.neuralTransferAt), bootFps: Number(host.neuralFps), bootCpuMs: host.neuralCpuMs, bootTier: Number(host.neuralTier) };
     }));
   } else {
-    const home = page.locator('[data-game-home]');
-    await home.waitFor({ state: 'visible', timeout: 120_000 });
-    sample.control = await page.evaluate(() => performance.now());
-    await home.getByRole('button', { name: 'Nouvelle partie' }).click();
     await page.waitForSelector('canvas[data-robot-model]', { timeout: 120_000 });
     sample.ready = await page.evaluate(() => performance.now());
     await page.waitForFunction(() => document.querySelector('#boot')?.hidden, null, { timeout: 120_000 });
-    sample.playable = await page.evaluate(() => performance.now());
+    // Nothing to do before the room itself.
+    sample.control = sample.playable = await page.evaluate(() => performance.now());
   }
   Object.assign(sample, await page.evaluate(end => {
     const paint = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;

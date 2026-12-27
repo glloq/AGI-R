@@ -106,11 +106,11 @@ it('sauvegarde liée à la campagne (DP9) : reprise, reprise d’une version pr�
   const saved = source.checkpoint();
   const next = { ...manifest, id: 'complexe-r01-v2', migratesFrom: [...manifest.migratesFrom, manifest.id] };
 
-  // Asked only: nothing changes.
-  const asked = new Journey(campaignRooms, manifest);
-  const initial = asked.checkpoint();
-  expect(await asked.resume(saved, false)).toEqual({ state: 'restored' });
-  expect(asked.checkpoint()).toEqual(initial);
+  const fresh = new Journey(campaignRooms, manifest).checkpoint();
+  // The same version: resumed exactly.
+  const same = new Journey(campaignRooms, manifest);
+  expect(await same.resume(saved)).toEqual({ state: 'restored' });
+  expect(same.checkpoint()).toEqual(saved);
 
   // An earlier version the campaign declares: resumed as is when everything fits.
   const updated = new Journey(campaignRooms, next);
@@ -133,7 +133,21 @@ it('sauvegarde liée à la campagne (DP9) : reprise, reprise d’une version pr�
   expect(await strict.resume({ ...saved, campaign: 'autre-jeu' })).toEqual({ state: 'other-game', campaign: 'autre-jeu' });
   expect(await strict.resume({ version: 9 })).toEqual({ state: 'unreadable' });
   expect(await strict.resume('texte')).toEqual({ state: 'unreadable' });
-  expect(strict.checkpoint()).toEqual(initial);
+  expect(strict.checkpoint()).toEqual(fresh);
   // A version that does not declare the earlier one refuses its saves.
   expect(await new Journey(campaignRooms, { ...manifest, id: 'complexe-r02-v1', migratesFrom: [] }).resume(saved)).toEqual({ state: 'other-game', campaign: 'complexe-r01-v1' });
+});
+
+it('un jeu est fini quand R-01 prend une sortie qui ne mène à aucune autre salle', () => {
+  const alone = new Journey(campaignRooms.slice(0, 1), { ...manifest, routes: [], goal: undefined });
+  expect(alone.finished).toBe(false);
+  alone.active.won = true;
+  expect(alone.finished).toBe(true);
+  // Started again, there is something to save.
+  alone.restartActive();
+  expect(alone.finished).toBe(false);
+  // An exit that leads on ends nothing.
+  const visit = new Journey(campaignRooms, manifest);
+  visit.active.won = true;
+  expect(visit.finished).toBe(false);
 });

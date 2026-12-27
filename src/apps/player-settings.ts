@@ -179,7 +179,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
   };
   panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen,
     ...pageButton('moreSettings', playIcon('settings'), 'Autres réglages', actions.settings), helpButton, restart,
-    ...pageButton('openMenu', icon('pause'), 'Pause, accueil', actions.menu));
+    ...pageButton('openMenu', icon('pause'), 'Pause, nouvelle partie', actions.menu));
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';
