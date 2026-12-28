@@ -186,7 +186,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   {
     id: 'assemblies', label: 'Assemblages', sections: [
       { id: 'portes', label: 'Portes prêtes', items: [...prefab('door-office', 'door-double', 'door-auto-glass', 'door-barn', 'door-cell', 'door-vault', 'door-bulkhead', 'door-rollup', 'door-fire', 'door-gate', 'door-cold-room', 'door-airlock', 'door-elevator', 'door-portcullis', 'barrier-gate', 'door-drawbridge', 'hatch-tilt', 'gate', 'robot-flap', 'vent-passage', 'low-passage')] },
-      { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
+      { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'diesel-cabinet', 'server-row', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
       { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table', ...TABLE_KINDS.map(tableKey)) },

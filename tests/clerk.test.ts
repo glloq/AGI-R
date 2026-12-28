@@ -58,6 +58,24 @@ describe('CLERK, le guichet de transit (docs/197)', () => {
     expect(world.clerk('clerk')!.text).toBe('CODE 0306');
   });
 
+  it('montre la sortie qui vient de s’ouvrir, pas la première de la liste (greg, 2026-12-27)', () => {
+    const room = level({ exits: [{ door: 'door-b', when: 'badge' }] }), world = new World(room);
+    const at = (id: string) => room.entities.find(entity => entity.id === id)!.position;
+    put(world, FRONT);
+    run(world, DONE);
+    expect(world.clerk('clerk')!.exit).toEqual(at('door-a'));
+    put(world, [1, 1.6]);
+    world.apply({ type: 'interact', entity: 'badge' });
+    run(world, 0.2);
+    expect(world.active('door-b')).toBe(true);
+    expect(world.clerk('clerk')!.exit).toEqual(at('door-b'));
+    // Two that open at once: the first of the list, as before.
+    const both = new World(level());
+    put(both, FRONT);
+    run(both, DONE);
+    expect(both.clerk('clerk')!.exit).toEqual(at('door-a'));
+  });
+
   it('partir pendant le contrôle ne vaut pas validation ; ni être derrière le comptoir', () => {
     const world = new World(level());
     put(world, FRONT);

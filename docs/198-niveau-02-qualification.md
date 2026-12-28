@@ -60,7 +60,7 @@ Demande de greg (26 décembre) : « un effort pour l'habillage du niveau 2 ». U
 | Combinaison A | étoile, croix, rond, éclair, triangle | `MOTIF`, `22-memoire.ts` |
 | Pièce remplacée (B) | place 4 | `CHANGED`, `22-memoire.ts` |
 | SIMONE | de 2 à 5 touches | `SIMONE`, `26-simone.ts` |
-| Code du niveau 03 | « À DÉFINIR », en grand sur l'écran de fin | `LEVEL_3_CODE`, `commun.ts` |
+| Code du niveau 03 | « DÉPANNER » (greg, 28 décembre), en grand sur l'écran de fin | `LEVEL_3_CODE`, `commun.ts` |
 
 L'exercice B est la « variante à valider » du dossier : `INSPECTION = false` l'enlève sans autre changement.
 

@@ -56,7 +56,7 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'react': return { t, do: 'react', mood: 'yes' };
     case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }
     case 'straitjacket': return { t, do: 'straitjacket', on: false };
-    case 'jacket-tug': return { t, do: 'jacket-tug', hard: false };
+    case 'jacket-tug': return { t, do: 'jacket-tug', hard: false, entity: '', part: '' };
     case 'jacket-take': { const model = models(bench)[0]; return model ? { t, do: 'jacket-take', entity: model.id, part: 'pince' } : 'Posez d’abord un modèle articulé (Meshs › Publier) : sa pièce tiendra la camisole.'; }
     case 'jacket-drop': return { t, do: 'jacket-drop', rest: 0, into: '' };
     case 'arms': return { t, do: 'arms', out: true };
@@ -151,7 +151,9 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
       );
       break;
     }
-    case 'jacket-tug': box.append(checkField(`${prefix}.hard`, 'Tirée à fond', action.hard, hard => set({ ...action, hard }), 'Elle s’étire deux fois plus, en trois à-coups ; prise à ce moment-là, elle cède d’un coup.', locked)); break;
+    case 'jacket-tug': box.append(checkField(`${prefix}.hard`, 'Tirée à fond', action.hard, hard => set({ ...action, hard }), 'Elle s’étire deux fois plus, en trois à-coups ; prise à ce moment-là, elle cède d’un coup.', locked),
+        selectField(`${prefix}.entity`, 'Tirée par', action.entity, [['', '(rien : elle s’étire seule)'], ...models(bench).map(entity => [entity.id, entity.label] as const), ...(!action.entity || models(bench).some(({ id }) => id === action.entity) ? [] : [[action.entity, `${action.entity} (absent)`] as const])], entity => set({ ...action, entity, part: entity ? action.part || 'pince' : '' }), 'Le modèle articulé dont une pièce la tire : le tissu suit exactement cette pièce.', locked),
+        ...(action.entity ? [textField(`${prefix}.part`, 'Pièce (Meshs › liaisons)', action.part, 64, part => { if (part) set({ ...action, part }); }, locked)] : [])); break;
     case 'jacket-drop': {
       const items = (bench.room()?.entities ?? []).map(entity => [entity.id, entity.label] as const);
       const known = !action.into || items.some(([id]) => id === action.into);

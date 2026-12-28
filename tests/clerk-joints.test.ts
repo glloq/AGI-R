@@ -6,7 +6,7 @@ import { gestureClip, momentChoice, setMoment } from '../src/content/clerk-momen
 import { roomSchema } from '../src/content/room-migrations';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { CLERK_JOINTS, jointShare, jointValue } from '../src/content/kit-joints';
-import { clerkGestureKeys, decorLot40Rigs } from '../src/rendering/kit/assets-decor-40';
+import { clerkAim, clerkGestureKeys, decorLot40Rigs } from '../src/rendering/kit/assets-decor-40';
 
 const rig = () => decorLot40Rigs['clerk-station']({ size: [2, 1.95, 1.05], color: '#c9a227', home: 0.975, takesOff: false, fittings: undefined } as never);
 const points = (item: ReturnType<typeof rig>) => Array.from(item.geometry.getAttribute('position').array as Float32Array);
@@ -51,6 +51,16 @@ describe('Articulations de CLERK (CLERK-2)', () => {
         free.update(object, 0, { ...work, clerk: { ...work.clerk, gesture: { id: gesture, seconds: t }, text: 'OCCUPE', robot: [0, 0.4 - 0.975, 2.2] } });
         expect.soft(far(), `${gesture} à ${share}`).toBeLessThan(0.05);
       }
+    }
+  });
+
+  it('montre la sortie où qu’elle soit : devant, à côté, derrière, au sol ou en hauteur (greg, 2026-12-27)', () => {
+    for (let degrees = -165; degrees <= 165; degrees += 15) for (const height of [0.3, 2.4]) {
+      const round = degrees * Math.PI / 180, [way, down] = clerkAim([4 * Math.sin(round), height, 4 * Math.cos(round)]);
+      expect.soft(Math.abs(Math.atan2(Math.sin(way - round), Math.cos(way - round))), `${degrees}°, ${height} m`).toBeLessThan(0.3);
+      // Its hand is up over the counter: an exit on the floor is lower, a high one is not.
+      if (height < 1) expect.soft(down, `${degrees}°`).toBeGreaterThan(0.05);
+      else expect.soft(down, `${degrees}°`).toBeLessThan(0.1);
     }
   });
 
