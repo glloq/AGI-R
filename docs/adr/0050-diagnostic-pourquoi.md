@@ -4,7 +4,7 @@ Date : 2026-12-02. Statut : accepté, **implémenté et testé**.
 
 ## Contexte
 
-Le graphe de signaux est le seul système de validation des énigmes ([docs/engine/08 § 5](../engine/08-audit-mecanismes-physique.md)). Il était éditable et tracé, mais rien ne disait à l'auteur pourquoi une porte restait fermée : il fallait suivre les liaisons à la main. Seuls les lasers gardaient la raison de fin de leur trajet.
+Le graphe de signaux est le seul système de validation des énigmes ([docs/engine/08 § 5](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/08-audit-mecanismes-physique.md)). Il était éditable et tracé, mais rien ne disait à l'auteur pourquoi une porte restait fermée : il fallait suivre les liaisons à la main. Seuls les lasers gardaient la raison de fin de leur trajet.
 
 ## Décision
 

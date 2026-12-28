@@ -2,7 +2,7 @@
 
 ## Contexte
 
-Chaque vue (`View`) créait son canevas, son contexte WebGL 2 et son `WebGLRenderer`, puis les détruisait avec `forceContextLoss()` : à chaque changement de scène ou de station, à chaque « Éditer » ou « Jouer », à chaque salle du Player. L'[audit de chargement](../32-audit-chargement.md) a mesuré 130 à 290 ms de page figée dans `forceContextLoss()` à chaque changement (rendu logiciel).
+Chaque vue (`View`) créait son canevas, son contexte WebGL 2 et son `WebGLRenderer`, puis les détruisait avec `forceContextLoss()` : à chaque changement de scène ou de station, à chaque « Éditer » ou « Jouer », à chaque salle du Player. L'[audit de chargement](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/32-audit-chargement.md) a mesuré 130 à 290 ms de page figée dans `forceContextLoss()` à chaque changement (rendu logiciel).
 
 ## Décision
 

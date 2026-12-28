@@ -1,45 +1,6 @@
-# Paramètres globaux du niveau — contrat Studio / Lab / Player
+# Réglages du niveau : données et capacités
 
-Statut : IMPLÉMENTÉ en partie le 2026-12-01 (LS-1, LS-2, LS-3 ; voir STATUS et [ADR 0033](adr/0033-capacites-par-niveau-et-disquette.md)) ; LS-4 (diagnostics auteur), LS-6 et LS-7 restent à faire. Non qualifié matériel.
-Audit de main : a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
-Interface : depuis le 2026-12-02, ces réglages sont dans le modal « Réglages niveau » ([docs/33](33-modal-reglages-niveau.md)) ; LS-4 (diagnostics auteur) y est couvert en partie par l'onglet Vérification.
-Dépendance : ce socle doit précéder l'intégration de Ghost Protocol ([31-ghost-protocol.md](31-ghost-protocol.md)).
-Objectif : un seul document Room, un seul moteur, un panneau de configuration de niveau commun aux éditeurs existants. Ne pas créer de nouvel éditeur ni de deuxième format de salle.
-
-## 1. Audit et décisions
-
-| Existant | Décision |
-|---|---|
-| src/content/room.ts, ROOM_SCHEMA_VERSION=10, roomDocumentSchema strict | Conserver id, title, spawn, lighting, battery, entities, links, floorPlan ; ajouter seulement les champs réellement nécessaires. |
-| room.lighting : ambient 0..4, ambientColor, ground, sun, key (intensité/couleur/azimut/élévation), fill, contact, reflections | Réutiliser sans changer les unités, valeurs par défaut ou semantics. |
-| room.battery : capacity, perMetre, perRadian, lampPerSecond, perAction, idlePerSecond | Réutiliser ; absence = comportement illimité existant. |
-| floorPlan.ambience : level, shadows | Sert à générer les lumières du plan ; applyFloorPlan réapplique actuellement ambient depuis le plan. Clarifier propriété et synchronisation pour ne pas écraser l'ambiance éditée. |
-| apps/lighting-panel.ts : ambienceControls, shadowSummary, mountLightingPanel | Réutiliser composants, previewLighting et commit existants ; le panneau lumière détaillé reste accessible. |
-| apps/studio-shell.ts : bouton Éclairage, dialogue Réglages du joueur | Ajouter bouton Niveau distinct en mode édition. Ne pas mélanger profil, chargement, modèle du robot, son et métriques utilisateur avec Room. |
-| apps/lab.ts : mountSandboxEditor, mountLightingPanel, plan 2D et fichiers | Monter panneau commun sur le document de l'éditeur existant. |
-| apps/sandbox-editor.ts : data-room-settings, commit, undo/redo, needsRebuild | Réutiliser la transaction validée ; ne pas créer un état concurrent. Rebuild actuellement si battery, spawn ou mécanismes light changent. Étendre proprement pour changements de configuration qui l'exigent. |
-| apps/studio-editor.ts / studio.ts : plan 2D, JSON, draft IndexedDB | Même contrat et édition partagée lorsque pertinent, sans importer Three.js pour le plan 2D. |
-| runtime/world.ts : apply, perform, drive, readPhoto, photoMemory, restore | Autorité sur les actions simulées, règles et état ; certaines méthodes publiques sont appelables directement. Vérifier tous les chemins et pas seulement les touches. |
-| apps/session.ts : clavier, souris, HUD, capture différée, projection, carnet | Contrôles de capacités non simulées et feedback ; mêmes gardes pour tous les points d'entrée. |
-| rendering/view.ts et robot-photo.ts : PhotoProjection créée systématiquement, canvas/texture/spot ; RobotPhoto partagé entre salles | Optimisation distincte après validation fonctionnelle ; ne pas détruire la mémoire photo de campagne. |
-| content/light-budget.ts, rendering/room-lights.ts | Plan de lumières par profil avec emplacement réservé à la lampe R-01, spot à ombre = indice garanti ; pas de désactivation globale aveugle. |
-| runtime/journey.ts, apps/play.ts | La campagne porte routes, progression, carnet et photo ; tous les World sont créés au démarrage. Aucun refactor global du chargement des salles dans ce chantier. |
-
-Références : docs/03-performance.md, docs/14-adaptive-loading.md, docs/19-terminal-interactif.md, docs/20-agir-studio.md, docs/25-inspecteur-apparence.md, AGENTS.md. L'audit ne vaut pas exécution des tests.
-
-## 2. UX : un menu Niveau, distinct de Réglages
-
-Dans la barre existante du Studio 3D/Lab, ajouter « Niveau » accessible en édition, même sans sélection. Le panneau ne dépend pas de l'objet sélectionné. Conserver « Réglages » pour les préférences locales du joueur, « Éclairage » pour l'édition détaillée des sources et le plan pour la géométrie. Le panneau Niveau peut accueillir les réglages ambiants existants ou ouvrir leur section dédiée ; pas de deux implémentations du même curseur. L'inspecteur garde les propriétés d'objets et les connexions.
-Proposition d'onglets :
-
-1. Général : titre, identifiant stable (lecture seule après création ou renommage explicite avec analyse des références), position d'apparition X/Y/Z avec bouton « utiliser le point du robot » si fiable ; résumé de structure, nombre d'objets/étages, accès au plan. Description auteur/difficulté facultatives en phase ultérieure, pas de nouveau champ sans usage.
-2. Ambiance : contrôles existants ambient, couleurs ciel/sol, source principale, fill, contact, reflets ; synthèse des ombres Eco/Normal/Qualité ; lien vers chaque source lumineuse. Pas de réglage FPS/résolution ici.
-3. Robot : source de chaque capacité Début / Disquette / Interdite / héritée de la campagne (§ 3 bis ; héritage par défaut = comportement existant) ; batterie avec capacité et consommations existantes. Afficher état effectif et raison du blocage.
-4. Règles : visibilité du carnet, politique de redémarrage (à étudier, pas d'interdiction tant que le joueur peut se retrouver bloqué), résumé des sorties et signaux requis, indices existants. Ne pas dupliquer Journey ni SignalGraph ; les sorties et les conditions restent définies par mécanismes et liens. 
-5. Ghost Protocol : activation par niveau, message par défaut, état de publication des archives en outil auteur, liste des terminaux configurés et accès à leur inspecteur. Aucune réponse réelle/leurre globale.
-6. Validation : incompatibilités, avertissements, ressources prévues, test dans le moteur, lien vers les objets concernés. Données calculées, non stockées.
-
-Afficher seulement les options disponibles. Une fonctionnalité future (laser du robot, vitesse variable, portée paramétrable, particules, audio d'ambiance) ne doit pas être présentée comme déjà opérationnelle. Préférer une interface compacte aux onglets remplis de réglages sans moteur.
+Ce que garde le bloc `settings` d'un niveau et comment une capacité du robot est donnée, obtenue ou interdite. Fenêtre : [Le Lab](reference/lab.md#réglages-du-niveau). Décision : [ADR 0033](adr/0033-capacites-par-niveau-et-disquette.md). Parties de décembre retirées (audit, lots, tests) : voir [HISTORIQUE](HISTORIQUE.md). Les numéros de section n'ont pas changé.
 
 ## 3. Contrat de données minimal
 
@@ -151,40 +112,3 @@ Créer dans une phase distincte un plan de besoins dérivé (nom indicatif RoomR
 - Audio : préférence globale utilisateur déjà disponible, ne pas introduire un deuxième bouton global de son auteur au MVP ; une ambiance de niveau sera un chantier séparé.
 - Ne pas implémenter une séparation dynamique de tous les bundles ou un nouveau système de chargement des salles. Profiter de docs/14 et de la séparation route existante.
 Objectif : moins de ressources si et seulement si la capacité est inutilisable ET que les besoins fonctionnels sont satisfaits. Les données de sauvegarde peuvent subsister sans ressource de rendu active.
-
-## 7. Validation auteur
-
-Utiliser roomSchema / diagnostics existants et ajouter validateLevelSettings pure. Différencier erreurs déterministes (format, conflits certains) et avertissements de risque ; ne pas prétendre prouver la solvabilité d'un graphe arbitraire.
-Exemples :
-- Erreur : valeur hors énumération (start/disk/off) ou non booléenne, clé inconnue, collision réelle/leurre, activation Ghost avec configuration invalide.
-- Avertissement : photo-reader avec projecteur interdit, photo-clue avec capture interdite (une photo peut venir d'une salle précédente), disquette photo présente mais mémorisation interdite, objet grippable indispensable présumé avec pince interdite, trajet pouvant exiger saut, texte trop petit sans zoom, salle sombre sans lampe, carnet interdit pour une énigme multi-salles.
-- Avertissement : Ghost activé sans terminal configuré ; réponses leurres enregistrées avec Ghost désactivé (configuration volontairement dormante).
-- Erreur de publication si un indice déclaré fonctionnel ne peut pas être rendu dans un profil supporté, ou si un parcours de test obligatoire échoue ; ne pas déduire une impossibilité du seul type d'objet.
-- Montrer raison, référence d'entité, action « sélectionner »/« ouvrir le réglage ». Le bouton Tester utilise le même runtime, les mêmes restrictions, pas un simulateur alternatif.
-- Prévoir scènes Lab minimales : capacités désactivées, optique de salle sans projecteur robot, lampe interdite avec spot-indice, transition photo mémoire conservée, Ghost OFF/ON. Un preset ne doit changer que les champs visés ; aperçu et undo en une seule transaction. Presets plus tard : exploration libre, chambre obscure, optique, manipulation, archives fictives.
-
-## 8. Lots d'implémentation et réception
-
-LS-0 : ré-audit HEAD/branches (le projet évolue rapidement), cartographier chemins d'action et UI, baseline tests et benchmarks. Décider migration versionnée selon politique existante ; ne pas écraser les branches concurrentes.
-LS-1 : contrat settings facultatif + résolveur + tests migration/export, pas de nouveaux toggles sans effet. Préserver comportement/fingerprint des anciennes salles.
-LS-2 : panneau Niveau réutilisant lighting, battery, spawn et contrôles existants ; commit/undo/redo, plan 2D et roundtrip room bundle. Séparer préférences utilisateur. Corriger la propriété de l'ambiance floorPlan.
-LS-3a : `lamp` et `jump` avec les trois sources (start/disk/off), `disk.grants`, installation par console, ensemble `acquired` (World + Journey, dans les instantanés), HUD et scène Lab « module à installer ». Gardes dans World.perform.
-LS-3b : `camera`, `projector`, `zoom` (contrôles de session, HUD, capture différée).
-LS-3c : `gripper`, `photoMemory` (disquettes photo inertes pour le projecteur sans la capacité), `notebook` ; transitions, objet tenu, mémoire photo conservée.
-Pas de faux switch : une capacité dont les gardes ne sont pas implémentées n'apparaît pas dans le panneau.
-LS-4 : diagnostics auteur, scènes de qualification, validation de sauvegarde, rejeu, transitions, profils Eco/Normal/Qualité. Règles supplémentaires uniquement si mécanisme et tests réels.
-LS-5 : Ghost Protocol GP-1 à GP-4, activé par niveau, terminal spécifique, archives séparées. Voir [31-ghost-protocol.md](31-ghost-protocol.md).
-LS-6 : optimisation conditionnelle des ressources (PhotoProjection en premier), mesures avant/après, préserver toute ressource d'indice. Peut être un lot parallèle après LS-3 stabilisé.
-LS-7 : presets, finition UX, ADR et STATUS ; uniquement après validation.
-
-Tests unitaires : anciennes salles, valeurs héritées, invalides, actions directes et via apply, snapshots/replay, batterie et capteurs, mémoire/permissions, plan/lighting roundtrip, sérialisation et import. Tests navigateur : clavier AZERTY/QWERTY, clic HUD, molette, contextmenu, contrôle refusé, mode édition sans restriction de caméra éditeur, undo/redo, retour Studio 2D/3D, export/import, transitions Player, restauration et context loss. Couvrir Ghost OFF/ON.
-Performance : 20 FPS nominal / 30 max, zéro requête d'archives au boot, zéro parsing/résolution de réglages par frame, zéro nouvelle dépendance. Objectif proposé surcoût JS compressé du socle <= 4 Kio (hors UI auteur chargée uniquement dans les routes éditeur), documenter mesure ; budgets Ghost séparés à <= 2 Kio. Mesurer via tools/benchmark-loading.mjs et diagnostics existants ; comparer mêmes profils, cache et build ; signaler p50/p95, draw calls, textures, temps de boot, allocations observables. Les objectifs ne sont pas des résultats acquis.
-Exécuter npm ci, npm run typecheck, npm run lint, npm test, npm run build, npm run test:e2e ; noter résultats et qualification réelle dans STATUS. Pas de merge automatique, pas de déploiement, pas de backend, pas de refonte hors périmètre.
-
-## 9. Décisions restant ouvertes
-
-- Capacités acquises : tranché (§ 3 bis, source start/disk/off). Restent ouvertes les règles de progression avancées (capacité retirée en cours de partie, disquettes à usage limité).
-- Ombres décoratives globales vs indices : conserver contrat actuel en MVP ; extension distincte.
-- Conditions de réussite et difficulté : synthèse des mécanismes existants ; pas de nouveau moteur d'objectifs.
-- Granularité finale photoMemory lecture/écriture et capacités liées au matériel du robot : confirmer à l'usage, préserver le comportement historique par défaut.
-- Optimisation GPU : vérifier mesures ; aucune économie promise avant implémentation.

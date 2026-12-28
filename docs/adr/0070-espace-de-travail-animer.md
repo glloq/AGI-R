@@ -44,4 +44,4 @@ L'atelier d'animation (ADR 0062) ajoutait un panneau sous la vue d'édition du S
 - La page ne défile plus dans le mode aux quatre tailles testées (elle défilait à 1 366 px et moins).
 - Poser ou régler un objet demande de quitter le mode.
 - Le classement suit le contenu : une animation peut changer de groupe quand on la modifie.
-- `animation-editor` grossit (volet « Robot », vues, usages) ; chiffres dans [STATUS](../STATUS.md). Ce fichier n'est chargé qu'à l'ouverture du mode.
+- `animation-editor` grossit (volet « Robot », vues, usages) ; chiffres dans [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md). Ce fichier n'est chargé qu'à l'ouverture du mode.

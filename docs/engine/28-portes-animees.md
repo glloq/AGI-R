@@ -1,6 +1,6 @@
 # 28 — Portes animées : mouvement dessiné et vantaux battants
 
-Date : 2026-12-04. Décisions : [ADR 0064](../adr/0064-portes-animees.md), [ADR 0066](../adr/0066-charnieres-horizontales.md) (charnières horizontales, v28). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles et prefabs : lot 23 de [docs/38](../38-nouveaux-assets-decor.md).
+Date : 2026-12-04. Décisions : [ADR 0064](../adr/0064-portes-animees.md), [ADR 0066](../adr/0066-charnieres-horizontales.md) (charnières horizontales, v28). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles et prefabs : lot 23 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-nouveaux-assets-decor.md).
 
 **État : implémenté et testé (rendu logiciel). Non qualifié sur matériel.**
 

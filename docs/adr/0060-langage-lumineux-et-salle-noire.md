@@ -1,6 +1,6 @@
 # ADR 0060 — Langage lumineux du niveau : veilleuse en salle sombre, clignotement des états temporaires
 
-Date : 2026-12-03. Statut : **implémenté et testé** ; aspect à valider à l'œil, non qualifié sur matériel. Détail et mesures : [docs/engine/24](../engine/24-langage-lumineux.md). Applique le § 3 de l'[ADR 0045](0045-budget-lumiere-complet-et-lumieres-fixes.md) (lot LO-3 de l'[audit 38](../38-audit-eclairage-ombres.md)) et en précise la portée.
+Date : 2026-12-03. Statut : **implémenté et testé** ; aspect à valider à l'œil, non qualifié sur matériel. Détail et mesures : [docs/engine/24](../engine/24-langage-lumineux.md). Applique le § 3 de l'[ADR 0045](0045-budget-lumiere-complet-et-lumieres-fixes.md) (lot LO-3 de l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md)) et en précise la portée.
 
 ## Contexte
 

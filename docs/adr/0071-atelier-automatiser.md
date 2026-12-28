@@ -4,9 +4,9 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-Le câblage d'une salle (ce qui déclenche quoi) existe depuis le lot des mécanismes : des `links` entre les ports des entités ([docs/10](../10-mecanismes.md), [docs/35](../35-signaux-crans-et-nombres.md)). Il s'écrit objet par objet, dans l'inspecteur (section « Fonctionnement »), et se relit en liste dans « Câblage de la salle ». Rien ne le montre **en entier** : pour comprendre pourquoi une porte s'ouvre, il faut sélectionner la porte, lire sa source, sélectionner la source, et ainsi de suite.
+Le câblage d'une salle (ce qui déclenche quoi) existe depuis le lot des mécanismes : des `links` entre les ports des entités ([docs/10](../10-mecanismes.md), [docs/35](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/35-signaux-crans-et-nombres.md)). Il s'écrit objet par objet, dans l'inspecteur (section « Fonctionnement »), et se relit en liste dans « Câblage de la salle ». Rien ne le montre **en entier** : pour comprendre pourquoi une porte s'ouvre, il faut sélectionner la porte, lire sa source, sélectionner la source, et ainsi de suite.
 
-Le concepteur a demandé un espace pour « la logique de déclenchement des actionneurs », dans le style de Node-RED. L'étude [docs/41](../41-etude-ateliers-du-studio.md) propose un atelier à part, « Automatiser », et pose la question du risque principal : un éditeur de graphe devient vite un second système de câblage, avec ses propres données, à garder d'accord avec le premier.
+Le concepteur a demandé un espace pour « la logique de déclenchement des actionneurs », dans le style de Node-RED. L'étude [docs/41](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/41-etude-ateliers-du-studio.md) propose un atelier à part, « Automatiser », et pose la question du risque principal : un éditeur de graphe devient vite un second système de câblage, avec ses propres données, à garder d'accord avec le premier.
 
 ## Décision
 
@@ -31,7 +31,7 @@ Retour du concepteur après la première version : aller plus loin dans le contr
 
 ## Complément : la palette des blocs (lot AT-8)
 
-Étude du besoin : [docs/43](../43-etude-blocs-et-palette.md).
+Étude du besoin : [docs/43](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/43-etude-blocs-et-palette.md).
 
 14. **La palette est une présentation, pas une donnée.** Les blocs logiques sont rangés par ce qu'ils servent à dire (Conditions, Mémoire, Temps, Nombres), nommés en mots d'auteur avec le nom usuel entre parenthèses. La table (`content/wiring-palette.ts`) est pure ; un test vérifie que chaque type de bloc logique y figure une fois. Les blocs d'une animation n'y sont pas : la phrase les pose.
 15. **Un bloc se place d'après la sélection** : sur un fil, il s'y insère s'il accepte la source et rend ce que l'entrée attend ; sur un nœud qui émet, il est branché à sa sortie ; sinon il attend dans « Non reliés ». Le menu dit le résultat pour chaque bloc avant le choix. Une seule étape d'historique. Variante écartée : glisser le bloc de la palette sur le graphe — un geste de plus à coder et à apprendre pour le même résultat.
@@ -54,4 +54,4 @@ Limite assumée (lot AT-7) : les commandes du test ne sont ni enregistrées ni r
 - L'inspecteur (« Fonctionnement », « Câblage de la salle ») et l'onglet « Logique » d'« Animer » continuent d'écrire les mêmes liens : plusieurs entrées vers une même donnée. L'onglet « Logique » n'a pas été réduit à un résumé ; ce reste du lot AT-4 est à décider après essai. Depuis AT-7, la phrase d'« Automatiser » fait ce que fait « Ajouter un contrôleur » : le recouvrement est plus grand, la question plus pressante.
 - Le graphe ne montre que les liens tirés par l'auteur. Les dépendances optiques (un laser qui atteint un capteur) et les zones n'y figurent pas.
 - La disposition peut changer quand on ajoute un fil : un nœud peut passer d'une colonne à l'autre. C'est le prix de l'absence de positions mémorisées.
-- Mesuré en Chromium, rendu logiciel : voir [STATUS](../STATUS.md). Rien n'est mesuré sur un ancien PC réel.
+- Mesuré en Chromium, rendu logiciel : voir [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md). Rien n'est mesuré sur un ancien PC réel.

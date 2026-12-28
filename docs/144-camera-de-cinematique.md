@@ -1,6 +1,6 @@
 # 144 — La caméra de cinématique manipulable (CAMERA-1)
 
-Demande de greg, 22 décembre 2026 : créer une cinématique doit ajouter une caméra que l'on manipule comme dans Blender, avec une option pour garder un point ou un objet au centre, des transitions quand la cible change et le suivi de son mouvement. Décision : [ADR 0216](adr/0216-camera-de-cinematique-reglee-a-chaque-cle.md). Mode d'emploi : [docs/40 § 8](40-guide-animations.md).
+Demande de greg, 22 décembre 2026 : créer une cinématique doit ajouter une caméra que l'on manipule comme dans Blender, avec une option pour garder un point ou un objet au centre, des transitions quand la cible change et le suivi de son mouvement. Décision : [ADR 0216](adr/0216-camera-de-cinematique-reglee-a-chaque-cle.md). Mode d'emploi : [docs/40 § 8](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/40-guide-animations.md).
 
 ## Pour l'auteur
 
