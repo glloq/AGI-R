@@ -4,7 +4,7 @@ Date : 2026-12-02. Conception et guide : [docs/37](../37-modeles-importes.md).
 
 ## Contexte
 
-Le pipeline Blender (P3, [docs/05](../05-blender.md)) savait remodeler une salle entière (GLB par `agirId`) ou les assets existants du kit (pack). Un auteur ne pouvait ni **ajouter** un objet nouveau, ni faire bouger une **partie** d’un objet, ni jouer une **animation** de Blender. Les ancres, les pivots, le mapping manuel et l’annulation d’un réimport manquaient aussi.
+Le pipeline Blender (P3, [docs/05](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/05-blender.md)) savait remodeler une salle entière (GLB par `agirId`) ou les assets existants du kit (pack). Un auteur ne pouvait ni **ajouter** un objet nouveau, ni faire bouger une **partie** d’un objet, ni jouer une **animation** de Blender. Les ancres, les pivots, le mapping manuel et l’annulation d’un réimport manquaient aussi.
 
 ## Décision
 

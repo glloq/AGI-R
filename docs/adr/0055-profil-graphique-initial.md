@@ -1,6 +1,6 @@
 # ADR 0055 — Profil graphique d'un premier lancement
 
-Date : 2026-12-03. Statut : **implémenté et testé** ; seuils non qualifiés sur matériel. Détail : [docs/engine/21](../engine/21-profil-graphique-initial.md). Suit l'ADR [0048](0048-resolution-adaptative.md) (résolution adaptative) et le contrat [docs/14](../14-adaptive-loading.md) (profil local, 7 jours, pas d'empreinte matérielle).
+Date : 2026-12-03. Statut : **implémenté et testé** ; seuils non qualifiés sur matériel. Détail : [docs/engine/21](../engine/21-profil-graphique-initial.md). Suit l'ADR [0048](0048-resolution-adaptative.md) (résolution adaptative) et le contrat [docs/14](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/14-adaptive-loading.md) (profil local, 7 jours, pas d'empreinte matérielle).
 
 ## Contexte
 

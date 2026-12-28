@@ -1,6 +1,6 @@
 # 37 — Modèles importés de Blender (lots P3a à P3d)
 
-Date : 2026-12-02. Contrats en vigueur que ce document précise sans les remplacer : [05 Pipeline Blender](05-blender.md), [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md). Décision : [ADR 0044](adr/0044-modeles-importes.md).
+Date : 2026-12-02. Contrats en vigueur que ce document précise sans les remplacer : [05 Pipeline Blender](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/05-blender.md), [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [35 Signaux en crans et nombres](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/35-signaux-crans-et-nombres.md). Décision : [ADR 0044](adr/0044-modeles-importes.md).
 
 Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose dans ses salles comme un élément du catalogue. Le modèle ne change **que ce qui est dessiné** : la collision, l’interaction et les signaux restent dans le JSON de la salle. Un modèle absent, refusé ou en cours de chargement laisse la salle jouable, dessinée avec le kit.
 

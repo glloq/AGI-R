@@ -1,12 +1,7 @@
-# Comptes rendus des lots (docs/80 MD-2)
+# Comptes rendus des lots
 
-Un fichier par lot, nommé `AAAA-MM-JJ-<lot>.md` (date de fin du lot, puis son code en minuscules :
-`2026-12-11-md-2.md`, `2026-12-12-p-4.md`). Classés par nom, ils sont classés par date. Deux fils
-n'écrivent jamais le même fichier : plus de conflit en tête d'un journal commun.
+Un fichier par lot, nommé `AAAA-MM-JJ-<lot>.md` (date de fin, puis le code du lot en minuscules). Deux chantiers en parallèle n'écrivent jamais le même fichier.
 
-Contenu, comme avant dans `docs/STATUS.md` : ce qui a changé pour l'auteur, le schéma (champs,
-migration éventuelle), où regarder dans Complexe, le poids du jeu mesuré, et la partie **Tests** (ce
-qui a été lancé en entier, de façon ciblée, et pourquoi).
+Contenu : ce qui a changé pour l'auteur, les champs du niveau et leur migration éventuelle, où regarder dans Complexe, le poids du jeu mesuré, et les **tests** (ce qui a été lancé en entier, ce qui l'a été de façon ciblée, et pourquoi).
 
-`docs/STATUS.md` garde le journal jusqu'au 2026-12-11 et n'est plus complété (des sections de
-branches ouvertes avant MD-2 peuvent encore y arriver par fusion ; elles y restent).
+Un compte rendu raconte un jour. Il ne sert pas de documentation : ce qui reste vrai va dans les [pages de référence](../README.md), dans la même PR. **Passé sept jours, un compte rendu peut être supprimé** ; git le garde. Ceux d'avant le 21 décembre 2026 ont été retirés ainsi que `docs/STATUS.md` ([HISTORIQUE](../HISTORIQUE.md)).

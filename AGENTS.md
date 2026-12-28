@@ -1,11 +1,15 @@
-# Instructions permanentes pour les agents (Codex)
+# Instructions permanentes pour les agents
 
-Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance. Pour tout chantier Lab/Sandbox, lire également docs/15-sandbox-objectives.md ; respecter les lots SB, leurs dépendances, les scènes de qualification et le contrat de chargement docs/14-adaptive-loading.md. Pour tout chantier optique ou photographique (miroirs, lentilles, filtres, disquette photo, capteurs de projection), suivre docs/27-moteur-optique-faisabilite.md (lots O0–O7) et le guide auteur docs/28-guide-enigmes-optiques.md : aucun pixel GPU dans la logique, plafonds identiques dans tous les profils (3 projections photo, 8 branches laser), parité de `tests/optics-parity.test.ts`.
+## Avant de coder
+1. Lire [docs/README.md](docs/README.md) : il dit où lire quoi. Toujours : [capacités](docs/reference/capacites.md) (ce qui existe déjà), [directions et pistes fermées](docs/reference/decisions.md), [architecture](docs/02-architecture.md).
+2. Pour le Lab, suivre aussi [la norme](docs/103-norme-du-lab.md). Pour le rendu, [le contrat de performance](docs/03-performance.md). Pour l'optique et la photo, [docs/28](docs/28-guide-enigmes-optiques.md) : aucun pixel GPU dans la logique, plafonds identiques dans tous les profils (3 projections photo, 8 branches laser), parité de `tests/optics-parity.test.ts`.
+3. Chercher la fonction dans le code avant de la créer. **Si un document et le code se contredisent, le code fait foi** : corriger le document dans la même PR.
+4. Un « docs/NN » cité par un commentaire et absent de `docs/` est dans [docs/HISTORIQUE.md](docs/HISTORIQUE.md). C'est un texte dépassé : il explique un choix, il ne décrit pas l'état actuel.
 
 ## Règles impératives
 - Rendu normal 20 FPS, plafond 30 FPS pour tous les profils, y compris Studio/Lab en prévisualisation jouable. Ne pas confondre simulation et rendu ; pas de rendu supplémentaire à chaque requestAnimationFrame.
 - Priorité aux anciens PC, WebGL 2, TypeScript strict, Three.js direct, Vite, pas de framework 3D additionnel. Aucune dépendance lourde sans justification et benchmark.
-- Moteur avant campagne ; aucune logique spécifique à une salle dans le runtime. Player, Studio et Lab partagent le même runtime et les mêmes registres.
+- Aucune logique spécifique à un niveau dans le runtime. Le jeu et le Lab partagent le même runtime et les mêmes registres. Aucun comportement caché : tout ce qu'un objet fait se voit et se règle dans Orchestrer.
 - Données JSON versionnées, identifiants stables, schemas et validation aux frontières, migrations explicites, pas de eval ni code arbitraire dans les contenus.
 - Pas de monolithe : séparer modules, interfaces, ownership des ressources, logique et rendu. Ne pas créer de packages vides ou de pseudo-fonctions pour simuler de l'avancement ; commencer par un noyau réellement utilisable.
 - Ne jamais retirer un indice nécessaire via LOD, mode économique, réglage d'ombres, mipmaps ou compression. Prévoir représentation fonctionnelle de secours et test de lisibilité.
@@ -13,11 +17,11 @@ Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements st
 - Respecter les modifications existantes ; éviter les refontes hors sujet, conserver les interfaces compatibles ou fournir migration.
 
 ## Méthode
-1. Inspecter le dépôt et l'état des lots ; choisir le premier lot non validé.
+1. Partir de la demande de l'auteur. Lire ce qui existe, puis les derniers comptes rendus de `docs/status/` sur le sujet.
 2. Implémenter une tranche verticale utilisable, avec tests unitaires et intégration.
 3. Lancer typecheck, lint, tests, build, tests navigateur quand disponibles ; noter commandes et résultats exacts. Doser les tests selon la règle « Tests : ciblés d'abord » ci-dessous.
 4. Ajouter une scène reproductible pour chaque nouvelle capacité graphique ou mécanisme.
-5. Écrire le compte rendu du lot dans **son propre fichier** `docs/status/AAAA-MM-JJ-<lot>.md` (date, commit, lots, tests, limites, mesures réelles, prochaines tâches ; voir docs/status/README.md), jamais dans `docs/STATUS.md` (journal figé au 2026-12-11). Mettre à jour le rapport de la partie touchée dans `docs/couts/` quand le poids, le coût par image, la mémoire ou les shaders changent. Documenter les décisions structurantes dans docs/adr/.
+5. Écrire le compte rendu du lot dans **son propre fichier** `docs/status/AAAA-MM-JJ-<lot>.md` (date, commit, lots, tests, limites, mesures réelles, prochaines tâches ; voir docs/status/README.md). **Mettre à jour la page de référence touchée** (docs/README.md, « Tenir la doc à jour ») : un mécanisme, un déclencheur, une action, un outil ou une capacité absents de leur page font échouer `tests/doc-reference.test.ts`. Un document remplacé est supprimé et ajouté à docs/HISTORIQUE.md. Mettre à jour le rapport de la partie touchée dans `docs/couts/` quand le poids, le coût par image, la mémoire ou les shaders changent. Documenter les décisions structurantes dans docs/adr/, avec leur ligne dans docs/adr/README.md.
 6. Garder chaque PR cohérente, petites dépendances, tests non régressifs. Ne pas modifier des paramètres de dépôt, publier de secrets ou déployer un backend sans instruction.
 7. En cas de blocage, documenter précisément et continuer les tâches indépendantes. Pas de contournement des critères.
 
@@ -40,8 +44,8 @@ Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements st
 - La suite navigateur complète dure plus de 20 minutes : ne pas la rejouer à chaque itération. Pendant le travail, lancer seulement les tests des parties touchées et de leurs voisines (ce qui importe le module modifié, les scènes et niveaux qui l'utilisent, les tests du même fichier). Typecheck, lint et tests unitaires, rapides, restent lancés en entier.
 - Choisir les tests voisins par raisonnement, pas par habitude : suivre les imports (`npm run audit:imports`), le schéma et les migrations touchés, les contenus régénérés, les helpers de test partagés.
 - La suite complète (unitaire et navigateur) reste obligatoire aux grandes étapes : avant une fusion vers `main`, à la fin d'un lot qui change le moteur ou le Lab (runtime, rendu, schéma des salles, chargement, registres partagés), après une fusion de `main` qui apporte beaucoup de commits, et après un changement d'outillage (Three.js, Vite, Playwright). Une seule passe, sur l'état final ; ne pas la relancer pour un changement qui ne touche ni le code ni les tests.
-- Un test en échec dans une passe complète se rejoue seul, puis avec ses voisins, avant de relancer quoi que ce soit d'autre. Dire dans STATUS ce qui a été lancé en entier, ce qui l'a été de façon ciblée, et pourquoi.
+- Un test en échec dans une passe complète se rejoue seul, puis avec ses voisins, avant de relancer quoi que ce soit d'autre. Dire dans le compte rendu ce qui a été lancé en entier, ce qui l'a été de façon ciblée, et pourquoi.
 - Cela n'allège aucun critère : un lot n'est pas terminé tant qu'un test qui le concerne échoue, et aucun test n'est sauté, désactivé ou mis en quarantaine pour gagner du temps.
 
-## Commandes cibles
-Installer avec npm ci (lockfile commité), npm run dev, npm run typecheck, npm run lint, npm test, npm run test:e2e, npm run build, npm run preview. Adapter au code existant si nécessaire et documenter. Aucune de ces commandes n'est supposée exister avant le lot P0.
+## Commandes
+Node 24. `npm ci`, `npm run dev`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run preview`. Poids du jeu : `npm run budget:game`, `npm run budget:parts`. Niveaux : `npm run level:import -- <fichier>`, `npm run game:package`. Une PR qui ne change que `docs/` ou des `.md` ne lance pas la CI : jouer `npx vitest run tests/doc-reference.test.ts tests/doc-numbers.test.ts` avant de pousser.

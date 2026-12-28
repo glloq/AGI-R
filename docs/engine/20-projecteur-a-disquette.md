@@ -1,6 +1,6 @@
 # 20 — Projecteur indépendant à disquette
 
-État : **implémenté et testé** (unitaire et navigateur) ; coût de rendu mesuré en rendu logiciel seulement, **non qualifié sur matériel**. Décision : [ADR 0054](../adr/0054-projecteur-a-disquette.md). Répond au § 13 de la mission et au § 3 de [07](07-audit-optique.md) (point V6 de [17](17-decisions-limites-feuille-de-route.md)).
+État : **implémenté et testé** (unitaire et navigateur) ; coût de rendu mesuré en rendu logiciel seulement, **non qualifié sur matériel**. Décision : [ADR 0054](../adr/0054-projecteur-a-disquette.md). Répond au § 13 de la mission et au § 3 de [07](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/07-audit-optique.md) (point V6 de [17](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/17-decisions-limites-feuille-de-route.md)).
 
 ## 1. Ce que cela fait
 
@@ -49,14 +49,14 @@ Le robot ne projette pas la photo d'une disquette qu'il ne porte plus : c'est le
 
 ## 4. Plafond : 3 projections par salle, dans tous les profils
 
-Le plafond de [docs/27 § 3](../27-moteur-optique-faisabilite.md) ne change pas : **3 projections photo par salle** (`PHOTO_LIMITS.reflections + 1`), robot et projecteurs fixes confondus, identiques en Éco, Normal et Qualité.
+Le plafond de [docs/27 § 3](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/27-moteur-optique-faisabilite.md) ne change pas : **3 projections photo par salle** (`PHOTO_LIMITS.reflections + 1`), robot et projecteurs fixes confondus, identiques en Éco, Normal et Qualité.
 
 - **Partage par rang** (`shareProjections`) : l'image directe de chaque source d'abord (le robot, puis les projecteurs fixes dans l'ordre de leurs identifiants), puis leurs premières images dans les optiques, puis les secondes. Une source ne perd jamais son image directe au profit de l'image en miroir d'une autre.
 - **Deux projecteurs fixes au plus** (`MAX_PHOTO_PROJECTORS = 2`, schéma) : avec le robot, cela fait au plus 3 sources, donc chacune garde au moins son image directe.
 - Le partage est décidé par la logique, jamais par le rendu : la vue dessine exactement ces projections, les capteurs lisent exactement celles-là. Une image écartée par le plafond n'éclaire aucun capteur.
 - Seule la taille des cartes d'ombre des spots suit le profil.
 
-Écart avec la proposition de l'audit ([07 § 3.3](07-audit-optique.md)), qui servait d'abord toutes les images du robot : un robot devant deux miroirs aurait éteint les projecteurs fixes de la salle.
+Écart avec la proposition de l'audit ([07 § 3.3](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/07-audit-optique.md)), qui servait d'abord toutes les images du robot : un robot devant deux miroirs aurait éteint les projecteurs fixes de la salle.
 
 ## 5. Rendu
 
@@ -113,7 +113,7 @@ Scène du Lab, robot tournant sur place pour que chaque passe dessine, disquette
 | `tests/optics-parity.test.ts` | Inchangé, réussi (il porte sur les lasers) |
 | Kit, schémas, catalogue | Les tests génériques couvrent la nouvelle pièce et le nouveau mécanisme |
 
-Résultats du lot : voir [STATUS](../STATUS.md).
+Résultats du lot : voir [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).
 
 ## 9. Limites
 

@@ -4,7 +4,7 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-L'étude [docs/43](../43-etude-blocs-et-palette.md) a compté ce qu'un auteur veut écrire entre une action et une réaction : vingt besoins, dont dix seulement tenaient en un bloc. Les manques étaient le temps (« pendant 5 s », « toutes les 2 s »), l'inversion à chaque déclenchement (huit blocs et douze fils pour un capteur), les nombres (aucune constante, aucun compteur, un seul calcul) et le branchement au niveau (début, objectifs). Le concepteur a validé le jeu de blocs proposé (§ 4.2) et l'ordre des lots AT-9, AT-10, AT-11, en laissant « au moins N parmi M » (AT-12) pour après un retour d'usage.
+L'étude [docs/43](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/43-etude-blocs-et-palette.md) a compté ce qu'un auteur veut écrire entre une action et une réaction : vingt besoins, dont dix seulement tenaient en un bloc. Les manques étaient le temps (« pendant 5 s », « toutes les 2 s »), l'inversion à chaque déclenchement (huit blocs et douze fils pour un capteur), les nombres (aucune constante, aucun compteur, un seul calcul) et le branchement au niveau (début, objectifs). Le concepteur a validé le jeu de blocs proposé (§ 4.2) et l'ordre des lots AT-9, AT-10, AT-11, en laissant « au moins N parmi M » (AT-12) pour après un retour d'usage.
 
 Chaque type ou réglage nouveau se paie à sept endroits (schéma, ports, évaluation, instantané, explication, inspecteur, guide). La question était donc : combien de types nouveaux, et où ranger leur état.
 
@@ -37,7 +37,7 @@ Chaque type ou réglage nouveau se paie à sept endroits (schéma, ports, évalu
 - `repeat` est à moitié allumé, sans réglage du rapport ; `pulse` repart à chaque nouveau front et ne s'allonge pas tant que l'entrée reste active.
 - Le compteur est borné à ±999 et ne compte que par pas de 1.
 - `game-state` pour une étape précise se règle par identifiant, dans l'inspecteur ; aucune liste des étapes n'est proposée.
-- Coût mesuré sous Node seulement (environ 0,1 µs par bloc et par pas sur la scène de qualification, `?scene=automates`) ; voir [STATUS](../STATUS.md). Rien n'est mesuré sur un ancien PC.
+- Coût mesuré sous Node seulement (environ 0,1 µs par bloc et par pas sur la scène de qualification, `?scene=automates`) ; voir [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md). Rien n'est mesuré sur un ancien PC.
 
 ## Vérification
 

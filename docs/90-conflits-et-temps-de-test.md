@@ -3,23 +3,6 @@
 Date : 2026-12-13. Demande de greg (priorité n° 1) : mieux gérer les conflits entre fils parallèles et
 réduire le temps entre une implémentation et le moment où il peut la tester (Lab et jeu). ADR 0160.
 
-## 1. Mesures (2026-12-12 23 h → 2026-12-13 17 h, 100 dernières suites CI)
-
-| Constat | Mesure |
-|---|---|
-| Suites de `main` en échec | **7 sur 21** terminées ; chaque fois une vraie casse (échec aux 3 essais), pas un test instable |
-| Durée de la suite complète sur `main` | médiane 28 min, max 46 min |
-| Durée de la suite légère d'une branche | médiane 11 min |
-| Délai avant que greg puisse jouer une fusion | Pages ne publiait qu'après la suite complète **verte** : 30 min au mieux, 1 h 30 quand `main` restait rouge (3 fusions de suite sur `main` rouge le 13 au matin) |
-| Fusions sur `main` depuis le 10 | 109, et 76 fusions de `main` dans des branches |
-| Fichiers les plus touchés par les fusions | `complexe.ts` 47, `room.ts` 43, `tests/maps.test.ts` 32, `session.ts` 29, `world.ts` 25, `style.css` 19 ; les 27 scènes JSON de test 14 fois chacune (montées de `schemaVersion`) |
-| Tests instables vus (réussis au rejeu) | `agir-studio:1030`, `loading:132`, `focus:23` (déjà tolérés par 2 rejeux) |
-
-Les casses de `main` venaient de **combinaisons** : un lot change une partie partagée (dock en
-3 colonnes de la PR 180 → `robot-gestures` ; Sons → `sounds-editor` ; `texture-webp`) et la suite
-légère de sa branche ne choisit pas le test touché (mots du chemin différents), ou la branche n'avait
-pas encore le lot de l'autre fil. La suite complète ne tournait qu'après la fusion.
-
 ## 2. Ce qui change (lots CF-1 et CF-2, sur `main`)
 
 ### CF-1 — Jouer une branche avant sa fusion, et `main` dès son build
@@ -94,16 +77,9 @@ télécharger, ~0,2 ko. greg peut dire quelle version il teste.
 
 ## 3. Pistes suivantes (non faites, à valider)
 
-
 - **CF-4 Scènes de test sans version** : les 27 scènes JSON de `tests/fixtures/scenes/` changent à
   chaque conversion du schéma (14 fois) ; les charger par la migration (version laissée à celle de leur
   écriture) supprime ces conflits.
 - **CF-5 = MD-8** : `room.ts` (43) découpé par famille de champs.
 - **CF-6 Suite légère plus juste** : ajouter aux mots du chemin les ateliers dont le module modifié
   est importé (graphe d'imports), pour que le dock d'un atelier réveille les tests de cet atelier.
-
-## 4. Questions (640-659)
-
-Voir le compte rendu `docs/status/2026-12-13-cf-1-cf-2.md`.
-
-Suite : docs/159 (la publication de `main` ne fait plus la queue derrière les PR ; remplace CF-2c et la file des publications).

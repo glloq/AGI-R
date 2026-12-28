@@ -1,6 +1,6 @@
 # ADR 0140 — Raccords en té des tuyaux dans le jeu (+0,2 ko, sous le plafond de l'ADR 0139)
 
-Date : 2026-12-08. Statut : **appliqué** (lot C4 du chantier « Construire », [docs/58](../58-onglet-construire.md)). Le numéro 0139 est laissé au lot PL-10 du plan 2D.
+Date : 2026-12-08. Statut : **appliqué** (lot C4 du chantier « Construire », [docs/58](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/58-onglet-construire.md)). Le numéro 0139 est laissé au lot PL-10 du plan 2D.
 
 ## Contexte
 

@@ -14,4 +14,4 @@
 
 ## Conséquences
 
-Une console coûte un appel de rendu pour l’écran, plus le modèle du kit. Elle ne consomme aucune ressource tant qu’elle est éteinte et que rien ne change. Restent à faire, selon la [spécification](../19-terminal-interactif.md) : modes texte et galerie, caméra de scan, capacités installées, audio, outils Studio dédiés.
+Une console coûte un appel de rendu pour l’écran, plus le modèle du kit. Elle ne consomme aucune ressource tant qu’elle est éteinte et que rien ne change. Restent à faire, selon la [spécification](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/19-terminal-interactif.md) : modes texte et galerie, caméra de scan, capacités installées, audio, outils Studio dédiés.

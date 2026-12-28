@@ -1,6 +1,6 @@
 # ADR 0057 — La forme visuelle d'une lampe est dérivée de sa forme logique
 
-Date : 2026-12-03. Statut : **implémenté et testé** ; aspect à valider à l'œil, non qualifié sur matériel. Détail et mesures : [docs/engine/23](../engine/23-parite-lumiere-logique-image.md). Applique la proposition B2 de l'[audit 38](../38-audit-eclairage-ombres.md) (lot LO-2), corrige ses constats H1 et H2.
+Date : 2026-12-03. Statut : **implémenté et testé** ; aspect à valider à l'œil, non qualifié sur matériel. Détail et mesures : [docs/engine/23](../engine/23-parite-lumiere-logique-image.md). Applique la proposition B2 de l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) (lot LO-2), corrige ses constats H1 et H2.
 
 ## Contexte
 

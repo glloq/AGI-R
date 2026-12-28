@@ -1,6 +1,6 @@
 # ADR 0142 — Onglets de l'atelier Meshs : un éditeur, des documents mis de côté
 
-Date : 2026-12-08. Statut : accepté. Contexte : [docs/59 § 3](../59-onglet-meshs.md).
+Date : 2026-12-08. Statut : accepté. Contexte : [docs/59 § 3](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/59-onglet-meshs.md).
 
 ## Contexte
 

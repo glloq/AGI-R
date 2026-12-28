@@ -1,6 +1,6 @@
 # ADR 0094 — Le terminal en messagerie cartoon
 
-Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/50](../50-terminal-messagerie.md).
+Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/50](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/50-terminal-messagerie.md).
 
 ## Contexte
 

@@ -1,6 +1,6 @@
 # 24 — Langage lumineux du niveau : veilleuses, clignotement, salle noire (LO-3)
 
-État : **implémenté et testé** (unitaire, navigateur, mesure d'image en rendu logiciel). **Aspect à valider à l'œil ; non qualifié sur matériel.** Décision : [ADR 0060](../adr/0060-langage-lumineux-et-salle-noire.md). Applique le § 3 de l'[ADR 0045](../adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) et les propositions C1, C2, D2 (en partie) et D3 de [docs/38](../38-audit-eclairage-ombres.md) ; écarte D1 sur mesure ; corrige le constat H6.
+État : **implémenté et testé** (unitaire, navigateur, mesure d'image en rendu logiciel). **Aspect à valider à l'œil ; non qualifié sur matériel.** Décision : [ADR 0060](../adr/0060-langage-lumineux-et-salle-noire.md). Applique le § 3 de l'[ADR 0045](../adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) et les propositions C1, C2, D2 (en partie) et D3 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) ; écarte D1 sur mesure ; corrige le constat H6.
 
 ## 1. Les défauts
 
@@ -100,7 +100,7 @@ Aucun shader n'est compilé : la veilleuse est l'intensité émissive d'un maté
 
 ## 6. Mesures
 
-`tools/engine-audit/night-glow.mjs`, 1280×720, salle d'essai jouée dans le Studio, robot à 1,5 m des deux commandes, SwiftShader : **NON QUALIFIÉ**. Relevé après la fusion avec la ligne principale (interrupteur du kit redessiné) et après les reflets ciblés puis purement spéculaires ([25](25-reflets-cibles.md), [26 § 4](26-tri-des-propositions-d-eclairage.md)). Données : `data/night-glow-lo3.json`. Luminance moyenne (0 à 1) des pixels du témoin de l'interrupteur ; « reste » : le reste de l'image.
+`tools/engine-audit/night-glow.mjs`, 1280×720, salle d'essai jouée dans le Studio, robot à 1,5 m des deux commandes, SwiftShader : **NON QUALIFIÉ**. Relevé après la fusion avec la ligne principale (interrupteur du kit redessiné) et après les reflets ciblés puis purement spéculaires ([25](25-reflets-cibles.md), [26 § 4](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/26-tri-des-propositions-d-eclairage.md)). Données : `data/night-glow-lo3.json`. Luminance moyenne (0 à 1) des pixels du témoin de l'interrupteur ; « reste » : le reste de l'image.
 
 ### 6.1 Salle noire
 
@@ -132,7 +132,7 @@ Image identique : aucun pixel ne change de plus de 0,02 (test navigateur).
 | Avant (reflets à 0,3 ; relevé avant la fusion avec la ligne principale, qui a redessiné l'interrupteur) | 0,135 | 0,334 |
 | Reflets par défaut selon l'ambiance (0,045 pour une ambiance de 0,06) | 0,037 | 0,126 |
 | Puis reflets sur les seuls matériaux lisses ou métalliques ([25](25-reflets-cibles.md)) | 0,019 | 0,011 |
-| Puis reflet seul, sans lumière diffuse de l'environnement ([26 § 4](26-tri-des-propositions-d-eclairage.md)) | 0,015 | 0,011 |
+| Puis reflet seul, sans lumière diffuse de l'environnement ([26 § 4](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/26-tri-des-propositions-d-eclairage.md)) | 0,015 | 0,011 |
 | « Économique » et « Normal », pour comparaison | 0,013 | 0,008 à 0,011 |
 
 La salle noire est 1,1 fois plus claire en « Qualité » que dans les autres profils, au lieu de dix fois à l'origine. L'écart restant vient du reflet sur les faces lisses ou métalliques (R‑01 surtout).
