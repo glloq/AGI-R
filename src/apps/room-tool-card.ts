@@ -14,6 +14,7 @@ import { swatch } from './floor-plan-markup';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { skirtingFields, skirtingText } from './skirting-fields';
+import { wallBaseFields, wallBaseText } from './wall-base-fields';
 import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -86,6 +87,7 @@ export function mountRoomCard(host: RoomCardHost) {
       return next;
     }), done));
     const skirting = skirtingFields(room, (make, done) => host.edit(sp => patchRoom(sp, id, make), done), { room: host.level });
+    const wallBase = wallBaseFields(room, (make, done) => host.edit(sp => patchRoom(sp, id, make), done), { room: host.level });
     const network = el('select', { ariaLabel: 'Réseau de ZIA dans la pièce', title: 'Qualité du réseau de ZIA dans la pièce : bon, moyen (lettres lentes), faible (pas de réponse), coupé (ZIA ne parle que par un haut-parleur)' });
     network.dataset.roomNetwork = '';
     network.append(new Option('Bon (par défaut)', ''), new Option('Moyen', '2'), new Option('Faible', '1'), new Option('Coupé', '0'));
@@ -96,6 +98,7 @@ export function mountRoomCard(host: RoomCardHost) {
       ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
       ['light', 'Lumière', false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
       ['skirting', `Plinthes : ${skirtingText(room)}`, false, [skirting]],
+      ['wall-base', `Bas de mur : ${wallBaseText(room)}`, false, [wallBase]],
       ['more', 'Réseau de ZIA', false, [el('label', {}, 'Réseau de ZIA ', network)]],
     ];
     for (const [key, title, open, children] of parts) {

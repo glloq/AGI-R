@@ -2,9 +2,24 @@
 
 Demande de greg du 2026-12-28 : passer en revue chaque objet assemblé pour les niveaux 1 et 2 (retirer, remplacer par un asset existant, ou adapter pour la bibliothèque), puis chaque astuce (faut-il un outil dans le Lab ?).
 
-**État : inventaire fait, en attente des choix de greg. Aucun niveau n'est changé.**
+**État : greg a choisi le 2026-12-28. La première partie est faite (§ Choix et avancement), les nouveaux objets et trois outils restent à faire.**
 
 Mesures sur les niveaux de `main` au commit d166dfd : 784 objets au niveau 1, 518 au niveau 2. Les colonnes « Reco » sont des recommandations, pas des décisions.
+
+## Choix et avancement
+
+Tout comme recommandé, sauf : 3195 non ; 3180b, 3182b, 3182e, 3182f, 3184a, 3184d et 3186d retirés ; 3180d adapté ; 3181a et 3188b gardés tels quels.
+
+| Partie | Numéros | État |
+| --- | --- | --- |
+| Outil « Bas de mur » | 3191 | fait |
+| Retraits | 3180b, 3182b, 3182e, 3182f, 3184a, 3184d, 3185e, 3186b, 3186d | fait |
+| Remplacements | 3180a, 3180c, 3181b, 3182a, 3182c, 3182d, 3182g, 3182i (cadre doré), 3183, 3187a, 3189f, 3190a | fait |
+| Matière `painted` | toutes les boîtes | fait : `plaster` |
+| Nouveaux objets | 3180d, 3182h, 3184b, 3184c, 3185a à d, 3186a, 3186c, 3187b, 3187c, 3188a, 3188c à e, 3189c, 3189d | à faire |
+| Ouvertures dans les murets et cloisons | 3192, avec 3189a, 3189b et 3189e | à faire |
+| Zones de sol | 3193 | à faire |
+| Formes lumineuses | 3194 | à faire |
 
 ## Objets
 

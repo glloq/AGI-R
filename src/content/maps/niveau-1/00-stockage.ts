@@ -3,15 +3,20 @@
 // the loudspeaker over that opening, to an R-01 that stays in its capsule (greg, 2026-12-27).
 import { CAPSULE_SIZE } from '../../capsule';
 import { say } from '../../demos/demo-kit';
-import { box, openBox, paper, poster, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { shelvingBoards } from '../../../geometry/shelving';
+import type { Entity } from '../../room';
+import { form } from './surfaces';
+import { paper, poster, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
-/** The other capsules, asleep on their shelves: [x, height of the shelf, z]. */
-const SHELVES = [0.42, 0.98, 1.54] as const;
+/** The racks: the adjustable shelving, three shelves of capsules each; the bay R-01 wakes up in keeps its bottom free. */
+const RACK = { w: 2.02, h: 2.1, d: 0.62, n: 4, style: 1 } as const, BAY = { ...RACK, n: 3, low: 0.6 } as const;
+const SHELVES = shelvingBoards(RACK).slice(0, 3), BAY_SHELVES = shelvingBoards(BAY).slice(0, 2);
+const rack = (id: string, label: string, [x, z]: readonly [number, number], params: Record<string, number>, yaw: number, solid = true): Entity =>
+  ({ ...form(id, label, 'shelving', params, [x, RACK.h / 2, z], '#3f6ea8', { solid, surface: undefined }), yaw, ...(yaw % 2 ? { size: [RACK.d, RACK.h, RACK.w] } : {}) }) as Entity;
 /** The bay R-01 wakes up in: [number, height of its shelf, z]. */
 const WEST = [
   ['41', 0, 3.88], ['01', 0, 4.5], ['42', 0, 5.12],
-  ['43', 0.98, 3.88], ['44', 0.98, 4.5], ['45', 0.98, 5.12],
-  ['46', 1.54, 3.88], ['47', 1.54, 4.5], ['48', 1.54, 5.12],
+  ...BAY_SHELVES.flatMap((y, row) => [3.88, 4.5, 5.12].map((z, k) => [String(43 + row * 3 + k), y, z] as const)),
 ] as const;
 
 /** Seconds from the start before ZIA calls an R-01 that has not moved: the boot opens the capsule before the first one, the Lab in the first 1.6. */
@@ -21,8 +26,8 @@ export default {
   entities: ({ put, add }) => {
     // R-01's capsule is one place among others: the bottom of a bay, between two of the same.
     put('capsule', 'capsule-depart', 'Capsule R-01', [0.47, 4.5], { mechanism: { type: 'capsule', start: true, opening: 'facade', standUp: false, raiseHead: true } }, 1);
-    for (const post of [3.52, 5.48]) add(box(`rayon-ouest-montant-${post < 4 ? 'n' : 's'}`, 'Montant de rayonnage', [0.4, 1.1, post], [0.6, 2.2, 0.06], '#3f6ea8'));
-    for (const [level, y] of [0.6, ...SHELVES.slice(1)].entries()) add(box(`rayon-ouest-tablette-${level + 1}`, 'Tablette de rayonnage', [0.4, y - 0.025, 4.5], [0.62, 0.05, 1.92], '#d07a2c'));
+    // Its box would hold R-01 in: the capsules on it stop R-01, not the rack.
+    add(rack('rayon-ouest', 'Rayonnage à capsules', [0.4, 4.5], BAY, 1, false));
     WEST.forEach(([number, y, z]) => {
       if (number !== '01' && number !== '47') put('kit:capsule-crate', `capsule-r${number}`, `Capsule R-${number}`, [0.44, z], { position: [0.44, y + 0.24, z] }, 3);
       add(sign(`numero-r${number}`, `R-${number}`, [0.716, y < 0.5 ? 0.575 : y - 0.025, z], 'east', [0.16, 0.045], { background: '#e6dcc0', color: '#1b1f23' }));
@@ -32,9 +37,8 @@ export default {
     for (const [side, z, turns] of [['nord', 2.42, 0], ['sud', 6.58, 2]] as const) {
       for (const [bay, x] of [1.75, 3.85].entries()) {
         const id = `rayon-${side}-${bay + 1}`;
-        for (const post of [-0.98, 0.98]) add(box(`${id}-montant-${post < 0 ? 'g' : 'd'}`, 'Montant de rayonnage', [x + post, 1.1, z], [0.06, 2.2, 0.6], '#3f6ea8'));
-        for (const [level, y] of SHELVES.entries()) {
-          add(box(`${id}-tablette-${level + 1}`, 'Tablette de rayonnage', [x, y - 0.025, z], [1.92, 0.05, 0.62], '#d07a2c'));
+        add(rack(id, 'Rayonnage à capsules', [x, z], RACK, turns));
+        for (const y of SHELVES) {
           for (const place of [-0.62, 0, 0.62]) {
             const number = String(serial++).padStart(2, '0');
             // A few places are empty: those candidates have already been « placed ».
@@ -50,10 +54,6 @@ export default {
     put('kit:wake-pod', 'capsule-vide-2', 'Capsule R-26, ouverte et vide', [3.35, 5.85], { size: [0.57, 0.72, 0.6], position: [3.35, 0.36, 5.85] }, 2);
     put('kit:smashed-crate', 'caisse-eventree', 'Caisse de R-18 (forcée de l’intérieur)', [4.4, 3.2], { size: [0.6, 0.42, 0.55], position: [4.4, 0.21, 3.2] }, 1);
     put('kit:robot-crate', 'caisse-expedition', 'Caisse d’expédition, à remplir', [1.55, 5.9], {}, 2);
-    add(
-      ...openBox('carton-vide-1', 'Carton ouvert, vide', [3.3, 0, 3.05], [0.46, 0.34, 0.38]),
-      ...openBox('carton-vide-3', 'Carton ouvert, vide', [4.45, 0, 5.85], [0.5, 0.4, 0.42]),
-    );
     put('kit:scattered-papers', 'notices', 'Notices « À déballer avec égards »', [3.5, 3.55], {}, 1);
     // ZIA's only way in: no network here, a loudspeaker over the way out, in sight of the capsule.
     put('speaker', 'voix-stockage', 'Haut-parleur du stockage', [5.88, 4.5], { position: [5.88, 1.15, 4.5], mechanism: { type: 'speaker', message: 'Avancez jusqu’à l’écran, dans la pièce suivante.', tones: '2464', seconds: 5 } }, 3);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
-import { checkFloorPlan } from '../src/content/floor-plan';
+import { checkFloorPlan, roomAtPoint } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
@@ -284,14 +284,15 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     }
   });
 
-  it('chaque porte de décor est contre un mur, et ne donne sur aucune pièce du plan (greg, 2026-12-27)', () => {
-    const doors = room.entities.filter(entity => /^decor-[a-z-]+$/.test(entity.id) && !/-(cadre|nom)$/.test(entity.id));
-    expect(doors.length).toBeGreaterThanOrEqual(7);
-    const inside = ([x, , z]: readonly number[], edge: number) => Object.values(ROOMS).some(([x0, z0, w, d]) => x! > x0 + edge && x! < x0 + w - edge && z! > z0 + edge && z! < z0 + d - edge);
-    expect(doors.filter(door => !inside(door.position, 0.075)).map(door => door.id)).toEqual([]);
-    // What is behind the wall: half a metre further, away from the side the door is seen from.
-    const behind = ({ position: [x, y, z], yaw }: Entity) => { const [dx, dz] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[(yaw ?? 0) as 0]!; return [x + dx * 0.5, y, z + dz * 0.5]; };
-    expect(doors.filter(door => inside(behind(door), 0)).map(door => door.id)).toEqual([]);
+  it('chaque porte condamnée est sur un mur extérieur, sans rien qui l’ouvre (greg, 2026-12-27)', () => {
+    const plan = room.floorPlan!, doors = plan.doors.filter(door => door.id.startsWith('decor-'));
+    expect(doors).toHaveLength(7);
+    for (const { id, x, z } of doors) {
+      const beside = (dx: number, dz: number) => roomAtPoint(plan, x + dx, 1, z + dz) !== undefined;
+      expect(beside(0, 0.4) !== beside(0, -0.4) || beside(0.4, 0) !== beside(-0.4, 0), id).toBe(true);
+      expect(room.entities.find(entity => entity.id === `plan-door-${id}`)).toMatchObject({ solid: true });
+      expect(room.entities.find(entity => entity.id === `plan-door-${id}`)!.mechanism, id).toBeUndefined();
+    }
   });
 
   it('Z-PET : salue R-01 dans la réserve, répond à E, et dort pendant que SIMONE joue (greg, 2026-12-27)', () => {

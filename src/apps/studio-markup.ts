@@ -113,7 +113,7 @@ export const entityFieldsMarkup = `
     <p class="decal-group-title">Fond et cadre</p>
     <label data-decal-board-label title="Tableau blanc, ardoise, liège ou toile derrière le texte, le symbole ou autour de l'image">Fond du tableau <select data-decal-board><option value="">Aucun</option><option value="white">Blanc (feutre)</option><option value="slate">Ardoise (craie)</option><option value="cork">Liège</option><option value="canvas">Toile</option></select></label>
     <label data-decal-frame-label>Cadre <select data-decal-frame>
-      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
+      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option><option value="gold">Doré</option>
     </select></label>
     </div>
     <details class="decal-group" data-decal-group="support">

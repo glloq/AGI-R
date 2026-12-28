@@ -5,8 +5,7 @@
 import { piece } from '../../demos/demo-kit';
 import { painted, poster, set, sign, wait, zia, type NiveauPart } from '../niveau-1/commun';
 import { clerkWayOut } from '../clerk-way-out';
-import { mockDoor } from '../niveau-1/surfaces';
-import { box, INK, LEVEL_3_CODE, NAVY, PAPER, WAY_OUT_DUCT, YELLOW } from './commun';
+import { INK, LEVEL_3_CODE, NAVY, WAY_OUT_DUCT, YELLOW } from './commun';
 
 const RESULTS = ['04 · ACUITÉ VISUELLE', '05 · MÉMOIRE', '06 · APTITUDE SPORTIVE'] as const;
 
@@ -22,19 +21,13 @@ export default {
   memories: [{ id: 'level02-complete', label: 'Niveau 02 terminé', kind: 'flag', initial: false }],
   entities: ({ structure, put, add }) => {
     add(
-      box('bilan-fond', 'Tableau de bilan', [0.095, 1.35, 26.5], [0.03, 1.5, 2.8], '#1d2730', { solid: false }),
-      sign('bilan-titre', 'BILAN DU STAGIAIRE R-01', [0.115, 1.94, 26.5], 'east', [2.6, 0.24], { background: NAVY }),
-      ...RESULTS.flatMap((text, k) => [
-        sign(`bilan-ligne-${k + 1}`, text, [0.115, 1.62 - k * 0.27, 26.95], 'east', [1.7, 0.2], { background: PAPER, color: INK, align: 'left' }),
-        sign(`bilan-pass-${k + 1}`, 'PASS', [0.115, 1.62 - k * 0.27, 25.6], 'east', [0.8, 0.2], { background: '#1e8a4c' }),
-      ]),
+      sign('bilan-titre', ['BILAN DU STAGIAIRE R-01', ...RESULTS.map(text => `${text} : PASS`)].join('\n'), [0.095, 1.6, 26.5], 'east', [2.8, 1.1], { background: NAVY }),
       sign('code-niveau-3', 'CODE NIVEAU 03 : VOIR CLERK', [0.115, 0.8, 26.5], 'east', [2.6, 0.24], { background: YELLOW, color: INK }),
       piece(structure, 'zia:video-conference-screen', 'ecran-zia-bilan', 'Écran de ZIA', [4.86, 26.2], { position: [4.86, 1.3, 26.2], size: [0.12, 0.8, 1.2], zia: { tint: 'green', gaze: true, react: true } }, 3),
       { ...piece(structure, 'kit:screen-plane', 'ecran-scores', 'Écran de bilan', [4.9, 27.8], { position: [4.9, 1.35, 27.8], size: [0.03, 0.8, 1.42], screen: { show: 'scores' } }, 3) },
       { ...painted('sol-stagiaire', 'TRAINEE', [2.5, 26.4], [1.7, 0.4], YELLOW), yaw: 2 },
       poster('affiche-bilan-1', 'agir-qualite', [0.085, 1.5, 24.55], 'east', [0.7, 0.7]),
       poster('affiche-bilan-2', 'agir-z', [4, 1.6, 24.085], 'south', [0.7, 0.7]),
-      ...mockDoor('bilan-archives', 'robot', 'ARCHIVES', 'east', [4.925, 25]),
       sign('sortie-titre', 'TRANSIT', [4.1, 0.95, 29.915], 'north', [1, 0.24], { background: NAVY }),
     );
     wayOut.entities({ put });

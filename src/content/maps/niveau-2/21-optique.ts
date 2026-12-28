@@ -6,8 +6,7 @@ import { piece, turnOn } from '../../demos/demo-kit';
 import type { Dialogue } from '../../dialogues';
 import type { Entity } from '../../room';
 import { painted, poster, set, sign, wait, when, zia, zone, type NiveauPart } from '../niveau-1/commun';
-import { cladding, mockDoor } from '../niveau-1/surfaces';
-import { box, INK, NAVY, PAPER, ROOMS, WORDS } from './commun';
+import { box, INK, NAVY, PAPER, WORDS } from './commun';
 
 type Node = Dialogue['nodes'][number];
 
@@ -91,10 +90,6 @@ export default {
       // ---- The room: titles, the condemned gallery, posters.
       sign('test-04', 'TEST 04 · ACUITÉ VISUELLE', [15.915, 3.5, 3.5], 'west', [5.4, 0.56], { background: NAVY }),
       sign('test-04-regle', 'Trois planches.\nUn mot à lire en bas de chacune.', [15.915, 2.98, 3.5], 'west', [4.4, 0.4], { background: PAPER, color: INK }),
-      ...mockDoor('galerie-optique', 'human', 'GALERIE TECHNIQUE\nCONDAMNÉE', 'north', [7.45, 0.075]),
-      cladding('bandeau-ouest', 'Bandeau', ROOMS.optique, 'west', [3.72, 6.92], [0.9, 1.1], ['plaster', '#8fa6b5']),
-      cladding('bandeau-sud-1', 'Bandeau', ROOMS.optique, 'south', [4.08, 10.33], [0.9, 1.1], ['plaster', '#8fa6b5']),
-      cladding('bandeau-sud-2', 'Bandeau', ROOMS.optique, 'south', [11.97, 12.37], [0.9, 1.1], ['plaster', '#8fa6b5']),
       poster('affiche-optique-1', 'agir-cible', [5.2, 1.75, 6.915], 'north'),
       poster('affiche-optique-2', 'agir-loin', [7.4, 1.75, 6.915], 'north'),
       poster('affiche-optique-3', 'agir-controle', [4.085, 1.75, 5.6], 'east'),

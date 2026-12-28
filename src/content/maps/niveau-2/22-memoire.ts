@@ -5,8 +5,8 @@
 import { turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { add as addTo, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
-import { cladding, symbol } from '../niveau-1/surfaces';
-import { box, INK, INSPECTION, NAVY, PAPER, ROOMS, YELLOW } from './commun';
+import { symbol } from '../niveau-1/surfaces';
+import { box, INK, INSPECTION, NAVY, PAPER, YELLOW } from './commun';
 
 /** The buttons of the desk, from left to right for R-01 who faces them looking south (so east to west). */
 export const SIGNS = ['circle', 'triangle', 'star', 'square', 'bolt', 'cross'] as const;
@@ -97,13 +97,7 @@ export default {
     put('kit:tambour-cabinet', 'armoire-memoire-2', 'Armoire : souvenirs égarés', [8.8, 13.6], {}, 2);
     put('kit:plant-snake', 'plante-memoire', 'Plante (se souvient de l’eau)', [15.68, 13.65]);
     put('kit:office-chair', 'fauteuil-memoire', 'Fauteuil', [15.55, 12.4], {}, 3);
-    const violet = ['plaster', '#9c93ae'] as const;
     add(
-      cladding('bande-est', 'Bandeau', ROOMS.memoire, 'east', [7.08, 13.92], [0.95, 1.12], violet),
-      cladding('bande-nord-1', 'Bandeau', ROOMS.memoire, 'north', [7.08, 10.33], [0.95, 1.12], violet),
-      cladding('bande-nord-2', 'Bandeau', ROOMS.memoire, 'north', [11.97, 15.92], [0.95, 1.12], violet),
-      cladding('bande-sud-1', 'Bandeau', ROOMS.memoire, 'south', [7.08, 10.18], [0.95, 1.12], violet),
-      cladding('bande-sud-2', 'Bandeau', ROOMS.memoire, 'south', [11.82, 15.92], [0.95, 1.12], violet),
       sign('test-05', 'TEST 05 · MÉMOIRE', [13.9, 2.7, 7.085], 'south', [3, 0.42], { background: NAVY }),
       sign('test-05-regle', 'A : des symboles à restituer.\nB : une pièce à surveiller.', [13.9, 2.28, 7.085], 'south', [3, 0.32], { background: PAPER, color: INK }),
       sign('fleche-coin', '← A et B, derrière la cloison', [10.07, 1.62, 9.8], 'east', [2.6, 0.2], { background: YELLOW, color: INK }),

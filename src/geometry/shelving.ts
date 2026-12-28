@@ -20,7 +20,7 @@ export const SHELVING_STYLES = [
 /** Thickness of a post and of a board (m). */
 const POST = 0.04;
 const BOARD = 0.025;
-/** Height of the lowest board's top over the floor (m). */
+/** Height of the lowest board's top over the floor (m), unless the bottom is left free (`low`: something stands there). */
 const FOOT = 0.08;
 
 const pick = (value: number | undefined, count: number) => Math.min(count - 1, Math.max(0, Math.round(value ?? 0)));
@@ -28,13 +28,13 @@ const pick = (value: number | undefined, count: number) => Math.min(count - 1, M
 /** The parameters with their defaults (the form library clamps them before). */
 const read = (p: Readonly<Record<string, number>>) => ({
   w: p.w ?? 1.2, h: p.h ?? 1.8, d: p.d ?? 0.45, n: Math.max(2, Math.round(p.n ?? 4)),
-  back: (p.back ?? 0) >= 0.5, sides: (p.sides ?? 0) >= 0.5, style: SHELVING_STYLES[pick(p.style, SHELVING_STYLES.length)]!,
+  low: p.low ?? 0, back: (p.back ?? 0) >= 0.5, sides: (p.sides ?? 0) >= 0.5, style: SHELVING_STYLES[pick(p.style, SHELVING_STYLES.length)]!,
 });
 
 /** The heights of the boards' tops over the floor, lowest first; the last one is the top of the shelving. */
 export function shelvingBoards(p: Readonly<Record<string, number>>): number[] {
-  const { h, n } = read(p);
-  const lowest = Math.min(FOOT + BOARD, h / 4);
+  const { h, n, low } = read(p);
+  const lowest = low > 0 ? Math.min(Math.max(low, FOOT + BOARD), h * 0.75) : Math.min(FOOT + BOARD, h / 4);
   return Array.from({ length: n }, (_, i) => Math.round((lowest + (h - lowest) * i / (n - 1)) * 1000) / 1000);
 }
 

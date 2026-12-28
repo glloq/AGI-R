@@ -7,8 +7,7 @@ import { piece, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { pushPreset } from '../../push-presets';
 import { add as plus, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
-import { cladding, mockDoor } from '../niveau-1/surfaces';
-import { box, COURSE_LIMITS, INK, NAVY, PAPER, ROOMS, YELLOW } from './commun';
+import { box, COURSE_LIMITS, INK, NAVY, PAPER, YELLOW } from './commun';
 
 /** The room is a grid of square cells: its corner, the side of a cell (m), columns and rows. */
 const GRID = { x: 0, z: 14, side: 2, columns: 12, rows: 5 } as const;
@@ -194,11 +193,8 @@ export default {
     for (const [id, x, tint] of [['stop-rouge', 22.4, '#e0483e'], ['stop-vert', 23.6, '#3fae5a']] as const) add({ ...piece(structure, 'kit:rotating-beacon', id, id === 'stop-rouge' ? 'Feu d’arrêt' : 'Feu vert de reprise', [x, 19.6], { position: [x, 1.87, 19.6], size: [0.26, 0.3, 0.26], color: tint }), mechanism: { type: 'lamp' } } as Entity);
     for (const k of TIME_LAMPS) put('kit:signal-lamp', `chrono-${k}`, `Temps restant ${k}`, [west, TIMED.z], { position: [west, 2.01, TIMED.z + 0.9 - (k - 1) * 0.45], color: '#ffb000', mechanism: { type: 'lamp' } });
     CONES.forEach(([x, z, wide, high], k) => put('kit:traffic-cone', `cone-${k + 1}`, wide > 0.5 ? 'Gros plot de circulation' : 'Plot de circulation', [x, z], { size: [wide, high, wide], position: [x, high / 2, z], solid: true, mechanism: { type: 'push-block', weight: 2 }, physics: pushPreset('traffic-cone') }));
-    // Stopped as a whole: a folded R-01 would pass under its boards, so a kick board shows that it does not.
-    const barrier = (id: string, label: string, x: number, z: number) => {
-      put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 0.9], position: [x, 0.4, z], colliders: undefined }, 1);
-      add(box(`${id}-bas`, 'Plinthe de barrière', [x, 0.17, z], [0.04, 0.26, 0.78], YELLOW, { solid: false, surface: { material: 'hazard' } }));
-    };
+    // Stopped as a whole: a folded R-01 would pass under its boards.
+    const barrier = (id: string, label: string, x: number, z: number) => put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 0.9], position: [x, 0.4, z], colliders: undefined }, 1);
     HURDLES.forEach(([x, side], k) => barrier(`haie-${k + 1}`, `Haie ${k + 1}`, x, side === 'n' ? 16.52 : 17.48));
     // ---- Around: what a gymnasium needs, and what R-01 does not.
     put('capsule-station', 'recharge-sport', 'Station de recharge', [0.6, 15], {}, 1);
@@ -207,17 +203,10 @@ export default {
     put('kit:changing-bench', 'banc-sport', 'Banc de vestiaire', [19.1, 21.6], {}, 2);
     put('kit:water-cooler', 'fontaine-sport', 'Fontaine à eau (sueur obligatoire)', [18.7, 20.6]);
     put('kit:stretcher', 'brancard', 'Brancard (déjà sorti)', [20.8, 21], {}, 1);
-    const padded = ['rubber-floor', '#3b5468'] as const;
     add(
       sign('test-06', 'TEST 06 · APTITUDE SPORTIVE', [6, 2.85, 14.085], 'south', [4.4, 0.42], { background: NAVY }),
       sign('test-06-regle', 'Suivez la ligne. Arrêt à mi-parcours.\nPorte temporisée. Passage compact.', [6, 2.4, 14.085], 'south', [4.4, 0.36], { background: PAPER, color: INK }),
       ...[[12.068, 23], [6.068, 21]].map(([x, z], k) => sign(`reserve-plots-${k + 1}`, 'RÉSERVE DE PLOTS\nVIDE', [x!, 0.6, z!], 'east', [1.5, 0.42], { background: PAPER, color: INK })),
-      ...mockDoor('vestiaires', 'human', 'VESTIAIRES\nCONDAMNÉS', 'east', [23.925, 23]),
-      cladding('soubassement-nord-1', 'Soubassement renforcé', ROOMS.sport, 'north', [0.08, 10.18], [0, 0.7], padded),
-      cladding('soubassement-nord-2', 'Soubassement renforcé', ROOMS.sport, 'north', [11.82, 23.92], [0, 0.7], padded),
-      cladding('soubassement-ouest', 'Soubassement renforcé', ROOMS.sport, 'west', [14.08, 23.92], [0, 0.7], padded),
-      cladding('soubassement-sud', 'Soubassement renforcé', ROOMS.sport, 'south', [3.32, 23.92], [0, 0.7], padded),
-      cladding('soubassement-est', 'Soubassement renforcé', ROOMS.sport, 'east', [14.08, 22.4], [0, 0.7], padded),
       poster('affiche-sport-1', 'agir-vite', [14, 1.75, 14.085], 'south', [0.9, 0.9]),
       poster('affiche-sport-2', 'effort', [17, 1.75, 14.085], 'south', [0.9, 0.9]),
       poster('affiche-sport-4', 'agir-performances', [0.085, 1.75, 20], 'east', [0.9, 0.9]),

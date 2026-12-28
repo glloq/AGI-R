@@ -1,11 +1,9 @@
 // Level 2, « Qualification sensorielle et sportive » (docs/198, ADR 0270): its plan and what its
 // rooms share. The helpers of level 1 (signs, boxes, reactions) are used as they are.
-import type { Entity, FloorPlanInput } from '../../room';
-import { box as painted, room, WALL, zone, type Rect } from '../niveau-1/commun';
+import type { FloorPlanInput } from '../../room';
+import { room, shutDoors, WALL, zone, type Rect, type ShutDoor } from '../niveau-1/commun';
 
-/** A smooth box of its own colour: the `painted` finish of level 1 shows an old flaking coat, green under every tint. */
-export const box = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], color: string, extra: Partial<Entity> = {}): Entity =>
-  painted(id, label, position, size, color, { surface: { material: 'plaster', tint: color }, ...extra });
+export { box } from '../niveau-1/commun';
 
 /** Each room as a box [x, z, width, depth], for its decor, its zone and the tests (greg's document, § 6). */
 export const ROOMS = {
@@ -32,6 +30,28 @@ export const COURSE_LIMITS = [[285, 185], [330, 190], [400, 200]] as const;
 
 export const NAVY = '#1f3a52', PAPER = '#e6ebee', INK = '#22313c', YELLOW = '#f2b632';
 
+/** Doors that lead nowhere, shut for good, all on outer walls (`shutDoors`, level 1). */
+export const SHUT_DOORS: readonly ShutDoor[] = [
+  { id: 'sas-arriere', who: 'human', text: 'RETOUR\nCONDAMNÉ', side: 'south', at: [1.9, 4] },
+  { id: 'vestiaires', who: 'human', text: 'VESTIAIRES\nCONDAMNÉS', side: 'east', at: [24, 23] },
+  { id: 'lunetterie', who: 'robot', text: 'LUNETTERIE\nFERMÉE', side: 'north', at: [8.6, 0] },
+  { id: 'galerie-optique', who: 'human', text: 'GALERIE TECHNIQUE\nCONDAMNÉE', side: 'north', at: [7.45, 0] },
+  { id: 'oublies', who: 'human', text: 'SALLE DES…\n(oublié)', side: 'east', at: [16, 8.6] },
+  { id: 'infirmerie-sport', who: 'robot', text: 'KINÉ\nEN ARRÊT', side: 'south', at: [13, 24] },
+  { id: 'bilan-archives', who: 'robot', text: 'ARCHIVES', side: 'east', at: [5, 25] },
+];
+type WallBases = NonNullable<FloorPlanInput['rooms'][number]['wallBases']>;
+const WOOD = { finish: { material: 'wood', tint: '#c08a62' }, trim: '#c9992e' } as const, READING = { height: 2.75, finish: { material: 'plaster', tint: '#25506b' } } as const;
+/** What the foot of the walls wears (cut at the doors by the plan). Test 04: tiles, and a dark wall behind the far chart. */
+const WALL_BASES: Partial<Record<Room2, WallBases>> = {
+  sas: [{ height: 1, finish: { material: 'corrugated', tint: '#3d6480' }, sides: ['north', 'west', 'south'] }, { height: 1, finish: { material: 'corrugated', tint: '#3d6480' }, sides: ['east'], span: [0, 2] }],
+  optique: [{ height: 0.9, finish: { material: 'tiles', tint: '#a4d6c8' }, trim: '#8fa6b5' }, { ...READING, sides: ['east'] }, { ...READING, sides: ['north'], span: [8.4, 12] }],
+  memoire: [{ height: 0.95, finish: { material: 'wood', tint: '#dcb88f' }, trim: '#c9992e' }],
+  reserve: [{ height: 2.95, finish: { material: 'corrugated', tint: '#9c86b3' }, sides: ['west'] }],
+  sport: [{ height: 1.35, finish: { material: 'plaster', tint: '#2f6fae' }, trim: '#f2b632' }],
+  bilan: [{ height: 1, ...WOOD, sides: ['north', 'south'] }, { height: 0.55, ...WOOD, sides: ['west'] }, { height: 0.85, ...WOOD, sides: ['east'] }],
+};
+
 /**
  * The plan, north up (x east, z south):
  *
@@ -54,17 +74,17 @@ export function niveau2Plan(): FloorPlanInput {
     version: 1, height: 3, wall: WALL,
     ambience: { level: 0.8, shadows: false },
     rooms: [
-      room('sas', 'Sas de qualification', ROOMS.sas, 'corridor', { ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
-      room('optique', 'Test 04 · Acuité visuelle', ROOMS.optique, 'lab', { ...none, height: 4, floor: { material: 'resin', tint: '#dfe5e6' }, walls: { material: 'plaster', tint: '#f0ece0' }, ceiling: { material: 'panels', tint: '#f4f6f6' } }),
-      room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { ...none, height: 3.5, floor: { material: 'carpet-tiles', tint: '#d9d0e6' }, walls: { material: 'wallpaper', tint: '#d9cfe2' } }),
+      room('sas', 'Sas de qualification', ROOMS.sas, 'corridor', { wallBases: WALL_BASES.sas!, ...none, floor: concrete('#aeb3b3'), walls: { material: 'plaster', tint: '#d3d7d8' } }),
+      room('optique', 'Test 04 · Acuité visuelle', ROOMS.optique, 'lab', { wallBases: WALL_BASES.optique!, ...none, height: 4, floor: { material: 'resin', tint: '#dfe5e6' }, walls: { material: 'plaster', tint: '#f0ece0' }, ceiling: { material: 'panels', tint: '#f4f6f6' } }),
+      room('memoire', 'Test 05 · Mémoire', ROOMS.memoire, 'office', { wallBases: WALL_BASES.memoire!, ...none, height: 3.5, floor: { material: 'carpet-tiles', tint: '#d9d0e6' }, walls: { material: 'wallpaper', tint: '#d9cfe2' } }),
       // Off the path: a small store to look at. With six rooms, the level draws only those in sight (docs/162).
-      room('reserve', 'Réserve des souvenirs', ROOMS.reserve, 'office', { ...none, floor: concrete('#8b8494'), walls: { material: 'plaster', tint: '#a698b3' } }),
-      room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#dfe5e8' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
-      room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { ...none, floor: { material: 'marble', tint: '#ddd5c4' }, walls: { material: 'wallpaper', tint: '#e2d3ab' } }),
+      room('reserve', 'Réserve des souvenirs', ROOMS.reserve, 'office', { wallBases: WALL_BASES.reserve!, ...none, floor: concrete('#8b8494'), walls: { material: 'plaster', tint: '#a698b3' } }),
+      room('sport', 'Test 06 · Sport', ROOMS.sport, 'technical', { wallBases: WALL_BASES.sport!, ...none, height: 4, floor: concrete('#a7abab'), walls: { material: 'plaster', tint: '#dfe5e8' }, ceiling: { material: 'panels', tint: '#8d979c' } }),
+      room('bilan', 'Résultats', ROOMS.bilan, 'corridor', { wallBases: WALL_BASES.bilan!, ...none, floor: { material: 'marble', tint: '#ddd5c4' }, walls: { material: 'wallpaper', tint: '#e2d3ab' } }),
     ],
     // The way out: CLERK holds its hatch, the level ends inside (`clerk-way-out.ts`), and the duct seems to go on.
     ducts: [{ id: WAY_OUT_DUCT, points: [[4.1, 29.6], [4.1, 42]], hatch: [true, false], capped: [false, true], leds: true }],
-    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }],
+    doors: [door('test-04', 4, 2.9), door('test-05', 11.15, 7), door('test-06', 11, 14), door('resultats', 2.5, 24), { ...door('reserve', 7, 12.5), width: 1.1, auto: true, look: 'office' as const, motion: 'slide' as const }, ...shutDoors(SHUT_DOORS)],
     lamps: ([
       ['sas-1', 1.3, 1.6], ['sas-2', 2.9, 1.6],
       ['optique-1', 6, 3.8], ['optique-2', 10, 3.8], ['optique-3', 14, 3.8],

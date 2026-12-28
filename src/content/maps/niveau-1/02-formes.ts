@@ -112,21 +112,16 @@ export default {
       put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [HOLE_X, hole.z], { size: [0.8, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
       put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [29.1, hole.z], { position: [29.1, top + 0.23, hole.z], mechanism: { type: 'lamp' } });
     }
-    // ---- The machine that delivers: a hollow case under the ceiling, the pieces on its floor, a hole.
-    const [x, z] = DROP;
-    const low = 1.95, high = 2.85;
+    // ---- The machine that delivers: a chute under the ceiling. The three pieces wait on a shelf, over what R-01 can reach.
+    const [x, z] = DROP, stock = [29.61, 2.5] as const;
+    const shelf = platform('etagere-pieces', 'Étagère des pièces à trier', [stock[0], z], stock[1], { w: 2.4, d: 0.6, h: 0.5, mount: 3, style: 1 });
+    put('kit:part-chute', 'distributeur', 'Distributeur de tâches', [x, z], { position: [x, 2.85, z], size: [0.9, 1.1, 0.9], color: '#d8a820', solid: false });
     add(
-      box('distributeur-fond', 'Distributeur · fond', [x, low, z + 1.5], [1, 0.05, 1.9], '#46505a'),
-      box('distributeur-toit', 'Distributeur · toit', [x, high, z + 1], [1, 0.05, 3], '#46505a'),
-      box('distributeur-face-ouest', 'Distributeur · face', [x - 0.5, (low + high) / 2, z + 1], [0.05, high - low, 3], '#d8a820'),
-      box('distributeur-face-est', 'Distributeur · face', [x + 0.5, (low + high) / 2, z + 1], [0.05, high - low, 3], '#d8a820'),
-      box('distributeur-face-nord', 'Distributeur · face', [x, (low + high) / 2, z - 0.5], [1, high - low, 0.05], '#d8a820'),
-      box('distributeur-face-sud', 'Distributeur · face', [x, (low + high) / 2, z + 2.5], [1, high - low, 0.05], '#d8a820'),
-      ...[-0.42, 0.42].flatMap(dx => [-0.42, 2.42].map((dz, k) => box(`suspente-${dx < 0 ? 'o' : 'e'}-${k}`, 'Suspente', [x + dx, 3.1, z + dz], [0.05, 0.5, 0.05], '#5d666e', { solid: false }))),
-      sign('distributeur-nom', 'DISTRIBUTEUR DE TÂCHES', [x - 0.535, 2.45, z + 1], 'west', [2.2, 0.28], { background: '#22262a', color: '#ffd84d' }),
+      sign('distributeur-nom', 'DISTRIBUTEUR\nDE TÂCHES', [x - 0.47, 2.95, z], 'west', [0.84, 0.32], { background: '#22262a', color: '#ffd84d' }),
+      { ...shelf, yaw: 1, size: [shelf.size[2], shelf.size[1], shelf.size[0]] } as Entity,
     );
     PIECES.forEach((piece, k) => {
-      add({ id: piece.id, label: piece.label, position: [x, low + 0.025 + piece.size / 2, z + 0.95 + k * 0.62], size: [piece.size, piece.size, piece.size], color: piece.color, solid: true, model: 'block',
+      add({ id: piece.id, label: piece.label, position: [stock[0], stock[1] + 0.012 + piece.size / 2, z + (k - 1) * 0.75], size: [piece.size, piece.size, piece.size], color: piece.color, solid: true, model: 'block',
         ...('form' in piece ? { form: piece.form } : {}), surface: { material: 'plaster', tint: piece.color },
         mechanism: { type: 'push-block', weight: 2 }, physics: { gravity: true } } as unknown as Entity);
     });
@@ -205,6 +200,6 @@ export default {
   routes: [
     { id: 'ligne-tri', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[20.4, 6], [21.5, 6]] },
     { id: 'ligne-sortie-tri', profile: 'floor-line', color: 'green', width: 0.05, arrows: 'forward', points: [[27.8, 8.3], [27.8, 9.46], [25.8, 9.46]] },
-    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 8.6, 4]] },
+    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 6.4, 4]] },
   ],
 } satisfies NiveauPart;

@@ -44,7 +44,7 @@ function fanfare(): Music {
 }
 
 const LIGHTS = ['gyro-1', 'gyro-2', 'gyro-3', 'gyro-4'] as const;
-const CANNONS = [[1.5, 12.4], [6.5, 12.4], [1.5, 17.6], [6.5, 17.6]] as const;
+const BEACONS = [[1.5, 12.4], [6.5, 12.4], [1.5, 17.6], [6.5, 17.6]] as const;
 /** One turn of the light show: two by two. */
 const flash: Step[] = [turnOn('gyro-1'), turnOn('gyro-4'), turnOff('gyro-2'), turnOff('gyro-3'), wait(0.5), turnOff('gyro-1'), turnOff('gyro-4'), turnOn('gyro-2'), turnOn('gyro-3'), wait(0.5)];
 
@@ -73,10 +73,9 @@ export default {
       piece(structure, 'speaker', 'fanfare', 'Sono de la cérémonie', [-3.8, 11.4], { position: [-3.8, 2.4, 11.4], soundReach: 16, mechanism: { type: 'speaker', message: '♪ Fanfare et applaudissements synthétiques ♪', tones: '', seconds: 4, music: fanfare() } }, 1),
     );
     put('kit:lectern', 'pupitre-fete', 'Pupitre des discours', [-1.6, 12.1], { position: [-1.6, 0.72, 12.1] }, 1);
-    // ---- The show: beacons on the ceiling beams, confetti cannons.
-    LIGHTS.forEach((id, k) => add({ ...piece(structure, 'kit:rotating-beacon', id, 'Gyrophare de fête', [CANNONS[k]![0], CANNONS[k]![1]], { position: [CANNONS[k]![0], 4.02, CANNONS[k]![1]], size: [0.3, 0.3, 0.3], color: ['#e0483e', '#3aa0e0', '#f0b429', '#58b05c'][k]! }), mechanism: { type: 'lamp' } } as Entity));
-    CANNONS.forEach(([x, z], k) => add({ id: `canon-${k + 1}`, label: 'Canon à confettis', position: [x, 4.24, z], size: [0.4, 0.12, 0.4], color: '#22262a', solid: false,
-      particles: [{ kind: 'confetti', at: [0, -0.5, 0], to: 'down', amount: 40, size: 0.05, speed: 0.6, life: 5, spread: 0.8, area: 1.4, when: 'signal', on: 'relais-fete' }] } as unknown as Entity));
+    // ---- The show: beacons on the ceiling beams, confetti falling from them.
+    LIGHTS.forEach((id, k) => add({ ...piece(structure, 'kit:rotating-beacon', id, 'Gyrophare de fête', [BEACONS[k]![0], BEACONS[k]![1]], { position: [BEACONS[k]![0], 4.02, BEACONS[k]![1]], size: [0.3, 0.3, 0.3], color: ['#e0483e', '#3aa0e0', '#f0b429', '#58b05c'][k]! }), mechanism: { type: 'lamp' },
+      particles: [{ kind: 'confetti', at: [0, -0.3, 0], to: 'down', amount: 40, size: 0.05, speed: 0.6, life: 5, spread: 0.8, area: 1.4, when: 'signal', on: 'relais-fete' }] } as Entity));
     put('kit:strobe-siren', 'relais-fete', 'Flash de la cérémonie', [-3.8, 16.4], { position: [-3.84, 2.4, 16.4], mechanism: { type: 'lamp' } }, 1);
     // ---- What the room has become: shelves, pallets, machines nobody claimed, all along the walls.
     for (const [index, [x, z, turns, label]] of ([
