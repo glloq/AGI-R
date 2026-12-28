@@ -261,3 +261,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0275](0275-tester-agit-sur-le-monde-joue-jamais-sur-le-niveau.md) | Tester agit sur le monde joué, jamais sur le niveau |
 | [0276](0276-niveau-3-en-code-et-barres-groupees.md) | le niveau 3 en code, ses barres groupées |
 | [0277](0277-piece-haute-une-seule-piece-parties-calculees.md) | Une pièce haute reste une seule pièce, une pièce surélevée a sa hauteur de pose |
+| [0285](0285-zones-de-reseau-dans-leur-piece.md) | Les zones de réseau appartiennent à leur pièce |

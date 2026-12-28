@@ -51,7 +51,8 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 |---|---|---|
 | une IA qui parle, pose une question, change d'humeur | **ZIA** : un graphe par conversation, cinq IA | [108](../108-onglet-zia-en-noeuds-par-ia.md), [126](../126-onglet-zia-ux.md) |
 | qu'elle réponde à ce que le joueur écrit | ZIA › Quand le joueur écrit ; base de discussion commune, tolérante aux fautes | [192](../192-base-de-discussion-des-ia.md) |
-| qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Lieux | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
+| qu'une IA soit coupée ou captée dans une pièce ou un coin, choisir d'où elle parle | ZIA › **Réseau et haut-parleurs** | [213](../213-reseau-et-haut-parleurs.md) |
+| qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Réseau et haut-parleurs | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
 | CLERK, Z-PET, le robot chien, un slime | Interactions › **Personnages** | [197](../197-clerk.md), [199](../199-z-pet.md), [201](../201-robot-chien-anime.md), [slimes](../slime-reactions.md) |
 | un bruitage, une musique, une ambiance | **Sons**, Médias › Ambiances sonores | [148](../148-sons-bibliotheque-et-robot.md), [136](../136-musique-midi.md), [185](../185-musiques-pretes.md) |
 | une affiche, un papier à lire, un écran, une vidéo projetée | Affichage et médias | [77](../77-textes-et-affiches.md), [135](../135-projecteurs.md) |

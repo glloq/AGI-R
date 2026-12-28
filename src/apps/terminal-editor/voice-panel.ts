@@ -60,8 +60,6 @@ export function mountVoicePanel(host: VoicePanelHost) {
   for (const id of voiceBases) base.append(h('option', { value: id, textContent: VOICE_BASE_LABELS[id] }));
   const mute = h('input', { type: 'checkbox' });
   mute.dataset.voiceMute = '';
-  const aloud = h('input', { type: 'checkbox' });
-  aloud.dataset.voiceSpeaker = '';
   const opens = h('input', { type: 'checkbox' });
   opens.dataset.voicePhone = '';
   const rows = new Map<VoiceKnob, { input: HTMLInputElement; value: HTMLElement }>();
@@ -98,8 +96,6 @@ export function mountVoicePanel(host: VoicePanelHost) {
   const element = h('details', { className: 'voice-panel' }, summary,
     h('label', { className: 'voice-row' }, h('span', { textContent: 'Voix' }), base),
     knobs,
-    h('label', { className: 'voice-row voice-mute', title: 'Ses messages sortent du haut-parleur le plus proche de R-01 (8 m, même pièce), même avec du réseau, et ne vont pas dans le téléphone. Questions, images et réponses restent au téléphone.' },
-      aloud, h('span', { textContent: 'Parle par le haut-parleur proche' })),
     h('label', { className: 'voice-row voice-mute', title: 'Quand elle pose une question, le téléphone s’ouvre tout seul sur sa conversation dès que R-01 est à l’arrêt. Décochée, la question reste une notification.' },
       opens, h('span', { textContent: 'Ouvre le téléphone pour ses questions' })),
     h('label', { className: 'voice-row voice-mute' }, mute, h('span', { textContent: 'Muette (messages seulement écrits)' })),
@@ -109,7 +105,6 @@ export function mountVoicePanel(host: VoicePanelHost) {
     if (element.open && !profiles) void import('../../content/voix/phonemes-fr').then(module => { profiles = module.VOICE_PROFILES; render(who); });
   };
   base.onchange = () => set({ base: base.value as VoiceBase }, true);
-  aloud.onchange = () => set({ speaker: aloud.checked || undefined });
   opens.onchange = () => set({ quiet: opens.checked ? undefined : true });
   mute.onchange = () => set({ mute: mute.checked || undefined });
 
@@ -174,7 +169,6 @@ export function mountVoicePanel(host: VoicePanelHost) {
     element.style.setProperty('--cast-ink', member.ink);
     if (document.activeElement !== base) base.value = voice.base;
     mute.checked = !!voice.mute;
-    aloud.checked = !!voice.speaker;
     opens.checked = !voice.quiet;
     knobs.classList.toggle('voice-off', !!voice.mute);
     for (const [key, { input, value }] of rows) {

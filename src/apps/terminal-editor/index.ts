@@ -27,7 +27,7 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'ia-dialogues' | 'exchanges' | 'templates' | 'keywords' | 'moods' | 'replies';
+type Tab = 'ia-dialogues' | 'places' | 'exchanges' | 'templates' | 'keywords' | 'moods' | 'replies';
 interface Section { readonly id: Tab; readonly label: string; readonly hint: string }
 /** What the author does with the AIs (lots ZA, DG; docs/108: one logic in nodes, one AI at a time). */
 const ziaSections: readonly Section[] = [
@@ -38,6 +38,8 @@ const ziaSections: readonly Section[] = [
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
   { id: 'templates', label: 'Modèles', hint: 'Des conversations toutes faites, en nœuds, pour l’IA choisie : bonjour, oui / non, indice, photo, direction, bouderie, réponse écrite' },
   { id: 'replies', label: 'Répliques types', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
+  // RESEAU-1 (docs/213): the small plan under the lists became a section, the whole centre for the plan.
+  { id: 'places', label: 'Réseau et haut-parleurs', hint: 'Où les IA joignent R-01 : le réseau de chaque pièce, des zones dans une pièce, les haut-parleurs, leur portée et qui s’en sert' },
 ];
 
 /**
@@ -83,13 +85,17 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     return false;
   }
 
-  // The whole width (lot Z-9: the 3D view is of no use here; her places are on the plan, left).
+  // The whole width (lot Z-9: the 3D view is of no use here).
   function layout() {
     if (on) shell.dataset.terminals = 'edit';
   }
   const places = mountPlaces({
     room: () => room(),
     terminal: () => room()?.terminals?.[0]?.entity,
+    selection: () => editor.selection ?? undefined,
+    who: () => castBar.chosen(),
+    refresh: () => render(),
+    ...(lab.openLogic ? { openLogic: lab.openLogic } : {}),
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
@@ -114,7 +120,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
-    h('div', { className: 'term-left' }, castBar.element, group, ziaNav, library, castBar.extras, places.element),
+    h('div', { className: 'term-left' }, castBar.element, group, ziaNav, library, castBar.extras),
     h('div', { className: 'term-main' }, panel), inspector,
     { key: 'zia', left: { label: 'Les IA et leurs outils', min: 190, max: 420 }, right: { label: 'Réglages et aperçu', min: 280, max: 560 } });
 
@@ -184,6 +190,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const box = chosenObject();
       if (box) library.prepend(box);
     }
+    else if (tab === 'places') places.render(panel, settings);
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
     else if (tab === 'keywords') renderKeywords(exchanges, panel, settings);
@@ -201,16 +208,15 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function render() {
     if (!on) return;
     // The control that had the focus gets it back after the redraw (same key).
-    const focused = document.activeElement instanceof HTMLElement && dock.contains(document.activeElement) ? document.activeElement.dataset.termKey : undefined;
+    const focused = (document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement) && dock.contains(document.activeElement) ? document.activeElement.dataset.termKey : undefined;
     const scroll = panel.scrollTop;
     renderSections();
     const settingsScroll = inspector.scrollTop;
     renderPanel();
-    places.render();
     castBar.render();
     panel.scrollTop = scroll;
     inspector.scrollTop = settingsScroll;
-    if (focused) dock.querySelector<HTMLElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    if (focused) dock.querySelector<HTMLElement | SVGElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 
   const stop = editor.onChange(() => { if (on) render(); });
@@ -246,6 +252,11 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   dock.addEventListener('keydown', event => {
     // The editor's own shortcuts (Suppr, arrows…) must not act on the 3D selection from here.
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) event.stopPropagation();
+    else if (tab === 'places' && places.key(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'z' || event.key === 'y') && !(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) {
       event.preventDefault();
       event.stopPropagation();

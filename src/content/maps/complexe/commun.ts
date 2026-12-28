@@ -22,14 +22,15 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 
 /**
  * The rooms: the hall and its two side rooms, ZIA's storey over the hall. ZIA's network (lot Z-4):
- * good upstairs, medium in the hall, weak in the red room, none in the dark one.
+ * good upstairs, medium in the hall, weak in the red room, none in the dark one but for its
+ * north-east corner, where a zone (docs/213) brings the phone back.
  */
 const ROOMS = [
   // The hall's whole ceiling as a LED panel (MS-3): no lamp, no live light more.
   room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2 }),
   // Its own light at 130 % (LUMIERE-PIECE): tree › Salle rouge › « Lumière de la pièce ».
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
-  room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
+  room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0, ziaZones: [{ x: 11.75, z: 3.5, width: 1.25, depth: 1.25, network: 2 }] }),
   // Jointed plastic mats rising up the walls (MS-1, MS-5), enamel shades hanging 90 cm (MS-3).
   // Those mats, blue and 20 cm high instead of the floor's own 12 cm (PLINTHES-1).
   room('zia', 'Étage de ZIA', [0, 0, 9, 7], 'lab', 'cold', {

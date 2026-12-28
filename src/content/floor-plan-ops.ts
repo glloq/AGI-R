@@ -316,6 +316,7 @@ function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | unde
   const lit = !like.lights && !like.fixtures && plan.lamps.some(lamp => roomAt(plan, lamp.x, lamp.z)?.id === like.id);
   const base = { ...like, ...(lit || like.open ? { lights: true } : {}), id, label: `Pièce ${plan.rooms.length + 1}` };
   delete (base as { parts?: unknown }).parts;
+  delete (base as { ziaZones?: unknown }).ziaZones;
   // On its storey's floor, under a ceiling of its storey, whatever the room it takes its look from (PIECES-23).
   delete (base as { open?: unknown }).open;
   delete (base as { elevation?: unknown }).elevation;
