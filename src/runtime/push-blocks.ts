@@ -489,6 +489,37 @@ export class PushBlocks {
     }
   }
 
+  /**
+   * What `block` rubs on (docs/228): the body its centre is over, else the one that holds its edge (no
+   * `floor`: the base floor); undefined in the air. `supportUnder` leaves out the floors at height 0.
+   */
+  footing(block: Entity, locate: Locate): { floor: Entity | undefined } | undefined {
+    const [x, y, z] = locate(block), [width, height, depth] = this.box(block), bottom = y - height / 2;
+    let edge: Entity | undefined;
+    for (const entity of this.solids) {
+      if (wholeOf(entity) === block) continue;
+      const at = locate(entity), size = this.box(entity), dx = Math.abs(at[0] - x), dz = Math.abs(at[2] - z);
+      if (Math.abs(at[1] + size[1] / 2 - bottom) > REST || dx >= (size[0] + width) / 2 || dz >= (size[2] + depth) / 2) continue;
+      if (dx <= size[0] / 2 && dz <= size[2] / 2) return { floor: entity };
+      edge ??= entity;
+    }
+    for (const slope of this.slopes) {
+      const top = surfaceUnderRect(slope, locate(slope), x, z, width / 2, depth / 2);
+      if (top !== undefined && Math.abs(top - bottom) <= REST) return { floor: slope };
+    }
+    return edge || bottom <= REST ? { floor: edge } : undefined;
+  }
+
+  /** The fastest block gliding on its own along what it rests on, and its speed (m/s). */
+  gliding(): { block: Entity; speed: number } | undefined {
+    let id: string | undefined, speed = 0;
+    for (const [key, [vx, vy, vz]] of this.motion) {
+      const pace = vy === 0 ? Math.hypot(vx, vz) : 0;
+      if (pace > speed) { id = key; speed = pace; }
+    }
+    return id === undefined ? undefined : { block: this.blocks.find(block => block.id === id)!, speed };
+  }
+
   /** What a push must overcome (Lab diagnostic, never called by the tick): kg to start it, kg to keep it going. */
   need(block: Entity, locate: Locate) {
     const dynamic = this.dynamics.get(block);

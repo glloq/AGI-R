@@ -1648,6 +1648,8 @@ export const roomDocumentSchema = z.strictObject({
      */
     materialSounds: z.optional(z.partialRecord(z.enum(SOUND_FAMILIES), z.strictObject({
       roll: z.optional(variantId), impact: z.optional(variantId),
+      /** An object pushed or dragged over it (docs/228). */
+      push: z.optional(z.union([z.literal('silent'), variantId])),
     }))),
     /**
      * Sound files imported in the Lab (audio v2, A4, `sound-files.ts`): encoded bytes in base64,
@@ -2194,7 +2196,7 @@ export const roomDocumentSchema = z.strictObject({
   };
   Object.entries(room.settings?.actionSounds ?? {}).forEach(([event, value]) => checkSound(value, ['settings', 'actionSounds', event]));
   Object.entries(room.settings?.materialSounds ?? {}).forEach(([family, sounds]) => {
-    for (const use of ['roll', 'impact'] as const) if (sounds?.[use]) checkSound(sounds[use], ['settings', 'materialSounds', family, use]);
+    for (const use of ['roll', 'impact', 'push'] as const) if (sounds?.[use]) checkSound(sounds[use], ['settings', 'materialSounds', family, use]);
   });
   room.entities.forEach((entity, index) => {
     Object.entries(entity.soundCues ?? {}).forEach(([event, value]) => checkSound(value, ['entities', index, 'soundCues', event]));

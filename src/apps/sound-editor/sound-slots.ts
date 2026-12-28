@@ -38,9 +38,9 @@ export function slotSound(room: Room, slot: SoundSlot): SoundKey | undefined {
 }
 /** The materials and the objects name sounds of the level only: an engine sound is copied into it. */
 export const slotTakesCues = (slot: SoundSlot) => slot.at === 'action' || slot.at === 'cue';
-export const slotTakesSilence = (slot: SoundSlot) => slot.at !== 'family';
-/** A rolling noise turns in a loop: only the sounds made of samples can. */
-export const slotLoops = (slot: SoundSlot) => slot.at === 'family' && slot.use === 'roll';
+export const slotTakesSilence = (slot: SoundSlot) => slot.at !== 'family' || slot.use === 'push';
+/** A rolling noise and the rub of a pushed object turn in a loop: only the sounds made of samples can. */
+export const slotLoops = (slot: SoundSlot) => slot.at === 'family' && slot.use !== 'impact';
 
 /** The level with one object's own choc set (undefined: its family's again; « silent »: none). */
 export function withObjectImpact(room: Room, id: string, sound: VariantId | 'silent' | undefined): Room {
@@ -63,9 +63,9 @@ function withEntityCue(room: Room, id: string, cue: Cue, sound: CueAssignment | 
 }
 
 /** The level with `family`'s sound for `use` set (undefined: back to the engine's). */
-export function withFamilySound(room: Room, family: SoundFamily, use: keyof FamilySounds, sound: VariantId | undefined): Room {
+export function withFamilySound<U extends keyof FamilySounds>(room: Room, family: SoundFamily, use: U, sound: FamilySounds[U]): Room {
   const all = { ...room.settings?.materialSounds };
-  const line: { roll?: VariantId; impact?: VariantId } = { ...all[family] };
+  const line: { -readonly [K in keyof FamilySounds]: FamilySounds[K] } = { ...all[family] };
   if (sound) line[use] = sound;
   else delete line[use];
   if (Object.keys(line).length) all[family] = line;
@@ -85,7 +85,7 @@ export function withSlot(room: Room, slot: SoundSlot, wanted: CueAssignment | un
       else delete actionSounds[slot.key];
       return { ...room, settings: { ...room.settings, actionSounds: Object.keys(actionSounds).length ? actionSounds : undefined } };
     }
-    case 'family': return withFamilySound(room, slot.family, slot.use, value && value !== 'silent' && isVariant(value) ? value : undefined);
+    case 'family': return withFamilySound(room, slot.family, slot.use, value === 'silent' ? (slot.use === 'push' ? value : undefined) as undefined : value && isVariant(value) ? value : undefined);
     case 'object': return withObjectImpact(room, slot.id, value === 'silent' || (value && isVariant(value)) ? value : undefined);
     case 'cue': return withEntityCue(room, slot.id, slot.cue, value);
   }

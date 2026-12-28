@@ -83,7 +83,7 @@ Notes sur les mesures :
   
   À faire quand une campagne aura des fichiers importés communs.
 - **Phases d'une porte ou d'un vérin** : le démarrage joue à l'ouverture, l'arrêt à la fermeture. Fin de course, blocage et panne ne sont pas des événements du moteur : non faits.
-- **Impact par matériau** : le composant « Impact » prend les matériaux physiques. La poussée d'une caisse ne choisit pas encore son impact selon le matériau touché.
+- **Impact par matériau** : le composant « Impact » prend les matériaux physiques. Le frottement d'une caisse poussée suit le sol depuis docs/228.
 - **États détaillé / simplifié / virtuel** : faits en deux états. Une boucle entendue est détaillée. Une boucle hors du top-k, ou sous le seuil, est virtuelle (sans nœud), avec hystérésis. Pas d'état « simplifié » : il n'était pas utile au banc.
 - **Safari** : pas d'encodeur Opus testé, repli WAV. Firefox non testé.
 - **Original gardé** : dans l'IndexedDB du navigateur seulement, pas dans le niveau.

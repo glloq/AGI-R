@@ -44,16 +44,18 @@ export function entityFamily(entity: Pick<Entity, 'physics' | 'surface' | 'model
 export interface FamilySounds {
   readonly roll?: VariantId;
   readonly impact?: VariantId;
+  /** An object pushed or dragged over it (docs/228); « silent »: none. */
+  readonly push?: VariantId | 'silent';
 }
 
 /** The sound the level gives a family for this use, undefined for the engine's. */
-export function familySound(room: Pick<Room, 'settings'>, family: SoundFamily, use: keyof FamilySounds): VariantId | undefined {
+export function familySound<U extends keyof FamilySounds>(room: Pick<Room, 'settings'>, family: SoundFamily, use: U): FamilySounds[U] {
   return room.settings?.materialSounds?.[family]?.[use];
 }
 
 /** Every sound of the bank the families name (export, diagnostic, renaming). */
 export function materialSoundRefs(room: Pick<Room, 'settings'>): VariantId[] {
-  return Object.values(room.settings?.materialSounds ?? {}).flatMap(sounds => sounds ? [sounds.roll, sounds.impact].filter((id): id is VariantId => !!id) : []);
+  return Object.values(room.settings?.materialSounds ?? {}).flatMap(sounds => sounds ? [sounds.roll, sounds.impact, sounds.push].filter((id): id is VariantId => !!id && id !== 'silent') : []);
 }
 
 /**

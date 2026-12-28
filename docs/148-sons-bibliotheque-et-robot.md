@@ -14,8 +14,8 @@ Lot SONS-8, demande de greg du 2026-12-22. Décision : ADR 0220.
 
 ## Robot (avant : Matières)
 
-- À gauche, quatre groupes : gestes et chocs de R-01, chocs selon la matière heurtée, roulement selon le
-  sol, interactions du système. Chaque ligne dit le son qu'elle joue et le fait entendre.
+- À gauche, cinq groupes : gestes et chocs de R-01, chocs selon la matière heurtée, roulement selon le
+  sol, objet poussé selon le sol (docs/228), interactions du système. Chaque ligne dit le son qu'elle joue et le fait entendre.
 - À droite, l'inspecteur de la ligne choisie : son actuel, retour au son d'origine, silence (sauf pour une
   matière), puis toute la bibliothèque. Choisir un son l'affecte et le fait entendre.
 - Un choc de matière montre aussi ses objets : chacun peut avoir son propre choc.

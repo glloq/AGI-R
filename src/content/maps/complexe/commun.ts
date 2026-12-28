@@ -28,7 +28,8 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 const ROOMS = [
   // The hall's whole ceiling as a LED panel (MS-3): no lamp, no live light more.
   // The rug of its armchairs: a zone of its floor (question 3193), tree › Accueil › « Zones de sol ».
-  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2, floorZones: [{ x: 3.2, z: 4.3, width: 2.7, depth: 1.7, finish: { material: 'carpet', tint: '#4f7f8f' } }] }),
+  // The tread plate under two of the three traffic cones: pushed, they sound of metal, the third of carpet (docs/228).
+  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2, floorZones: [{ x: 3.2, z: 4.3, width: 2.7, depth: 1.7, finish: { material: 'carpet', tint: '#4f7f8f' } }, { x: 2.95, z: 1.5, width: 1, depth: 1.3, finish: { material: 'tread-plate' } }] }),
   // Its own light at 130 % (LUMIERE-PIECE): tree › Salle rouge › « Lumière de la pièce ».
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0, ziaZones: [{ x: 11.75, z: 3.5, width: 1.25, depth: 1.25, network: 2 }] }),
