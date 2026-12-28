@@ -1,53 +1,27 @@
-// Level 3: the lights hung in the hangar, and the three windows of duct C2 they are seen from.
+// Level 3: the location lights of the racks, and the three windows of duct C2 they are seen from.
 // Four circuits come on one after the other as the level is put back to work; all of them on, the
-// word reads from the middle window, and from nowhere else (`fragments.ts`).
+// word reads from the middle window, and from nowhere else (`rayonnages.ts`).
 import type { Entity, Room } from '../../room';
 import type { NiveauPart } from '../niveau-1/commun';
-import { VIEWPOINT } from './commun';
-import { BEACONS, GANTRY, HANGERS, POSTS, STRIPS, TIES } from './fragments';
+import { bars, thing, VIEWPOINT, type Bar } from './commun';
+import { DECOYS, SIGNBOARDS, WORD } from './rayonnages';
 
 const OFF = '#283646', ON = '#ffd24a';
-const thing = (id: string, label: string, position: readonly number[], size: readonly number[], color: string, surface: object): Entity =>
-  ({ id, label, position: [...position], size: [...size], color, solid: false, surface: { material: 'concrete', tint: color, ...surface } } as Entity);
 const light = (id: string, label: string, position: readonly number[], size: readonly number[]) => ({ ...thing(id, label, position, size, OFF, { emission: 0 }), color: ON });
-const METAL = { roughness: 0.91 };
-
-type Bar = readonly [centre: readonly number[], size: readonly number[]];
-/**
- * Many bars as few objects, twelve at a time (the most boxes an object holds): the rods and the
- * reflectors are only looked at, they stop neither R-01, nor the camera, nor the light.
- */
-function bars(id: string, label: string, color: string, surface: object, all: readonly Bar[]): Entity[] {
-  return Array.from({ length: Math.ceil(all.length / 12) }, (_, k) => {
-    const some = all.slice(k * 12, (k + 1) * 12), axes = [0, 1, 2] as const;
-    const low = axes.map(axis => Math.min(...some.map(([at, size]) => at[axis]! - size[axis]! / 2)));
-    const size = axes.map(axis => Math.max(...some.map(([at, bar]) => at[axis]! + bar[axis]! / 2)) - low[axis]!);
-    const share = (axis: number, value: number) => Math.min(1, Math.max(0, (value - low[axis]!) / size[axis]!));
-    return {
-      ...thing(`${id}-${k}`, label, axes.map(axis => low[axis]! + size[axis]! / 2), size, color, surface),
-      solid: true, mesh: { robot: false, camera: false, optics: false },
-      colliders: some.map(([at, bar]) => ({ min: axes.map(axis => share(axis, at[axis]! - bar[axis]! / 2)), max: axes.map(axis => share(axis, at[axis]! + bar[axis]! / 2)) })),
-    } as unknown as Entity;
-  });
-}
 
 /** What turns each circuit on. */
-export const CIRCUITS = [['A', 'secteur'], ['B', 'formation'], ['C', 'puissance'], ['D', 'reseau']] as const;
-const lamps = (circuit: number) => ({
-  beacons: BEACONS.flatMap((row, k) => (row[4] === circuit ? [`balise-${k}`] : [])),
-  strips: STRIPS.flatMap((row, k) => (row[5] === circuit ? [`rail-${k}`] : [])),
-});
+export const CIRCUITS = [['A', 'secteur'], ['B', 'clerk'], ['C', 'baies-cooling'], ['D', 'reseau']] as const;
+/** The lights of a circuit: one in four of the word, one in four of the others. */
+const lamps = (circuit: number) => [
+  ...WORD.flatMap((_, k) => (k % 4 === circuit ? [`rail-${k}`] : [])), ...DECOYS.flatMap((_, k) => (k % 4 === circuit ? [`temoin-${k}`] : [])),
+];
 
 export const clips = CIRCUITS.map(([name], circuit) => {
-  const { beacons, strips } = lamps(circuit);
-  const track = (id: string, targets: string[], property: string, from: number, to: number, off: unknown, on: unknown) =>
-    ({ id, enabled: true, type: 'keys', targets, property, keys: [{ t: 0, v: off }, { t: from, v: off }, { t: to, v: on }] });
+  const track = (id: string, property: string, off: unknown, on: unknown) =>
+    ({ id, enabled: true, type: 'keys', targets: lamps(circuit), property, keys: [{ t: 0, v: off }, { t: 0.2, v: off }, { t: 0.45, v: on }] });
   return {
     id: `secteur-${circuit}`, label: `Circuit ${name}`, duration: 0.55, loop: 'none', end: 'hold', autoplay: false,
-    tracks: [
-      track('balises-couleur', beacons, 'material.color', 0.08, 0.3, OFF, ON), track('balises-lumiere', beacons, 'material.emission', 0.08, 0.3, 0, 1.4),
-      track('rails-couleur', strips, 'material.color', 0.32, 0.54, OFF, ON), track('rails-lumiere', strips, 'material.emission', 0.32, 0.54, 0, 1.6),
-    ],
+    tracks: [track('couleur', 'material.color', OFF, ON), track('lumiere', 'material.emission', 0, 1.6)],
   };
 });
 
@@ -58,6 +32,10 @@ const OPEN = [-5, 5] as const, WINDOWS = [-3.25, 0, 3.25] as const, WINDOW = 0.5
 /** Low enough for the bottom of the word, close to the window, to show over it. */
 const SILL = VIEWPOINT.floor + 0.1;
 const SIDE = { z: VIEWPOINT.z - 0.325, y0: VIEWPOINT.floor, y1: VIEWPOINT.floor + 0.39 } as const;
+
+/** C2 is « the red duct »: painted so, and clear enough to be seen from below in a dark room. */
+const painted = (entity: Entity): Entity => (/^plan-duct-vue-(roof-|climb-)?\d+$/.test(entity.id) && entity.surface
+  ? { ...entity, color: '#b4493f', surface: { ...entity.surface, tint: '#b4493f', emission: 0.2, faces: { ...entity.surface.faces, bottom: { material: 'plaster', tint: '#a8443b', emission: 0.2 } } } } as Entity : entity);
 
 /** The plan, its duct C2 without the plain north side between -5 and 5 m: `windows` puts it back with three openings. */
 export function openedDuct(structure: Room): Room {
@@ -72,7 +50,7 @@ export function openedDuct(structure: Room): Room {
       return !plain;
     });
     return colliders.length === entity.colliders.length ? entity : { ...entity, colliders };
-  });
+  }).map(painted);
   if (removed !== 1) throw new Error(`Conduit C2 : ${removed} paroi à ouvrir au lieu d’une ; revoir openedDuct après un changement du plan.`);
   return { ...structure, entities };
 }
@@ -96,14 +74,9 @@ export default {
   entities: ({ add }) => {
     add(
       ...windows(),
-      ...BEACONS.map(([x, y, z, width], k) => light(`balise-${k}`, `Balise suspendue ${k + 1}`, [x, y, z], [width, 0.06, 0.08])),
-      ...STRIPS.map(([x, y, z, width, depth], k) => light(`rail-${k}`, `Réglette ${k + 1}`, [x, y, z], [width, 0.01, depth])),
-      ...bars('capots', 'Réflecteurs des réglettes', OFF, {}, STRIPS.map(([x, y, z, width]) => [[x, y - 0.017, z], [width + 0.14, 0.024, 0.52]])),
-      ...bars('suspentes', 'Suspentes des balises', '#4c6875', METAL, HANGERS.map(([x, y, z, height]) => [[x, y, z], [0.035, height, 0.035]])),
-      ...bars('montants', 'Montants des réglettes', '#334654', METAL, POSTS.map(([x, y, z, height]) => [[x, y, z], [0.03, height, 0.03]])),
-      ...bars('portique', 'Portique des réglettes', '#364756', METAL, [
-        ...GANTRY.map(([x, y, z, ...size]): Bar => [[x, y, z], size]), ...TIES.map(([x, y, z, height]): Bar => [[x, y, z], [0.064, height, 0.064]]),
-      ]),
+      ...WORD.map(({ at, size }, k) => light(`rail-${k}`, `Réglette d’emplacement ${k + 1}`, at, size)),
+      ...DECOYS.map(({ at, size }, k) => light(`temoin-${k}`, `Voyant d’emplacement ${k + 1}`, at, size)),
+      ...SIGNBOARDS.map((some, k) => bars(`bandeau-${k}`, 'Bandeau lumineux des rayonnages', '#1c2731', { material: 'plaster' }, some.map(({ at, size }): Bar => [at, size]))).flat(),
       ...CIRCUITS.map(([name], k) => ({ id: `ctrl-${k}`, label: `Éclairage ${name}`, position: [-0.5 + k, 2.7, 13.8], size: [0.15, 0.15, 0.15], color: '#adceff', solid: false, backstage: true, mechanism: { type: 'animation', clip: `secteur-${k}`, mode: 'follow' } }) as unknown as Entity),
     );
   },
