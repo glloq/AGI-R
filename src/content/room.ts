@@ -759,6 +759,13 @@ const mechanisms = z.discriminatedUnion('type', [
      * from each end: [−side at its −end, −side at its +end, +side at its −end, +side at its +end].
      */
     sidesOpen: z.optional(z.tuple([num(0, 3), num(0, 3), num(0, 3), num(0, 3)])),
+    /**
+     * A curved belt (docs/223, content/belt-curve.ts), with `shape: 'curve'`: a quarter of a ring in
+     * its square box, about the corner `centre` of it, `inner` metres from it. A positive speed
+     * carries from x towards z round that corner; `axis` is then unused. `bank`: how high its outer
+     * edge rises in the middle of the turn (m, within the box).
+     */
+    curve: z.optional(z.strictObject({ centre: z.tuple([z.literal([-1, 1]), z.literal([-1, 1])]), inner: num(0, 10), bank: z.optional(num(0, 2)) })),
   }),
   /**
    * Production lines (lot USINE-1, docs/161, ADR 0233): pieces that come, ride the conveyors, are
@@ -1253,6 +1260,8 @@ export const floorPlanSchema = z.strictObject({
     belt: z.optional(num(-3, 3)),
     /** The design of its belt (lot TAPIS-2; absent: chevrons). */
     beltLook: z.optional(beltLook),
+    /** Its belt goes round its corners in a curve (docs/223; absent: square corners with a low bank), leaning by `bank` degrees where the duct is high enough. */
+    beltCurve: z.optional(z.strictObject({ bank: z.optional(num(1, 26)) })),
     /** Its inside width (lot CONDUITS-11, greg 2026-12-20 « plusieurs tailles »), 0,5 to 1,2 m; absent 0,6. */
     width: z.optional(num(0.5, 1.2)),
     /**
@@ -1793,8 +1802,9 @@ export const roomDocumentSchema = z.strictObject({
     /**
      * `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement.
      * `stairs`: the same rise as steps of 6 cm at most, climbed like ledges (twice as steep).
+     * `curve`: a belt that turns (`mechanism.curve`), level or banked.
      */
-    shape: z.optional(z.enum(['box', 'ramp', 'stairs'])),
+    shape: z.optional(z.enum(['box', 'ramp', 'stairs', 'curve'])),
     slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
     /**
      * Stairs (v87, lot ES-2, greg 2026-12-10): the height of each step, 6 cm when absent (the tank
@@ -2153,6 +2163,8 @@ export const roomDocumentSchema = z.strictObject({
     color: z.optional(color),
     /** Each piece is commanded on its own (lot TAPIS-4; absent: the first piece commands the whole line). */
     apart: z.optional(z.literal(true)),
+    /** Its corners as curves (docs/223; absent: square corners): the radius of their middle line, smaller where a side is too short, and how much they lean (degrees). */
+    curve: z.optional(z.strictObject({ radius: num(0.15, 6), bank: z.optional(num(1, 26)) })),
   })).check(z.maxLength(16))),
 }).check(z.superRefine((room, context) => {
   const soundLibrary = room.settings?.soundLibrary;
@@ -2413,6 +2425,10 @@ export const roomDocumentSchema = z.strictObject({
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
       if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le piège ou l’animation.' });
+    }
+    const curve = mechanism?.type === 'conveyor' ? mechanism.curve : undefined;
+    if ((shape === 'curve') !== (curve !== undefined) || (curve && (solid || slope || Math.abs(size[0] - size[2]) > 0.002 || curve.inner > size[0] - 0.1 || (curve.bank ?? 0) > size[1]))) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'shape'], message: 'Un tapis courbe tient dans un carré, non solide, son bord intérieur plus près du centre que son bord extérieur.' });
     }
     if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });

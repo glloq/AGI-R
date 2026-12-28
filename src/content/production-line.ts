@@ -1,3 +1,4 @@
+import { curveHeight, curvePlace, curvePoint } from './belt-curve';
 import { PART_WORDS, sortedWords } from './builtin-logic';
 import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
@@ -48,6 +49,7 @@ const within = (x: number, z: number, entity: Entity, margin = 0) => Math.abs(x 
 /** Height of the band of a belt under a point. */
 function bandAt(belt: Of<'conveyor'>, x: number, z: number) {
   const top = belt.position[1] + belt.size[1] / 2;
+  if (belt.shape === 'curve') return top - (belt.mechanism.curve?.bank ?? 0);
   if (belt.shape !== 'ramp' || !belt.slope) return top;
   const axis = belt.slope[1] === 'x' ? 0 : 2;
   const along = ((axis ? z : x) - belt.position[axis]) / belt.size[axis] + 0.5;
@@ -60,7 +62,13 @@ function walker(entities: readonly Entity[]) {
   const stops = entities.filter(entity => is(entity, 'part-station') && entity.mechanism.passage !== 'wrap' || is(entity, 'part-merge') || is(entity, 'part-exit'));
   const packers = entities.filter(entity => is(entity, 'part-arm')).filter(arm => !arm.mechanism.from);
   const flow = (belt: Of<'conveyor'>) => ({ axis: belt.mechanism.axis === 'x' ? 0 : 2, sign: belt.mechanism.speed < 0 ? -1 : 1 }) as const;
-  const along = (belt: Of<'conveyor'>, x: number, z: number) => { const { axis, sign } = flow(belt); return sign * (axis ? z : x); };
+  /** The way the pieces go out of a belt: a curved one ends a quarter turn from where it began (docs/223). */
+  const leaving = (belt: Of<'conveyor'>) => {
+    const { curve, speed } = belt.mechanism;
+    if (!curve) return flow(belt);
+    return speed < 0 ? { axis: 2, sign: curve.centre[1] } as const : { axis: 0, sign: curve.centre[0] } as const;
+  };
+  const along = (belt: Of<'conveyor'>, x: number, z: number) => { if (belt.mechanism.curve) return (belt.mechanism.speed < 0 ? -1 : 1) * curvePlace(belt, belt.position, x, z)[0]; const { axis, sign } = flow(belt); return sign * (axis ? z : x); };
   const over = (belt: Of<'conveyor'>, stop: Entity) => {
     const [x, y, z] = stop.position;
     if (!within(x, z, belt, 0.02)) return false;
@@ -69,7 +77,7 @@ function walker(entities: readonly Entity[]) {
   };
   const on = new Map(belts.map(belt => [belt, stops.filter(stop => over(belt, stop)).sort((a, b) => along(belt, a.position[0], a.position[2]) - along(belt, b.position[0], b.position[2]))]));
   /** The highest belt under a point. */
-  const under = (x: number, y: number, z: number, but?: Entity) => belts.filter(belt => belt !== but && within(x, z, belt) && bandAt(belt, x, z) <= y)
+  const under = (x: number, y: number, z: number, but?: Entity) => belts.filter(belt => belt !== but && (belt.mechanism.curve ? curveHeight(belt, belt.position, x, z, 0.02, 0.02) !== undefined : within(x, z, belt)) && bandAt(belt, x, z) <= y)
     .sort((a, b) => bandAt(b, x, z) - bandAt(a, x, z))[0];
   const used = new Set<string>();
   /** The next machine after `x, z` on `belt`, or what waits at its end; nothing: the pieces fall on the floor. */
@@ -79,16 +87,17 @@ function walker(entities: readonly Entity[]) {
     // A piece that comes in from the side is already in the volume of the junction it enters.
     const stop = on.get(belt)!.find(item => item !== after && along(belt, item.position[0], item.position[2]) >= at - (is(item, 'part-merge') ? 0.35 : 0.01));
     if (stop) return stop;
-    const { axis, sign } = flow(belt);
+    const { axis, sign } = leaving(belt);
     const end: [number, number] = [belt.position[0], belt.position[2]];
-    end[axis ? 1 : 0] += sign * belt.size[axis] / 2;
+    if (belt.mechanism.curve) end.splice(0, 2, ...curvePoint(belt, belt.position, belt.mechanism.speed < 0 ? 0 : 1));
+    else end[axis ? 1 : 0] += sign * belt.size[axis] / 2;
     const top = bandAt(belt, ...end);
     const taken = packers.find(arm => Math.hypot(arm.position[0] - end[0], arm.position[2] - end[1]) <= arm.mechanism.reach + 0.6);
     if (depth < 200) for (const reach of [0.05, 0.2, 0.35]) {
       const point: [number, number] = [...end];
       point[axis ? 1 : 0] += sign * reach;
       const onto = under(point[0], top + 0.06, point[1], belt);
-      if (onto && !(flow(onto).axis === axis && flow(onto).sign !== sign)) return next(onto, point[0], point[1], after, depth + 1);
+      if (onto && (onto.mechanism.curve || !(flow(onto).axis === axis && flow(onto).sign !== sign))) return next(onto, point[0], point[1], after, depth + 1);
     }
     return taken;
   }

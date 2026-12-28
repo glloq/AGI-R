@@ -39,7 +39,7 @@ export function withDrop(room: Room, id: string): Room | string {
   const machine = room.entities.find(entity => entity.id === id);
   if (machine?.mechanism?.type !== 'part-station' || machine.mechanism.passage === 'wrap') return 'Cette machine ne prend pas de pièce sur un tapis.';
   if (dropOf(room, id)) return 'Cette machine a déjà son arrivée en hauteur.';
-  const belt = room.entities.filter(isBelt).find(item => item.shape !== 'ramp' && ([0, 2] as const).every(k => Math.abs(machine.position[k] - item.position[k]) <= item.size[k] / 2)
+  const belt = room.entities.filter(isBelt).find(item => item.shape !== 'ramp' && item.shape !== 'curve' && ([0, 2] as const).every(k => Math.abs(machine.position[k] - item.position[k]) <= item.size[k] / 2)
     && Math.abs(item.position[1] - machine.position[1]) <= machine.size[1] / 2);
   if (!belt) return 'Aucun tapis plat ne passe dans cette machine : posez-le d’abord.';
   if (lineOfPiece(room, belt)) return 'Ce tapis est tracé par points : faites monter ses points avec l’outil Convoyeurs, et arrêtez-le au-dessus d’un second tapis.';
@@ -102,7 +102,7 @@ export function withoutDrop(room: Room, id: string): Room {
   const goes = first && isBelt(first) && first.mechanism.speed < 0 ? -1 : 1;
   // The belt under the end of the climb: in line with it, at the height of its foot, nearest to it.
   const ends = first && first.position[at] + goes * first.size[at] / 2;
-  const belt = first && room.entities.filter(isBelt).filter(item => !climb.includes(item.id) && item.shape !== 'ramp' && (item.id === lead || item.mechanism.lead === lead) && Math.abs(item.position[across] - first.position[across]) < 0.05
+  const belt = first && room.entities.filter(isBelt).filter(item => !climb.includes(item.id) && item.shape !== 'ramp' && item.shape !== 'curve' && (item.id === lead || item.mechanism.lead === lead) && Math.abs(item.position[across] - first.position[across]) < 0.05
     && Math.abs(item.position[1] - first.position[1]) < 0.05 && (item.position[at] - ends!) * goes > 0).sort((a, b) => (a.position[at] - b.position[at]) * goes)[0];
   const entities = room.entities.filter(entity => !climb.includes(entity.id)).map(entity => {
     if (entity.id === belt?.id) return along(entity, at, first!.position[at] - goes * first!.size[at] / 2, entity.position[at] + goes * entity.size[at] / 2);

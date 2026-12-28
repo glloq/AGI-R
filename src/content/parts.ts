@@ -59,7 +59,9 @@ export const PALLET_CARRIERS: readonly string[] = ['pallet-place', 'pallet-agv',
 /** Every place and vehicle an arm works with: what it fills, what it unloads, what brings it empty pallets. */
 export const armPlaces = (arm: { readonly onto: readonly string[]; readonly from?: readonly string[] | undefined; readonly empties?: readonly string[] | undefined }) => [...arm.onto, ...arm.from ?? [], ...arm.empties ?? []];
 /** Where an arm at `foot` puts its pieces down on a belt: the nearest point of its middle line, `size` off its ends; undefined out of its `reach`. */
-export function beltSpot(foot: readonly number[], reach: number, belt: { readonly position: readonly number[]; readonly size: readonly number[]; readonly mechanism: { readonly axis: 'x' | 'z' } }, size = 0.3): [number, number] | undefined {
+export function beltSpot(foot: readonly number[], reach: number, belt: { readonly position: readonly number[]; readonly size: readonly number[]; readonly mechanism: { readonly axis: 'x' | 'z'; readonly curve?: unknown } }, size = 0.3): [number, number] | undefined {
+  // Never on a turn: its pieces would meet those that come round it.
+  if (belt.mechanism.curve) return undefined;
   const axis = belt.mechanism.axis === 'x' ? 0 : 2;
   const half = Math.max(0, belt.size[axis]! / 2 - size);
   const at: [number, number] = [belt.position[0]!, belt.position[2]!];

@@ -69,7 +69,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { BASE_FLOOR, curveNormal, curves, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
@@ -3210,31 +3210,44 @@ export class World {
       carry: (belt, dx, dz) => {
         const [cx, cy, cz] = this.position(belt);
         const top = cy + belt.size[1] / 2;
-        const over = (x: number, z: number) => Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2;
+        // A belt that turns (docs/223): `dx` is then how far its middle line ran.
+        const turning = belt.shape === 'curve' ? curves.belt : undefined;
+        const surface = turning ? (x: number, z: number) => turning.curveHeight(belt, [cx, cy, cz], x, z, 0, 0) : undefined;
+        const over = (x: number, z: number) => (surface ? surface(x, z) !== undefined : Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2);
+        const ahead = (x: number, z: number, out = 0): readonly [number, number, number?] => (turning ? turning.curveStep(belt, [cx, cy, cz], x, z, dx, out) : [dx, dz]);
         let occupied = false;
         // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
-        const on = belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
+        const bend = surface?.(this.player[0], this.player[2]);
+        const on = bend !== undefined ? this.player[1] > bend - 0.02 && this.player[1] < bend + Math.max(0.07, 0.6 * this.size.radius + 0.02) : belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
           ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
           // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
           // On that foot already, by as much as the steepest line (60 cm a metre) lifts its front.
           : this.player[1] > top - 0.02 && this.player[1] < top + (this.sloped ? Math.max(0.07, 0.6 * this.size.radius + 0.02) : 0.07);
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
-          if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; carriedX += dx; }
-          if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; carriedZ += dz; }
+          // Too fast for the turn, R-01 slips outwards (a bank holds it).
+          const [mx, mz] = ahead(this.player[0], this.player[2], turning && turning.slipSpeed(belt, dx / seconds) * seconds);
+          if (mx !== 0 && this.canStand(this.player[0] + mx, this.player[2])) { this.player[0] += mx; this.moving = true; carriedX += mx; }
+          if (mz !== 0 && this.canStand(this.player[0], this.player[2] + mz)) { this.player[2] += mz; this.moving = true; carriedZ += mz; }
         }
         const cargo = this.blocks.cargo(belt, locate);
         if (cargo.length || this.parts?.onBelt(belt.id)) occupied = true;
         // A block is not carried into the robot.
         const free = this.clearOfRobot;
-        if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
+        if (dx !== 0 || dz !== 0) for (const block of cargo) {
+          const at = locate(block);
+          const [mx, mz, turn] = ahead(at[0], at[2]);
+          shifted = this.blocks.carry(block, mx, mz, locate, free, turn ?? 0, seconds) || shifted;
+        }
         for (const item of this.grippables) {
           if (item.solid || this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
           const at = this.position(item);
-          if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
+          if (Math.abs(at[1] - item.size[1] / 2 - (surface ? surface(at[0], at[2]) ?? top : top)) > 0.03 || !over(at[0], at[2])) continue;
           occupied = true;
           if (dx === 0 && dz === 0) continue;
-          const next: Position = [at[0] + dx, at[1], at[2] + dz];
+          const [mx, mz] = ahead(at[0], at[2]);
+          const next: Position = [at[0] + mx, at[1], at[2] + mz];
+          if (surface) next[1] = (surface(next[0], next[2]) ?? top) + item.size[1] / 2;
           // Past the end of the belt, the object rests on what is under it (the floor: 0).
           if (!over(next[0], next[2])) {
             let support = 0;
@@ -3651,6 +3664,10 @@ export class World {
       if (this.surface === NEUTRAL_SURFACE && !support!.physics) this.surface = PHYSICS_MATERIALS.metal;
       this.sloped = deck.gx !== 0 || deck.gz !== 0;
       deckNormal(deck, this.normal);
+    } else if (support?.shape === 'curve' && this.fall === 0) {
+      // Level at both ends, leaning in between.
+      curveNormal(support, this.where(support), this.player[0], this.player[2], this.normal);
+      this.sloped = this.normal[1] < 0.9999;
     } else if (this.sloped) slopeNormal(support!, this.normal);
     // A ramp's belt stopped (greg 2026-12-11): the tracks slip on it, R-01 slides back down.
     if (this.sloped && support!.shape === 'ramp' && support!.mechanism?.type === 'conveyor' && Math.abs(this.conveyors.speed(support!.id)) < 0.05) this.surface = STOPPED_BELT;

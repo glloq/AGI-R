@@ -2910,7 +2910,8 @@ export class View {
         return new T.Box3(new T.Vector3(x - w / 2 - 0.12, y - h / 2 - 0.12, z - d / 2 - 0.12), new T.Vector3(x + w / 2 + 0.12, y + h / 2 + 0.12, z + d / 2 + 0.12));
       });
       for (const { entity } of this.dynamic) {
-        if (entity.solid || cut.has(entity.id)) continue;
+        // A belt lies on the floor, though a sloped or curved one is not solid: a duct's shell round the room does not take it along.
+        if (entity.solid || entity.mechanism?.type === 'conveyor' || cut.has(entity.id)) continue;
         const [x, y, z] = entity.position;
         const [w, h, d] = entity.size;
         box.min.set(x - w / 2, y - h / 2, z - d / 2);

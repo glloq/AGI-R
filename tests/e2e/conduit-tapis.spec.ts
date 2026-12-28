@@ -31,7 +31,14 @@ test('Conduits : un tapis roulant au fond, virage relevé (TAPIS-37)', async ({ 
   await expect(belt).toHaveValue('0');
   await belt.selectOption('0.8');
   await expect(belt).toHaveValue('0.8');
-  // Its belts and the two strips of its banked turn are in the level.
+  // Its belts go round the corner in a curve (docs/223); this duct is too low for it to lean.
+  const turns = side.locator('[data-duct-belt-turns]');
+  await expect(turns).toHaveValue('curve');
+  await expect(side.locator('[data-duct-belt-low]')).toContainText('60 cm');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-curve-1')).toBe(1);
+  await turns.selectOption('square');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-curve-1')).toBe(0);
+  // Square: its belts and the two strips of its banked turn are in the level.
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(1);
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-bank-2')).toBe(1);
   if (process.env.TAPIS_CAPTURE) await page.screenshot({ path: process.env.TAPIS_CAPTURE });

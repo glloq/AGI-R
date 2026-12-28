@@ -13,7 +13,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | une matière ou une couleur en bas des murs | **Pièces** › Bas de mur, ou le mur choisi | [206](../206-objets-des-niveaux-1-et-2.md) |
 | un cercle, un contour de porte ou un tour de pièce lumineux | **Lampes** › Tracés lumineux | [206](../206-objets-des-niveaux-1-et-2.md) |
 | une porte, un passage, une trappe | **Portes et trappes** | [129](../129-portes-en-onglets.md), [engine/28](../engine/28-portes-animees.md) |
-| un conduit : coudes, pentes, gaine droite vers le haut ou le bas, tapis dedans, grille piège, cul-de-sac, montée jusqu'à 20 m vers une pièce d'étage ou posée en hauteur | **Conduits** | [117](../117-conduits-en-pente.md), [212](../212-conduits-hauts.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md) |
+| un conduit : coudes, pentes, gaine droite vers le haut ou le bas, tapis dedans (virages courbes ou relevés), grille piège, cul-de-sac, montée jusqu'à 20 m vers une pièce d'étage ou posée en hauteur | **Conduits** | [117](../117-conduits-en-pente.md), [212](../212-conduits-hauts.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md), [223](../223-tapis-courbes-et-releves.md) |
 | un escalier, un ascenseur à plusieurs étages | **Escaliers et ascenseurs** | [74](../74-escaliers-compacts.md), [118](../118-ascenseur-a-etages.md), [130](../130-ascenseur-ferme.md) |
 | changer sol, murs, plafond | la surface choisie, puis l'inspecteur | [78](../78-presets-sol-murs-plafond.md) |
 | éclairer | **Lampes**, **Tracés lumineux** (dans le panneau de Lampes) | [170](../170-lumieres-par-piece.md) |
@@ -27,7 +27,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 | Je veux | Où | Détail |
 |---|---|---|
-| une plateforme qui se déplace, un tapis, un robot mobile | Interactions › **Plateformes** (trois onglets) | [168](../168-plateformes-tapis-robots.md), [132](../132-convoyeurs-par-points.md), [133](../133-robots-mobiles.md) |
+| une plateforme qui se déplace, un tapis (virages droits, courbes ou relevés), un robot mobile | Interactions › **Plateformes** (trois onglets) | [168](../168-plateformes-tapis-robots.md), [132](../132-convoyeurs-par-points.md), [223](../223-tapis-courbes-et-releves.md), [133](../133-robots-mobiles.md) |
 | une plateforme à vérins | même outil | [195](../195-plateforme-a-verins.md) |
 | animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
 | une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
@@ -80,7 +80,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 - une action sur une **liste nommée** d'objets, un bloc de réactions à **paramètres**, un texte qui affiche la valeur d'une mémoire (seul le compteur à l'écran existe) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
 - des robots mobiles qui **contournent seuls** un obstacle : ils suivent leur trajet ;
-- un convoyeur courbe : les tapis tournent à angle droit ;
+- un tapis à angle libre : ses côtés suivent X ou Z, ses virages font un quart de tour ;
 - le dessin des boîtes de collision d'un mur, d'une rampe ou d'un objet que R-01 pousse, porte ou actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;
 - une cadence garantie : seul le PC de l'auteur a été essayé, les autres mesures viennent d'un rendu logiciel.

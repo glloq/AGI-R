@@ -264,3 +264,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0281](0281-lampes-rangees-par-piece.md) | Les lampes sans ombre dans une table rangée par pièce, sans limite de nombre |
 | [0284](0284-conduit-du-batiment-hauteurs-reelles.md) | Un conduit traverse le bâtiment à sa hauteur réelle |
 | [0285](0285-zones-de-reseau-dans-leur-piece.md) | Les zones de réseau appartiennent à leur pièce |
+| [0295](0295-tapis-courbe-quart-d-anneau.md) | Un tapis courbe est un convoyeur en quart d'anneau, relevé en option |

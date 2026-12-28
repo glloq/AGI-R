@@ -36,7 +36,7 @@ export function withStopper(room: Room, id: string): { readonly room: Room; read
   for (let more = 0; more <= BACK; more += GAP) for (const side of [-1, 1] as const) {
     const at = [...machine.position] as [number, number, number];
     at[axis] += side * (machine.size[axis] / 2 + GAP + LONG / 2 + more);
-    const belt = room.entities.flatMap(entity => (entity.mechanism?.type === 'conveyor' ? [{ ...entity, mechanism: entity.mechanism }] : [])).filter(item => item.shape !== 'ramp' && (item.mechanism.axis === 'x' ? 0 : 2) === axis
+    const belt = room.entities.flatMap(entity => (entity.mechanism?.type === 'conveyor' ? [{ ...entity, mechanism: entity.mechanism }] : [])).filter(item => item.shape !== 'ramp' && item.shape !== 'curve' && (item.mechanism.axis === 'x' ? 0 : 2) === axis
       && Math.abs(at[axis] - item.position[axis]) <= item.size[axis] / 2 - LONG / 2 && Math.abs(at[across] - item.position[across]) <= item.size[across] / 2
       && item.position[1] < machine.position[1] + machine.size[1] / 2 + 0.6 && item.position[1] > machine.position[1] - machine.size[1] / 2)
       // A machine fed from above has the belt that comes over the one that leaves it.

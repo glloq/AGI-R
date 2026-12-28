@@ -73,7 +73,7 @@ describe('aspects de la bande (TAPIS-2)', () => {
     const next = extendBelt(room, first, 'south')!;
     const styled = withLineStyle({ entities: [first, next] } as unknown as Room, next, { look: 'slats' });
     expect(styled.entities.map(item => (item.mechanism as { look?: string }).look)).toEqual(['slats', 'slats']);
-    const duct = ductBeltEntities({ id: 'd', speed: 0.8, look: 'arrows', sides: [{ from: [0, 0], to: [3, 0], axis: 'x' }], half: 0.3, climb: () => undefined, level: () => 0, plate: () => 0, cuts: [] });
+    const duct = ductBeltEntities({ id: 'd', speed: 0.8, look: 'arrows', sides: [{ from: [0, 0], to: [3, 0], axis: 'x' }], height: 0.34, half: 0.3, climb: () => undefined, level: () => 0, plate: () => 0, cuts: [] });
     expect(duct[0]!.mechanism).toMatchObject({ look: 'arrows' });
   });
 

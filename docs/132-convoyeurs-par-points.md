@@ -76,6 +76,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
 
 ## Limites connues, pistes
 
+- Virages en courbe ou relevés : [docs/223](223-tapis-courbes-et-releves.md).
 - Les tronçons vont selon X ou Z (les convoyeurs du moteur portent selon un axe) ; un angle libre
   dans le plan (45°) demanderait des convoyeurs tournés dans le moteur : lot à part si greg le veut.
 - Les points hors des pièces sont acceptés mais l'éditeur masque ce qui est hors pièce.

@@ -15,7 +15,7 @@ import { hiddenStopInDuct, levelEndAtEnd, levelEndInDuct } from '../content/duct
 import { ductName } from '../content/duct-name';
 import { joinPoints, movedGroup, nearestSpot, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, nextDuctPoints, sideAt, snapTo } from '../content/duct-edit';
 import { climbAlong, FLOOR_APART, floorOver, floorUnder, levelOptions, topLevel } from '../content/duct-floors';
-import { DUCT_BELT_SPEEDS } from '../content/duct-belt';
+import { DUCT_BELT_SPEEDS, DUCT_LEAN_HEIGHT } from '../content/duct-belt';
 import { layShaft, leadShaft, pulledShaft, shaftPlace, shaftStart, type PulledShaft, type ShaftPlace } from '../content/duct-shaft';
 import { branchPoints, branchReach, ductFaceAt, leavePoints, openFace, pullLength, pullTarget, spotsOn, type DuctFace } from '../content/duct-extrude';
 import type { BeltLook } from '../content/conveyor-look';
@@ -798,7 +798,20 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const options = [['0', 'aucun'], ...([1, -1] as const).flatMap(way => (Object.keys(DUCT_BELT_SPEEDS) as (keyof typeof DUCT_BELT_SPEEDS)[])
       .map(key => [String(way * DUCT_BELT_SPEEDS[key]), `${way > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${names[key]}`]))];
     if (now && !options.some(([value]) => Number(value) === now)) options.push([String(now), `${now > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${Math.abs(now)} m/s`]);
-    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte et descend avec lui, et ses virages sont relevés (R-01 est porté dans le tournant)">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>${now ? `<label class="duct-row" title="L’aspect de la bande (lot TAPIS-2)">Aspect du tapis <select data-duct-belt-look>${BELT_LOOKS.map(([value, label, help]) => `<option value="${value}" title="${escape(help)}"${value === (duct.beltLook ?? 'chevron') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>` : ''}`;
+    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte, descend et tourne avec lui, et porte R-01">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>${now ? `<label class="duct-row" title="L’aspect de la bande (lot TAPIS-2)">Aspect du tapis <select data-duct-belt-look>${BELT_LOOKS.map(([value, label, help]) => `<option value="${value}" title="${escape(help)}"${value === (duct.beltLook ?? 'chevron') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>${beltTurnRow(duct)}` : ''}`;
+  }
+  /** How its belt turns at its corners (docs/223): square, curved, or leaning where the duct is high enough. */
+  function beltTurnRow(duct: PlanDuct) {
+    const along = duct.points.slice(1).map((point, index) => Math.abs(point[0] - duct.points[index]![0]) > 1e-6);
+    if (!along.some((x, index) => index > 0 && x !== along[index - 1])) return '';
+    const high = ductHeight(duct) >= DUCT_LEAN_HEIGHT - 1e-6;
+    const bank = duct.beltCurve?.bank;
+    const now = !duct.beltCurve ? 'square' : bank === undefined ? 'curve' : String(bank);
+    const leans: [string, string][] = [['10', 'courbes, peu relevés (10°)'], ['18', 'courbes, relevés (18°)'], ['26', 'courbes, très relevés (26°)']];
+    if (bank !== undefined && !leans.some(([value]) => value === now)) leans.push([now, `courbes, relevés (${now}°)`]);
+    const options = [['square', 'à angle droit, bord relevé'], ['curve', 'courbes, à plat'], ...leans];
+    const lowest = Math.round(DUCT_LEAN_HEIGHT * 100);
+    return `<label class="duct-row" title="La bande tourne en arrondi dans les coins. Relevée, elle retient R-01 à grande vitesse : il faut un conduit d’au moins ${lowest} cm de haut. Un coin où le conduit monte reste à angle droit.">Virages du tapis <select data-duct-belt-turns>${options.map(([value, label]) => `<option value="${value}"${value === now ? ' selected' : ''}${!high && Number(value) && value !== now ? ' disabled' : ''}>${escape(label!)}</option>`).join('')}</select></label>${high ? '' : `<p class="hint" data-duct-belt-low>${bank === undefined ? 'Virages relevés' : 'Ce conduit est trop bas, ses virages restent à plat : relevés'} à partir de ${lowest} cm de haut.</p>`}`;
   }
 
   /** Hands the chosen duct to the inspector, once per choice: an object chosen since then keeps it. */
@@ -970,7 +983,11 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     };
     for (const button of all<HTMLButtonElement>('[data-duct-raise]')) button.onclick = () => shiftLevels(Number(button.dataset.ductRaise) * 0.05);
     const beltSelect = q<HTMLSelectElement>('[data-duct-belt]');
-    if (beltSelect) beltSelect.onchange = () => patchDuct(item => ({ ...item, belt: Number(beltSelect.value) || undefined }));
+    if (beltSelect) beltSelect.onchange = () => patchDuct(item => {
+      const belt = Number(beltSelect.value) || undefined;
+      // A first belt turns in curves (docs/223); the ones already laid keep their corners.
+      return { ...item, belt, ...(belt && !item.belt ? { beltCurve: item.beltCurve ?? {} } : belt ? {} : { beltCurve: undefined }) };
+    });
     const inclineBox = q<HTMLInputElement>('[data-duct-incline]');
     if (inclineBox) inclineBox.onchange = () => patchDuct(item => ({ ...item, incline: inclineBox.checked ? true : undefined }));
     for (const box of all<HTMLInputElement>('[data-duct-ramp]')) box.onchange = () => {
@@ -987,6 +1004,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       if (!duct) return;
       setFan(box.dataset.ductEndFan === '1' ? duct.points.length - 2 : 0, box.checked);
     };
+    const beltTurns = q<HTMLSelectElement>('[data-duct-belt-turns]');
+    if (beltTurns) beltTurns.onchange = () => patchDuct(item => ({ ...item, beltCurve: beltTurns.value === 'square' ? undefined : beltTurns.value === 'curve' ? {} : { bank: Number(beltTurns.value) } }));
     const beltLook = q<HTMLSelectElement>('[data-duct-belt-look]');
     if (beltLook) beltLook.onchange = () => patchDuct(item => ({ ...item, beltLook: beltLook.value === 'chevron' ? undefined : beltLook.value as BeltLook }));
     for (const select of all<HTMLSelectElement>('[data-duct-side-belt]')) select.onchange = () => {

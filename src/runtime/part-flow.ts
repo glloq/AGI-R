@@ -1,4 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
+import { curveHeight, curvePlace, curveRadii, curveStep } from '../content/belt-curve';
 import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, mouthOf, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, rejects, SENSED_TINT, spreads, type PartMark, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
@@ -697,7 +698,7 @@ export class PartFlow {
 
   /** Carried by the belt under its centre, and drawn to the middle of it. */
   private ride(part: Part, index: number, seconds: number) {
-    let belt = this.belts[part.belt];
+    const belt = this.belts[part.belt];
     if (!belt) { part.state = 'falling'; return false; }
     const speed = this.host.beltSpeed(belt.entity.id);
     const centre = this.host.position(belt.entity);
@@ -706,6 +707,7 @@ export class PartFlow {
     const slow = this.slowest(part);
     const stride = Math.sign(speed) * Math.min(Math.abs(speed), slow) * seconds;
     part.ended = false;
+    if (belt.entity.mechanism.curve) return this.turn(part, index, belt, stride, seconds);
     if (Math.abs(stride) < 1e-7) { part.time += seconds; return false; }
     const { probe } = this;
     let moved = false;
@@ -728,7 +730,38 @@ export class PartFlow {
     part.ended = why === 'solid';
     part.time = why ? part.time + seconds : 0;
     if (!moved) return false;
-    // Still over it, or on the next one, or over its end.
+    return this.rest(part, index, belt, stride);
+  }
+
+  /** Round a curved belt (docs/223), drawn to its middle line; it keeps its place while another piece is ahead. */
+  private turn(part: Part, index: number, belt: Belt, stride: number, seconds: number) {
+    if (Math.abs(stride) < 1e-7) { part.time += seconds; return false; }
+    const at = this.host.position(belt.entity) as Position;
+    const { middle } = curveRadii(belt.entity.size, belt.entity.mechanism.curve!);
+    const [, radius] = curvePlace(belt.entity, at, part.at[0], part.at[2]);
+    const off = middle - radius;
+    const [dx, dz] = curveStep(belt.entity, at, part.at[0], part.at[2], stride, Math.sign(off) * Math.min(Math.abs(off), Math.abs(stride)));
+    const { probe } = this;
+    probe[0] = part.at[0] + dx; probe[1] = part.at[1]; probe[2] = part.at[2] + dz;
+    // Out of it onto a lower belt: only once its place there is free.
+    const why = curveHeight(belt.entity, at, probe[0], probe[2], 0, 0) !== undefined || this.lands(part, index, belt, 0) ? this.stopper(part, index) : 'turn';
+    part.ended = why === 'solid';
+    part.time = why ? part.time + seconds : 0;
+    if (why) return false;
+    part.at[0] = probe[0]; part.at[2] = probe[2];
+    // A cube turns with the belt; square again as it leaves it.
+    if (part.shape === 'cube') {
+      const share = curvePlace(belt.entity, at, part.at[0], part.at[2])[0];
+      const [cx, cz] = belt.entity.mechanism.curve!.centre;
+      part.yaw = -cx * cz * share * Math.PI / 2;
+    }
+    const moved = this.rest(part, index, belt, stride);
+    if (!this.belts[part.belt]?.entity.mechanism.curve) part.yaw = 0;
+    return moved;
+  }
+
+  /** Where it is after its step: still over its belt, on the next one, or past its end. */
+  private rest(part: Part, index: number, belt: Belt, stride: number) {
     const at = this.host.position(belt.entity) as Position;
     let top = surfaceUnderRect(belt.entity, at, part.at[0], part.at[2], 0, 0);
     if (top === undefined) {

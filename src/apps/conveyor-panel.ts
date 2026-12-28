@@ -1,5 +1,5 @@
 import type { Entity, Room } from '../content/room';
-import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineName, lineOfPiece, withConveyorLine, withLineCommand, type ConveyorLine } from '../content/conveyor-line';
+import { curveFor, LINE_BANK, LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, LINE_TURNS, lineHold, lineName, tightTurns, turnOf, withTurns, lineOfPiece, withConveyorLine, withLineCommand, type ConveyorLine } from '../content/conveyor-line';
 import { CONVEYOR_FORMATS, CONVEYOR_LIMITS, conveyorFormat, conveyorSize, withConveyorSize, withConveyorTurned, type ConveyorSize } from '../content/conveyor-size';
 import { withBeltStyle } from '../content/conveyor-look';
 import { beltLookRow } from './belt-look-panel';
@@ -94,6 +94,55 @@ export function commandRow(together: boolean, set: (together: boolean) => void):
   return el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Commande'), row);
 }
 
+const figure = (value: number) => String(Math.round(value * 10) / 10).replace('.', ',');
+const BANKS = [[10, 'Léger'], [LINE_BANK, 'Moyen'], [26, 'Fort']] as const;
+
+/** « Virages » (docs/223): square corners, curves of a radius, or curves banked for the speed. */
+function turnRows(line: ConveyorLine, redraw: (make: (now: ConveyorLine) => ConveyorLine) => void): HTMLElement[] {
+  const group = (label: string, buttons: HTMLElement[]) => {
+    const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
+    row.setAttribute('aria-label', label);
+    return el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, label), row);
+  };
+  const now = turnOf(line);
+  const out: HTMLElement[] = [group('Virages', LINE_TURNS.map(([value, label, help]) => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: help }, label);
+    b.dataset.beltTurns = value;
+    b.setAttribute('aria-pressed', String(now === value));
+    b.onclick = () => redraw(item => withTurns(item, curveFor(value, item.curve)));
+    return b;
+  }))];
+  const { curve } = line;
+  if (!curve) return out;
+  const radius = el('input', { type: 'range', min: String(LINE_LIMITS.radius[0]), max: String(LINE_LIMITS.radius[1]), step: '0.1', value: String(curve.radius) });
+  radius.setAttribute('aria-label', 'Rayon des virages');
+  radius.dataset.beltRadius = '';
+  const shown = el('output', {}, metres(curve.radius));
+  radius.oninput = () => { shown.textContent = metres(radius.valueAsNumber); };
+  radius.onchange = () => redraw(item => withTurns(item, { ...item.curve, radius: radius.valueAsNumber }));
+  out.push(el('label', { className: 'settings-slider form-param', title: 'Mesuré au milieu de la bande ; réduit tout seul là où les côtés sont trop courts' }, 'Rayon', radius, shown));
+  if (curve.bank) out.push(group('Relevé', BANKS.map(([bank, label]) => {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: `Le bord extérieur penche de ${bank}° au milieu du virage` }, `${label} (${bank}°)`);
+    b.dataset.beltBank = String(bank);
+    b.setAttribute('aria-pressed', String(curve.bank === bank));
+    b.onclick = () => redraw(item => withTurns(item, { radius: item.curve?.radius ?? curve.radius, bank }));
+    return b;
+  })));
+  const hold = lineHold(line);
+  const speed = Math.abs(line.speed ?? LINE_DEFAULTS.speed);
+  const tight = tightTurns(line);
+  const words = [
+    ...(hold === undefined ? [] : [speed > hold ? `À ${figure(speed)} m/s, R-01 glisse vers l’extérieur : il tient jusqu’à ${figure(Math.floor(hold * 10) / 10)} m/s dans ces virages.${curve.bank ? '' : ' Des virages relevés ou plus larges le retiennent.'}` : `R-01 tient dans ces virages jusqu’à ${figure(Math.floor(hold * 10) / 10)} m/s.`]),
+    ...(tight.length ? [`${tight.length > 1 ? `Les coins ${tight.join(', ')} restent` : `Le coin ${tight[0]} reste`} à angle droit : côtés trop courts pour une courbe de cette largeur.`] : []),
+  ];
+  if (words.length) {
+    const hint = el('p', { className: 'hint' }, words.join(' '));
+    hint.dataset.beltTurnsHint = '';
+    out.push(hint);
+  }
+  return out;
+}
+
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 
 /**
@@ -106,7 +155,7 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Tapis tracé'));
   section.dataset.formSettings = 'conveyor-line';
   const count = Math.max(0, line.points.length - 1);
-  section.append(el('p', { className: 'hint' }, `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count} de « ${lineName(line)} » : ce qui suit vaut pour toute la ligne.`));
+  section.append(el('p', { className: 'hint' }, `${entity.shape === 'curve' ? `Virage ${entity.id.slice(line.id.length + 2)}` : `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count}`} de « ${lineName(line)} » : ce qui suit vaut pour toute la ligne.`));
   // From the line as it is now: this sheet may show an earlier state while one of its sliders is used.
   const redraw = (make: (now: ConveyorLine) => ConveyorLine) => edit?.(current => {
     const now = current.conveyorLines?.find(item => item.id === line.id);
@@ -137,7 +186,7 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   width.onchange = () => change({ width: width.valueAsNumber });
   section.append(el('label', { className: 'settings-slider form-param' }, 'Largeur', width, shownWidth));
   const speedNow = line.speed ?? LINE_DEFAULTS.speed;
-  const speed = el('input', { type: 'range', min: '0.1', max: '2', step: '0.1', value: String(Math.abs(speedNow)) });
+  const speed = el('input', { type: 'range', min: '0.1', max: '3', step: '0.1', value: String(Math.abs(speedNow)) });
   speed.setAttribute('aria-label', 'Vitesse');
   speed.dataset.conveyorLineSpeed = '';
   const shownSpeed = el('output', {}, `${String(Math.abs(speedNow)).replace('.', ',')} m/s`);
@@ -149,6 +198,7 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   reverse.title = speedNow >= 0 ? 'Elle porte du premier point vers le dernier' : 'Elle porte du dernier point vers le premier';
   reverse.onclick = () => redraw(now => ({ ...now, speed: -(now.speed ?? LINE_DEFAULTS.speed) }));
   section.append(reverse);
+  if (count > 1) section.append(...turnRows(line, redraw));
   if (count > 1) section.append(commandRow(!line.apart, together => edit?.(current => withLineCommand(current, current.conveyorLines?.find(item => item.id === line.id) ?? line, together), entity.id)));
   if (edit && driven(entity)) section.append(fittingsSection(entity, room, edit));
   if (openTool) {
