@@ -240,6 +240,21 @@ export async function pushUntil(page: Page, done: (here: { x: number; z: number 
 }
 
 /**
+ * Waits until the browser has really drawn the frames sent so far, by reading one pixel back. On the
+ * paused clock the frames are sent as fast as the page computes them, not as fast as they are drawn:
+ * in software rendering, a drive across a room leaves up to 34 s of them waiting (measured on GitHub's
+ * runners), and the next room is only prepared once they are through. That wait then ran out the 30 s
+ * of `untilPlayable`, on the slowest processors only (docs/114). Before leaving a room, not at every
+ * waypoint: there it made the long drives up to 2.5 times slower, past their time (PR 624).
+ */
+export async function untilDrawn(page: Page) {
+  await page.locator('canvas[data-robot-model]').evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext('webgl2');
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
+}
+
+/**
  * Turns towards a floor point and drives there on the paused clock (waypoint navigation). Each
  * leg stops at the closest approach, then the robot re-aims: small heading errors never add up.
  */

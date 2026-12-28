@@ -1,3 +1,4 @@
+import { playedReactions } from '../../content/reaction-blocks';
 import { roomAtPoint, roomRects } from '../../content/floor-plan';
 import { storeyElevation } from '../../content/floor-plan-storeys';
 import { innerLists, walkSteps, type Condition, type Reaction, type Step } from '../../content/reactions';
@@ -55,7 +56,7 @@ function doorsOpened(room: Room, steps: readonly Step[], seen = new Set<string>(
       doors.push(...[step.entity, ...(step.also ?? [])].filter(id => room.entities.find(entity => entity.id === id)?.mechanism?.type === 'door'));
     } else if (step.do === 'call' && !seen.has(step.reaction)) {
       seen.add(step.reaction);
-      doors.push(...doorsOpened(room, room.reactions?.find(item => item.id === step.reaction)?.do ?? [], seen));
+      doors.push(...doorsOpened(room, playedReactions(room.reactions ?? []).reactions.find(item => item.id === step.reaction)?.do ?? [], seen));
     }
   }
   return doors;
@@ -68,7 +69,7 @@ const hears = (reaction: Reaction, signal: string) => reaction.when.some(trigger
 /** The doors passing this step opens: by the reactions that give its value, by those it starts, by a link. */
 export function stepDoors(room: Room, objective: Objective): string[] {
   const gives = (steps: readonly Step[]): boolean => steps.some(step => proves(step, objective) || innerLists(step).some(([, inner]) => gives(inner)));
-  const doors = (room.reactions ?? []).filter(reaction => gives(reaction.do) || hears(reaction, objective.signal)).flatMap(reaction => doorsOpened(room, reaction.do));
+  const doors = playedReactions(room.reactions ?? []).reactions.filter(reaction => gives(reaction.do) || hears(reaction, objective.signal)).flatMap(reaction => doorsOpened(room, reaction.do));
   for (const link of room.links) {
     if (link.from === objective.signal && room.entities.find(entity => entity.id === link.to)?.mechanism?.type === 'door') doors.push(link.to);
   }

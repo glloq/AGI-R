@@ -45,6 +45,12 @@ Un scénario arrivé de main qui vise encore un mot déjà converti fait échoue
 `tests/e2e-reperes.test.ts`. `node tools/e2e-reperes.mjs` le réécrit (idempotent) ; en cas de conflit
 sur un fichier de test, prendre la version de main puis lancer l'outil.
 
+## Horloge en pause : attendre que l'image soit dessinée
+
+Avec `page.clock`, un scénario calcule ses images plus vite que le navigateur ne les dessine. Sans carte graphique, un trajet dans une pièce en laisse 13 à 34 s en attente sur les machines de GitHub. La pièce suivante attend la fin de cette file : la campagne (`player.spec.ts`) a ainsi dépassé ses 30 s trois fois de suite sur une machine (PR 611), et réussi sur une autre. File vidée, la même pièce s'ouvre en 0,3 s. Un joueur n'a pas cette file : son navigateur attend chaque image avant la suivante.
+
+`untilDrawn` (`helpers.ts`) attend que la file soit vide. L'appeler avant de changer de pièce ou de mesurer une durée réelle, pas à chaque étape de `goTo` : les longs trajets y perdaient jusqu'à 2,5 fois leur temps et dépassaient leur limite (PR 624).
+
 ## Lots
 
 | Lot | Contenu | État |

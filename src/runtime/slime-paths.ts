@@ -13,6 +13,8 @@ export interface Walker {
   readonly half: number;
   readonly tall: number;
   readonly drop: number;
+  /** Something else in the way that is no body of the room: R-01 (x, z, half width, half depth). */
+  readonly avoid?: readonly [number, number, number, number] | undefined;
 }
 
 export interface FoundPath {
@@ -109,6 +111,7 @@ export class SlimePaths {
       if (Math.abs(at[0] - walker.x) > far + size[0] / 2 + half || Math.abs(at[2] - walker.z) > far + size[2] / 2 + half) continue;
       this.wall(walker, at[0], at[2], half + size[0] / 2, half + size[2] / 2);
     }
+    if (walker.avoid) this.wall(walker, walker.avoid[0], walker.avoid[1], half + walker.avoid[2], half + walker.avoid[3]);
     for (const hole of this.holes) {
       if (Math.abs(hole.position[1] - feet) < 1) this.wall(walker, hole.position[0], hole.position[2], half + hole.size[0] / 2, half + hole.size[2] / 2);
     }

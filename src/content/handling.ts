@@ -123,7 +123,7 @@ const lightCarry = (entity: Entity, raised: boolean) => {
 function released(entity: Entity, boxes?: Entity['colliders']): Entity {
   if (entity.mechanism?.type === 'push-block') {
     const still = toPhysics(entity, 'static');
-    return boxes?.length ? { ...still, colliders: boxes } : still;
+    return boxes?.length && still.mesh?.lod !== 'drawn' ? { ...still, colliders: boxes } : still;
   }
   if (!entity.grippable) return entity;
   const { grippable: _grippable, hold: _hold, physics: _physics, ...rest } = entity;

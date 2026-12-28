@@ -1,3 +1,4 @@
+import { wholeOf } from '../content/collision-bodies';
 import { flatTop } from '../content/hand-traits';
 import type { Entity } from '../content/room';
 import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
@@ -369,7 +370,8 @@ export class Gripper {
 
   /** Whether a block is off the floor, in the hands or in the air: the solids of the room are without it. */
   out(entity: Entity) {
-    return this.things.includes(entity) || this.flying(entity);
+    const whole = wholeOf(entity);
+    return this.things.includes(whole) || this.flying(whole);
   }
 
   /**
@@ -381,7 +383,7 @@ export class Gripper {
     let found: Perch | undefined;
     const margin = caught ? PILE_CATCH * this.scale : 0;
     for (const on of candidates) {
-      if (on === held || !flatTop(on) || this.out(on) || (isBlock(held) && !on.solid)) continue;
+      if (on === held || (wholeOf(on) === on && !flatTop(on)) || this.out(on) || (isBlock(held) && !on.solid)) continue;
       if (Math.min(on.size[0], on.size[2]) < Math.min(held.size[0], held.size[2]) / 2) continue;
       const at = where(on), top = at[1] + on.size[1] / 2;
       if (top < low || top > high || (found && top <= found.top)) continue;

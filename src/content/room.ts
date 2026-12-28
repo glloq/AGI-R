@@ -1,7 +1,9 @@
+import { mobileRobot } from './mobile-robots';
 import { JACK_ANGLE, JACK_MODES, JACK_MOTIONS, JACK_PERIOD } from './jacks';
 import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
+import { textWidth } from './live-text';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
@@ -41,7 +43,7 @@ import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
 import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
-import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
+import { memoriesSchema, motionsSchema, objectGroupsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
 import { canCompanion } from './companion';
 import { routeClip, routeLength } from './route-clips';
@@ -649,9 +651,9 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('decal'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
     content: z.enum(['text', 'symbol', 'texture', 'artwork', 'document']),
-    /** v15: up to 4 lines of 40 characters (one line of 24 before). */
-    text: z.optional(z.string().check(z.minLength(1), z.maxLength(164),
-      z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => line.length <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
+    /** v15: up to 4 lines of 40 characters (one line of 24 before); `{memory-id}` shows a memory (VALEURS-1). */
+    text: z.optional(z.string().check(z.minLength(1), z.maxLength(400),
+      z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => textWidth(line) <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
     /**
      * Look of a `text` display (v15): family, weight, alignment, line height as a share of the
      * largest that fits (1), and an optional plate behind the text. The text colour is the
@@ -1961,6 +1963,8 @@ export const roomDocumentSchema = z.strictObject({
       dwell: z._default(num(0, 30), 1.5),
       closed: z.optional(z.literal(true)),
       on: z.optional(id),
+      /** ROBOTS-2 (docs/217): a mobile robot goes round what bars its way, over this many metres at most; absent: it waits. */
+      around: z.optional(num(1, 10)),
       /**
        * v96 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
        * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
@@ -2116,6 +2120,8 @@ export const roomDocumentSchema = z.strictObject({
   memories: z.optional(memoriesSchema),
   /** Reactions of the room (v33, docs/45): « Quand… seulement si… faire… », stored as written. */
   reactions: z.optional(reactionsSchema),
+  /** Named groups of objects (GROUPES-1, docs/215) that actions of reactions command together. */
+  objectGroups: z.optional(objectGroupsSchema),
   /** Mouvements saved under a name (v35, docs/46 § 6.7), played by reactions on any object. */
   motions: z.optional(motionsSchema),
   /** Programmable terminals (v36, docs/47): dialogues, commands, hints and reactions as data. */
@@ -2339,8 +2345,8 @@ export const roomDocumentSchema = z.strictObject({
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount, structure }, index) => {
     // A zone may be several boxes (v92, PL-29: the volume of a whole duct), as may the panels a wall wears and the border of a floor's zone; then its colliders are its parts.
     const volume = !solid && (mechanism?.type === 'zone' || ((structure === 'wall' || structure === 'floor') && !mechanism));
-    if (colliders && !volume && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe (ou une zone) peut avoir des boîtes de collision.' });
+    if (colliders && !volume && (!solid || (mechanism?.type !== 'push-block' && (mechanism || grippable)) || shape === 'ramp' || shape === 'stairs')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide, un objet que R-01 pousse ou une zone peut avoir des boîtes de collision.' });
     }
     colliders?.forEach(({ min, max }, box) => {
       if (min.some((value, axis) => value >= max[axis]!)) {
@@ -2361,6 +2367,9 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route.legs?.some(leg => leg.on !== undefined && (route.mode !== 'cycle' || !entities.has(leg.on)))) {
         context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un point qui attend un feu vert nomme un objet du niveau, sur un trajet « va-et-vient seul ».' });
+      }
+      if (route.around !== undefined && !mobileRobot(room.entities[index]!)) {
+        context.addIssue({ code: 'custom', path: [...where, 'around'], message: 'Seul un robot mobile du kit contourne un obstacle.' });
       }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });

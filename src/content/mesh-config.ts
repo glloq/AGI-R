@@ -1,3 +1,4 @@
+import { playedReactions } from './reaction-blocks';
 import { carriable } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
@@ -92,6 +93,7 @@ export function effectiveLod(entity: MeshEntity): Exclude<CollisionLod, 'auto'> 
 const MOVING = new Set<string>(['door', 'slider', 'elevator', 'articulated', 'mirror', 'lens', 'splitter', 'prism', 'aperture', 'gear', 'item', 'optical-filter', 'selector']);
 
 /** Rooms as « Config Mesh » reads them: the animations and the reactions that may move an entity. */
+const NONE: NonNullable<Room['reactions']> = [];
 type MovingRoom = Pick<Room, 'animations'> & { readonly reactions?: Room['reactions'] };
 
 /**
@@ -100,7 +102,7 @@ type MovingRoom = Pick<Room, 'animations'> & { readonly reactions?: Room['reacti
  */
 function animated(entity: Pick<Entity, 'id'>, room?: MovingRoom) {
   if (room?.animations?.clips.some(clip => clip.tracks.some(track => 'targets' in track && (track.targets as readonly string[]).includes(entity.id)))) return true;
-  return room?.reactions?.some(reaction => [...walkSteps(reaction.do)].some(({ step }) => (step.do === 'animate' || step.do === 'behave' || step.do === 'motion') && step.entity === entity.id)) ?? false;
+  return playedReactions(room?.reactions ?? NONE).reactions.some(reaction => [...walkSteps(reaction.do)].some(({ step }) => (step.do === 'animate' || step.do === 'behave' || step.do === 'motion') && step.entity === entity.id));
 }
 
 /** Physical behaviour, read from the data: what moves it decides, never a second field. */
@@ -279,7 +281,9 @@ export function toLod(entity: Convertible, lod: Exclude<CollisionLod, 'none'>, b
 
 /** Static decor becomes a block the robot pushes (dynamic), and back (pure). */
 export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weight = 10): Convertible {
-  const rest = boxless(entity);
+  // The boxes its author drew go with it either way (docs/208).
+  const drawn = entity.mesh?.lod === 'drawn' && entity.colliders !== undefined;
+  const rest = drawn ? { ...entity } : boxless(entity);
   // A pushed block carries no face of ZIA (the schema keeps her to the kit's still screens).
   if (mode === 'dynamic') delete (rest as { zia?: unknown }).zia;
   if (mode === 'dynamic') delete (rest as { screen?: unknown }).screen;
@@ -291,7 +295,7 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
     const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
     // A light one is carried too (MAINS-9: a cone, a chair), or dragged when it is too large for the hands (MAINS-5).
     const handy = mass === undefined || mass > DRAG_PRESET ? {} : carriable(entity.size) ? { grippable: true as const } : { hold: { how: 'drag' as const } };
-    return fitted(withMesh(preset ? { ...pushed, physics: { ...preset, ...entity.physics }, ...handy } : pushed, { geometric: undefined, lod: undefined }));
+    return fitted(withMesh(preset ? { ...pushed, physics: { ...preset, ...entity.physics }, ...handy } : pushed, { geometric: undefined, lod: drawn ? 'drawn' : undefined }));
   }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };

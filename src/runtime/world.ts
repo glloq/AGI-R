@@ -1,5 +1,6 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
+import type { Detours } from './detours';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -10,7 +11,7 @@ import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
 import type { Gripper, GripperState } from './gripper';
-import { collisionBodies, routeBodies } from '../content/collision-bodies';
+import { collisionBodies, partAt, routeBodies, wholeOf, type BlockPart } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import type { PhotoProjectors } from './photo-projectors';
@@ -36,6 +37,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource } from './reaction-state';
 import type { Reactions } from './reactions';
+import { playedReactions } from '../content/reaction-blocks';
 import { commandedInputs, type RobotState, type SayStyle, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
@@ -500,6 +502,8 @@ export class World {
   readonly layers: MeshRegistry;
   /** Pushable blocks the robot runs into (ADR 0086): the only bodies a refused move looks at first. */
   private readonly pushables: readonly Entity[];
+  /** Some block is met by boxes drawn on it (docs/208): bodies of their own, placed from it. */
+  private readonly drawnBlocks: boolean;
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
   private readonly still: ReadonlySet<Entity>;
   /** Moving bodies whose place is only stored, never computed: `where` reads it without a copy. */
@@ -663,6 +667,8 @@ export class World {
     this.room = currentRoomSchema.parse(input);
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
+    // BLOCS-1 (docs/216): the reactions that play hold a copy of each block a call gives something else to.
+    const played = this.room.reactions?.length ? { ...this.room, reactions: playedReactions(this.room.reactions).reactions as NonNullable<Room['reactions']> } : this.room;
     const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();
     // An exit of a counter that asks for more than the file hears its own yes, not the counter's (docs/197).
     const links: Room['links'] = [...families.of('machines', this.room)?.Clerks.wires(this.room.entities, this.room.links) ?? this.room.links];
@@ -710,7 +716,10 @@ export class World {
     // Receivers alone have nothing to trace: no beam reaches them but a laser shot (docs/165).
     this.optical = hasOptics(this.bodies.filter(body => body.mechanism?.type !== 'receiver'));
     this.layers = meshRegistry(this.bodies);
-    this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
+    this.pushables = [...new Set(this.layers.robot.filter(body => body.mechanism?.type === 'push-block').map(wholeOf))];
+    this.drawnBlocks = this.bodies.some(body => wholeOf(body) !== body);
+    // Things are piled on each of the boxes drawn on a block: the seat of a chair, not the top of its back.
+    if (this.drawnBlocks) this.piles = this.piles.flatMap(entity => (entity.mechanism?.type === 'push-block' && entity.colliders ? this.bodies.filter(body => body !== entity && wholeOf(body) === entity) : [entity]));
     this.consoles = new Consoles(this.room.entities);
     // A room with a fixed projector needs the photo family before it starts (families.ts).
     this.slides = families.of('photo', this.room) ? new (photo().PhotoProjectors)(this.room.entities) : NO_SLIDES;
@@ -723,7 +732,7 @@ export class World {
       if (!body.physics) continue;
       const surface = resolveSurface(body.physics);
       if (surface !== NEUTRAL_SURFACE) this.surfaces.set(body, surface);
-      if (!surface.support && body.solid) (barred ??= new Set()).add(body);
+      if (!surface.support && body.solid) (barred ??= new Set()).add(body).add(wholeOf(body));
     }
     this.barred = barred;
     // Their mechanism is a family loaded on demand (ADR 0151): a room without blocks nor plates runs without it.
@@ -752,7 +761,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
-    this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
+    this.reactionClips = this.room.reactions?.length ? reactionClips(played) : undefined;
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
@@ -890,7 +899,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(played, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);
@@ -952,6 +961,12 @@ export class World {
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
       player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
+    });
+    if (this.animation && this.room.entities.some(entity => entity.route?.around)) this.detours = new (family('detours'))(this.room.entities, this.animation, {
+      layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
+      // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
+      robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
@@ -1383,6 +1398,7 @@ export class World {
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
+      ...(this.detours?.snapshot() ? { detours: this.detours.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
       ...(this.jacks ? { jacks: this.jacks.snapshot() } : {}),
@@ -1492,6 +1508,7 @@ export class World {
     this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
+    this.detours?.restore(state.detours);
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
@@ -2442,6 +2459,11 @@ export class World {
    * collision tests, run for every body at every tick, then allocate nothing (lot OP-4, docs/61).
    */
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals, out?: Position): Position {
+    if (this.drawnBlocks) {
+      // In R-01's hands, its boxes stop nothing: they are where `where` puts it.
+      const whole = wholeOf(entity);
+      if (whole !== entity) return partAt(entity as BlockPart, this.where(whole), this.blocks.angle(entity));
+    }
     // Optical bench: an entity mounted on a carriage moves with its slider.
     if (entity.mount !== undefined && !this.gripper.position(entity, this.player, this.heading)) {
       const carrier = this.entities.get(entity.mount);
@@ -2512,6 +2534,10 @@ export class World {
   private hits(entity: Entity, x: number, z: number, floor: number) {
     // What R-01 drags goes with it (MAINS-5).
     if (!entity.solid || this.gripper.drag?.entity === entity || (this.within.size > 0 && this.within.has(entity))) return false;
+    if (this.drawnBlocks) {
+      const whole = wholeOf(entity);
+      if (whole !== entity && (this.gripper.drag?.entity === whole || this.within.has(whole))) return false;
+    }
     // Read at once and never kept: the place of a moving body is written in a scratch array.
     const at = this.where(entity, this.hitScratch);
     const size = entity.size;
@@ -2520,10 +2546,17 @@ export class World {
       at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9)) return false;
     // A block to push meets the hull turned with the robot, and its own turn (ADR 0151).
     if (entity.mechanism?.type === 'push-block') {
-      return this.blocks.meet(x, z, this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
+      return this.touches(entity, at, x, z, floor);
     }
     return Math.abs(x - at[0]) < this.size.radius + size[0] / 2 &&
       Math.abs(z - at[2]) < this.size.radius + size[2] / 2;
+  }
+
+  /** Whether R-01's hull, its feet at `floor`, is in this block; `touch`: how (a block of several boxes: only those at its height). */
+  private touches(block: Entity, at: Position, x: number, z: number, floor: number, touch?: BoxContact) {
+    const { radius } = this.size;
+    return this.blocks.contact(block, at, this.blocks.angle(block), x, z, radius, radius, this.heading,
+      floor + (this.barred !== undefined && this.barred.has(block) ? 0 : STEP_HEIGHT), floor + this.body.height, touch);
   }
 
   /**
@@ -2650,7 +2683,7 @@ export class World {
           const [cx, cy, cz] = this.position(item);
           const moved = [cx, cy + delta, cz];
           return this.bodies.some(other => {
-            if (!other.solid || riding.includes(other)) return false;
+            if (!other.solid || riding.includes(wholeOf(other))) return false;
             const at = this.where(other);
             return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (item.size[axis]! + other.size[axis]!) / 2 - 1e-6);
           });
@@ -2935,6 +2968,8 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Mobile robots that go round what bars their way (ROBOTS-2, docs/217); only with one. */
+  private detours: Detours | undefined;
   /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
   companions: Companions | undefined;
   private readonly companionScratch: Position = [0, 0, 0];
@@ -3347,6 +3382,9 @@ export class World {
     return [...said.reverse(), ...this.speakers.current];
   }
 
+  /** VALEURS-1: a text with the values the memories it names have now. */
+  words(text: string): string { return this.reactions?.words(text) ?? text; }
+
   /** Countdowns shown to the player: counters of the level marked for the screen, while above zero. */
   countdowns(): readonly Countdown[] { return this.reactions?.countdowns() ?? []; }
 
@@ -3416,8 +3454,7 @@ export class World {
     const touch = this.meet;
     const at = this.position(block);
     // Where the front meets the block once it has moved at that pace.
-    if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, this.size.radius, this.size.radius, this.heading,
-      at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return;
+    if (!this.touches(block, at, this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, this.player[1], touch)) return;
     // Two faces flat together push through the point of their contact nearest the block's centre:
     // through the centre itself when it lies in front of the contact (a steady push, no turn).
     const tx = -touch.nz, tz = touch.nx;
@@ -3451,8 +3488,7 @@ export class World {
       if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
       const at = this.position(block);
       const touch = this.meet;
-      if (!this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading,
-        at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) continue;
+      if (!this.touches(block, at, this.player[0], this.player[2], this.player[1], touch)) continue;
       const out = Math.min(touch.depth + CONTACT_GAP, PART_SPEED * seconds);
       const { nx, nz } = touch;
       const free = out > touch.depth;
@@ -3511,8 +3547,7 @@ export class World {
     for (const block of this.pushables) {
       const at = this.position(block);
       if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
-      this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading,
-        at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
+      this.touches(block, at, this.player[0], this.player[2], this.player[1], this.meet);
       const depth = this.meet.depth + CONTACT_GAP;
       this.blocks.begin();
       this.blocks.shove(block, this.meet.nx * depth, this.meet.nz * depth, this.locate);
@@ -3541,14 +3576,15 @@ export class World {
   }
 
   /** Whether a box is clear of the robot: a block is never carried, slid or dropped into it. */
-  private readonly clearOfRobot = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + this.size.radius &&
+  private readonly clearOfRobot = (at: Position, size: Position, block?: Entity) => block && this.blocks.drawn(block) ? this.clearOfHull(block, at, this.blocks.angle(block)) : !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + this.size.radius &&
     Math.abs(this.player[2] - at[2]) < size[2] / 2 + this.size.radius &&
     at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
   /** Whether R-01's hull, as it is turned, leaves room for a block turned by `yaw` at `at`. */
-  private clearOfHull({ size }: Entity, at: Position, yaw: number) {
+  private clearOfHull(block: Entity, at: Position, yaw: number) {
+    const { size } = block;
     return at[1] - size[1] / 2 >= this.player[1] + this.body.height - 1e-6 || at[1] + size[1] / 2 <= this.player[1] + 1e-6 ||
-      !this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, yaw);
+      !this.blocks.contact(block, at, yaw, this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading, this.player[1] + 1e-6, this.player[1] + this.body.height);
   }
 
   /**
@@ -3557,6 +3593,10 @@ export class World {
    * `out` receives the place of a body that moves (read at once by the caller, never kept).
    */
   private where(entity: Entity, out?: Position): Position {
+    if (this.drawnBlocks) {
+      const whole = wholeOf(entity);
+      if (whole !== entity) return partAt(entity as BlockPart, this.where(whole), this.blocks.angle(entity));
+    }
     if (this.still.has(entity)) return entity.position;
     // A block in R-01's hands or in the air (MAINS-9) stops nothing.
     if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity) ?? entity.position;
@@ -4356,6 +4396,7 @@ export class World {
     if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
+    this.detours?.step(seconds);
     if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);

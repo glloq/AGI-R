@@ -45,6 +45,11 @@ const GROUP = '22 Simone';
 const lit = (id: string): Step => ({ do: 'animate', entity: `simone-${id}`, tracks: [{ property: 'material.emission', keys: [{ t: 0, v: 3 }, { t: 0.42, v: 3 }, { t: 0.5, v: 0 }] }] }) as unknown as Step;
 const moved = ({ id, way: [x, z] }: Pad, from: number, to: number): Step => ({ do: 'animate', entity: `simone-${id}`, tracks: [{ property: 'motion.offset', keys: [{ t: 0, v: [x * from, 0, z * from] }, { t: 0.1, v: [x * to, 0, z * to] }] }] }) as unknown as Step;
 
+/** BLOCS-1 (docs/216): one block for the four pads, written with the green one; each call gives its lamp and its pad. */
+const SHINE = { id: 'simone-eclat', lamp: 'voyant', pad: 'touche' } as const;
+const lampOf = (id: string) => `simone-voyant-${id}`;
+const shine = (id: string): Step => ({ do: 'call', reaction: SHINE.id, ...(id === PADS[0]!.id ? {} : { with: [{ param: SHINE.lamp, entity: lampOf(id) }, { param: SHINE.pad, entity: `simone-${id}` }] }) }) as Step;
+
 export default {
   memories: [
     { id: STATE, label: 'SIMONE : ce qu’elle fait', kind: 'counter', min: 0, max: 3, initial: 0 },
@@ -84,12 +89,14 @@ export default {
       do: [set(STATE, 1), set(LENGTH, SIMONE.from), ...RANKS.map(rank => ({ do: 'choose', by: 'random', cases: PADS.map((_, k) => ({ steps: [set(note(rank), k)] })) }) as unknown as Step), wait(2), call('simone-montre')] },
     { id: 'simone-montre', label: 'SIMONE : montre sa séquence', group: GROUP, when: [], rerun: 'restart',
       do: [set(STATE, 1), set(RANK, 0), wait(0.7),
-        ...RANKS.map(rank => when([{ memory: LENGTH, compare: 'at-least', value: rank + 1 }], [...PADS.map(({ id }, k) => when([is(note(rank), k)], [call(`simone-eclat-${id}`)])), wait(0.68)])),
+        ...RANKS.map(rank => when([{ memory: LENGTH, compare: 'at-least', value: rank + 1 }], [...PADS.map(({ id }, k) => when([is(note(rank), k)], [shine(id)])), wait(0.68)])),
         set(STATE, 2)] },
+    { id: SHINE.id, label: 'Bloc SIMONE : une touche s’allume et chante', group: GROUP, when: [], rerun: 'restart',
+      params: [{ id: SHINE.lamp, label: 'Voyant', entity: lampOf(PADS[0]!.id) }, { id: SHINE.pad, label: 'Touche', entity: `simone-${PADS[0]!.id}` }],
+      do: [turnOn(lampOf(PADS[0]!.id)), lit(PADS[0]!.id), wait(0.42), turnOff(lampOf(PADS[0]!.id))] },
     ...PADS.flatMap((pad, k): NonNullable<NiveauPart['reactions']>[number][] => [
-      { id: `simone-eclat-${pad.id}`, label: `SIMONE : la touche ${pad.label} s’allume et chante`, group: GROUP, when: [], rerun: 'restart', do: [turnOn(`simone-voyant-${pad.id}`), lit(pad.id), wait(0.42), turnOff(`simone-voyant-${pad.id}`)] },
       { id: `simone-appui-${pad.id}`, label: `SIMONE : la tête pousse la touche ${pad.label}`, group: GROUP, when: [{ on: 'turns-on', entity: `zone-simone-${pad.id}` }], rerun: 'restart',
-        do: [moved(pad, 0, TRAVEL), when([{ memory: STATE, compare: 'at-least', value: 2 }], [call(`simone-eclat-${pad.id}`)], [{ do: 'sound', cue: 'click' }]),
+        do: [moved(pad, 0, TRAVEL), when([{ memory: STATE, compare: 'at-least', value: 2 }], [shine(pad.id)], [{ do: 'sound', cue: 'click' }]),
           when([is(STATE, 2)], [first(RANKS.map(rank => [[is(RANK, rank), is(note(rank), k)], [addTo(RANK), call('simone-juste')]] as const), [call('simone-faux')])])] },
       { id: `simone-relache-${pad.id}`, label: `SIMONE : la touche ${pad.label} remonte`, group: GROUP, when: [{ on: 'turns-off', entity: `zone-simone-${pad.id}` }], rerun: 'restart', do: [moved(pad, TRAVEL, 0)] },
     ]),
@@ -99,7 +106,7 @@ export default {
     { id: 'simone-faux', label: 'SIMONE : mauvaise touche, elle recommence', group: GROUP, when: [],
       do: [set(STATE, 1), wait(0.5), { do: 'sound', cue: 'error' }, wait(0.8), call('simone-montre')] },
     { id: 'simone-gagne', label: 'SIMONE : satisfaite', group: GROUP, when: [],
-      do: [...[0, 1, 2, 3, 0, 1, 2, 3].flatMap(k => [call(`simone-eclat-${PADS[k]!.id}`), wait(0.16)]), wait(0.4), { do: 'sound', cue: 'success' }, { do: 'say', text: 'SIMONE EST FIÈRE DE VOUS', seconds: 5, style: 'party' }, { do: 'z-pet', entity: PET.id, order: 'wake', gesture: 'dance' }, wait(1.5),
+      do: [...[0, 1, 2, 3, 0, 1, 2, 3].flatMap(k => [shine(PADS[k]!.id), wait(0.16)]), wait(0.4), { do: 'sound', cue: 'success' }, { do: 'say', text: 'SIMONE EST FIÈRE DE VOUS', seconds: 5, style: 'party' }, { do: 'z-pet', entity: PET.id, order: 'wake', gesture: 'dance' }, wait(1.5),
         zia('Dix-huit stagiaires. Elle vous aura oublié dans une minute. Profitez-en.', 'neutral')] },
     { id: 'simone-depart', label: 'SIMONE : R-01 s’en va, elle se rendort', group: GROUP, when: [{ on: 'turns-off', entity: 'zone-simone-loin' }],
       do: [{ do: 'stop-reaction', reaction: 'simone-montre' }, { do: 'stop-reaction', reaction: 'simone-debut' }, { do: 'stop-reaction', reaction: 'simone-faux' }, { do: 'stop-reaction', reaction: 'simone-juste' }, set(STATE, 0)] },

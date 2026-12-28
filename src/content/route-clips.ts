@@ -15,6 +15,8 @@ export interface Route {
   readonly dwell: number;
   readonly closed?: true | undefined;
   readonly on?: string | undefined;
+  /** ROBOTS-2 (docs/217): a mobile robot goes round what bars its way, over this many metres at most; absent: it waits. */
+  readonly around?: number | undefined;
   /** For each point, the speed to reach it and the wait there (v94, lot P-2b). */
   readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined }[] | undefined;
 }
@@ -54,7 +56,7 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
  */
 export function routeClip(entity: string, route: Route, traveller?: Traveller): AnimationClip {
   const robot = traveller && mobileRobot(traveller);
-  if (robot) return robotClip(entity, route, robot, placedHeading(traveller));
+  if (robot) return robotClip(entity, route, robot, placedHeading(traveller)).clip;
   const stops = routeStops(route);
   const commanded = route.mode !== 'cycle';
   const pingPong = !commanded && !route.closed;
@@ -103,7 +105,8 @@ const RAMP = 0.5;
  * it in reverse). Commanded, it backs up to its place: the world plays the clip backwards. Its
  * heading is a rotation of its picture, from the way it was placed; its collision box never turns.
  */
-function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number): AnimationClip {
+function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number): { clip: AnimationClip; rests: (readonly [number, number])[] } {
+  const rests: (readonly [number, number])[] = [];
   const commanded = route.mode !== 'cycle';
   const out = routeStops(route);
   // Each leg: where it ends, how fast, and the wait there.
@@ -152,14 +155,16 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     move((1 - 2 * share) * length / leg.speed, point(1 - share));
     move(ramp, leg.to, 'ease-out');
     at = leg.to;
+    const arrival = time;
     if (!(commanded && index === legs.length - 1)) hold(leg.wait);
+    if (time > arrival || leg.on || index === legs.length - 1) rests.push([round(arrival), round(time)]);
     if (leg.on && !commanded) gates.push({ t: round(time), signal: leg.on });
   });
   // Round again: facing as it started, so that the loop closes without a jump.
   if (!commanded) face(start);
   // Two keys never share a time (a turn that starts where the last one ended).
   const keys = turns.filter((key, index) => index === 0 || key.t > turns[index - 1]!.t);
-  return {
+  return { rests, clip: {
     id: routeClipId(entity), label: `Trajet de ${entity}`, duration: Math.max(0.05, round(time)), delay: 0, speed: 1,
     loop: commanded ? 'none' : 'loop', end: 'hold', autoplay: !commanded, phase: 0, priority: 0,
     tracks: [
@@ -167,7 +172,12 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
       { id: 'cap', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys },
       ...greenLights(gates),
     ],
-  };
+  } };
+}
+/** When a mobile robot stands at a point of its route (it waits there, or the route ends): it never skips one. */
+export function robotRests(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }): readonly (readonly [number, number])[] {
+  const robot = mobileRobot(entity);
+  return robot && entity.route ? robotClip(entity.id, entity.route, robot, placedHeading(entity)).rests : [];
 }
 
 /** What of an object says how it goes along its route: a mobile robot of the kit, else a platform. */

@@ -3,7 +3,7 @@
 // the STOP cell, then back through two rows of cones to a timed door and a low passage. Two countdowns, on the
 // player's screen: up to the stop, then up to the door. The time is counted by the world (30 steps a
 // second whatever the display does).
-import { piece, turnOff, turnOn } from '../../demos/demo-kit';
+import { piece, turnGroup, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { pushPreset } from '../../push-presets';
 import { newGate } from '../../wall-gates';
@@ -125,6 +125,8 @@ const big = (text: string, seconds: number): Step => ({ do: 'say', text, seconds
 /** A gate of a low wall: its opening gives its place, its size and how it goes away (`wall-gates.ts`). */
 const gate = (id: string, label: string): Entity => ({ ...newGate(id), label, color: YELLOW, surface: { material: 'hazard' } }) as Entity;
 const RETURN_GATES = RETURNS.map((_, k) => `portillon-retour-${k + 1}`);
+/** They open and close as one. */
+const RETURN = { id: 'portillons-retour', label: 'Portillons de retour', members: RETURN_GATES };
 const PLASTER = { height: HIGH, thick: THICK, tint: '#cdd7dc' } as const;
 /** The low walls: those of the circuit, one per return gate and the timed door in theirs, and the low passage. */
 const LOW_WALLS = [
@@ -140,6 +142,7 @@ const LOW_WALLS = [
 const back = (open: boolean): Step => call(open ? 'retour-ouvert' : 'retour-ferme');
 
 export default {
+  objectGroups: [RETURN],
   memories: [
     { id: 'boost-donne', label: 'Test 06 : l’accélération est installée', kind: 'flag', initial: false },
     { id: STATE, label: 'Test 06 : étape de la course', kind: 'counter', min: 0, max: 4, initial: 0 },
@@ -203,7 +206,7 @@ export default {
     );
   },
   reactions: [
-    ...([['ouvert', turnOn, 'ouvrent'], ['ferme', turnOff, 'ferment']] as const).map(([name, turn, word]) => ({ id: `retour-${name}`, label: `Bloc : les portillons de retour s’${word}`.replace('s’f', 'se f'), group: '23 Test 06', when: [], do: RETURN_GATES.map(id => turn(id)) })),
+    ...([['ouvert', true, 'ouvrent'], ['ferme', false, 'ferment']] as const).map(([name, open, word]) => ({ id: `retour-${name}`, label: `Bloc : les portillons de retour s’${word}`.replace('s’f', 'se f'), group: '23 Test 06', when: [], do: [turnGroup(RETURN, open)] })),
     { id: 'sport-debut', label: 'Test 06 : l’accélération', group: '23 Test 06', once: true, when: [{ on: 'turns-on', entity: 'zone-sport' }],
       do: [turnOn('feu-rouge'), wait(0.6), { do: 'capability', capability: 'boost', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('boost-donne', true),
         zia('L’activité sportive est obligatoire, y compris pour les employés ne possédant aucun muscle.', 'neutral'),

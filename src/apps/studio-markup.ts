@@ -77,7 +77,7 @@ export const entityFieldsMarkup = `
       <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Image (livrée ou importée)</option>
       <option value="artwork">Œuvre (affiche, tableau, photo, plan)</option><option value="document">Document</option>
     </select></label>
-    <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
+    <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="300"></textarea></label>
     <div class="text-style" data-decal-text-style>
       <div class="text-presets" role="group" aria-label="Styles prêts du texte">
         <button type="button" data-text-preset="painted" title="Lettres peintes sur la surface, sans fond">Peint</button>

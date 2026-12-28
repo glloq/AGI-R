@@ -24,7 +24,7 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
 
-Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Les boîtes de collision d'un objet fixe se dessinent sur lui, dans la vue 3D ([docs/208](../208-dessiner-les-boites-de-collision.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
+Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Les boîtes de collision d'un objet, fixe ou que R-01 pousse, traîne ou porte à deux bras, se dessinent sur lui, dans la vue 3D ([docs/208](../208-dessiner-les-boites-de-collision.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
 
 ## Animer
 
@@ -37,7 +37,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Orchestrer
 
-- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. **Schéma** montre la même logique en nœuds.
+- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. Survoler une phrase éclaire ses objets dans la vue 3D. **Schéma** montre la même logique en nœuds.
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
 - Famille **Pièces** du déclencheur : R-01 entre dans une pièce, ou en sort. La zone est posée en même temps ([docs/219](../219-niveau-d-essai-complet.md)).
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.

@@ -1,0 +1,34 @@
+import { objectActions, actionKey, freshId, type ReactionRoom } from './reaction-words';
+import { freshLabel } from './fresh-label';
+import { commandsObjects, givenTo, groupUsers, type GroupStep } from './object-groups';
+import { REACTION_LIMITS, type ObjectGroup, type Step } from './reactions';
+
+/* GROUPES-1 (docs/215): what « Orchestrer » offers for a group: its orders, the objects it may take. */
+
+/** A new group of these objects, under a name of its own. */
+export function newGroup(room: ReactionRoom, members: readonly string[], label = 'Groupe'): ObjectGroup {
+  const groups = room.objectGroups ?? [];
+  const name = freshLabel(new Set(groups.map(item => item.label)), label.slice(0, 50));
+  return { id: freshId(name, groups.map(item => item.id)), label: name, members: [...members].slice(0, REACTION_LIMITS.also + 1) };
+}
+
+const orders = (room: ReactionRoom, id: string) => {
+  const entity = room.entities.find(item => item.id === id);
+  return entity ? objectActions(room, entity).filter(choice => commandsObjects(choice.make())) : [];
+};
+/** What the whole group can be told: the orders all its objects know, in the words of the first. */
+export function groupActions(room: ReactionRoom, group: ObjectGroup) {
+  const [first, ...others] = group.members.map(id => orders(room, id));
+  return (first ?? []).filter(choice => others.every(list => list.some(item => item.value === choice.value)))
+    .map(choice => ({ value: choice.value, label: choice.label, make: (): Step => givenTo(choice.make() as GroupStep, group.members, group.id) }));
+}
+/** The objects a group may still take: they know every order it is given, and one all its objects know. */
+export function groupCandidates(room: ReactionRoom, group: Pick<ObjectGroup, 'id' | 'members'>) {
+  const asked = new Set(groupUsers(room, group.id).flatMap(user => user.steps.map(actionKey)));
+  const shared = group.members.length ? groupActions(room, { ...group, label: '' }).map(choice => choice.value) : undefined;
+  return room.entities.filter(item => {
+    if (group.members.includes(item.id)) return false;
+    const known = orders(room, item.id).map(choice => choice.value);
+    return known.length > 0 && [...asked].every(key => known.includes(key)) && (!shared || shared.some(key => known.includes(key)));
+  });
+}

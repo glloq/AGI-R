@@ -10,6 +10,8 @@ import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps, taughtCapabilities } from './level-settings';
 import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
 import { artworkIds } from './surface-materials';
+import { BLOCK_COPIES, numbersRead, paramKind, playedReactions } from './reaction-blocks';
+import { shownMemories, textMemories } from './live-text';
 import { statIds, type StatId } from './play-stats';
 import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
 import { ZIA_AFFECTION_START, ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
@@ -34,7 +36,7 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 export const REACTION_LIMITS = {
   reactions: 128, memories: 64, triggers: 8, terms: 8, steps: 64, depth: 4, stepNames: 12,
   /** Lot ORCH-M (docs/173): cases of one « Choisir », objects one action commands besides the first. */
-  cases: 8, also: 15,
+  cases: 8, also: 15, groups: 32, params: 6,
   /** Mouvements (v35, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
   keys: 32, motionTracks: 6, motions: 32, threads: 16,
   /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
@@ -87,6 +89,8 @@ const operandOptions = [
   z.strictObject({ entity: id }),
   z.strictObject({ memory: id }),
   z.strictObject({ stat: z.enum(statIds) }),
+  /** BLOCS-1 (docs/216): a number its block asks for; the copy of the block that plays holds the number itself. */
+  z.strictObject({ param: id }),
 ] as const;
 export const operandSchema = z.union([...operandOptions]);
 export type Operand = z.infer<typeof operandSchema>;
@@ -180,6 +184,7 @@ export interface TermReader {
 /** The number an operand reads now; a yes counts 1, a no (or nothing) 0. */
 export function operandValue(operand: Operand, read: TermReader): number {
   if (typeof operand === 'number') return operand;
+  if ('param' in operand) return 0;
   const value = 'stat' in operand ? read.stat?.(operand.stat) : 'entity' in operand ? read.signal(operand.entity) : read.memory(operand.memory);
   return typeof value === 'number' ? value : value === true ? 1 : 0;
 }
@@ -228,7 +233,7 @@ export function* conditionTerms(condition: Pick<Condition, 'terms'> | undefined)
 /** The objects and memories a term names, the values it compares included. */
 export function termNames(term: Term): { readonly entity?: string; readonly memory?: string }[] {
   if ('group' in term) return term.group.terms.flatMap(termNames);
-  if ('a' in term) return [term.a, term.b].flatMap((item): { entity?: string; memory?: string }[] => (typeof item === 'object' && !('stat' in item) ? [item] : []));
+  if ('a' in term) return [term.a, term.b].flatMap((item): { entity?: string; memory?: string }[] => (typeof item === 'object' && !('param' in item) && !('stat' in item) ? [item] : []));
   return 'entity' in term ? [{ entity: term.entity }] : 'memory' in term ? [{ memory: term.memory }] : [];
 }
 
@@ -374,17 +379,38 @@ export type MotionKey = z.infer<typeof motionKey>;
 
 /** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
 const also = z.optional(list(id, 1, REACTION_LIMITS.also));
+/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
+const groupId = z.optional(id);
+const objectGroupSchema = z.strictObject({ id, label: text(1, 60), members: list(id, 1, REACTION_LIMITS.also + 1) });
+/** Objects under one name, that actions command together. */
+export type ObjectGroup = z.infer<typeof objectGroupSchema>;
+export const objectGroupsSchema = list(objectGroupSchema, 0, REACTION_LIMITS.groups);
+
+/** BLOCS-1 (docs/216, ADR 0288): what a block asks for; its own value plays when a call gives none. */
+const blockParam = z.union([
+  z.strictObject({ id, label: text(1, 40), entity: id }),
+  z.strictObject({ id, label: text(1, 40), memory: id }),
+  z.strictObject({ id, label: text(1, 40), value: num(-9999, 9999) }),
+]);
+export type BlockParam = z.infer<typeof blockParam>;
+const callArg = z.union([
+  z.strictObject({ param: id, entity: id }),
+  z.strictObject({ param: id, memory: id }),
+  /** A number, or one the calling block was given itself. */
+  z.strictObject({ param: id, value: z.union([num(-9999, 9999), z.strictObject({ param: id })]) }),
+]);
+export type CallArg = z.infer<typeof callArg>;
 
 /** Actions without a list inside. */
 const simpleSteps = [
   /** Holds a yes/no input of an object: « Ouvrir », « Allumer » (on), « Fermer », « Éteindre » (off). */
-  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean(), also }),
+  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean(), also, groupId }),
   /** « Basculer »: the input takes the other value. */
-  step({ do: z.literal('toggle'), entity: id, input: id, also }),
+  step({ do: z.literal('toggle'), entity: id, input: id, also, groupId }),
   /** A short yes (`REACTION_LIMITS.pulse`): « Imprimer », « Faire l'annonce ». */
-  step({ do: z.literal('pulse'), entity: id, input: id, also }),
+  step({ do: z.literal('pulse'), entity: id, input: id, also, groupId }),
   /** A number input: « Mettre au cran 3 », « Régler la vitesse à 0,8 ». */
-  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6), also,
+  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6), also, groupId,
     /** Lot ORCH-M: read when the action is done, instead of `value`. */
     from: z.optional(valueSchema) }),
   step({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait),
@@ -403,7 +429,9 @@ const simpleSteps = [
   /** Lot ORCH-M: a counter takes a value, or the result of one operation on two (« Total = cran du levier × 3 »). */
   step({ do: z.literal('calc'), memory: id, a: valueSchema, op: z.optional(z.enum(calcOps)), b: z.optional(valueSchema) }),
   /** Lot ORCH-M: starts another reaction, a block written once and used by several; `wait`: goes on when it has ended. */
-  step({ do: z.literal('call'), reaction: id, wait: z.optional(z.literal(true)) }),
+  step({ do: z.literal('call'), reaction: id, wait: z.optional(z.literal(true)),
+    /** BLOCS-1: what takes the place of the block's own objects, memories and numbers. */
+    with: z.optional(list(callArg, 1, REACTION_LIMITS.params)) }),
   /** Received by the reactions « Quand « X » est envoyé », on the next tick. */
   step({ do: z.literal('send'), message: id }),
   /** Ends a reaction that is running (this one when `reaction` is absent). */
@@ -525,6 +553,8 @@ const reactionSchema = z.strictObject({
   group: z.optional(text(1, 40)),
   /** None (lot ORCH-M): a block, played only when another reaction calls it. */
   when: list(triggerSchema, 0, REACTION_LIMITS.triggers),
+  /** BLOCS-1: what a call may change in this block. */
+  params: z.optional(list(blockParam, 1, REACTION_LIMITS.params)),
   if: z.optional(conditionSchema),
   do: list(stepSchema(REACTION_LIMITS.depth), 1, REACTION_LIMITS.steps),
   /** Triggered again while it runs: ignored, started again from its first action, or once more after. */
@@ -565,6 +595,20 @@ export function* walkSteps(steps: readonly Step[], depth = 1): Generator<{ step:
   }
 }
 
+/** The actions with each one changed by `change`, nested ones first; an untouched list stays the same object. */
+export function mapSteps(steps: readonly Step[], change: (step: Step) => Step): readonly Step[] {
+  let same = true;
+  const next = steps.map(step => {
+    const made = change(innerLists(step).reduce((outer, [key, inner]) => {
+      const mapped = mapSteps(inner, change);
+      return mapped === inner ? outer : withInner(outer, key, mapped);
+    }, step));
+    if (made !== step) same = false;
+    return made;
+  });
+  return same ? steps : next;
+}
+
 /** The conditions of one action: « Si », « Attendre que », « jusqu'à ce que », the cases of « Choisir ». */
 export function stepConditions(step: Step): Condition[] {
   if (step.do === 'if') return [step.if];
@@ -599,7 +643,7 @@ export function readNames(reaction: Pick<Reaction, 'when' | 'if' | 'do'>) {
 /** The inputs of objects that reactions command: `entity/input`, with the type of the value. */
 export function commandedInputs(reactions: readonly Pick<Reaction, 'do'>[]): Map<string, 'boolean' | 'number'> {
   const inputs = new Map<string, 'boolean' | 'number'>();
-  for (const reaction of reactions) {
+  for (const reaction of playedReactions(reactions as readonly Reaction[]).reactions) {
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') {
         for (const entity of commandedObjects(step)) inputs.set(`${entity}/${step.input}`, step.do === 'set-number' ? 'number' : 'boolean');
@@ -618,6 +662,7 @@ export function reactionEntities(reaction: Pick<Reaction, 'when' | 'if' | 'do'>)
     if ('entity' in step) entities.add(step.entity);
     if (step.do === 'place-block' && step.at !== undefined) entities.add(step.at);
     for (const entity of commandedObjects(step)) entities.add(entity);
+    if (step.do === 'call') for (const arg of step.with ?? []) if ('entity' in arg) entities.add(arg.entity);
   }
   return entities;
 }
@@ -627,9 +672,18 @@ export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>,
   const memories = new Set<string>();
   for (const trigger of reaction.when) if ('memory' in trigger) memories.add(trigger.memory);
   for (const { memory } of readNames(reaction)) if (memory) memories.add(memory);
-  if (!read) for (const { step } of walkSteps(reaction.do)) if ('memory' in step) memories.add(step.memory);
+  for (const { step } of walkSteps(reaction.do)) {
+    if (!read && 'memory' in step) memories.add(step.memory);
+    if (step.do === 'call') for (const arg of step.with ?? []) if ('memory' in arg) memories.add(arg.memory);
+    // VALEURS-1: a message shows the memories its text names.
+    if (step.do === 'say' || step.do === 'lose') for (const id of textMemories(step.text)) memories.add(id);
+  }
   return memories;
 }
+
+/** VALEURS-1: the objects that show a memory (a sign with its value in the text, a counter tied to it). */
+export const memoryDisplays = <E extends { readonly mechanism?: { readonly type: string } | undefined }>(entities: readonly E[], memory: string): E[] =>
+  entities.filter(entity => shownMemories(entity).includes(memory));
 
 // ---- Validation at the boundary -----------------------------------------------------------------
 
@@ -641,6 +695,7 @@ export interface ReactionRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[]; readonly gestures?: readonly { readonly id: string; readonly label: string }[] | undefined } | undefined;
   readonly motions?: readonly Motion[] | undefined;
+  readonly objectGroups?: readonly ObjectGroup[] | undefined;
   /** Programmable terminals (v41): what a terminal trigger or order may name. */
   readonly terminals?: readonly ReactionTerminal[] | undefined;
   /** ZIA's typical replies written by the author (Z-10). */
@@ -694,6 +749,12 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   (room.motions ?? []).forEach((motion, index) => {
     if ((room.motions ?? []).findIndex(item => item.id === motion.id) !== index) issue(['motions', index, 'id'], 'Deux mouvements enregistrés portent le même identifiant.');
     if (new Set(motion.tracks.map(track => track.property)).size !== motion.tracks.length) issue(['motions', index, 'tracks'], 'Une propriété a une seule ligne de clés par mouvement.');
+  });
+  const groups = new Map((room.objectGroups ?? []).map(group => [group.id, group]));
+  (room.objectGroups ?? []).forEach((group, index) => {
+    if (groups.get(group.id) !== group) issue(['objectGroups', index, 'id'], 'Deux groupes d’objets portent le même identifiant.');
+    if (new Set(group.members).size !== group.members.length) issue(['objectGroups', index, 'members'], `Le groupe « ${group.label} » compte deux fois le même objet.`);
+    if (group.members.some(id => !entities.has(id))) issue(['objectGroups', index, 'members'], `Le groupe « ${group.label} » nomme un objet absent du niveau.`);
   });
   (room.memories ?? []).forEach((memory, index) => {
     const path = ['memories', index];
@@ -752,12 +813,13 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       else if ('played' in term && term.played !== 'plays' && term.compare === 'at-least' && term.value <= 0) issue(at, 'Toujours vrai : comparez à 1 au moins.');
     });
   };
+  const played = playedReactions(room.reactions ?? []);
   /** Whether `from` calls `to` and waits for it, directly or through other blocks. */
   const waitsFor = (from: string, to: string, seen = new Set<string>()): boolean => {
     if (from === to) return true;
     if (seen.has(from)) return false;
     seen.add(from);
-    const reaction = room.reactions?.find(item => item.id === from);
+    const reaction = played.reactions.find(item => item.id === from);
     return [...walkSteps(reaction?.do ?? [])].some(({ step }) => step.do === 'call' && step.wait === true && waitsFor(step.reaction, to, seen));
   };
   const commanded = new Map<string, string>();
@@ -774,6 +836,11 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       switch (step.do) {
         case 'set': case 'toggle': case 'pulse': case 'set-number': {
           if (new Set(commandedObjects(step)).size !== 1 + (step.also?.length ?? 0)) issue([...at, 'also'], 'Cette action nomme deux fois le même objet.');
+          if (step.groupId !== undefined) {
+            const group = groups.get(step.groupId);
+            if (!group) issue([...at, 'groupId'], 'Cette action commande un groupe d’objets qui n’existe pas.');
+            else if (group.members.join() !== commandedObjects(step).join()) issue([...at, 'groupId'], `Cette action ne commande pas les objets du groupe « ${group.label} ».`);
+          }
           if (step.do === 'set-number' && step.from !== undefined) checkValue([...at, 'from'], step.from);
           for (const id of commandedObjects(step)) {
             const entity = entities.get(id);
@@ -798,8 +865,15 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           for (const value of stepValues(step)) checkValue(at, value);
           break;
         case 'call':
-          if (!(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action lance une réaction qui n’existe pas.');
+          if (!played.reactions.some(item => item.id === step.reaction)) issue(at, 'Cette action lance une réaction qui n’existe pas.');
           else if (step.wait && waitsFor(step.reaction, owner)) issue(at, 'Cette réaction s’attendrait elle-même : elle ne finirait jamais. Lancez-la sans attendre sa fin.');
+          for (const arg of step.with ?? []) {
+            const block = room.reactions?.find(item => item.id === step.reaction);
+            const param = block?.params?.find(item => item.id === arg.param);
+            if (!param || paramKind(param) !== paramKind(arg)) issue([...at, 'with'], 'Cette action donne au bloc un paramètre qu’il ne demande pas.');
+            else if ('entity' in arg && !entities.has(arg.entity)) issue([...at, 'with'], `Le paramètre « ${param.label} » nomme un objet absent du niveau.`);
+            else if ('memory' in arg && 'memory' in param && memories.get(arg.memory)?.kind !== memories.get(param.memory)?.kind) issue([...at, 'with'], `Le paramètre « ${param.label} » attend une mémoire de la même sorte.`);
+          }
           break;
         case 'wait-until': checkCondition([...at, 'until'], step.until); break;
         case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': checkClip(at, step.clip); break;
@@ -903,7 +977,25 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     });
     if (reaction.if) checkCondition([...path, 'if'], reaction.if);
     checkSteps([...path, 'do'], reaction.do, 1, reaction.id);
+    if (reaction.params) {
+      if (reaction.when.length) issue([...path, 'params'], 'Seul un bloc, sans déclencheur, a des paramètres.');
+      if (new Set(reaction.params.map(param => param.id)).size !== reaction.params.length) issue([...path, 'params'], 'Deux paramètres de ce bloc portent le même identifiant.');
+      reaction.params.forEach((param, at) => {
+        if ('entity' in param && !entities.has(param.entity)) issue([...path, 'params', at], `Le paramètre « ${param.label} » nomme un objet absent du niveau.`);
+        if ('memory' in param) checkMemory([...path, 'params', at], param.memory);
+      });
+    }
+    for (const name of numbersRead([reaction.if, reaction.when, reaction.do])) {
+      if (!reaction.params?.some(param => param.id === name && paramKind(param) === 'value')) issue([...path, 'do'], 'Cette réaction lit un nombre que son bloc ne demande pas.');
+    }
     const count = [...walkSteps(reaction.do)].length;
     if (count > REACTION_LIMITS.steps) issue([...path, 'do'], `Une réaction compte au plus ${REACTION_LIMITS.steps} actions, celles des « Répéter », « Si » et « Choisir » comprises.`);
   });
+  // BLOCS-1: each copy is checked with what its call gave, and said where that call is.
+  if (played.full) issue(['reactions'], `Un niveau appelle ses blocs de ${BLOCK_COPIES} façons différentes au plus.`);
+  for (const { reaction, caller } of played.copies) {
+    const path = ['reactions', caller, 'do'];
+    if (reaction.if) checkCondition(path, reaction.if);
+    checkSteps(path, reaction.do, 1, reaction.id);
+  }
 }

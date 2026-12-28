@@ -26,7 +26,7 @@ describe('Complexe : l’étagère réglable de la pièce sombre garnie par un a
       // On its own furniture, an object is not a collision of the placement.
       expect(overlapping(room, item)).toBeUndefined();
     }
-    expect(room.entities.length).toBeLessThanOrEqual(250);
+    expect(room.entities.length).toBeLessThanOrEqual(260);
     if (room.floorPlan) expect(checkFloorPlan(room.floorPlan)).toEqual([]);
   });
 

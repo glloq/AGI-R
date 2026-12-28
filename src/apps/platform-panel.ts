@@ -254,6 +254,8 @@ const ROBOT_MOVES: Partial<Record<Move, { label: string; title: string }>> = {
   signal: { label: 'Sur signal', title: 'Va au dernier point tant qu’un bouton, un levier ou une plaque est actif, revient en marche arrière sinon' },
   auto: { label: 'R-01 dessus', title: 'Part quand R-01 monte dessus, revient en marche arrière après son départ' },
 };
+/** Longest way round a robot gets when it is asked to (m). */
+const DETOUR = 4;
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
 /**
@@ -294,6 +296,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     b.onclick = () => write(current => move === 'none' ? undefined : {
       points: current?.points ?? (robot ? firstPoints(entity, robot) : [[2, 0, 0]]), speed: current?.speed ?? robot?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
       ...(current?.legs ? { legs: current.legs } : {}),
+      ...(current?.around ? { around: current.around } : {}),
       ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
       ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
     });
@@ -411,15 +414,15 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     return { ...current, points: [...current.points, next] };
   });
   box.append(el('p', { className: 'hint' }, robot
-    ? 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant un obstacle.'
+    ? 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant R-01 ou une caisse.'
     : 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer.'), add);
   figures.append(el('p', { className: 'hint' }, 'En mètres depuis sa place : x gauche-droite, haut, z avant-arrière. Vitesse et attente vides : celles du trajet.'), list);
 
-  const slider = (label: string, key: 'speed' | 'dwell', min: number, max: number, step: number, show: (value: number) => string) => {
-    const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key]) });
+  const slider = (label: string, key: 'speed' | 'dwell' | 'around', min: number, max: number, step: number, show: (value: number) => string) => {
+    const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key] ?? 0) });
     range.setAttribute('aria-label', label);
     range.dataset.route = key;
-    const output = el('output', {}, show(route[key]));
+    const output = el('output', {}, show(route[key] ?? 0));
     range.oninput = () => { output.textContent = show(range.valueAsNumber); write(current => current && { ...current, [key]: range.valueAsNumber }, true); };
     range.onchange = () => write(current => current && { ...current, [key]: range.valueAsNumber });
     box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
@@ -437,6 +440,22 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
       return loop.checked ? { ...rest, closed: true } : rest;
     });
     box.append(el('label', { className: 'settings-check' }, loop, 'Circuit : revient au départ par les points, sans faire demi-tour'));
+  }
+  // ROBOTS-2 (docs/217): round what bars its way, or waiting before it.
+  if (robot) {
+    const round = el('input', { type: 'checkbox' });
+    round.checked = route.around !== undefined;
+    round.dataset.routeAround = '';
+    round.onchange = () => write(current => {
+      if (!current) return current;
+      const { around: _around, ...rest } = current;
+      void _around;
+      return round.checked ? { ...rest, around: DETOUR } : rest;
+    });
+    const label = el('label', { className: 'settings-check' }, round, 'Contourne ce qui lui barre le chemin');
+    label.title = 'Arrêté devant R-01 ou une caisse, il cherche un passage et reprend son trajet plus loin, sans sauter un point où il attend';
+    box.append(label);
+    if (route.around !== undefined) slider('Détour au plus', 'around', 1, 10, 0.5, metres);
   }
   // Then what few routes need: each point's figures.
   box.append(figures);

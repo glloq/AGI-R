@@ -48,7 +48,7 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `sound` | jouer un son |
 | `set-memory`, `add-memory`, `toggle-memory`, `calc` | changer une mémoire, calculer, tirer au hasard |
 | `send` | envoyer un message à d'autres réactions |
-| `call`, `stop-reaction` | lancer un bloc (réaction sans déclencheur), arrêter une réaction |
+| `call`, `stop-reaction` | lancer un bloc (réaction sans déclencheur), avec ses paramètres (`with`, [216](../216-blocs-parametres.md)) ; arrêter une réaction |
 | `if`, `choose`, `repeat` | si… sinon ; choisir un cas (le premier vrai, au hasard, chacun son tour) ; répéter N fois, sans fin ou jusqu'à un état |
 | `animate`, `motion`, `behave`, `stop-motion` | faire bouger un objet, rejouer un mouvement enregistré, comportement continu, l'arrêter |
 | `shot`, `camera-back` | cadrer un objet ou R-01, rendre la caméra |
@@ -59,11 +59,11 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `place-block` | remettre une caisse à sa place |
 | `scores`, `lose` | afficher les scores, faire perdre la partie |
 
-Une action part après la précédente, ou en même temps qu'elle.
+Une action part après la précédente, ou en même temps qu'elle. Une action qui commande une entrée s'adresse à un objet, à plusieurs, ou à un **groupe** nommé ([215](../215-groupes-objets.md)).
 
 ## Mémoires
 
-Trois sortes : **drapeau** (oui / non), **compteur** (borné), **étapes** nommées. Un compteur peut s'afficher au joueur en secondes, pour un compte à rebours. Une mémoire peut être gardée d'une partie à l'autre, sur la machine du joueur. Une mémoire est aussi un signal : un objectif peut la lire.
+Trois sortes : **drapeau** (oui / non), **compteur** (borné), **étapes** nommées. Un compteur peut s'afficher au joueur en secondes, pour un compte à rebours. Une mémoire peut être gardée d'une partie à l'autre, sur la machine du joueur. Une mémoire est aussi un signal : un objectif peut la lire. Sa valeur s'écrit dans un message, la raison d'une défaite ou une affiche de texte avec « + valeur » ([214](../214-valeur-dans-un-texte.md)).
 
 ## Limites
 

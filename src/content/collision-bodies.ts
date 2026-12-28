@@ -9,6 +9,39 @@ type Point = readonly [number, number];
 const SLICE = 0.1;
 const MAX_SLICES = 16;
 
+/** A box of something R-01 moves (docs/208): a body of its own, that goes and turns with the whole. */
+export interface BlockPart extends Entity {
+  readonly whole: Entity;
+  /** From the centre of the whole to its own, before any turn (m). */
+  readonly offset: Vec3;
+}
+/** What a body belongs to: itself, or the block it is a box of. */
+export const wholeOf = (body: Entity): Entity => (body as Partial<BlockPart>).whole ?? body;
+
+/** Where a box of a block is, the block being at `at` and turned by `yaw` (radians). */
+export function partAt({ offset: [x, y, z] }: BlockPart, at: Vec3, yaw: number): Vec3 {
+  const c = yaw ? Math.cos(yaw) : 1, s = yaw ? Math.sin(yaw) : 0;
+  return [at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c];
+}
+
+/** Boxes this close to the lowest one reach the foot of a block too (m). */
+const FOOT = 0.02;
+
+/** The boxes drawn on a block R-01 moves. It stands on its own foot: its lowest boxes go down to it. */
+function blockParts(entity: Entity): BlockPart[] {
+  const { colliders, ...rest } = entity;
+  const lowest = Math.min(...colliders!.map(({ min }) => min[1]!)) + FOOT / entity.size[1];
+  return colliders!.map(({ min, max }) => {
+    const low = [min[0]!, min[1]! <= lowest ? 0 : min[1]!, min[2]!];
+    const offset = entity.size.map((value, axis) => ((low[axis]! + max[axis]!) / 2 - 0.5) * value) as Vec3;
+    return {
+      ...rest, whole: entity, offset,
+      position: entity.position.map((centre, axis) => centre + offset[axis]!) as Vec3,
+      size: entity.size.map((value, axis) => (max[axis]! - low[axis]!) * value) as Vec3,
+    };
+  });
+}
+
 /**
  * Boxes the physics uses. A static prop with `colliders` becomes one body per collider (same id,
  * so obstruction ignore lists still work); everything else is its own box. A prop turned by a
@@ -21,6 +54,8 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
     return entity.mechanism?.type === 'conveyor' ? [...own, ...conveyorLegBodies(entity)] : own;
   }).flatMap(entity => {
     if (entity.jacks) return [jackBody(entity)];
+    // A block R-01 moves is one box, or those drawn on it: the engine turns them itself (PORTER-1).
+    if (entity.mechanism?.type === 'push-block') return entity.colliders ? blockParts(entity) : [entity];
     const { colliders, angle, ...rest } = entity;
     const boxes = colliders
       ? colliders.map(({ min, max }) => ({
@@ -28,8 +63,7 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
         size: entity.size.map((value, axis) => (max[axis]! - min[axis]!) * value) as Vec3,
       }))
       : [{ position: entity.position, size: entity.size }];
-    // A block R-01 moves is one box, that the engine turns itself (PORTER-1).
-    if (!angle || entity.mechanism?.type === 'push-block') return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
+    if (!angle) return boxes.map(box => (colliders ? { ...rest, ...box } : entity));
     return boxes.flatMap(box => turnedSlices(entity.position, box, angle).map(slice => ({ ...rest, ...slice })));
   });
 }

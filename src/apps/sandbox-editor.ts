@@ -262,7 +262,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   rememberFolds(panel, () => foldKind(prop()));
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
-    .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
+    .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })), () => draft?.memories ?? []);
   /** Shows the material of one face of the selection and outlines it in the view. */
   /** The face last clicked in the view, whatever the object (walls of the plan too, greg q. 891). */
   let aimed: { id: string; face: Face } | undefined;

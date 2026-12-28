@@ -1,3 +1,4 @@
+import { wholeOf } from '../content/collision-bodies';
 import type { Entity } from '../content/room';
 import { ROBOT_MODES } from './robot-body';
 import { TRACKS } from './suspension';
@@ -85,7 +86,7 @@ export function probePhysics(world: World): PhysicsProbe {
   const vz = motion.forward * fz + motion.lateral * fx;
   const stats = world.blockStats;
   const blocks: BlockProbe[] = [];
-  for (const body of world.bodies) {
+  for (const body of new Set(world.bodies.map(wholeOf))) {
     if (body.mechanism?.type !== 'push-block') continue;
     const state = world.blockState(body);
     if (!state) continue;

@@ -1,5 +1,7 @@
 import { lineWithout } from './line-removal';
 import { withoutFeeds } from './line-stopper';
+import { groupsWithout } from './object-groups';
+import { settledCalls } from './reaction-blocks';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
@@ -37,6 +39,7 @@ const namedByTrigger = (trigger: Trigger, ids: ReadonlySet<string>) => ('entity'
 const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step && typeof step.entity === 'string' && ids.has(step.entity))
   || stepValues(step).some(value => typeof value === 'object' && 'entity' in value && ids.has(value.entity))
   || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of))
+  || (step.do === 'call' && (step.with ?? []).some(arg => 'entity' in arg && ids.has(arg.entity)))
   || (step.do === 'place-block' && step.at !== undefined && ids.has(step.at));
 
 /** The condition without its terms on the objects; undefined when it had no other. */
@@ -113,7 +116,10 @@ function trimmedReaction(reaction: Reaction, ids: ReadonlySet<string>): Reaction
   const steps = trimmedSteps(reaction.do, ids);
   const condition = reaction.if && trimmedCondition(reaction.if, ids);
   if ((!when.length && reaction.when.length) || !steps.length || (reaction.if && !condition)) return undefined;
-  return { ...reaction, when, do: steps, ...(condition ? { if: condition } : {}) };
+  const params = reaction.params?.filter(param => !('entity' in param && ids.has(param.entity)));
+  const next = { ...reaction, ...(params ? { params } : {}) };
+  if (!params?.length) delete next.params;
+  return { ...next, when, do: steps, ...(condition ? { if: condition } : {}) };
 }
 
 const touches = (reaction: Reaction, ids: ReadonlySet<string>) =>
@@ -137,6 +143,10 @@ export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
   for (const link of room.links) {
     if (ids.has(link.from) === ids.has(link.to)) continue;
     uses.push({ text: ids.has(link.from) ? `Un fil commande ${name(link.to)}.` : `Un fil vient de ${name(link.from)}.`, open: { at: 'rule', to: link.to, input: link.input ?? 'in' } });
+  }
+  // BLOCS-1: a block written with the object would lose what its calls replace.
+  for (const reaction of room.reactions ?? []) for (const param of reaction.params ?? []) if ('entity' in param && ids.has(param.entity)) {
+    uses.push({ text: `Le bloc ${quoted(reaction.label)} est écrit avec lui : choisissez un autre objet pour son paramètre ${quoted(param.label)}.`, open: { at: 'reaction', id: reaction.id }, blocks: true });
   }
   for (const reaction of room.reactions ?? []) if (touches(reaction, ids)) {
     uses.push({ text: `La réaction ${quoted(reaction.label)} s’en sert : elle ${trimmedReaction(reaction, ids) ? 'garde le reste' : 'disparaîtrait'}.`, open: { at: 'reaction', id: reaction.id } });
@@ -167,7 +177,11 @@ export function withoutEntities(whole: Room, asked: ReadonlySet<string>): Room {
     entities: room.entities.filter(entity => !ids.has(entity.id)).map(entity => withoutFeeds(withoutSource(entity, ids), ids)),
     links: room.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
   };
-  if (room.reactions) next.reactions = room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]);
+  if (room.reactions) next.reactions = [...settledCalls(room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]))];
+  if (room.objectGroups) {
+    next.objectGroups = groupsWithout(room.objectGroups, ids);
+    if (!next.objectGroups.length) delete next.objectGroups;
+  }
   if (room.animations) next.animations = removeEntityReferences(room.animations, ids, id => room.entities.find(entity => entity.id === id)?.position);
   if (room.objectives) {
     const steps = room.objectives.steps.filter(step => !ids.has(step.signal));

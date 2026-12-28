@@ -38,6 +38,7 @@ import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
 import type { Reaction } from '../../content/reactions';
 import { roomPreview } from './room-preview';
+import { mountPhraseLight } from './phrase-light';
 import { mountAbilities } from './abilities-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -1325,6 +1326,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         read: () => prefs.mode ?? 'phrases',
         write: mode => { prefs.mode = mode; savePrefs(); },
         close: undockReaction,
+        light: line => phraseLight.light(line),
       });
       if (!summaryBound) { summaryBound = true; mixed.listen(() => summaryPanel.fill(mixed?.summary())); }
       mixed.fill(current, index(current), chosen, editing ? editor.selectedIds : []);
@@ -1377,6 +1379,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, { signal });
 
   const preview = roomPreview(shell, lab, signal, rightBelow);
+  const phraseLight = mountPhraseLight(shell.querySelector<HTMLElement>('.studio-center .stage')!, lab, preview.aim);
   const grip = q('[data-auto-resize]');
   let visibleShare = 0;
   const maxShare = () => editor.editing ? SHARE.max : 0.38;
@@ -1393,7 +1396,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     shell.toggleAttribute('data-auto-central', central);
     // The right panel goes away (plan, dock folded, test): the card goes back to its view.
     if (!central) undockReaction();
-    preview(central);
+    if (!central) phraseLight.end();
+    preview.set(central);
     const large = !central && prefs.big;
     const share = large ? (editor.editing ? 1 : BIG.test) : Math.min(own, maxShare());
     const viewMin = large && editor.editing ? BIG.view : VIEW_MIN;
@@ -1705,7 +1709,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
     resetNavigation();
-    preview(false);
+    phraseLight.end();
+    preview.set(false);
     shell.removeAttribute('data-auto-central');
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');

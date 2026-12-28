@@ -126,6 +126,8 @@ export interface ComplexePart {
   ziaKeywords?: Part<'ziaKeywords'>;
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  /** Objects its reactions command under one name (GROUPES-1, docs/215). */
+  objectGroups?: Part<'objectGroups'>;
   animations?: Partial<Pick<Part<'animations'>, 'clips' | 'gestures'>>;
   finish?: (room: Room) => Room;
 }

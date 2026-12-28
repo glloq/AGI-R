@@ -11,7 +11,7 @@ import {
   type Box, type FaceId, type V3,
 } from '../content/drawn-boxes';
 import type { Entity } from '../content/room';
-import { compoundBoxes } from './collision-geometry';
+import { modelBoxes } from './collision-geometry';
 import { toKind } from '../content/mesh-config';
 import type { PointBall, PointLine } from './point-marks';
 
@@ -102,10 +102,11 @@ export function mountBoxTool(stage: HTMLElement, host: BoxHost) {
     add.disabled = list.length >= MAX_BOXES && !drag;
     twin.disabled = !box || list.length >= MAX_BOXES;
     drop.disabled = !box;
-    const model = compoundBoxes({ ...entity, solid: true, mesh: { ...entity.mesh, lod: 'drawn' } });
+    const model = modelBoxes(entity);
+    const pushed = entity.mechanism?.type === 'push-block';
     reset.textContent = model?.length ? 'Boîtes du modèle' : 'Boîte entière';
-    reset.title = model?.length ? 'Oublier ce dessin : reprendre les boîtes du modèle' : 'Oublier ce dessin : tout l’objet arrête R-01';
-    reset.disabled = entity.mesh?.lod !== 'drawn';
+    reset.title = model?.length ? pushed ? 'Partir des boîtes du modèle' : 'Oublier ce dessin : reprendre les boîtes du modèle' : 'Oublier ce dessin : tout l’objet arrête R-01';
+    reset.disabled = entity.mesh?.lod !== 'drawn' && !(pushed && model?.length);
     draw(entity, list, box);
   }
 
@@ -154,9 +155,10 @@ export function mountBoxTool(stage: HTMLElement, host: BoxHost) {
     const entity = target();
     if (!entity || drag) return;
     chosen = undefined;
-    const model = compoundBoxes({ ...entity, solid: true });
+    const model = modelBoxes(entity);
     armed = !model?.length;
-    host.commit(toKind(entity, 'simple', model));
+    // What R-01 moves is one box unless its author says so: the model's are written as drawn.
+    host.commit(entity.mechanism?.type === 'push-block' ? withDrawnBoxes(entity, boxesOf({ size: entity.size, colliders: model })) : toKind(entity, 'simple', model));
     render();
   }
 

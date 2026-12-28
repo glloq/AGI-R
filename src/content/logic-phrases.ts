@@ -71,3 +71,36 @@ export function phraseGroups(room: Room, lines: readonly LogicLine[], pieces: re
   }
   return [...groups].filter(([, phrases]) => phrases.length).map(([id, phrases]) => ({ id, label: id ? pieces.find(piece => piece.id === id)!.label : pieces.length ? 'Tout le niveau' : 'Réactions du niveau', phrases }));
 }
+
+/** What a sentence does with an object it names: starts from it, waits for its state, or acts on it. */
+export type PhraseRole = 'when' | 'only' | 'does';
+
+/** The clips a reaction plays, wherever they are said (branches and blocks included). */
+function clipsPlayed(value: unknown, found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const item of value) clipsPlayed(item, found);
+  else if (value && typeof value === 'object') {
+    const step = value as Record<string, unknown>;
+    if ((step.do === 'play' || step.do === 'resume' || step.do === 'rewind') && typeof step.clip === 'string') found.add(step.clip);
+    for (const inner of Object.values(step)) clipsPlayed(inner, found);
+  }
+  return found;
+}
+
+/**
+ * ORCH-ÉCLAIR (docs/174): the objects of the level a line speaks of, each with one role, in the order
+ * « Quand », « seulement si », « → ». An animation it plays stands for the objects that move. Blocks
+ * set backstage and memories have no place in the view.
+ */
+export function phraseObjects(room: Room, line: LogicLine): ReadonlyMap<string, PhraseRole> {
+  const placed = new Set(room.entities.filter(item => !item.backstage).map(item => item.id));
+  const roles = new Map<string, PhraseRole>();
+  const add = (id: string, role: PhraseRole) => { if (placed.has(id) && !roles.has(id)) roles.set(id, role); };
+  for (const [id, does] of line.objects) if (does.has('listens')) add(id, 'when');
+  for (const [id, does] of line.objects) if (does.has('reads') && !does.has('commands')) add(id, 'only');
+  for (const [id, does] of line.objects) if (does.has('commands')) add(id, 'does');
+  const reaction = line.system === 'reaction' ? room.reactions?.find(item => item.id === line.key) : undefined;
+  if (reaction) for (const id of clipsPlayed(reaction.do)) {
+    for (const track of room.animations?.clips.find(clip => clip.id === id)?.tracks ?? []) if ('targets' in track) for (const target of track.targets) add(target, 'does');
+  }
+  return roles;
+}

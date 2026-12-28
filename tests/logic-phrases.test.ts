@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelLogic } from '../src/content/level-logic';
-import { logicPhrase, phraseGroups, phraseWarnings } from '../src/content/logic-phrases';
+import { logicPhrase, phraseGroups, phraseObjects, phraseWarnings } from '../src/content/logic-phrases';
 import { planRoomGroups } from '../src/content/room-groups';
 import { direct } from './complexe-kit';
 
@@ -40,5 +40,28 @@ describe('the level in sentences', () => {
     const phrase = logicPhrase(room, line, phraseWarnings(room, next).get(`reaction:${id}`))!;
     expect(phrase.when).toBe('une autre réaction l’appelle');
     expect(phrase.warnings.join(' ')).toContain('désactivée');
+  });
+});
+
+describe('the objects a sentence lights (ORCH-ÉCLAIR)', () => {
+  const placed = new Set(complexe.entities.filter(item => !item.backstage).map(item => item.id));
+  const lineOf = (key: string) => lines.find(line => `${line.system}:${line.key}` === key)!;
+  it('gives each object of the view one role, what starts the chain first', () => {
+    for (const line of chains) {
+      const roles = phraseObjects(complexe, line);
+      for (const [id, role] of roles) {
+        expect(placed.has(id), line.key).toBe(true);
+        if (line.objects.get(id)?.has('listens')) expect(role, line.key).toBe('when');
+      }
+      for (const id of line.objects.keys()) if (placed.has(id)) expect(roles.has(id), `${line.key} ${id}`).toBe(true);
+    }
+    expect([...phraseObjects(complexe, lineOf('reaction:bouton-rouge')).values()][0]).toBe('when');
+  });
+  it('lights what an animation moves in place of the animation, in a branch too', () => {
+    const clip = complexe.animations!.clips.find(item => item.tracks.some(track => 'targets' in track && track.targets.some(id => placed.has(id))))!;
+    const moved = clip.tracks.flatMap(track => ('targets' in track ? [...track.targets] : [])).find(id => placed.has(id))!;
+    const reaction = { ...complexe.reactions![0]!, id: 'essai', do: [{ do: 'if', if: { all: [] }, then: [{ do: 'play', clip: clip.id }] }] } as unknown as NonNullable<typeof complexe.reactions>[number];
+    const line = { ...lineOf('reaction:bouton-rouge'), key: 'essai', objects: new Map() };
+    expect(phraseObjects({ ...complexe, reactions: [reaction] }, line).get(moved)).toBe('does');
   });
 });

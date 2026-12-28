@@ -287,7 +287,7 @@
 .rx-side-head [data-rx-models-toggle] { margin-left: auto; }
 .rx-primary { border-color: #3e7c6c; background: #2f5d52; color: #fff; font-weight: 600; }
 .rx-primary:hover:not(:disabled) { background: #387064; }
-.rx-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.rx-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .rx-tabs button { flex: 1 1 0; padding: 4px 1px; min-height: 28px; white-space: normal; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .rx-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: #fff; font-weight: 600; }
 .rx-tabs b { display: inline-block; min-width: 1.4em; margin-left: 1px; padding: 0 2px; border-radius: 9px; background: #22323d; font-size: .7rem; font-weight: 600; }

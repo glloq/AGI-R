@@ -1,6 +1,9 @@
 import type { AutomationEditorHost } from './index';
 import { previewScope } from './preview-scope';
 
+/** What the view goes to hold for a while (docs/174): the objects lit, the point to turn round, from how far. */
+export interface PreviewAim { readonly ids: readonly string[]; readonly focus: [number, number, number]; readonly distance: number }
+
 /** The Lab keeps a single stage and camera. Only their DOM parent changes. */
 /**
  * `below`: shown under the view in the right panel while it is there (AUTO-2, docs/97): what the
@@ -44,6 +47,28 @@ export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signa
   let lastSession = editor.documentSession;
   let scope: ReturnType<typeof previewScope>;
   let restore: (() => void) | undefined;
+  /** Where the view was before it went to the objects of a sentence. */
+  let away: { readonly session: ReturnType<typeof lab.session>; readonly focus: [number, number, number] | undefined; readonly orbit: ReturnType<typeof lab.session>['orbit'] } | undefined;
+  /** Goes to hold these objects, whatever the piece shown alone; none: back to where the view was. */
+  function aim(target?: PreviewAim) {
+    const session = lab.session();
+    if (away && (away.session !== session || !editor.editing)) away = undefined;
+    if (!target) {
+      if (!away) return;
+      const { focus, orbit } = away;
+      away = undefined;
+      editor.previewMask(scope && follow ? scope.hidden : undefined);
+      session.edit.focus(focus);
+      session.orbit = orbit;
+      return;
+    }
+    if (!active) return;
+    const point = session.edit.focusPoint;
+    away ??= { session, focus: point && [...point], orbit: { ...session.orbit } };
+    editor.previewMask(scope && follow && !target.ids.some(id => scope!.hidden.has(id)) ? scope.hidden : undefined);
+    session.edit.focus(target.focus);
+    session.orbit = { yaw: away.orbit.yaw, pitch: Math.max(0.75, away.orbit.pitch), distance: target.distance, tilt: 0 };
+  }
   const switches = [preview].map(() => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -64,6 +89,7 @@ export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signa
       force = true;
     }
     if (!force && lastRoom === room && lastId === id) return;
+    aim();
     lastRoom = room;
     lastId = id;
     const previous = scope;
@@ -107,6 +133,7 @@ export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signa
   };
   function set(enabled: boolean) {
     if (enabled === active) return;
+    aim();
     active = enabled;
     refresh(true);
     if (active) {
@@ -120,5 +147,5 @@ export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signa
     }
   }
   signal.addEventListener('abort', () => { stop(); set(false); home.remove(); }, { once: true });
-  return set;
+  return { set, aim };
 }

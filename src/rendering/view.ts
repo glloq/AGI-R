@@ -245,6 +245,8 @@ export class View {
     own?: boolean;
     /** Its geometry is its own: a components table the player wired (setBoard). */
     board?: boolean;
+    /** A sign that shows memories (VALEURS-1): what is written on it now, and how to write again. */
+    words?: { readonly text: string; shown: string; readonly write: (text: string) => void };
     /** Parts and clips of an articulated imported model. */
     rig?: ModelRig;
     /** Written by the animation binder: final place, hidden, parts posed (animation/binder.ts). */
@@ -1250,6 +1252,13 @@ export class View {
           this.shadowMoved(entity, object);
         }
         if (moving) this.changes++;
+      }
+      if (item.words && object.visible) {
+        const words = world.words(item.words.text);
+        if (words !== item.words.shown) {
+          item.words.write(item.words.shown = words);
+          this.changes++;
+        }
       }
       if (!this.still && !item.place && mechanism?.type === 'decal') {
         // A printed sheet is drawn coming out of its printer while the page prints (docs/engine/29).
@@ -2578,8 +2587,9 @@ export class View {
     const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
     const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
+    const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(mover ? { walker: mover } : {}) });
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(mover ? { walker: mover } : {}), ...(write && entity.mechanism?.type === 'decal' ? { words: { text: entity.mechanism.text!, shown: entity.mechanism.text!, write } } : {}) });
     this.scene.add(object);
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;

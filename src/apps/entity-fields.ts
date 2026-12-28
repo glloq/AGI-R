@@ -1,3 +1,6 @@
+import { fitLine, shownText, storedText } from '../content/live-text';
+import type { Memory } from '../content/reactions';
+import { insertValueList } from './insert-value';
 import { canCompanion } from '../content/companion';
 import { grainForSurface, grainLevels, grainLevelLabels, type GrainLevel } from '../content/material-grain';
 import { TWO_SIDED_SUPPORTS, type BOARD_BACKGROUNDS, type PICTURE_FITS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
@@ -44,7 +47,7 @@ const textPresets = {
   screen: { font: 'mono', align: 'left', bold: false, size: 0.75, background: '#06140a', color: '#a6ff3a' },
 } as const;
 
-export function mountEntityFields(root: HTMLElement, textures: () => readonly Choice[], lights: () => readonly Choice[]) {
+export function mountEntityFields(root: HTMLElement, textures: () => readonly Choice[], lights: () => readonly Choice[], memories: () => readonly Memory[] = () => []) {
   const q = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
   const face = q<HTMLSelectElement>('[data-surface-face]');
   const material = q<HTMLSelectElement>('[data-surface-material]');
@@ -96,6 +99,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const textBackground = q<HTMLInputElement>('[data-text-background]');
   /** The body colour field of the editor, when it has one: a preset sets the text colour too. */
   const bodyColor = root.querySelector<HTMLInputElement>('[data-edit-color], [data-color]');
+  // VALEURS-1: the value of a memory inside the text.
+  const values = insertValueList(() => text, memories, () => text.dispatchEvent(new Event('change', { bubbles: true })));
+  q<HTMLElement>('[data-decal-text-label]').after(values.node);
   const showTextSize = () => { textSizeOut.textContent = `${textSize.value} %`; };
   textSize.addEventListener('input', showTextSize);
   textPlate.addEventListener('change', () => { textBackground.disabled = !textPlate.checked; });
@@ -365,7 +371,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
 
   function syncDecal() {
     const kind = content.value;
-    q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = kind !== 'text';
+    q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = values.node.hidden = kind !== 'text';
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-sign-plate-label]').hidden = kind !== 'symbol' || Boolean(board.value);
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
@@ -468,7 +474,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       if (isDecal) {
         facing.value = mechanism.facing;
         content.value = mechanism.content;
-        text.value = mechanism.text ?? '';
+        text.value = shownText(mechanism.text ?? '', memories());
+        values.fill();
         const style = mechanism.textStyle;
         textFont.value = style?.font ?? 'sans';
         textAlign.value = style?.align ?? 'center';
@@ -611,7 +618,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         next.mechanism = {
           ...next.mechanism, type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
           // Switching to a text keeps something to show (the schema needs a text).
-          text: kind === 'text' ? text.value.split('\n').slice(0, 4).map(line => line.slice(0, 40)).join('\n').trim() || 'Texte' : undefined,
+          text: kind === 'text' ? storedText(text.value, memories()).split('\n').slice(0, 4).map(line => fitLine(line, 40)).join('\n').trim() || 'Texte' : undefined,
           textStyle: kind === 'text' ? readTextStyle() : kind === 'symbol' && signPlate.value && !board.value ? { font: 'sans', bold: true, align: 'center', background: signPlate.value } : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
