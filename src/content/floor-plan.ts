@@ -1652,13 +1652,21 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
   // A name the plan gave follows it (a room renamed, a lamp added); one the author wrote stays.
-  let given: ReadonlyMap<string, string> | undefined;
-  const givenName = (id: string) => (given ??= new Map(room.floorPlan ? floorPlanEntities(room.floorPlan).map(entity => [entity.id, entity.label]) : [])).get(id);
+  let given: ReadonlyMap<string, Entity> | undefined;
+  const drawn = (id: string) => (given ??= new Map(room.floorPlan ? floorPlanEntities(room.floorPlan).map(entity => [entity.id, entity]) : [])).get(id);
+  const givenName = (id: string) => drawn(id)?.label;
+  // A side opened in a duct (level 3 looks out of one) stays open while the plan draws that part the same.
+  const opened = (entity: Entity, before: Entity): Entity => {
+    if (!entity.colliders || !before.colliders || before.colliders.length === entity.colliders.length) return entity;
+    const old = drawn(entity.id);
+    const shape = (item: Entity) => JSON.stringify([item.position, item.size, item.colliders]);
+    return old && shape(old) === shape(entity) ? { ...entity, colliders: before.colliders } : entity;
+  };
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(generated => {
     const before = previous.get(generated.id);
     // Its sounds too (atelier Sons, docs/76): a door of the plan keeps its sound, reach and transmission.
-    const entity = before ? withAuthorOf(generated, before) : generated;
+    const entity = before ? opened(withAuthorOf(generated, before), before) : generated;
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;

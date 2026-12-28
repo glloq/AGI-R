@@ -1,3 +1,4 @@
+import { savedLevel } from '../saved-level';
 import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
@@ -17,7 +18,10 @@ const PARTS: readonly NiveauPart[] = [capsules, hangar, disjoncteurs, serveurs, 
  * a trainee, puts a dark hangar back to work step by step, then looks at it from a duct two metres
  * up. The answer of the level is written there, in the lights; the end only says where to look.
  */
-export function niveau3Room(): Room {
+export const niveau3Room = (): Room => savedLevel(import.meta.glob('../levels/niveau-3.json', { eager: true, import: 'default' })) ?? niveau3Written();
+
+/** As written in code, until a file takes its place (docs/200, lot 5). */
+function niveau3Written(): Room {
   return openedDuct(demoRoom(niveau3Plan(), 'niveau-3-releve-de-nuit', 'Niveau 03 · Relève de nuit', {
     spawn: [0, 0, 11.8],
     lighting: {

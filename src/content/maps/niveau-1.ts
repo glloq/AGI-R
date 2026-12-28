@@ -1,3 +1,4 @@
+import { savedLevel } from '../saved-level';
 import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
@@ -20,7 +21,10 @@ const PLACES = Object.keys(RECTS) as Place[];
  * published game: the site's root plays it (public/game, written by `npm run game:package`), the
  * Lab opens it at /AGI-R/Lab/niveau-1. Only ZIA speaks, and Rouge from test 3 on (greg, 2026-12-24).
  */
-export function niveau1Room(): Room {
+export const niveau1Room = (): Room => savedLevel(import.meta.glob('../levels/niveau-1.json', { eager: true, import: 'default' })) ?? niveau1Written();
+
+/** As written in code, until a file takes its place (docs/200, lot 5). */
+function niveau1Written(): Room {
   return demoRoom(niveau1Plan(), 'niveau-1-recrutement', 'Niveau 01 · Recrutement', {
     spawn: [1.7, 0, 4.5],
     spawnHeading: -90,

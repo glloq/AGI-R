@@ -48,6 +48,25 @@ Ces épreuves du niveau 2 tiennent en 5 à 18 réactions écrites en code. À la
 
 Le modèle « Une course chronométrée » reprend le départ et le minuteur du niveau 02 : « 3, 2, 1, GO ! » en très grand avec un son par chiffre, puis le temps restant en haut de l'écran, rouge les trois dernières secondes avec un son à chacune. Il quitte l'écran à l'arrivée comme au temps écoulé. R-01 doit entrer sur la marque : s'il y est déjà quand le niveau commence, rien ne part. La quitter avant « GO ! » reste un faux départ. Le temps se change dans l'action qui met « Temps restant » à 20 ; l'affichage, dans la fiche de cette mémoire (« à l'écran du joueur »).
 
+## Lot 5 : un niveau remplacé par le fichier de greg
+
+greg refait la mise en scène des niveaux 1 à 3 dans le Lab et envoie le fichier de chacun, plusieurs fois. Le fichier devient alors le niveau.
+
+- **Remplacer** : `npm run level:import -- <fichier> --essai` dit ce qui changerait ; sans `--essai`, écrit `src/content/levels/<clé>.json` (une ligne par objet, lisible dans git), et `<clé>.agir` si le fichier porte des textures ou des modèles. Puis `npm run game:package` et les tests du niveau.
+- **Une fois ce fichier écrit, il est le niveau** : le Lab, le jeu publié et les tests le lisent (`savedLevel`, appelé par `niveau1Room()`, `niveau2Room()` et `niveau3Room()`). Le code de `maps/niveau-<n>/` ne sert plus ; un changement se fait dans le fichier ou dans le Lab. Les constantes que les tests y prennent (places, seuils) sont à remettre d'accord si greg a déplacé l'épreuve.
+- **Un niveau de plus** (4 et suivants) : la même ligne `savedLevel(import.meta.glob('../levels/niveau-<n>.json', …)) ?? …` dans `maps/niveau-<n>.ts`. Les niveaux 1 à 3 l'ont.
+- **Rien d'écrasé** : le Lab note dans le fichier la version ouverte (champ facultatif `origin`, absent du jeu exporté). L'outil retrouve cette version dans git et mélange les trois (`src/content/level-merge.ts`) : ce que seul le dépôt a changé reste, et au même endroit le fichier de greg gagne, l'endroit étant dit. Sans `origin` (fichier d'avant ce lot), il remplace tout et le dit.
+- **Vérifié** : dans les niveaux 1 et 2, chaque objet déplacé, tourné, agrandi, recoloré, renommé et supprimé, chaque pièce agrandie, surélevée et supprimée, chaque porte et conduit retiré ; puis dans le navigateur, modification, export, rechargement, nouvel export identique.
+- **Bloquait** : supprimer une pièce dont la porte industrielle reste condamnée (refus « Modèle du kit incompatible »). Corrigé.
+- **Cassait sans le dire** : au niveau 3, changer n'importe quelle pièce refermait les fenêtres du conduit d'où se lit le mot. Le côté ouvert reste, tant que ce conduit ne bouge pas (`rebuiltByPlan`) ; déplacer ce conduit le referme.
+- **Plafonds** : 1200 objets (800), 400 fils (200), 128 tracés (64), fichier `.json` de 8 Mio (1) : les sons importés sont dedans. Le niveau 1 en était à 784 objets et 58 tracés. Ce qui ralentit le jeu reste dit par vue.
+
+### Ce que le Lab ne fait pas encore
+
+- Dessiner les boîtes de collision d'un objet (barreaux, guichet) : elles viennent du modèle, ou de Meshs. Un objet déjà fait ainsi se déplace, s'agrandit et se recolore.
+- Éclairer avec plus de 16 lampes à la fois dans un niveau (limite du moteur).
+- Pièces hautes et surélevées : fil « Créer des pièces hautes et surélevées ».
+
 ## Reste
 
 - « Lancer une réaction » reste grisé sans autre réaction (la raison est dite).

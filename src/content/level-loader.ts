@@ -4,8 +4,8 @@ import { isRoomBundle, MAX_BUNDLE_BYTES, unpackRoomBundle, type RoomReader } fro
 /** Largest level file read at all (checked on the file size, before its bytes are read). */
 export const MAX_LEVEL_FILE_BYTES = MAX_BUNDLE_BYTES;
 
-/** A plain room file (JSON without images nor models) is 1 Mio at most. */
-export const MAX_ROOM_JSON_BYTES = 1024 * 1024;
+/** A plain room file (JSON without images nor models) is 8 Mio at most: the sounds an author imports are inside it. */
+export const MAX_ROOM_JSON_BYTES = 8 * 1024 * 1024;
 
 export type OpenedLevel = ReturnType<typeof unpackLevelContainer> & {
   /** How the level was written: binary `.agir`, JSON bundle (older exports) or plain room. */
@@ -30,6 +30,6 @@ export function openLevel(bytes: Uint8Array, read: RoomReader): OpenedLevel {
     throw new Error('Fichier illisible : ni niveau .agir ni JSON.');
   }
   if (isRoomBundle(parsed)) return { ...unpackRoomBundle(parsed, read), format: 'bundle' };
-  if (bytes.byteLength > MAX_ROOM_JSON_BYTES) throw new Error('Le JSON dépasse 1 Mio.');
+  if (bytes.byteLength > MAX_ROOM_JSON_BYTES) throw new Error('Le JSON dépasse 8 Mio.');
   return { room: read(parsed), images: [], models: [], missing: [], missingModels: [], format: 'room' };
 }

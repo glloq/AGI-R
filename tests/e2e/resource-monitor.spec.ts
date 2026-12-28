@@ -45,7 +45,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
   // The machine the level is built for, in words, beside the percentage.
   await expect(page.locator('[data-resource-target]')).toHaveText('PC modeste');
   // The limits of a level, as counts (docs/180): in the bar, then one gauge each in the summary.
-  await expect(page.locator('[data-resource-counts]')).toHaveText(/\d+ \/ 800 objets.*\/ 250 objets.*\/ 70\s000 triangles.*\/ 4 lampes/);
+  await expect(page.locator('[data-resource-counts]')).toHaveText(/\d+ \/ 1\s?200 objets.*\/ 250 objets.*\/ 70\s000 triangles.*\/ 4 lampes/);
   // Hovering opens the summary; Enter or a click opens it as well (keyboard, touch); Escape closes it.
   const popover = page.locator('[data-resource-popover]');
   await page.locator('[data-resource-track]').hover();

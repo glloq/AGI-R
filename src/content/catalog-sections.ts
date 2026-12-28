@@ -201,6 +201,8 @@ export const catalogFamilies: readonly CatalogFamily[] = [
 
 /** Palette entries that duplicate another one (the piece already shows that model, working). */
 export const hiddenEntries: readonly string[] = ['kit:clerk-station', 'kit:z-pet', 'kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
+  // The industrial door is a door of the catalogue; alone, only a door of the plan that leads nowhere wears it (docs/200).
+  'kit:blast-door',
   // Lot ACT-2: the new look of the controls the catalogue already offers (`switch`, `lever`…).
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
   'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button',

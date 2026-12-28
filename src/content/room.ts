@@ -948,7 +948,8 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 /** 280 → 500 (greg, 2026-12-12): to see where his old PC gives up; the meshes are to be optimised anyway. */
-export const ROOM_LIMITS = { entities: 800, links: 200 } as const;
+/** 800 → 1200, 200 → 400 wires (docs/200, lot 5): level 1 alone holds 784 objects, and what weighs is told per view. */
+export const ROOM_LIMITS = { entities: 1200, links: 400 } as const;
 /** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
 export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
@@ -1513,6 +1514,8 @@ const logicSheet = z.strictObject({
 export const roomDocumentSchema = z.strictObject({
   /** Notice to AIs (G.H.O.S.T. PROTOCOL, `ai-notice.ts`) at the head of a level exported alone; read, never used. */
   AI_README: z.optional(z.string().check(z.maxLength(400))),
+  /** The scene of the Lab this level was opened from, and the version of AGI-R it was (docs/200, lot 5): what a file sent back is compared with. Never read by the game. */
+  origin: z.optional(z.strictObject({ scene: id, commit: z.string().check(z.regex(/^[0-9a-f]{7,40}$/)) })),
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
@@ -2066,7 +2069,7 @@ export const roomDocumentSchema = z.strictObject({
    */
   palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
   /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
-  routes: z.optional(z.array(routeShell).check(z.maxLength(64))),
+  routes: z.optional(z.array(routeShell).check(z.maxLength(128))),
   /**
    * Conveyor lines laid by 3D points (lot CONVOYEURS-1, docs/132), optional, no migration: edit
    * data of the Lab. Each line's pieces are ordinary conveyors of `entities` (ids `<id>-1`, `<id>-2`…),

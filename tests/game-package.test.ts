@@ -5,6 +5,10 @@ import { levelReach } from '../src/content/level-reach';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { n1Room } from '../src/content/maps/une-piece';
 import { niveau2Manifest, niveau2Rooms, niveau3Manifest, niveau3Rooms, publishedManifest, publishedRooms } from '../src/content/published-game';
+import { bundledModel } from '../src/content/bundled-models';
+import { labCatalog } from '../src/content/lab-catalog';
+import { openLevel } from '../src/content/level-loader';
+import { readRoom } from '../src/content/room-migrations';
 import { gamePackageOf } from '../src/content/game-export';
 import { GAME_PACKAGE_VERSION, readGamePackage, readPackagedLevel } from '../src/content/game-package';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
@@ -30,6 +34,12 @@ const PACKAGES = [
   { name: 'campagne Complexe R-01', dir: 'tests/fixtures/campagne-r01', rooms: campaignRooms, manifest: campaignManifest, interactions: 20 },
 ];
 const DIR = 'tests/fixtures/campagne-r01';
+/** The imported textures and models of a level given back as a file that carries some (docs/200, `npm run level:import`). */
+const carriedBy = (id: string) => {
+  const key = labCatalog.find(scene => scene.roomId === id)?.key;
+  const file = `src/content/levels/${key}.agir`;
+  return existsSync(file) ? openLevel(new Uint8Array(readFileSync(file)), readRoom) : undefined;
+};
 
 /** Numbers within 1e-9 (the float noise the export rounds away), everything else equal. */
 function expectClose(actual: unknown, expected: unknown, path = '') {
@@ -46,7 +56,7 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
   expect(actual, path).toBe(expected);
 }
 for (const { name, dir, rooms: sources, manifest: sourceManifest, interactions } of PACKAGES) {
-  const packaged = gamePackageOf(sources, sourceManifest);
+  const packaged = gamePackageOf(sources, sourceManifest, carriedBy, id => bundledModel(id) !== undefined);
   const text = `${JSON.stringify(packaged.manifest, null, 2)}\n`;
   describe(`paquet de jeu : ${name}`, () => {
     it(`${dir} est celui que le Studio exporte aujourd’hui (sinon : npm run game:package)`, () => {
@@ -88,7 +98,7 @@ for (const { name, dir, rooms: sources, manifest: sourceManifest, interactions }
 
     it('chaque niveau du paquet est déjà compilé : un second export n’y change rien', () => {
       expect(existsSync(`${dir}/campaign.json`)).toBe(true);
-      const again = gamePackageOf([...packaged.files.values()].map(bytes => JSON.parse(new TextDecoder().decode(bytes))), sourceManifest);
+      const again = gamePackageOf([...packaged.files.values()].map(bytes => openLevel(bytes, readRoom).room), sourceManifest, carriedBy, id => bundledModel(id) !== undefined);
       expect([...again.files.values()]).toEqual([...packaged.files.values()]);
     });
   });
