@@ -4,6 +4,8 @@ import { chosenLod, lodLabels, meshKind, toKind, toLod, type CollisionLod } from
 import { bakeColliders, type BakedLod } from '../content/collision-bake';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../content/room-edit';
 import type { Entity } from '../content/room';
+import { collidersOf, isFormShape } from '../content/forms';
+import { knownModel } from '../content/model-pieces';
 import { buildKitAsset } from '../rendering/kit/build';
 
 /**
@@ -44,10 +46,28 @@ export function bakeEntity(entity: Entity, lod: BakedLod) {
 
 type Collider = NonNullable<Entity['colliders']>[number];
 
-/** The model's own boxes (« primitives combinées »): a kit preset for a static kit prop. */
+/** Boxes of a model or a shape as made, turned by the quarter turns of the object. */
+function asTurned(entity: Entity, boxes: Collider[] | undefined): Collider[] | undefined {
+  if (!boxes || entity.tilt) return boxes;
+  let turned = boxes;
+  for (let quarter = 0; quarter < visualQuarterTurns(entity); quarter++) {
+    turned = turned.map(({ min, max }) => ({ min: [min[2], min[1], 1 - max[0]], max: [max[2], max[1], 1 - min[0]] }));
+  }
+  return turned;
+}
+
+/** The model's own boxes (« primitives combinées »): a kit preset for a static kit prop, those of a shape or of an imported model. */
 export function compoundBoxes(entity: Entity): Collider[] | undefined {
-  if (!entity.solid || entity.mechanism || entity.grippable || !entity.model || entity.importedModel) return entity.importedModel ? entity.colliders : undefined;
-  return kitCollidersFor(entity.model, entity.size);
+  if (entity.importedModel) {
+    // Drawn by hand, the entity's boxes are no longer the model's.
+    if (entity.mesh?.lod !== 'drawn') return entity.colliders;
+    const boxes = knownModel(entity.importedModel)?.manifest.colliders;
+    return boxes?.length ? structuredClone(boxes) : undefined;
+  }
+  if (!entity.solid || entity.mechanism || entity.grippable) return undefined;
+  if (entity.form && isFormShape(entity.form.shape)) return asTurned(entity, collidersOf(entity.form).colliders);
+  if (!entity.model) return undefined;
+  return entity.tilt ? kitCollidersFor(entity.model, entity.size) : asTurned(entity, kitCollidersFor(entity.model, localSize(entity)));
 }
 
 /**
@@ -56,6 +76,7 @@ export function compoundBoxes(entity: Entity): Collider[] | undefined {
  */
 export function lodBoxes(entity: Entity, lod: CollisionLod): Collider[] | undefined {
   if (lod === 'none' || lod === 'primitive') return undefined;
+  if (lod === 'drawn') return entity.colliders;
   if (meshKind(entity) === 'geometric' || lod === 'hull' || lod === 'simplified' || lod === 'precise') {
     return bakeEntity(entity, lod === 'auto' || lod === 'compound' ? 'simplified' : lod);
   }

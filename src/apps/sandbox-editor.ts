@@ -43,6 +43,7 @@ import { isApproachLink } from '../content/approach-door';
 import { placeSource } from './source-place';
 import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
+import { mountBoxTool } from './box-tool';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEditNotice, PLAIN_CHANGE, refuse } from './edit-notice';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -509,7 +510,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function updateGizmo(hot?: Axis) {
     if (pointGizmo || !editing() || pose?.ownsGizmo?.()) return;
-    const box = groupBox(group());
+    const box = boxTool.active ? undefined : groupBox(group());
     host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }
   /** Gizmo handle under the pointer for the current tool. */
@@ -776,7 +777,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
     const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
+    const top = !boxTool.active && !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       wayPoints.show(undefined);
@@ -881,11 +882,31 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }),
   });
 
+  /** « Dessiner les boîtes » (docs/208): the collision boxes of the chosen object, drawn on it. */
+  const boxTool = mountBoxTool(stage, {
+    ray: (x, y) => host.session().edit.ray(x, y),
+    project: point => host.session().edit.project(point),
+    entity: id => (pose ? undefined : draft?.entities.find(item => item.id === id)),
+    commit: next => replaceEntity(next.id, () => next),
+    draw: (lines, balls) => {
+      host.session().edit.guides(lines);
+      host.session().edit.handles(balls);
+    },
+    changed: on => {
+      // Its lines show whatever « Traits » says, and only one tool has the view.
+      if (on) setTool('select');
+      if (editing()) host.session().edit.linesOn(on || viewAids().lines);
+      showSelection();
+    },
+    report: text => refuse(message, text),
+  });
+
   const listeners = new Set<() => void>();
   function showSelection() {
     queueMicrotask(() => { for (const listener of listeners) listener(); });
     const current = entity();
     if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
+    boxTool.sync(editing() && !extra.size ? selected : undefined);
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
     followZones();
@@ -1757,6 +1778,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   function leave(play = true) {
     wayTool.stop();
+    boxTool.stop();
     const room = draft;
     const view: EditView = { focus: host.session().edit.focused, orbit: host.session().orbit, selected };
     draft = undefined;
@@ -1800,7 +1822,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
-    if (!savedTool && wayTool.pointerDown(event)) {
+    if (!savedTool && (boxTool.pointerDown(event) || wayTool.pointerDown(event))) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
@@ -1925,6 +1947,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (editing() && boxTool.pointerMove(event)) {
+      event.stopPropagation();
+      return;
+    }
     if (editing()) {
       wayTool.pointerMove(event);
       wayPoints.pointerMove(event);
@@ -2124,7 +2150,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return true;
   };
   const endDrag = (event: PointerEvent, keep: boolean) => {
-    if (lines.pointerUp(event, keep)) {
+    if (boxTool.pointerUp(event, keep) || lines.pointerUp(event, keep)) {
       event.stopPropagation();
       return;
     }
@@ -2215,7 +2241,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (wayTool.keyDown(event) || wayPoints.keyDown(event) || lines.keyDown(event)) {
+    if (boxTool.keyDown(event) || wayTool.keyDown(event) || wayPoints.keyDown(event) || lines.keyDown(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -2916,6 +2942,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     cancel() { leave(false); },
     dispose() {
       controller.abort();
+      boxTool.dispose();
       cameraBar.dispose();
       notice.dispose();
       toolBar.remove();

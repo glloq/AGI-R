@@ -1551,8 +1551,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-config .mesh-group legend { font-size: .78rem; color: var(--muted); }
 .mesh-config .hint { margin: 0; font-size: .76rem; }
 .mesh-readout { margin: 0; font-size: .82rem; }
-.mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
-.mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
+.mesh-debug, .mesh-draw-boxes { justify-self: start; padding: 3px 8px; font-size: .78rem; }
+.mesh-debug[aria-pressed="true"], .mesh-draw-boxes[aria-pressed="true"], .way-bar button[aria-pressed="true"] { outline: 1px solid #59db73; }
 /* « Propriétés physiques » (ADR 0132): folded inside « Config Mesh », compact number rows. */
 .mesh-physics { display: grid; gap: 4px; border: 1px solid var(--line, #33444d); border-radius: 6px; padding: 4px 8px 6px; }
 .mesh-physics > summary, .mesh-physics-advanced > summary { cursor: pointer; font-size: .82rem; }

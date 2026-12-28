@@ -63,7 +63,6 @@ greg refait la mise en scène des niveaux 1 à 3 dans le Lab et envoie le fichie
 
 ### Ce que le Lab ne fait pas encore
 
-- Dessiner les boîtes de collision d'un objet (barreaux, guichet) : elles viennent du modèle, ou de Meshs. Un objet déjà fait ainsi se déplace, s'agrandit et se recolore.
 - Éclairer avec plus de 16 lampes à la fois dans un niveau (limite du moteur).
 - Pièces hautes et surélevées : fil « Créer des pièces hautes et surélevées ».
 

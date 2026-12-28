@@ -140,9 +140,10 @@ export function withFormChange(entity: Entity, change: { param?: [key: string, v
   const size = worldSize(entity, natural.map((value, k) => Math.max(0.01, round(value * stretch[k]!))) as Vec3);
   // The floor it stands on is kept: a deck lifted off the floor (lot PF-1) keeps its height.
   const bottom = entity.position[1] - entity.size[1] / 2 - formBase(form) + formBase(next);
-  const { colliders: _old, ...rest } = entity;
-  void _old;
-  return { ...rest, form: next, ...collidersOf(next), size, position: [entity.position[0], round(bottom + size[1] / 2), entity.position[2]] };
+  const { colliders: old, ...rest } = entity;
+  // Boxes drawn by hand stay (docs/208).
+  const boxes = old && entity.mesh?.lod === 'drawn' ? { colliders: old } : collidersOf(next);
+  return { ...rest, form: next, ...boxes, size, position: [entity.position[0], round(bottom + size[1] / 2), entity.position[2]] };
 }
 
 /** The entity at the natural size of its form (stretch removed, bottom kept). */
