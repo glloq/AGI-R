@@ -11,6 +11,8 @@ export interface PhrasesHost {
   close(): void;
   /** Called when a filter changes: the list is drawn again. */
   redraw(): void;
+  /** The line under the pointer or the keyboard; none: no longer any. */
+  light(line?: LogicLine): void;
 }
 export interface PhrasesView {
   readonly room: Room;
@@ -96,6 +98,16 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   }
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
+  /** What each row on screen says, to light its objects in the 3D view (ORCH-ÉCLAIR). */
+  let said = new Map<string, LogicLine>();
+  const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-phrase], [data-phrase-part]') ?? undefined : undefined);
+  const lineOf = (row?: HTMLElement) => row && said.get(row.dataset.phrase ?? row.dataset.phrasePart!);
+  // A finger has no hover: it opens the line, nothing else.
+  list.addEventListener('pointerover', event => { if (event.pointerType !== 'touch') host.light(lineOf(rowOf(event.target))); });
+  list.addEventListener('pointerleave', () => host.light());
+  list.addEventListener('focusin', event => { if (event.target instanceof Element && event.target.matches(':focus-visible')) host.light(lineOf(rowOf(event.target))); });
+  list.addEventListener('focusout', () => { if (!list.matches(':hover')) host.light(); });
+
   list.addEventListener('keydown', event => {
     if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || !(event.target instanceof HTMLElement) || !event.target.matches('[data-phrase], [data-phrase-part]')) return;
     const shown = [...list.querySelectorAll<HTMLElement>('[data-phrase], [data-phrase-part]')].filter(node => node.getClientRects().length);
@@ -114,6 +126,7 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
     about() { search.value = ''; check = false; near = true; host.redraw(); },
     draw(view: PhrasesView) {
       const { room, logic, selected, card } = view;
+      said = new Map(view.lines.map(line => [`${line.system}:${line.key}`, line]));
       const typing = card && document.activeElement instanceof HTMLElement && card.slot.contains(document.activeElement) ? document.activeElement : undefined;
       const found = phraseWarnings(room, logic);
       const chains = view.lines.filter(line => line.system === 'reaction' || line.system === 'rule');
@@ -125,8 +138,8 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
       const words = search.value.trim();
       const match = wordFilter(words);
       const names = new Map(room.entities.map(item => [item.id, item.label]));
-      const said = (line: LogicLine) => match(searchKey([line.label, line.detail, line.group ?? '', ...[...line.objects.keys()].map(id => names.get(id) ?? '')].join(' ')));
-      const shown = (line: LogicLine) => (!near || line.objects.has(selected!.id)) && (!words || said(line));
+      const matches = (line: LogicLine) => match(searchKey([line.label, line.detail, line.group ?? '', ...[...line.objects.keys()].map(id => names.get(id) ?? '')].join(' ')));
+      const shown = (line: LogicLine) => (!near || line.objects.has(selected!.id)) && (!words || matches(line));
       const filtering = !!words || check || near;
       all.textContent = `Toutes ${chains.length}`;
       checks.textContent = `⚠ À vérifier ${warned}`;

@@ -20,7 +20,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | meubler, garnir une étagère | **Garniture**, Catalogue › Décor et Assemblages | [134](../134-meubles-parametriques.md), [116](../116-assets-3d-prets-pour-le-jeu.md) |
 | câbles, tuyaux, rambardes, marquage, usure du sol | Outils › Déco et construction | [55](../55-cables-et-tuyaux.md), [54](../54-lignes-au-sol.md), [149](../149-usure-au-sol.md) |
 | de la vapeur, de la fumée, des gouttes, des étincelles | l'objet choisi › **Particules** | [175](../175-particules.md) |
-| un objet qui n'arrête R-01 qu'à certains endroits (barreaux, guichet) | l'objet choisi › Physique et collisions › **Dessiner les boîtes** | [208](../208-dessiner-les-boites-de-collision.md) |
+| un objet qui n'arrête R-01 qu'à certains endroits (barreaux, guichet), ou sous lequel il passe et qu'il pousse quand même (table) | l'objet choisi › Physique et collisions › **Dessiner les boîtes** | [208](../208-dessiner-les-boites-de-collision.md) |
 | un objet qui n'existe pas | **Meshs**, ou un GLB de Blender importé | [106](../106-meshs-par-type-de-travail.md), [37](../37-modeles-importes.md) |
 
 ## Ce qui bouge
@@ -82,6 +82,6 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
 - un robot mobile qui **suit R-01** ou choisit lui-même où aller : il suit son trajet, et peut contourner ce qui le barre ([217](../217-robots-qui-contournent.md)) ;
 - un convoyeur courbe : les tapis tournent à angle droit ;
-- le dessin des boîtes de collision d'un mur, d'une rampe ou d'un objet que R-01 pousse, porte ou actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
+- le dessin des boîtes de collision d'un mur, d'une rampe, d'un petit objet porté à une main ou d'un objet que R-01 actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;
 - une cadence garantie : seul le PC de l'auteur a été essayé, les autres mesures viennent d'un rendu logiciel.

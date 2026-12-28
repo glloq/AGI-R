@@ -141,37 +141,37 @@
     {
       "id": "reference",
       "file": "levels/reference.json",
-      "bytes": 6888
+      "bytes": 6905
     },
     {
       "id": "annex",
       "file": "levels/annex.json",
-      "bytes": 3515
+      "bytes": 3520
     },
     {
       "id": "relay-hall",
       "file": "levels/relay-hall.json",
-      "bytes": 9756
+      "bytes": 9788
     },
     {
       "id": "optics-bay",
       "file": "levels/optics-bay.json",
-      "bytes": 10740
+      "bytes": 10768
     },
     {
       "id": "vault",
       "file": "levels/vault.json",
-      "bytes": 8859
+      "bytes": 8887
     },
     {
       "id": "levels",
       "file": "levels/levels.json",
-      "bytes": 5807
+      "bytes": 5823
     },
     {
       "id": "core",
       "file": "levels/core.json",
-      "bytes": 10354
+      "bytes": 10384
     }
   ]
 }

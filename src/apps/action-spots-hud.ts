@@ -32,6 +32,8 @@ const PHONE_MARGIN = { lying: { side: 170, top: 104, bottom: 44 }, upright: { si
 type Margin = { readonly side: number; readonly top: number; readonly bottom: number };
 /** Two buttons closer than this are set side by side (CSS pixels). */
 const APART = 68;
+/** What stands between a thing and its button's upper edge: the button, its stem, a little air (CSS pixels). */
+const SPOT_ABOVE = 88;
 /** From the held thing to each turn button (CSS pixels). */
 const TURN_SIDE = 62;
 
@@ -116,7 +118,10 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
   }
 
   function move() {
-    const margin: Margin = !host.hasAttribute('data-touch') ? MARGIN : host.clientWidth > host.clientHeight ? PHONE_MARGIN.lying : PHONE_MARGIN.upright;
+    const edges: Margin = !host.hasAttribute('data-touch') ? MARGIN : host.clientWidth > host.clientHeight ? PHONE_MARGIN.lying : PHONE_MARGIN.upright;
+    // An AI's notification on screen: the buttons stay under it, a finger must not find it in their place.
+    const notice = placed.length ? host.querySelector<HTMLElement>(':scope > .zia-notify:not([hidden])') : null;
+    const margin = notice ? { ...edges, top: Math.max(edges.top, notice.offsetTop + notice.offsetHeight + SPOT_ABOVE) } : edges;
     const taken: { x: number; y: number }[] = [];
     for (const { element, entity, act } of placed) {
       const at = entity ? world.position(entity) : world.player;

@@ -1,6 +1,6 @@
 // docs/208 : les boîtes de collision d'un objet se dessinent sur lui, dans la vue de « Construire ».
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, pushUntil, robotPosition, selectEntity, switchMode } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -104,4 +104,27 @@ test('un objet qui n’arrêtait rien : la première boîte dessinée l’arrêt
   // The locked table keeps its boxes.
   await selectEntity(page, 'table');
   await expect(section.locator('[data-draw-boxes]')).toBeDisabled();
+});
+
+test('un bureau que R-01 pousse : les boîtes de son modèle, puis R-01 passe dessous sans le bouger', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const base = fixtureRoom('salles/config-mesh') as { entities: { id: string }[] } & ReturnType<typeof fixtureRoom>;
+  // Its free side, between the drawers and the end panel, in front of R-01. Too heavy to be pushed: as one box, it would stop R-01.
+  const desk = { id: 'desk', label: 'Bureau', position: [0.217, 0.375, 0.9], size: [1.4, 0.75, 0.7], color: '#6c7a80', solid: true, model: 'desk', mechanism: { type: 'push-block', weight: 100 } };
+  await openTestRoom(page, { ...base, spawnHeading: 0, settings: { robotModes: { allowed: ['compact'], start: 'compact' } }, links: [], objectives: undefined,
+    entities: [...base.entities.filter(({ id }) => ['floor', 'ceiling', 'west', 'east', 'north', 'south'].includes(id)), desk] }, { atelier: 'construire' });
+  await selectEntity(page, 'desk');
+  const section = page.locator('[data-mesh-config]');
+  await section.evaluate(details => { (details as HTMLDetailsElement).open = true; });
+  await section.locator('[data-draw-boxes]').click();
+  expect(await boxes(page)).toHaveLength(0);
+  await bar(page).locator('[data-box="reset"]').click();
+  await expect.poll(async () => (await boxes(page)).length).toBeGreaterThan(1);
+  await expect(section.locator('[data-mesh-setting="lod"]')).toHaveValue('drawn');
+  await page.keyboard.press('Escape');
+  await page.clock.install();
+  await switchMode(page);
+  await page.locator('canvas[data-robot-model]').focus();
+  await pushUntil(page, ({ z }) => z < 0.1);
+  expect(Math.abs((await robotPosition(page)).x)).toBeLessThan(0.05);
 });

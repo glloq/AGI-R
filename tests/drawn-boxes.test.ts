@@ -104,7 +104,7 @@ test('un bloc peint garde son dessin entier', () => {
 test('ce qui ne peut pas avoir ses boîtes le dit', () => {
   expect(drawRefusal(desk)).toBeUndefined();
   expect(drawRefusal({ ...desk, solid: false })).toBeUndefined();
-  expect(drawRefusal({ ...desk, grippable: true })).toMatch(/boîte entière/);
+  expect(drawRefusal({ ...desk, solid: false, grippable: true })).toMatch(/petit objet porté/);
   expect(drawRefusal({ ...desk, structure: 'wall' })).toMatch(/plan/);
   expect(drawRefusal({ ...desk, shape: 'ramp' })).toMatch(/pente/);
 });

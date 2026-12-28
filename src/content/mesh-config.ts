@@ -281,7 +281,9 @@ export function toLod(entity: Convertible, lod: Exclude<CollisionLod, 'none'>, b
 
 /** Static decor becomes a block the robot pushes (dynamic), and back (pure). */
 export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weight = 10): Convertible {
-  const rest = boxless(entity);
+  // The boxes its author drew go with it either way (docs/208).
+  const drawn = entity.mesh?.lod === 'drawn' && entity.colliders !== undefined;
+  const rest = drawn ? { ...entity } : boxless(entity);
   // A pushed block carries no face of ZIA (the schema keeps her to the kit's still screens).
   if (mode === 'dynamic') delete (rest as { zia?: unknown }).zia;
   if (mode === 'dynamic') delete (rest as { screen?: unknown }).screen;
@@ -293,7 +295,7 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
     const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
     // A light one is carried too (MAINS-9: a cone, a chair), or dragged when it is too large for the hands (MAINS-5).
     const handy = mass === undefined || mass > DRAG_PRESET ? {} : carriable(entity.size) ? { grippable: true as const } : { hold: { how: 'drag' as const } };
-    return fitted(withMesh(preset ? { ...pushed, physics: { ...preset, ...entity.physics }, ...handy } : pushed, { geometric: undefined, lod: undefined }));
+    return fitted(withMesh(preset ? { ...pushed, physics: { ...preset, ...entity.physics }, ...handy } : pushed, { geometric: undefined, lod: drawn ? 'drawn' : undefined }));
   }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };

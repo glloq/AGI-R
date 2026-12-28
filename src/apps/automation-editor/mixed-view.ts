@@ -86,7 +86,7 @@ const origin: Record<LogicSystem, string> = {
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string | undefined) => void,
   wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
   montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }, go?: (jump: LogicJump) => void,
-  presentation?: { read(): LogicMode; write(mode: LogicMode): void; close(): void }) {
+  presentation?: { read(): LogicMode; write(mode: LogicMode): void; close(): void; light(line?: LogicLine): void }) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -227,7 +227,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const modeBar = el('div', { class: 'mode-bar', 'data-mode-bar': '' }, partTitle, el('span', { class: 'mode-choice', role: 'group', 'aria-label': 'Présentation' }, ...modes), write, add);
   modeBar.hidden = !presentation;
   root.prepend(modeBar);
-  const phrases = mountPhrases(root, { open: line => { lit = line.system + ':' + line.key; open(line); }, close: () => presentation?.close(), redraw: () => draw() });
+  const phrases = mountPhrases(root, { open: line => { lit = line.system + ':' + line.key; open(line); }, close: () => presentation?.close(), redraw: () => draw(), light: line => presentation?.light(line) });
   /** The card of what is being set, in the centre: under its sentence, or under the nodes. */
   let card: { slot: HTMLElement; key: string | undefined } | undefined;
   /** ORCH-G6 (docs/131): the plan of the rooms with their logic, a tab always there. */
@@ -345,6 +345,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     tabsBar.hidden = said;
     partTitle.textContent = activeTab === OVERVIEW ? 'Vue d’ensemble' : activeTab ? tabName(activeTab) : 'Tout le niveau';
     for (const item of modes) item.setAttribute('aria-pressed', String(item.dataset.logicMode === (said ? 'phrases' : activeTab === OVERVIEW || activeTab.startsWith('line:') ? '' : 'schema')));
+    if (!said) presentation?.light();
     if (!said && card && card.slot.parentElement !== root.parentElement) root.after(card.slot);
     if (said) {
       root.removeAttribute('data-sheet-on');

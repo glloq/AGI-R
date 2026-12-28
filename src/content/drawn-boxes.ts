@@ -24,8 +24,8 @@ export const BOX_STEP = 0.01;
 export function drawRefusal(entity: Entity): string | undefined {
   if (entity.structure) return 'une pièce du plan se règle dans l’outil Pièces';
   if (entity.mechanism?.type === 'zone') return 'une zone n’arrête rien';
-  if (entity.mechanism?.type === 'push-block' || entity.grippable) return 'un objet que R-01 bouge se heurte par sa boîte entière';
-  if (entity.mechanism) return 'un objet qui a un mécanisme se heurte par sa boîte entière';
+  if (entity.grippable && !entity.solid) return 'un petit objet porté n’arrête pas R-01';
+  if (entity.mechanism && entity.mechanism.type !== 'push-block') return 'un objet qui a un mécanisme se heurte par sa boîte entière';
   if (entity.shape === 'ramp' || entity.shape === 'stairs') return 'une rampe ou un escalier suit sa pente';
   if (entity.jacks || entity.slime || entity.mount !== undefined || entity.backstage) return 'ses collisions sont celles de son mouvement';
   return undefined;
