@@ -20,7 +20,7 @@ export interface ClerkState {
   asked?: { gesture?: ClerkGesture | undefined; text?: string | undefined; seconds: number; lasts: number; own?: true | undefined } | undefined;
 }
 interface Exit { readonly door: Entity; readonly source: string; readonly when: string | undefined }
-interface Item { readonly entity: Entity; readonly config: ClerkMechanism; readonly exits: readonly Exit[]; state: ClerkState }
+interface Item { readonly entity: Entity; readonly config: ClerkMechanism; readonly exits: readonly Exit[]; state: ClerkState; /** The exits open now, the one that opened last at the end: that is the one it shows. */ opened: readonly Exit[] }
 export interface ClerkHost {
   input(id: string, port: string): boolean | number | undefined;
   signal(id: string): boolean | number | undefined;
@@ -52,7 +52,7 @@ export class Clerks {
         const door = byId.get(id);
         const when = exitCondition(entity.mechanism, id);
         return door ? [{ door, when, source: when === undefined ? entity.id : exitSource(entity.id, id) }] : [];
-      }),
+      }), opened: [],
     }));
   }
 
@@ -77,13 +77,23 @@ export class Clerks {
     return state.granted && (exit.when === undefined || this.host.signal(exit.when) === true);
   }
 
+  /** The exits open now, in the order they opened (a game taken up again: those that wait for a condition last). */
+  private openings(item: Item) {
+    const open = item.exits.filter(exit => this.isOpen(item, exit));
+    if (open.length !== item.opened.length || open.some(exit => !item.opened.includes(exit))) {
+      const fresh = open.filter(exit => !item.opened.includes(exit)).reverse().sort((a, b) => Number(a.when !== undefined) - Number(b.when !== undefined));
+      item.opened = [...item.opened.filter(exit => open.includes(exit)), ...fresh];
+    }
+    return item.opened;
+  }
+
   /** What the counter is doing, and what its display says. */
   show(id: string) {
     const item = this.items.find(({ entity }) => entity.id === id);
     if (!item) return undefined;
     const { phase, seconds, asked } = item.state;
     const open = item.exits.length > 1 ? item.exits.map((exit, index) => (this.isOpen(item, exit) ? exitLetter(index) : '')).join('') : '';
-    const exit = item.exits.find(other => this.isOpen(item, other))?.door.position;
+    const exit = this.openings(item).at(-1)?.door.position;
     return {
       phase, seconds, text: asked?.text ?? clerkText(phase, seconds, item.config.code, open, item.config.call), exit,
       ...(asked?.gesture ? { gesture: { id: asked.gesture, seconds: asked.seconds } } : {}),
@@ -139,6 +149,7 @@ export class Clerks {
     let moved = false;
     for (const item of this.items) {
       const { state, config, entity } = item;
+      this.openings(item);
       const seen = this.sees(item);
       const good = this.host.input(entity.id, 'in') !== false
         && (!item.exits.length || item.exits.some(exit => exit.when === undefined || this.host.signal(exit.when) === true));

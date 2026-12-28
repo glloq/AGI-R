@@ -7,8 +7,8 @@ import { withRobotStart } from '../src/apps/robot-settings';
 import { checkFloorPlan } from '../src/content/floor-plan';
 import { handIssues, levelIssues } from '../src/content/level-checks';
 import { niveau3Room } from '../src/content/maps/niveau-3';
-import { CIRCUITS } from '../src/content/maps/niveau-3/34-lumieres';
-import { niveau3Plan, VIEWPOINT } from '../src/content/maps/niveau-3/commun';
+import { CIRCUITS } from '../src/content/maps/niveau-3/36-lumieres';
+import { HATCH, niveau3Plan, VIEWPOINT } from '../src/content/maps/niveau-3/commun';
 import { analyzeLevel } from '../src/content/resources/analysis';
 import { limitLines } from '../src/content/resources/verdict';
 import { floorPlanSchema, type Entity } from '../src/content/room';
@@ -18,8 +18,8 @@ import { intersectBox } from '../src/core/segment';
 import { AnimationBinder, type AnimatedItem } from '../src/rendering/animation/binder';
 import { RoomLights } from '../src/rendering/room-lights';
 import { inspectable } from '../src/runtime/affordance';
-import { firstPhotoSurface, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
+import { ROWS } from '../src/content/maps/niveau-3/rayonnages';
 import { drive, settle } from './complexe-kit';
 
 const level = niveau3Room();
@@ -45,176 +45,105 @@ function stage(world: World, ids: string[]) {
 }
 
 describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
-  it('se joue de la capsule à la sortie de CLERK : alimentation, habilitation T, mémoire H03, disjoncteurs, serveurs et sortie unique', () => {
-      expect(room.floorPlan!.ducts.map((d) => d.id)).toEqual(['t', 'vue', 'fin']);
-  const w = new World(room);
-  expect(['projector', 'photoMemory', 'gripper'].map(id => w.can(id as 'projector'))).toEqual([false, false, false]);
-  // Folded all along: the ducts ask for it.
-  expect(w.apply({ type: 'mode', mode: 'compact' })).toBe(true);
-  const sets = room.animations!.clips.map((c) =>
-    c.tracks.flatMap(t => t.type === 'keys' && t.property === 'material.emission' ? t.targets : []),
-  );
-  expect(sets).toHaveLength(4);
-  for (const ids of sets) expect(ids.length).toBeGreaterThan(0);
-  const { items, binder } = stage(w, sets.flat());
-  const actives = new Set<number>();
-  function verify() {
-    binder.update(w.seconds);
-    for (const it of items) {
-      const mat = (it.object as T.Mesh).material as T.MeshStandardMaterial;
-      const key = it.entity.id;
-      const expected = actives.has(sets.findIndex((a) => a.includes(key)));
-      if (expected) expect(mat.emissive.getHexString()).toBe(key.startsWith('neon-') ? 'ffda80' : 'ffd24a');
-      expect(mat.emissiveIntensity, key).toBeCloseTo(
-        expected ? (key.startsWith('rail') ? 1.6 : key.startsWith('neon-') ? 1.5 : 1.4) : 0,
-        4,
-      );
-    }
-  }
-  verify();
-  const go = (...pts: [number, number][]) => {
-    for (const [x, z] of pts) {
-      const dist = () => Math.hypot(w.player[0] - x, w.player[2] - z);
-      for (let t = 0; t < 650 && dist() > 0.09; t++) {
-        w.heading = Math.atan2(w.player[0] - x, w.player[2] - z);
-        w.drive(1, 0, 1 / 30);
-      }
-      expect(dist(), JSON.stringify({ x, z, at: w.player })).toBeLessThan(0.16);
-    }
-  };
-  function use(entity: string) {
-    const e = room.entities.find((e) => e.id === entity)!;
-    w.heading = Math.atan2(w.player[0] - e.position[0], w.player[2] - e.position[2]);
-    for (let t = 0; t < 20; t++) w.step(0, 0, 1 / 30);
-    expect(w.apply({ type: 'interact', entity }), entity).toBe(true);
-    for (let t = 0; t < 180; t++) w.step(0, 0, 1 / 30);
-  }
-  const wait = (n = 60) => {
-    for (let i = 0; i < n; i++) w.step(0, 0, 1 / 30);
-  };
-  const chk = (key: string, v = true) => expect(w.active(key), key + JSON.stringify(w.player)).toBe(v);
-  const last = 'plan-duct-fin-hatch-1',
-    first = 'plan-duct-t-hatch-1';
-  chk(first, false);
-  chk(last, false);
-  go([0, 8], [0, 5.6], [1.5, 5.6], [1.5, -4], [0, -4], [0, -6.57]);
-  use('transfo');
-  chk('secteur');
-  chk('secours0');
-  actives.add(0);
-  verify();
-  chk(first, false);
-  go([0, -6.5], [-1.5, -6.5], [-1.5, 1.8], [-5.8, 1.8], [-5.8, 0.45]);
-  use('badge');
-  go([-5.8, 1.55], [-4, 1.55]);
-  w.heading = 0;
-  use('clerk');
-  chk(first);
-  actives.add(1);
-  verify();
-  chk(last, false);
+  /** The way from the south of the racks to the north lane, by the four ways through. */
+  const maze = [...ROWS].reverse().flatMap(({ z, gap }): [number, number][] => { const x = (gap[0] + gap[1]) / 2; return [[x, z + 0.42], [x, z - 1.05]]; });
 
-  go([-7, 1.8], [-8.46, 2.3]);
-  use('memo-h03');
-  go([-8.46, 2.52]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.17, roll: 0 });
-  wait();
-  const see = () => {
-    const { eye, direction } = robotSight(w, { height: w.body.head, yaw: 0, pitch: w.body.aim[1] });
-    return firstPhotoSurface(w, eye, direction)?.entity;
-  };
-  const clue = see();
-  expect(clue?.id).toBe('fiche');
-  function snap(code: string) {
-    w.apply({ type: 'photo', content: { code, images: [], throwRatio: 1.5, aspect: 4 / 3 } });
-  }
-  if (clue?.mechanism?.type !== 'photo-clue') throw new Error('Fiche H03 hors cadre');
-  const code = clue.mechanism.code;
-  snap(code);
-  expect(w.apply({ type: 'memorize' })).toBe(true);
-  snap('autre');
-  go([-7, 2.52], [-7, 1], [-7, -4], [-12, -4], [-13, -4], [-13, -4.95]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.15, roll: 0 });
-  wait();
-  expect(see()?.id).toBe('lecteur');
-  const toggle = (j: number) => {
-    go([-13, -5.53], [-14 + 2 * j, -5.53]);
-    use('q' + j);
-    go([-13, -5.53]);
-  };
-  toggle(1);
-  toggle(0);
-  chk('puissance', false);
-  toggle(0);
-  toggle(1);
-  go([-13, -4.95]);
-  w.heading = 0;
-  w.apply({ type: 'aim', yaw: 0, pitch: 0.15, roll: 0 });
-  wait();
-  expect(w.readPhoto(see()!, 'autre')).toBe(false);
-  chk('lecteur', false);
-  w.apply({ type: 'projector', slot: 'last', on: true });
-  wait();
-  chk('lecteur', false);
-  w.apply({ type: 'projector', slot: 'memory', on: true });
-  wait();
-  chk('lecteur');
-  chk('origine');
-  w.apply({ type: 'projector', on: false });
-  snap('autre');
-  wait();
-  chk('lecteur');
-  toggle(0);
-  toggle(1);
-  chk('puissance', false);
-  chk('ordre', false);
-  toggle(1);
-  toggle(0);
-  toggle(1);
-  chk('ordre');
-  chk('puissance', false);
-  toggle(0);
-  chk('puissance');
-  actives.add(2);
-  verify();
-  chk(last, false);
-  go([-13, -5.55], [-13, 4.9], [-11, 4.9], [-11, 5.5]);
-  use('boot');
-  chk('reseau');
-  actives.add(3);
-  verify();
-  chk('plan-duct-vue-hatch-1');
-  go([-12, 5.5], [-12, 6.8], [-14, 6.8], [-14, 6], [-14, 3], [-9, 3], [-5, 3], [0, 3]);
-  expect(w.player[1]).toBeCloseTo(2);
-  go(
-    [5, 3],
-    [9, 3],
-    [14, 3],
-    [14, 6],
-    [14, 6.8],
-    [15, 6.8],
-    [15, 1],
-    [8, 1],
-    [8, 4.15],
-    [1, 4.15],
-    [1, 2.1],
-    [-4, 2.1],
-    [-4, 1.5],
-  );
-  wait();
-  if (!w.active(last)) use('clerk');
-  chk(last);
-  chk('fin');
-  go([-4, 2.1], [-0.6, 2.1], [-0.6, 6], [2, 6], [3, 6]);
-  let out = 0;
-  for (let i = 0; i < 200; i++) {
+  it('se joue de la capsule à la sortie de CLERK : armoire, guichet, ventilation, baies, conduit rouge', () => {
+    expect(room.floorPlan!.ducts.slice(0, 3).map(d => d.id)).toEqual(['air', 'vue', 'fin']);
+    const w = new World(room);
+    expect(['projector', 'photoMemory', 'gripper'].map(id => w.can(id as 'projector'))).toEqual([false, false, false]);
+    const sets = room.animations!.clips.slice(0, 4).map(c => c.tracks.flatMap(t => t.type === 'keys' && t.property === 'material.emission' ? t.targets : []));
+    for (const ids of sets) expect(ids.length).toBeGreaterThan(5);
+    const { items, binder } = stage(w, sets.flat());
+    /** The first `on` circuits are lit, the others dark. */
+    const lights = (on: number) => {
+      binder.update(w.seconds);
+      for (const { entity, object } of items) {
+        const lit = sets.findIndex(ids => ids.includes(entity.id)) < on;
+        expect(((object as T.Mesh).material as T.MeshStandardMaterial).emissiveIntensity, entity.id).toBeCloseTo(lit ? 1.6 : 0, 4);
+      }
+    };
+    const wait = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) w.step(0, 0, 1 / 30); };
+    const go = (...points: [number, number][]) => {
+      for (const [x, z] of points) {
+        const far = () => Math.hypot(w.player[0] - x, w.player[2] - z);
+        for (let t = 0; t < 900 && far() > 0.09; t++) { w.heading = Math.atan2(w.player[0] - x, w.player[2] - z); w.drive(1, 0, 1 / 30); }
+        expect(far(), JSON.stringify({ x, z, at: w.player })).toBeLessThan(0.16);
+      }
+    };
+    /** Drives up to a button of an assembly, `side` being where R-01 stands (1: south of it), and presses it. */
+    const press = (id: string, side: 1 | -1) => {
+      const at = room.entities.find(entity => entity.id === id)!.position;
+      go([at[0], at[2] + side * 0.7], [at[0], at[2] + side * 0.34]);
+      w.heading = side > 0 ? 0 : Math.PI;
+      wait(0.3);
+      expect(w.apply({ type: 'interact', entity: id }), id).toBe(true);
+      wait(0.7);
+      go([at[0], at[2] + side * 0.7]);
+    };
+    const active = (id: string, value = true) => expect(w.active(id), id).toBe(value);
+
+    // ---- The maze, then the cabinet.
+    lights(0);
+    go([0, 8], [0, 1.6], [6, 1.6], ...maze, [-4, -7.1], [0, -7.1], [0, -8.8]);
+    go([0, -11.5]);
+    press('armoire-mains', 1);
+    press('armoire-start', 1);
+    wait(5);
+    active('armoire-voltage');
+    press('armoire-couple', 1);
+    active('transfo-neon');
+    active('hangar-o', false);
+    press('armoire-feeder-1-key', 1);
+    active('hangar-o');
+    press('armoire-feeder-2-key', 1);
+    active('secteur', false);
+    press('armoire-feeder-3-key', 1);
+    active('secteur');
     wait(1);
-    if (w.takeWalkedExit()) out++;
-  }
-  expect(out).toBe(1);
-});
+    lights(1);
+    // ---- CLERK, between its two ducts.
+    go([0, -11.5], [0, -7.1], [-6.8, -7.1], [-6.8, -8.95]);
+    w.heading = 0;
+    wait(1);
+    expect(w.apply({ type: 'interact', entity: 'clerk' })).toBe(true);
+    wait(7);
+    active(HATCH.air);
+    active(HATCH.out, false);
+    expect(w.clerk('clerk')!.exit).toEqual(room.entities.find(entity => entity.id === HATCH.air)!.position);
+    lights(2);
+    expect(w.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    go([-7.6, -9.8], [-12, -9.8], [-12, -5.2]);
+    expect(w.apply({ type: 'mode', mode: 'tall' })).toBe(true);
+    // ---- The ventilation, then the racks one by one.
+    active('plan-door-serveurs', false);
+    go([-11.6, -2]);
+    press('baies-vent', -1);
+    active('plan-door-serveurs');
+    lights(3);
+    go([-13, -1], [-13, 2]);
+    for (const k of [1, 2, 3]) { press(`baies-rack-${k}-key`, -1); wait(4); active(`baies-rack-${k}`); go([-13, 3]); }
+    active('reseau');
+    wait(1);
+    lights(4);
+    // ---- The red duct, over the hangar.
+    go([-13, -5], [-13, -6.8], [-15, -7]);
+    expect(w.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    go([-15, -3], [-9, -3], [-9, 3], [0, 3]);
+    expect(w.player[1]).toBeCloseTo(2);
+    go([14, 3], [14, 6.8], [15, 6.8], [15, 1], [9, 1], [9, -6.8], [-6.5, -7]);
+    // ---- CLERK opens and shows the way out once R-01 is back before it.
+    active(HATCH.out, false);
+    go([-6.8, -8.95]);
+    wait(1);
+    active(HATCH.out);
+    active('fin');
+    expect(w.clerk('clerk')!.exit).toEqual(room.entities.find(entity => entity.id === HATCH.out)!.position);
+    go([-4.9, -9], [-4.9, -14]);
+    let out = 0;
+    for (let i = 0; i < 120; i++) { w.heading = 0; w.drive(1, 0, 1 / 30); if (w.takeWalkedExit()) out++; }
+    expect(out).toBe(1);
+  });
 
   it('a un plan sans défaut, des tracés valides et tient dans les limites d’un PC modeste', () => {
     expect(checkFloorPlan(floorPlanSchema.parse(niveau3Plan()))).toEqual([]);
@@ -229,6 +158,12 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     expect(lamps!.percent, lamps!.text).toBeLessThanOrEqual(100);
   });
 
+  it('ne donne ni projecteur ni mémoire photo, et rien n’en parle (greg, 2026-12-27)', () => {
+    expect(level.settings?.capabilities).toMatchObject({ projector: 'off', photoMemory: 'off' });
+    expect(level.entities.filter(entity => ['photo-clue', 'photo-reader', 'item'].includes(entity.mechanism?.type ?? '')).map(entity => entity.id)).toEqual([]);
+    expect(JSON.stringify([level.reactions, level.memories, level.objectives, level.settings, level.entities.map(({ label, mechanism }) => [label, mechanism])])).not.toMatch(/photograph|projet|mémoire photo|formation/i);
+  });
+
   it('garde la camisole, ne donne rien à lire avec E, et seuls ZIA et Bleu parlent', () => {
     expect(level.settings?.trainee).toBe(true);
     expect(level.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
@@ -238,7 +173,7 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
 
   it('aucun meuble n’en traverse un autre', () => {
     const flat = (entity: Entity) => ['zone', 'decal', 'light', 'door', 'exit'].includes(entity.mechanism?.type ?? '') || entity.structure !== undefined || entity.id.startsWith('plan-') || Math.min(...entity.size) <= 0.015;
-    const things = level.entities.filter(entity => entity.solid && !flat(entity) && !/^(tole|bord|grille|capots|suspentes|montants|portique)-/.test(entity.id));
+    const things = level.entities.filter(entity => entity.solid && !flat(entity) && !/^(tole|bord|grille|bandeau|armoire-(line|plinth|cap|exhaust)|baies-rack-\d-plate|ventilateur-barre|gaine|stock-)/.test(entity.id));
     const crossed = things.flatMap((a, index) => things.slice(index + 1).filter(b =>
       ([0, 1, 2] as const).every(axis => (a.size[axis] + b.size[axis]) / 2 - Math.abs(a.position[axis] - b.position[axis]) > 0.025)).map(b => `${a.id} × ${b.id}`));
     expect(crossed).toEqual([]);
@@ -257,23 +192,44 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     }).map(entity => `${entity.id} devant ${strip.id}`));
     expect(hidden).toEqual([]);
     expect(CIRCUITS).toHaveLength(4);
+    // From the two other windows, its four slices slide apart by more than a stroke.
+    const across = (id: number, x: number) => { const { position } = level.entities.find(entity => entity.id === `rail-${id}`)!; return (position[0] - x) / (VIEWPOINT.z - position[2]); };
+    const u = level.entities.filter(entity => entity.id.startsWith('rail-')).map((_, k) => k).filter(k => Math.abs(across(k, 0) + 0.055) < 0.002);
+    expect(u).toHaveLength(4);
+    for (const x of [-3.25, 3.25]) expect(Math.max(...u.map(k => across(k, x))) - Math.min(...u.map(k => across(k, x)))).toBeGreaterThan(0.3);
   });
 
-  it('les deux disjoncteurs sans la procédure, puis dans le mauvais ordre : Bleu dit quoi faire, rien n’est perdu', () => {
+  it('une erreur à l’armoire : ZIA dit quelle règle est enfreinte ; une baie trop tôt : Bleu dit d’attendre', () => {
     const world = new World(room);
-    world.player[0] = -13; world.player[2] = -4.6;
-    settle(world, 8);
-    expect(said(world)).toContain('La fiche aussi');
-    for (const id of ['q1', 'q0']) {
-      drive(world, [[id === 'q0' ? -14 : -12, -5.5]]);
-      world.heading = 0;
+    const press = (id: string, side: 1 | -1) => {
+      const at = room.entities.find(entity => entity.id === id)!.position;
+      world.player.splice(0, 3, at[0], 0, at[2] + side * 0.34);
+      world.heading = side > 0 ? 0 : Math.PI;
+      settle(world, 0.3);
       expect(world.apply({ type: 'interact', entity: id }), id).toBe(true);
-      settle(world, 1.5);
-      drive(world, [[-13, -5.3]]);
-    }
-    settle(world, 2);
-    expect(said(world)).toContain('le lecteur n’a pas vu la procédure');
-    expect(world.active('puissance')).toBe(false);
+      settle(world, 2);
+    };
+    press('armoire-start', 1);
+    expect(said(world)).toContain('coupez-le d’abord');
+    settle(world, 3);
+    press('armoire-feeder-1-key', 1);
+    expect(said(world)).toContain('barre morte');
+    settle(world, 3);
+    press('armoire-mains', 1);
+    press('armoire-start', 1);
+    press('armoire-couple', 1);
+    expect(said(world)).toContain('attendez le voyant vert');
+    press('baies-vent', -1);
+    press('baies-rack-2-key', -1);
+    expect(said(world)).toContain('repart de zéro');
+    expect(world.active('reseau')).toBe(false);
+  });
+
+  it('l’allée est ne s’ouvre qu’au retour : le premier passage se fait par les rayonnages', () => {
+    const world = new World(room);
+    world.player.splice(0, 3, 9, 0, 0);
+    drive(world, [[9, -4]], );
+    expect(world.player[2]).toBeGreaterThan(-1.5);
   });
 
   it('à l’ouverture de la capsule, R-01 se relève et ZIA présente la relève', () => {
@@ -284,7 +240,7 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     drive(world, [[0, 11]]);
     settle(world, 9);
     expect(world.body.mode).toBe('tall');
-    expect(said(world)).toContain('Suivez la ligne bleue');
+    expect(said(world)).toContain('les flèches entre les rayonnages');
   });
 
   it('la salle de repos est facultative et s’ouvre toute seule', () => {
