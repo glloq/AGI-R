@@ -4,7 +4,7 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-La critique [docs/44](../44-critique-automatiser.md) a mesuré l'atelier « Automatiser » sur quatorze besoins courants : la phrase « Quand… alors… » n'en servait que cinq. Les autres demandaient de connaître un bloc, de le trouver dans la palette, de le régler dans l'inspecteur et de tirer des fils. Trois défauts de lecture s'y ajoutaient : un nœud disait son type et non son réglage (« Comparateur » au lieu de « ≥ 3 »), le graphe ne se relisait pas d'un trait à travers portes et durées, et il manquait de hauteur sur un écran de 1024 × 600.
+La critique [docs/44](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/44-critique-automatiser.md) a mesuré l'atelier « Automatiser » sur quatorze besoins courants : la phrase « Quand… alors… » n'en servait que cinq. Les autres demandaient de connaître un bloc, de le trouver dans la palette, de le régler dans l'inspecteur et de tirer des fils. Trois défauts de lecture s'y ajoutaient : un nœud disait son type et non son réglage (« Comparateur » au lieu de « ≥ 3 »), le graphe ne se relisait pas d'un trait à travers portes et durées, et il manquait de hauteur sur un écran de 1024 × 600.
 
 La demande visait « la logique de Scratch et le dessin de Node-RED ». Deux voies répondaient à la première moitié :
 
@@ -38,7 +38,7 @@ La première voie coûte un format (migration), un second évaluateur à garder 
 
 ## Conséquences
 
-- La phrase sert neuf des quatorze besoins de [docs/44 § 5](../44-critique-automatiser.md) (cinq avant) : s'y ajoutent « trois appuis », « à chaque passage, inverser », « le levier au cran 3 » et le code à trois molettes ; « A et B » passe de deux phrases à une.
+- La phrase sert neuf des quatorze besoins de [docs/44 § 5](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/44-critique-automatiser.md) (cinq avant) : s'y ajoutent « trois appuis », « à chaque passage, inverser », « le levier au cran 3 » et le code à trois molettes ; « A et B » passe de deux phrases à une.
 - Le moteur n'a pas changé : aucun évaluateur, aucune boucle, aucun rendu de plus. Le coût en jeu d'une règle est celui de ses blocs (ADR 0072).
 - Chaque morceau de phrase coûte un objet et un ou deux fils dans le plafond de la salle (150 objets, 150 fils). Le budget est désormais affiché dans l'atelier.
 - Le code de l'atelier grossit : le module `automation-editor` passe de 55,7 à 80,5 ko (20,0 à 28,3 ko gzip), chargé seulement à l'ouverture de l'atelier.
@@ -58,4 +58,4 @@ La première voie coûte un format (migration), un second évaluateur à garder 
 
 ## Vérification
 
-`tests/wiring-reading.test.ts` (relecture : portes, De Morgan, parenthèses, durées, mémoires, points à vérifier), `tests/wiring-rules.test.ts` (`writeRule` : plusieurs conditions, seuil, « N fois », mémoires, « sinon », refus), `tests/mechanism-summary.test.ts`, `tests/wiring-palette.test.ts` (`removeBlock`), `tests/e2e/automation-editor.spec.ts` (sept parcours, dont la phrase longue, la vue « Règles », le bloc retiré, le graphe en grand et « Pourquoi ce nœud ? »). Résultats et mesures datés : [STATUS](../STATUS.md).
+`tests/wiring-reading.test.ts` (relecture : portes, De Morgan, parenthèses, durées, mémoires, points à vérifier), `tests/wiring-rules.test.ts` (`writeRule` : plusieurs conditions, seuil, « N fois », mémoires, « sinon », refus), `tests/mechanism-summary.test.ts`, `tests/wiring-palette.test.ts` (`removeBlock`), `tests/e2e/automation-editor.spec.ts` (sept parcours, dont la phrase longue, la vue « Règles », le bloc retiré, le graphe en grand et « Pourquoi ce nœud ? »). Résultats et mesures datés : [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).

@@ -1,0 +1,80 @@
+# Ce que le Lab et le moteur savent faire
+
+Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifier ici qu'elle n'existe pas déjà. Les noms sont ceux des boutons du Lab.
+
+## Le lieu
+
+| Je veux | Où | Détail |
+|---|---|---|
+| des pièces, murs, piliers, étages, pièces très hautes ou surélevées | Construire › Outils › Architecture › **Pièces**, en 3D ou sur le plan 2D | [205](../205-pieces-hautes-et-surelevees.md) |
+| un muret | **Murets** | [54](../54-lignes-au-sol.md) |
+| une porte, un passage, une trappe | **Portes et trappes** | [129](../129-portes-en-onglets.md), [engine/28](../engine/28-portes-animees.md) |
+| un conduit : coudes, pentes, tapis dedans, grille piège, cul-de-sac | **Conduits** | [117](../117-conduits-en-pente.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md) |
+| un escalier, un ascenseur à plusieurs étages | **Escaliers et ascenseurs** | [74](../74-escaliers-compacts.md), [118](../118-ascenseur-a-etages.md), [130](../130-ascenseur-ferme.md) |
+| changer sol, murs, plafond | la surface choisie, puis l'inspecteur | [78](../78-presets-sol-murs-plafond.md) |
+| éclairer | **Lampes**, **Tracés lumineux** (dans le panneau de Lampes) | [170](../170-lumieres-par-piece.md) |
+| meubler, garnir une étagère | **Garniture**, Catalogue › Décor et Assemblages | [134](../134-meubles-parametriques.md), [116](../116-assets-3d-prets-pour-le-jeu.md) |
+| câbles, tuyaux, rambardes, marquage, usure du sol | Outils › Déco et construction | [55](../55-cables-et-tuyaux.md), [54](../54-lignes-au-sol.md), [149](../149-usure-au-sol.md) |
+| de la vapeur, de la fumée, des gouttes, des étincelles | l'objet choisi › **Particules** | [175](../175-particules.md) |
+| un objet qui n'existe pas | **Meshs**, ou un GLB de Blender importé | [106](../106-meshs-par-type-de-travail.md), [37](../37-modeles-importes.md) |
+
+## Ce qui bouge
+
+| Je veux | Où | Détail |
+|---|---|---|
+| une plateforme qui se déplace, un tapis, un robot mobile | Interactions › **Plateformes** (trois onglets) | [168](../168-plateformes-tapis-robots.md), [132](../132-convoyeurs-par-points.md), [133](../133-robots-mobiles.md) |
+| une plateforme à vérins | même outil | [195](../195-plateforme-a-verins.md) |
+| animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
+| une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
+| un geste de R-01 | Animer › Robot | [36](../36-animations-robot.md), [202](../202-bras-mains-jambes-dans-les-gestes.md) |
+| une ligne de production | Déco et construction › **Industrie** | [161](../161-usine-automatisee.md), [172](../172-options-des-machines.md) |
+| un objet qu'on pousse, traîne ou porte | l'objet choisi › **Porter, traîner, pousser** | [193](../193-porter-trainer-pousser.md) |
+
+## Jouer, réfléchir
+
+| Je veux | Où | Détail |
+|---|---|---|
+| un bouton, un levier, un code, une plaque, un capteur | Interactions › **Actionneurs** | [mécanismes](../10-mecanismes.md), [93](../93-onglet-actionneurs.md) |
+| « quand ceci, si cela, faire ceci » | **Orchestrer** | [logique](logique.md) |
+| une énigme déjà câblée | Orchestrer › « + Énigme, autre… » : Simon, course, trois boutons dans l'ordre, deux plaques, alarme, nombre secret… | [200](../200-lab-refaire-les-niveaux.md) |
+| une borne d'arcade | Interactions › **Mini-jeux** : 27 jeux, du plus simple au plus dur | [86](../86-mini-jeux-fenetre-commune.md), [115](../115-fiche-des-mini-jeux.md), [94](../94-borne-arcade-parametrique.md) |
+| une table d'énigme (optique, relais, engrenages, Grafcet, neurones…) | Mini-jeux, Catalogue › Assemblages | [194](../194-tables-d-enigme.md), [164](../164-table-a-composants.md) |
+| des lasers, miroirs, prismes, photos projetées | Catalogue › Lumière, optique | [28](../28-guide-enigmes-optiques.md) |
+| déplacer R-01 sans qu'il le voie | Interactions › **Pièges de téléportation** | [117](../117-conduits-en-pente.md) |
+| un départ, un point de reprise, une fin | Interactions › **Départ et sortie** | [66](../66-capsule-de-depart.md) |
+| des objectifs, un tableau de scores | Réglages du niveau › Objectifs ; action « tableau de scores » | [engine/19](../engine/19-objectifs-de-niveau.md) |
+| un compteur ou un compte à rebours à l'écran | une mémoire d'Orchestrer, montrée au joueur | [logique](logique.md) |
+
+## Personnages, voix, sons
+
+| Je veux | Où | Détail |
+|---|---|---|
+| une IA qui parle, pose une question, change d'humeur | **ZIA** : un graphe par conversation, cinq IA | [108](../108-onglet-zia-en-noeuds-par-ia.md), [126](../126-onglet-zia-ux.md) |
+| qu'elle réponde à ce que le joueur écrit | ZIA › Quand le joueur écrit ; base de discussion commune, tolérante aux fautes | [192](../192-base-de-discussion-des-ia.md) |
+| qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Lieux | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
+| CLERK, Z-PET, le robot chien, un slime | Interactions › **Personnages** | [197](../197-clerk.md), [199](../199-z-pet.md), [201](../201-robot-chien-anime.md), [slimes](../slime-reactions.md) |
+| un bruitage, une musique, une ambiance | **Sons**, Médias › Ambiances sonores | [148](../148-sons-bibliotheque-et-robot.md), [136](../136-musique-midi.md), [185](../185-musiques-pretes.md) |
+| une affiche, un papier à lire, un écran, une vidéo projetée | Affichage et médias | [77](../77-textes-et-affiches.md), [135](../135-projecteurs.md) |
+
+## Limites d'un niveau
+
+| | Valeur | Nature |
+|---|---|---|
+| Objets | 1200 | refus au-delà (`ROOM_LIMITS`) |
+| Liens directs | 400 | refus au-delà |
+| Réactions / mémoires | 128 / 64 | refus au-delà |
+| Objets, triangles, vraies lampes par vue | 250, 70 000, 4 | repère de fluidité, affiché par la jauge ([180](../180-limites-d-un-niveau.md)) |
+| Lampes de pièce sans ombre | sans limite ([209](../209-lampes-sans-limite.md)) | chaque pièce ne calcule que les siennes ; la vue d’édition n’en allume que quelques-unes, « Tester » les montre toutes |
+| Projections photo / branches d'un laser | 3 par salle / 8 | plafond identique dans tous les profils |
+
+## Ce qui n'existe pas
+
+À dire à l'auteur plutôt que de le contourner en silence :
+
+- une action sur une **liste nommée** d'objets, un bloc de réactions à **paramètres**, un texte qui affiche la valeur d'une mémoire (seul le compteur à l'écran existe) ;
+- des signaux de **texte** : un signal est oui/non ou un nombre ;
+- des robots mobiles qui **contournent seuls** un obstacle : ils suivent leur trajet ;
+- un convoyeur courbe : les tapis tournent à angle droit ;
+- le dessin libre des boîtes de collision d'un mur ou d'un meuble dans la vue de Construire (Meshs en a pour ses objets) ;
+- plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;
+- une cadence garantie : seul le PC de l'auteur a été essayé, les autres mesures viennent d'un rendu logiciel.

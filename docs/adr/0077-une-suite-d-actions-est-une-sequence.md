@@ -4,7 +4,7 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-La critique de l'atelier « Automatiser » ([docs/44](../44-critique-automatiser.md)) laissait une étude ouverte, A13 : la « pile d'actions » de Scratch — « alors A, attendre 2 s, B, répéter 3 fois ». C'était le seul des quatorze cas de base (§ 5, ligne 14) que la phrase ne savait pas écrire : il fallait quitter l'atelier, créer une séquence dans « Animer », lui donner une piste de signal par objet commandé, poser un bloc de lecture par piste, le relier, puis revenir écrire la règle qui lance la séquence. Le § 11, point 5, demandait à l'étude de dire si les deux ateliers gardent chacun leur écriture.
+La critique de l'atelier « Automatiser » ([docs/44](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/44-critique-automatiser.md)) laissait une étude ouverte, A13 : la « pile d'actions » de Scratch — « alors A, attendre 2 s, B, répéter 3 fois ». C'était le seul des quatorze cas de base (§ 5, ligne 14) que la phrase ne savait pas écrire : il fallait quitter l'atelier, créer une séquence dans « Animer », lui donner une piste de signal par objet commandé, poser un bloc de lecture par piste, le relier, puis revenir écrire la règle qui lance la séquence. Le § 11, point 5, demandait à l'étude de dire si les deux ateliers gardent chacun leur écriture.
 
 Trois voies :
 
@@ -33,7 +33,7 @@ Trois voies :
 - Une suite coûte, dans la salle, une animation, un contrôleur et **un bloc de lecture et un fil par entrée commandée** (plus une porte quand l'entrée était déjà commandée) — pris sur les plafonds ordinaires de 150 objets et 150 fils. L'atelier refuse avant d'écrire si la salle déborde.
 - Tout ce qui existe pour une séquence vaut pour une suite sans code de plus : le diagnostic d'« Animer », « Pourquoi ce nœud ? », les fils allumés pendant l'essai, l'export d'une animation, l'instantané du monde.
 - Une suite apparaît dans la bibliothèque d'« Animer » parmi les séquences, et ses blocs de lecture dans le graphe : l'auteur voit ce que la phrase a posé, comme pour les blocs de l'ADR 0073.
-- `automation-editor` grossit de 19,7 ko (chargé seulement à l'ouverture de l'atelier) et la relecture en phrases de 6,9 ko ; mesures dans [STATUS](../STATUS.md).
+- `automation-editor` grossit de 19,7 ko (chargé seulement à l'ouverture de l'atelier) et la relecture en phrases de 6,9 ko ; mesures dans [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).
 
 ## Limites
 
@@ -48,4 +48,4 @@ Trois voies :
 
 ## Vérification
 
-`tests/wiring-stack.test.ts` (écriture, jeu dans le moteur, allers-retours écriture/relecture de six suites, impulsions comptées, attente d'un signal et d'une animation, entrée déjà commandée, réécriture, suppression, refus, scène de référence identique à ce que l'écriture produit), `tests/e2e/automation-editor.spec.ts` (parcours « suite d'actions (A13) »), scène `?scene=suites` (`src/content/stack-lab.ts`). Résultats et mesures datés : [STATUS](../STATUS.md). Mode d'emploi : [guide](../42-guide-automatiser.md#enchaîner-des-actions--une-suite-dactions).
+`tests/wiring-stack.test.ts` (écriture, jeu dans le moteur, allers-retours écriture/relecture de six suites, impulsions comptées, attente d'un signal et d'une animation, entrée déjà commandée, réécriture, suppression, refus, scène de référence identique à ce que l'écriture produit), `tests/e2e/automation-editor.spec.ts` (parcours « suite d'actions (A13) »), scène `?scene=suites` (`src/content/stack-lab.ts`). Résultats et mesures datés : [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md). Mode d'emploi : [guide](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/42-guide-automatiser.md#enchaîner-des-actions--une-suite-dactions).

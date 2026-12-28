@@ -1,30 +1,6 @@
-# Petites animations de R‑01 : catalogue à prévoir
+# Animations de R-01 : humeurs automatiques et gestes de l'auteur
 
-Statut : **implémenté en partie** le 2026-12-02 (lots AR‑1 à AR‑3 et une partie d’AR‑4, voir § 11 et [ADR 0043](adr/0043-humeurs-du-robot.md)). Testé en unitaire et en e2e (rendu logiciel). **Non qualifié matériel.**
-
-Objectif : donner du caractère au robot (réussite, échec, ennui, sommeil, vertige, peur, étonnement…) sans toucher au gameplay ni au contrat de performance.
-
-## 1. Ce qui existe déjà
-
-| Élément | Où | Remarque |
-|---|---|---|
-| Accroupi et balancement pendant la charge du saut | `rendering/robot-lowpoly.ts` (`crouch`), [doc 26 §1](26-vue-robot.md) | |
-| Suspension : chenille qui pend au-dessus d’un vide, bosse, enfoncement et rebond à l’atterrissage | `runtime/suspension.ts`, `rendering/suspension-rig.ts`, [ADR 0017](adr/0017-suspension-chenilles-et-saut.md) | Ressorts en sous-pas de 1/120 s, rendu demandé tant qu’ils bougent |
-| Patins des chenilles entraînés par la distance parcourue | `robot-lowpoly.ts` (`update`) | |
-| Tête : lacet, tangage, roulis ; cou télescopique | `pointHead`, [ADR 0025](adr/0025-visee-de-la-tete-dans-le-monde.md) | Pilotée par le joueur ; la visée fait partie de l’état du monde |
-| Glissement de caméra entre 3e personne et vue robot (0,45 s) | [doc 26 §3](26-vue-robot.md) | |
-| Sons synthétisés `success`, `error`, `thud`, `hop`… | `audio/cues.ts` | Déclencheurs réutilisables pour les réactions |
-
-Le robot n’a aujourd’hui **aucune** animation d’humeur : ni inactivité, ni réaction à une réussite ou à un échec.
-
-## 2. Décisions du concepteur (2026-12-02)
-
-1. **Modèle simplifié seulement.** Les animations sont faites pour le modèle low poly (`robot-lowpoly.ts`). Le modèle détaillé (GLB) a été supprimé le 3 décembre 2026 ([ADR 0059](adr/0059-retrait-du-r01-detaille.md)) ; le low poly sera amélioré petit à petit, au rythme de la validation du game design. Aucune animation n’est prévue pour le GLB.
-2. **Axes existants seulement.** On n’ajoute aucune articulation. Le bras, la pince articulée, la trappe et le projecteur escamotable sont mis de côté.
-3. **Pas d’yeux dessinés.** L’expression passe par la tête (quelques axes) et la hauteur du cou. Pas de clignement, pas de forme d’yeux, pas de luminosité variable.
-4. **Aucun changement de jeu.** Pas de freinage au bord du vide, pas de délai sur les commandes, pas de coût de batterie.
-5. **Vertige seulement quand le joueur est absent.** La peur du vide ne se joue que si le robot est près d’un bord **et** que le joueur n’a touché ni le clavier ni la souris depuis un délai réglable de quelques dizaines de secondes. Le délai se règle dans l’éditeur, onglet Robot du panneau Niveau, sous les capacités du robot (§ 5).
-6. **Seuil du vide : plus de 30 cm.** « Animations réduites » coupe aussi le vertige (décision du 2026-12-02).
+Les petites humeurs que R-01 joue seul, puis les gestes écrits par l'auteur (§ 12). Les bras, les mains et les jambes sont venus après : [docs/202](202-bras-mains-jambes-dans-les-gestes.md), [docs/120](120-rigging-robot-r01.md). Décisions : ADR [0043](adr/0043-humeurs-du-robot.md), [0112](adr/0112-gestes-de-r01.md). Parties de décembre retirées (audit, lots, tests) : voir [HISTORIQUE](HISTORIQUE.md). Les numéros de section n'ont pas changé.
 
 ## 3. Règles de conception
 
@@ -148,88 +124,6 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 | N1 | Batterie faible | Niveau < 20 % (salles à batterie) | Tête un peu plus basse et cou un peu plus bas au repos | état continu, pas d’images en plus | P2 |
 | N2 | Panne | Batterie vide (`body.empty`) | Extinction : cou qui descend par crans, tête qui tombe, châssis posé | 1,5 s, puis immobile | P1 |
 | N3 | Remise en marche | Recharge ou reprise | Comme B3 | 1,0 s | P2 |
-
-## 7. Fonctionnement proposé
-
-- **Module pur** `runtime/robot-mood.ts` (nom provisoire) : reçoit des événements (résultats d’action, signaux proches, terrain, batterie, temps sans entrée) et rend l’animation courante, sa phase et sa priorité. Testable sans rendu.
-- **Priorités** : énergie (N) > terrain et chute (T) > réussite et échec (R, E) > émotions (S) > inactivité (I) > vie de base (B). Une animation plus prioritaire coupe la précédente ; chaque famille a un délai de réarmement (par exemple, pas deux R1 en moins de 1 s).
-- **Sortie : des décalages additifs** sur les axes du § 4, appliqués après la suspension et le `crouch` dans `robot-lowpoly.ts`. Courbes simples (sinus amortis, rampes), aucune keyframe ni clip.
-- **Aléatoire** : un générateur de présentation local, séparé de la simulation ; il n’influe jamais sur le monde.
-- **Sons** (facultatif) : quelques cues synthétisés de plus dans `audio/cues.ts` (bip content, bip triste, ronflement), même pipeline, aucun fichier audio.
-
-## 8. Tests et qualification
-
-- **Vitest** :
-  - choix de l’animation par événement, priorités, interruptions ;
-  - paliers dérivés de D, valeur par défaut, désactivation ;
-  - vertige seulement avec inactivité ≥ D **et** bord devant ; jamais pendant une commande ;
-  - réveil à la première entrée ;
-  - aucun décalage de tête quand la lampe ou le projecteur sont allumés, ni en vue robot ;
-  - retour exact à la pose neutre ;
-  - mêmes poses à 20 et à 30 Hz ;
-  - instantané, rejeu et position du robot identiques avec ou sans animations.
-- **Schéma** : migration de `Room.settings`, validation des bornes de D, export Studio.
-- **E2E** :
-  - `data-render-state="idle"` atteint entre deux épisodes d’ennui et en sommeil ;
-  - une mauvaise réponse au terminal joue E2 sans bloquer la conduite ;
-  - le réglage de l’onglet Robot change le délai effectif.
-- **Scène Lab** « Humeurs de R‑01 » : un bord de vide, une caisse haute, un terminal, une porte, une salle à batterie, et un sélecteur qui joue chaque animation à la demande.
-- **Mesure** : coût CPU par image et nombre d’images demandées par minute d’inactivité, sur machine cible. Rien n’est qualifié tant que ce n’est pas mesuré.
-
-## 9. Ordre suggéré
-
-1. **AR‑1** : module d’humeur, décalages additifs, réglage D dans l’onglet Robot, I1 à I7 (le robot attend et s’endort).
-2. **AR‑2** : R1 à R3, E1 et E2 (réussite et échec), branchés sur les déclencheurs des sons.
-3. **AR‑3** : T1 (vertige), T3, T4, T6, N2.
-4. **AR‑4** : S1 à S3, puis le reste en P2 et P3.
-
-## 10. Questions tranchées
-
-- Seuil du vertige : **plus de 30 cm**.
-- « Animations réduites » coupe aussi le vertige : **oui**.
-
-## 11. État de l’implémentation (2026-12-02)
-
-| Élément | Où | État |
-|---|---|---|
-| Module d’humeur, priorités, fondus de 0,18 s, poses fonction du temps seul | `runtime/robot-mood.ts` | Implémenté, testé |
-| Décalages sur les axes existants du low poly | `LowPolyRobot.express`, `View.draw` (`RobotLook.mood`) | Implémenté |
-| Vide devant le robot | `World.dropAhead()` (lecture seule) | Implémenté, testé |
-| Réglage du niveau `settings.idleReactions` (schéma v17) et onglet Robot | `content/room.ts`, `content/level-settings.ts`, `apps/level-dialog.ts` | Implémenté, testé, exporté |
-| « Animations réduites » (Réglages, Player et Lab) | `apps/layout.ts`, `apps/studio-shell.ts` | Implémenté, testé |
-| Scène Lab « Humeurs de R‑01 » (`scene=humeurs`) | `content/mood-lab.ts` | Implémenté |
-| Attente : I1 à I7 | | Implémenté |
-| Terrain : T1 vertige, T3 chute, T4 étourdi | | Implémenté |
-| Réussite et échec : R1 (objet posé), R2, R3, E1, E2 | `reactionForAction`, sortie déverrouillée | Implémenté |
-| R4 objet saisi, E3 découragement, E4 fausse piste Ghost (2026-12-06) | `robot-mood.ts` : humeurs `grabbed`, `discouraged`, `ghost` | Implémenté, testé. E3 suit le troisième échec (non, erreur, Ghost) en moins de 60 s ; un succès entre deux remet le compte à zéro ; pas sous « animations réduites », qui garde R4 et E4 |
-| T6 choc contre un obstacle (2026-12-06) | `World.bumps` et `World.bumpedBackward` (lecture seule, ni sauvegardés ni rejoués), humeur `bump`, fait `bumped` lu par la session | Implémenté, testé. Choc : à plus de la moitié de la vitesse, un pas qui ne couvre presque rien de son chemin (< 10 %) juste après un pas qui en couvrait au moins la moitié. Longer un mur en biais, pousser un bloc ou rester appuyé contre le mur n’en est pas un, ni avancer les derniers centimètres jusqu’au mur (25 cm de chemin libre entre deux chocs). La coque bascule à l’opposé de l’obstacle : en arrière pour l’avant, en avant à reculons. Priorité d’une surprise : coupe une surprise, jamais une réussite ni un échec ; pas en l’air ni sous « animations réduites » |
-| T5 rebord atteint, T7 effort (2026-12-06) | `robot-mood.ts` : humeurs `proud`, `strain` ; `World.straining` (lecture seule) | Implémenté, testé. T5 : atterrir plus de 10 cm au‑dessus du sol quitté (plus qu’une marche) ; un atterrissage dur garde T4. T7 : une caisse glisse devant le robot pendant ce pas, ou le robot appuie depuis plus d’une seconde contre ce qui ne bouge pas ; la pose tremble tant que dure l’effort (images dessinées, plafond de rendu inchangé), un choc ou une réaction passe devant puis l’effort revient. Ni l’un ni l’autre sous « animations réduites » |
-| B3 démarrage, E5 hors de portée, S4 soulagement, N1 batterie faible (2026-12-06) | `robot-mood.ts` : humeurs `boot`, `reach`, `relief`, `RobotMood.boot`, fait `low` ; session | Implémenté, testé. B3 : une fois par session, quand la salle est prête à jouer, en vue de dessus seulement (la reprise d’une sauvegarde ouvre une session). E5 : E sans aucune cible. S4 : une entrée pendant le vertige ou la pose au bord. N1 : batterie sous 20 % (salles à batterie, pas vide) ; décalage ajouté sous toutes les humeurs, fondu à l’entrée et à la sortie, puis aucune image de plus. Aucun sous « animations réduites », sauf N1 qui est un état |
-| B1 regard vers l’objet proche, S3 curiosité (2026-12-06) | `robot-mood.ts` : humeurs `notice`, `curious` ; session | Implémenté, testé. B1 : robot immobile et sans autre humeur, la cible de E vue pour la première fois de la visite ; la tête se tourne vers elle et revient (1,2 s, priorité la plus basse). S3 : un marquage révélé (lampe ou lumière, `reveal` autre que `always`) à moins de 3 m ; tête tournée vers lui et penchée (1 s). Ni l’un ni l’autre sous « animations réduites » |
-| B2 écoute de la console (2026-12-06) | humeur `listen`, fait `listening` (session : une console IA à moins de 3 m dont le programme parle, `World.terminalFace`) | Implémenté, testé. Tête vers l’écran, léger roulis, tant qu’elle parle ; tournée de nouveau si le robot a tourné de plus de 15° ; une réaction passe devant puis l’écoute reprend. Pas sous « animations réduites » |
-| S2 peur, cas « pièce soudain noire » (2026-12-06) | humeur `fear` ; session | Implémenté, testé. La dernière lumière (`light`) de la salle s’éteint : cou rentré, coque en arrière, puis frisson (1,2 s). Passe devant une surprise, jamais devant une réussite. Bruit fort et objet qui tombe : pas encore |
-| T2 perché (2026-12-06) | humeur d’attente `perched`, fait `perched` (pieds à plus de 30 cm du sol de la pièce, pas de vide devant, pas en l’air) | Implémenté, testé. Au premier palier de l’attente (après D), à la place des coups d’œil : cou rentré, deux regards rapides vers le bas (2 s) ; le vertige au bord passe avant ; une entrée l’arrête |
-| T9 ascenseur (2026-12-06) | `World.riding` (lecture seule : le sol sous le robot immobile monte ou descend pendant ce pas), humeur tenue `lift` | Implémenté, testé. Tête vers où il va, coque un peu abaissée ; pose tenue (aucune image à elle : le trajet redessine déjà la vue) ; un changement de sens la rejoue ; une réaction passe devant puis le trajet se montre de nouveau. Pas sous « animations réduites » |
-| R5 photo prise | | Sans objet tant que la photo ne se prend qu’en vue robot : le corps n’y est pas dessiné |
-| Émotions : S1 étonnement (porte, coulisse, lumière, lampe, ascenseur à moins de 2 m, 1,5 s après la dernière entrée) | | Implémenté |
-| Énergie : N2 panne, N3 remise en marche (réveil) | | Implémenté |
-| T8 pente forte (2026-12-06) | `World.groundPitch()` (lecture seule : angle de la rampe ou de l’escalier sous le robot dans son sens de marche), `inclineOf`, `STEEP_SLOPE` = 0,19 rad ; fait `incline` | Implémenté, testé. Au‑delà de 19 cm par mètre (rampes jusqu’à 30 cm/m, escaliers jusqu’à 60 cm/m) : tête plus basse en montée, levée en descente, cou un peu rentré. Ajouté à l’humeur jouée comme N1, en fondu, tenu (aucune image de plus). Rien en l’air ni en animations réduites. Note : la limite du châssis (`CHASSIS.maxPitch` 0,18 à 45 % de la pente) n’est jamais atteinte par les rampes autorisées ; le seuil est donc pris sur la pente du sol. Exposé en `data-robot-incline` |
-| T10 entrée dans le noir (2026-12-06) | `World.inDark()` (lecture seule) ; humeur `dark` (1,2 s) ; session | Implémenté, testé. Seulement dans une salle sombre (sans soleil, ambiance ≤ 0,6, `DIM_AMBIENT`) qui a des lumières : lampe du robot éteinte, aucune lumière allumée n’atteint l’œil (mêmes tests géométriques que les capteurs de lumière). Regardé de nouveau tous les 10 cm parcourus ; oublié quand une lumière ou la lampe change (la pièce qui s’éteint autour du robot immobile est S2). Cou rentré, tête qui balaie d’un côté puis de l’autre. Mesure (Node) : `inDark` 0,036 ms médiane, 0,56 ms max avec 16 lumières et 100 obstacles |
-| S2 (bruit fort, objet qui tombe) | | Sans objet dans le moteur actuel (2026-12-06) : aucun objet ne tombe (les objets n’ont pas de gravité, seul le robot tombe) et les sons ne sont pas situés dans la salle (pas de distance à mesurer). Quand une salle fait un bruit fort par une animation, l’auteur ajoute « Réagir → peur » au même instant (piste Robot d’Animer ou réaction d’Automatiser). À reprendre si des objets tombants ou des sons situés arrivent |
-
-Tests :
-- `tests/robot-mood.test.ts` : paliers de l’attente, réveil, interruption en moins de 0,2 s, vertige seulement au bord après D, animations réduites, priorités et panne, chute, surprise, cou jamais au-dessus de sa hauteur, mêmes poses à 20 et à 30 Hz, réactions aux actions, `dropAhead` sans effet sur l’état, schéma v15.
-- `tests/robot-mood.test.ts` (2026-12-06) : E4 et R4 finis et revenus au neutre, gardés par « animations réduites », tête penchée des deux côtés (E4), regard vers le bas (R4) ; E3 au troisième échec en moins d’une minute (soupir puis regard), compte remis à zéro après, pas d’E3 pour des échecs étalés, avec un succès entre deux, ni réduit ; cou jamais au‑dessus de sa hauteur pour les trois.
-- `tests/drive.test.ts` (2026-12-06, T6) : un choc lancé contre le mur, un seul en restant appuyé, aucun en arrivant lentement ni en avançant les derniers centimètres, un deuxième relancé, un choc arrière à reculons ; aucun en longeant un mur en biais. `tests/robot-mood.test.ts` : bascule en arrière (avant en reculant), retour au neutre en 0,4 s, pas sous une réussite, coupe une surprise, rien en l’air ni réduit.
-- `tests/contact-push.test.ts` (T7) : effort en poussant la caisse, pas en roulant, oui après plus d’une seconde contre le mur, fini à l’arrêt. `tests/robot-mood.test.ts` : T7 penché et tremblant, choc par‑dessus puis retour de l’effort, rien réduit ; T5 tête haute en arrivant 15 cm plus haut, rien sur place ni pour une marche de 7 cm, ni réduit.
-- `tests/robot-mood.test.ts` (B3, E5, S4, N1) : poses jouées puis neutres, cou par crans et tête qui balaie (B3), relâché au bord (S4), rien réduit, B3 jamais sur la panne ; N1 tenu sans image, signature distincte, sous une réaction, rendu neutre à la recharge.
-- `tests/e2e/robot-mood.spec.ts`, « démarrage (B3)… hors de portée (E5) » : `boot` à l’arrivée (observé dès la première image), puis E sans cible : `reach`, aucun panneau.
-- `tests/e2e/robot-mood.spec.ts`, « effort (T7) » : scène `poussee`, `strain` pendant la poussée avec des images dessinées, puis le neutre en lâchant ; `contact-push.spec.ts` garde son plafond d’ombres (5 par seconde).
-- `tests/e2e/robot-mood.spec.ts`, « choc (T6) » : aux archives, reculer contre le mur donne une fois `bump` (observé par un `MutationObserver`), rester appuyé 1,5 s n’en redonne pas.
-- `tests/e2e/robot-mood.spec.ts`, « découragement (E3) » : trois mauvaises réponses au terminal des archives, puis `discouraged`, puis le neutre.
-- `tests/e2e/robot-mood.spec.ts` : vertige puis pose tenue sans image dessinée et sans déplacement, une touche l’arrête ; animations réduites (ni attente ni vertige, mais E2 et R2 au terminal) ; délai réglé dans l’onglet Robot et exporté.
-
-Limites : coût par image et nombre d’images dessinées par minute d’attente non mesurés sur machine cible. Le modèle GLB détaillé n’a pas d’humeur (il sera retiré).
 
 ## 12. Gestes de R‑01 faits par l’auteur (2026-12-06)
 

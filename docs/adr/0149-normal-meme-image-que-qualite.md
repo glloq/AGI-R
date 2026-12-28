@@ -1,6 +1,6 @@
 # ADR 0149 — Normal dessine la même image que Qualité, à 20 images par seconde
 
-Date : 2026-12-09. Statut : accepté (demande de greg). Lot GR-2 ([docs/61](../61-optimisation-et-rendu-du-jeu.md)).
+Date : 2026-12-09. Statut : accepté (demande de greg). Lot GR-2 ([docs/61](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/61-optimisation-et-rendu-du-jeu.md)).
 
 ## Contexte
 

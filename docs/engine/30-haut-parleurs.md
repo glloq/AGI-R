@@ -1,6 +1,6 @@
 # 30 — Haut-parleurs et interphone : annonces sous-titrées
 
-Date : 2026-12-04. Décision : [ADR 0068](../adr/0068-haut-parleur.md). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles, prefabs et scène : lot 26 de [docs/38](../38-nouveaux-assets-decor.md).
+Date : 2026-12-04. Décision : [ADR 0068](../adr/0068-haut-parleur.md). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles, prefabs et scène : lot 26 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-nouveaux-assets-decor.md).
 
 **État : implémenté et testé (rendu logiciel). Non qualifié sur matériel.**
 

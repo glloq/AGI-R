@@ -1,6 +1,6 @@
 # ADR 0136 — Aplats lus dans le flottant ; éclairage mat écarté
 
-Date : 2026-12-08. Statut : accepté. Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quater), ADR 0128 (mode BD), ADR 0135 (aplats sur murs et sols).
+Date : 2026-12-08. Statut : accepté. Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quater), ADR 0128 (mode BD), ADR 0135 (aplats sur murs et sols).
 
 ## Contexte
 

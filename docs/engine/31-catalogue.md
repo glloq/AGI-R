@@ -1,6 +1,6 @@
 # Catalogue compact du Studio : familles, pièces, fonctions, variantes
 
-Date : 2026-12-04. Statut : implémenté et testé (rendu logiciel) ; non qualifié matériel. Décision : [ADR 0069](../adr/0069-catalogue-compact.md). Interface : [docs/20](../20-agir-studio.md#catalogue-et-placement).
+Date : 2026-12-04. Statut : implémenté et testé (rendu logiciel) ; non qualifié matériel. Décision : [ADR 0069](../adr/0069-catalogue-compact.md). Interface : [docs/20](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/20-agir-studio.md#catalogue-et-placement).
 
 ## Pourquoi
 
@@ -85,7 +85,7 @@ Une porte battante ajoutée depuis le catalogue se règle donc entièrement sans
 
 Le rendu complet du panneau (584 vignettes dans le document) prend **10,4 ms** en médiane et 13,7 ms au pire. Mesure : 20 frappes dans la recherche, Chromium SwiftShader, 4 cœurs.
 
-Ce rendu n’a lieu qu’à une action de l’auteur (pastille, recherche, badge), jamais par image. Les vignettes sont toujours rendues une fois, progressivement, celles qui sont à l’écran d’abord ([docs/32](../32-audit-chargement.md)).
+Ce rendu n’a lieu qu’à une action de l’auteur (pastille, recherche, badge), jamais par image. Les vignettes sont toujours rendues une fois, progressivement, celles qui sont à l’écran d’abord ([docs/32](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/32-audit-chargement.md)).
 
 ## Limites
 

@@ -4,7 +4,7 @@
 
 > **Depuis le 2026-12-28 ([docs/209](../209-lampes-sans-limite.md), ADR 0281)** : plus de limite de nombre ni de places qui suivent le robot ; les lampes sont dans une table rangée par pièce, et chaque sommet ne lit que celles de la sienne.
 
-État : **implémenté et testé** (unitaire et navigateur). Cadence en rendu logiciel : **aucun changement établi** (écarts dans le bruit, voir § 6). Économie par pixel sur carte graphique : **NON MESURÉE**. Décision : [ADR 0056](../adr/0056-lampes-fixes-au-sommet.md). Applique le § 4 de l'[ADR 0045](../adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) (lumières fixes déduites par le moteur) et remplace les propositions B5 et B6 de [docs/38](../38-audit-eclairage-ombres.md) par une forme plus simple, sans précalcul.
+État : **implémenté et testé** (unitaire et navigateur). Cadence en rendu logiciel : **aucun changement établi** (écarts dans le bruit, voir § 6). Économie par pixel sur carte graphique : **NON MESURÉE**. Décision : [ADR 0056](../adr/0056-lampes-fixes-au-sommet.md). Applique le § 4 de l'[ADR 0045](../adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) (lumières fixes déduites par le moteur) et remplace les propositions B5 et B6 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) par une forme plus simple, sans précalcul.
 
 Scène de qualification : `?page=studio&scene=lumieres` (sept lampes dont un spot d'indice), à voir dans les trois profils. Scènes de mesure : `lumieres`, `hauteurs`, `showcase`, `demo`, `lighting`.
 
@@ -33,7 +33,7 @@ Une lampe **sans ombre** ne déplace rien à l'écran quand un objet bouge. Elle
 
 - Les créneaux par pixel sont ceux de docs/03 (2, 3 et 6 lumières dynamiques, lampe du robot comprise). Les lampes sans ombre ne les prennent plus en « Économique » et « Normal » : une lampe à ombre posée après elles dans la salle garde donc son ombre.
 - Les 8 places **suivent le robot** (`followPlan`) : sa pièce d'abord, puis les lampes les plus proches. Le nombre de places ne change jamais, donc rien n'est recompilé.
-- `FIXED_LIGHTS = 8` est le même dans tous les profils.
+- ~~`FIXED_LIGHTS = 8` est le même dans tous les profils.~~ Retiré avec les places qui suivent le robot (docs/209).
 - **Vue d'édition** : le plan d'avant est gardé (toutes les lampes au budget par pixel, les autres à leur seul luminaire). L'éditeur garde chaque objet séparé pour pouvoir le sélectionner : ses grandes faces ne sont pas découpées, et un éclairage au sommet y serait faux (§ 3). L'auteur voit le plan du jeu dans le panneau « Sources lumineuses » et dans l'onglet « Moteur », et le rendu réel en « Tester ».
 
 ## 3. Comment
@@ -71,7 +71,7 @@ Ce qui manque par construction : le reflet spéculaire et l'ombre portée de ces
 
 | Fichier | Rôle |
 |---|---|
-| `src/content/light-budget.ts` | `FIXED_LIGHTS`, plan par profil (`fixed`), places qui suivent le robot, option `fixedPath` |
+| `src/content/light-budget.ts` | Plan par profil (`fixed`), option `fixedPath` |
 | `src/rendering/fixed-lights.ts` | Table d'uniformes, shader, `reachedByLamps`, attribut `agiFixedCell` |
 | `src/rendering/subdivide.ts` | Découpe des grandes faces, centre de cellule (pur) |
 | `src/rendering/kit/scene.ts` | `buildStatic(entities, grid?)` : lots statiques découpés |

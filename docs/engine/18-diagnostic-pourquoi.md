@@ -1,6 +1,6 @@
 # 18 — Diagnostic « Pourquoi ? »
 
-État : **implémenté et testé** (unitaire et navigateur). Décision : [ADR 0050](../adr/0050-diagnostic-pourquoi.md). Répond au § 15 de la mission et aux points C, D, E et F de [08 § 5.2](08-audit-mecanismes-physique.md).
+État : **implémenté et testé** (unitaire et navigateur). Décision : [ADR 0050](../adr/0050-diagnostic-pourquoi.md). Répond au § 15 de la mission et aux points C, D, E et F de [08 § 5.2](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/08-audit-mecanismes-physique.md).
 
 ## 1. Ce que cela fait
 

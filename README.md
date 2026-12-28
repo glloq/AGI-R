@@ -77,7 +77,8 @@ Le jeu vise les anciens PC : 20 images par seconde en normal, 30 au plus. Ces ci
 
 ## Documentation
 
-- [Règles de développement](AGENTS.md) et [décisions (ADR)](docs/adr/)
-- [Vision](docs/01-vision.md), [architecture](docs/02-architecture.md), [performances](docs/03-performance.md)
-- [Norme du Lab](docs/103-norme-du-lab.md) et [cartes d'exemple](docs/63-cartes-exemple.md)
-- [Comptes rendus des lots](docs/status/) : ce qui a changé, au jour le jour
+Tout part de **[docs/README.md](docs/README.md)**.
+
+- Créer un niveau : [ce que le Lab sait faire](docs/reference/capacites.md), [les ateliers](docs/reference/lab.md), [la logique](docs/reference/logique.md)
+- Développer : [architecture](docs/02-architecture.md), [performances](docs/03-performance.md), [règles](AGENTS.md)
+- Proposer : [directions en vigueur et pistes fermées](docs/reference/decisions.md)

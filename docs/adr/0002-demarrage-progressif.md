@@ -14,11 +14,11 @@ Le mode de chargement est indépendant du sélecteur graphique. Le choix local e
 
 Le décodage GLB et les premiers uploads restent des opérations indivisibles. Les opérations GPU et les GLB monolithiques peuvent encore créer des pics. Le téléchargement du GLB est dédupliqué et sa publication dans une vue fermée est empêchée. Le changement de scène libère le rendu courant avant d’ouvrir le suivant (depuis l’[ADR 0036](0036-moteur-de-rendu-partage-pour-la-visite.md) : la vue est libérée, le contexte WebGL est gardé pour la suivante). En cas d’échec, l’URL de la scène précédente permet une nouvelle tentative.
 
-Les objectifs complets sont dans la [spécification du chargement adaptatif](../14-adaptive-loading.md).
+Les objectifs complets sont dans la [spécification du chargement adaptatif](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/14-adaptive-loading.md).
 
 ## Extension B07
 
-Le [manifeste du robot](../../src/content/robot-assets.json) fixe l’URL locale et la taille exacte du GLB détaillé. La taille du fichier est contrôlée en CI. Le lecteur du flux vérifie la taille réelle, y compris sans en-tête réseau. Il remplit un seul tampon de taille connue. La file réserve les octets avant d’admettre le travail et libère le budget à sa fin. Le téléchargement et le décodage partagent la réservation et sont séparés par un créneau coopératif. Le choix Léger réutilise le robot procédural et évite le téléchargement du GLB.
+Le manifeste du robot (`src/content/robot-assets.json`, retiré depuis) fixe l’URL locale et la taille exacte du GLB détaillé. La taille du fichier est contrôlée en CI. Le lecteur du flux vérifie la taille réelle, y compris sans en-tête réseau. Il remplit un seul tampon de taille connue. La file réserve les octets avant d’admettre le travail et libère le budget à sa fin. Le téléchargement et le décodage partagent la réservation et sont séparés par un créneau coopératif. Le choix Léger réutilise le robot procédural et évite le téléchargement du GLB.
 
 La file sert les tâches en attente par priorité et conserve un seul chargement de robot en vol. La requête est partagée entre les demandeurs actifs et annulée lorsque le dernier disparaît. Un décodage terminé après annulation est éliminé. Une ressource détaillée prête reste réutilisable dans le document. Les états et indices du robot ont la même source quel que soit le modèle visible.
 

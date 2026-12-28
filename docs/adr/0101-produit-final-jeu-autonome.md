@@ -1,6 +1,6 @@
 # ADR 0101 — Produit final : un jeu autonome, nourri par les exports du Studio
 
-Date : 2026-12-06. Statut : accepté (décisions) ; rien n'est implémenté. Détail, mesures de départ et lots : [docs/52](../52-produit-final-jeu.md).
+Date : 2026-12-06. Statut : accepté (décisions) ; rien n'est implémenté. Détail, mesures de départ et lots : [docs/52](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/52-produit-final-jeu.md).
 
 ## Contexte
 
