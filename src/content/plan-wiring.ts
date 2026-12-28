@@ -1,5 +1,5 @@
 import { storeyCount, storeyElevation } from './floor-plan-storeys';
-import { reactionEntities, type Reaction } from './reactions';
+import { reactionEntities, triggerObjects, type Reaction } from './reactions';
 import type { Entity, FloorPlan } from './room';
 import type { WiringGraph } from './wiring-graph';
 
@@ -133,7 +133,7 @@ export function markAt(marks: readonly PlanMark[], storey: number, x: number, z:
  * reads or commands (conditions, actions), and a wire from each of the first to each of the others.
  */
 export function reactionWires(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): { readonly from: readonly string[]; readonly to: readonly string[]; readonly wires: readonly PlanWire[] } {
-  const from = [...new Set(reaction.when.flatMap(trigger => ('entity' in trigger ? [trigger.entity] : [])))];
+  const from = [...new Set(reaction.when.flatMap(triggerObjects))];
   const to = [...reactionEntities(reaction)].filter(id => !from.includes(id));
   return { from, to, wires: from.flatMap(source => to.map(target => ({ from: source, to: target, through: 0 }))) };
 }

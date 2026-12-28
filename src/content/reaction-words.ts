@@ -16,7 +16,7 @@ import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { shownText, unknownValues } from './live-text';
 import { numbersRead } from './reaction-blocks';
-import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, eachTrigger, triggerObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -243,7 +243,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
     for (const event of slimeEventsOf(entity.slime)) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
   // Docs/165: anything solid, in a level with a laser (or already named so by a reaction).
-  if (room && ((entity.solid && firesLaser(room)) || room.reactions?.some(reaction => reaction.when.some(when => when.on === 'shot' && when.entity === id)))) {
+  if (room && ((entity.solid && firesLaser(room)) || room.reactions?.some(reaction => reaction.when.some(when => when.on === 'shot' && triggerObjects(when).includes(id))))) {
     choices.push({ value: 'shot', label: 'reçoit un tir laser', make: () => ({ on: 'shot', entity: id }) });
   }
   return choices;
@@ -292,25 +292,36 @@ export function valueText(room: ReactionRoom, value: Value): string {
 /** GROUPES-1 (docs/215): the named group an action commands. */
 const groupOf = (room: ReactionRoom, step: Step) => ('groupId' in step && step.groupId ? room.objectGroups?.find(item => item.id === step.groupId) : undefined);
 const groupName = (group: ObjectGroup) => `${quoted(group.label)} (${group.members.length} objet${group.members.length > 1 ? 's' : ''})`;
+const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '');
 /** Every object an action commands: « Lampe A », « Lampe B » et « Lampe C ». */
 const targetNames = (room: ReactionRoom, step: Step) => {
   const group = groupOf(room, step);
   if (group) return groupName(group);
-  const names = commandedObjects(step).map(id => entityName(room, id));
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '';
+  return listed(commandedObjects(step).map(id => entityName(room, id)));
 };
 const reactionName = (room: ReactionRoom, id: string) => { const item = room.reactions?.find(reaction => reaction.id === id); return item ? quoted(item.label) : '(supprimée)'; };
 
 // ---- Sentences ----------------------------------------------------------------------------------
 
+/** GROUPES-2 (docs/215): « un des 9 objets de « Portillons » », « chacun des 2 objets de « Leviers » », or the only object. */
+function triggerWho(room: ReactionRoom, trigger: Trigger): string {
+  if (!('entity' in trigger)) return '';
+  const one = 'all' in trigger && trigger.all ? 'chacun' : 'un', ids = triggerObjects(trigger);
+  const group = trigger.groupId ? room.objectGroups?.find(item => item.id === trigger.groupId) : undefined;
+  if (!trigger.also) return group ? `l’objet de ${quoted(group.label)}` : entityName(room, trigger.entity);
+  return group ? `${one} des ${ids.length} objets de ${quoted(group.label)}` : `${one} des objets ${listed(ids.map(id => entityName(room, id)))}`;
+}
 export function triggerText(room: ReactionRoom, trigger: Trigger): string {
+  const who = () => triggerWho(room, trigger);
+  // « chacun des 3 objets est ouvert »: what all of them are, not what one does.
+  const all = 'all' in trigger && trigger.all === true && trigger.also !== undefined;
   switch (trigger.on) {
-    case 'activated': return `${handled(entityOf(room, trigger.entity))[1]} ${entityName(room, trigger.entity)}`;
-    case 'turns-on': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[0]}`;
-    case 'turns-off': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[1]}`;
-    case 'held': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[2]} depuis ${seconds(trigger.seconds)}`;
-    case 'changes': return `${entityName(room, trigger.entity)} change`;
-    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `${hasSteps(entityOf(room, trigger.entity)?.mechanism) ? 'arrive au cran' : 'atteint'} ${plainNumber(trigger.value)}` : objectCompared(entityOf(room, trigger.entity), trigger.compare, trigger.value)}`;
+    case 'activated': return `${handled(entityOf(room, trigger.entity))[1]} ${who()}`;
+    case 'turns-on': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 2 : 0]}`;
+    case 'turns-off': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 3 : 1]}`;
+    case 'held': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[2]} depuis ${seconds(trigger.seconds)}`;
+    case 'changes': return `${who()} change`;
+    case 'reaches': return `${who()} ${trigger.compare === 'equal' && !all ? `${hasSteps(entityOf(room, trigger.entity)?.mechanism) ? 'arrive au cran' : 'atteint'} ${plainNumber(trigger.value)}` : objectCompared(entityOf(room, trigger.entity), trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
     case 'clip-ends': return `${clipName(room, trigger.clip)} se termine`;
     case 'level-starts': return 'le niveau commence';
@@ -322,12 +333,12 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
     case 'stat-reaches': return `le compteur « ${PLAY_STATS[trigger.stat].label} » ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
-    case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
-    case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
-    case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
-    case 'companion': return `${entityName(room, trigger.entity)} ${companionEventWords[trigger.event]}`;
-    case 'clerk': return `${entityName(room, trigger.entity)} ${clerkEventWords[trigger.event]}`;
-    case 'z-pet': return `${entityName(room, trigger.entity)} ${zPetEventWords[trigger.event]}`;
+    case 'slime': return `${who()} ${slimeEventWords[trigger.event]}`;
+    case 'shot': return `${who()} reçoit un tir laser`;
+    case 'capsule': return `${who()} ${capsuleEventWords[trigger.event]}`;
+    case 'companion': return `${who()} ${companionEventWords[trigger.event]}`;
+    case 'clerk': return `${who()} ${clerkEventWords[trigger.event]}`;
+    case 'z-pet': return `${who()} ${zPetEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'becomes-true': return `il devient vrai que ${conditionText(room, trigger.if)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
@@ -606,7 +617,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
   }
   const woken = new Set(reactions.flatMap(reaction => [...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'slime' && step.order === 'wake' ? [step.entity] : []))));
   for (const reaction of reactions) {
-    for (const trigger of reaction.when) {
+    for (const trigger of reaction.when.flatMap(eachTrigger)) {
       // LIENS-20 (docs/140): a contact that cannot happen.
       const waited = trigger.on === 'slime' && trigger.event === 'touches' ? entityOf(room, trigger.entity) : undefined;
       if (waited?.slime?.temper === 'curious') warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais ce slime est curieux : il s’arrête avant. Réglez-le en « Chasseur ».` });
@@ -671,7 +682,7 @@ export function stepFamily(step: Step): StepFamily {
 export type ObjectRole = 'trigger' | 'condition' | 'action' | 'moved' | 'shown';
 export function objectRoles(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, entity: string): Set<ObjectRole> {
   const roles = new Set<ObjectRole>();
-  if (reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity)) roles.add('trigger');
+  if (reaction.when.some(trigger => triggerObjects(trigger).includes(entity))) roles.add('trigger');
   if (readNames(reaction).some(item => item.entity === entity)) roles.add('condition');
   for (const { step } of walkSteps(reaction.do)) {
     if (step.do === 'animate' || step.do === 'behave' || step.do === 'stop-motion' || step.do === 'motion') { if (step.entity === entity) roles.add('moved'); }

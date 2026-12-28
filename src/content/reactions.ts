@@ -287,17 +287,25 @@ export const slimeOrders = ['sleep', 'wake', 'home', 'hop', 'leap'] as const;
 export type SlimeOrder = (typeof slimeOrders)[number];
 export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui', hop: 'Petit saut', leap: 'Grand saut' };
 
+/** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
+const also = z.optional(list(id, 1, REACTION_LIMITS.also));
+/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
+const groupId = z.optional(id);
+/** GROUPES-2 (docs/215): the same event awaited from other objects: from any of them, or (`all`) once every one is there. */
+const several = { also, groupId };
+const together = { ...several, all: z.optional(z.literal(true)) };
+
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
   /** The player operated it (E, a step chosen, a number entered, an answer given). */
-  z.strictObject({ on: z.literal('activated'), entity: id }),
+  z.strictObject({ on: z.literal('activated'), entity: id, ...several }),
   /** A yes/no signal turns on (`turns-on`) or off; `held`: stayed on `seconds`. */
-  z.strictObject({ on: z.literal('turns-on'), entity: id }),
-  z.strictObject({ on: z.literal('turns-off'), entity: id }),
-  z.strictObject({ on: z.literal('held'), entity: id, seconds: num(0.1, REACTION_LIMITS.wait) }),
+  z.strictObject({ on: z.literal('turns-on'), entity: id, ...together }),
+  z.strictObject({ on: z.literal('turns-off'), entity: id, ...together }),
+  z.strictObject({ on: z.literal('held'), entity: id, seconds: num(0.1, REACTION_LIMITS.wait), ...together }),
   /** A number changes, or comes to satisfy a comparison. */
-  z.strictObject({ on: z.literal('changes'), entity: id }),
-  z.strictObject({ on: z.literal('reaches'), entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+  z.strictObject({ on: z.literal('changes'), entity: id, ...several }),
+  z.strictObject({ on: z.literal('reaches'), entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6), ...together }),
   z.strictObject({ on: z.literal('clip-starts'), clip: id }),
   z.strictObject({ on: z.literal('clip-ends'), clip: id }),
   z.strictObject({ on: z.literal('level-starts') }),
@@ -322,21 +330,25 @@ const triggerSchema = z.discriminatedUnion('on', [
    * HJ-5 (greg's answer 344): R-01 starts charging on a capsule (`charging`), or its battery
    * becomes full there (`charged`).
    */
-  z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
+  z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents), ...several }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
-  z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents), ...several }),
   /** CHIEN-1 (docs/201): a quadruped sees R-01 come or go, or is stopped by it on its route. */
-  z.strictObject({ on: z.literal('companion'), entity: id, event: z.enum(companionEvents) }),
+  z.strictObject({ on: z.literal('companion'), entity: id, event: z.enum(companionEvents), ...several }),
   /** CLERK-1 (docs/197): a counter receives R-01, turns it down, or saw it leave by an exit. */
-  z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents) }),
+  z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents), ...several }),
   /** Z-PET-1 (docs/199): a Z-PET wakes up, sees R-01, is touched, sees it leave, falls asleep. */
-  z.strictObject({ on: z.literal('z-pet'), entity: id, event: z.enum(zPetEvents) }),
+  z.strictObject({ on: z.literal('z-pet'), entity: id, event: z.enum(zPetEvents), ...several }),
   /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
-  z.strictObject({ on: z.literal('shot'), entity: id }),
+  z.strictObject({ on: z.literal('shot'), entity: id, ...several }),
   /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
   z.strictObject({ on: z.literal('becomes-true'), if: conditionSchema }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
+/** The objects a trigger waits for: the first, then the others of its list. */
+export const triggerObjects = (trigger: Trigger): readonly string[] => ('entity' in trigger ? [trigger.entity, ...(trigger.also ?? [])] : []);
+/** The trigger as each of its objects makes it, one by one. */
+export const eachTrigger = (trigger: Trigger): Trigger[] => ('entity' in trigger && trigger.also ? triggerObjects(trigger).map(entity => ({ ...trigger, entity })) : [trigger]);
 
 // ---- Actions ------------------------------------------------------------------------------------
 
@@ -377,10 +389,6 @@ export const motionsSchema = list(motionSchema, 0, 32);
 export type MotionTrack = z.infer<typeof motionTrack>;
 export type MotionKey = z.infer<typeof motionKey>;
 
-/** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
-const also = z.optional(list(id, 1, REACTION_LIMITS.also));
-/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
-const groupId = z.optional(id);
 const objectGroupSchema = z.strictObject({ id, label: text(1, 60), members: list(id, 1, REACTION_LIMITS.also + 1) });
 /** Objects under one name, that actions command together. */
 export type ObjectGroup = z.infer<typeof objectGroupSchema>;
@@ -659,7 +667,7 @@ export function commandedInputs(reactions: readonly Pick<Reaction, 'do'>[]): Map
 /** The objects a reaction names: in its triggers, its conditions and its actions. */
 export function reactionEntities(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): Set<string> {
   const entities = new Set<string>();
-  for (const trigger of reaction.when) if ('entity' in trigger) entities.add(trigger.entity);
+  for (const trigger of reaction.when) for (const entity of triggerObjects(trigger)) entities.add(entity);
   for (const { entity } of readNames(reaction)) if (entity) entities.add(entity);
   for (const { step } of walkSteps(reaction.do)) {
     if ('entity' in step) entities.add(step.entity);
@@ -953,9 +961,18 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     const path = ['reactions', index];
     if (reactionIds.has(reaction.id)) issue([...path, 'id'], 'Deux réactions portent le même identifiant.');
     reactionIds.add(reaction.id);
-    reaction.when.forEach((trigger, at) => {
+    reaction.when.forEach((whole, at) => {
       const where = [...path, 'when', at];
-      switch (trigger.on) {
+      if ('entity' in whole) {
+        const ids = triggerObjects(whole);
+        if (new Set(ids).size !== ids.length) issue([...where, 'also'], 'Ce déclencheur nomme deux fois le même objet.');
+        if (whole.groupId) {
+          const group = groups.get(whole.groupId);
+          if (!group) issue([...where, 'groupId'], 'Ce déclencheur nomme un groupe d’objets supprimé.');
+          else if (group.members.join() !== ids.join()) issue([...where, 'groupId'], `Ce déclencheur n’attend pas les objets du groupe « ${group.label} ».`);
+        }
+      }
+      for (const trigger of eachTrigger(whole)) switch (trigger.on) {
         case 'activated': {
           const type = entities.get(trigger.entity)?.mechanism?.type;
           if (!type || !ports.interactive(type)) issue(where, 'Seul un objet que le joueur actionne peut être « actionné ».');
