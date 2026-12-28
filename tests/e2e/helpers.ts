@@ -244,7 +244,8 @@ export async function pushUntil(page: Page, done: (here: { x: number; z: number 
  * paused clock the frames are sent as fast as the page computes them, not as fast as they are drawn:
  * in software rendering, a drive across a room leaves up to 34 s of them waiting (measured on GitHub's
  * runners), and the next room is only prepared once they are through. That wait then ran out the 30 s
- * of `untilPlayable`, on the slowest processors only (docs/114).
+ * of `untilPlayable`, on the slowest processors only (docs/114). Before leaving a room, not at every
+ * waypoint: there it made the long drives up to 2.5 times slower, past their time (PR 624).
  */
 export async function untilDrawn(page: Page) {
   await page.locator('canvas[data-robot-model]').evaluate((canvas: HTMLCanvasElement) => {
@@ -278,7 +279,6 @@ export async function goTo(page: Page, x: number, z: number, limit = 6000) {
       await page.keyboard.up('w');
     }
     await page.clock.runFor(400);
-    await untilDrawn(page);
   }
   expect(await distance(), `waypoint ${x}, ${z}`).toBeLessThan(0.3);
 }

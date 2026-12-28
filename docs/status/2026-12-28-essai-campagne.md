@@ -17,7 +17,7 @@ File vidée avant de sortir, l'Annexe s'ouvre en 0,3 à 0,4 s sur les six machin
 
 ## Correction
 
-`untilDrawn` (`tests/e2e/helpers.ts`) attend que les images envoyées soient dessinées. `goTo` l'appelle à chaque étape, et la campagne avant « Continuer ». Aucun délai n'est allongé, rien ne change dans le jeu. Règle écrite dans [docs/114](../114-tests-par-reperes-stables.md).
+`untilDrawn` (`tests/e2e/helpers.ts`) attend que les images envoyées soient dessinées. La campagne l'appelle avant « Continuer » (retiré de `goTo` pendant la PR 624 : les longs trajets devenaient trop lents). Aucun délai n'est allongé, rien ne change dans le jeu. Règle écrite dans [docs/114](../114-tests-par-reperes-stables.md).
 
 ## Tests
 
