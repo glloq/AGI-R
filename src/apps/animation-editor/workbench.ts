@@ -79,6 +79,9 @@ export interface Workbench {
   /** The level running in the view (« Voir tourner » of « Cycles », FINITION-5), if any. */
   live(): LiveRun | undefined;
   setLive(on: boolean): void;
+  /** Whether « Voir tourner » is heard (docs/227); the author's choice, kept. */
+  liveSound(): boolean;
+  setLiveSound(on: boolean): void;
   /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */

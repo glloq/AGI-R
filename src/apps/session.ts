@@ -1,9 +1,8 @@
 import { robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
-import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
 import { ServoSweep, axisRate } from '../audio/head-servo';
-import { soundBarriers, soundPath } from '../audio/occlusion';
+import { soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { coverAt, floorCovers } from '../content/floor-cover';
 import { levelNeeds } from '../content/level-needs';
@@ -75,14 +74,12 @@ import { HEAD_TICKS, manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-t
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
-import { cueForSignal, resolveCue } from '../audio/cues';
+import { resolveCue } from '../audio/cues';
 import { CLERK_SOUNDS, SLIME_SOUNDS, Z_PET_SOUNDS } from '../content/sound-cues';
 import { isZPet } from '../content/z-pet';
 import type { SoundPlayer } from '../audio/sound-player';
+import { WorldEars } from './world-ears';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
-import { loopPriority } from '../audio/priorities';
-import { LoopHearing } from '../audio/loop-hearing';
-import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
@@ -407,55 +404,14 @@ export function startSession(
   // The voice of the Z-PETs (docs/199) comes with the first level that has one.
   let petVoice: typeof import('../audio/z-pet-voice') | undefined;
   if (!options.editable && !options.autopilot && world.room.entities.some(isZPet)) void import('../audio/z-pet-voice').then(module => { petVoice = module; }, () => undefined);
-  const audioBarriers = soundBarriers(world.room.entities);
-  // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
-  // the view's (the next room rises with the opening, and falls to its least once it is shut).
-  const doorHearing = new Map<string, DoorMotion>();
-  const openForAudio = (door: Entity) => {
-    const open = world.active(door.id);
-    const seconds = doorSeconds(door);
-    if (seconds <= 0) return open;
-    let motion = doorHearing.get(door.id);
-    if (!motion) doorHearing.set(door.id, motion = new DoorMotion(open, world.seconds));
-    return motion.update(open, world.seconds, seconds).progress;
-  };
-  // The continuous sounds of the objects (SO-U6), followed a few times a second.
-  // A machine's « run » phase (A5) is one too, heard while the machine runs.
-  // SONS-1 (note 64): a conveyor without a sound of its own hums and rubs softly while it runs.
-  const loopSources = world.room.entities.filter(playsLoop);
-  // One level per source, kept from one update to the next (A1: no allocation per update).
-  // Their paths, worked out again only when R-01 moves or a door changes (A7).
-  // What goes along with a piece of furniture is heard from where it is now (PORTER-2).
-  const soundPlace = (entity: Entity) => (world.riderOn(entity.id) ? world.position(entity) : entity.position);
-  const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio, undefined, soundPlace);
-  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: loopKindOf(entity), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
-  // The musics of the speakers (MUSIQUE-1): the loudest one playing where R-01 stands, one at a time.
-  const musicSources = world.room.entities.flatMap(entity => entity.mechanism?.type === 'speaker' && entity.mechanism.music ? [{ entity, music: entity.mechanism.music, since: -1 }] : []);
-  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio, undefined, soundPlace);
+  // What R-01 hears of the level: walls, doors, continuous sounds, music (shared with « Animer », docs/227).
+  const ears = new WorldEars(world);
+  const { barriers: audioBarriers, open: openForAudio, place: soundPlace } = ears;
   let musicAt = 0;
-  const followMusic = (hearing: boolean) => {
-    if (hearing) hearingMusic.update(world.player);
-    let best = -1;
-    if (hearing) musicSources.forEach((source, index) => {
-      // Each starts from its beginning when it is turned on, and goes on while R-01 is out of reach.
-      if (!world.musicOn(source.entity.id)) source.since = -1;
-      else {
-        if (source.since < 0) source.since = world.seconds;
-        if (best < 0 || hearingMusic.gains[index]! > hearingMusic.gains[best]!) best = index;
-      }
-    });
-    // None plays: the first one gets its instruments ready, so that it starts on time.
-    const heard = musicSources[Math.max(0, best)]!;
-    sounds.music(!hearing ? undefined : best < 0 ? { id: heard.entity.id, music: heard.music, gain: 0, muffled: false, at: 0, light: view.graphics === 'eco' } : { id: heard.entity.id, music: heard.music, gain: hearingMusic.gains[best]!, muffled: hearingMusic.muffled[best] === 1, at: world.seconds - heard.since, light: view.graphics === 'eco' });
-    expose('music', sounds.musicPlaying ?? 'none');
-  };
-  // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
-  const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
-  const beltRunning = new Map(belts.map(entity => [entity.id, false]));
   const machinePhase = (entity: Entity, running: boolean) => {
     const sound = running ? entity.soundEvents?.start : entity.soundEvents?.stop;
-    if (!sound || options.editable || options.autopilot) return;
-    const { gain, muffled } = soundPath(entity, world.player, audioBarriers, openForAudio, soundPlace(entity));
+    if (!sound) return;
+    const { gain, muffled } = ears.path(entity);
     if (gain > 0 && sounds.play(sound, undefined, gain, undefined, muffled, { source: entity.id, ...(entity.soundClue ? { priority: 0 } : {}) })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
   };
   let loopsAt = -Infinity;
@@ -560,11 +516,7 @@ export function startSession(
     const { entity, value } = event;
     browserEvent('signal', entity, value);
     const changed = entityById.get(entity);
-    const cue = cueForSignal(changed, value);
-    // A machine's start or stop (A5) plays instead of its usual cue; a conveyor's follow its speed.
-    const on = typeof value === 'number' ? value !== 0 : value;
-    const phase = changed?.mechanism?.type !== 'conveyor' ? (on ? changed?.soundEvents?.start : changed?.soundEvents?.stop) : undefined;
-    const assigned = phase ?? (cue && resolveCue(cue, changed?.soundCues?.[cue]));
+    const assigned = ears.signalSound(changed, value);
     const mechanism = changed?.mechanism;
     const type = mechanism?.type;
     const speaking = mechanism?.type === 'speaker' && value === true;
@@ -2098,33 +2050,14 @@ export function startSession(
       }
       world.slimeCues.length = 0;
     }
-    if (musicSources.length && time - musicAt > 200) {
+    if (ears.hasMusic && time - musicAt > 200) {
       musicAt = time;
-      followMusic(running && !options.editable && !options.autopilot);
+      sounds.music(running && !options.editable && !options.autopilot ? ears.music(view.graphics === 'eco') : undefined);
+      expose('music', sounds.musicPlaying ?? 'none');
     }
-    if ((loopSources.length || belts.length) && time - loopsAt > 200) {
+    if (ears.hasLoops && time - loopsAt > 200) {
       loopsAt = time;
-      const hearing = running && !options.editable && !options.autopilot;
-      if (hearing) hearingLoops.update(world.player);
-      if (hearing) loopSources.forEach((entity, index) => {
-        const gain = hearingLoops.gains[index]!;
-        const muffled = hearingLoops.muffled[index] === 1;
-        const level = loopLevels[index]!;
-        const belt = entity.mechanism?.type === 'conveyor' ? Math.abs(world.beltSpeed(entity.id)) : -1;
-        // A machine's run phase sounds while it runs: a conveyor while its belt moves (its pitch
-        // following the speed), another mechanism while it is on.
-        // A conveyor sounds while its belt moves (SONS-1: its synthesised hum too, never when stopped).
-        const running = belt >= 0 ? belt > 0.05 : !level.sound || world.active(entity.id);
-        const pace = belt > 0 && entity.mechanism?.type === 'conveyor' ? Math.min(1, belt / Math.max(0.1, Math.abs(entity.mechanism.speed))) : 1;
-        level.gain = running ? gain * (entity.soundLoop?.gain ?? 1) * (level.sound ? 1 : 0.6 + 0.4 * pace) : 0;
-        level.rate = belt > 0 ? 0.6 + 0.4 * pace : 1;
-        level.muffled = muffled;
-      });
-      if (hearing) for (const entity of belts) {
-        const running = Math.abs(world.beltSpeed(entity.id)) > 0.05;
-        if (running !== beltRunning.get(entity.id)) { beltRunning.set(entity.id, running); machinePhase(entity, running); }
-      }
-      sounds.loops(hearing ? loopLevels : []);
+      sounds.loops(running && !options.editable && !options.autopilot ? ears.loops(machinePhase) : []);
       expose('soundLoops', Object.entries(sounds.loopGains).map(([id, gain]) => `${id}:${gain.toFixed(2)}`).join(' '));
     }
     if (render) {

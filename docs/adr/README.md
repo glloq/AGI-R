@@ -270,3 +270,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0289](0289-robots-detour-hors-du-trajet.md) | Un robot qui contourne quitte son trajet, dont le temps s'arrête, puis le reprend plus loin |
 | [0295](0295-tapis-courbe-quart-d-anneau.md) | Un tapis courbe est un convoyeur en quart d'anneau, relevé en option |
 | [0297](0297-images-d-un-glb-dans-les-images-du-lab.md) | Les images d'un GLB ouvert dans Meshs rejoignent celles du Lab |
+| [0299](0299-courbe-dessinee-par-points.md) | Une courbe de mouvement dessinée est une liste de points, sans dépassement entre deux |

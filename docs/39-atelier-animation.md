@@ -174,7 +174,7 @@ Limites, identiques dans tous les profils : 64 clips par salle, 32 pistes par cl
 
 Chaque piste peut être muette (`enabled: false`), en solo, verrouillée, et rangée dans un groupe.
 
-Interpolations : `step`, `linear`, `ease-in`, `ease-out`, `ease-in-out`, `smoothstep`, `sine`, `bounce`, `elastic`. Angles : `raw` (tours complets gardés), `short`, `cw`, `ccw`, `slerp`.
+Interpolations : `step`, `linear`, `ease-in`, `ease-out`, `ease-in-out`, `smoothstep`, `sine`, `bounce`, `elastic`, ou une courbe dessinée par ses points ([docs/227](227-sons-et-courbes-dans-animer.md)). Angles : `raw` (tours complets gardés), `short`, `cw`, `ccw`, `slerp`.
 
 ## 5. Registre des propriétés
 
@@ -568,7 +568,7 @@ Ce que le système ne fait pas, dit sans détour.
 - Pas de page à part pour les animations : voir § 10.4.
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
 - Les conseils du diagnostic ne lisent que le document : ils ne savent pas si le signal relié à « Démarrer » arrive un jour, ni si une animation lancée par une autre l'est vraiment en jeu. La raison d'une erreur vient du journal, borné à 200 lignes : passé ce nombre, la remarque renvoie au journal sans la dire.
-- La courbe d'interpolation se lit, elle ne se modifie pas à la main : pas de poignées de Bézier. Les valeurs des clés, elles, se glissent sur les courbes de la piste ; leur instant se règle dans la timeline.
+- La courbe d'interpolation se dessine depuis le 2026-12-28 (« Dessinée », [docs/227](227-sons-et-courbes-dans-animer.md)). Les valeurs des clés, elles, se glissent sur les courbes de la piste ; leur instant se règle dans la timeline.
 
 **Capacité**
 - Une salle a 150 entités au plus. « 500 animations » veut dire 500 valeurs animées : 125 objets × 4 propriétés. Les familles « transformation » et « lumière » s'arrêtent à 375 (trois propriétés), la famille « fonctionnel » à 125.

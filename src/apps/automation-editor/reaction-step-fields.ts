@@ -1,3 +1,4 @@
+import type { EaseShape } from '../../content/animation/easing';
 import { behaviours } from '../../content/animation/behaviours';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationMoods, type RobotCommand } from '../../content/animation/schema';
@@ -212,12 +213,13 @@ function targetField(context: FieldsContext, field: string, value: string, targe
 }
 
 /** Five drawn chips for the allure of the mouvement. */
-function allureChips(key: string, current: string | undefined, choose: (ease: (typeof allures)[number][0]) => void) {
+function allureChips(key: string, current: EaseShape | undefined, choose: (ease: (typeof allures)[number][0]) => void) {
   const box = el('span', { class: 'rx-chips', role: 'radiogroup', 'aria-label': 'Allure' });
   for (const [ease, name, mark] of allures) {
     const chip = button(`${mark} ${name}`, { class: 'rx-chip', role: 'radio', 'aria-checked': String(current === ease), 'data-key': `${key}.ease.${ease}`, title: `Allure : ${name.toLowerCase()}` }, () => choose(ease));
     box.append(chip);
   }
+  if (typeof current === 'object') box.append(el('span', { class: 'rx-hint', text: 'dessinée dans « Animer »' }));
   return box;
 }
 
