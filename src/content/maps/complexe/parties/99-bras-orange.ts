@@ -1,6 +1,7 @@
 // Complexe, the orange arm (lot JOINTS-1, docs/201 § 7): on ZIA's storey, a pedal starts an animation
 // of « Animer » that moves its joints straight in the kit's model, without a copy made in Meshs: it
 // turns, bends down, closes its fingers and brings back what it did not find.
+import type { DrawnCurve } from '../../../animation/easing';
 import { jointShare } from '../../../kit-joints';
 import { MACHINE_JOINTS } from '../../../machine-joints';
 import { createPiece } from '../../../pieces';
@@ -15,6 +16,10 @@ const joint = (part: string, label: string, keys: readonly (readonly [t: number,
   const travel = MACHINE_JOINTS['robot-arm'].find(item => item.id === part)!;
   return { type: 'keys' as const, id: `bras-orange-${part}`, label, group: LABEL, targets: [ORANGE_ARM.arm], property: 'model.part' as const, part, keys: keys.map(([t, value]) => ({ t, v: Math.round(jointShare(travel, value) * 1000) / 1000, ease: 'smoothstep' as const })) };
 };
+/** It swings back with its weight: slow to leave, past the mark, then back on it (a curve drawn by hand, docs/227). */
+const SWING: DrawnCurve = [[0.25, 0.08], [0.5, 0.7], [0.68, 1.12], [0.84, 0.97]];
+const turret = joint('tourelle', 'Tourelle', [[0, 0], [1, -70], [3, -70], [4.2, 60], [5, 60], [6, 0]]);
+const swung = { ...turret, keys: turret.keys.map(key => (key.t === 4.2 ? { ...key, ease: SWING } : key)) };
 const place = (kit: string, id: string, label: string, x: number, z: number): Entity => up({ ...createPiece({ entities: [] }, kit, x, z), id, label } as Entity);
 
 export default {
@@ -26,7 +31,8 @@ export default {
     clips: [{
       id: ORANGE_ARM.clip, label: 'Bras orange : prendre et ramener', duration: 6, end: 'reset',
       tracks: [
-        joint('tourelle', 'Tourelle', [[0, 0], [1, -70], [3, -70], [4.2, 60], [5, 60], [6, 0]]),
+        swung,
+        { type: 'events' as const, id: 'bras-orange-bruits', label: 'Bruits', group: LABEL, events: [{ t: 3.85, do: 'sound' as const, cue: 'thud' as const }] },
         joint('bras', 'Bras', [[0, 0], [1, 0], [1.8, -28], [2.4, -28], [3, 0], [6, 0]]),
         joint('avant-bras', 'Avant-bras', [[0, 0], [1, 25], [1.8, 5], [2.4, 5], [3, 25], [5, 25], [6, 0]]),
         joint('poignet', 'Poignet', [[0, 0], [1, -25], [1.8, 23], [2.4, 23], [3, -25], [5, -25], [6, 0]]),

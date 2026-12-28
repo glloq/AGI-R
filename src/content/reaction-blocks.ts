@@ -38,7 +38,7 @@ export const paramKind = (param: object): Kind => ('entity' in param ? 'entity' 
 /** What a parameter is worth: an object, a memory, a number. */
 const worth = (item: BlockParam | CallArg): unknown => ('entity' in item ? item.entity : 'memory' in item ? item.memory : item.value);
 /** The keys of an action or of a condition that name an object. */
-const OBJECT_KEYS = ['entity', 'at', 'of', 'board'] as const;
+const OBJECT_KEYS = ['entity', 'at', 'of', 'board', 'load', 'to'] as const;
 
 /** The block with `values` in place of its parameters' own. */
 function filled(block: Reaction, values: readonly unknown[]): Reaction {

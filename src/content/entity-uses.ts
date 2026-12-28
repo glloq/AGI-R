@@ -32,6 +32,8 @@ function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
   if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(id => ids.has(id))) return `Le bras ${quoted(entity.label)} le charge.`;
   if ((mechanism?.type === 'part-arm' || mechanism?.type === 'part-exit') && mechanism.stock !== undefined && ids.has(mechanism.stock)) return `${quoted(entity.label)} se sert dans cette pile.`;
   if (entity.route?.legs?.some(leg => leg.on !== undefined && ids.has(leg.on))) return `${quoted(entity.label)} attend son feu vert sur son trajet.`;
+  if (entity.courier?.load !== undefined && ids.has(entity.courier.load)) return `${quoted(entity.label)} le porte (sa fiche, « Suivre et porter »).`;
+  if (entity.courier?.to !== undefined && ids.has(entity.courier.to)) return `${quoted(entity.label)} y dépose sa caisse (sa fiche, « Suivre et porter »).`;
   return undefined;
 }
 
@@ -46,7 +48,8 @@ const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step 
   || stepValues(step).some(value => typeof value === 'object' && 'entity' in value && ids.has(value.entity))
   || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of))
   || (step.do === 'call' && (step.with ?? []).some(arg => 'entity' in arg && ids.has(arg.entity)))
-  || (step.do === 'place-block' && step.at !== undefined && ids.has(step.at));
+  || (step.do === 'place-block' && step.at !== undefined && ids.has(step.at))
+  || (step.do === 'courier' && [step.load, step.to].some(id => id !== undefined && ids.has(id)));
 
 /** The condition without its terms on the objects; undefined when it had no other. */
 function trimmedCondition(condition: Condition, ids: ReadonlySet<string>): Condition | undefined {

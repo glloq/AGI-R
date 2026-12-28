@@ -1,6 +1,6 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
-import { partAt, wholeOf, type BlockPart } from '../content/collision-bodies';
+import { partAt, turnedOf, wholeOf, type BlockPart } from '../content/collision-bodies';
 import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 import { boxesMeet, extentX, extentZ, type BoxContact } from './boxes2d';
@@ -68,6 +68,9 @@ function overlaps(a: Position, sizeA: Position, b: Position, sizeB: Position) {
   );
 }
 
+/** Whether a box over a cell of a solid that an animation turns meets that solid itself (docs/224); true for any other. */
+const leans = (entity: Entity, [x, y, z]: Position, size: Position) => turnedOf(entity)?.meets(x, y, z, size[0] / 2, size[1] / 2, size[2] / 2) ?? true;
+
 export class PushBlocks {
   private readonly blocks: Entity[];
   /** The boxes drawn on a block (docs/208), each a solid of its own; a block without any is not in it. */
@@ -107,6 +110,8 @@ export class PushBlocks {
   /** When set, `slide` and `turn` add to what `revert` puts back instead of starting afresh. */
   private batch = false;
   private readonly touch: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
+  /** The blocks a robot carries (ROBOTS-3, docs/229): nobody pushes them, they go where it puts them (`seat`). */
+  readonly seated = new Set<string>();
   /** Velocity (x, z, turn rate) that `twist` gives a pushed block. */
   readonly twisted = { vx: 0, vz: 0, w: 0 };
 
@@ -420,7 +425,7 @@ export class PushBlocks {
 
   /** Whether another block may shove this one along (PORTER-3): light, by a mass its author gave it. */
   small(block: Entity) {
-    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS;
+    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS && !this.seated.has(block.id);
   }
 
   /** The small blocks in the way of `blocks` moved by (dx, dz), and those in their way in turn. */
@@ -594,7 +599,7 @@ export class PushBlocks {
    * the way; `revert` puts it back. Returns whether it turned.
    */
   turn(block: Entity, delta: number, locate: Locate) {
-    if (!(Math.abs(delta) > 1e-9)) return false;
+    if (!(Math.abs(delta) > 1e-9) || this.seated.has(block.id)) return false;
     if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
     const dynamic = this.dynamics.get(block);
     const cargo = dynamic && !dynamic.physics.carry ? NO_CARGO : this.cargo(block, locate);
@@ -668,8 +673,10 @@ export class PushBlocks {
       const position = locate(entity);
       const size = entity.size;
       if (Math.abs(position[1] - at[1]) >= (size[1] + height) / 2 - EPSILON) continue;
-      const other = this.angle(entity);
-      if (yaw === 0 && other === 0) {
+      const other = this.angle(entity), leaning = turnedOf(entity);
+      if (leaning) {
+        if (leaning.meets(at[0], at[1], at[2], width / 2, height / 2, depth / 2, yaw)) return true;
+      } else if (yaw === 0 && other === 0) {
         if (Math.abs(position[0] - at[0]) < (size[0] + width) / 2 - EPSILON && Math.abs(position[2] - at[2]) < (size[2] + depth) / 2 - EPSILON) return true;
       } else if (boxesMeet(at[0], at[2], width / 2, depth / 2, yaw, position[0], position[2], size[0] / 2, size[2] / 2, other, undefined, EPSILON)) return true;
     }
@@ -842,6 +849,7 @@ export class PushBlocks {
     if (to) this.positions.set(block.id, [...to]);
     else this.positions.delete(block.id);
     this.motion.delete(block.id);
+    this.seated.delete(block.id);
     this.wake(block);
     for (const item of cargo) this.wake(item);
     return true;
@@ -876,6 +884,28 @@ export class PushBlocks {
     this.positions.set(block.id, [...at]);
     this.wake(block);
     return true;
+  }
+
+  /** Whether nothing solid but the robot that brings it, nor R-01 (`free`), is where `block` would stand at `at` turned by `yaw`. */
+  fits(block: Entity, at: Position, yaw: number, locate: Locate, free: Free, robot: Entity) {
+    const now = this.angle(block);
+    this.setYaw(block, yaw);
+    const clear = free(at, this.box(block), block) && !this.meets(block, at, block.size[1], block, [robot], locate);
+    this.setYaw(block, now);
+    return clear;
+  }
+
+  /** Puts a block a robot carries at `at`, turned by `yaw`: asleep, nothing tested. */
+  seat(block: Entity, at: Position, yaw: number) {
+    this.seated.add(block.id);
+    this.setYaw(block, yaw);
+    this.positions.set(block.id, [...at]);
+    this.motion.delete(block.id);
+  }
+  /** The robot has let go of it: it is pushed again, and falls if nothing holds it. */
+  unseat(block: Entity) {
+    this.seated.delete(block.id);
+    this.wake(block);
   }
 
   /** Blocks resting on `base` (a lift platform), and the blocks stacked on them. */
@@ -963,6 +993,7 @@ export class PushBlocks {
    */
   slide(block: Entity, axis: 0 | 2, delta: number, locate: Locate, upToContact = false): number {
     if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
+    if (this.seated.has(block.id)) return 0;
     const dynamic = this.dynamics.get(block);
     // `physics.carry: false`: what is stacked on it stays behind, and is put down or falls after.
     const riders = this.cargo(block, locate);
@@ -1075,7 +1106,7 @@ export class PushBlocks {
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
       const position = locate(entity);
-      if (!overlaps(center, swept, position, this.box(entity))) continue;
+      if (!overlaps(center, swept, position, this.box(entity)) || !leans(entity, center, swept)) continue;
       const gap = sign * (position[axis] - at[axis]) - (this.box(entity)[axis] + this.box(item)[axis]) / 2;
       room = Math.min(room, Math.max(0, gap - CONTACT));
     }
@@ -1100,7 +1131,7 @@ export class PushBlocks {
   private blocked(at: Position, size: Position, block: Entity, cargo: readonly Entity[], locate: Locate) {
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
-      if (overlaps(at, size, locate(entity), this.box(entity))) return true;
+      if (overlaps(at, size, locate(entity), this.box(entity)) && leans(entity, at, size)) return true;
     }
     return false;
   }

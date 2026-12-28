@@ -361,6 +361,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.jacks?.on) copy.jacks.on = scoped(copy.jacks.on);
       for (const dial of JACK_DIALS) { const source = copy.jacks?.dials?.[dial]; if (source) copy.jacks!.dials![dial] = scoped(source); }
       for (const jet of copy.particles ?? []) if (jet.on) jet.on = scoped(jet.on);
+      if (copy.courier) copy.courier = { ...copy.courier, ...(copy.courier.load ? { load: scoped(copy.courier.load) } : {}), ...(copy.courier.to ? { to: scoped(copy.courier.to) } : {}) };
       if (copy.route?.on) copy.route.on = scoped(copy.route.on);
       for (const leg of copy.route?.legs ?? []) if (leg.on) leg.on = scoped(leg.on);
       if (copy.mechanism?.type === 'part-arm') { copy.mechanism.onto = copy.mechanism.onto.map(scoped); if (copy.mechanism.from) copy.mechanism.from = copy.mechanism.from.map(scoped); if (copy.mechanism.empties) copy.mechanism.empties = copy.mechanism.empties.map(scoped); }

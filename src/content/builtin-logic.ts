@@ -2,6 +2,7 @@ import { CLERK_SECONDS } from './clerk';
 import { Z_PET_ALONE, Z_PET_CHAT, Z_PET_PATIENCE } from './z-pet';
 import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
+import { COURIER_GAP, placeWords } from './couriers';
 import { mobileRobot } from './mobile-robots';
 import { PARTICLE_LOOKS, particlesOf, particleWhen } from './particle-looks';
 import type { ParticleJet } from './particles';
@@ -105,6 +106,16 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
       if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }
+    const { courier } = entity;
+    if (courier) {
+      kind ||= 'Robot mobile';
+      const robot = mobileRobot(entity), pace = n(courier.speed ?? route?.speed ?? robot?.speed ?? 0.6);
+      if (courier.start === 'follow') sentences.push(`Dès le début : suit R-01 à ${pace} m/s et s’arrête à ${n(courier.gap ?? COURIER_GAP)} m de lui`);
+      if (courier.load) sentences.push(`${courier.start === 'carry' ? 'Dès le début' : 'Quand une réaction lui dit de porter'} : va chercher ${quoted(courier.load)}, à ${pace} m/s, et ${courier.to ? `la dépose ${placeWords(courier.load, courier.to, entities)}` : 'la garde sur lui'}${courier.start === 'carry' && courier.to ? route ? ', puis part sur son trajet' : ', puis revient à sa place' : ''}`);
+      sentences.push(`Tant qu’il suit R-01 : contourne ce qui barre le chemin, repasse où R-01 est passé quand il ne le voit plus${robot?.flies ? '' : ', et recule quand R-01 vient sur lui'} ; il ne change pas d’étage`);
+      if (robot?.load) sentences.push('Tant qu’il porte une caisse : R-01 ne peut ni la pousser ni la prendre');
+      if (!courier.start) sentences.push(`Au début : ${route ? 'fait son trajet' : 'reste à sa place'} et attend qu’une réaction lui demande de suivre ou de porter`);
+    }
     if (entity.spin) { kind ||= 'Plateau tournant'; sentences.push(`Toujours : tourne sur lui-même en ${s(Math.round(360 / Math.abs(entity.spin)))} et emporte R-01`); }
     if (entity.jacks) {
       const { count, motion, angle, period, mode, on, dials } = entity.jacks;
@@ -166,8 +177,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     const jets = particlesOf(entity);
     if (jets.length) { kind ||= 'Particules'; sentences.push(...new Set(jets.map(jet => jetWords(jet, quoted)))); }
-    const follows = [...new Set([...Object.values(entity.jacks?.dials ?? {}).filter(id => id !== undefined), ...jets.flatMap(jet => jet.on ?? []), ...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
-    const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
+    const follows = [...new Set([...(courier?.load ? [courier.load] : []), ...Object.values(entity.jacks?.dials ?? {}).filter(id => id !== undefined), ...jets.flatMap(jet => jet.on ?? []), ...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const serves = [...new Set(courier?.to && courier.to !== courier.load ? [courier.to] : mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
     if (mechanism?.type === 'clerk') follows.push(...(mechanism.exits ?? []).map(exit => exit.when).filter(id => !follows.includes(id)));
     if (mechanism?.type === 'part-station' && mechanism.feeds) follows.push(mechanism.feeds);
     if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });

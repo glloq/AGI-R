@@ -35,7 +35,7 @@ describe('mouvements à clés (docs/46 § 6.4, § 6.5)', () => {
     expect(step.tracks[0]!.keys).toHaveLength(2);
     expect(step.tracks[0]!.keys[1]).toMatchObject({ t: 5, v: [0, 2.5, 0] });
     expect(motionEase(step)).toBe('ease-in-out');
-    expect(motionNotes(step, crate)).toHaveLength(2);
+    expect(motionNotes(step, crate)).toHaveLength(3);
   });
 
   it('étirer, déplacer et retirer des clés', () => {

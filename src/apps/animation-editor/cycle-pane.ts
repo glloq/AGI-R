@@ -1,6 +1,7 @@
 import { motionCycle, motionCycles, withPhase, type CyclePhase, type MotionCycle } from '../../content/motion-cycle';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
+import { soundEnabled } from '../layout';
 import { isMachine, machineSettings } from '../machine-settings';
 import '../machine-settings.css';
 import { keepFocus, numberInput, tidy } from './fields';
@@ -93,6 +94,12 @@ export function mountCycles(root: HTMLElement, bench: Workbench): Panel & { tick
     const clock = el('span', { className: 'cycle-clock' }, text(Math.floor(live.seconds)));
     clock.dataset.cycleClock = '';
     box.append(clock);
+    // The sound setting of the game comes first: off, nothing is heard anywhere.
+    const allowed = soundEnabled();
+    const heard = el('input', { type: 'checkbox', checked: allowed && bench.liveSound(), disabled: !allowed });
+    heard.dataset.cycleSound = '';
+    heard.onchange = () => bench.setLiveSound(heard.checked);
+    box.append(el('label', { className: 'anim-check', title: allowed ? 'Ce qu’on entendrait depuis l’endroit que la vue regarde : rapprochez-la d’une machine pour mieux l’entendre' : 'Les sons sont coupés dans les réglages' }, heard, el('span', {}, allowed ? 'Sons' : 'Sons coupés')));
     for (const [id, pressed] of live.controls) {
       const input = el('input', { type: 'checkbox', checked: pressed });
       input.dataset.cyclePress = id;

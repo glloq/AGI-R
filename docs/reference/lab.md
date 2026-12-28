@@ -32,8 +32,9 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - Au centre : **Comportements** (mouvements prêts), **Cycles**, **Timeline**, **Robot**, **Logique** (ce qui lance l'animation), **Diagnostic**.
 - La vue 3D est en haut de l'inspecteur et suit l'objet choisi. « Vue 3D », à droite de l'en-tête, la met au centre au-dessus des animations, ou l'en retire. Les animations restent toujours visibles.
 - On pose l'objet dans la vue et on enregistre une clé, ou on choisit un comportement tout fait. Les objets articulés ont un curseur par articulation.
+- Comment une clé est atteinte : une allure de la liste, ou **Dessinée**, une courbe tracée à la souris. **Voir tourner** (Cycles) fait entendre le niveau depuis l'endroit que la vue regarde.
 - Animer dit **comment** ça bouge. Orchestrer dit **quand**.
-- Détail : [docs/39](../39-atelier-animation.md), [docs/127](../127-animer-ux.md), [docs/190](../190-finition-des-onglets.md).
+- Détail : [docs/39](../39-atelier-animation.md), [docs/127](../127-animer-ux.md), [docs/190](../190-finition-des-onglets.md), [docs/227](../227-sons-et-courbes-dans-animer.md).
 
 ## Orchestrer
 

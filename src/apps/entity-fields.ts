@@ -2,6 +2,7 @@ import { fitLine, shownText, storedText } from '../content/live-text';
 import type { Memory } from '../content/reactions';
 import { insertValueList } from './insert-value';
 import { canCompanion } from '../content/companion';
+import { mobileRobot } from '../content/mobile-robots';
 import { grainForSurface, grainLevels, grainLevelLabels, type GrainLevel } from '../content/material-grain';
 import { TWO_SIDED_SUPPORTS, type BOARD_BACKGROUNDS, type PICTURE_FITS, type DISPLAY_SUPPORTS, type DOCUMENT_STYLES, type Entity, type Mechanism, type TEXT_FONTS } from '../content/room';
 import { refitColliders } from './collision-geometry';
@@ -575,6 +576,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         next.model = to;
         // Only a quadruped minds R-01 (lot CHIEN-1).
         if (!canCompanion(next)) delete next.companion;
+        // Only a mobile robot follows it or carries a crate, each as big as it can (lot ROBOTS-3).
+        if (next.courier && (!mobileRobot(next) || next.courier.load !== undefined)) delete next.courier;
         // Its own proportions (greg 2026-12-18): the new model at its size, as much enlarged as the
         // old one was, its top kept under a ceiling, its base kept on the floor. A door keeps its
         // box: it fills its opening.

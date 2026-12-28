@@ -1,6 +1,7 @@
-import type { Easing } from './animation/easing';
+import type { EaseShape, Easing } from './animation/easing';
 import { properties, type AnimationTarget, type AnimationValue, type PropertyId } from './animation/properties';
 import type { AnimationClip } from './animation/schema';
+import { plainSolid, type Turnable } from './animation/turning';
 import { motionDuration, motionTracks } from './reaction-clips';
 import { REACTION_LIMITS, type Motion, type MotionKey, type MotionTrack, type Step } from './reactions';
 
@@ -48,7 +49,7 @@ export function kindRefusal(kind: SimpleKind, entity: AnimationTarget, linked: b
 /** A new simple mouvement on an object, with values that show something at once. */
 export function newMotion(kind: SimpleKind, entity: AnimationTarget): AnimateStep {
   const property = kindProperty(kind, entity);
-  const pair = (from: AnimationValue, to: AnimationValue, seconds: number, ease: Easing = 'ease-in-out'): AnimateStep => ({
+  const pair = (from: AnimationValue, to: AnimationValue, seconds: number, ease: EaseShape = 'ease-in-out'): AnimateStep => ({
     do: 'animate', entity: entity.id,
     tracks: [{ property, keys: [{ t: 0, v: copy(from) as MotionKey['v'] }, { t: seconds, v: copy(to) as MotionKey['v'], ...(properties[property].easings === 'all' ? { ease } : {}) }] }],
   });
@@ -70,7 +71,7 @@ export interface SimpleMotion {
   readonly from: AnimationValue;
   readonly to: AnimationValue;
   readonly seconds: number;
-  readonly ease: Easing | undefined;
+  readonly ease: EaseShape | undefined;
 }
 const sameVector = (value: AnimationValue, expected: readonly number[]) => Array.isArray(value) && value.length === expected.length && value.every((item, index) => Math.abs(item - expected[index]!) < 1e-9);
 
@@ -99,7 +100,7 @@ export function simpleMotion(step: Pick<AnimateStep, 'tracks'>): SimpleMotion | 
 }
 
 /** A simple mouvement with another arrival value, duration or allure (the keys are rewritten). */
-export function setSimple(step: AnimateStep, change: { to?: AnimationValue; seconds?: number; ease?: Easing }): AnimateStep {
+export function setSimple(step: AnimateStep, change: { to?: AnimationValue; seconds?: number; ease?: EaseShape }): AnimateStep {
   const simple = simpleMotion(step);
   if (!simple) return step;
   const [first, last] = step.tracks[0]!.keys as [MotionKey, MotionKey];
@@ -120,13 +121,13 @@ export function keyTimes(step: Pick<AnimateStep, 'tracks'>): number[] {
 }
 
 /** The allure the mouvement uses everywhere, or undefined when its segments differ. */
-export function motionEase(step: Pick<AnimateStep, 'tracks'>): Easing | undefined {
-  const eases = new Set(step.tracks.flatMap(track => track.keys.slice(1).map(key => key.ease ?? 'linear')));
-  return eases.size === 1 ? [...eases][0] : undefined;
+export function motionEase(step: Pick<AnimateStep, 'tracks'>): EaseShape | undefined {
+  const eases = step.tracks.flatMap(track => track.keys.slice(1).map((key): EaseShape => key.ease ?? 'linear'));
+  return new Set(eases.map(String)).size === 1 ? eases[0] : undefined;
 }
 
 /** Every segment of the mouvement reached with this allure (steps of booleans stay steps). */
-export function setEase(step: AnimateStep, ease: Easing): AnimateStep {
+export function setEase(step: AnimateStep, ease: EaseShape): AnimateStep {
   return {
     ...step,
     tracks: step.tracks.map(track => (properties[track.property].easings === 'all'
@@ -151,7 +152,7 @@ const SAME_TIME = 0.025;
  * the value it had before (its neutral value: a mouvement is relative to where the object is), so
  * only what changes is animated. Undefined when a limit would be passed (keys or properties).
  */
-export function poseKeys(step: AnimateStep, pose: ReadonlyMap<PropertyId, AnimationValue>, t: number, ease?: Easing): AnimateStep | undefined {
+export function poseKeys(step: AnimateStep, pose: ReadonlyMap<PropertyId, AnimationValue>, t: number, ease?: EaseShape): AnimateStep | undefined {
   const time = round3(Math.max(0, Math.min(600, t)));
   const tracks: MotionTrack[] = step.tracks.map(track => ({ ...track, keys: [...track.keys] }));
   for (const [property, value] of pose) {
@@ -219,7 +220,8 @@ export function motionNotes(step: Pick<AnimateStep, 'tracks'>, entity: Animation
   const notes: string[] = [];
   const touched = new Set(step.tracks.map(track => track.property));
   if (entity.solid && touched.has('motion.offset')) notes.push('solide : le déplacement est simulé, il porte R-01 et s’arrête devant lui');
-  if (entity.solid && (touched.has('transform.rotation') || touched.has('transform.scale'))) notes.push('solide : la collision ne tourne pas et ne change pas de taille');
+  if (entity.solid && touched.has('transform.rotation')) notes.push(plainSolid(entity as Partial<Turnable>) ? 'solide : son obstacle tourne avec lui, et s’arrête devant R-01' : 'solide : son obstacle ne tourne pas');
+  if (entity.solid && touched.has('transform.scale')) notes.push('solide : son obstacle ne change pas de taille');
   return notes;
 }
 

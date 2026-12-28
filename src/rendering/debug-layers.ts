@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { type CollisionTier, collisionTiers, TIER_COLOURS } from '../content/collision-tiers';
+import { turnedOf } from '../content/collision-bodies';
 import { entityBoxes } from '../content/entity-boxes';
 import type { Entity, Room } from '../content/room';
 import { fillDirections } from './fill-light';
@@ -70,11 +71,12 @@ export function opticLines(world: World): number[] {
 
 type Vec3 = readonly [number, number, number];
 
-/** The 12 edges of a box, as line segment pairs. */
-export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0): number[] {
+/** The 12 edges of a box, as line segment pairs. `corners`: its own, for one that leans (docs/224). */
+export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0, corners?: ArrayLike<number>): number[] {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   // Turned about the vertical like Three.js `rotation.y`: local x along (c, −s), local z along (s, c).
   const corner = (i: number) => {
+    if (corners) return [corners[i * 3]!, corners[i * 3 + 1]!, corners[i * 3 + 2]!];
     const lx = (i & 1 ? w : -w) / 2, lz = (i & 4 ? d : -d) / 2;
     return [x + lx * c + lz * s, y + (i & 2 ? h : -h) / 2, z - lx * s + lz * c];
   };
@@ -89,9 +91,10 @@ const FILL_ALPHA: Record<CollisionTier, number> = { one: 0.3, few: 0.55, many: 0
 const FILL_MARGIN = 0.02;
 
 /** Triangles of a box's six faces (12 triangles), turned about the vertical like `boxEdges`. */
-export function boxFaces([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0): number[] {
+export function boxFaces([x, y, z]: Vec3, [w, h, d]: Vec3, yaw = 0, corners?: ArrayLike<number>): number[] {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const corner = (i: number) => {
+    if (corners) return [corners[i * 3]!, corners[i * 3 + 1]!, corners[i * 3 + 2]!];
     const lx = (i & 1 ? w : -w) / 2, lz = (i & 4 ? d : -d) / 2;
     return [x + lx * c + lz * s, y + (i & 2 ? h : -h) / 2, z - lx * s + lz * c];
   };
@@ -274,11 +277,13 @@ export class DebugOverlay {
       changed = true;
     }
     if (layers.colliders) {
-      const solids = world.bodies.filter(entity => entity.solid);
+      // A solid that an animation turns is drawn once, as its box stands (docs/224), not by its cells.
+      const one = (entity: Entity) => { const turned = turnedOf(entity); return !turned || turned.cells[0] === entity; };
+      const solids = world.bodies.filter(entity => entity.solid && one(entity));
       // Tiers change with the room only (a new room object): read once for it.
       if (this.tiersOf !== world.bodies) {
         this.tiersOf = world.bodies;
-        this.tiers = collisionTiers(world.bodies, world.room.entities).tiers;
+        this.tiers = collisionTiers(world.bodies.filter(one), world.room.entities).tiers;
       }
       const tiers = this.tiers;
       const colour = (entity: Entity) => TIER_COLOURS[tiers.get(entity.id) ?? 'one'];
@@ -287,23 +292,23 @@ export class DebugOverlay {
       // A pushed block that pivoted is drawn turned, as the engine tests it (ADR 0151).
       // Walls, floors and ceilings keep their lines only: tinted, they would veil the rooms.
       const structural = new Set(world.room.entities.filter(entity => entity.structure).map(entity => entity.id));
-      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, yaw: world.blockAngle(entity), colour: colour(entity), alpha: entity.structure || structural.has(entity.id) ? 0 : FILL_ALPHA[tiers.get(entity.id) ?? 'one'] }));
-      const signature = boxes.map(({ at, yaw }) => `${at.map(value => value.toFixed(3)).join(',')},${yaw.toFixed(3)}`).join('|');
+      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, yaw: world.blockAngle(entity), corners: turnedOf(entity)?.corners, colour: colour(entity), alpha: entity.structure || structural.has(entity.id) ? 0 : FILL_ALPHA[tiers.get(entity.id) ?? 'one'] }));
+      const signature = boxes.map(({ at, yaw, corners }) => corners ? Array.from(corners, value => value.toFixed(3)).join(',') : `${at.map(value => value.toFixed(3)).join(',')},${yaw.toFixed(3)}`).join('|');
       if (signature !== this.signature) {
         this.signature = signature;
         const positions: number[] = [];
         const colors: number[] = [];
-        for (const { at, size, yaw, colour } of boxes) {
-          const edges = boxEdges(at, size, yaw);
+        for (const { at, size, yaw, corners, colour } of boxes) {
+          const edges = boxEdges(at, size, yaw, corners);
           positions.push(...edges);
           for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
         }
         this.set('colliders', positions, colors);
         const faces: number[] = [];
         const tints: number[] = [];
-        for (const { at, size, yaw, colour, alpha } of boxes) {
+        for (const { at, size, yaw, corners, colour, alpha } of boxes) {
           if (!alpha) continue;
-          const triangles = boxFaces(at, [size[0] + FILL_MARGIN, size[1] + FILL_MARGIN, size[2] + FILL_MARGIN], yaw);
+          const triangles = boxFaces(at, [size[0] + FILL_MARGIN, size[1] + FILL_MARGIN, size[2] + FILL_MARGIN], yaw, corners);
           faces.push(...triangles);
           for (let vertex = 0; vertex < triangles.length / 3; vertex++) tints.push(...colour, alpha);
         }

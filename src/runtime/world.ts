@@ -1,6 +1,7 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
 import type { Detours } from './detours';
+import type { Couriers } from './couriers';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -11,7 +12,7 @@ import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
 import type { Gripper, GripperState } from './gripper';
-import { collisionBodies, partAt, routeBodies, wholeOf, type BlockPart } from '../content/collision-bodies';
+import { collisionBodies, partAt, routeBodies, turnedOf, wholeOf, type BlockPart, type TurnedBox } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import type { PhotoProjectors } from './photo-projectors';
@@ -21,7 +22,8 @@ import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
 import { gripHeight, robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
-import type { AnimationEngine, AnimationHost } from './animation/engine';
+import type { AnimationEngine, AnimationHost, SolidTurn } from './animation/engine';
+import type { Turning } from './animation/turning';
 import type { Conveyors } from './animation/conveyors';
 import { Speakers, type Countdown } from './announcements';
 import type { Zia } from './zia';
@@ -132,6 +134,7 @@ function place(out: Position | undefined, x: number, y: number, z: number): Posi
   out[0] = x; out[1] = y; out[2] = z;
   return out;
 }
+const ORIGIN: Readonly<Position> = [0, 0, 0];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
 /**
@@ -142,7 +145,7 @@ const NO_BLOCKS = {
   state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
   restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
   position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
-  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [],
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [], seated: new Set(),
 } as unknown as PushBlocks;
 
 /**
@@ -502,6 +505,8 @@ export class World {
   readonly layers: MeshRegistry;
   /** Pushable blocks the robot runs into (ADR 0086): the only bodies a refused move looks at first. */
   private readonly pushables: readonly Entity[];
+  /** The solids an animation turns (docs/224); undefined: none. */
+  private readonly pivoting: Turning | undefined;
   /** Some block is met by boxes drawn on it (docs/208): bodies of their own, placed from it. */
   private readonly drawnBlocks: boolean;
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
@@ -710,8 +715,20 @@ export class World {
     this.body.mode = startRobotMode(this.room.settings?.robotModes);
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
+    // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
+    this.reactionClips = this.room.reactions?.length ? reactionClips(played) : undefined;
+    const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
+    // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
+    const routes = routeClips(this.room);
+    const animations = made || routes.length
+      ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
+      : this.room.animations;
+    const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
+    // The solids an animation turns are met where they are (docs/224): bodies of their own.
+    this.pivoting = usesAnimation ? family('animation').turning(animations, this.room.entities) : undefined;
+    const fixed = this.pivoting ? this.room.entities.filter(entity => !this.pivoting!.holds(entity.id)) : this.room.entities;
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
-    this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies).flatMap(capsuleBodies), ...routeBodies(this.room)];
+    this.bodies = [...collisionBodies(fixed).flatMap(swingBodies).flatMap(capsuleBodies), ...routeBodies(this.room), ...this.pivoting?.bodies ?? []];
     this.capsules = new Capsules(this.room.entities);
     // Receivers alone have nothing to trace: no beam reaches them but a laser shot (docs/165).
     this.optical = hasOptics(this.bodies.filter(body => body.mechanism?.type !== 'receiver'));
@@ -760,19 +777,10 @@ export class World {
       writeProtected: id => this.photoDisk(id)?.writeProtected === true,
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
-    // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
-    this.reactionClips = this.room.reactions?.length ? reactionClips(played) : undefined;
-    const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
-    // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
-    const routes = routeClips(this.room);
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
-    const animations = made || routes.length
-      ? { clips: [...(this.room.animations?.clips ?? []), ...(made?.clips ?? []), ...routes], cameras: [...(this.room.animations?.cameras ?? []), ...(made?.cameras ?? [])] }
-      : this.room.animations;
-    const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
     // Its engine is a family loaded on demand (lot OP-6): `familiesOf` asks for it with animations or reactions.
     this.animation = usesAnimation ? new (family('animation'))(animations, this.room.entities, this.animationHost()) : undefined;
     // What rests on a moving platform (lot P-2b, greg answer 211: objects placed on it, linked to it
@@ -805,7 +813,7 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || entity.slime !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || entity.slime !== undefined || this.animatedBodies.has(entity.id) || turnedOf(entity) !== undefined || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
@@ -966,7 +974,19 @@ export class World {
       layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
       // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
       robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true,
+    });
+    if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
+      layers: this.layers, holes: this.pits, blocks: this.blocks, player: this.player, radius: this.size.radius,
+      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity),
+      riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
+      ground: (x, z, below) => groundAt(this.layers.ground, this.locate, x, z, 0.01, below, this.barred),
+      held: block => (block.grippable === true && this.gripper.out(block)) || this.gripper.drag?.entity === block,
+      clear: this.clearOfRobot,
+      leaves: id => this.detours?.forget(id),
+      event: (entity, event) => { this.reactions?.courier(entity, event); this.changes++; },
+      moved: () => { this.commitOutputs(this.blocks.signals(), true); this.changes++; },
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
@@ -1184,6 +1204,7 @@ export class World {
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
       companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
+      courier: (order: Extract<Step, { do: 'courier' }>) => { if (this.couriers?.order(order.entity, order.order, order.load, order.to)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
@@ -1411,6 +1432,7 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.companions ? { companions: this.companions.snapshot() } : {}),
+      ...(this.couriers ? { couriers: this.couriers.snapshot() } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.zPets.count ? { zPets: this.zPets.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
@@ -1508,7 +1530,9 @@ export class World {
     this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
+    if (this.animation) for (const [id, offset] of this.animation.offsets) if (this.pivoting?.moves(id)) this.pivoting.set(id, offset, this.animation.turns.get(id)?.angles ?? ORIGIN, this.animation.turns.get(id)?.pivot);
     this.detours?.restore(state.detours);
+    if (!(this.couriers?.restore(state.couriers) ?? !state.couriers)) return false;
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
@@ -2470,6 +2494,10 @@ export class World {
       const whole = wholeOf(entity);
       if (whole !== entity) return partAt(entity as BlockPart, this.where(whole), this.blocks.angle(entity));
     }
+    if (this.pivoting?.holds(entity.id)) {
+      const [x, y, z] = turnedOf(entity) ? entity.position : this.pivoting.centre(entity);
+      return place(out, x, y, z);
+    }
     // Optical bench: an entity mounted on a carriage moves with its slider.
     if (entity.mount !== undefined && !this.gripper.position(entity, this.player, this.heading)) {
       const carrier = this.entities.get(entity.mount);
@@ -2554,8 +2582,18 @@ export class World {
     if (entity.mechanism?.type === 'push-block') {
       return this.touches(entity, at, x, z, floor);
     }
-    return Math.abs(x - at[0]) < this.size.radius + size[0] / 2 &&
-      Math.abs(z - at[2]) < this.size.radius + size[2] / 2;
+    const { radius } = this.size;
+    if (!(Math.abs(x - at[0]) < radius + size[0] / 2 && Math.abs(z - at[2]) < radius + size[2] / 2)) return false;
+    // One that an animation turns: its cells cover it from a little too far, its box itself decides.
+    const turned = this.pivoting && turnedOf(entity);
+    return !turned || this.meetsTurned(turned, this.barred?.has(entity) === true, x, z, floor);
+  }
+
+  /** The same, for a box an animation turns, at its exact angle. */
+  private meetsTurned(box: TurnedBox, barred: boolean, x: number, z: number, floor: number) {
+    const { radius } = this.size;
+    const low = floor + (barred ? 0 : STEP_HEIGHT), high = floor + this.body.height;
+    return box.meets(x, (low + high) / 2, z, radius, (high - low) / 2, radius);
   }
 
   /** Whether R-01's hull, its feet at `floor`, is in this block; `touch`: how (a block of several boxes: only those at its height). */
@@ -2976,6 +3014,8 @@ export class World {
   slimes: Slimes | undefined;
   /** Mobile robots that go round what bars their way (ROBOTS-2, docs/217); only with one. */
   private detours: Detours | undefined;
+  /** Mobile robots that follow R-01 or carry a crate (ROBOTS-3, docs/229); only with one. */
+  private couriers: Couriers | undefined;
   /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
   companions: Companions | undefined;
   private readonly companionScratch: Position = [0, 0, 0];
@@ -3119,7 +3159,8 @@ export class World {
       signal: entity => this.signals.get(entity),
       output: entity => this.outputs.get(entity),
       commit: updates => this.commitOutputs(updates),
-      blocked: (id, offset) => {
+      blocked: (id, offset, turn) => {
+        if (this.pivoting?.moves(id)) return this.turnTo(id, offset, turn, pushables);
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return true;
@@ -3147,7 +3188,7 @@ export class World {
           for (const body of bodies) {
             if (!body.solid) continue;
             const place = this.position(body);
-            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size) && !this.couriers?.bears(id, block.id);
           }
         }
         // The vehicles of a production line keep their distance: one waits behind the other.
@@ -3164,7 +3205,8 @@ export class World {
         current[0] = sx; current[1] = sy; current[2] = sz;
         return hit;
       },
-      shift: (id, offset) => {
+      shift: (id, offset, turn) => {
+        if (this.pivoting?.moves(id)) { this.turnTo(id, offset, turn); return; }
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return;
@@ -3210,6 +3252,43 @@ export class World {
       robotPose: () => ({ position: this.player, heading: this.heading, turning: this.traction.state.angularSpeed }),
       locate: id => { const entity = this.entities.get(id); return entity && this.position(entity); },
     };
+  }
+
+  /**
+   * Turns a solid, and what it carries, to where its clips want it (docs/224). With `pushables`, only
+   * tries: true when R-01 or one of those blocks is in the way. R-01 standing on it goes along.
+   */
+  private turnTo(id: string, offset: Readonly<Position>, turn: SolidTurn | undefined, pushables?: readonly Entity[]): boolean {
+    const turning = this.pivoting!, engine = this.animation!;
+    const boxes = turning.boxes(id);
+    const riding = this.fall === 0 && boxes.some(box => box.cells.some(cell => this.ridesOn(cell)));
+    // A try needs the boxes alone, unless R-01 rides them: its new place is asked of all bodies.
+    const whole = !pushables || riding;
+    turning.set(id, offset, turn?.angles ?? ORIGIN, turn?.pivot, whole);
+    const [px, py, pz] = this.player;
+    // Leaning, it slides under R-01, which stands on it as on any ground.
+    const carried = riding ? turning.carry(id, this.player) : undefined;
+    // The robot action « tourne avec ce qui le porte » (`carried`) turns it already: not twice.
+    const follows = carried?.turn !== undefined && !this.spin;
+    if (follows) [this.player[0], this.player[2]] = [carried.to[0], carried.to[2]];
+    if (carried?.turn !== undefined && carried.to[1] > py) this.player[1] = carried.to[1];
+    if (!pushables) {
+      if (follows) {
+        this.heading = Math.atan2(Math.sin(this.heading + carried.turn!), Math.cos(this.heading + carried.turn!));
+        this.moving = true;
+      }
+      return false;
+    }
+    const [x, y, z] = this.player;
+    const hit = (carried?.turn !== undefined ? this.collides(x, z) : boxes.some(box => !box.cells.some(cell => this.within.has(cell)) && this.meetsTurned(box, this.barred !== undefined && box.cells.some(cell => this.barred!.has(cell)), x, z, y))) ||
+      pushables.some(block => {
+        const at = this.position(block), [w, h, d] = block.size;
+        return boxes.some(box => box.meets(at[0], at[1], at[2], w / 2, h / 2, d / 2, this.blocks.angle(block)));
+      });
+    this.player[0] = px; this.player[1] = py; this.player[2] = pz;
+    const now = engine.turns.get(id);
+    turning.set(id, engine.offset(id), now?.angles ?? ORIGIN, now?.pivot, whole);
+    return hit;
   }
 
   /** R-01 on a turntable goes round with it, its heading too, unless something is in its way. */
@@ -3422,6 +3501,8 @@ export class World {
     let beside: Entity[] | undefined;
     for (const entity of this.pushables) {
       if (!this.hits(entity, x, z, floor)) continue;
+      // On a robot (docs/229): like a wall.
+      if (this.blocks.seated.has(entity.id)) return speed;
       if (!block) block = entity;
       // Two blocks at once: only small ones go along with the first.
       else if (this.blocks.small(entity)) (beside ??= []).push(entity);
@@ -3603,7 +3684,7 @@ export class World {
       const whole = wholeOf(entity);
       if (whole !== entity) return partAt(entity as BlockPart, this.where(whole), this.blocks.angle(entity));
     }
-    if (this.still.has(entity)) return entity.position;
+    if (this.still.has(entity) || (this.pivoting && turnedOf(entity))) return entity.position;
     // A block in R-01's hands or in the air (MAINS-9) stops nothing.
     if (entity.solid && entity.grippable && this.gripper.out(entity)) return this.blocks.position(entity) ?? entity.position;
     // A body whose place is only stored (a pushed block, an object put down, a switch): where
@@ -4414,6 +4495,7 @@ export class World {
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     this.detours?.step(seconds);
+    this.couriers?.step(seconds);
     if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
@@ -4775,7 +4857,7 @@ export class World {
     let nearest: Entity | undefined;
     let reach = Infinity;
     for (const entity of this.grippables) {
-      if (only !== undefined && entity.id !== only) continue;
+      if ((only !== undefined && entity.id !== only) || this.blocks.seated.has(entity.id)) continue;
       if (this.gripper.flying(entity) || (things.length && (things.includes(entity) || !this.gripper.free(entity)))) continue;
       const contact = this.position(entity);
       const distance = this.gripper.reaches(entity, contact, this.player, this.heading);
@@ -4791,7 +4873,7 @@ export class World {
     if (top && top !== nearest && this.gripper.reaches(top, this.position(top), this.player, this.heading) !== undefined && (!things.length || this.gripper.free(top))) nearest = top;
     // Nothing to take: a block to drag (MAINS-5).
     if (!nearest && !this.gripper.drag) for (const entity of this.draggables) {
-      if (only !== undefined && entity.id !== only) continue;
+      if ((only !== undefined && entity.id !== only) || this.blocks.seated.has(entity.id)) continue;
       const distance = this.gripper.grabs(entity, this.position(entity), this.blocks.angle(entity), this.player, this.heading);
       if (distance !== undefined && distance < reach) {
         nearest = entity;

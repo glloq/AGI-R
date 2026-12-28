@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { easings, turns } from './easing';
+import { DRAWN, easings, turns, type DrawnCurve } from './easing';
 import { propertyIds } from './properties';
 import { animationCues } from './cues';
 import { GESTURE_LIMITS, gestureSchema } from './gesture';
@@ -24,9 +24,12 @@ const time = num(0, ANIMATION_LIMITS.duration);
 
 const value = z.union([z.number(), z.boolean(), color, list(z.number(), 2, 3)]);
 const easing = z.enum(easings);
+/** How a key is reached: a named interpolation, or a curve drawn by the author (docs/227). */
+export const easeShape = z.union([easing, list(z.tuple([num(0.001, 0.999), num(DRAWN.low, DRAWN.high)]), 1, DRAWN.points).check(
+  z.refine((points: DrawnCurve) => points.every((point, index) => !index || point[0] > points[index - 1]![0]), 'Courbe dessinée : les points avancent dans le temps.'))]);
 
 /** One key: time (s), value, and how the value is reached from the previous key. */
-const key = z.strictObject({ t: time, v: value, ease: z.optional(easing) });
+const key = z.strictObject({ t: time, v: value, ease: z.optional(easeShape) });
 
 /** Phase shift between the targets of one track, so a row of lamps does not move as one. */
 const stagger = z.strictObject({
@@ -177,7 +180,7 @@ export const trackSchema = z.discriminatedUnion('type', [
   /** A named signal of the clip, read in the signal graph by an « état / valeur d’animation » block. */
   z.strictObject({
     ...common, type: z.literal('signal'), channel: id, kind: z.enum(['boolean', 'number']),
-    keys: list(z.strictObject({ t: time, v: z.union([z.boolean(), num(-1e6, 1e6)]), ease: z.optional(easing) }), 1, ANIMATION_LIMITS.keys),
+    keys: list(z.strictObject({ t: time, v: z.union([z.boolean(), num(-1e6, 1e6)]), ease: z.optional(easeShape) }), 1, ANIMATION_LIMITS.keys),
   }),
   z.strictObject({ ...common, type: z.literal('events'), events: list(event, 1, 64) }),
   /**
@@ -187,7 +190,7 @@ export const trackSchema = z.discriminatedUnion('type', [
    */
   z.strictObject({
     ...common, type: z.literal('camera'),
-    shots: list(z.strictObject({ t: time, camera: id, ease: z.optional(easing), view: z.optional(cameraViewSchema) }), 1, 32),
+    shots: list(z.strictObject({ t: time, camera: id, ease: z.optional(easeShape), view: z.optional(cameraViewSchema) }), 1, 32),
     path: z._default(z.enum(['linear', 'smooth', 'flow']), 'linear'),
   }),
   z.strictObject({ ...common, type: z.literal('robot'), actions: list(robotAction, 1, 32) }),

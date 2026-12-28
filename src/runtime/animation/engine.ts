@@ -2,6 +2,9 @@ import { ease } from '../../content/animation/easing';
 import { properties, type AnimationValue } from '../../content/animation/properties';
 import { flowing, placeView, sight, sighted } from '../../content/animation/camera-view';
 import type { animationCues, animationMoods, Animations, CameraView, RobotAction } from '../../content/animation/schema';
+import { Turning } from './turning';
+import { turnedObstacles } from '../../content/animation/turning';
+import type { Entity } from '../../content/room';
 import { compileAnimations, foldTime, sampleChannel, sampleWriter, type CompiledAnimations, type CompiledClip, type Gate, type PropertyGroup } from './compile';
 
 /**
@@ -18,6 +21,11 @@ type Signal = boolean | number;
 type Vec3 = [number, number, number];
 export type PlayerStatus = 'idle' | 'playing' | 'paused' | 'done';
 
+/** How a solid stands turned (docs/224): degrees about each axis, and the point it turns about, from its middle. */
+export interface SolidTurn { readonly angles: Vec3; readonly pivot: Vec3 }
+/** A solid clips move, turn, or both: it goes as a whole, or stays. */
+interface Mover { readonly target: string; offset?: PropertyGroup; turn?: PropertyGroup; readonly writers: PropertyGroup['writers'][number][] }
+
 export interface AnimationHost {
   /** World time in seconds (ambient clips follow it). */
   readonly seconds: number;
@@ -29,10 +37,10 @@ export interface AnimationHost {
   output(entity: string): Signal | undefined;
   /** Commits outputs to the signal graph; false when the change was refused. */
   commit(updates: readonly (readonly [string, Signal])[]): boolean;
-  /** Whether moving a solid to `offset` (from where the room puts it) would hit the robot or a block. */
-  blocked(entity: string, offset: Readonly<Vec3>): boolean;
-  /** Moves a solid to `offset`, carrying the robot standing on it. */
-  shift(entity: string, offset: Readonly<Vec3>): void;
+  /** Whether moving a solid to `offset` (from where the room puts it), turned as `turn` says, would hit the robot or a block. */
+  blocked(entity: string, offset: Readonly<Vec3>, turn?: SolidTurn): boolean;
+  /** Moves a solid to `offset`, turned as `turn` says, carrying the robot standing on it. */
+  shift(entity: string, offset: Readonly<Vec3>, turn?: SolidTurn): void;
   /** Called once after solids moved in a tick (beams and projections follow). */
   moved(): void;
   /** One instantaneous robot action through its real capabilities; false when refused. */
@@ -93,6 +101,8 @@ export interface AnimationSnapshot {
   controllers: Record<string, number>;
   /** Solids held away from where their clips put them (see `snapshot`). */
   held?: Record<string, [number, number, number]>;
+  /** And how those are turned (docs/224). */
+  turned?: Record<string, SolidTurn>;
 }
 
 export interface AnimationLogEntry { readonly time: number; readonly clip: string; readonly what: string }
@@ -105,6 +115,12 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const LOG_SIZE = 200;
 
 export class AnimationEngine {
+  /** The obstacles these clips turn (docs/224): the world takes their bodies before it makes the engine. */
+  static turning(animations: Animations | undefined, entities: readonly Entity[]): Turning | undefined {
+    const found = turnedObstacles(entities, animations?.clips ?? []);
+    return found && new Turning(entities, found);
+  }
+
   readonly compiled: CompiledAnimations;
   private readonly players: Player[];
   private readonly stateful: Player[];
@@ -113,6 +129,9 @@ export class AnimationEngine {
   private readonly lightBase = new Map<string, boolean>();
   /** Offsets of the solids animations move, as applied (the world adds them to positions). */
   readonly offsets = new Map<string, Vec3>();
+  /** Turns of the solids whose obstacle turns with them, as applied. */
+  readonly turns = new Map<string, SolidTurn>();
+  private readonly movers: readonly Mover[];
   /** Sounds and robot moods asked for during the last tick. */
   readonly cues: AnimationCue[] = [];
   /** Steady values instead of fast flashes (reduced animations): visual properties only. */
@@ -132,6 +151,7 @@ export class AnimationEngine {
   private readonly result: number[] = [];
   /** Where a solid is about to go (the host reads it at once and keeps nothing). */
   private readonly next: Vec3 = [0, 0, 0];
+  private readonly nextTurn: SolidTurn = { angles: [0, 0, 0], pivot: [0, 0, 0] };
   private readonly updates: (readonly [string, Signal])[] = [];
 
   /**
@@ -154,7 +174,18 @@ export class AnimationEngine {
       }
       else if (mechanism.type === 'animation-state' || mechanism.type === 'animation-value') this.readings.push({ entity: entity.id, player, read: mechanism.read ?? '', channel: mechanism.channel });
     }
-    for (const group of this.compiled.functional) if (group.property === 'motion.offset') this.offsets.set(group.target, [0, 0, 0]);
+    const movers = new Map<string, Mover>();
+    for (const group of this.compiled.functional) {
+      const turning = group.property === 'transform.rotation';
+      if (!turning && group.property !== 'motion.offset') continue;
+      let mover = movers.get(group.target);
+      if (!mover) movers.set(group.target, mover = { target: group.target, writers: [] });
+      mover.writers.push(...group.writers);
+      if (turning) mover.turn = group; else mover.offset = group;
+      this.offsets.set(group.target, [0, 0, 0]);
+      if (turning) this.turns.set(group.target, { angles: [0, 0, 0], pivot: [0, 0, 0] });
+    }
+    this.movers = [...movers.values()];
     if (!preview) for (const player of this.stateful) if (player.clip.clip.autoplay) this.start(player);
   }
 
@@ -619,17 +650,15 @@ export class AnimationEngine {
     let moved = false;
     for (let pass = 0; pass < 2; pass++) {
       let refused = false;
-      for (const group of this.compiled.functional) {
-        if (group.property !== 'motion.offset' || group.writers.some(writer => this.players[writer.track.clip]!.aside !== undefined)) continue;
-        const value = this.evaluate(group, this.result) as readonly number[];
-        const current = this.offsets.get(group.target)!;
-        if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
-        const next = this.next;
-        next[0] = value[0]!; next[1] = value[1]!; next[2] = value[2]!;
-        if (this.host.blocked(group.target, next)) {
+      for (const mover of this.movers) {
+        if (mover.writers.some(writer => this.players[writer.track.clip]!.aside !== undefined)) continue;
+        if (!this.wanted(mover)) continue;
+        const { next } = this;
+        const turn = mover.turn && this.nextTurn;
+        if (this.host.blocked(mover.target, next, turn)) {
           this.dirty = true;
           if (pass > 0) continue;
-          for (const writer of group.writers) {
+          for (const writer of mover.writers) {
             const player = this.players[writer.track.clip]!;
             if (player.status !== 'playing' || player.head === player.previous) continue;
             if (!player.blocked) this.note(player, 'bloquée par un obstacle');
@@ -643,13 +672,40 @@ export class AnimationEngine {
           continue;
         }
         if (pass === 0 && refused) continue;
-        this.host.shift(group.target, next);
-        current[0] = next[0]; current[1] = next[1]; current[2] = next[2];
+        this.host.shift(mover.target, next, turn);
+        this.applied(mover.target, next, turn);
         moved = true;
       }
       if (!refused) break;
     }
     if (moved) this.host.moved();
+  }
+
+  /** Where the clips want a solid, left in `next` and `nextTurn`; false when it is there. */
+  private wanted({ target, offset, turn }: Mover) {
+    const { next, nextTurn: { angles, pivot } } = this;
+    const same = (a: Readonly<Vec3>, b: Readonly<Vec3>) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9 && Math.abs(a[2] - b[2]) < 1e-9;
+    const read = (group: PropertyGroup | undefined, out: Vec3) => {
+      const value = group && this.evaluate(group, this.result) as readonly number[];
+      for (let axis = 0; axis < 3; axis++) out[axis] = value?.[axis] ?? 0;
+    };
+    read(offset, next);
+    const still = same(next, this.offsets.get(target)!);
+    if (!turn) return !still;
+    read(turn, angles);
+    const now = this.turns.get(target)!;
+    // Nothing turns it now: its pivot does not matter, the last one stays.
+    const about = angles.some(value => value !== 0) ? turn.pivot ?? ZERO : now.pivot;
+    for (let axis = 0; axis < 3; axis++) pivot[axis] = about[axis]!;
+    return !still || !same(angles, now.angles) || !same(pivot, now.pivot);
+  }
+
+  private applied(target: string, offset: Readonly<Vec3>, turn: SolidTurn | undefined) {
+    const current = this.offsets.get(target)!, now = this.turns.get(target);
+    for (let axis = 0; axis < 3; axis++) {
+      current[axis] = offset[axis]!;
+      if (now && turn) { now.angles[axis] = turn.angles[axis]!; now.pivot[axis] = turn.pivot[axis]!; }
+    }
   }
 
   /** Fires what lies between the previous play position and the new one, then ends the clip if it got there. */
@@ -982,14 +1038,14 @@ export class AnimationEngine {
     // seek, an interruption moved its clip away): that place is saved, or a reload would put the
     // solid in the obstacle (the robot) and refuse the save.
     let held: Record<string, [number, number, number]> | undefined;
-    for (const group of this.compiled.functional) {
-      if (group.property !== 'motion.offset') continue;
-      const value = this.evaluate(group, this.result) as readonly number[];
-      const current = this.offsets.get(group.target)!;
-      if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
-      (held ??= {})[group.target] = [current[0], current[1], current[2]];
+    let turned: Record<string, SolidTurn> | undefined;
+    for (const mover of this.movers) {
+      if (!this.wanted(mover)) continue;
+      (held ??= {})[mover.target] = [...this.offsets.get(mover.target)!];
+      const now = this.turns.get(mover.target);
+      if (now) (turned ??= {})[mover.target] = { angles: [...now.angles], pivot: [...now.pivot] };
     }
-    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])), ...(held ? { held } : {}) };
+    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])), ...(held ? { held } : {}), ...(turned ? { turned } : {}) };
   }
 
   /**
@@ -1002,6 +1058,7 @@ export class AnimationEngine {
     const controllers = new Map(this.controllers.map(controller => [controller.entity, controller]));
     if (!Object.keys(state.clips).every(id => stateful.has(id)) || !Object.keys(state.controllers).every(id => controllers.has(id))) return false;
     if (state.held && !Object.keys(state.held).every(id => this.offsets.has(id))) return false;
+    if (state.turned && !Object.keys(state.turned).every(id => this.turns.has(id))) return false;
     for (const [id, saved] of Object.entries(state.clips)) {
       const player = stateful.get(id)!;
       if (saved.g >= player.clip.gates.length) return false;
@@ -1024,11 +1081,9 @@ export class AnimationEngine {
     this.order = state.order;
     // Solids are where their clips put them (positions derive from play positions), except those
     // the save shows held elsewhere by an obstacle.
-    for (const group of this.compiled.functional) {
-      if (group.property !== 'motion.offset') continue;
-      const value = state.held?.[group.target] ?? this.evaluate(group, this.result) as readonly number[];
-      const current = this.offsets.get(group.target)!;
-      current[0] = value[0]!; current[1] = value[1]!; current[2] = value[2]!;
+    for (const mover of this.movers) {
+      this.wanted(mover);
+      this.applied(mover.target, state.held?.[mover.target] ?? this.next, state.turned?.[mover.target] ?? this.nextTurn);
     }
     this.dirty = true;
     this.change++;
@@ -1058,6 +1113,8 @@ export class AnimationEngine {
   stray(clip: string, turn: number | undefined, head?: number) {
     const player = this.find(clip)!;
     if (player.aside === turn && head === undefined) return;
+    // A commanded route that never left has no picture to turn yet.
+    if (turn !== undefined && player.status === 'idle') this.start(player);
     player.aside = turn;
     if (head !== undefined) { player.head = head; player.mark = head; player.blocked = false; }
     this.dirty = true;

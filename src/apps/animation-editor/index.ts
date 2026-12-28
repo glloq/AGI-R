@@ -3,6 +3,8 @@ import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
 import { levelPaletteFields } from '../palette-fields';
 import { robotBody } from './robot-body';
+import { audioProfileOf } from '../../content/audio-profiles';
+import { designProfileOf } from '../../content/resources/profile';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
@@ -40,6 +42,7 @@ import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
 import { mountBehaviours, mountLogic } from './panes';
 import { LiveRun } from './live-run';
+import { LiveSounds } from './live-sounds';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { mountCycles } from './cycle-pane';
 import { motionCycles } from '../../content/motion-cycle';
@@ -75,7 +78,7 @@ const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
 
 /** `share`: part of the height below the Studio's top bar that the dock takes when the view is over it; `place`: where the view stands. */
-interface Prefs { share: number; place: ViewPlace; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean> }
+interface Prefs { share: number; place: ViewPlace; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean>; /** « Voir tourner » is heard. */ sounds: boolean }
 // v2: the dock's height became a share of the window (v1 stored pixels, for a view that came first).
 const PREFS_KEY = 'agi-r.animation-editor.v2';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
@@ -86,7 +89,7 @@ const VIEW_MIN = 200;
 const DOCK_MIN = 180;
 /** Up to this width the Studio stacks its panels in one column (style.css). */
 const ONE_COLUMN = 900;
-const defaults = (): Prefs => ({ share: SHARE.initial, place: 'side', wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'selection', aids: { paths: true, pivots: true, ghosts: false, cameras: true } });
+const defaults = (): Prefs => ({ share: SHARE.initial, place: 'side', wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'selection', aids: { paths: true, pivots: true, ghosts: false, cameras: true }, sounds: true });
 function loadPrefs(): Prefs {
   const base = defaults();
   try {
@@ -98,7 +101,7 @@ function loadPrefs(): Prefs {
       // Looking through a camera is a moment, not a habit: the mode never opens on it.
       // Layouts saved before the view went to the inspector follow the chosen object, like a first visit.
       view: stored.view === 'top' || stored.view === 'free' || stored.view === 'robot' || (stored.view === 'subject' && stored.place) ? stored.view : base.view,
-      aids: { ...base.aids, ...(typeof stored.aids === 'object' ? stored.aids : {}) },
+      aids: { ...base.aids, ...(typeof stored.aids === 'object' ? stored.aids : {}) }, sounds: stored.sounds !== false,
     };
   } catch {
     return base;
@@ -420,6 +423,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       // The level runs in the view: it goes on with the change, in this view or the one that replaced it.
       const run = live;
       try { run.follow(current); } catch { endLive(); }
+      if (live) liveSounds?.attach(live.world);
       if (live && session !== attached) session.edit.live(() => run.world, liveTick);
     }
     if (!live) session.edit.animation(preview.engine, onTick);
@@ -432,14 +436,38 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   // ---- The level running in the view (« Voir tourner » of « Cycles », FINITION-5) ------------------
   let live: LiveRun | undefined;
   let liveShown = 0;
+  /** What is heard of it, from where the view looks (docs/227). */
+  let liveSounds: LiveSounds | undefined;
+  let livePlayer: SoundPlayer | undefined;
+  function listenLive(run: LiveRun) {
+    const { settings } = run.world.room;
+    const player = livePlayer = new SoundPlayer(soundEnabled, settings?.audio, settings?.soundLibrary, Math.random, { profile: audioProfileOf(designProfileOf(settings)), files: settings?.soundFiles });
+    void player.prepare();
+    const heard = liveSounds = new LiveSounds(player, () => lab.session().edit.cameraPose.target, () => { dock.dataset.animLiveSounds = `${player.played}:${player.lastCue}`; });
+    heard.on = prefs.sounds;
+    heard.attach(run.world);
+    run.stepped = () => heard.cues();
+  }
+  /** The run is over, or left behind: nothing of it is heard any more. */
+  function forgetLive() {
+    live = undefined;
+    liveSounds?.end();
+    liveSounds = undefined;
+    livePlayer?.dispose();
+    livePlayer = undefined;
+  }
+  // A hidden page draws nothing: its belts would go on humming.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) liveSounds?.hush(); }, { signal: lifetime.signal });
   function liveTick() {
     if (!live) return;
     live.tick();
+    liveSounds?.tick();
+    if (livePlayer) dock.dataset.animLiveLoops = String(Object.keys(livePlayer.loopGains).length);
     const seconds = Math.floor(live.seconds);
     if (seconds !== liveShown) { liveShown = seconds; cyclePane.tick(); }
   }
   function endLive() {
-    live = undefined;
+    forgetLive();
     lab.session().edit.live();
   }
   /** The view goes to what is about to run: the chosen object, else the machines and their belts, else the rounds. */
@@ -471,6 +499,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const run = live;
       run.speed = speed;
       liveShown = 0;
+      listenLive(run);
       lab.session().edit.live(() => run.world, liveTick);
       if (prefs.view !== 'free' && !looking && !cameraView) viewRunning(current);
     } else {
@@ -1214,6 +1243,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     held: (entity, property) => pending.get(entity)?.has(property) === true,
     live: () => live,
     setLive,
+    liveSound: () => prefs.sounds,
+    setLiveSound(on) {
+      prefs.sounds = on;
+      savePrefs();
+      if (!liveSounds) return;
+      liveSounds.on = on;
+      if (!on) liveSounds.hush();
+    },
     openClip, setTrack, createClip,
     select,
     seek,
@@ -1644,7 +1681,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         clearInterval(poll);
         poll = 0;
       } else {
-        live = undefined;
+        forgetLive();
         // The level plays: the same panel reads the game's engine, and the test tools act on the real simulation.
         preview = undefined;
         attached = session;
@@ -1917,7 +1954,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     robotPane.rest();
     cancelRecording();
     on = false;
-    live = undefined;
+    forgetLive();
     clearInterval(poll);
     poll = 0;
     if (preview?.running) preview.pause();

@@ -28,6 +28,7 @@ Un déclencheur est un **instant**. Plusieurs déclencheurs veulent dire « l'un
 | `terminal` | un terminal programmé dit, reçoit ou accepte quelque chose |
 | `capsule` | R-01 commence sa recharge, est rechargé |
 | `slime`, `companion`, `clerk`, `z-pet` | un personnage fait quelque chose |
+| `courier` | un robot mobile rejoint R-01 ou le perd, prend sa caisse, la dépose, est bloqué, est revenu ([229](../229-robots-qui-suivent-et-portent.md)) |
 | `shot` | le laser de R-01 touche l'objet |
 | `becomes-true` | une condition entière devient vraie (« les deux plaques **et** R-01 replié ») |
 
@@ -58,6 +59,7 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `zia`, `dialogue`, `zia-network` | une IA écrit, lancer un dialogue, couper ou rétablir le réseau, partout ou dans une pièce (`room`, [213](../213-reseau-et-haut-parleurs.md)) |
 | `terminal` | commander un terminal programmé |
 | `slime`, `companion`, `clerk`, `z-pet` | faire agir un personnage |
+| `courier` | un robot mobile suit R-01, reste, revient, porte une caisse, la pose |
 | `place-block` | remettre une caisse à sa place |
 | `scores`, `lose` | afficher les scores, faire perdre la partie |
 

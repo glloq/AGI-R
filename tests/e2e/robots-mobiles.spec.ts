@@ -1,7 +1,7 @@
 // Lot ROBOTS-1 (docs/133) : un robot mobile du kit se pose depuis Outils › Plateformes › Robots, et sa fiche
 // « Déplacement » le fait partir seul, avec un trajet que l'on allonge point par point.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, frameSelection, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, frameSelection, openTestRoom, openTool, selectEntity } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -56,4 +56,37 @@ test('robot mobile : posé depuis Plateformes, il part tout seul sur son trajet'
   await expect(bar).toBeHidden();
   await expect(sheet.locator('[data-route-points="3"]')).toBeVisible();
   await expect(page.locator('[data-route-handle]')).toHaveCount(3);
+});
+
+// Lot ROBOTS-3 (docs/229) : suivre R-01 ou porter une caisse, dans la fiche puis dans Orchestrer.
+test('robot porteur : sa fiche propose la caisse et l’endroit, Orchestrer lui donne ses ordres', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const box = (id: string, label: string, position: number[], size: number[], more: object = {}) => ({ id, label, solid: true, color: '#8a6f4d', position, size, ...more });
+  const base = fixtureRoom('salles/parcours') as unknown as { entities: object[]; spawn: number[] };
+  const [x, y, z] = base.spawn as [number, number, number];
+  await openTestRoom(page, { ...base, entities: [...base.entities,
+    box('porteur', 'Porteur', [x + 1.5, y + 0.1, z], [0.6, 0.2, 0.6], { model: 'agv' }),
+    box('colis', 'Colis', [x + 1.5, y + 0.2, z + 1.2], [0.4, 0.4, 0.4], { model: 'cargo-crate', mechanism: { type: 'push-block', weight: 1 } }),
+    box('quai', 'Quai', [x + 2.7, y + 0.02, z], [0.6, 0.04, 0.6], { solid: false, mechanism: { type: 'weight-plate', threshold: 1 } })],
+  } as never, { atelier: 'construire' });
+  await selectEntity(page, 'porteur');
+  const sheet = page.locator('[data-robot-courier]');
+  await sheet.locator('summary').click();
+  await sheet.locator('[data-courier-task="carry"]').click();
+  await expect(page.locator('[data-robot-courier="carry"] select[data-courier="load"]')).toHaveValue('colis');
+  await page.locator('select[data-courier="to"]').selectOption('quai');
+  await expect(page.locator('select[data-courier="to"]')).toHaveValue('quai');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-porteur-fiche.png` });
+  await page.locator('[data-courier-task="follow"]').click();
+  await expect(page.locator('[data-robot-courier="follow"] input[data-courier="gap"]')).toHaveValue('0.8');
+  // The same robot in Orchestrer: its orders, then the crate and the place, those of its sheet by default.
+  await page.locator(hooks.atelier.orchestrer).click();
+  await page.locator('[data-logic-new="do"]').click();
+  const card = page.locator('[data-rx-card]');
+  await expect(card.locator('[data-key="do.0.verb"] option')).toHaveCount(5);
+  await card.locator('[data-key="do.0.verb"]').selectOption('courier:carry');
+  await expect(card.locator('[data-key="do.0.load"]')).toHaveValue('');
+  await card.locator('[data-key="do.0.to"]').selectOption('colis');
+  await expect(card.locator('[data-key="do.0.to"]')).toHaveValue('colis');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-porteur-orchestrer.png` });
 });

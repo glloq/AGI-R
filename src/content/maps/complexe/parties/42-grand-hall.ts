@@ -11,7 +11,7 @@ export default {
       'Au nord, en haut : ZIA la voit',
       'depuis son étage (garde-corps).',
       'À l’est : un local posé à 1,5 m,',
-      'sans étage. Les marches y montent.',
+      'sans étage : barrière et pale y tournent.',
       'Le conduit monte à l’étage de ZIA.',
       'Au sol : tapis à virage relevé.',
     ], [6, 1.3, 11.92], '-z', 1.4));

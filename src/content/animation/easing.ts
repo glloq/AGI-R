@@ -4,6 +4,14 @@
  */
 export const easings = ['step', 'linear', 'ease-in', 'ease-out', 'ease-in-out', 'smoothstep', 'sine', 'bounce', 'elastic'] as const;
 export type Easing = typeof easings[number];
+/**
+ * A curve drawn by the author (docs/227): its points `[share of the time, share of the way]`
+ * between the start (0, 0) and the end (1, 1), which are not written; times strictly increasing.
+ */
+export type DrawnCurve = [t: number, v: number][];
+export type EaseShape = Easing | DrawnCurve;
+/** `points` at most; the way may go before the start (`low`) or past the end (`high`). */
+export const DRAWN = { points: 16, low: -1, high: 2 } as const;
 
 export const easingLabels: Record<Easing, string> = {
   step: 'Palier', linear: 'Linéaire', 'ease-in': 'Accélération', 'ease-out': 'Décélération', 'ease-in-out': 'Accélération puis décélération',
@@ -19,10 +27,36 @@ function bounce(t: number) {
   return n * (t -= 2.625 / d) * t + 0.984375;
 }
 
+/**
+ * The drawn curve at `t`: through every point, and never beyond two neighbours (Fritsch-Carlson),
+ * so a value the author did not draw never shows up. Nothing is allocated.
+ */
+function drawn(points: DrawnCurve, t: number): number {
+  const time = (index: number) => (index < 0 ? 0 : points[index]?.[0] ?? 1);
+  const value = (index: number) => (index < 0 ? 0 : points[index]?.[1] ?? 1);
+  /** Slope of the chord that ends at point `index`. */
+  const chord = (index: number) => (value(index) - value(index - 1)) / (time(index) - time(index - 1));
+  const slope = (index: number) => {
+    if (index < 0) return chord(0);
+    const before = chord(index);
+    if (index >= points.length) return before;
+    const after = chord(index + 1);
+    return before * after <= 0 ? 0 : 2 * before * after / (before + after);
+  };
+  let end = 0;
+  while (end < points.length && points[end]![0] <= t) end++;
+  const span = time(end) - time(end - 1);
+  const s = (t - time(end - 1)) / span;
+  const from = value(end - 1), way = value(end) - from;
+  const a = slope(end - 1) * span, b = slope(end) * span;
+  return from + s * (a + s * (3 * way - 2 * a - b + s * (a + b - 2 * way)));
+}
+
 /** Eased share of a segment: 0 at its start, 1 at its end (`step` holds the start value until the end). */
-export function ease(kind: Easing, t: number): number {
+export function ease(kind: EaseShape, t: number): number {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
+  if (typeof kind === 'object') return drawn(kind, t);
   switch (kind) {
     case 'step': return 0;
     case 'linear': return t;
@@ -41,8 +75,8 @@ export function ease(kind: Easing, t: number): number {
  * right, the value goes up. `y0` and `y1` are the heights of the start and end values, so a
  * drawing can show them as lines and an overshoot (« Élastique ») reads above the end line.
  */
-export function easingPath(kind: Easing, width: number, height: number, pad = 2): { readonly d: string; readonly y0: number; readonly y1: number } {
-  const samples = 32;
+export function easingPath(kind: EaseShape, width: number, height: number, pad = 2): { readonly d: string; readonly y0: number; readonly y1: number } {
+  const samples = 48;
   const values = Array.from({ length: samples + 1 }, (_, index) => ease(kind, index / samples));
   const low = Math.min(0, ...values);
   const high = Math.max(1, ...values);
