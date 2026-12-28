@@ -158,8 +158,9 @@ function turnOf(r: readonly number[]): { axis: 'x' | 'y' | 'z'; quarters: number
  * Carries the children along: every entity left unchanged by an edit follows its nearest edited
  * ancestor (same translation, and the same quarter turns about the ancestor's centre). Links to a
  * deleted parent are dropped. Throws when a child cannot follow a turn (a mechanism laid on a side).
+ * `placed`: the parents whose children the plan already put in their place (its numbered walls).
  */
-export function carryChildren<R extends { entities: Entity[] }>(before: { entities: Entities }, after: R): R {
+export function carryChildren<R extends { entities: Entity[] }>(before: { entities: Entities }, after: R, placed?: (parent: string) => boolean): R {
   const previous = new Map(before.entities.map(entity => [entity.id, entity]));
   const present = new Set(after.entities.map(entity => entity.id));
   const changed = new Set(after.entities.filter(entity => {
@@ -170,6 +171,7 @@ export function carryChildren<R extends { entities: Entity[] }>(before: { entiti
   const nearestEdited = (entity: Entity) => {
     let parent = entity.parent;
     for (let depth = 0; parent && depth < 16; depth++) {
+      if (placed?.(parent)) return undefined;
       if (changed.has(parent)) return parent;
       parent = byId.get(parent)?.parent;
     }
