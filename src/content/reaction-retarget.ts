@@ -67,6 +67,7 @@ export function retargetReaction(room: ReactionRoom, reaction: Reaction, swap: R
     when: swapped(reaction.when, map),
     ...(reaction.if ? { if: swapped(reaction.if, map) } : {}),
     do: swapped<Step[]>(reaction.do as Step[], map),
+    ...(reaction.params ? { params: swapped(reaction.params, map) } : {}),
   };
   const words = changes.map(([from, to]) => `« ${byId.get(from)!.label} » → « ${byId.get(to)!.label} »`).join(', ');
   // GROUPES-1: with another object in it, the list is no longer its group.
@@ -118,7 +119,7 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
 export function swapInPuzzle<R extends LevelRoom>(room: R, group: string, from: string, to: string): R {
   const swap = new Map([[from, to], [to, from]]);
   return { ...room, reactions: settled((room.reactions ?? []).map(item => (item.group !== group ? item : {
-    ...item, when: swapped(item.when, swap), ...(item.if ? { if: swapped(item.if, swap) } : {}), do: swapped<Step[]>(item.do as Step[], swap),
+    ...item, when: swapped(item.when, swap), ...(item.if ? { if: swapped(item.if, swap) } : {}), do: swapped<Step[]>(item.do as Step[], swap), ...(item.params ? { params: swapped(item.params, swap) } : {}),
   })), room.objectGroups) };
 }
 

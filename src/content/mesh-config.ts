@@ -1,3 +1,4 @@
+import { playedReactions } from './reaction-blocks';
 import { carriable } from './robot-modes';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
@@ -92,6 +93,7 @@ export function effectiveLod(entity: MeshEntity): Exclude<CollisionLod, 'auto'> 
 const MOVING = new Set<string>(['door', 'slider', 'elevator', 'articulated', 'mirror', 'lens', 'splitter', 'prism', 'aperture', 'gear', 'item', 'optical-filter', 'selector']);
 
 /** Rooms as « Config Mesh » reads them: the animations and the reactions that may move an entity. */
+const NONE: NonNullable<Room['reactions']> = [];
 type MovingRoom = Pick<Room, 'animations'> & { readonly reactions?: Room['reactions'] };
 
 /**
@@ -100,7 +102,7 @@ type MovingRoom = Pick<Room, 'animations'> & { readonly reactions?: Room['reacti
  */
 function animated(entity: Pick<Entity, 'id'>, room?: MovingRoom) {
   if (room?.animations?.clips.some(clip => clip.tracks.some(track => 'targets' in track && (track.targets as readonly string[]).includes(entity.id)))) return true;
-  return room?.reactions?.some(reaction => [...walkSteps(reaction.do)].some(({ step }) => (step.do === 'animate' || step.do === 'behave' || step.do === 'motion') && step.entity === entity.id)) ?? false;
+  return playedReactions(room?.reactions ?? NONE).reactions.some(reaction => [...walkSteps(reaction.do)].some(({ step }) => (step.do === 'animate' || step.do === 'behave' || step.do === 'motion') && step.entity === entity.id));
 }
 
 /** Physical behaviour, read from the data: what moves it decides, never a second field. */

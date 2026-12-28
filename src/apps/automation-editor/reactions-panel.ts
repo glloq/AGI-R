@@ -42,6 +42,8 @@ import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine
 import { ReactionPosing } from './reaction-posing';
 import { groupActions, newGroup } from '../../content/group-words';
 import { givenTo, withGroup, withoutGroup, type GroupStep } from '../../content/object-groups';
+import { settledCalls } from '../../content/reaction-blocks';
+import { callArgs, paramsBox } from './block-params';
 import { groupCard, groupRows } from './object-groups-panel';
 import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } from './saved-motions';
 import { timelineView } from './reaction-timeline-view';
@@ -425,7 +427,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!draft || !room || !editing()) return;
     draft = change(draft);
     const id = draft.id;
-    const candidate: Room = { ...room, reactions: reactions().map(item => (item.id === id ? draft! : item)) };
+    // BLOCS-1: a call keeps only what its block still asks for.
+    const candidate: Room = { ...room, reactions: [...settledCalls(reactions().map(item => (item.id === id ? draft! : item)))] };
     // `save` draws the card once: the stored one when it is taken, the draft with its issue otherwise.
     save(candidate, what);
   }
@@ -901,9 +904,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       ], subject, value => { const first = termChoices(value, value === 'group' ? term : undefined)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'), key, index));
       if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
       const choices = termChoices(subject, term);
-      if ('a' in term) row.append(...operandField({ room: room!, key: `${termKeyPath}.a`, value: term.a, set: a => put({ ...term, a }), label: 'Première valeur' }));
+      if ('a' in term) row.append(...operandField({ room: room!, params: draft?.params, key: `${termKeyPath}.a`, value: term.a, set: a => put({ ...term, a }), label: 'Première valeur' }));
       row.append(select(`${termKeyPath}.is`, choices.map(([value, text]) => [value, text] as const), termKey(term), value => { const made = choices.find(([item]) => item === value); if (made) put(made[2]()); }, 'État'));
-      if ('a' in term) row.append(...operandField({ room: room!, key: `${termKeyPath}.b`, value: term.b, set: b => put({ ...term, b }), label: 'Seconde valeur' }));
+      if ('a' in term) row.append(...operandField({ room: room!, params: draft?.params, key: `${termKeyPath}.b`, value: term.b, set: b => put({ ...term, b }), label: 'Seconde valeur' }));
       if ('value' in term && 'compare' in term) row.append(numberField(`${termKeyPath}.value`, term.value, value => put({ ...term, value }), { label: 'Valeur' }));
       if ('step' in term) {
         const memory = memories().find(item => item.id === term.memory);
@@ -1323,25 +1326,27 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     // A number written, or read elsewhere when the action is done (`from`, lot ORCH-M).
     const from = (written: number, write: (value: number) => Step, name: string, label: string, bounds: { min?: number; max?: number; step?: number } = {}) => {
       const stepped = step as Extract<Step, { from?: unknown }>;
-      return valueField({ room: room!, key: `${key}.${name}`, value: stepped.from ?? written, literal: written, label, ...bounds, folded: stepped.from === undefined,
+      return valueField({ room: room!, params: draft?.params, key: `${key}.${name}`, value: stepped.from ?? written, literal: written, label, ...bounds, folded: stepped.from === undefined,
         set: value => put(typeof value === 'number' ? without(write(value) as typeof stepped, 'from') as Step : { ...stepped, from: value }) });
     };
     switch (step.do) {
       case 'set-number': line.append(...from(step.value, value => ({ ...step, value }), 'value', 'Valeur')); break;
       case 'wait': line.append(...from(step.seconds, seconds => ({ ...step, seconds }), 'seconds', 'Secondes', { min: 0.05, max: REACTION_LIMITS.wait, step: 0.1 }), ' s'); break;
       case 'calc': {
-        line.append('= ', ...valueField({ room: room!, key: `${key}.a`, value: step.a, set: a => put({ ...step, a }), label: 'Première valeur' }));
+        line.append('= ', ...valueField({ room: room!, params: draft?.params, key: `${key}.a`, value: step.a, set: a => put({ ...step, a }), label: 'Première valeur' }));
         line.append(select(`${key}.op`, [['', 'tel quel'], ...calcOps.map(op => [op, calcSigns[op]] as const)], step.op ?? '', op => put(op ? { ...step, op: op as CalcOp, b: step.b ?? 1 } : without(without(step, 'op'), 'b') as Step), 'Opération'));
-        if (step.op && step.b !== undefined) line.append(...valueField({ room: room!, key: `${key}.b`, value: step.b, set: b => put({ ...step, b }), label: 'Seconde valeur' }));
+        if (step.op && step.b !== undefined) line.append(...valueField({ room: room!, params: draft?.params, key: `${key}.b`, value: step.b, set: b => put({ ...step, b }), label: 'Seconde valeur' }));
         break;
       }
       case 'call': {
-        line.append(select(`${key}.reaction`, reactions().filter(item => item.id !== draft?.id || item.id === step.reaction).map(item => [item.id, `« ${item.label} »${item.when.length ? '' : ' (bloc)'}`] as const), step.reaction, reaction => put({ ...step, reaction }), 'Réaction lancée'));
+        const args = callArgs(room!, key, step, draft?.params, put);
+        line.append(select(`${key}.reaction`, reactions().filter(item => item.id !== draft?.id || item.id === step.reaction).map(item => [item.id, `« ${item.label} »${item.when.length ? '' : ' (bloc)'}`] as const), step.reaction, reaction => put({ ...without(step, 'with'), reaction } as Step), 'Réaction lancée'));
         const wait = el('input', { type: 'checkbox', 'data-key': `${key}.wait` });
         wait.checked = step.wait === true;
         wait.onchange = () => put(wait.checked ? { ...step, wait: true } : without(step, 'wait') as Step);
         line.append(el('label', { class: 'rx-check', title: 'L’action suivante part quand elle est finie' }, wait, 'attendre sa fin'),
           button('Ouvrir', { class: 'rx-add', 'data-key': `${key}.open`, title: 'Ouvrir la fiche de cette réaction' }, () => choose({ kind: 'reaction', id: step.reaction })));
+        if (args) line.append(args);
         break;
       }
       case 'choose':
@@ -1779,6 +1784,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!reaction.when.length) when.append(el('p', { class: 'rx-hint', 'data-rx-block': '', text: 'Bloc : il joue quand une autre réaction l’appelle (« + action », « Lancer une réaction »).' }));
     if (reaction.when.length < REACTION_LIMITS.triggers) when.append(button(reaction.when.length ? '+ ou quand…' : '+ quand…', { class: 'rx-add', 'data-key': 'when.add', title: 'Un autre déclencheur : l’un ou l’autre lance la réaction' }, () => openPicker('when', reaction.when.length)));
     fieldset.append(when);
+    if (room && (!reaction.when.length || reaction.params)) fieldset.append(paramsBox(room, reaction, next => changeReaction(next, 'Paramètres du bloc changés : ses appels suivent (Ctrl+Z pour revenir).')));
     // Seulement si
     const only = block('if', 'Seulement si', 'facultatif — vérifié à cet instant', 'filter');
     if (reaction.if) only.append(conditionBox('if', reaction.if, condition => changeReaction(item => { const rest = without(item, 'if'); return condition ? { ...rest, if: condition } : rest; }), true));

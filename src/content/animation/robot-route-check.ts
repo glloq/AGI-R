@@ -1,4 +1,5 @@
-import { walkSteps, type Step } from '../reactions';
+import { playedReactions } from '../reaction-blocks';
+import { walkSteps, type Reaction, type Step } from '../reactions';
 import type { AnimationTrack, Animations, RobotAction } from './schema';
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
@@ -77,7 +78,7 @@ export function movingEntities(animations: Animations | undefined, reactionTarge
 /** The objects the reactions move (any mouvement or behaviour played on an object). */
 export function reactionTargets(reactions: readonly { readonly do: readonly Step[] }[] | undefined): string[] {
   const targets: string[] = [];
-  for (const reaction of reactions ?? []) {
+  for (const reaction of playedReactions((reactions ?? []) as readonly Reaction[]).reactions) {
     for (const { step } of walkSteps(reaction.do)) if (step.do === 'animate' || step.do === 'behave' || step.do === 'motion') targets.push(step.entity);
   }
   return targets;

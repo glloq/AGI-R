@@ -1,3 +1,4 @@
+import { blockId, writtenStep } from '../content/reaction-blocks';
 import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
 import type { ClerkEvent } from '../content/clerk';
@@ -315,8 +316,9 @@ export class Reactions {
 
   /** Ends a reaction in progress (a tool of the test); what it commanded stays as it is. */
   halt(reaction: string) {
-    if (!this.state.running[reaction]) return;
-    this.drop(reaction);
+    const playing = this.playing(reaction);
+    if (!playing.length) return;
+    for (const id of playing) this.drop(id);
     this.note(this.now, 'arrêtée à la main', reaction);
   }
 
@@ -348,7 +350,7 @@ export class Reactions {
     this.revision++;
     if (!this.tracing) return;
     if (this.log.length >= LOG_SIZE) this.log.shift();
-    this.log.push({ time, text, ...(reaction ? { reaction } : {}), ...(step ? { step } : {}) });
+    this.log.push({ time, text, ...(reaction ? { reaction: blockId(reaction) } : {}), ...(step ? { step: writtenStep(step) } : {}) });
   }
 
   // ---- Reading -------------------------------------------------------------------------------
@@ -781,12 +783,13 @@ export class Reactions {
         break;
       case 'terminal': this.host.terminal?.(step); break;
       case 'stop-reaction': {
-        const target = step.reaction ?? reaction.id;
-        if (this.state.running[target]) {
+        // A block is stopped whatever its calls gave it (BLOCS-1).
+        const targets = step.reaction === undefined ? [reaction.id] : this.playing(step.reaction);
+        for (const target of targets) {
           this.drop(target);
           this.note(time, 'arrêtée', target);
         }
-        if (target === reaction.id) return true;
+        if (targets.includes(reaction.id)) return true;
         break;
       }
       default: break;
@@ -832,6 +835,11 @@ export class Reactions {
   // ---- Reading for the atelier and the tests ---------------------------------------------------
 
   /** The action a reaction is at (its main thread, or the first thread of the group it waits for), or undefined when it is not running. */
+  /** What plays for a reaction of the level: itself, or the copies of its block (BLOCS-1), the latest call last. */
+  private playing(reaction: string): string[] {
+    return Object.keys(this.state.running).filter(id => blockId(id) === reaction);
+  }
+
   progress(reaction: string): { readonly step: Step | undefined; readonly wait: number } | undefined {
     const at = this.current(reaction);
     return at && { step: at[0]?.step, wait: at[0]?.wait ?? 0 };
@@ -839,9 +847,10 @@ export class Reactions {
 
   /** Every action a reaction is doing now, one per thread (several when actions go together). */
   current(reaction: string): { readonly step: Step | undefined; readonly wait: number }[] | undefined {
-    const index = this.reactions.findIndex(item => item.id === reaction);
-    const instance = this.state.running[reaction];
-    if (index < 0 || !instance) return undefined;
+    const id = this.playing(reaction).at(-1);
+    const instance = id === undefined ? undefined : this.state.running[id];
+    if (!instance) return undefined;
+    const index = this.reactions.findIndex(item => item.id === id);
     const { ops } = this.programs[index]!;
     const stepAt = (pc: number) => {
       const op = ops[pc];
@@ -850,12 +859,12 @@ export class Reactions {
       return undefined;
     };
     const all = [{ step: stepAt(instance.pc), wait: Math.max(0, instance.wait) }, ...(instance.threads ?? []).map(thread => ({ step: stepAt(thread.pc), wait: Math.max(0, thread.wait) }))];
-    const doing = all.filter(item => item.step !== undefined);
+    const doing = all.flatMap(item => (item.step ? [{ ...item, step: writtenStep(item.step) }] : []));
     return doing.length ? doing : [all[0]!];
   }
 
   get running(): readonly string[] {
-    return Object.keys(this.state.running);
+    return [...new Set(Object.keys(this.state.running).map(blockId))];
   }
 
   memory(id: string): Signal | undefined {

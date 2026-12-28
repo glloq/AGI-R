@@ -48,7 +48,7 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `sound` | jouer un son |
 | `set-memory`, `add-memory`, `toggle-memory`, `calc` | changer une mémoire, calculer, tirer au hasard |
 | `send` | envoyer un message à d'autres réactions |
-| `call`, `stop-reaction` | lancer un bloc (réaction sans déclencheur), arrêter une réaction |
+| `call`, `stop-reaction` | lancer un bloc (réaction sans déclencheur), avec ses paramètres (`with`, [216](../216-blocs-parametres.md)) ; arrêter une réaction |
 | `if`, `choose`, `repeat` | si… sinon ; choisir un cas (le premier vrai, au hasard, chacun son tour) ; répéter N fois, sans fin ou jusqu'à un état |
 | `animate`, `motion`, `behave`, `stop-motion` | faire bouger un objet, rejouer un mouvement enregistré, comportement continu, l'arrêter |
 | `shot`, `camera-back` | cadrer un objet ou R-01, rendre la caméra |

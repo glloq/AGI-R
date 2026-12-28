@@ -1,5 +1,6 @@
 import { liftRiders } from '../lift-cabin';
-import { walkSteps, type Step } from '../reactions';
+import { playedReactions } from '../reaction-blocks';
+import { walkSteps, type Reaction, type Step } from '../reactions';
 import { ridersOf } from '../riders';
 import { behaviour as findBehaviour, validParam } from './behaviours';
 import { properties, validValue, type AnimationTarget } from './properties';
@@ -288,7 +289,7 @@ export function animatedEntities(room: RoomLike): Set<string> {
     }
   }
   // The steps « Animer », « Mouvement continu » and « Mouvement enregistré » of a reaction are clips as well.
-  for (const reaction of room.reactions ?? []) for (const { step } of walkSteps(reaction.do)) if (step.do === 'animate' || step.do === 'motion' || step.do === 'behave') found.add(step.entity);
+  for (const reaction of playedReactions((room.reactions ?? []) as readonly Reaction[]).reactions) for (const { step } of walkSteps(reaction.do)) if (step.do === 'animate' || step.do === 'motion' || step.do === 'behave') found.add(step.entity);
   // Moving platforms (v93, lot P-2) are played as clips too.
   for (const entity of room.entities) if ((entity as { route?: unknown }).route || (entity as { trap?: unknown }).trap || (entity as { spin?: unknown }).spin) found.add(entity.id);
   // The walls and roof of a lift's cabin ride it (lot ASC-1).

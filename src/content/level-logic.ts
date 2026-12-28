@@ -107,6 +107,11 @@ function collect(value: unknown, refs: Refs): void {
   if (action !== undefined) {
     role(refs, o.entity, 'commands');
     if (Array.isArray(o.also)) for (const entity of o.also) role(refs, entity, 'commands');
+    // BLOCS-1: what a call gives its block is commanded there.
+    if (Array.isArray(o.with)) for (const arg of o.with as { entity?: unknown; memory?: unknown }[]) {
+      role(refs, arg.entity, 'commands');
+      if (typeof arg.memory === 'string') { refs.memoriesRead.add(arg.memory); refs.memoriesWritten.add(arg.memory); }
+    }
     if (typeof o.memory === 'string') (memoryWrites.has(action) ? refs.memoriesWritten : refs.memoriesRead).add(o.memory);
     if ((action === 'say' || action === 'lose') && typeof o.text === 'string') for (const id of textMemories(o.text)) refs.memoriesRead.add(id);
     if (action === 'send' && typeof o.message === 'string') refs.sent.add(o.message);
@@ -128,7 +133,7 @@ function collect(value: unknown, refs: Refs): void {
     if (typeof o.memory === 'string') refs.memoriesRead.add(o.memory);
     if (typeof o.clip === 'string') refs.clipsRead.add(o.clip);
   }
-  for (const [key, inner] of Object.entries(o)) if (inner && typeof inner === 'object' && key !== 'value') collect(inner, refs);
+  for (const [key, inner] of Object.entries(o)) if (inner && typeof inner === 'object' && key !== 'value' && key !== 'with') collect(inner, refs);
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;

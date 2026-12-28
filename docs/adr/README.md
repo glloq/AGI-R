@@ -266,3 +266,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0285](0285-zones-de-reseau-dans-leur-piece.md) | Les zones de réseau appartiennent à leur pièce |
 | [0286](0286-valeur-dans-un-texte-par-identifiant.md) | La valeur d'une mémoire dans un texte, gardée par identifiant entre accolades |
 | [0287](0287-groupes-objets-liste-gardee.md) | Une action donnée à un groupe garde la liste de ses objets |
+| [0288](0288-blocs-une-copie-par-appel.md) | Un bloc à paramètres est copié pour chaque appel différent, à l'ouverture |

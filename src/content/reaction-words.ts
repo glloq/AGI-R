@@ -15,7 +15,8 @@ import { plainNumber, plainSeconds } from './mechanism-summary';
 import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { shownText, unknownValues } from './live-text';
-import { type ObjectGroup, memoryDisplays, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { numbersRead } from './reaction-blocks';
+import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -255,10 +256,19 @@ export const robotStateWords: Readonly<Record<RobotState, readonly [is: string, 
   lamp: ['a sa lampe allumée', 'a sa lampe éteinte'], arms: ['a les bras sortis', 'a les bras rangés'], holding: ['tient un objet', 'ne tient rien'],
 };
 export const calcSigns: Readonly<Record<CalcOp, string>> = { add: '+', subtract: '−', multiply: '×', divide: '÷', modulo: 'reste de la division par', min: 'au plus', max: 'au moins' };
+/** BLOCS-1 (docs/216): a number the block asks for, by its name. */
+const paramName = (room: ReactionRoom, id: string) => quoted(room.reactions?.flatMap(item => item.params ?? []).find(param => param.id === id)?.label ?? id);
+/** What a call gives its block: « (Lampe : « Voyant bleu », Durée : 2) ». */
+function givenText(room: ReactionRoom, step: Extract<Step, { do: 'call' }>): string {
+  const params = room.reactions?.find(item => item.id === step.reaction)?.params ?? [];
+  const given = (step.with ?? []).map(arg => `${params.find(param => param.id === arg.param)?.label ?? arg.param} : ${'entity' in arg ? entityName(room, arg.entity) : 'memory' in arg ? memoryName(room, arg.memory) : valueText(room, arg.value)}`);
+  return given.length ? ` (${given.join(', ')})` : '';
+}
 /** A value as the author reads it: « 3 », « Levier », « un nombre au hasard de 1 à 6 ». */
 export function valueText(room: ReactionRoom, value: Value): string {
   if (typeof value === 'number') return plainNumber(value);
   if ('random' in value) return `un nombre au hasard de ${plainNumber(value.random[0])} à ${plainNumber(value.random[1])}`;
+  if ('param' in value) return paramName(room, value.param);
   return 'stat' in value ? `« ${PLAY_STATS[value.stat].label} » (partie)` : 'entity' in value ? entityName(room, value.entity) : memoryName(room, value.memory);
 }
 /** GROUPES-1 (docs/215): the named group an action commands. */
@@ -371,7 +381,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;
-    case 'call': return `Lancer la réaction ${reactionName(room, step.reaction)}${step.wait ? ' et attendre sa fin' : ''}`;
+    case 'call': return `Lancer la réaction ${reactionName(room, step.reaction)}${givenText(room, step)}${step.wait ? ' et attendre sa fin' : ''}`;
     case 'choose': return step.by === 'first' ? `Choisir selon ${step.cases.length} cas` : `Choisir ${step.by === 'random' ? 'au hasard' : 'à tour de rôle'} parmi ${step.cases.length} suites`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
     case 'send': return `Envoyer le message ${quoted(step.message)}`;
@@ -563,6 +573,11 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
       if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
         warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « Répéter sans fin » sans attente s’arrêtera aussitôt. Ajoutez « Attendre » dans la boucle.` });
       }
+    }
+    // BLOCS-1: a parameter that changes nothing.
+    const objects = reactionEntities(reaction), numbers = numbersRead([reaction.do, reaction.if]);
+    for (const param of reaction.params ?? []) if ('entity' in param ? !objects.has(param.entity) : 'memory' in param ? !reactionMemories(reaction).has(param.memory) : !numbers.has(param.id)) {
+      warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : le paramètre ${quoted(param.label)} ne sert dans aucune action. ${'value' in param ? 'Lisez-le avec le maillon à côté d’une valeur.' : 'Nommez son objet dans une action, ou retirez-le.'}` });
     }
     if (reaction.enabled === false) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} est désactivée : elle ne se déclenche jamais.` });
   }

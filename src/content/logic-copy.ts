@@ -59,7 +59,7 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
   for (const reaction of source.reactions ?? []) {
     const names = new Set<string>();
     let clip = false;
-    eachName({ when: reaction.when, if: reaction.if, do: reaction.do }, (key, text) => {
+    eachName({ when: reaction.when, if: reaction.if, do: reaction.do, params: reaction.params }, (key, text) => {
       if (key === 'clip' || key === 'camera') clip = true;
       if (OBJECT_KEYS.has(key) || key === 'action') { if (objects.has(text)) names.add(text); }
     });

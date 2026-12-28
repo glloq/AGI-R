@@ -40,4 +40,4 @@ Modèles ajoutés : « Une surprise au hasard », « Un nombre secret », « Un 
 
 ## Laissé de côté
 
-Blocs avec paramètres. Les groupes d'objets sont faits ([docs/215](215-groupes-objets.md)). Le texte qui affiche la valeur d'une mémoire est fait ([docs/214](214-valeur-dans-un-texte.md)).
+Les blocs avec paramètres sont faits ([docs/216](216-blocs-parametres.md)). Les groupes d'objets sont faits ([docs/215](215-groupes-objets.md)). Le texte qui affiche la valeur d'une mémoire est fait ([docs/214](214-valeur-dans-un-texte.md)).

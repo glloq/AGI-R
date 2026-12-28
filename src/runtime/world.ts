@@ -36,6 +36,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource } from './reaction-state';
 import type { Reactions } from './reactions';
+import { playedReactions } from '../content/reaction-blocks';
 import { commandedInputs, type RobotState, type SayStyle, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
@@ -663,6 +664,8 @@ export class World {
     this.room = currentRoomSchema.parse(input);
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
+    // BLOCS-1 (docs/216): the reactions that play hold a copy of each block a call gives something else to.
+    const played = this.room.reactions?.length ? { ...this.room, reactions: playedReactions(this.room.reactions).reactions as NonNullable<Room['reactions']> } : this.room;
     const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();
     // An exit of a counter that asks for more than the file hears its own yes, not the counter's (docs/197).
     const links: Room['links'] = [...families.of('machines', this.room)?.Clerks.wires(this.room.entities, this.room.links) ?? this.room.links];
@@ -752,7 +755,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
-    this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
+    this.reactionClips = this.room.reactions?.length ? reactionClips(played) : undefined;
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
     // Moving platforms (v93, lot P-2) travel by clips of the same engine, made from their routes.
     const routes = routeClips(this.room);
@@ -890,7 +893,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new (family('reactions'))(played, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);

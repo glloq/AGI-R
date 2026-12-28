@@ -134,6 +134,7 @@ function withoutHiddenNames(room: Room): Room {
   for (const list of [copy.reactions, copy.memories, copy.motions, copy.animations?.clips, copy.animations?.cameras, copy.floorPlan?.rooms]) {
     for (const item of list ?? []) item.label = UNSEEN;
   }
+  for (const param of (copy.reactions ?? []).flatMap(item => item.params ?? [])) param.label = UNSEEN;
   return copy;
 }
 
