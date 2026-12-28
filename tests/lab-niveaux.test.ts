@@ -9,7 +9,7 @@ import { createPiece } from '../src/content/pieces';
 import { reactionObjects } from '../src/content/reaction-words';
 import { floorPlanSchema, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
-import { zoneOverRoom } from '../src/content/zone-room';
+import { zoneOverRoom, zoneWatching } from '../src/content/zone-room';
 import { placeOn, surfaceHit } from '../src/runtime/placement';
 import '../src/runtime/families-all';
 import { World } from '../src/runtime/world';
@@ -74,6 +74,23 @@ describe('une zone sur toute la pièce', () => {
     const zone = { ...createPiece(room, 'zone'), position: [7, 0.5, 1] as [number, number, number] };
     expect(zoneOverRoom(room, zone)).toMatchObject({ label: 'Bureau', zone: { position: [8, 0.5, 2.5], size: [3.4, 1, 4.4] } });
     expect(zoneOverRoom(room, { ...zone, position: [30, 0.5, 30] })).toBeUndefined();
+  });
+
+  it('dans une pièce posée en hauteur, elle se tient sur son sol (docs/219)', () => {
+    const base = plan();
+    const room = build({ doors: [], ducts: [], rooms: [base.rooms[0], { ...base.rooms[1], elevation: 1.5 }] });
+    expect(zoneOverRoom(room, { ...createPiece(room, 'zone'), position: [7, 2, 1] })!.zone.position[1]).toBe(2);
+  });
+
+  it('« R-01 entre dans cette pièce » pose la zone de la pièce, puis reprend la même (docs/219)', () => {
+    const room = build();
+    const first = zoneWatching(room, 'b')!;
+    expect(first).toMatchObject({ made: true, zone: { label: 'Pièce · Bureau', position: [8, 0.5, 2.5], size: [3.4, 1, 4.4] } });
+    const again = { ...room, entities: [...room.entities, first.zone] };
+    expect(zoneWatching(again, 'b')).toEqual({ made: false, zone: first.zone });
+    expect(zoneWatching(again, 'a')!.made).toBe(true);
+    expect(zoneWatching(room, 'absente')).toBeUndefined();
+    expect(roomSchema.safeParse(again).success).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import { roomAtPoint } from './floor-plan';
+import { detach, supportOf } from './hierarchy';
 import type { Entity, Room } from './room';
 
 /** One room of the floor plan as a group of the scene tree: its structure and what is in it. */
@@ -35,7 +36,9 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
   for (const entity of room.entities) {
     if (entity.structure === 'floor' || entity.structure === 'ceiling') {
       // A floor or ceiling lies over one rectangle of its room (a composite room has several).
-      const id = roomAtPoint(plan, entity.position[0], entity.position[1], entity.position[2])?.id;
+      // A ceiling is told by the room under it: it stands as high as the floor of the storey above.
+      const y = entity.structure === 'ceiling' ? entity.position[1] - entity.size[1] / 2 - 0.2 : entity.position[1];
+      const id = roomAtPoint(plan, entity.position[0], y, entity.position[2])?.id;
       if (id) owner.set(entity.id, id);
     } else if (entity.structure) {
       const faced = facedRooms(plan, entity);
@@ -64,6 +67,31 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
     members: room.entities.filter(entity => owner.get(entity.id) === item.id).map(entity => entity.id),
   }));
   return { groups, shared };
+}
+
+/**
+ * docs/219: an object taken out of the room whose floor, wall or ceiling held it (another storey
+ * typed in its height, a drag through a wall) is held by what it now touches, else by nothing. It
+ * was still counted, hidden and moved with its former room.
+ */
+export function heldWhereTheyStand<R extends Pick<Room, 'entities' | 'floorPlan'>>(before: Pick<Room, 'entities'>, after: R): R {
+  const plan = after.floorPlan;
+  if (!plan) return after;
+  const old = new Map(before.entities.map(entity => [entity.id, entity]));
+  const byId = new Map(after.entities.map(entity => [entity.id, entity]));
+  const left = after.entities.filter(entity => {
+    const was = old.get(entity.id);
+    const parent = entity.parent && entity.parent === was?.parent ? byId.get(entity.parent) : undefined;
+    if (entity.structure || !parent?.structure || was!.position.every((value, k) => value === entity.position[k])) return false;
+    const [x, y, z] = parent.position;
+    const homes = parent.structure === 'wall' ? facedRooms(plan, parent) : new Set([roomAtPoint(plan, x, parent.structure === 'ceiling' ? y - parent.size[1] / 2 - 0.2 : y, z)?.id]);
+    const now = roomAtPoint(plan, ...entity.position)?.id;
+    return now !== undefined && !homes.has(now);
+  });
+  if (!left.length) return after;
+  const freed = detach(after, left.map(entity => entity.id));
+  const held = new Map(left.map(entity => [entity.id, supportOf(freed.entities, entity)]));
+  return { ...freed, entities: freed.entities.map(entity => (held.get(entity.id) ? { ...entity, parent: held.get(entity.id)! } : entity)) };
 }
 
 /**

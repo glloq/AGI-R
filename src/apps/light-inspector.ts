@@ -117,7 +117,7 @@ function editRoom(editor: Editor, id: string, patch: (room: PlanRoom) => PlanRoo
   try {
     if (editor.commitPlan(applyFloorPlan(level, plan))) editor.report(`${done} (Ctrl+Z pour revenir)`);
   } catch (error) {
-    editor.report(error instanceof Error ? error.message : String(error));
+    editor.refuse(error instanceof Error ? error.message : String(error));
   }
 }
 

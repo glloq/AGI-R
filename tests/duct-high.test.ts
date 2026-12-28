@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameLevel } from '../src/content/game-export';
 import { roomsOutOfReach } from '../src/content/level-play-checks';
-import { climbTo, levelOptions, topLevel } from '../src/content/duct-floors';
+import { climbAlong, climbTo, levelOptions, topLevel } from '../src/content/duct-floors';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom } from '../src/content/floor-plan';
 import { extendDuct, interpretDuct, setDuctLayout, withDuctStorey } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
@@ -140,6 +140,19 @@ describe('conduits jusqu’aux pièces hautes (CONDUITS-15, docs/212)', () => {
     const corner = climbTo(tower(), 0, [3, 0.6], 0, [[3, 3.2], [12, 3.2]], 3.16, 0.6);
     expect(corner.points).toHaveLength(3);
     expect(refused(tower(), [[3, 0.6], ...corner.points], [0, ...corner.levels])).toBe('accepté');
+  });
+
+  it('tracé d’abord à plat, il monte depuis un point d’avant quand le dernier côté est trop court', () => {
+    const drawn = [[8, 0.6], [1, 0.6], [1, 3.2]] as const;
+    // Assez long depuis le dernier point : rien d'autre ne bouge.
+    expect(climbAlong(tower(), 0, drawn, [0, 0, 0], [[12, 3.2]], 3.16, 0.6)).toMatchObject({ kept: 3 });
+    const near = [[1, 0.6], [6, 0.6], [6, 3.2]] as const;
+    const back = climbAlong(tower(), 0, near, [0, 0, 0], [[12, 3.2]], 3.16, 0.6);
+    expect(back.kept).toBe(1);
+    expect(back.points[0]).toEqual([6, 0.6]);
+    expect(refused(tower(), [near[0], ...back.points], [0, ...back.levels])).toBe('accepté');
+    // Un point déjà monté reste où l'auteur l'a mis.
+    expect(climbAlong(tower(), 0, near, [0.5, 0, 0], [[12, 3.2]], 3.16, 0.6).kept).toBeGreaterThan(1);
   });
 
   it('propose les sols du bâtiment par leur nom', () => {
