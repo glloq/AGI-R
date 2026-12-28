@@ -23,7 +23,7 @@ describe('conduit à tapis courbe (docs/223)', () => {
     expect(checkFloorPlan(made)).toEqual([]);
     const [curve, ...others] = curves(made);
     expect(others).toEqual([]);
-    expect(curve).toMatchObject({ solid: false, size: [0.6, 0.016, 0.6], mechanism: { speed: -1.4, curve: { centre: [-1, 1], inner: 0 } } });
+    expect(curve).toMatchObject({ solid: false, soundGain: 0, size: [0.6, 0.016, 0.6], mechanism: { speed: -1.4, curve: { centre: [-1, 1], inner: 0 } } });
     expect(curve!.position[0]).toBeCloseTo(1);
     expect(curve!.position[2]).toBeCloseTo(-2);
     const entities = floorPlanEntities(made);

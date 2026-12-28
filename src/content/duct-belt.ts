@@ -140,6 +140,8 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
     return {
       id: `plan-duct-${id}-curve-${index + 1}`, label: `Tapis en virage · conduit ${ductName(id)}`, structure: 'floor', model: 'conveyor', solid: false, shape: 'curve', color: FRAME,
       position: [round(square.x + half), round(level + input.plate(level) + (thick + bank) / 2), round(square.z + half)], size: [square.width, round(thick + bank), square.depth],
+      // The belts on both its sides are heard here: a curve adds no sound of its own.
+      soundGain: 0,
       mechanism: {
         type: 'conveyor', axis: 'x', speed: round((before.axis === 'x' ? -1 : 1) * Math.sign(speed) * speedOf(speed > 0 ? index : index + 1)), acceleration: 2, on: true, ...(input.look ? { look: input.look } : {}),
         curve: { centre: before.axis === 'x' ? [back, on] : [on, back], inner: 0, ...(bank ? { bank } : {}) },

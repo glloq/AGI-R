@@ -1,8 +1,9 @@
 // Complexe, le tapis courbe du grand hall (docs/223).
 import { describe, expect, it } from 'vitest';
-import { lineEntities, withConveyorLine } from '../src/content/conveyor-line';
+import { withConveyorLine } from '../src/content/conveyor-line';
 import type { Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { soundBudget } from '../src/apps/sound-editor/sound-budget';
 import { World } from '../src/runtime/world';
 import { at, direct } from './complexe-kit';
 
@@ -23,8 +24,13 @@ describe('Complexe, le tapis courbe', () => {
   it('ses pièces sont celles que sa ligne pose', () => {
     const room = direct();
     const pieces = room.entities.filter(item => item.id.startsWith('convoyeur-1-'));
-    const made = roomSchema.parse({ ...room, entities: [...room.entities.filter(item => !pieces.includes(item)), ...lineEntities(room.conveyorLines![0]!)] });
-    expect(pieces).toEqual(made.entities.slice(-pieces.length));
+    const line = room.conveyorLines![0]!;
+    const drawn = withConveyorLine({ ...room, conveyorLines: [], entities: room.entities.filter(item => !pieces.includes(item)) }, line);
+    if ('reason' in drawn) throw new Error(drawn.reason);
+    expect(pieces).toEqual(roomSchema.parse(drawn.room).entities.slice(-pieces.length));
+  });
+  it('toute la ligne ne fait qu’un son continu, dans ce qu’un PC modeste joue', () => {
+    expect(soundBudget(direct()).lines.find(line => line.id === 'continuous')!.text).toBe('4 / 4');
   });
   it('joué : R-01 fait le virage relevé à 3 m/s et descend au nord, tourné avec la bande', () => {
     const { out, player, heading } = ride(direct());
