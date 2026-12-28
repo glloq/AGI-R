@@ -1,6 +1,6 @@
 # ADR 0076 — Ombres de contact à l'empreinte de l'objet
 
-Date : 2026-12-04. Statut : accepté, **implémenté et testé, non qualifié matériel**. Complète l'[ADR 0009](0009-lumiere-economique.md) (ombres de contact) et la ligne « Ombres de contact » de l'[audit 38](../38-audit-eclairage-ombres.md).
+Date : 2026-12-04. Statut : accepté, **implémenté et testé, non qualifié matériel**. Complète l'[ADR 0009](0009-lumiere-economique.md) (ombres de contact) et la ligne « Ombres de contact » de l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md).
 
 ## Contexte
 

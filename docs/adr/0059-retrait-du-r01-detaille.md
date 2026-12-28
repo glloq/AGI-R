@@ -1,6 +1,6 @@
 # 0059 — Retrait du R‑01 détaillé, la file de chargement reste
 
-Date : 2026-12-03. Décision du concepteur à la revue des modèles ([compte rendu](../reviews/2026-12-03-modeles-3d.json)).
+Date : 2026-12-03. Décision du concepteur à la revue des modèles ([compte rendu](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/reviews/2026-12-03-modeles-3d.json)).
 
 
 > Numéro : cette décision portait le numéro 0046 sur la ligne principale ; elle a été renumérotée à la fusion avec la branche du moteur, qui avait déjà une ADR 0046 (ombres à une lecture et réglages moteur).
@@ -14,7 +14,7 @@ Ce GLB était aussi le seul asset du jeu à passer par la file de chargement de 
 ## Décision
 
 - **Le modèle est retiré.** Sont supprimés : `public/models/robot/r01-v4-1.glb`, son `rig.json`, le manifeste `src/content/robot-assets.json`, `src/rendering/robot-loading.ts`, `src/rendering/robot-visual.ts`, le réglage « Modèle du robot à la prochaine scène » et sa clé `agi-r-robot-detail-v1`.
-- **La file reste dans le code**, sans utilisateur en jeu : `src/core/load-queue.ts`, `src/loading/bounded-fetch.ts` et `loadingSlot`, avec leurs tests unitaires (`tests/load-queue.test.ts`). Le contrat de [docs/14](../14-adaptive-loading.md) prévoit des assets téléchargés ; la file servira au premier.
+- **La file reste dans le code**, sans utilisateur en jeu : `src/core/load-queue.ts`, `src/loading/bounded-fetch.ts` et `loadingSlot`, avec leurs tests unitaires (`tests/load-queue.test.ts`). Le contrat de [docs/14](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/14-adaptive-loading.md) prévoit des assets téléchargés ; la file servira au premier.
 - **Le visualiseur autonome reste** (`public/robot/r01-v4-1-preview.html`) : il ne dépend pas du GLB et sert de référence de forme au low poly.
 
 ## Conséquences

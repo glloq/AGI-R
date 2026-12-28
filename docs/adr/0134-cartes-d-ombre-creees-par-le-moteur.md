@@ -1,6 +1,6 @@
 # ADR 0134 — Cartes d'ombre créées par le moteur, sans image de couleur lourde
 
-Date : 2026-12-07. Statut : accepté. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (M1, M2, § 7 bis), ADR 0046 (filtrage des ombres), `src/rendering/shadow-target.ts`.
+Date : 2026-12-07. Statut : accepté. Documents : [étude 09](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/low-resource/09-memoire-et-style-bd.md) (M1, M2, § 7 bis), ADR 0046 (filtrage des ombres), `src/rendering/shadow-target.ts`.
 
 ## Contexte
 

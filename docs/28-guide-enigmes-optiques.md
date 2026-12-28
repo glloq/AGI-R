@@ -1,6 +1,6 @@
 # Guide de création des énigmes optiques et photographiques
 
-Pour les auteurs de salles (Studio, JSON). Les décisions techniques sont dans [docs/27](27-moteur-optique-faisabilite.md) et les ADR 0026 à 0032. Tout se règle par les données (schéma de salle v11), sans code.
+Pour les auteurs de salles (Studio, JSON). Les décisions techniques sont dans [docs/27](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/27-moteur-optique-faisabilite.md) et les ADR 0026 à 0032. Tout se règle par les données (schéma de salle v11), sans code.
 
 ## 1. Les deux familles de lumière
 
@@ -29,7 +29,7 @@ Ces limites sont **identiques dans tous les profils graphiques**. Une énigme r�
 | Disquette `photo` | `photo` (image d'auteur et code), `writeProtected` | Une photo par disquette, projetable par le robot tant qu'elle est portée, ou par un projecteur à disquette tant qu'elle est dans sa fente |
 | Champ `mount` | L'identifiant d'une coulisse | L'optique suit le chariot sur son rail (banc optique) |
 
-L'orientation optique vient de `axis` et des **positions** de la pièce pour le cran reçu (schéma v16, [docs/35](35-signaux-crans-et-nombres.md)), pas de la boîte de collision. Pour fixer un angle sans commande, donnez à la pièce des positions (par exemple `{ start: 45, step: 0 }`) : sans liaison, elle se tient à sa position du cran 1. Pour qu'elle suive exactement les crans d'un levier, « Suivre les crans du levier » dans l'inspecteur reprend l'angle de chaque cran.
+L'orientation optique vient de `axis` et des **positions** de la pièce pour le cran reçu (schéma v16, [docs/35](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/35-signaux-crans-et-nombres.md)), pas de la boîte de collision. Pour fixer un angle sans commande, donnez à la pièce des positions (par exemple `{ start: 45, step: 0 }`) : sans liaison, elle se tient à sa position du cran 1. Pour qu'elle suive exactement les crans d'un levier, « Suivre les crans du levier » dans l'inspecteur reprend l'angle de chaque cran.
 
 ## 3. Règles de conception
 

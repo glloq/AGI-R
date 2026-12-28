@@ -6,7 +6,7 @@ Date : 2026-12-24. Demande de greg : un repère clair, affiché. Décision : [AD
 
 | | Au plus |
 |---|---|
-| Objets dans le niveau | 800 (plafond : au-delà, le niveau est refusé) |
+| Objets dans le niveau | 1200 (plafond : au-delà, le niveau est refusé) |
 | Objets par vue | 250 |
 | Triangles par vue | 70 000 |
 | Vraies lampes par vue | 4 |

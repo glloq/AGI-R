@@ -1,6 +1,6 @@
 # ADR 0049 — Saut des lumières sans effet dans le shader : mesuré, non retenu
 
-Date : 2026-12-02. Statut : **écarté sur mesure** (rendu logiciel). À remesurer sur matériel avant toute reprise. Concerne la proposition B3 de l'[audit 38](../38-audit-eclairage-ombres.md).
+Date : 2026-12-02. Statut : **écarté sur mesure** (rendu logiciel). À remesurer sur matériel avant toute reprise. Concerne la proposition B3 de l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md).
 
 ## Contexte
 

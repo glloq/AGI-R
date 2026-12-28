@@ -1,6 +1,6 @@
 # ADR 0137 — Lumière sans soleil par défaut, lampes « traces », pièce sombre et halo de la lampe du robot
 
-Date : 2026-12-08. Statut : accepté. Rédigé sous le numéro 0132 et le schéma v55 sur la branche, renuméroté à la fusion (0132 désigne sur `main` la physique du déplacement ; le schéma est v62). Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quinquies), ADR 0005 (pièce fermée), ADR 0022 (lampes dans leur pièce), ADR 0016 (budget d'ombres), ADR 0045 § 2 (salle sombre), ADR 0085 (lampes du plan), ADR 0128 (budget du jeu).
+Date : 2026-12-08. Statut : accepté. Rédigé sous le numéro 0132 et le schéma v55 sur la branche, renuméroté à la fusion (0132 désigne sur `main` la physique du déplacement ; le schéma est v62). Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quinquies), ADR 0005 (pièce fermée), ADR 0022 (lampes dans leur pièce), ADR 0016 (budget d'ombres), ADR 0045 § 2 (salle sombre), ADR 0085 (lampes du plan), ADR 0128 (budget du jeu).
 
 ## Contexte
 

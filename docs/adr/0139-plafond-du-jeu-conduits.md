@@ -1,6 +1,6 @@
 # ADR 0139 — Plafond du jeu porté de 411 à 412 ko gz pour les conduits de ventilation
 
-Date : 2026-12-08. Statut : appliqué avec le lot PL-10 ([docs/57](../57-refonte-plan-2d.md) § 2.2), signalé au concepteur dans le fil du chantier. Documents : ADR 0101 (DP8), ADR 0133, `tools/bundle-budget.mjs`.
+Date : 2026-12-08. Statut : appliqué avec le lot PL-10 ([docs/57](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/57-refonte-plan-2d.md) § 2.2), signalé au concepteur dans le fil du chantier. Documents : ADR 0101 (DP8), ADR 0133, `tools/bundle-budget.mjs`.
 
 ## Contexte
 

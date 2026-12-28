@@ -4,7 +4,7 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-L'[ADR 0073](0073-la-phrase-ecrit-des-blocs.md) a fait de la phrase « Quand… alors… » un compilateur, et de la vue « Règles » une relecture du câblage : **rien ne retient qu'une phrase a posé tel bloc**. Sa contrepartie était la limite la plus visible de l'atelier (A8 de [docs/44](../44-critique-automatiser.md)) : pour passer une durée de 4 à 6 s, il fallait trouver le bloc dans le graphe et le régler dans l'inspecteur, ou couper le fil et récrire la règle — en laissant derrière soi les blocs de l'ancienne.
+L'[ADR 0073](0073-la-phrase-ecrit-des-blocs.md) a fait de la phrase « Quand… alors… » un compilateur, et de la vue « Règles » une relecture du câblage : **rien ne retient qu'une phrase a posé tel bloc**. Sa contrepartie était la limite la plus visible de l'atelier (A8 de [docs/44](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/44-critique-automatiser.md)) : pour passer une durée de 4 à 6 s, il fallait trouver le bloc dans le graphe et le régler dans l'inspecteur, ou couper le fil et récrire la règle — en laissant derrière soi les blocs de l'ancienne.
 
 Deux voies permettaient de « modifier une règle depuis sa phrase » :
 
@@ -26,7 +26,7 @@ Deux voies permettaient de « modifier une règle depuis sa phrase » :
 
 - La limite « une règle ne se modifie pas depuis sa phrase » de l'ADR 0073 est levée pour les réglages, la cible et la suppression.
 - « Supprimer la règle » ne laisse plus de blocs orphelins, là où « Couper le fil » en laissait (signalés par « À vérifier »). Elle peut emporter un bloc à état (compteur, mémoire) s'il ne servait qu'à cette règle : la barre d'état le nomme, Ctrl+Z le rend.
-- Le module `automation-editor` grossit (voir [STATUS](../STATUS.md)), chargé seulement à l'ouverture de l'atelier.
+- Le module `automation-editor` grossit (voir [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md)), chargé seulement à l'ouverture de l'atelier.
 
 ## Limites
 
@@ -37,4 +37,4 @@ Deux voies permettaient de « modifier une règle depuis sa phrase » :
 
 ## Vérification
 
-`tests/wiring-edit.test.ts` (pièces et réglages, chaque sorte de réglage et ses refus, nom du bloc, réglage partagé joué dans le moteur, cible déplacée, règle supprimée avec ses blocs, blocs gardés), `tests/wiring-reading.test.ts` et `tests/wiring-rules.test.ts` (textes inchangés), `tests/e2e/automation-editor.spec.ts` (dixième parcours). Résultats et mesures datés : [STATUS](../STATUS.md).
+`tests/wiring-edit.test.ts` (pièces et réglages, chaque sorte de réglage et ses refus, nom du bloc, réglage partagé joué dans le moteur, cible déplacée, règle supprimée avec ses blocs, blocs gardés), `tests/wiring-reading.test.ts` et `tests/wiring-rules.test.ts` (textes inchangés), `tests/e2e/automation-editor.spec.ts` (dixième parcours). Résultats et mesures datés : [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).
