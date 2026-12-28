@@ -28,7 +28,9 @@ export default {
       ['zia-haut-parleur-accueil', 'Haut-parleur de ZIA (accueil)', 5.2, 6.82, 2],
       ['zia-haut-parleur-rouge', 'Haut-parleur de ZIA (salle rouge)', 11.9, 3.32, 2],
     ] as const) add(piece(structure, 'speaker', id, label, [x, z], {
-      position: [x, 1.7, z], soundReach: 9, mechanism: { type: 'speaker', message: 'Ici ZIA. Je te parle d’ici.', tones: '', seconds: 3 },
+      position: [x, 1.7, z], soundReach: 12, mechanism: { type: 'speaker', message: 'Ici ZIA. Je te parle d’ici.', tones: '', seconds: 3,
+        // docs/213: heard in its whole room, and hers alone.
+        ai: { reach: 12, who: ['zia'] } },
     }, yaw));
   },
   ziaKeywords: { entries: [], talk: { bleu: {} } },

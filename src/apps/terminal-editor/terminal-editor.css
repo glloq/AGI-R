@@ -46,20 +46,47 @@
 .term-settings { padding-bottom: 6px; border-bottom: 1px solid #263844; }
 .term-settings .term-fiche { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); }
 .term-preview-fold > summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
-.zia-places { margin-top: auto; border-top: 1px solid #263844; padding-top: 6px; }
-.zia-places > summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
-.zia-places select { width: 100%; margin-bottom: 4px; }
-.zia-places-plan { display: block; width: 100%; height: 200px; background: #0a1218; border-radius: 6px; }
-.zia-places-room { cursor: pointer; }
-.zia-places-room rect { stroke: #0a1218; stroke-width: 0.12; }
-.zia-places-room:hover rect, .zia-places-room:focus rect { stroke: #a6ff3a; }
-.zia-places-room text { fill: #e3ecf1; pointer-events: none; }
-.zia-places-reach { fill: rgba(166, 255, 58, .06); stroke: rgba(166, 255, 58, .5); stroke-width: 0.06; stroke-dasharray: 0.25 0.2; pointer-events: none; }
+/* « Réseau et haut-parleurs » (docs/213): the plan of a storey at the centre, its settings right. */
+.zia-places { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.zia-places-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.zia-places-bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.zia-places-plan { display: block; flex: 1; width: 100%; min-height: 320px; background: #0a1218; border-radius: 6px; touch-action: none; user-select: none; }
+.zia-places-plan[data-tool="zone"] { cursor: crosshair; }
+.zia-places-plan[data-tool="speaker"] { cursor: copy; }
+.zia-places-room, .zia-places-zone, .zia-places-speaker { cursor: pointer; outline: none; }
+.zia-places-plan:not([data-tool="choose"]) :is(.zia-places-room, .zia-places-zone, .zia-places-speaker) { cursor: inherit; }
+.zia-places-room rect { stroke: #0a1218; stroke-width: 0.08; }
+.zia-places-room:is(:hover, :focus-visible, [aria-pressed="true"]) rect { stroke: #a6ff3a; }
+.zia-places-plan text { fill: #e3ecf1; pointer-events: none; }
+.zia-places-zone rect { stroke: #e3ecf1; stroke-width: 0.04; stroke-dasharray: 0.16 0.1; }
+.zia-places-zone:is(:hover, [aria-pressed="true"]) rect { stroke: #a6ff3a; }
+.zia-places-zone .zia-places-corner { fill: #a6ff3a; stroke-dasharray: none; cursor: nwse-resize; }
+.zia-places-ghost { fill: rgba(166, 255, 58, .2); stroke: #a6ff3a; stroke-width: 0.05; pointer-events: none; }
+.zia-places-reach { fill: rgba(166, 255, 58, .06); stroke: rgba(166, 255, 58, .5); stroke-width: 0.05; stroke-dasharray: 0.25 0.2; pointer-events: none; }
 .zia-places-dot { fill: #a6ff3a; stroke: #0a1218; stroke-width: 0.06; }
 .zia-places-terminal .zia-places-dot { fill: #ffd34d; }
 .zia-places-speaker .zia-places-dot { fill: #6fc3ff; }
-.zia-places-speaker .zia-places-reach { stroke: rgba(111, 195, 255, .5); fill: rgba(111, 195, 255, .05); }
-.zia-places-legend { font-size: .72rem; margin: 4px 0 0; }
+.zia-places-speaker .zia-places-reach { stroke: rgba(111, 195, 255, .7); fill: rgba(111, 195, 255, .1); }
+.zia-places-speaker[data-serves="false"] { opacity: .4; }
+.zia-places-speaker:is(:hover, [aria-pressed="true"]) .zia-places-dot { stroke: #fff; }
+.zia-places-readout { margin: 0; min-height: 1.3em; }
+.zia-places-readout[data-way="waits"], .zia-places-warning { color: #ffd98a; }
+.zia-places-legend { font-size: .72rem; margin: 0; }
+.zia-places-settings { display: flex; flex-direction: column; gap: 6px; }
+.zia-places-settings :is(h3, h4, p) { margin: 0; }
+.zia-places-settings h4, .zia-places-settings h3:not(:first-child) { margin-top: 8px; }
+.zia-places-settings > button { text-align: left; }
+.zia-places-off { opacity: .6; }
+.zia-net-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.term-dock .zia-net-picker button { padding: 3px 2px; border-color: var(--net); }
+.term-dock .zia-net-picker button[aria-pressed="true"] { background: var(--net); color: #fff; box-shadow: inset 0 0 0 1px #e3ecf1; }
+.zia-net-table { display: grid; grid-template-columns: minmax(70px, 1fr) minmax(200px, 2.2fr); gap: 4px 6px; align-items: center; }
+.zia-net-table > button { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.zia-net-table > button[data-silent] { color: #ffd98a; }
+.zia-places-reach-field { display: grid; gap: 2px; }
+.zia-places-aloud, .zia-places-users label { display: flex; align-items: center; gap: 6px; }
+.zia-places-users { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.zia-places-users span { color: var(--cast-ink); }
 .term-inspector { display: flex; flex-direction: column; gap: 8px; }
 /* The preview: the game's screen (same colours, same themes, style.css) in a small bezel. */
 .term-preview { display: flex; flex-direction: column; gap: 6px; min-height: 260px; flex: 0 0 auto; }

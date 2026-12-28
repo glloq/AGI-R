@@ -1,6 +1,6 @@
-import type { Entity } from '../content/room';
+import type { Entity, Mechanism } from '../content/room';
 import { inRoom } from '../content/room-rects';
-import { affectionTone, ZIA_ANSWER_NETWORK, ZIA_LIMITS, type ZiaReply } from '../content/zia';
+import { affectionTone, SPEAKER_REACH, ZIA_ANSWER_NETWORK, ZIA_LIMITS, type ZiaReply } from '../content/zia';
 import { ziaSays } from '../content/zia-lines';
 import { ZiaMemory, type PlanRooms, type Vec3, type ZiaPost, type ZiaStep } from './zia-memory';
 import { ZIA_KEYWORD_LIMITS, type ZiaKeywords } from '../content/zia-keywords';
@@ -23,16 +23,15 @@ import type { AiCastId } from '../content/ai-cast';
  * what the player wrote, her words go the usual way.
  */
 
-/** How far a speaker carries her voice when the network is cut (m, same room). */
-export const SPEAKER_REACH = 8;
+type SpeakerAi = Extract<Mechanism, { type: 'speaker' }>['ai'];
 
 export class Zia extends ZiaMemory {
-  private readonly speakers: readonly Pick<Entity, 'id' | 'position'>[];
+  private readonly speakers: readonly { readonly id: string; readonly position: Vec3; readonly ai?: SpeakerAi | undefined }[];
 
   constructor(plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[],
     private readonly voices?: Partial<Record<AiCastId, { readonly speaker?: boolean | undefined }>>) {
     super(plan);
-    this.speakers = entities.filter(entity => entity.mechanism?.type === 'speaker' && !entity.soundDecor);
+    this.speakers = entities.flatMap(({ id, position, mechanism, soundDecor }) => mechanism?.type === 'speaker' && !soundDecor ? [{ id, position, ai: mechanism.ai }] : []);
   }
 
   /** Her states alone, in a level without any reaction to read. */
@@ -41,17 +40,21 @@ export class Zia extends ZiaMemory {
     ziaMood: who => this.moodOf(who ?? 'zia'), ziaAffection: who => this.affectionOf(who ?? 'zia'), ziaHeard: (id, who) => this.heard(id, who),
   };
 
-  /** The speaker that carries her voice to R-01 without network: the nearest of its room, `SPEAKER_REACH` at most. */
-  speakerFor(robot: Vec3) {
+  /**
+   * The speaker that carries the voice of `who` to R-01 without network: the nearest of its room that
+   * lets her speak, within its reach (`SPEAKER_REACH` unless its own, docs/213).
+   */
+  speakerFor(robot: Vec3, who: AiCastId = 'zia') {
     const here = this.roomAt(robot);
     let best: string | undefined;
-    let nearest = SPEAKER_REACH;
+    let nearest = Infinity;
     for (const speaker of this.speakers) {
+      if (speaker.ai?.who && !speaker.ai.who.includes(who)) continue;
       const [x, y, z] = speaker.position;
       if (Math.abs(y - robot[1]) > 3.5) continue;
       if (here && !inRoom(here, x, z)) continue;
       const distance = Math.hypot(x - robot[0], z - robot[2]);
-      if (distance <= nearest) {
+      if (distance <= (speaker.ai?.reach ?? SPEAKER_REACH) && distance <= nearest) {
         nearest = distance;
         best = speaker.id;
       }
@@ -83,10 +86,10 @@ export class Zia extends ZiaMemory {
     // words are lost in an empty room). Without network (greg, answer 942) the phone waits; a
     // notification floats by a nearby speaker in the 3D world, as her plain words do, or waits.
     if (channel === 'speaker') {
-      const near = this.speakerFor(robot);
+      const near = this.speakerFor(robot, who);
       return near ? this.keep({ ...message, at: time, via: 'speaker', speaker: near }) : false;
     }
-    const speaker = channel === 'phone' ? undefined : this.speakerFor(robot);
+    const speaker = channel === 'phone' ? undefined : this.speakerFor(robot, who);
     const aloud = speaker !== undefined && !step.choices && !step.image && !asked && this.voices?.[who ?? 'zia']?.speaker === true;
     if (this.network(robot) > 0 && !aloud) return this.keep({ ...message, at: time, via: 'network' });
     // A question needs her network: without it, it waits (the speaker only says plain words).

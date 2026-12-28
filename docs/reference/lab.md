@@ -44,7 +44,8 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## ZIA
 
-- En haut à gauche, l'IA à régler. Dessous : Dialogues, Échanges, Quand le joueur écrit, Humeurs et affection, Modèles, Répliques types, Voix, Lieux.
+- En haut à gauche, l'IA à régler. Dessous : Dialogues, Échanges, Quand le joueur écrit, Humeurs et affection, Modèles, Répliques types, Réseau et haut-parleurs. Plus bas : écrans, voix.
+- **Réseau et haut-parleurs** : un plan de l'étage où régler le réseau de chaque pièce, y dessiner des zones, poser des haut-parleurs et choisir leur portée et leurs IA ([docs/213](../213-reseau-et-haut-parleurs.md)).
 - Au centre, la conversation en nœuds. À droite, le nœud choisi et l'aperçu de ce que verra le joueur.
 - ZIA dit **ce qui se dit**. Orchestrer **lance** la conversation.
 - L'ancien éditeur de terminal (mot de passe, commandes, fils) n'est plus dans l'atelier. Le moteur lit encore les programmes enregistrés ([docs/47](../47-terminaux-programmables.md)).
