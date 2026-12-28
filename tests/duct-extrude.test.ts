@@ -40,7 +40,7 @@ describe('face d’un conduit visée (EXTRUDE-1)', () => {
     expect('plan' in made && made.plan.ducts[0]!.points).toEqual([[-3, 0], [4.5, 0]]);
   });
 
-  it('un côté tiré pose une branche droite, raccordée, du même style ; trop court ou près d’un coin : refus', () => {
+  it('un côté tiré pose une branche droite, raccordée, du même style ; trop court : refus ; près d’un bout : au plus près', () => {
     const whole = plan();
     const face = ductFaceAt(whole, [0, 0.2, 3], norm([0, 0, -1]), { id: 'conduit-1', hit: [0, 0.2, 0.35], distance: 2.65 })!;
     expect(branchPoints(whole, face, 0.5)).toBeUndefined();
@@ -53,6 +53,6 @@ describe('face d’un conduit visée (EXTRUDE-1)', () => {
     const branch = next.ducts.find(item => item.id !== 'conduit-1')!;
     expect(junctionAt(branch, 1, next.ducts)?.duct.id).toBe('conduit-1');
     const corner = ductFaceAt(whole, [2.9, 0.2, 3], norm([0, 0, -1]), { id: 'conduit-1', hit: [2.9, 0.2, 0.35], distance: 2.65 })!;
-    expect(branchPoints(whole, corner, 2)).toBeUndefined();
+    expect(branchPoints(whole, corner, 2)).toEqual([[2.65, 2], [2.65, 0]]);
   });
 });

@@ -11,7 +11,7 @@ Outil **Conduits**, dans la vue 3D. Les gestes restent les mêmes : un clic par 
 | Cliquer le sol d'une pièce, puis le sol d'une pièce plus haute ou plus basse | Le conduit monte (ou descend) jusqu'à ce sol. Il traverse le mur à plat : le palier est posé tout seul, et la montée se répartit sur les côtés du tracé. |
 | **Hauteur du point suivant** | La liste nomme les sols du bâtiment (« 3,16 m · sol « Étage 1 » »). En choisir un le montre dans la vue s'il était caché avec les plafonds : le clic suivant se pose dessus. |
 | **Hauteur** d'un point, Page↑, Page↓, flèche verte | De 0 à 20 m, sans dépasser le haut du bâtiment dans la vue. |
-| « Trop raide » pendant le tracé | Dit la longueur de conduit qu'il faut pour monter d'autant. |
+| « Descente seulement » pendant le tracé | La pente se pose, R-01 ne la remonte pas ; dit la longueur qu'il faut pour pouvoir monter. |
 
 - Un étage courant (3,16 m) demande environ 6 m de tracé, coins compris. Le conduit peut tourner, et passer au-dessus de lui-même ou d'un autre conduit.
 - « À vérifier » sait qu'une pièce d'étage est reliée quand un conduit y débouche. Une pièce seulement survolée ne compte pas comme reliée.
@@ -34,5 +34,5 @@ Grand hall : le conduit part du sol, côté ouest, fait deux coins et débouche 
 ## Limites
 
 - Un embranchement relie deux conduits du même étage de départ.
-- La pente reste à 31° au plus. Pas de conduit vertical : pour descendre d'un coup, il y a la chute vers un autre conduit.
+- La pente se monte jusqu'à 31° ; au-delà, jusqu'à 72°, elle se descend seulement (docs/117 § 18). Tout droit vers le haut ou vers le bas : la gaine (docs/117 § 19), dans un même étage.
 - Avec « Masquer les plafonds », le sol d'un étage est caché : il faut le choisir par son nom avant de le cliquer.
