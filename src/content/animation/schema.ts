@@ -101,8 +101,9 @@ const robotShapes = [
    * and snaps back), taken off by `part` of `entity` (it follows that part; the gripper comes back),
    * let go (it falls and is gone). Instant, they never hold the clip.
    */
-  /** `hard`: the good pull (SORTIE-5): three heaves, stretched twice as far; `jacket-take` ends it, or it snaps back. */
-  { do: z.literal('jacket-tug'), hard: z._default(z.boolean(), false) },
+  /** `hard`: the good pull (SORTIE-5): three heaves, stretched twice as far; `jacket-take` ends it, or it snaps back.
+   * `part` of `entity` (empty: nothing) pulls: the cloth it holds goes exactly where that goes, whatever R-01 does (SORTIE-6). */
+  { do: z.literal('jacket-tug'), hard: z._default(z.boolean(), false), entity: z._default(text(0, 64), ''), part: z._default(text(0, 64), '') },
   { do: z.literal('jacket-take'), entity: id, part: text(1, 64) },
   /**
    * `rest`: the height it comes to lie at (world, m: the bottom of a bin); 0, it falls and is gone

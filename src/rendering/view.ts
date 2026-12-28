@@ -1597,10 +1597,6 @@ export class View {
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
     const trainee = world.straitjacket;
     this.rig.trainee?.(trainee);
-    // Lot SORTIE-3: pulled in vain, held by a part of an articulated model, let go.
-    const gesture = world.jacketGesture;
-    const holder = gesture?.mode !== 'tug' && gesture?.entity && gesture.part ? this.dynamic.find(item => item.entity.id === gesture.entity)?.rig?.partNode(gesture.part) : undefined;
-    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.hard ? { hard: true } : {}), ...(gesture.rest ? { rest: gesture.rest } : {}), ...(gesture.into ? { into: gesture.into } : {}) } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
     if (this.renderer.domElement.dataset.robotVest !== vest) {
@@ -1665,6 +1661,11 @@ export class View {
     express(look.mood ?? NEUTRAL_MOOD);
     // RIG-18: each leg to its own foot, once everything else has posed the robot.
     this.rig.walkLegs?.();
+    // Once R-01 and the part that holds it are both where this image draws them: played before, the
+    // straitjacket shook with R-01's own gestures (SORTIE-6).
+    const gesture = world.jacketGesture;
+    const holder = gesture?.entity && gesture.part ? this.dynamic.find(item => item.entity.id === gesture.entity)?.rig?.partNode(gesture.part) : undefined;
+    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}`, ...(gesture.hard ? { hard: true } : {}), ...(gesture.rest ? { rest: gesture.rest } : {}), ...(gesture.into ? { into: gesture.into } : {}) } : undefined, holder);
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
     const lampLift = this.drawnHead.lift - world.headDip / size;

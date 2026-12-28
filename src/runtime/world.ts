@@ -313,7 +313,7 @@ export const DIM_AMBIENT = 0.6;
 export interface JacketGesture {
   readonly mode: 'tug' | 'take' | 'drop';
   readonly at: number;
-  /** `take`: the entity and the part (of its imported model) that hold it now. */
+  /** `tug`, `take`: the entity and the part (of its imported model) that hold it now. */
   readonly entity?: string;
   readonly part?: string;
   /** `tug`: the good pull, twice as far. */
@@ -1705,6 +1705,7 @@ export class World {
     this.jacket = on;
     if (on && !this.gripper.held) this.armsOut = false;
     this.capabilities.setSources(this.jacketSources());
+    if (!on && this.room.settings?.freedArms) this.setArms(true);
     // An object held stays held (putting it down needs no gripper), as with any capability taken away.
     this.changes++;
     return true;
@@ -3153,7 +3154,7 @@ export class World {
           // It puts down what R-01 holds, whatever lies in front (one thing at a time, as when it was written).
           case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(this.gripper.held?.id); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
-          case 'jacket-tug': return this.jacketMove('tug', action.hard ? { hard: true } : {});
+          case 'jacket-tug': return this.jacketMove('tug', { ...(action.hard ? { hard: true } : {}), ...(action.entity && action.part ? { entity: action.entity, part: action.part } : {}) });
           case 'jacket-take': return this.jacketMove('take', { entity: action.entity, part: action.part });
           case 'jacket-drop': return this.jacketMove('drop', this.jacketBin(action.rest, action.into));
           case 'arms': return this.setArms(action.out);
