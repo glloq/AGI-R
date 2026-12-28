@@ -151,10 +151,10 @@ export function onCapsuleContacts(entity: Entity, player: readonly number[]) {
     Math.abs((y - CAPSULE_DOCK[1]) * sy) <= 0.03;
 }
 
-/** Whether R-01 at `player` is inside the capsule's footprint (not out yet). */
+/** Whether R-01 at `player` (feet) is inside the capsule (not out yet): its footprint, below its top, so never on the storey above. */
 export function insideCapsule(entity: Entity, player: readonly number[], margin = 0) {
-  const [x, , z] = capsuleFromWorld(entity, player);
-  return Math.abs(x) <= CAPSULE_REFERENCE.width / 2 + margin && Math.abs(z) <= CAPSULE_REFERENCE.depth / 2 + margin;
+  const [x, y, z] = capsuleFromWorld(entity, player);
+  return y >= -margin && y < CAPSULE_REFERENCE.height && Math.abs(x) <= CAPSULE_REFERENCE.width / 2 + margin && Math.abs(z) <= CAPSULE_REFERENCE.depth / 2 + margin;
 }
 
 /** The camera of the start: in front of the facade, a little above, looking at the capsule. */
