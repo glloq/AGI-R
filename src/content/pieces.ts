@@ -277,7 +277,7 @@ export function createPiece(room: Pick<Room, 'entities' | 'robotScale'>, choice:
   if (choice.startsWith('model:')) {
     // An imported model (« Mes modèles », docs/37), known once the Studio has listed it.
     const model = knownModel(choice.slice(6));
-    if (!model) throw new Error('Modèle importé inconnu : importez-le d’abord (Charger › Modèles importés).');
+    if (!model) throw new Error('Modèle importé inconnu : importez-le d’abord (Catalogue, « Textures et modèles importés… »).');
     return createModelPiece(room, choice.slice(6), model.manifest, x, z);
   }
   // A poster of the game's library (greg 2026-12-10: some sixty already in the repository), as

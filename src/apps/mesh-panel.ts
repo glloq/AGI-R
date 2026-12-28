@@ -145,7 +145,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     // Interaction and handling by the robot.
     const handling: HTMLElement[] = [];
     // MAINS-7: a control both hands work.
-    if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (Réglages du niveau › Robot), il doit d’abord poser ce qu’il tient.',
+    if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (inspecteur du robot R‑01), il doit d’abord poser ce qu’il tient.',
       entities, entity => entity.hold?.hands === 2,
       on => apply(entity => {
         if (!handGesture(entity) || entity.mechanism?.type === 'item' || entity.mesh?.lock) return undefined;

@@ -1,5 +1,5 @@
 // Lot TAPIS-37 (note 37 de greg, docs/122) : un conduit à tapis roulant, choisi dans la fiche du
-// conduit (Outils › Conduits) ; ses virages sont relevés.
+// conduit (Outils › Architecture › Conduits) ; ses virages sont relevés.
 import { expect, test, type Locator } from '@playwright/test';
 import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';

@@ -1681,7 +1681,7 @@ test('pont entre « Orchestrer » et « Animer » : d’un contrôleur à son an
   await expect(graph).toHaveAttribute('data-chosen', 'power');
   await expect(badge).toHaveText('1');
   await page.locator('[data-auto-read]').click();
-  await expect(page.locator('[data-auto-rules] [data-auto-warn]')).toHaveText([`${remark} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».`]);
+  await expect(page.locator('[data-auto-rules] [data-auto-warn]')).toHaveText([`${remark} Écrivez dans Orchestrer une réaction qui la lance (« + Quand… faire… »), ou cochez « Démarre avec le niveau » dans « Animer ».`]);
   await page.locator('[data-edit-undo]').click();
   await expect(badge).toBeHidden();
   await page.locator('[data-auto-read]').click();

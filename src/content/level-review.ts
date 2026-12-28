@@ -44,7 +44,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   // LIENS-12: a storey added by a lift or a stairwell, with nothing else yet: only unfinished.
   const bare = new Map<number, string>();
   for (const item of room.floorPlan?.rooms ?? []) if (item.core && !room.floorPlan!.rooms.some(other => (other.storey ?? 0) === (item.storey ?? 0) && !other.core)) bare.set(item.storey ?? 0, item.label);
-  for (const [storey, label] of bare) items.push({ severity: 'todo', text: `« ${storeyLabel(room.floorPlan!, storey)} » n’a pas encore de pièce : tracez-en une contre « ${label} » (Outils › Pièces), elle s’ouvrira dessus.` });
+  for (const [storey, label] of bare) items.push({ severity: 'todo', text: `« ${storeyLabel(room.floorPlan!, storey)} » n’a pas encore de pièce : tracez-en une contre « ${label} » (Outils › Architecture › Pièces), elle s’ouvrira dessus.` });
   for (const item of roomsOutOfReach(room)) {
     const plan = room.floorPlan!;
     if (bare.has(item.storey ?? 0)) continue;

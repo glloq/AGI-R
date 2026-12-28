@@ -47,8 +47,8 @@ export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
   builtin: 'Ce que les objets posés font seuls (pièges, plateformes, tremplins, convoyeurs, capsule). Réglé dans leur fiche de « Construire ».',
-  reaction: 'Quand un événement : faire des actions. Écrites dans « Réactions ».',
-  rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
+  reaction: 'Quand un événement : faire des actions. Écrites dans le graphe d’Orchestrer, avec « + Quand… faire… ».',
+  rule: 'Tant qu’un état dure : un autre état. Les fils du graphe, d’un objet à l’autre.',
   animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
   terminal: 'Le programme du terminal du niveau, dans « ZIA » : ce qu’il écrit et envoie.',
   dialogue: 'Les dialogues dessinés dans « ZIA » : la réaction qui les lance, les messages que leurs réponses envoient.',
@@ -57,7 +57,7 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
   objective: 'Ce que le niveau attend du joueur (Réglages du niveau).',
 };
 const openWords: Readonly<Record<LogicOpen['at'], string>> = {
-  reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
+  reaction: 'Ouvrir la fiche de la réaction', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
   object: 'Régler l’objet dans « Construire »', dialogue: 'Ouvrir le dialogue dans « ZIA »',
   keywords: 'Ouvrir « Quand le joueur écrit » dans « ZIA »',

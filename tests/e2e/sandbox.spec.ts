@@ -1,6 +1,6 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, nearer, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, stepUp, turnSteps, untilPlayable, west } from './helpers';
+import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, nearer, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, stepUp, turnSteps, untilPlayable, west } from './helpers';
 import { hooks } from './ui';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
@@ -324,39 +324,24 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
 });
 
-test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', async ({ page }) => {
+test('la page « Plan 2D et fichiers », à son adresse, rapporte sa salle dans le Studio 3D', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/socket'));
   // No site header above the Studio: the page starts with the Studio itself.
   await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
-  // The 2D plan (« Charger ») opens the room being played and brings it back into the 3D editor.
-  const loading = await openFiles(page, 'Charger');
-  await loading.locator('[data-load-more] summary').click();
-  await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
+  // No button of the Lab leads there any more (FINITION-10): the rooms are changed in the 3D view.
+  await page.goto('./?page=atelier');
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
-  // « socket » is a station of the « Objets, modules et console » room.
-  await expect(page.locator('#room-data')).toHaveValue(/presentation-objects/);
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"title"/);
   const json = JSON.parse(await page.locator('#room-data').inputValue());
-  json.title = 'Socle modifié en 2D';
+  json.title = 'Salle modifiée en 2D';
   await page.locator('#room-data').fill(JSON.stringify(json));
   await page.getByRole('button', { name: 'Revenir au Studio 3D' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Socle modifié en 2D');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle modifiée en 2D');
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.locator('[data-studio]')).toHaveAttribute('data-mode', 'edit');
-});
-
-test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/timed'), { start: 'sandbox' });
-  await untilPlayable(page);
-  const loading = await openFiles(page, 'Charger');
-  await loading.locator('[data-load-more] summary').click();
-  await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
-  await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
-  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
-  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 
 test('n’applique que la dernière scène choisie quand les chargements se chevauchent', async ({ page }) => {
