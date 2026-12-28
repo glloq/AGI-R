@@ -29,7 +29,7 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo' | 'addObject'>> {
+export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'handles' | 'gizmo' | 'addObject'>> {
   /** Says a refusal over the view too, where the author is clicking (docs/190). */
   refused?(text: string): void;
   /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
@@ -158,17 +158,17 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
   // greg 2026-12-18: rooms, lights, ducts, doors, stairs and lifts; the glowing lines inside « Lampes ».
   { key: 'architecture', label: 'Architecture', short: 'Archi.', picture: FAMILY_PICTURES.architecture, tools: [
     // Lot PIECES-1 (note 19): the rooms, walls and pillars of the floor plan, shaped in the view.
-    { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue (les mêmes que dans le plan 2D)',
+    { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue, sur un ou plusieurs étages',
       picture: g('<rect x="8" y="8" width="30" height="30"/><rect x="38" y="16" width="26" height="22"/><rect x="20" y="20" width="5" height="5" fill="#c9d1d6"/>') },
     // MURET-2 (greg 2026-12-26): the low walls, with the walls' materials; the railings stay in « Déco ».
     route('low-wall'),
     // LUMIERE-1b (notes 23, 28, 29): the lamps, and from their panel the glowing lines.
     family('light'), { ...route('glow'), under: 'light' },
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
-    { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
+    { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
     // Lot AC-3 (docs/93): doors and hatches, laid by a click on a wall in the view.
-    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
+    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue, à tous les étages, puis glissés où l’on veut',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     family('stairs')] },
   { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
@@ -467,7 +467,6 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { ductBalls = list; balls(); } } : {}),
     grid: host.grid,
     surfaces: host.surfaces,
-    ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.addObject ? { addObject: host.addObject } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
     ...(host.inspectTool ? { inspect } : {}),
@@ -482,6 +481,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     commitPlan: room => (host.commitPlan ?? host.commit)(room),
     ray: host.ray,
     grid: host.grid,
+    guides: host.guides,
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(doorTool.element);
@@ -1064,7 +1064,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return taken;
     },
     pointerMove(event: PointerEvent) {
-      if (conveyorTool.pointerMove(event) || ductTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
+      if (conveyorTool.pointerMove(event) || ductTool.pointerMove(event) || doorTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
       if (active && method === 'connect' && !event.buttons) {
         const next = objectAt(event.clientX, event.clientY);
         if (next !== hovered) {
@@ -1076,7 +1076,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return parts.some(item => item.pointerMove(event));
     },
     pointerUp(event: PointerEvent, keep: boolean) {
-      if (conveyorTool.pointerUp(event, keep) || ductTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
+      if (conveyorTool.pointerUp(event, keep) || ductTool.pointerUp(event, keep) || doorTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
       const parts = active && profile !== 'floor-line' ? [tubes, lines] : [lines, tubes];
       return parts.some(item => item.pointerUp(event, keep));
     },

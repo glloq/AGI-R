@@ -22,8 +22,21 @@ Outil « Pièces », pièce choisie :
 | **La poser à**, pour « Nouvelle pièce » | La pièce tracée à côté d'une autre est reliée et posée à cette hauteur d'un seul geste. |
 
 - À l'étage, tracer une pièce contre la pièce haute avec « Passage » ou « Porte » suffit : l'ouverture donne dessus. Le haut de la pièce est dans la liste (« (haut) ») et un clic ramène à la pièce.
-- Une ouverture au-dessus du vide a « Garde-corps côté vide » (barreaux de 1 m) dans l'inspecteur, et « Marches jusqu'à l'ouverture » jusqu'à 4 m. Au-dessus de 1 m, les marches ne viennent plus seules.
+- Une ouverture au-dessus du vide a « Garde-corps côté vide » (barreaux de 1 m) dans l'inspecteur, et « Marches jusqu'à l'ouverture » jusqu'à 4 m. Les marches ne viennent plus jamais seules (PIECES-24).
 - L'inspecteur et le plan 2D ont aussi « Posée à » ; le plafond va jusqu'à 24 m.
+
+## Deux étages ouverts sur une grande pièce, d'un geste (PIECES-24)
+
+Retours de greg après essai (2026-12-28) : les contrôles renvoyaient au plan 2D, deux étages ouverts sur une grande pièce demandaient trop d'étapes, et une ouverture vers une pièce plus basse posait des marches sans qu'on les demande.
+
+- **« Sur : un seul étage / 2 / 3 / 4 étages »** pour une nouvelle pièce : un seul tracé contre la grande pièce crée la pièce sur chaque étage, l'ouverture choisie à chacun. La case à côté fait monter la pièce voisine d'autant ; les étages qui manquent sont créés.
+- **« + Même pièce à l'étage du dessus »** dans la pièce choisie : l'étage suivant, avec ses ouvertures partout où une pièce se trouve derrière.
+- **Portes et trappes** : on clique un mur à la hauteur de l'étage voulu ; une ouverture se glisse sur tout mur de tout étage et garde ses réglages.
+- **Marches en option** : une nouvelle ouverture vers une pièce plus basse n'en a pas. La case « Marches jusqu'à l'ouverture » de l'inspecteur les pose. Celles des niveaux existants ne bougent pas.
+- **Plus de renvoi au plan 2D** : l'inspecteur dit « Modifier dans l'outil Pièces » ou « … Conduits » et ouvre l'outil dans la vue, le bon étage et la bonne pièce choisis. L'arborescence et la fiche du niveau aussi. Le plan 2D ne s'ouvre plus que par le bouton de l'en-tête.
+- Un niveau sans plan (ancien fichier) reçoit ses pièces à la première action de l'outil.
+
+Code : `src/content/room-stack.ts` (`stackRoom`, `moveOpening`), `withStepsOnlyAsked` (`floor-plan.ts`), `withFloorPlan` (`plan-from-shell.ts`).
 
 ## Dans les données
 

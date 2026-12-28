@@ -20,13 +20,13 @@ const storeyOf = (item: { readonly storey?: number | undefined }) => item.storey
 const GONE = 'Cette pièce n’existe plus.';
 
 /** The new plan, or the first problem it has that the old one did not. */
-function accepted<T extends object>(before: FloorPlan, after: FloorPlan, extra: T): Made<T> {
+export function accepted<T extends object>(before: FloorPlan, after: FloorPlan, extra: T): Made<T> {
   const plan = floorPlanSchema.parse(after);
   const old = new Set(checkFloorPlan(before));
   const added = checkFloorPlan(plan).find(issue => !old.has(issue));
   return added ? { reason: added } : { plan, ...extra };
 }
-const withRoom = (plan: FloorPlan, id: string, change: (room: PlanRoom) => PlanRoom): FloorPlan => ({ ...plan, rooms: plan.rooms.map(room => (room.id === id ? change(room) : room)) });
+export const withRoom = (plan: FloorPlan, id: string, change: (room: PlanRoom) => PlanRoom): FloorPlan => ({ ...plan, rooms: plan.rooms.map(room => (room.id === id ? change(room) : room)) });
 
 /** The storeys on top that only a tall room was in, gone with it when it comes down. */
 function withoutEmptyTop(before: FloorPlan, plan: FloorPlan): FloorPlan {

@@ -19,6 +19,9 @@ import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
 import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, MAX_ELEVATION, MAX_ROOM_HEIGHT, ROOM_ELEVATIONS, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
 import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, placeRoom, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
+import type { PlanElement } from '../content/floor-plan-element';
+import { withFloorPlan } from '../content/plan-from-shell';
+import { stackRoom } from '../content/room-stack';
 import { movedPart, roomLevelsNote, roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
 import { storeyOfEntity } from '../content/storey-view';
@@ -204,6 +207,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   let storey = 0;
   /** Where the next room drawn beside another one is set (PIECES-23). */
   let newElevation = 0;
+  /** On how many storeys the next room drawn stands, one over the other (PIECES-24). */
+  let newStoreys = 1;
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
   /** A drag: what it moves, the height of its plane, where it started and where it is now. */
@@ -265,7 +270,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     <p class="route-message" data-room-message hidden></p>
     <div class="room-storeys" role="group" aria-label="Étages" data-room-storeys></div>
     <span class="room-layers" role="group" aria-label="Calques" title="Cacher dans la vue, le temps de tracer (rien n’est retiré du niveau)">Cacher <label><input type="checkbox" data-room-layer="objects"> les objets</label> <label><input type="checkbox" data-room-layer="ceilings"> les plafonds</label></span>
-    <label class="room-link" title="Pas des angles, murs et cloisons tracés (la grille du plan 2D). « Celle de la vue » suit le pas réglé au-dessus de la vue.">Grille du tracé <select data-room-grid>${ROOM_GRIDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+    <label class="room-link" title="Pas des angles, murs et cloisons tracés. « Celle de la vue » suit le pas réglé au-dessus de la vue.">Grille du tracé <select data-room-grid>${ROOM_GRIDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
     <label class="room-link" data-room-storey-height-box title="Où se pose l’étage du dessus. Vide : la hauteur de la pièce la plus haute (automatique). Fixée : une pièce plus basse garde son plafond bas, une pièce plus haute traverse l’étage du dessus (rien au-dessus d’elle).">Hauteur de l’étage (m) <input type="number" min="2" max="8" step="0.1" inputmode="decimal" data-room-storey-height></label>
     <label class="room-link" data-room-stairs-new-box hidden>Escalier à poser : <select data-room-stairs-new>${STAIR_KINDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
     <section class="room-chosen" data-room-core-box hidden>
@@ -277,6 +282,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     </section>
     <label class="room-link" data-room-link-box hidden>Pièce collée à une autre : <select data-room-link>${LINKS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
     <label class="room-link" data-room-new-elevation-box hidden title="Pour une pièce tracée à côté d’une autre : son sol à cette hauteur, son passage en haut du mur de l’autre pièce. Aucun étage à créer.">La poser à : <select data-room-new-elevation>${ROOM_ELEVATIONS.map(value => `<option value="${value}">${value ? `${metres(value)} m de haut` : 'au sol'}</option>`).join('')}</select></label>
+    <label class="room-link" data-room-new-storeys-box hidden title="La même pièce empilée sur plusieurs étages en un seul tracé. Ses ouvertures sont répétées à chaque étage, et la grande pièce à côté monte aussi haut pour que chaque étage donne dessus.">Sur : <select data-room-new-storeys><option value="1">un seul étage</option><option value="2">2 étages</option><option value="3">3 étages</option><option value="4">4 étages</option></select></label>
     <section class="room-chosen" data-room-chosen hidden>
       <h4>Pièce choisie</h4>
       <label>Nom <input type="text" maxlength="40" data-room-name></label>
@@ -288,6 +294,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <label>Sol surélevé <select data-room-raise>${ROOM_RAISES.map(value => `<option value="${value}">${value ? `${Math.round(value * 100)} cm` : 'non'}</option>`).join('')}</select></label>
       <label class="room-check" data-room-open-box title="Pas de sol : le sol de la pièce et le plafond de la pièce du dessous disparaissent. Des pièces ouvertes empilées sur chaque étage font un seul volume haut, relié aux pièces voisines de chaque étage."><input type="checkbox" data-room-open> Vide sur l’étage du dessous</label>
       <p class="room-size">Dans la vue, la boule bleue règle le plafond, la boule orange pose la pièce plus haut ou plus bas.</p>
+      <div class="room-free"><button type="button" data-room-stack title="La même pièce juste au-dessus, avec les mêmes ouvertures là où une pièce est derrière. L’étage est ajouté s’il manque.">+ Même pièce à l’étage du dessus</button></div>
       <div class="room-free"><button type="button" data-room-height-all title="Donner cette hauteur à toutes les pièces de l’étage">Même hauteur pour tout l’étage</button></div>
       <label>Largeur (m) <input type="number" min="1" max="60" step="0.05" inputmode="decimal" data-room-width title="Côté est-ouest : le mur est avance ou recule (une pièce collée suit)"></label>
       <label>Profondeur (m) <input type="number" min="1" max="60" step="0.05" inputmode="decimal" data-room-depth title="Côté nord-sud : le mur sud avance ou recule (une pièce collée suit)"></label>
@@ -430,12 +437,23 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     line.dataset.kind = 'info';
   }
 
+  /** A level without floor plan (an old file): its walls become a room the tool shapes, in one step of undo. */
+  function giveRooms() {
+    const room = host.room();
+    if (!room) return;
+    try {
+      if (host.commitPlan(withFloorPlan(room))) say('Ce niveau n’avait pas encore de pièces modifiables : c’est fait (Ctrl+Z pour revenir). Recommencez votre geste.', 'info');
+    } catch (error) {
+      say(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   /** A storey's plan operation, the room rebuilt and recorded (one step of undo). */
   function edit(make: (storeyOnly: FloorPlan) => { plan: FloorPlan } | { reason: string }): boolean {
     const whole = plan();
     const room = host.room();
     if (!whole || !room) {
-      say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouveau niveau » ou le plan 2D.');
+      if (room) giveRooms();
       return false;
     }
     let made: { plan: FloorPlan } | { reason: string };
@@ -780,6 +798,16 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       };
       const add = bar.querySelector<HTMLButtonElement>('[data-room-storey-add]');
       if (add) add.onclick = () => {
+        // The top storey is there already, crossed by a tall room only (PIECES-24): the room chosen goes in it.
+        const top = storeyPlan(whole, count - 1).rooms.every(item => tallRoomOf(whole, item.id));
+        const under = top ? whole.rooms.filter(item => (item.storey ?? 0) === count - 2 && roomTopStorey(whole, item) === count - 2 && !item.core) : [];
+        if (top && !under.length) {
+          storey = count - 1;
+          say(`« ${storeyLabel(whole, storey)} » est déjà là, vide : tracez-y une pièce contre la grande, elle donnera dessus.`, 'info');
+          host.viewHeight?.(storeyElevation(whole, storey));
+          return refresh();
+        }
+        if (top) return pile((under.find(item => item.id === selected) ?? under[0]!).id);
         const model = selected;
         let made: ReturnType<typeof addStoreyOnTop> | undefined;
         if (editWhole(all => (made = addStoreyOnTop(all, model)))) {
@@ -812,6 +840,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     q<HTMLElement>('[data-room-link-box]').hidden = mode !== 'room' && mode !== 'core';
     q<HTMLElement>('[data-room-new-elevation-box]').hidden = mode !== 'room';
     q<HTMLSelectElement>('[data-room-new-elevation]').value = String(newElevation);
+    q<HTMLElement>('[data-room-new-storeys-box]').hidden = mode !== 'room';
+    q<HTMLSelectElement>('[data-room-new-storeys]').value = String(newStoreys);
     // The next stair core (ESC-1): from the storey of the bar up to the one chosen.
     q<HTMLElement>('[data-room-core-box]').hidden = mode !== 'core';
     if (mode === 'core' && whole) {
@@ -935,7 +965,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     q<HTMLElement>('[data-room-title]').textContent = `Pièces ${whole && storeyCount(whole) > 1 ? `de « ${storeyLabel(whole, storey)} »` : 'de l’étage'} (${rooms.length})`;
     const list = q<HTMLUListElement>('[data-room-list]');
     list.innerHTML = whole ? rooms.map(item => `<li><button type="button" class="route-item" data-room-item="${escape(item.id)}" aria-pressed="${item.id === selected}"><span class="route-item-name">${escape(item.label)}${whole && tallRoomOf(whole, item.id) ? ' (haut)' : ''}<small>${String(item.width).replace('.', ',')} × ${String(item.depth).replace('.', ',')} m</small></span></button></li>`).join('')
-      : '<li class="route-empty">Ce niveau n’a pas de plan d’étage.</li>';
+      : '<li class="route-empty">Cliquez dans la vue : les murs du niveau deviennent des pièces modifiables.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-room-item]')) button.onclick = () => {
       selected = button.dataset.roomItem;
       chosenDoor = undefined;
@@ -1341,9 +1371,35 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   q<HTMLSelectElement>('[data-room-elevation]').onchange = event => setElevation(Number((event.target as HTMLSelectElement).value));
   q<HTMLSelectElement>('[data-room-new-elevation]').onchange = event => {
     newElevation = Number((event.target as HTMLSelectElement).value);
+    if (newElevation) newStoreys = 1;
     say(newElevation ? `La prochaine pièce tracée à côté d’une autre se pose à ${metres(newElevation)} m.` : undefined, 'info');
     refresh();
   };
+  q<HTMLSelectElement>('[data-room-new-storeys]').onchange = event => {
+    newStoreys = Number((event.target as HTMLSelectElement).value);
+    // One or the other: storeys piled up stand on the ground.
+    if (newStoreys > 1) newElevation = 0;
+    say(newStoreys > 1 ? `La prochaine pièce tracée à côté d’une autre est posée sur ${newStoreys} étages d’un coup.` : undefined, 'info');
+    refresh();
+  };
+  /** What piling a room up did, in words: its openings, the rooms that went up, those that did not. */
+  const stackWords = (made: { opened: number; raised: readonly string[]; low: readonly string[] }) => [
+    made.opened ? ` ${made.opened > 1 ? `${made.opened} ouvertures répétées` : 'Ouverture répétée'} en haut.` : '',
+    made.raised.length ? ` ${made.raised.map(name => `« ${name} »`).join(' et ')} monte aussi haut : tous les étages donnent dessus.` : '',
+    made.low.length ? ` ${made.low.map(name => `« ${name} »`).join(' et ')} s’arrête plus bas : « Monte jusqu’à » l’ouvre sur les étages.` : '',
+  ].join('');
+  function pile(id: string) {
+    let made: ReturnType<typeof stackRoom> | undefined;
+    if (editWhole(all => (made = stackRoom(all, id, 2))) && made && 'plan' in made) {
+      const above = made.rooms.at(-1);
+      storey = made.plan.rooms.find(item => item.id === above)?.storey ?? storey;
+      selected = above;
+      host.viewHeight?.(storeyElevation(made.plan, storey));
+      say(`Même pièce posée à « ${storeyLabel(made.plan, storey)} ».${stackWords(made)}`, 'info');
+    }
+    refresh();
+  }
+  q<HTMLButtonElement>('[data-room-stack]').onclick = () => { if (selected) pile(selected); };
   q<HTMLSelectElement>('[data-room-top]').onchange = event => {
     const id = selected;
     const top = Number((event.target as HTMLSelectElement).value);
@@ -1359,7 +1415,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   q<HTMLSelectElement>('[data-room-raise]').onchange = event => {
     const value = Number((event.target as HTMLSelectElement).value);
     const id = selected;
-    if (id && edit(sp => checked(sp, floorPlanSchema.parse({ ...sp, rooms: sp.rooms.map(item => item.id === id ? withRoomRaise(sp, item, value) : item) })))) say(value ? `Sol surélevé de ${Math.round(value * 100)} cm : des marches ou une rampe montent aux portes.` : 'Sol remis au niveau de l’étage.', 'info');
+    if (id && edit(sp => checked(sp, floorPlanSchema.parse({ ...sp, rooms: sp.rooms.map(item => item.id === id ? withRoomRaise(sp, item, value) : item) })))) say(value ? `Sol surélevé de ${Math.round(value * 100)} cm. Marches ou rampe devant une ouverture : en option, dans ses réglages.` : 'Sol remis au niveau de l’étage.', 'info');
     refresh();
   };
   q<HTMLButtonElement>('[data-room-height-all]').onclick = () => {
@@ -1494,6 +1550,22 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const beside = storeyOnly ? roomBeside(storeyOnly, a, b, step(), link, new Set((plan()?.lifts ?? []).flatMap(item => (item.core ? [item.core] : [])))) : undefined;
       if (beside && 'reason' in beside) return say(beside.reason);
       if (beside) {
+        if (newStoreys > 1) {
+          // One stroke, several storeys (PIECES-24): each opens as the first one does.
+          let made: ReturnType<typeof stackRoom> | undefined;
+          if (editWhole(all => {
+            const drawn = withStorey(all, storey, beside.plan);
+            return (made = stackRoom(drawn, drawn.rooms.at(-1)!.id, newStoreys, true));
+          }) && made && 'plan' in made) {
+            storey += newStoreys - 1;
+            selected = made.rooms.at(-1);
+            // Chosen, not drawn again: the next stroke would be upstairs without a word.
+            mode = 'pick';
+            host.viewHeight?.(storeyElevation(made.plan, storey));
+            say(`Pièce créée sur ${newStoreys} étages (${metres(beside.rect.width)} × ${metres(beside.rect.depth)} m).${stackWords(made)}${beside.linked.length ? '' : ' Ses ouvertures se posent d’un clic sur un mur, à n’importe quel étage : Outils › Architecture › Portes et trappes.'}`, 'info');
+          }
+          return;
+        }
         let raised: string[] = [];
         let grounded: string | undefined;
         if (newElevation ? editWhole(all => {
@@ -1609,7 +1681,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey || event.ctrlKey) return false;
       const whole = plan();
       if (!whole) {
-        say('Ce niveau n’a pas de plan d’étage : créez-le avec « Nouveau niveau » ou le plan 2D.');
+        giveRooms();
         refresh();
         return true;
       }
@@ -1967,6 +2039,24 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     /** For tests: chooses a room by its id. */
     choose(id: string | undefined) {
       selected = id;
+      refresh();
+    },
+    /** From the inspector (« Modifier dans l’outil Pièces »): what was clicked in the view, chosen here, at the height `y`. */
+    show(element: PlanElement, y: number) {
+      const whole = plan();
+      if (!whole) return;
+      const own = element.kind === 'room' ? whole.rooms.find(item => item.id === element.id)
+        : element.kind === 'pillar' ? whole.pillars.find(item => item.id === element.id)
+          : element.kind === 'partition' ? whole.partitions.find(item => item.id === element.id) : undefined;
+      storey = own?.storey ?? 0;
+      if (!own) for (let next = 1; next < storeyCount(whole); next++) if (y >= storeyElevation(whole, next) - 0.01) storey = next;
+      mode = 'pick';
+      selected = element.kind === 'room' ? element.id : undefined;
+      chosenPillar = element.kind === 'pillar' ? element.id : undefined;
+      chosenPartition = element.kind === 'partition' ? element.id : undefined;
+      chosenWall = element.kind === 'wall' ? element.run : undefined;
+      chosenStairs = chosenDoor = undefined;
+      say(undefined);
       refresh();
     },
   };
