@@ -477,7 +477,9 @@ class Joints {
     const point = gesture === 'point', [up, beat, eye] = track(t, point ? POINT : SHOO) as [number, number, number];
     const index = exit.x > 0 ? 1 : 0, side = index ? 1 : -1;
     // It stands up and turns to the exit a little: the arm shows clear of its body.
-    this.stand((point ? 0.24 : 0.14) * up, clamp(Math.atan2(exit.x, exit.z) * 0.4, -0.6, 0.6) * up);
+    // An exit at its side or behind it turns it round until its arm reaches that way.
+    const angle = Math.atan2(exit.x, exit.z), away = Math.abs(angle);
+    this.stand((point ? 0.24 : 0.14) * up, Math.sign(angle) * Math.max(Math.min(away * 0.4, 0.6), away - 1.4) * up);
     this.look(this.robot);
     if (point) this.glance(exit, eye);
     else this.head.rotation.x = mix(this.head.rotation.x, 0.6, eye);
@@ -501,6 +503,14 @@ class Joints {
       if (k === index) { hand.lerp(wrist, up); way.lerp(along, up).normalize(); }
       this.reach(k as 0 | 1, this.body.localToWorld(hand.addScaledVector(way, FINGER)), way.applyQuaternion(this.body.quaternion), k !== index ? 0.1 : point ? 0.1 * (1 - up) : mix(0.1, 0.35 + 0.65 * beat, up));
     });
+  }
+
+  /** Which way its claws point (radians round the vertical, 0 in front of it, + to +x; then down) once it shows `exit`. */
+  aim(exit: Vector3): readonly [round: number, down: number] {
+    this.pose('point', 1.1, 1.1, undefined, exit);
+    this.root.updateMatrixWorld(true);
+    const { hand } = this.arms[exit.x > 0 ? 1 : 0]!, way = DOWN.clone().applyQuaternion(hand.getWorldQuaternion(new Quaternion()));
+    return [Math.atan2(way.x, way.z), -Math.asin(way.y)];
   }
 
   /** The keyboard, then a sheet taken, read and put back. */
@@ -806,6 +816,9 @@ class ClerkRig implements KitRig {
 
 /** How far a key may be left out (in the unit of its joint), and the time between two looks at a gesture (s). */
 const LOOSE = { '°': 3, m: 0.006, '%': 2 } as const, SAMPLE = 0.05;
+/** Which way CLERK points for an exit at `exit` (its own metres, + z in front of it): see `Joints.aim`. */
+export const clerkAim = (exit: Vec3) => new Joints().aim(new Vector3(...exit));
+
 /**
  * A gesture as keys of its joints (lot CLERK-2): what « Animer » lays on the timeline for the author
  * to change. Joints that keep still have one key. Shares of their travel, straight from key to key.

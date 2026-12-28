@@ -15,8 +15,8 @@ export type Room2 = keyof typeof ROOMS;
 export const WORDS = { far: 'OBÉIR', high: 'PRODUIRE', low: 'SOURIRE' } as const;
 /** Exercise 05 B (« variante à valider » in greg's document): `false` takes it out of the test. */
 export const INSPECTION = true;
-/** The code of level 03: greg has not chosen it yet, so the last board says so. */
-export const LEVEL_3_CODE = 'À DÉFINIR';
+/** The word of level 03 (greg, 2026-12-28), shown at the very end. */
+export const LEVEL_3_CODE = 'DÉPANNER';
 /** The duct CLERK opens, out through the south wall. */
 export const WAY_OUT_DUCT = 'sortie';
 /**

@@ -10,6 +10,8 @@ import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
 import { dressedPrefabs } from './dressed-prefabs';
 import { electricCabinetPrefab } from './electric-cabinet-prefab';
+import { dieselCabinet } from './diesel-cabinet-prefab';
+import { serverRowPrefab } from './server-row-prefab';
 import { currentRoomSchema, ports, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -88,6 +90,9 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   'table-puzzle': puzzleTablePrefab(),
   // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
   'electric-cabinet': electricCabinetPrefab,
+  // Lots GROUPE-1 and BAIES-1 (greg, 2026-12-27): the emergency supply of a transformer room, the racks of a server room.
+  'diesel-cabinet': dieselCabinet(),
+  'server-row': serverRowPrefab,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

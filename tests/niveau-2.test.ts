@@ -143,10 +143,10 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     expect(room.entities.filter(inspectable).map(entity => entity.id)).toEqual([]);
   });
 
-  it('garde la camisole, ne fait parler que ZIA (CLERK n’a pas de voix) et n’invente pas de code', () => {
+  it('garde la camisole, ne fait parler que ZIA (CLERK n’a pas de voix) et donne le mot de greg pour le niveau 03', () => {
     expect(room.settings?.trainee).toBe(true);
     expect(JSON.stringify([room.reactions, room.dialogues, room.entities])).not.toMatch(/"who":/);
-    expect(LEVEL_3_CODE).toBe('À DÉFINIR');
+    expect(LEVEL_3_CODE).toBe('DÉPANNER');
   });
 
   it('aucun meuble n’en traverse un autre', () => {
@@ -201,7 +201,7 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
     let taken: string | undefined;
     for (let i = 0; i < 200 && !taken; i++) { world.step(0, 1, 1 / 30); taken = world.takeWalkedExit()?.id; }
     expect(taken).toBe(`${CLERK}-sortie`);
-    expect(exitWords(world.room.entities.find(entity => entity.id === taken))?.answer).toBe('À DÉFINIR');
+    expect(exitWords(world.room.entities.find(entity => entity.id === taken))?.answer).toBe('DÉPANNER');
     // The duct goes on in front of R-01, which is stopped there and can drive back out (greg, 2026-12-27).
     for (let i = 0; i < 90; i++) world.drive(1, 0, 1 / 30);
     expect(world.player[2]).toBeLessThan(32.6);

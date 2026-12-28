@@ -1,7 +1,7 @@
 // Level 2, room 24: the results. The same office as the airlock, seen from the other end of the
 // visit: three PASS, then CLERK (docs/197; greg, 2026-12-26), busy, who takes its time, stamps the
-// file and opens the hatch of its duct. Going in ends the level and shows the way into level 03,
-// which greg has not chosen yet (LEVEL_3_CODE).
+// file and opens the hatch of its duct. Going in ends the level and shows the way into level 03
+// (LEVEL_3_CODE).
 import { piece } from '../../demos/demo-kit';
 import { painted, poster, set, sign, wait, zia, type NiveauPart } from '../niveau-1/commun';
 import { clerkWayOut } from '../clerk-way-out';
@@ -35,7 +35,7 @@ export default {
   reactions: [
     { id: 'bilan-debut', label: 'Résultats : ZIA conclut', group: '24 Résultats', once: true, when: [{ on: 'turns-on', entity: 'zone-bilan' }],
       do: [{ do: 'scores' }, wait(1), zia('Vous êtes désormais autorisé à recevoir des instructions légèrement moins élémentaires.', 'neutral'), wait(5),
-        zia(LEVEL_3_CODE === 'À DÉFINIR' ? 'Le code du niveau 03 n’a pas encore été attribué. Présentez-vous quand même au guichet. CLERK est occupé.' : 'Présentez-vous au guichet pour le code du niveau 03. CLERK est occupé.', 'neutral'),
+        zia('Présentez-vous au guichet pour le code du niveau 03. CLERK est occupé.', 'neutral'),
         set('level02-complete', true)] },
     ...wayOut.reactions,
   ],
