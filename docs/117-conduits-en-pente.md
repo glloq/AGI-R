@@ -53,7 +53,7 @@ L'ascenseur à boutons sur plusieurs étages est traité dans un autre fil.
 ## 4. Pistes
 
 - Conduit en pente dans Complexe quand un matériau existant le permet.
-- Vrai puits vertical (échelle, plateforme) : voir le fil ascenseur.
+- Vrai puits vertical : § 19 (R-01 y tombe) ; pour monter, un ascenseur.
 
 ## 5. CONDUITS-5b (2026-12-20) : Complexe et pied de pente
 
@@ -235,3 +235,21 @@ ont un angle trop important pour être monté mais ne pas bloquer pour la descen
 - Le toit d'une pente raide garde la hauteur du conduit d'équerre au sol (`ductRoofShort`).
 
 Ni champ nouveau, ni conversion : les niveaux enregistrés ne changent pas.
+
+## 19. CONDUITS-18 (2026-12-28) : conduits tout droit vers le haut ou vers le bas
+
+Demande de greg : « il manque la capacité de faire des conduits vers le haut ou vers le bas ».
+
+- **Le geste.** Un clic sur une partie à plat d'un conduit y met une boule orange à deux flèches ;
+  tirée vers le haut ou vers le bas, une gaine droite en sort (`pulledShaft`). Près d'un conduit
+  au-dessus ou au-dessous (25 cm), ou au-delà, elle s'y raccorde. Sinon les clics suivants mènent le
+  conduit de son bout (`leadShaft`) ; Échap laisse la gaine ouverte, si sa sortie est à 50 cm du sol.
+- **Les boutons** « ↑ Vers le haut » et « ↓ Vers le bas » de la fiche de l'endroit font la même chose :
+  un mètre vers le haut, ou jusqu'au conduit ou au sol dessous. La gaine se retire dans la même fiche.
+- **La donnée** : `ducts[].openings[].shaft`, longueur en mètres, facultative. Avec `to`, la gaine
+  suit le conduit qu'elle rejoint quand il change de hauteur (`ductShafts`) ; elle part avec lui.
+- **En jeu**, R-01 tombe par la gaine et repart en bas ; il n'y remonte pas. Lancé à pleine vitesse,
+  il peut franchir une ouverture de 60 cm en ligne droite.
+- **Limites** : une gaine reste dans son étage (ni plafond ni sol percé) et part d'une partie à plat.
+- La lampe d'un conduit s'écarte de la gaine qui y arrive. Dans le Lab, le volume d'un conduit se
+  montre par parties, plus par une grande boîte autour de tout.

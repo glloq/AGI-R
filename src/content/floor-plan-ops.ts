@@ -638,7 +638,8 @@ export function removeDuct(input: FloorPlanInput, id: string): FloorPlan {
   return {
     ...plan,
     ducts: plan.ducts.filter(item => item.id !== id).map(item => (item.openings?.some(opening => opening.to === id)
-      ? { ...item, openings: item.openings.map(opening => {
+      // A shaft that led to it goes too (lot CONDUITS-18).
+      ? { ...item, openings: item.openings.filter(opening => opening.to !== id || opening.shaft === undefined).map(opening => {
         if (opening.to !== id) return opening;
         const rest = { ...opening };
         delete rest.to;

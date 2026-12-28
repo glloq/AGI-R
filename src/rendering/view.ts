@@ -2421,8 +2421,12 @@ export class View {
       // translucent box with its edges (purple for a teleport, green with a flag for the end of the level).
       const end = isLevelEnd(entity);
       const colour = end ? 0x4be08a : entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
-      const geometry = new T.BoxGeometry(...entity.size);
-      const edges = new T.EdgesGeometry(geometry);
+      // A volume of several parts (a duct with corners or a shaft): a box for each, not one round them all.
+      const parts = (this.editable && entity.colliders?.length ? entity.colliders : [{ min: [0, 0, 0], max: [1, 1, 1] }]).map(({ min, max }) => {
+        const geometry = new T.BoxGeometry(...entity.size.map((side, k) => Math.max(1e-3, side * (max[k]! - min[k]!))) as [number, number, number]);
+        geometry.translate(...entity.size.map((side, k) => side * ((min[k]! + max[k]!) / 2 - 0.5)) as [number, number, number]);
+        return { geometry, edges: new T.EdgesGeometry(geometry) };
+      });
       let look = this.zoneLooks.get(colour);
       if (!look) {
         look = { fill: new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.12, depthWrite: false }), line: new T.LineBasicMaterial({ color: colour }) };
@@ -2430,10 +2434,12 @@ export class View {
         this.zoneResources.push(look.fill, look.line);
       }
       const { fill, line } = look;
-      this.zoneResources.push(geometry, edges);
       const zone = new T.Group();
       zone.name = entity.id;
-      zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
+      for (const { geometry, edges } of parts) {
+        this.zoneResources.push(geometry, edges);
+        zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
+      }
       if (end && this.editable) {
         const foot = -entity.size[1] / 2;
         const flag = new T.BufferGeometry().setFromPoints([[0, foot, 0], [0, foot + 0.9, 0], [0, foot + 0.9, 0], [0.32, foot + 0.77, 0], [0.32, foot + 0.77, 0], [0, foot + 0.64, 0]].map(point => new T.Vector3(...point)));

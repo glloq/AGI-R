@@ -31,8 +31,8 @@ près d'un point, d'un coin ou d'un bout se pose au plus près (docs/117 § 18).
 
 ## 2. Laissé de côté
 
-- **Dessus et dessous** : un conduit ne monte pas à la verticale (pas de gaine, réponse de greg du
-  2026-12-10). Le dessus et le dessous restent pour les grilles et les trous (« Trou », « Grille »).
+- **Dessus et dessous** : une gaine droite se tire de la boule orange d'un endroit cliqué, pas d'une
+  face (docs/117 § 19, demande de greg du 2026-12-28 ; avant : pas de gaine, réponse du 2026-12-10).
 - **Côté en pente** : pas de branche sur une pente (le raccord d'un embranchement est à plat).
 - Tirer une branche qui tourne ensuite : la prolonger en tirant son bout, ou cliquer au sol depuis
   son bout (CONDUITS-3).

@@ -1322,6 +1322,12 @@ export const floorPlanSchema = z.strictObject({
        * Optional, no migration.
        */
       oneWay: z.optional(z.union([z.literal(1), z.literal(-1)])),
+      /**
+       * Lot CONDUITS-18 (greg 2026-12-28 « faire des conduits vers le haut ou vers le bas ») : a
+       * straight shaft on the opening, up from the roof or down from the floor, that long (m); with
+       * `to`, it reaches that duct, whatever its height. Optional, no migration.
+       */
+      shaft: z.optional(num(0.05, 20)),
     })).check(z.maxLength(8))),
   })).check(z.maxLength(8)), []),
   /**
