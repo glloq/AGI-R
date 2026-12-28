@@ -267,3 +267,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0286](0286-valeur-dans-un-texte-par-identifiant.md) | La valeur d'une mémoire dans un texte, gardée par identifiant entre accolades |
 | [0287](0287-groupes-objets-liste-gardee.md) | Une action donnée à un groupe garde la liste de ses objets |
 | [0288](0288-blocs-une-copie-par-appel.md) | Un bloc à paramètres est copié pour chaque appel différent, à l'ouverture |
+| [0289](0289-robots-detour-hors-du-trajet.md) | Un robot qui contourne quitte son trajet, dont le temps s'arrête, puis le reprend plus loin |

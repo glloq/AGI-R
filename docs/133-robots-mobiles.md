@@ -59,5 +59,5 @@ jouent sur la carte de test `complexe-valides`. Depuis docs/201, un robot chien 
 - La boîte de collision ne tourne pas ; un robot ne s'incline pas sur une rampe.
 - Dans un passage étroit, un robot arrêté devant R-01 bloque le chemin tant que R-01 ne recule pas : ne pas
   faire passer un trajet dans le seul accès à une porte.
-- Un robot suit ses points : il ne cherche pas son chemin et ne contourne pas un obstacle.
-- Suites : suivre R-01 ou aller vers lui, éviter un obstacle, un bruit de moteur par robot, porter une caisse.
+- Un robot suit ses points. Depuis ROBOTS-2 ([docs/217](217-robots-qui-contournent.md)), il peut contourner ce qui le barre.
+- Suites : suivre R-01 ou aller vers lui, un bruit de moteur par robot, porter une caisse.

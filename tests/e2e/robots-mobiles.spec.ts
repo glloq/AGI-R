@@ -26,6 +26,11 @@ test('robot mobile : posé depuis Plateformes, il part tout seul sur son trajet'
   await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toBeVisible();
   await sheet.locator('[data-route-add]').click();
   await expect(sheet.locator('[data-route-points="2"]')).toBeVisible();
+  // ROBOTS-2: round what bars its way, the longest detour beside it.
+  await sheet.locator('[data-route-around]').check();
+  await expect(sheet.locator('input[data-route="around"]')).toHaveValue('4');
+  await sheet.locator('[data-route-around]').scrollIntoViewIfNeeded();
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-detour.png` });
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-fiche.png` });
   await expect(canvas).toHaveAttribute('data-edit-selection', /./);

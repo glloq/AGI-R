@@ -1,5 +1,6 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
+import type { Detours } from './detours';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -956,6 +957,12 @@ export class World {
       player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
+    if (this.animation && this.room.entities.some(entity => entity.route?.around)) this.detours = new (family('detours'))(this.room.entities, this.animation, {
+      layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
+      // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
+      robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.findRests();
@@ -1386,6 +1393,7 @@ export class World {
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
+      ...(this.detours?.snapshot() ? { detours: this.detours.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
       ...(this.jacks ? { jacks: this.jacks.snapshot() } : {}),
@@ -1495,6 +1503,7 @@ export class World {
     this.capsuleMode = state.capsuleMode;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
+    this.detours?.restore(state.detours);
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
@@ -2938,6 +2947,8 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Mobile robots that go round what bars their way (ROBOTS-2, docs/217); only with one. */
+  private detours: Detours | undefined;
   /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
   companions: Companions | undefined;
   private readonly companionScratch: Position = [0, 0, 0];
@@ -4345,6 +4356,7 @@ export class World {
     if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
+    this.detours?.step(seconds);
     if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);

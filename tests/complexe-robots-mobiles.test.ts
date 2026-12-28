@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROBOTS } from './fixtures/maps/complexe-valides/99-robots-mobiles';
 import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
 import { AGV } from './fixtures/maps/complexe-valides/41-plateformes-etage';
+import { DETOUR_TEST } from '../src/content/maps/complexe/parties/99-robot-detour';
 import { UP } from '../src/content/maps/complexe/commun';
 import { World } from '../src/runtime/world';
 import { at, direct, directValides, drive, settle } from './complexe-kit';
@@ -27,6 +28,22 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
     }
     expect([...back].sort()).toEqual(Object.keys(far).sort());
     expect(top).toBeGreaterThan(1.5);
+  });
+
+  it('l’aspirateur du hall contourne R-01 arrêté sur son tour, et fait un tour entier (ROBOTS-2)', () => {
+    const world = new World(direct());
+    at(world, 3, 1.85);
+    let off = 0;
+    const corners = new Set<string>();
+    for (let i = 0; i < 45 * 30; i++) {
+      world.step(0, 0, 1 / 30);
+      const [x, , z] = place(world, DETOUR_TEST.vacuum);
+      if (x > 2 && x < 4) off = Math.max(off, Math.min(Math.abs(z - 1.85), Math.abs(z - 3.05)));
+      for (const [cx, cz] of [DETOUR_TEST.from, [4.15, 1.85], DETOUR_TEST.to, [1.6, 3.05]] as const) if (Math.hypot(x - cx, z - cz) < 0.05) corners.add(`${cx} ${cz}`);
+    }
+    expect(off).toBeGreaterThan(0.3);
+    // The cones beside R-01 are in the way too: it takes its round again after the first corner, where it does not wait.
+    expect(corners).toEqual(new Set(['1.6 1.85', '4.15 3.05', '1.6 3.05']));
   });
 
   it('l’AGV attend R-01, l’emmène devant le conduit de l’étage, revient quand il est descendu', () => {

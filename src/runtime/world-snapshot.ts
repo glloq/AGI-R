@@ -206,6 +206,8 @@ export const worldSnapshotSchema = z.strictObject({
      */
     held: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
   })),
+  /** ROBOTS-2 (docs/217): robots stopped by something, or going round it: seconds stopped, points left (offsets), where they take their route again, where they face. */
+  detours: z.optional(z.record(id, z.strictObject({ still: finite, points: z.optional(z.array(z.tuple([finite, finite])).check(z.maxLength(64))), head: finite, turn: finite, back: z.boolean() }))),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */

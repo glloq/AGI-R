@@ -8,6 +8,7 @@ import type * as AiKit from './ai-kit';
 import type * as TalkKit from './talk-kit';
 import type { TalkVoice } from '../content/talk/base';
 import type * as Typos from '../content/talk/typos';
+import type { Detours } from './detours';
 import type { Slimes } from './slimes';
 import type { Companions } from './companions';
 import type { JackDecks } from './jacks';
@@ -42,6 +43,7 @@ export interface MechanismFamilies {
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  readonly detours: typeof Detours;
   /** Quadrupeds that mind R-01 (docs/201), under 1 kB gz. */
   readonly companions: typeof Companions;
   /** Platforms on jacks (docs/195), about 1.5 kB gz. */
@@ -119,6 +121,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'slimes',
     load: () => import('./slimes').then(module => module.Slimes),
     needs: ({ text }) => /"slime":/.test(text),
+  },
+  detours: {
+    label: 'robots qui contournent un obstacle',
+    load: () => import('./detours').then(module => module.Detours),
+    needs: ({ text }) => /"around":/.test(text),
   },
   companions: {
     label: 'robots quadrupèdes qui réagissent à R-01',

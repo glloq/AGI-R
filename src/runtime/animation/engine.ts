@@ -75,6 +75,8 @@ interface Player {
   speed: number;
   /** Scrubbed by a controller's `progress` input: time does not run. */
   scrubbed: boolean;
+  /** ROBOTS-2: off its route, going round something, its picture turned by so many degrees; its clip waits. */
+  aside?: number | undefined;
   /** Driven by a controller in `follow` mode. */
   follow: boolean;
   previous: number;
@@ -361,7 +363,7 @@ export class AnimationEngine {
         player.blocked = false;
         active = true;
       }
-      if (player.status !== 'playing') continue;
+      if (player.status !== 'playing' || player.aside !== undefined) continue;
       player.previous = player.head;
       player.previousGate = player.gate;
       player.previousWait = player.wait;
@@ -618,7 +620,7 @@ export class AnimationEngine {
     for (let pass = 0; pass < 2; pass++) {
       let refused = false;
       for (const group of this.compiled.functional) {
-        if (group.property !== 'motion.offset') continue;
+        if (group.property !== 'motion.offset' || group.writers.some(writer => this.players[writer.track.clip]!.aside !== undefined)) continue;
         const value = this.evaluate(group, this.result) as readonly number[];
         const current = this.offsets.get(group.target)!;
         if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
@@ -760,7 +762,7 @@ export class AnimationEngine {
       const u = this.position(player);
       if (u === undefined) continue;
       const { duration, clip, whole } = player.clip;
-      const value = sampleWriter(writer, u, foldTime(u, duration, clip.loop, whole), this.scratch, calm);
+      const value = player.aside !== undefined && group.property === 'transform.rotation' ? [0, player.aside, 0] : sampleWriter(writer, u, foldTime(u, duration, clip.loop, whole), this.scratch, calm);
       if (value === undefined) continue;
       if (writer.track.add) {
         if (typeof value === 'number') sum[0] = (added ? sum[0]! : 0) + value;
@@ -1029,6 +1031,47 @@ export class AnimationEngine {
       current[0] = value[0]!; current[1] = value[1]!; current[2] = value[2]!;
     }
     this.dirty = true;
+    this.change++;
+    return true;
+  }
+
+  // ---- Off the route (ROBOTS-2, docs/217): `Detours` drives, these are its hands -------------------
+
+  /** Where the clip of a route is, and whether something stopped its solid this tick. */
+  route(clip: string): { readonly head: number; readonly playing: boolean; readonly blocked: boolean; readonly reverse: boolean; readonly duration: number; readonly whole: number } | undefined {
+    const player = this.find(clip);
+    return player && { head: player.head, playing: player.status === 'playing', blocked: player.blocked, reverse: player.reverse, duration: player.clip.duration, whole: player.clip.whole };
+  }
+  /** Where the clip would put `entity` at `head`: its offset, and the turn of its picture (degrees). */
+  routeAt(clip: string, entity: string, head: number): { readonly at: Vec3; readonly turn: number } {
+    const player = this.find(clip)!;
+    const { head: now, aside } = player;
+    player.head = head;
+    player.aside = undefined;
+    const read = (property: string) => { const group = this.compiled.groups.find(item => item.target === entity && item.property === property && !item.part); return group ? [...this.evaluate(group, this.result) as readonly number[]] : [0, 0, 0]; };
+    const at = read('motion.offset') as Vec3, turn = read('transform.rotation')[1]!;
+    player.head = now;
+    player.aside = aside;
+    return { at, turn };
+  }
+  /** Takes the solid off its clip (`turn`: where its picture faces), or gives it back at `head`. */
+  stray(clip: string, turn: number | undefined, head?: number) {
+    const player = this.find(clip)!;
+    if (player.aside === turn && head === undefined) return;
+    player.aside = turn;
+    if (head !== undefined) { player.head = head; player.mark = head; player.blocked = false; }
+    this.dirty = true;
+    this.change++;
+  }
+  /** Whether the solid may be at `offset`. */
+  free(entity: string, offset: Readonly<Vec3>) { return !this.host.blocked(entity, offset); }
+  /** Moves a solid off its clip; false when something is in the way. */
+  carry(entity: string, offset: Readonly<Vec3>): boolean {
+    if (!this.free(entity, offset)) return false;
+    this.host.shift(entity, offset);
+    const current = this.offsets.get(entity)!;
+    current[0] = offset[0]; current[1] = offset[1]; current[2] = offset[2];
+    this.host.moved();
     this.change++;
     return true;
   }

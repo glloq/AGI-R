@@ -1,3 +1,4 @@
+import { mobileRobot } from './mobile-robots';
 import { JACK_ANGLE, JACK_MODES, JACK_MOTIONS, JACK_PERIOD } from './jacks';
 import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
@@ -1944,6 +1945,8 @@ export const roomDocumentSchema = z.strictObject({
       dwell: z._default(num(0, 30), 1.5),
       closed: z.optional(z.literal(true)),
       on: z.optional(id),
+      /** ROBOTS-2 (docs/217): a mobile robot goes round what bars its way, over this many metres at most; absent: it waits. */
+      around: z.optional(num(1, 10)),
       /**
        * v96 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
        * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
@@ -2344,6 +2347,9 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route.legs?.some(leg => leg.on !== undefined && (route.mode !== 'cycle' || !entities.has(leg.on)))) {
         context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un point qui attend un feu vert nomme un objet du niveau, sur un trajet « va-et-vient seul ».' });
+      }
+      if (route.around !== undefined && !mobileRobot(room.entities[index]!)) {
+        context.addIssue({ code: 'custom', path: [...where, 'around'], message: 'Seul un robot mobile du kit contourne un obstacle.' });
       }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
