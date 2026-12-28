@@ -122,7 +122,7 @@ export const unboxClip = {
     // Instant actions: none of them holds the clip.
     { id: 'r01', label: 'R-01', type: 'robot', actions: [
       { t: 1.5, do: 'carried', heading: UNBOX_HEADING, seconds: 2, ease: 'ease-in-out', about: UNBOX_SPOT },
-      { t: TUG_AT, do: 'jacket-tug', hard: false },
+      { t: TUG_AT, do: 'jacket-tug', hard: false, entity: '', part: '' },
       { t: 6.2, do: 'react', mood: 'surprise' },
       { t: TAKE_AT, do: 'jacket-take', entity: ARM, part: 'poignet' },
       { t: DROP_AT, do: 'jacket-drop', rest: 0, into: '' },

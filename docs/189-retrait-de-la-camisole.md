@@ -1,4 +1,4 @@
-# 189 — Retrait de la camisole (SORTIE-4, SORTIE-5)
+# 189 — Retrait de la camisole (SORTIE-4 à SORTIE-6)
 
 Demande de greg (2026-12-20, reprise le 2026-12-25, relancée le 2026-12-27) : la scène où un bras ôte la camisole de R-01, avec un premier essai raté. Elle servira entre les niveaux 3 et 5. Elle ne revient ni dans Complexe ni dans le niveau 1.
 
@@ -18,7 +18,7 @@ Demande de greg (2026-12-20, reprise le 2026-12-25, relancée le 2026-12-27) : l
 | 11,5 à 14,4 s | Le bras la retourne, montre le dos marqué TRAINEE, la fait pivoter. |
 | 15 à 17,4 s | Face à la poubelle, il la fait rebondir deux fois, se ramasse, lance bras tendu et garde le poignet cassé. |
 | 18,6 s | Après deux tours en l'air, elle tombe dans la poubelle, qui bascule. Le bras hoche la tête et claque des mâchoires. |
-| 19 à 22 s | R-01 sort ses bras, le plateau redescend et le tourne vers la pièce, les cales rentrent. |
+| 19 à 22 s | R-01 garde ses bras rangés, le plateau redescend et le tourne vers la pièce, les cales rentrent. |
 
 ## Ce qui a changé par rapport à SORTIE-3 (docs/123)
 
@@ -31,6 +31,8 @@ Demande de greg (2026-12-20, reprise le 2026-12-25, relancée le 2026-12-27) : l
 
 - « Camisole lâchée » : hauteur où elle se pose (0 : elle tombe et disparaît, comme avant).
 - « Camisole tirée » : case « Tirée à fond » (SORTIE-5). Mettre « Camisole prise » 1,25 s après : c'est là qu'elle est le plus étirée.
+- « Camisole tirée » : « Tirée par » une pièce (SORTIE-6). Le tissu suit exactement cette pièce, même si R-01 bascule.
+- Réglages du robot, sous « Robot stagiaire » : « Sort les bras une fois la camisole retirée » (SORTIE-6). Décoché par défaut : le joueur les sort avec R.
 - « Camisole lâchée » : « Lancée dans » un objet (SORTIE-5). Elle part d'où elle est, monte 85 cm plus haut et finit debout dans l'objet, à la hauteur choisie (0 : au fond).
 - « Bras » : sortir ou ranger les bras de R-01.
 - « Porté par ce qui le tourne » : case pour le ramener au milieu.

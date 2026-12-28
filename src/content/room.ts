@@ -1609,6 +1609,8 @@ export const roomDocumentSchema = z.strictObject({
      * (as `capabilities.gripper: 'off'`); the rest works. Absent: the arms are free.
      */
     trainee: z.optional(z.literal(true)),
+    /** Freed of the straitjacket, R-01 brings its arms out by itself (SORTIE-6). Absent: they stay stowed, the player's to bring out (R). */
+    freedArms: z.optional(z.literal(true)),
     /**
      * Robot modes (v44, ADR 0092): the shapes the player may take here and the one at the start.
      * Absent: the tall tank only, as before v44.
