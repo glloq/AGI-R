@@ -25,8 +25,9 @@ Dans Outils › Conduits, vue 3D :
   (un mur, un autre conduit) cache la face.
 
 Refus avec leur raison : tirer moins de 60 cm d'un bout ; une branche qui ne sort pas du mur
-(`OUTER + largeur`) ; une branche trop près d'un coin ou d'un bout (elle devrait tourner) ; toute
-règle du plan (croiser un autre conduit, sortir des pièces…).
+(`OUTER + largeur`) ; toute
+règle du plan (croiser un autre conduit, sortir des pièces…). Depuis CONDUITS-17, une branche tirée
+près d'un point, d'un coin ou d'un bout se pose au plus près (docs/117 § 18).
 
 ## 2. Laissé de côté
 

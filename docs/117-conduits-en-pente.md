@@ -45,7 +45,7 @@ L'ascenseur à boutons sur plusieurs étages est traité dans un autre fil.
 
 ## 3. Limites
 
-- Le moteur garde 0,6 de pente au plus (marches) : au-delà, refus « monte trop raide ».
+- Le moteur garde 0,6 de pente au plus (marches) : au-delà, refus « monte trop raide » (levé au § 18 : descente seulement).
 - Une pente qui traverse un mur : le trou du mur couvre la hauteur sur son épaisseur.
 - Complexe n'a pas encore de conduit en pente (budget PC modeste à 100 %) : à tester dans
   « Plan : conduit de ventilation ».
@@ -214,3 +214,24 @@ Demande de greg : « un conduit simple sans contamination de lumière non voulue
 
 Un niveau enregistré avant ce lot a la nouvelle lumière tout de suite ; le nouveau sol vient à la
 première modification de son plan.
+
+## 18. CONDUITS-17 (2026-12-28) : partir d'un conduit partout, pentes à descendre
+
+Demandes de greg : « trop de points sur le conduit, ça m'a empêché de démarrer proche d'un point »,
+« ça bloque aussi l'ajout d'un conduit sur un côté proche de la fin », « permettre des conduits qui
+ont un angle trop important pour être monté mais ne pas bloquer pour la descente ».
+
+- **Un embranchement se pose partout le long d'un conduit à plat** (`joinSpots`) : sur un point en
+  ligne droite, sur un coin, et jusqu'à une paroi (35 cm pour un conduit de 60 cm) de son bout. Là où
+  la place manque (dans le creux d'un coin, contre une pente, un ventilateur ou une autre branche),
+  la branche glisse au plus près au lieu d'être refusée.
+- **Les poignées ne prennent plus le clic du côté.** Sur le conduit, une boule se saisit seulement
+  quand le pointeur est dessus (8 px) ; les « + » s'effacent quand un côté est allumé.
+- **« ⎇ Conduit d'ici »** (`data-duct-here="branch"`) dans la fiche d'un endroit cliqué : le tracé
+  part de là, et les clics suivants le mènent.
+- **Au-delà de 31° (0,6), une pente se descend seulement** (`downOnly`), jusqu'à 72° (`DUCT_SLIDE`,
+  3 m par mètre). Elle est huilée d'office, sans tapis. Le tracé et la fiche du côté le disent.
+  Mesuré en conduisant R-01 : il descend jusqu'au bout de 35° à 72°, et ne remonte pas.
+- Le toit d'une pente raide garde la hauteur du conduit d'équerre au sol (`ductRoofShort`).
+
+Ni champ nouveau, ni conversion : les niveaux enregistrés ne changent pas.
