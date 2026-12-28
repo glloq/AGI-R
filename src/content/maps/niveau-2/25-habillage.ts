@@ -3,14 +3,13 @@
 // stands along the walls, out of the lines of sight of the tests and of the path of R-01.
 import { poster, painted, shutPlates, sign, type NiveauPart } from '../niveau-1/commun';
 import { band, framed, glow, hung, round, symbol } from '../niveau-1/surfaces';
-import { INK, NAVY, PAPER, ROOMS, SHUT_DOORS, YELLOW } from './commun';
+import { shapedLight } from '../../light-shapes';
+import { floorPlanSchema } from '../../room';
+import { niveau2Plan, INK, NAVY, PAPER, ROOMS, SHUT_DOORS, YELLOW } from './commun';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
-type Point = readonly [x: number, y: number, z: number];
 
-/** An outline of light on a wall that runs along x (`z` fixed): a closed ring, for the neon signs. */
-const ring = (x: number, y: number, z: number, radius: number): Point[] =>
-  Array.from({ length: 19 }, (_, k) => [x + radius * Math.cos(k * Math.PI / 9), y + radius * Math.sin(k * Math.PI / 9), z]);
+const PLAN = floorPlanSchema.parse(niveau2Plan());
 
 /** The airlock: ribbed metal, safety stripes, a queue for one. */
 function sas({ put, add }: Kit) {
@@ -107,23 +106,23 @@ export default {
   routes: [
     // ---- Airlock: a safety stripe round the walls, the way out in green light.
     band('sas-bande', 'south', round(ROOMS.sas, 1.04, [['east', 2, 0.1], ['north', 3.9, 0.1], ['west', 0.1, 3.9], ['south', 0.1, 3.9]]), 'yellow', 0.05, 'hazard'),
-    glow('sas-porte', 'east', [[3.925, 0.03, 2.03], [3.925, 2.3, 2.03], [3.925, 2.3, 3.77], [3.925, 0.03, 3.77]], 'green', 0.018),
-    glow('sas-plafond', 'north', round(ROOMS.sas, 2.88, [['west', 3.9, 0.1], ['north', 0.1, 3.9]]), 'blue', 0.02),
+    shapedLight(PLAN, 'sas-porte', { kind: 'door', door: 'test-04', room: 'sas' }, { color: 'green', radius: 0.018 }),
+    shapedLight(PLAN, 'sas-plafond', { kind: 'room', room: 'sas', height: 2.88, sides: ['west', 'north'] }, { color: 'blue', radius: 0.02 }),
     // ---- Test 04: the frame of the far chart, a neon pair of glasses over the terminal.
     glow('lecture-cadre', 'east', [[15.915, 0.12, 0.75], [15.915, 2.02, 0.75], [15.915, 2.02, 2.05], [15.915, 0.12, 2.05], [15.915, 0.12, 0.75]], 'white', 0.02),
-    glow('neon-verre-1', 'north', ring(10.02, 2.85, 0.08, 0.42), 'green', 0.025), glow('neon-verre-2', 'north', ring(11.18, 2.85, 0.08, 0.42), 'green', 0.025),
+    ...[10.02, 11.18].map((x, k) => shapedLight(PLAN, `neon-verre-${k + 1}`, { kind: 'circle', radius: 0.42, face: 5 }, { color: 'green', radius: 0.025 }, [x, 2.85, 0.08])),
     glow('neon-pont', 'north', [[10.44, 2.9, 0.08], [10.6, 3, 0.08], [10.76, 2.9, 0.08]], 'green', 0.025),
     glow('clinique-plafond', 'ceiling', [[4.6, 3.92, 3], [15.4, 3.92, 3]], 'white', 0.03),
     // ---- Test 05: a neon camera over the console.
     glow('neon-photo', 'north', [[14.1, 2.95, 7.08], [14.1, 3.3, 7.08], [14.35, 3.3, 7.08], [14.42, 3.4, 7.08], [14.78, 3.4, 7.08], [14.85, 3.3, 7.08], [15.1, 3.3, 7.08], [15.1, 2.95, 7.08], [14.1, 2.95, 7.08]], 'amber', 0.018),
-    glow('neon-objectif', 'north', ring(14.6, 3.12, 7.08, 0.12), 'amber', 0.018),
+    shapedLight(PLAN, 'neon-objectif', { kind: 'circle', radius: 0.12, face: 5 }, { color: 'amber', radius: 0.018 }, [14.6, 3.12, 7.08]),
     glow('presentoir-lueur', 'west', [[7.08, 0.02, 8.4], [7.08, 0.02, 11.4]], 'warm', 0.02),
     // ---- The store: night lights only.
-    glow('reserve-veilles', 'south', round(ROOMS.reserve, 0.12, [['north', 3.2, 6.8], ['east', 8.7, 11.7]]), 'amber', 0.02, 0.6),
+    shapedLight(PLAN, 'reserve-veilles', { kind: 'room', room: 'reserve', height: 0.12, sides: ['north', 'east'] }, { color: 'amber', radius: 0.02, spacing: 0.6 }),
     // ---- Test 06: lanes, floodlights, the finish.
     glow('stade-projecteurs-1', 'ceiling', [[1, 3.92, 15.6], [23.4, 3.92, 15.6]], 'white', 0.04), glow('stade-projecteurs-2', 'ceiling', [[1, 3.92, 20.5], [23.4, 3.92, 20.5]], 'white', 0.04),
     // ---- Results: gold all round, ropes along the carpet, the hatch in green.
-    glow('bilan-or', 'north', round(ROOMS.bilan, 2.86, [['east', 29.9, 24.1], ['north', 4.9, 0.1], ['west', 24.1, 29.9]]), 'warm', 0.022),
+    shapedLight(PLAN, 'bilan-or', { kind: 'room', room: 'bilan', height: 2.86, sides: ['east', 'north', 'west'] }, { color: 'warm', radius: 0.022 }),
     ...([[1.4, 1], [3.5, 2]] as const).map(([x, k]) => ({ id: `cordon-${k}`, profile: 'barrier', kind: 'cord', color: 'red', height: 0.75, radius: 0.02, solid: true, points: [[x, 0, 24.9], [x, 0, 25.9], ...(k === 1 ? [[x, 0, 26.9]] : [])] })),
     glow('trappe-lueur', 'south', [[3.68, 0.03, 29.92], [3.68, 0.62, 29.92], [4.52, 0.62, 29.92], [4.52, 0.03, 29.92]], 'green', 0.016),
   ],

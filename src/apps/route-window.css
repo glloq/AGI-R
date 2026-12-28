@@ -329,3 +329,10 @@
 .wall-openings input[type="checkbox"] { width: auto; flex: none; margin: 0; }
 .wall-openings p { margin: 0; font-size: 11px; }
 .wall-openings li label > span { flex-basis: 100%; }
+/* A shape of light (question 3194): its diameter, or its height and the walls it follows. */
+.light-shape { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; }
+.light-shape[hidden] { display: none; }
+.light-shape label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.light-shape input { width: 84px; }
+.light-shape-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.light-shape-sides button { margin: 0; padding: 0 4px; height: 28px; font-size: 12px; }

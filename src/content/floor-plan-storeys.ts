@@ -19,7 +19,7 @@ const GAP = 0.01;
 const round = (value: number) => Math.round(value * 10000) / 10000;
 
 type Storeyed = { readonly storey?: number | undefined };
-const storeyOf = (item: Storeyed) => item.storey ?? 0;
+export const storeyOf = (item: Storeyed) => item.storey ?? 0;
 type PlanRoom = FloorPlan['rooms'][number];
 
 /** Number of storeys of a plan (1 without `storeys`). */

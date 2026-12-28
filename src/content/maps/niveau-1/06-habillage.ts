@@ -1,10 +1,11 @@
 // Level 1, how the rooms are dressed (greg, 2026-12-25; docs/183, « L'habillage »): one identity a
 // room, on its walls, its floor and its ceiling. Nothing here is played, and the path of R-01 stays free: what is solid
 // stands along the walls or beside what already stopped it.
-import type { Entity } from '../../room';
+import { shapedLight } from '../../light-shapes';
+import { floorPlanSchema, type Entity } from '../../room';
 import { SLIDE, TABLE } from './02-formes';
-import { box, painted, picture, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
-import { along, band, form, framed, glow, hung, round, symbol } from './surfaces';
+import { box, niveau1Plan, painted, picture, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
+import { band, form, framed, glow, hung, round, symbol } from './surfaces';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 
@@ -99,14 +100,13 @@ function fete({ put, add }: Kit) {
 /** A garland of lights between two walls: it hangs a little. */
 const lights = (rank: number, x0: number, x1: number, color: 'warm' | 'amber') => glow(`guirlande-lumiere-${rank}`, 'ceiling',
   [0, 1, 2, 3, 4, 5, 6].map(k => [x0 + (x1 - x0) * k / 6, 3.95 - 0.55 * Math.sin(Math.PI * k / 6), 10.12 + 9.76 * k / 6] as const), color, 0.03, 0.4);
-/** The ring of light round the stand of test 3. */
-const RING = Array.from({ length: 25 }, (_, k) => [15 + 1.08 * Math.cos(k * Math.PI / 12), 0.012, 15.2 + 1.08 * Math.sin(k * Math.PI / 12)] as const);
+const PLAN = floorPlanSchema.parse(niveau1Plan());
 
 export default {
   entities: kit => { for (const dress of [stockage, accueil, formes, mobilite, observation, fete]) dress(kit); kit.add(...shutPlates(SHUT_DOORS)); },
   routes: [
     // ---- Store: the way out in light, a night light under each capsule.
-    glow('contour-sortie-basse', 'east', [[5.925, 0.03, 4.05], [5.925, 0.6, 4.05], [5.925, 0.6, 4.95], [5.925, 0.03, 4.95]], 'green', 0.012),
+    shapedLight(PLAN, 'contour-sortie-basse', { kind: 'door', door: 'passage-bas', room: 'stockage' }, { color: 'green', radius: 0.012 }),
     ...[0.725, 1.39].flatMap((y, k) => [
       glow(`veille-nord-${k + 1}`, 'north', [[0.95, y, 2.73], [4.6, y, 2.73]], 'blue', 0.012, 0.6),
       glow(`veille-sud-${k + 1}`, 'south', [[0.95, y, 6.27], [4.6, y, 6.27]], 'blue', 0.012, 0.6),
@@ -121,8 +121,8 @@ export default {
     ...[2, 4, 6].map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 21.9], ['south', 31.9, 20.1]]), 'white', 0.02, 'dashes')),
     { id: 'terrain-bord', profile: 'floor-line', color: 'white', width: 0.06, points: [[20.7, 10.7], [31.3, 10.7], [31.3, 21.3], [20.7, 21.3], [20.7, 10.7]] },
     // ---- Test 3: a red glow at the foot of the panelling, the ring of the stand.
-    glow('lueur-nord', 'north', along('observation', 'north', [10.1, 19.9], 0.05), 'red', 0.012), glow('lueur-sud', 'south', along('observation', 'south', [10.1, 19.9], 0.05), 'red', 0.012),
-    glow('anneau-estrade', 'floor', RING, 'red', 0.014),
+    ...(['north', 'south'] as const).map(side => shapedLight(PLAN, `lueur-${side}`, { kind: 'room', room: 'observation', height: 0.05, sides: [side] }, { color: 'red', radius: 0.012 })),
+    shapedLight(PLAN, 'anneau-estrade', { kind: 'circle', radius: 1.08, face: 3 }, { color: 'red', radius: 0.014 }, [15, 0.012, 15.2]),
     // ---- Party: the lights still work.
     lights(1, -1.5, -0.4, 'warm'), lights(2, 1.6, 2.6, 'amber'), lights(3, 4.9, 5.6, 'warm'), lights(4, 8.1, 8.6, 'amber'),
     glow('rampe-scene', 'east', [[-0.895, 0.1, 11.4], [-0.895, 0.1, 16.6]], 'warm', 0.025, 0.3),
