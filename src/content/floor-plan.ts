@@ -1916,6 +1916,9 @@ function withAuthorOf(entity: Entity, before: Entity): Entity {
   return kept.length ? { ...entity, ...Object.fromEntries(kept.map(field => [field, before[field]])) } : entity;
 }
 
+/** A wall numbered in the order of the plan: another room drawn gives its number to another wall. */
+export const isNumberedWall = (id: string) => /^plan-wall-\d+(?:-e\d+)?$/.test(id);
+
 /**
  * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
  * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
@@ -1997,8 +2000,48 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
     if (home) return home.moved + roomRaise(home.to) - roomRaise(home.from);
     return storeyCount(plan) > 1 ? 0 : roomRaise(roomAt(plan, x, z)) - (before ? roomRaise(roomAt(before, x, z)) : 0);
   };
+  // What hangs on a wall of the plan stays on that wall, whatever number the new plan gives it.
+  const walls = structure.filter(entity => isNumberedWall(entity.id));
+  const onItsWall = (entity: Entity, wall: Entity): Entity => {
+    const [x, y, z] = entity.position;
+    const along = wall.size[0] >= wall.size[2] ? 0 : 2;
+    const across = along === 0 ? 2 : 0;
+    const home = homeOf(x, y, z);
+    const place: Vec3 = [x, y, z];
+    if (home) {
+      const olds = roomRects(home.from);
+      const index = olds.findIndex(rect => contains(rect, x, z));
+      const old = olds[index];
+      const now = roomRects(home.to)[index];
+      place[1] = round(y + home.moved + roomRaise(home.to) - roomRaise(home.from));
+      if (old && now) {
+        const span = (rect: Rect, axis: 0 | 2) => (axis === 0 ? [rect.x, rect.x + rect.width] as const : [rect.z, rect.z + rect.depth] as const);
+        const [low, high] = span(old, across);
+        const side = Math.abs(wall.position[across] - low) <= Math.abs(wall.position[across] - high) ? 0 : 1;
+        place[across] = round(place[across] + span(now, across)[side] - span(old, across)[side]);
+        // A room moved as it is takes the object along; one made longer leaves it where it is.
+        const [from, to] = [span(old, along), span(now, along)];
+        if (Math.abs(to[1] - to[0] - from[1] + from[0]) < EPS) place[along] = round(place[along] + to[0] - from[0]);
+      }
+    }
+    const gap = Math.abs(entity.position[across] - wall.position[across]);
+    const holds = (item: Entity) => (item.size[0] >= item.size[2] ? 0 : 2) === along
+      && Math.abs(Math.abs(place[across] - item.position[across]) - gap) < 0.02
+      && Math.abs(place[along] - item.position[along]) <= item.size[along] / 2 + EPS
+      && Math.abs(place[1] - item.position[1]) <= item.size[1] / 2 + EPS;
+    const found = walls.find(holds);
+    if (found) return { ...entity, parent: found.id, position: place };
+    // Its wall went somewhere else under the same number and between the same rooms: it follows it.
+    const same = walls.find(item => item.id === wall.id && item.label === wall.label && (item.size[0] >= item.size[2] ? 0 : 2) === along);
+    if (same) return { ...entity, position: entity.position.map((value, k) => round(value + same.position[k]! - wall.position[k]!)) as unknown as Vec3 };
+    const free = { ...entity };
+    delete free.parent;
+    return free;
+  };
   const kept = room.entities.filter(entity => !entity.structure).map(entity => {
     const [x, y, z] = entity.position;
+    const wall = entity.parent && isNumberedWall(entity.parent) ? previous.get(entity.parent) : undefined;
+    if (wall?.structure === 'wall') return onItsWall(entity, wall);
     const home = entity.parent ? undefined : homeOf(x, y, z);
     const floor = home ? placeOf(before!, home.from) + roomRaise(home.from) : roomFloorY(before && roomAt(before, x, z));
     const resting = y - entity.size[1] / 2 <= floor + 0.05;

@@ -110,3 +110,9 @@ Retour de greg le 2026-12-28 : un message disait encore de régler une pièce da
 - **Plan de l'en-tête** : son titre dit qu'il se consulte. Main, grille, Annuler et Rétablir y sont masqués, sauf après « Nouveau niveau depuis ce plan ».
 - **Textes corrigés** : ZIA (réseau par pièce), plan des ateliers, Orchestrer (onglets « Réactions » et « Câblage avancé » qui ne sont plus affichés, « Sommaire »), Animer (caméra, cycles), Meshs (« Les mains prises »), aide (outil Main), réglages du niveau, tapis, téléporteur, « Lumière du niveau ».
 - **Contrôle** : `tests/lab-paths.test.ts` lit tous les textes ; un chemin « Outils › … » ou « Réglages du niveau › … » qui n'existe pas, ou un texte qui envoie régler quelque chose dans le plan 2D, fait échouer les tests. Les fichiers corrigés avec les pièces hautes (outils d'Architecture, inspecteur) en sont exceptés jusqu'à cette correction.
+
+## FINITION-11 : un objet posé sur un mur reste sur son mur
+
+- **Défaut** : les murs du plan sont numérotés dans l'ordre (`plan-wall-3`). Une pièce tracée derrière donnait ce numéro à un autre mur, et le bouton posé dessus partait avec lui. Un mur allongé ou rehaussé faisait aussi glisser l'objet, qui suivait son centre.
+- **Correction** : `rebuiltByPlan` retrouve le mur par sa place, pas par son numéro. L'objet suit sa pièce déplacée et son mur poussé ; il est libéré, sans bouger, si le mur disparaît. `carryChildren` ne déplace plus les enfants d'un mur numéroté après un changement de plan (`isNumberedWall`).
+- **Tests** : `tests/floor-plan-on-walls.test.ts`.
