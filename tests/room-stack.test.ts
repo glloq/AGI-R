@@ -114,3 +114,14 @@ it('une ouverture vers une pièce plus basse n’a de marches que si on les dema
   expect(steps(old)).toBeGreaterThan(0);
   expect(steps(applyFloorPlan(old, { ...raised, rooms: raised.rooms.map(item => ({ ...item, label: `${item.label} 2` })) }))).toBe(steps(old));
 });
+
+it('les murs extérieurs d’une grande pièce haute sont d’un seul tenant, le mur commun garde ses étages', () => {
+  const plan = got(stackRoom(beside(), last(beside()), 3, true)).plan;
+  const built = applyFloorPlan(videRoom(), plan).entities;
+  const own = built.filter(entity => entity.id.startsWith('plan-wall-') && entity.label === 'Mur · Pièce' && Math.max(entity.size[0], entity.size[2]) > 3);
+  expect(own).toHaveLength(3);
+  for (const wall of own) expect(wall.size[1]).toBeGreaterThan(7.5);
+  // Only the side shared with the pile keeps its strip, at the two floors crossed.
+  expect(built.filter(entity => entity.id.startsWith('plan-void-'))).toHaveLength(2);
+  expect(roomSchema.safeParse(applyFloorPlan(videRoom(), plan)).success).toBe(true);
+});

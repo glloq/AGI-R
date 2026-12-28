@@ -6,7 +6,7 @@ import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTall
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
-import { tallRoomProblems, voidProblems, wellProblems, withStoreyVoids } from './floor-plan-voids';
+import { tallRoomProblems, voidProblems, wellProblems, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
 import { roomCeilingY, roomFloorY } from './room-rects';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -1044,7 +1044,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
   const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
-  const done = withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built)))))));
+  const done = withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))))))));
   // The posts of a tall room go up to its ceiling.
   return withTallPosts(whole, done, ({ pillar, partition }) => {
     const own = { rooms: whole.rooms.filter(room => (room.storey ?? 0) === ((pillar ?? partition)!.storey ?? 0)) };
