@@ -2321,6 +2321,12 @@ export class World {
     return this.inventory.size;
   }
 
+  /** What R-01 carries that still has a use: not a system floppy it has taken in, where no console reads floppies (REJEU-2). */
+  get cargoCount() {
+    if (this.consoles.any) return this.inventory.size;
+    return [...this.inventory].filter(id => !this.isDisk(id) || this.photoDisk(id) !== undefined).length;
+  }
+
   /**
    * Whether a robot capability can be used now: level settings, then campaign, then the engine
    * default; `disk` ones once installed (docs/30-parametres-niveau.md § 3 bis). Every action that
