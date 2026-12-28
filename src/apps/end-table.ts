@@ -77,7 +77,7 @@ export function showEndTable(host: HTMLElement, input: EndTableInput, done: () =
     }
     const past = [
       ...(spec.best ? [`Record ${statText(id, input.history?.records[id])}`] : []),
-      ...(id === 'tries' || id === 'time' ? [] : [`En tout ${statText(id, input.history?.totals[id])}`]),
+      ...(id === 'tries' || id === 'time' ? [] : [`En tout ${statText(id, input.history && (input.history.totals[id] ?? 0))}`]),
     ];
     item.append(el('span', '', spec.label), mine, el('small', '', past.join(' · ')));
     list.append(item);

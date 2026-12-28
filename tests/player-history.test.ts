@@ -67,6 +67,27 @@ describe('mémoire du joueur entre les parties (lot Z-11)', () => {
     expect(parseHistory(store.get(`agi-r.player-history.${room.id}`))).toMatchObject({ plays: 2, ending: 'quit', lastFalls: 0 });
   });
 
+  it('une seule victoire quand la sortie s’ouvre puis que R-01 la prend, aux valeurs de l’écran de fin ; aucun choc est un record de 0', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } });
+    const room = complexeRoom();
+    const world = new World(room);
+    const play = openPlayerHistory(room.id, world)!;
+    world.stats.state.values = { time: 60, distance: 10 };
+    play.end('won');
+    world.stats.state.values = { time: 75, distance: 14 };
+    play.end('won');
+    expect(play.history()).toMatchObject({ wins: 1, ending: 'won', records: { time: 75, bumps: 0 }, totals: { distance: 14 } });
+    play.end('restart');
+    expect(play.history()).toMatchObject({ restarts: 0, ending: 'won' });
+    // The record of before stays when this play is slower.
+    const again = new World(room);
+    const next = openPlayerHistory(room.id, again)!;
+    again.stats.state.values = { time: 90, bumps: 3 };
+    next.end('won');
+    expect(next.history()).toMatchObject({ wins: 2, records: { time: 75, bumps: 0 } });
+  });
+
   it('stockage refusé (jeu dans la page d’un autre site) : un redémarrage reste connu jusqu’à la fermeture de la page', () => {
     const refuse = () => { throw new DOMException('refusé', 'SecurityError'); };
     vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse });

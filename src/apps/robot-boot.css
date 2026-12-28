@@ -45,3 +45,5 @@
 /* Each HUD icon as it comes: a short switch-on. */
 [data-boot-in] { animation: boot-icon-in .28s steps(3) both; }
 @keyframes boot-icon-in { 0% { opacity: 0; filter: brightness(2.2); } 34% { opacity: 1; } 67% { opacity: .4; } 100% { opacity: 1; filter: none; } }
+/* A phone held upright: no room for two columns, the battery goes under the lines. */
+@media (orientation: portrait) { .boot-battery { left: max(70px, 6%); right: auto; top: calc(max(66px, 10%) + 24em); text-align: left; } }
