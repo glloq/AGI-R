@@ -282,7 +282,7 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     for (const entity of all) {
       const y = entity.position[1];
       const h = entity.size[1];
-      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && y > shape.bottom + 1 && y - h / 2 < upper + 0.01 && !entity.id.startsWith(`plan-stairs-${stairs.id}-`);
+      const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !ofDuct(entity) && y > shape.bottom + 1 && y - h / 2 < upper + 0.01 && !entity.id.startsWith(`plan-stairs-${stairs.id}-`);
       const pieces = slab ? cutSlab(entity, hole, index => !index ? entity.id : taken.has(`${entity.id}-t${index + 1}`) ? `${entity.id}-${stairs.id}-t${index + 1}` : `${entity.id}-t${index + 1}`) : undefined;
       if (!pieces) {
         cut.push(entity);
@@ -473,13 +473,16 @@ export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => str
   } as Entity];
 }
 
+/** Whether an entity is a duct's own: a hole in the building's slabs leaves its floor whole where it goes across (lot CONDUITS-15). */
+const ofDuct = (entity: Entity) => entity.id.startsWith('plan-duct-');
+
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
 export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
   const cut: Entity[] = [];
   for (const entity of entities) {
     const y = entity.position[1];
     const h = entity.size[1];
-    const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top && y + h / 2 > bottom + 0.01;
+    const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && !ofDuct(entity) && y - h / 2 < top && y + h / 2 > bottom + 0.01;
     const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-o${index + 1}` : entity.id) : undefined;
     if (!pieces) {
       cut.push(entity);

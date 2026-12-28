@@ -369,6 +369,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     handles: list => host.session().edit.handles(list),
     // The duct tool's three move arrows (lot CONDUITS-6): the view's own gizmo.
     gizmo: toolGizmo,
+    // The floor a duct climbs to stays in sight, as the one « Pièces » works on (lot CONDUITS-15).
+    showFloors: height => {
+      workHeight = height;
+      applyVisibility();
+    },
     show3d: () => document.querySelector<HTMLButtonElement>('[data-aid="plan"][aria-pressed="true"]')?.click(),
     grid: () => Number(gridStep.value) || 0.01,
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {

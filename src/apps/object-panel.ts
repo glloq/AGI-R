@@ -63,6 +63,7 @@ import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/p
 import { FRAME_STYLES } from '../content/opening-frame';
 import { rebuiltByPlan, applyRoomTheme, doorBase, doorClimbs, doorDrops, MAX_ELEVATION, MAX_ROOM_HEIGHT, planSegments, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
+import { levelOptions } from '../content/duct-floors';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
@@ -1399,7 +1400,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }, 'Hauteur du conduit changée');
       const laid = el('select', {});
       laid.dataset.planDuctElevation = '';
-      for (const value of DUCT_ELEVATIONS) laid.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au sol', String(value), false, !ductClimbs(duct) && Math.abs(ductElevation(duct) - value) < 1e-6));
+      // The floors of the building by their name (lot CONDUITS-15), and its own height whatever it is.
+      const own = ductElevation(duct);
+      const places = levelOptions(plan, duct.storey ?? 0, [...DUCT_ELEVATIONS, own]).filter(item => item.level >= 0);
+      for (const { level, name } of places) laid.add(new Option(level ? `${Math.round(level * 100)} cm${name ? ` · ${name}` : ''}` : 'au sol', String(level), false, !ductClimbs(duct) && Math.abs(own - level) < 1e-6));
       // A duct that climbs (PL-14a): its heights at the points are set in the plan; one height here sets it everywhere.
       if (ductClimbs(duct)) {
         const slope = new Option(`en pente (${ductLevels(duct).map(level => Math.round(level * 100)).join(' → ')} cm)`, '', true, true);

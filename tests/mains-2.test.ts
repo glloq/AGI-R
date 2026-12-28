@@ -140,7 +140,7 @@ test('les deux prises se sauvent et se reprennent ; une sauvegarde impossible es
 });
 
 test('Complexe : les deux petites boîtes, une dans chaque main', () => {
-  expect(complexeRoom().entities.length).toBeLessThanOrEqual(242);
+  expect(complexeRoom().entities.length).toBeLessThanOrEqual(250);
   const { trainee: _trainee, ...settings } = direct().settings ?? {};
   void _trainee;
   const world = new World(roomSchema.parse({ ...direct(), settings }));

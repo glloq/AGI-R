@@ -81,6 +81,8 @@ export function complexePlan(): FloorPlanInput {
       // Upstairs: out through the east wall, up 40 cm in one continuous slope (PL-19, CONDUITS-5: walls
       // and roof slanted, no ramp in the middle), closed over the dark room (a fall, PL-6c).
       { id: 'conduit-chute', storey: 1, points: [[5.4, 6.3], [8.2, 6.3], [10.6, 6.3]], levels: [0, 0.4, 0.4], incline: true, capped: [false, true] },
+      // CONDUITS-15 (docs/212): from the floor of the tall hall up to ZIA's storey, flat through its wall.
+      { id: 'conduit-etage', points: [[0.9, 8.3], [0.9, 11], [3.9, 11], [3.9, 7.45], [3.9, 5.9]], levels: [0, 0.8, 1.74, 2.96, 2.96], incline: true },
     ],
     portals: [{ id: 'chute-sombre', from: 'conduit-chute', fromEnd: 1, to: 'conduit-sombre' }],
     lamps: [{ id: 'rouge-1', x: 11, z: 1.75 }],

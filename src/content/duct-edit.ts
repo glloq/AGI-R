@@ -1,4 +1,4 @@
-import { DUCT, ductHeight, ductLevels, type PlanDuct } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, MAX_DUCT_LEVEL, type PlanDuct } from './floor-plan-ducts';
 import { storeyElevation } from './floor-plan-storeys';
 import { followedPoints, straightTo, turnsBack } from './points-3d';
 import type { FloorPlan } from './room';
@@ -16,8 +16,8 @@ type Guide = { readonly points: readonly number[]; readonly color: readonly [num
 
 const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
-/** Lowest and highest inside floor of a point (`ducts[].levels`, 0 to 2 m). */
-export const DUCT_LEVEL_RANGE = { min: 0, max: 2 } as const;
+/** Lowest and highest inside floor of a point (`ducts[].levels`, 0 to 20 m, lot CONDUITS-15). */
+export const DUCT_LEVEL_RANGE = { min: 0, max: MAX_DUCT_LEVEL } as const;
 /** How far above a duct's roof its handles float, to be seen and grabbed over it (m). */
 export const HANDLE_LIFT = 0.12;
 
