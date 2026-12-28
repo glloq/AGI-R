@@ -1,6 +1,7 @@
 import type { Easing } from './animation/easing';
 import { properties, type AnimationTarget, type AnimationValue, type PropertyId } from './animation/properties';
 import type { AnimationClip } from './animation/schema';
+import { plainSolid, type Turnable } from './animation/turning';
 import { motionDuration, motionTracks } from './reaction-clips';
 import { REACTION_LIMITS, type Motion, type MotionKey, type MotionTrack, type Step } from './reactions';
 
@@ -219,7 +220,8 @@ export function motionNotes(step: Pick<AnimateStep, 'tracks'>, entity: Animation
   const notes: string[] = [];
   const touched = new Set(step.tracks.map(track => track.property));
   if (entity.solid && touched.has('motion.offset')) notes.push('solide : le déplacement est simulé, il porte R-01 et s’arrête devant lui');
-  if (entity.solid && (touched.has('transform.rotation') || touched.has('transform.scale'))) notes.push('solide : la collision ne tourne pas et ne change pas de taille');
+  if (entity.solid && touched.has('transform.rotation')) notes.push(plainSolid(entity as Partial<Turnable>) ? 'solide : son obstacle tourne avec lui, et s’arrête devant R-01' : 'solide : son obstacle ne tourne pas');
+  if (entity.solid && touched.has('transform.scale')) notes.push('solide : son obstacle ne change pas de taille');
   return notes;
 }
 

@@ -764,11 +764,11 @@ test.describe('atelier d’animation', () => {
     await expect(rows).toHaveCount(1);
     await expect(diagnostic).toHaveAttribute('data-count', '1');
 
-    // 3. The table is solid and turns: with a track, the animation is also told nothing starts it.
+    // 3. The table is solid and changes size: with a track, the animation is also told nothing starts it.
     await tab(page, 'timeline');
-    await page.locator('[data-anim-key-value="transform.rotation"]').click();
+    await page.locator('[data-anim-key-value="transform.scale"]').click();
     await seek(page, 2);
-    await page.locator('[data-anim-key-value="transform.rotation"]').click();
+    await page.locator('[data-anim-key-value="transform.scale"]').click();
     await expect(diagnostic).toHaveAttribute('data-count', '2');
     await expect(diagnostic).toHaveAttribute('aria-label', 'Diagnostic, 2 remarques');
     await tab(page, 'diagnostic');
@@ -776,7 +776,7 @@ test.describe('atelier d’animation', () => {
     await expect(advice.nth(0)).toHaveAttribute('data-advice', 'never-starts');
     await expect(advice.nth(0)).toContainText('Rien ne lance « Mécanisme 1 » : elle ne jouera jamais.');
     await expect(advice.nth(1)).toHaveAttribute('data-advice', 'solid-turn');
-    await expect(advice.nth(1)).toContainText('« Table » est solide et tourne à l’image seulement');
+    await expect(advice.nth(1)).toContainText('« Table » est solide et change de taille à l’image seulement');
     await expect(advice.nth(1)).toContainText('« Déplacement »');
     await shot(page, testInfo, '08-diagnostic-conseils');
 

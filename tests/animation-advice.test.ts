@@ -10,7 +10,7 @@ const clipOf = (id: string, tracks: Track[], more: Partial<AnimationClip> = {}):
   ({ id, label: id, duration: 4, delay: 0, speed: 1, loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0, tracks, ...more });
 const keys = (id: string, target: string, property: string, values: unknown[], enabled = true) =>
   ({ id, type: 'keys', enabled, targets: [target], property, keys: values.map((v, index) => ({ t: index, v })) }) as unknown as Track;
-const entity = (id: string, solid: boolean, mechanism?: { type: string; clip?: string }) => ({ id, label: id.toUpperCase(), solid, ...(mechanism ? { mechanism } : {}) });
+const entity = (id: string, solid: boolean, mechanism?: { type: string; clip?: string }) => ({ id, label: id.toUpperCase(), solid, position: [0, 0, 0], size: id === 'barrier' ? [3, 0.1, 0.1] : [0.2, 1, 0.2], ...(mechanism ? { mechanism } : {}) });
 const roomOf = (clips: AnimationClip[], entities: ReturnType<typeof entity>[] = [], links: { from: string; to: string; input?: string }[] = []) =>
   ({ entities, links, animations: { clips, cameras: [] } satisfies Animations });
 const kinds = (room: Parameters<typeof animationAdvice>[0]) => animationAdvice(room).map(item => `${item.clip}:${item.kind}`);
@@ -62,7 +62,7 @@ test('une animation sans piste active est signalée', () => {
   expect(animationAdvice(room)[1]!.text).toContain('pistes désactivées');
 });
 
-test('un solide qui tourne, change de taille ou disparaît à l’image garde son obstacle : la remarque nomme l’objet et la piste', () => {
+test('un solide qui change de taille ou disparaît à l’image garde son obstacle, un solide simple qui tourne l’emmène (docs/224) : la remarque nomme l’objet et la piste', () => {
   const room = roomOf([clipOf('gate', [
     keys('turn', 'barrier', 'transform.rotation', [[0, 0, 0], [0, 0, 90]]),
     keys('grow', 'barrier', 'transform.scale', [[1, 1, 1], [2, 2, 2]]),
@@ -76,15 +76,18 @@ test('un solide qui tourne, change de taille ou disparaît à l’image garde so
     keys('fan', 'blades', 'transform.rotation', [[0, 0, 0], [0, 360, 0]]),
     // A disabled track does nothing.
     keys('off', 'barrier', 'transform.rotation', [[0, 0, 0], [0, 0, 90]], false),
-    { id: 'spin', type: 'behaviour', enabled: true, targets: ['barrier', 'post'], property: 'transform.rotation', behaviour: 'spin', params: {}, start: 0 } as unknown as Track,
-  ], { autoplay: true })], [entity('barrier', true), entity('post', true), entity('blades', false)]);
+    { id: 'spin', type: 'behaviour', enabled: true, targets: ['barrier', 'post', 'belt'], property: 'transform.rotation', behaviour: 'spin', params: {}, start: 0 } as unknown as Track,
+  ], { autoplay: true })], [entity('barrier', true), entity('post', true), entity('belt', true, { type: 'conveyor' }), entity('blades', false)]);
   const advice = animationAdvice(room);
-  expect(advice.map(item => `${item.track}:${item.kind}`)).toEqual(['turn:solid-turn', 'grow:solid-turn', 'fade:solid-hidden', 'hide:solid-hidden', 'spin:solid-turn']);
-  expect(advice[0]!.text).toBe('« BARRIER » est solide et tourne à l’image seulement dans « gate » : son obstacle reste où le niveau le pose, le robot le heurtera au même endroit.');
-  expect(advice[0]!.fix).toContain('« Déplacement »');
-  expect(advice[1]!.text).toContain('change de taille');
-  expect(advice[2]!.text).toContain('l’obstacle reste, invisible');
-  expect(advice[4]!.text).toContain('« BARRIER », « POST » sont solides et tournent');
+  expect(advice.map(item => `${item.track}:${item.kind}`)).toEqual(['grow:solid-turn', 'fade:solid-hidden', 'hide:solid-hidden', 'spin:solid-turn', 'spin:solid-turn']);
+  expect(advice[0]!.text).toContain('change de taille');
+  expect(advice[1]!.text).toContain('l’obstacle reste, invisible');
+  // A square post turns on itself: the same obstacle at every angle, and how to draw arms on it.
+  expect(advice[3]!.text).toBe('« POST » tourne sur lui-même dans « gate » : son obstacle, une boîte carrée autour de cet axe, reste le même à tous les angles.');
+  expect(advice[3]!.fix).toContain('« Dessiner les boîtes »');
+  // A mechanism decides where its object is.
+  expect(advice[4]!.text).toBe('« BELT » est solide et tourne à l’image seulement dans « gate » : son obstacle reste où le niveau le pose, le robot le heurtera au même endroit.');
+  expect(advice[4]!.fix).toContain('« Déplacement »');
 });
 
 test('une salle sans animation, ou dont tout démarre, n’a aucune remarque', () => {

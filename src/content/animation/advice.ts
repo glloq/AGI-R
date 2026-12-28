@@ -5,12 +5,13 @@ import { gestureDuration } from './gesture';
 import type { Step } from '../reactions';
 import { roomObstacles, routeBlocks, standsIn, type SolidLike } from './robot-route-check';
 import { clipStarters } from './clip-starters';
+import { turnedObstacles, turns, turnsInPlace, type Turnable } from './turning';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
  * with the gesture that settles it (docs/39 § 10.5). None of this is an error of the document: a
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
- * solid that turns at the picture while its obstacle stays put.
+ * solid that changes size at the picture while its obstacle does not.
  */
 export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach' | 'route-blocked' | 'start-inside';
 
@@ -138,6 +139,7 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
   const animations = room.animations;
   if (!animations) return [];
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const turned = turnedObstacles(room.entities as readonly Turnable[], room.animations?.clips ?? []);
   const started = startedByClips(animations);
   // A reaction of « Orchestrer » or the terminal starting it counts too (ANIMER-2a): no false « never ».
   for (const [clip, by] of clipStarters(room)) if (by.some(starter => !starter.off)) started.add(clip);
@@ -220,7 +222,20 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
     }
     for (const track of live) {
       if (track.type !== 'keys' && track.type !== 'behaviour') continue;
-      const solids = track.targets.flatMap(target => { const entity = entities.get(target); return entity?.solid ? [entity.label] : []; });
+      // The obstacle of a plain solid turns with it (docs/224): only the others are worth a word.
+      const still = track.property === 'transform.rotation' && !turns(track);
+      const kept = track.property === 'transform.rotation' ? track.targets.filter(target => !still && !turned?.solids.has(target)) : track.targets;
+      const found = kept.flatMap(target => { const entity = entities.get(target); return entity?.solid ? [entity] : []; });
+      const wheels = track.property === 'transform.rotation' ? found.filter(entity => turnsInPlace(entity as Turnable, track)) : [];
+      if (wheels.length) {
+        const one = wheels.length === 1;
+        advice.push({
+          kind: 'solid-turn', clip: clip.id, track: track.id,
+          text: `${quoted(wheels.map(({ label }) => label))} ${one ? 'tourne sur lui-même' : 'tournent sur eux-mêmes'} dans ${name} : ${one ? 'son obstacle, une boîte carrée' : 'leurs obstacles, des boîtes carrées'} autour de cet axe, ${one ? 'reste le même' : 'restent les mêmes'} à tous les angles.`,
+          fix: 'Rien à faire pour une roue ou un engrenage. Pour des bras ou des pales entre lesquels R-01 passe, dessinez-les dans Construire (« Dessiner les boîtes ») : chaque boîte tournera.',
+        });
+      }
+      const solids = found.filter(entity => !wheels.includes(entity)).map(({ label }) => label);
       if (!solids.length) continue;
       const one = solids.length === 1;
       if (track.property === 'transform.rotation' || track.property === 'transform.scale') {
@@ -228,7 +243,7 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
         advice.push({
           kind: 'solid-turn', clip: clip.id, track: track.id,
           text: `${quoted(solids)} ${one ? `est solide et ${what}` : `sont solides et ${what === 'tourne' ? 'tournent' : 'changent de taille'}`} à l’image seulement dans ${name} : ${one ? 'son obstacle reste' : 'leurs obstacles restent'} où le niveau ${one ? 'le' : 'les'} pose, le robot ${one ? 'le' : 'les'} heurtera au même endroit.`,
-          fix: `Sans gêne si ${one ? 'l’objet' : 'chaque objet'} ${what === 'tourne' ? 'tourne sur lui-même' : 'reste hors du passage'}. Pour ouvrir un passage, animez ${one ? 'son' : 'leur'} « ${properties['motion.offset'].label} » (simulé : l’obstacle suit), ou posez une porte du catalogue.`,
+          fix: `Sans gêne si ${one ? 'l’objet' : 'chaque objet'} reste hors du passage. Pour ouvrir un passage, animez ${one ? 'son' : 'leur'} « ${properties['motion.offset'].label} » (simulé : l’obstacle suit), ou posez une porte du catalogue.`,
         });
       } else if (track.type === 'keys' && hides(track)) {
         advice.push({

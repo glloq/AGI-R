@@ -269,7 +269,7 @@ const FOLLOWING = new Set(['light', 'articulated', 'decal', 'conveyor']);
 /**
  * Whether the visual of an entity follows the animated entity it is attached to. Not when
  * something else already decides where it is: a mechanism that moves it, the gripper, a cart.
- * Only the visual follows: a solid child keeps its collision where the room puts it.
+ * Only the visual follows, except the obstacle of a plain solid whose parent turns (`turning.ts`).
  */
 export function followsParent(entity: AnimationTarget): boolean {
   if (entity.structure || entity.grippable || entity.mount) return false;

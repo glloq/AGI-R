@@ -83,9 +83,9 @@ const definitions = [
   },
   {
     id: 'transform.rotation', label: 'Rotation', type: 'vec3', unit: '°', min: -36000, max: 36000, step: 1, control: 'angles',
-    description: 'Rotation du visuel autour de son pivot (X, Y, Z en degrés). Visuelle : la collision ne tourne pas.',
+    description: 'Rotation autour de son pivot (X, Y, Z en degrés). L’obstacle d’un objet solide simple tourne avec lui : il s’arrête devant le robot et porte celui qui est dessus.',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',
-    impact: { physics: false, shadows: true, puzzles: false }, neutral: [0, 0, 0], additive: true, unavailable: turnable,
+    impact: { physics: true, shadows: true, puzzles: false }, neutral: [0, 0, 0], additive: true, unavailable: turnable,
   },
   {
     id: 'transform.scale', label: 'Échelle', type: 'vec3', unit: '×', min: 0.01, max: 20, step: 0.05, control: 'vector',

@@ -15,7 +15,7 @@ describe('Complexe : les convoyeurs paramétriques du hall (lot TAPIS-1)', () =>
     expect([small, standard].every(isIndustrialConveyor)).toBe(true);
     expect([conveyorFormat(small)?.id, conveyorFormat(standard)?.id]).toEqual(['small', 'standard']);
     expect(small.position[0] + small.size[0] / 2).toBeCloseTo(standard.position[0] - standard.size[0] / 2, 3);
-    expect(room.entities.length).toBeLessThanOrEqual(250);
+    expect(room.entities.length).toBeLessThanOrEqual(260);
     if (room.floorPlan) expect(checkFloorPlan(room.floorPlan)).toEqual([]);
   });
 

@@ -18,6 +18,22 @@ export interface BlockPart extends Entity {
 /** What a body belongs to: itself, or the block it is a box of. */
 export const wholeOf = (body: Entity): Entity => (body as Partial<BlockPart>).whole ?? body;
 
+/** A box of a solid that an animation turns, at any angle (docs/224, runtime/animation/turning.ts). */
+export interface TurnedBox {
+  /** Its eight corners, x, y, z one after the other. */
+  readonly corners: ArrayLike<number>;
+  /** The upright boxes that cover it now. */
+  readonly cells: readonly TurnedCell[];
+  /** Whether it meets a box standing at (x, y, z), of these half sizes, turned by `yaw` about the vertical. */
+  meets(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw?: number): boolean;
+}
+/** One of the upright boxes that cover a turned box: its place and size are written in at each move. */
+export interface TurnedCell extends Entity {
+  readonly turned: TurnedBox;
+}
+/** The turned box a body covers; undefined for any other body. */
+export const turnedOf = (body: Entity): TurnedBox | undefined => (body as Partial<TurnedCell>).turned;
+
 /** Where a box of a block is, the block being at `at` and turned by `yaw` (radians). */
 export function partAt({ offset: [x, y, z] }: BlockPart, at: Vec3, yaw: number): Vec3 {
   const c = yaw ? Math.cos(yaw) : 1, s = yaw ? Math.sin(yaw) : 0;
