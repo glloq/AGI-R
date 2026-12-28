@@ -10,6 +10,7 @@ import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps, taughtCapabilities } from './level-settings';
 import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
 import { artworkIds } from './surface-materials';
+import { shownMemories, textMemories } from './live-text';
 import { statIds, type StatId } from './play-stats';
 import { historyEndings, historyTermCounters, historyTermValue, type HistoryReader } from './player-history';
 import { ZIA_AFFECTION_START, ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, type ZiaMood, type ZiaReply } from './zia';
@@ -627,9 +628,17 @@ export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>,
   const memories = new Set<string>();
   for (const trigger of reaction.when) if ('memory' in trigger) memories.add(trigger.memory);
   for (const { memory } of readNames(reaction)) if (memory) memories.add(memory);
-  if (!read) for (const { step } of walkSteps(reaction.do)) if ('memory' in step) memories.add(step.memory);
+  for (const { step } of walkSteps(reaction.do)) {
+    if (!read && 'memory' in step) memories.add(step.memory);
+    // VALEURS-1: a message shows the memories its text names.
+    if (step.do === 'say' || step.do === 'lose') for (const id of textMemories(step.text)) memories.add(id);
+  }
   return memories;
 }
+
+/** VALEURS-1: the objects that show a memory (a sign with its value in the text, a counter tied to it). */
+export const memoryDisplays = <E extends { readonly mechanism?: { readonly type: string } | undefined }>(entities: readonly E[], memory: string): E[] =>
+  entities.filter(entity => shownMemories(entity).includes(memory));
 
 // ---- Validation at the boundary -----------------------------------------------------------------
 

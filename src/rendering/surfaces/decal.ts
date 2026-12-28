@@ -1,5 +1,6 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three';
 import { TWO_SIDED_SUPPORTS, type Entity } from '../../content/room';
+import { textMemories } from '../../content/live-text';
 import { atlasPoster } from '../../content/static-entity';
 
 type Decal = Extract<NonNullable<Entity['mechanism']>, { type: 'decal' }>;
@@ -404,6 +405,15 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture, s
   mesh.castShadow = false;
   mesh.renderOrder = 1;
   mesh.userData.agirMarking = true;
+  if (!poster && marking.content === 'text' && textMemories(marking.text).length) {
+    // VALEURS-1: the same picture painted again when a value it shows has changed.
+    const texture = material.map as CanvasTexture;
+    mesh.userData.write = (text: string) => {
+      texture.dispose();
+      texture.image = paintMarking({ ...marking, text }, entity.color, extent, textResolution({ ...marking, text }, extent, text.includes('\n') ? 512 : 256, ATLAS_STRIP));
+      texture.needsUpdate = true;
+    };
+  }
   return { mesh, resources };
 }
 

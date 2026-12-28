@@ -14,7 +14,8 @@ import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { shownText, unknownValues } from './live-text';
+import { memoryDisplays, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -358,7 +359,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'big' ? ' en très grand' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
+    case 'say': return `Afficher ${quoted(shownText(step.text, room.memories))}${step.style === 'title' ? ' en titre' : step.style === 'big' ? ' en très grand' : step.style === 'party' ? ' en fête (confettis devant l’écran)' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'calc': return `Calculer ${memoryName(room, step.memory)} = ${valueText(room, step.a)}${step.op && step.b !== undefined ? ` ${calcSigns[step.op]} ${valueText(room, step.b)}` : ''}`;
@@ -400,7 +401,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'clerk': return `${entityName(room, step.entity)} : ${[step.gesture && CLERK_GESTURES[step.gesture].label.toLowerCase(), step.text && `affiche « ${step.text} »`].filter(Boolean).join(', ')}`;
     case 'z-pet': return `${entityName(room, step.entity)} : ${[step.order && zPetOrderWords[step.order].toLowerCase(), step.gesture && Z_PET_GESTURES[step.gesture].label.toLowerCase()].filter(Boolean).join(', ')}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
-    case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(step.text)})` : ''}`;
+    case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(shownText(step.text, room.memories))})` : ''}`;
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : step.value === 0 ? 'Couper le réseau de ZIA partout' : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » partout`;
   }
 }
@@ -550,6 +551,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     if (!reaction.when.length && !called.has(reaction.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} n’a pas de déclencheur et aucune réaction ne l’appelle : elle ne joue jamais.` });
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'send') sent.add(step.message);
+      if (step.do === 'say' || step.do === 'lose') for (const name of unknownValues(step.text, room.memories)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « {${name}} » ne nomme aucune mémoire, le joueur lira ces accolades.` });
       if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
         warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « Répéter sans fin » sans attente s’arrêtera aussitôt. Ajoutez « Attendre » dans la boucle.` });
       }
@@ -568,7 +570,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
   }
   for (const message of sent) if (!heard.has(message)) warnings.push({ text: `Le message ${quoted(message)} est envoyé, mais aucune réaction ne l’attend.` });
   for (const memory of room.memories ?? []) {
-    if (!read.has(memory.id) && !(room as Partial<Pick<Room, 'objectives'>>).objectives?.steps.some(step => step.signal === memory.id)) {
+    if (!read.has(memory.id) && !memoryDisplays(room.entities, memory.id).length && !(room as Partial<Pick<Room, 'objectives'>>).objectives?.steps.some(step => step.signal === memory.id)) {
       warnings.push({ memory: memory.id, text: `La mémoire ${quoted(memory.label)} n’est lue par aucune réaction ni aucun objectif.` });
     }
   }

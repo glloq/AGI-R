@@ -1,3 +1,4 @@
+import { textMemories } from './live-text';
 import { freshLabel } from './fresh-label';
 import { REACTION_LIMITS, reactionMemories, type Reaction } from './reactions';
 import { freshId, roomIds } from './reaction-words';
@@ -90,6 +91,8 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
   const groups = new Set(before.flatMap(item => item.group ?? []));
   const groupNames = new Map<string, string>();
   const swap = (key: string, text: string) => (key === 'memory' ? memoryIds.get(text) : key === 'reaction' ? reactionIds.get(text)
+    // VALEURS-1: the values a message shows are those of the copy.
+    : key === 'text' ? textMemories(text).reduce((words, id) => words.replaceAll(`{${id}}`, `{${memoryIds.get(id) ?? id}}`), text)
     : OBJECT_KEYS.has(key) || key === 'action' ? ids.get(text) : undefined) ?? text;
   const reactions = chosen.map(reaction => {
     const label = freshLabel(labels, reaction.label);

@@ -47,6 +47,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | des lasers, miroirs, prismes, photos projetées | Catalogue › Lumière, optique | [28](../28-guide-enigmes-optiques.md) |
 | déplacer R-01 sans qu'il le voie | Interactions › **Pièges de téléportation** | [117](../117-conduits-en-pente.md) |
 | un départ, un point de reprise, une fin | Interactions › **Départ et sortie** | [66](../66-capsule-de-depart.md) |
+| un nombre du jeu dans un message ou sur une affiche (« Il reste 3 cartons ») | « + valeur » à côté du texte ; en gros chiffres dans le décor : Catalogue › **Compteur de production** | [214](../214-valeur-dans-un-texte.md) |
 | des objectifs, un tableau de scores | Réglages du niveau › Objectifs ; action « tableau de scores » | [engine/19](../engine/19-objectifs-de-niveau.md) |
 | un compteur ou un compte à rebours à l'écran | une mémoire d'Orchestrer, montrée au joueur | [logique](logique.md) |
 
@@ -77,7 +78,8 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 À dire à l'auteur plutôt que de le contourner en silence :
 
-- une action sur une **liste nommée** d'objets, un bloc de réactions à **paramètres**, un texte qui affiche la valeur d'une mémoire (seul le compteur à l'écran existe) ;
+- une action sur une **liste nommée** d'objets, un bloc de réactions à **paramètres** ;
+- la valeur d'une mémoire dans ce que dit une **IA**, un document ou le verso d'une affiche (elle va dans les messages et les affiches de texte) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
 - des robots mobiles qui **contournent seuls** un obstacle : ils suivent leur trajet ;
 - un convoyeur courbe : les tapis tournent à angle droit ;

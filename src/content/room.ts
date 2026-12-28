@@ -2,6 +2,7 @@ import { JACK_ANGLE, JACK_MODES, JACK_MOTIONS, JACK_PERIOD } from './jacks';
 import { grainLevelSchema, grainZoneSchema } from './material-grain';
 import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
+import { textWidth } from './live-text';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
@@ -649,9 +650,9 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('decal'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
     content: z.enum(['text', 'symbol', 'texture', 'artwork', 'document']),
-    /** v15: up to 4 lines of 40 characters (one line of 24 before). */
-    text: z.optional(z.string().check(z.minLength(1), z.maxLength(164),
-      z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => line.length <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
+    /** v15: up to 4 lines of 40 characters (one line of 24 before); `{memory-id}` shows a memory (VALEURS-1). */
+    text: z.optional(z.string().check(z.minLength(1), z.maxLength(400),
+      z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => textWidth(line) <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
     /**
      * Look of a `text` display (v15): family, weight, alignment, line height as a share of the
      * largest that fits (1), and an optional plate behind the text. The text colour is the

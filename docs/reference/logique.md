@@ -63,7 +63,7 @@ Une action part après la précédente, ou en même temps qu'elle.
 
 ## Mémoires
 
-Trois sortes : **drapeau** (oui / non), **compteur** (borné), **étapes** nommées. Un compteur peut s'afficher au joueur en secondes, pour un compte à rebours. Une mémoire peut être gardée d'une partie à l'autre, sur la machine du joueur. Une mémoire est aussi un signal : un objectif peut la lire.
+Trois sortes : **drapeau** (oui / non), **compteur** (borné), **étapes** nommées. Un compteur peut s'afficher au joueur en secondes, pour un compte à rebours. Une mémoire peut être gardée d'une partie à l'autre, sur la machine du joueur. Une mémoire est aussi un signal : un objectif peut la lire. Sa valeur s'écrit dans un message, la raison d'une défaite ou une affiche de texte avec « + valeur » ([214](../214-valeur-dans-un-texte.md)).
 
 ## Limites
 

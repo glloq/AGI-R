@@ -16,7 +16,7 @@ import { leadOfBelt } from '../../content/belt-lead';
 import { type Room } from '../../content/room';
 import { roomSchema } from '../../content/room-migrations';
 import {
-  calcOps, chooseModes, comparisons, comparisonWords, conditionTerms, innerLists, reactionMemories, REACTION_LIMITS, rerunModes, robotStates, withInner, terminalEvents, terminalEventWords, terminalOps, terminalOpWords, terminalTargets, walkSteps,
+  calcOps, chooseModes, comparisons, comparisonWords, conditionTerms, innerLists, memoryDisplays, reactionMemories, REACTION_LIMITS, rerunModes, robotStates, withInner, terminalEvents, terminalEventWords, terminalOps, terminalOpWords, terminalTargets, walkSteps,
   type CalcOp, type ChooseCase, type ChooseMode, type Comparison, type Condition, type StepListKey, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,
 } from '../../content/reactions';
 import {
@@ -32,6 +32,8 @@ import { messageTable } from '../../content/terminal-edit';
 import type { World } from '../../runtime/world';
 import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
+import { insertValueList } from '../insert-value';
+import { shownText, storedText } from '../../content/live-text';
 import { keepTargets, operandField, targetsField, valueField } from './reaction-values';
 import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups, robotDefault, robotVerbs } from './reaction-step-fields';
 import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
@@ -613,11 +615,20 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }), button('Annuler', { 'data-rx-retarget-cancel': '' }, () => { retarget = undefined; renderCard(); }));
     return box;
   }
+  /** VALEURS-1: a text the player reads, with the list that inserts the value of a memory. */
+  function liveField(key: string, text: string, put: (text: string) => void, label: string, max: number): Node[] {
+    const field = textField(key, shownText(text, memories()), typed => put(storedText(typed, memories())), { label, max });
+    const values = insertValueList(() => field, memories, () => put(storedText(field.value.trim(), memories())));
+    values.fill();
+    return [field, values.node];
+  }
   function removeMemory(id: string) {
     if (!room || !editing()) return;
     const memory = memories().find(item => item.id === id);
     const users = reactions().filter(item => reactionMemories(item).has(id));
     if (users.length) return host.report(`« ${memory?.label} » est utilisée par ${users.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces réactions.`);
+    const displays = memoryDisplays(room.entities, id);
+    if (displays.length) return host.report(`« ${memory?.label} » est affichée par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);
     if (save({ ...room, memories: memories().filter(item => item.id !== id) }, `Mémoire « ${memory?.label} » supprimée (Ctrl+Z pour revenir).`)) choose(undefined);
   }
@@ -1304,7 +1315,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         break;
       case 'sound': line.append(select(`${key}.cue`, animationCues.map(cue => [cue, cueLabels[cue]] as const), step.cue, cue => put({ ...step, cue: cue as (typeof animationCues)[number] }), 'Son')); break;
       case 'say':
-        line.append(textField(`${key}.text`, step.text, text => { if (text) put({ ...step, text }); }, { label: 'Texte affiché', max: 200 }));
+        line.append(...liveField(`${key}.text`, step.text, text => { if (text) put({ ...step, text }); }, 'Texte affiché', 200));
         line.append(numberField(`${key}.seconds`, step.seconds, seconds => put({ ...step, seconds }), { min: 0.5, max: 30, step: 0.5, label: 'Durée' }), ' s');
         break;
       case 'scores': {
@@ -1314,7 +1325,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
           value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
         break;
       }
-      case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
+      case 'lose': line.append(...liveField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), 'Raison affichée', 80)); break;
       case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue'));
         if (host.openDialogue) line.append(button('Écrire dans ZIA', { 'data-rx-open-dialogue': '', title: 'Ouvrir cette conversation dans l’onglet ZIA' }, () => host.openDialogue!(step.dialogue)));
         break;
