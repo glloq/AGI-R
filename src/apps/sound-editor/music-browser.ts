@@ -8,18 +8,22 @@ export type { Tune } from './music-library';
 
 type Library = typeof import('./music-library');
 
-const USES = [['', 'Toutes'], ['boucle', 'En boucle'], ['une-fois', 'Une fois']] as const;
-const USE_HELP = { '': 'Toutes les musiques', boucle: 'Musiques de fond', 'une-fois': 'Signaux courts, joués à un déclenchement' } as const;
+const USES = [['', 'Tout'], ['boucle', 'Ambiance'], ['une-fois', 'Réactions']] as const;
+const USE_HELP = { '': 'Musiques d’ambiance et petits sons de réaction', boucle: 'Musiques de fond, jouées en boucle', 'une-fois': 'Petits sons de quelques secondes, joués une fois à un déclenchement' } as const;
+/** The two parts of the list, never mixed: the music of a place, and the short answers to an event. */
+const PARTS = [['boucle', 'Musiques d’ambiance', 'En boucle, pour le fond d’un lieu.'], ['une-fois', 'Petits sons de réaction', 'Joués une fois, à un déclenchement.']] as const;
 
 export interface MusicBrowserHost {
   /** Plays a tune without putting it in the level, or stops it. */
   listen(tune: Tune, load: () => Promise<Music>): void;
-  /** Gives it to the speaker. */
+  /** Gives it to the speaker, or puts a new one that plays it. */
   choose(tune: Tune, load: () => Promise<Music>): void;
   /** The tune heard from the list now. */
   playing(): string | undefined;
   /** Title of the speaker's music. */
   current(): string | undefined;
+  /** In the library (MUSIQUE-4), shown at once: where a click on a title puts the tune, in words. */
+  target?(): string;
 }
 
 const duration = (tune: Tune) => {
@@ -33,6 +37,7 @@ const duration = (tune: Tune) => {
  * from one drawing of the inspector to the next, with the words typed and the moods open.
  */
 export function musicBrowser(host: MusicBrowserHost) {
+  const { target } = host;
   let library: Library | undefined;
   let loading = false;
   let failed = false;
@@ -49,11 +54,15 @@ export function musicBrowser(host: MusicBrowserHost) {
   });
   const count = el('p', { className: 'sound-result-count', role: 'status' });
   const list = el('div', { className: 'sound-library-list' });
-  const element = el('details', { className: 'music-library' }, el('summary', {}, 'Choisir une musique prête'),
-    el('div', { className: 'sound-library' }, el('div', { className: 'sound-library-search' }, search),
-      el('div', { className: 'sound-library-shapes', role: 'group', ariaLabel: 'Fonds ou signaux' }, ...uses.map(item => item.control)), count, list));
-  element.dataset.tunes = '';
-  element.ontoggle = () => { if (element.open && !library) load(); };
+  const where = el('p', { className: 'sound-source-type' });
+  where.dataset.tuneTarget = '';
+  const box = el('div', { className: 'sound-library' }, el('div', { className: 'sound-library-search' }, search),
+    el('div', { className: 'sound-library-shapes', role: 'group', ariaLabel: 'Musiques d’ambiance ou petits sons de réaction' }, ...uses.map(item => item.control)),
+    ...(target ? [where] : []), count, list);
+  const element = target ? el('div', { className: 'music-library' }, box)
+    : el('details', { className: 'music-library' }, el('summary', {}, 'Choisir une musique prête'), box);
+  if (element instanceof HTMLDetailsElement) element.ontoggle = () => { if (element.open && !library) load(); };
+  element.dataset[target ? 'libraryTunes' : 'tunes'] = '';
 
   function load() {
     if (loading) return;
@@ -69,7 +78,7 @@ export function musicBrowser(host: MusicBrowserHost) {
     play.className = 'sound-library-play';
     play.dataset.tuneListen = tune.id;
     play.dataset.soundField = `tune-listen:${tune.id}`;
-    const name = button('', () => host.choose(tune, get), `Mettre « ${tune.titre} » dans ce haut-parleur`);
+    const name = button('', () => host.choose(tune, get), target ? `Utiliser « ${tune.titre} » dans le niveau` : `Mettre « ${tune.titre} » dans ce haut-parleur`);
     name.className = 'sound-library-name';
     name.dataset.tunePick = tune.id;
     name.dataset.soundField = `tune-pick:${tune.id}`;
@@ -79,6 +88,12 @@ export function musicBrowser(host: MusicBrowserHost) {
 
   /** What plays and what the speaker has, on the rows shown. */
   function refresh() {
+    if (target) {
+      if (element.hidden || element.parentElement?.hidden) return;
+      const text = target();
+      if (where.textContent !== text) where.textContent = text;
+      if (!library && !failed) load();
+    }
     if (!library) return;
     const playing = host.playing();
     const current = host.current();
@@ -114,8 +129,8 @@ export function musicBrowser(host: MusicBrowserHost) {
     const shown = use ? found.filter(tune => tune.lecture === use) : found;
     count.textContent = shown.length ? '' : 'Aucune musique ne correspond.';
     count.hidden = !!shown.length;
-    list.replaceChildren(...[...new Set(shown.map(tune => tune.ambiance))].map(mood => {
-      const tunes = shown.filter(tune => tune.ambiance === mood);
+    const moods = (part: readonly Tune[]) => [...new Set(part.map(tune => tune.ambiance))].map(mood => {
+      const tunes = part.filter(tune => tune.ambiance === mood);
       const box = el('details', { className: 'sound-library-section' }, el('summary', {}, el('h3', {}, mood), el('small', {}, String(tunes.length))));
       box.dataset.tuneMood = mood;
       // The rows of a mood are made when it opens.
@@ -128,6 +143,14 @@ export function musicBrowser(host: MusicBrowserHost) {
         if (box.open) open.add(mood); else open.delete(mood);
       };
       return box;
+    });
+    list.replaceChildren(...PARTS.flatMap(([lecture, title, help]) => {
+      const part = shown.filter(tune => tune.lecture === lecture);
+      if (!part.length) return [];
+      const section = el('section', { className: 'music-part', ariaLabel: title },
+        el('h3', {}, title, el('small', {}, String(part.length))), el('p', { className: 'sound-source-type' }, help), ...moods(part));
+      section.dataset.tunePart = lecture;
+      return [section];
     }));
     refresh();
   }
