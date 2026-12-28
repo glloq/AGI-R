@@ -6,12 +6,14 @@ import type { NiveauPart } from './niveau-1/commun';
 import { niveau3Plan, room3Zone, ROOMS, type Room3 } from './niveau-3/commun';
 import capsules from './niveau-3/30-capsules';
 import hangar from './niveau-3/31-hangar';
-import disjoncteurs from './niveau-3/32-disjoncteurs';
-import serveurs from './niveau-3/33-serveurs';
-import lumieres, { clips, openedDuct } from './niveau-3/34-lumieres';
-import repos from './niveau-3/35-repos';
+import transformateur, { DIESEL_SOUNDS, engineClip } from './niveau-3/32-transformateur';
+import guichet from './niveau-3/33-guichet';
+import aeration, { fanClip } from './niveau-3/34-aeration';
+import serveurs from './niveau-3/35-serveurs';
+import lumieres, { clips, openedDuct } from './niveau-3/36-lumieres';
+import repos from './niveau-3/37-repos';
 
-const PARTS: readonly NiveauPart[] = [capsules, hangar, disjoncteurs, serveurs, lumieres, repos];
+const PARTS: readonly NiveauPart[] = [capsules, hangar, transformateur, guichet, aeration, serveurs, lumieres, repos];
 
 /**
  * Level 3, « Relève de nuit » (docs/204, ADR 0276), from greg's map V13 of 2026-12-27: R-01, still
@@ -31,9 +33,9 @@ function niveau3Written(): Room {
     battery: { ...CAPSULE_BATTERY, startPercent: 50 },
     settings: {
       trainee: true,
-      // The camera and the boost come from level 2; CLERK's training gives the projector and the photo memory.
-      capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'start', boost: 'start', projector: 'disk', photoMemory: 'disk', gripper: 'off', laser: 'off' },
-      capabilityStates: { projector: { hidden: true }, photoMemory: { hidden: true } },
+      soundLibrary: DIESEL_SOUNDS as never,
+      // The camera and the boost come from level 2; the projector and the photo memory, from a later level (greg, 2026-12-27).
+      capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'start', boost: 'start', projector: 'off', photoMemory: 'off', gripper: 'off', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },
       loading: { title: 'Niveau 03 · Relève de nuit', mode: 'level', transmissions: [
         { id: 'n03-1', text: 'Équipe de nuit incomplète. Un stagiaire compte pour cinq, sauf sur la paie.' },
@@ -49,15 +51,15 @@ function niveau3Written(): Room {
     links: PARTS.flatMap(part => part.links ?? []),
     memories: PARTS.flatMap(part => part.memories ?? []),
     reactions: PARTS.flatMap(part => part.reactions ?? []),
-    animations: { clips } as never,
+    animations: { clips: [...clips, engineClip, fanClip] } as never,
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
-      { id: 'courant', label: 'Remettre le courant', signal: 'secteur', expected: true },
-      { id: 'formation', label: 'Faire valider la formation T par CLERK', signal: 'forme', expected: true },
-      { id: 'disjoncteurs', label: 'Réarmer les disjoncteurs avec H03', signal: 'puissance', expected: true },
-      { id: 'serveurs', label: 'Relancer les serveurs', signal: 'reseau', expected: true },
+      { id: 'courant', label: 'Remettre le courant avec le groupe diesel', signal: 'secteur', expected: true },
+      { id: 'acces', label: 'Faire ouvrir le conduit C1 par CLERK', signal: 'acces', expected: true },
+      { id: 'ventilation', label: 'Lancer la ventilation', signal: 'baies-cooling', expected: true },
+      { id: 'serveurs', label: 'Relancer les serveurs, une baie après l’autre', signal: 'reseau', expected: true },
       { id: 'sortie', label: 'Se faire ouvrir la sortie par CLERK', signal: 'niveau03-fini', expected: true },
     ] },
-    stats: { show: ['time', 'distance', 'bumps', 'photos', 'battery-left', 'zia-answers'] },
+    stats: { show: ['time', 'distance', 'bumps', 'battery-left', 'zia-answers'] },
   }));
 }

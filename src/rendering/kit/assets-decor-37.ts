@@ -794,10 +794,11 @@ export const models = {
 
 /** The lens of a lamp set in a control desk, whose socket is the desk's: nothing but its light, in one draw. */
 const panelLamp: Builder = ({ light }, { size: [w, h, d], color }) => {
-  const r = Math.min(w, d) / 2;
+  // Thinner front to back than high: it is set in a front panel (a cabinet), not on top of a console.
+  const front = d < h && d < w, axis = front ? 2 : 1, high = front ? d : h, r = Math.min(w, front ? h : d) / 2;
   const lens = shades(color).light;
-  light.prism([0, 0, 0], 1, -h / 2, h * 0.2, r, 8, lens, 0.9 * r);
-  light.prism([0, 0, 0], 1, h * 0.2, h / 2, 0.9 * r, 8, lens, 0.45 * r);
+  light.prism([0, 0, 0], axis, -high / 2, high * 0.2, r, 8, lens, 0.9 * r);
+  light.prism([0, 0, 0], axis, high * 0.2, high / 2, 0.9 * r, 8, lens, 0.45 * r);
 };
 
 export const decorLot37Builders = {
