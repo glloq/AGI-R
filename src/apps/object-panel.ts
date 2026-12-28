@@ -61,7 +61,8 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { rebuiltByPlan, applyRoomTheme, doorBase, doorClimbs, doorDrops, MAX_ELEVATION, MAX_ROOM_HEIGHT, planSegments, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { commandedInputs } from '../content/reactions';
+import { rebuiltByPlan, applyRoomTheme, doorBase, doorLook, doorMotion, doorClimbs, doorDrops, MAX_ELEVATION, MAX_ROOM_HEIGHT, planSegments, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, doorRooms, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { levelOptions } from '../content/duct-floors';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
@@ -209,7 +210,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           });
           if (editor.commitPlan(rebuiltByPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
         } catch (error) {
-          editor.report(error instanceof Error ? error.message : String(error));
+          editor.refuse(error instanceof Error ? error.message : String(error));
         }
         return;
       }
@@ -557,13 +558,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       button.onclick = () => {
         if (chosen.has(id)) {
           if (id === idle.value) {
-            editor.report('Le visage de repos reste toujours possible : choisissez-en un autre d’abord.');
+            editor.refuse('Le visage de repos reste toujours possible : choisissez-en un autre d’abord.');
             return;
           }
           chosen.delete(id);
         } else if (chosen.size < 16) chosen.add(id);
         else {
-          editor.report('16 visages au plus par console.');
+          editor.refuse('16 visages au plus par console.');
           return;
         }
         button.setAttribute('aria-pressed', String(chosen.has(id)));
@@ -691,7 +692,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const saveAnswers = () => {
       const values = [...answers.querySelectorAll<HTMLInputElement>('input')].map(input => input.value.trim()).filter(Boolean);
       if (!values.length) {
-        editor.report('Le terminal garde au moins une réponse acceptée.');
+        editor.refuse('Le terminal garde au moins une réponse acceptée.');
         return;
       }
       withMechanism<typeof mechanism>(entity, { answers: values });
@@ -853,7 +854,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     list.onchange = () => {
       const values = list.value.split(/[;\s]+/).filter(Boolean).map(value => Number(value.replace(',', '.')) * Math.PI / 180);
       if (values.some(value => !Number.isFinite(value))) {
-        editor.report('Crans : des angles en degrés, séparés par des points-virgules.');
+        editor.refuse('Crans : des angles en degrés, séparés par des points-virgules.');
         return;
       }
       update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: values.map(value => Number(value.toFixed(4))) } }));
@@ -1074,7 +1075,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Liens » ci-dessous.', active = true) => {
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
+    if (sources.length) return `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.`;
+    // A reaction of « Orchestrer » drives it as well as a wire (docs/219).
+    const told = (room?.reactions ?? []).filter(item => commandedInputs([item]).has(`${entity.id}/in`)).map(item => `« ${item.label} »`);
+    return told.length ? `Commande : réaction ${told.join(', ')}.` : none;
   };
   /** A landing door is opened by its lift, not by a link: said in its place. */
   const liftOf = (entity: Entity) => {
@@ -1470,13 +1474,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const current = editor.document;
       if (!current?.floorPlan) return false;
       try {
-        if (!editor.commitPlan(rebuiltByPlan(current, change(current.floorPlan)))) return false;
+        if (!editor.commitPlan(rebuiltByPlan(current, change(current.floorPlan)))) { void render(true); return false; }
         // INSPECTEUR-8: an arch leaves nothing to choose in the view; say where it is found again.
         const bare = editor.document && !openingPart(editor.document.entities, door.id) && editor.document.floorPlan?.doors.some(item => item.id === door.id);
         editor.report(bare ? `${said} : à retrouver dans l’arborescence, « Ouvertures sans cadre » (Ctrl+Z pour revenir).` : `${said} (Ctrl+Z pour revenir).`);
         return true;
       } catch (error) {
-        editor.report(error instanceof Error ? error.message : String(error));
+        editor.refuse(error instanceof Error ? error.message : String(error));
+        // Refused: the boxes and sizes show the opening as it stays (docs/219).
+        void render(true);
         return false;
       }
     };
@@ -1484,7 +1490,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
     const picker = doorTabs(pick => {
       const held = editor.document && leafless(pick) && openingCommanded(editor.document, door.id);
-      if (held) editor.report(OPENING_NEEDS_LEAF);
+      if (held) editor.refuse(OPENING_NEEDS_LEAF);
       // A refused choice does not stay pressed: the pictures show the door as it is.
       if (held || !commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée')) showDoor();
     });
@@ -1550,11 +1556,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rail.querySelector('input')!.dataset.inspectorDoorRail = '';
       heights.push(rail);
     }
+    // docs/219: chosen to rise, it opens another way when a passage or a room is right over it.
+    const opens = room.entities.find(item => item.id === `plan-door-${door.id}`)?.mechanism;
+    const lifts = opens?.type === 'door' && doorMotion(door, doorLook(door, false)) === 'up' ? opens.travel : undefined;
+    const turnedAside = !lifts || lifts[1] > 0 ? '' : `Monter la ferait sortir à l’étage du dessus : elle ${lifts[1] < 0 ? 'descend dans le sol' : 'coulisse dans son mur'}.`;
     const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} · ${doorRooms(level, here)}` }, 'Portes et ouvertures'),
       ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
       // Its settings first, in sight; the models that replace it take the room below (docs/190).
       el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame), ...heights,
-      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'), picker.element, remove);
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'),
+      ...(turnedAside ? [el('p', { className: 'hint' }, turnedAside)] : []), picker.element, remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
@@ -1642,7 +1653,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined }))];
     if (mechanism.carry) {
       const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
-      key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
+      key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.refuse('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
       fields.push(field('Identifiant partagé entre les niveaux', key),
         checkbox('Présent dans ce niveau au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
     }
@@ -1783,7 +1794,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
             return;
           }
           if (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber < spec.min || input.valueAsNumber > spec.max) {
-            editor.report(`${spec.label} : entre ${spec.min} et ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`);
+            editor.refuse(`${spec.label} : entre ${spec.min} et ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`);
             input.value = stored === undefined ? '' : String(shownNumber(spec, stored));
             return;
           }
@@ -1836,7 +1847,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         input.onchange = () => {
           const text = input.value.trim();
           if (spec.identifier && !/^[a-z][a-z0-9-]{0,63}$/.test(text)) {
-            editor.report(`${spec.label} : minuscules, chiffres et tirets, en commençant par une lettre.`);
+            editor.refuse(`${spec.label} : minuscules, chiffres et tirets, en commençant par une lettre.`);
             return;
           }
           apply(text);
@@ -1937,7 +1948,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       input.onchange = () => {
         const next = Math.round(input.valueAsNumber);
         if (next >= 2 && next <= 5) change(next);
-        else editor.report(`${label} : de 2 à 5.`);
+        else editor.refuse(`${label} : de 2 à 5.`);
       };
       return field(label, input);
     };
@@ -1955,7 +1966,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       button.onclick = () => {
         const next = cell === '1' ? '0' : cell === '0' ? '?' : '1';
         const pattern = mechanism.pattern.slice(0, index) + next + mechanism.pattern.slice(index + 1);
-        if (!pattern.includes('1')) editor.report('Au moins une case allumée.');
+        if (!pattern.includes('1')) editor.refuse('Au moins une case allumée.');
         else redraw(() => withMechanism<typeof mechanism>(entity, { pattern }), `[data-cell-index="${index}"]`);
       };
       grid.append(button);
@@ -2128,7 +2139,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     count.onchange = () => {
       const next = Math.round(count.valueAsNumber);
       if (!(next >= 2 && next <= 12)) {
-        editor.report('Crans : de 2 à 12.');
+        editor.refuse('Crans : de 2 à 12.');
         return;
       }
       // Names follow the count: cut, or completed with « Cran n ».

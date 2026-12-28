@@ -1,5 +1,5 @@
 import { checkFloorPlan, moveRoom, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
-import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
+import { interpretStroke, mergeRooms, nextId, roomOfRects, segmentAt } from './floor-plan-ops';
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
@@ -203,13 +203,19 @@ function joinCores(plan: FloorPlan, roomId: string, link: RoomLink, lifts: Reado
   return { plan: landings.linked.length ? withLandingDoors(stairs.plan, landings.plan) : landings.plan, cores: [...stairs.linked, ...landings.linked], ...(refused ? { refused } : {}) };
 }
 
+/** How near a wall a stroke begins on it (m), as the pen of the plan. */
+const ON_WALL = 0.3;
+
 /**
- * A room drawn from outside the rooms of a storey's plan (PIECES-6): set against the walls near
+ * A room drawn from outside the rooms of a storey's plan (PIECES-6), or from one of their walls: set against the walls near
  * its sides, then linked to the rooms it touches. Undefined when the rectangle still overlaps a
  * room (the pen of the plan decides then: a notch, a room grown…).
  */
 export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink, lifts: ReadonlySet<string> = new Set()): { plan: FloorPlan; id: string; linked: string[]; cores: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
-  if (roomAt(plan, a[0], a[1])) return undefined;
+  // Begun on a wall and drawn away from it: a room set against that wall, as if begun just behind it.
+  const wall = roomAt(plan, b[0], b[1]) ? undefined : segmentAt(plan, a, ON_WALL);
+  if (wall) a = wall.axis === 'x' ? [a[0], wall.line] : [wall.line, a[1]];
+  else if (roomAt(plan, a[0], a[1])) return undefined;
   const { rect } = snapToWalls(plan, rectBetween(a, b), 0.45, step);
   if (plan.rooms.some(room => roomRects(room).some(part => {
     const common = intersection(part, rect);

@@ -72,7 +72,7 @@ Champs optionnels (pas de nouvelle version du schéma) : `rooms[].elevation` (0,
 
 ## Limites
 
-- Une ouverture tient dans un seul étage : dans un niveau à plusieurs étages, une pièce ne se pose pas à moins de 1,2 m sous l'étage du dessus. L'outil le dit ; on la trace alors à cet étage, et on peut l'y poser plus haut.
+- Une ouverture tient dans un seul étage : dans un niveau à plusieurs étages, une pièce posée en hauteur rehausse son étage s'il le faut, jusqu'à 8 m ([docs/219](219-niveau-d-essai-complet.md)). Tracée à la hauteur de l'étage du dessus, elle va à cet étage.
 - Rien d'autre ne peut se trouver dans le volume d'une pièce haute aux étages traversés.
 - Un conduit rejoint une pièce haute ou posée en hauteur depuis CONDUITS-15 ([docs/212](212-conduits-hauts.md)).
 - Huit étages au plus, rez-de-chaussée compris, comme avant ; la lumière propre à chaque pièce distingue les quatre premiers niveaux.

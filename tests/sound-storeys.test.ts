@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { audibleZone } from '../src/apps/sound-editor/audible-zone';
 import { planObjects } from '../src/apps/sound-editor/plan-objects';
-import { groundReach, storeyAt, storeyReach } from '../src/apps/sound-editor/storey-reach';
+import { floorUnder, groundReach, storeyAt, storeyReach } from '../src/apps/sound-editor/storey-reach';
 import { drawPlan } from '../src/apps/plan/render';
 import { DEFAULT_SOUND_TRANSMISSION, isSoundSlab, soundBarriers, soundPath } from '../src/audio/occlusion';
 import { storeyElevation, storeyPlan } from '../src/content/floor-plan-storeys';
@@ -129,4 +129,14 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   expect(calls).toContain('translate(210.0,170.0)');
   expect(calls).toContain(`rotate(${(-Math.PI / 2).toFixed(1)})`);
   expect(calls).toContain('fillRect(-10.0,-5.0,20.0,10.0)');
+});
+
+test('Son : un point sonore posé dans une pièce en hauteur se tient au-dessus de son sol (docs/219)', () => {
+  const plan = complexeRoom().floorPlan!;
+  const home = plan.rooms.find(room => (room.storey ?? 0) === 0)!;
+  const lifted = { ...plan, rooms: plan.rooms.map(room => (room === home ? { ...room, elevation: 1.5, raise: undefined } : room)) };
+  const at = [home.x + home.width / 2, home.z + home.depth / 2] as const;
+  expect(floorUnder(lifted, 0, ...at)).toBe(1.5);
+  expect(floorUnder(lifted, 0, 500, 500)).toBe(0);
+  expect(floorUnder(lifted, 1, 500, 500)).toBe(storeyElevation(plan, 1));
 });

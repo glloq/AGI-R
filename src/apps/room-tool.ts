@@ -25,7 +25,7 @@ import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rec
 import type { PlanElement } from '../content/floor-plan-element';
 import { planFromShell, withFloorPlan } from '../content/plan-from-shell';
 import { stackRoom } from '../content/room-stack';
-import { movedPart, roomLevelsNote, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
+import { movedPart, roomLevelsNote, roomTopStorey, setRoomCeiling, setRoomElevation, setStoreyHeight, storeyAtHeight } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
 import { storeyOfEntity } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
@@ -1230,16 +1230,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const value = text ? Math.round(Math.min(8, Math.max(2, Number(text))) * 100) / 100 : undefined;
     if (value !== undefined && !Number.isFinite(value)) return refresh();
     const level = storey;
-    if (editWhole(all => {
-      const labels = all.storeys ?? [{ label: storeyLabel(all, 0) }];
-      const storeys = labels.map((item, index) => {
-        if (index !== level) return item;
-        const { height: _old, ...rest } = item;
-        void _old;
-        return value === undefined ? rest : { ...rest, height: value };
-      });
-      return checked(all, floorPlanSchema.parse({ ...all, storeys }));
-    })) say(value === undefined ? 'Hauteur de l’étage automatique : celle de sa pièce la plus haute.' : `Hauteur de l’étage : ${metres(value)} m. L’étage du dessus se pose là ; une pièce plus haute le traverse.`, 'info');
+    if (editWhole(all => setStoreyHeight(all, level, value))) say(value === undefined ? 'Hauteur de l’étage automatique : celle de sa pièce la plus haute.' : `Hauteur de l’étage : ${metres(value)} m. L’étage du dessus se pose là ; une pièce plus haute le traverse.`, 'info');
     refresh();
   };
   // ESC-2: the wheel over the view turns the simple stairs or the core about to be laid (not the camera).
@@ -1449,14 +1440,18 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const id = selected;
     if (!id || !Number.isFinite(value)) return refresh();
     let raised: string[] = [];
+    let lifted: number | undefined;
     if (editWhole(all => {
       const made = setRoomElevation(all, id, value);
-      if ('raised' in made) raised = made.raised;
+      if ('raised' in made) ({ raised, lifted } = made);
       return made;
-    })) say(`${value > 0 ? `Pièce posée à ${metres(chosenRoom()?.elevation ?? value)} m : ses passages s’ouvrent à cette hauteur.` : 'Pièce posée au sol de l’étage.'}${raisedWords(raised)}`, 'info');
+    })) say(`${value > 0 ? `Pièce posée à ${metres(chosenRoom()?.elevation ?? value)} m : ses passages s’ouvrent à cette hauteur.` : 'Pièce posée au sol de l’étage.'}${raisedWords(raised, lifted)}`, 'info');
     refresh();
   }
-  const raisedWords = (raised: readonly string[]) => (raised.length ? ` Plafond de ${raised.map(name => `« ${name} »`).join(' et ')} monté pour laisser voir l’ouverture.` : '');
+  const raisedWords = (raised: readonly string[], lifted?: number) => [
+    raised.length ? ` Plafond de ${raised.map(name => `« ${name} »`).join(' et ')} monté pour laisser voir l’ouverture.` : '',
+    lifted ? ` Son étage passe à ${metres(lifted)} m de haut pour laisser la place ; ce qui est au-dessus monte d’autant.` : '',
+  ].join('');
   q<HTMLInputElement>('[data-room-elevation-value]').onchange = event => setElevation(Number((event.target as HTMLInputElement).value.replace(',', '.')));
   q<HTMLSelectElement>('[data-room-elevation]').onchange = event => setElevation(Number((event.target as HTMLSelectElement).value));
   q<HTMLSelectElement>('[data-room-new-elevation]').onchange = event => {
@@ -1627,25 +1622,28 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     if (done.what === 'draw') {
       const [a, b] = [done.start, done.to];
       // From outside the rooms (PIECES-6): a room set against the walls near it, joined to the rooms it touches.
-      const storeyOnly = level();
+      // Set as high as a storey above, it is a room of that storey.
+      const placed = plan() ? storeyAtHeight(plan()!, storey, newElevation) : { storey, elevation: newElevation };
+      const storeyOnly = plan() ? storeyPlan(plan()!, placed.storey) : undefined;
       const beside = storeyOnly ? roomBeside(storeyOnly, a, b, step(), link, new Set((plan()?.lifts ?? []).flatMap(item => (item.core ? [item.core] : [])))) : undefined;
       if (beside && 'reason' in beside) return say(beside.reason);
       if (beside) {
         let raised: string[] = [];
-        let grounded: string | undefined;
+        let lifted: number | undefined;
         if (newElevation ? editWhole(all => {
           // Drawn, joined and set in the air in one step (PIECES-23).
-          const drawn = withStorey(all, storey, beside.plan);
+          const drawn = withStorey(all, placed.storey, beside.plan);
           const id = drawn.rooms.at(-1)!.id;
-          const made = setRoomElevation(drawn, id, newElevation);
-          if ('raised' in made) raised = made.raised;
-          else grounded = made.reason;
-          return 'plan' in made ? { plan: made.plan } : { reason: grounded! };
+          const made = setRoomElevation(drawn, id, placed.elevation);
+          if ('raised' in made) ({ raised, lifted } = made);
+          return made;
         }) : edit(() => ({ plan: beside.plan }))) {
           selected = newElevation ? plan()!.rooms.at(-1)!.id : beside.id;
+          const upstairs = placed.storey !== storey ? storeyLabel(plan()!, placed.storey) : undefined;
+          storey = placed.storey;
           const joined = beside.linked.length ? ` et reliée par ${link === 'door' ? 'une porte' : 'un passage'} à ${beside.linked.length > 1 ? `${beside.linked.length} pièces` : `« ${storeyOnly!.rooms.find(item => item.id === beside.linked[0])?.label ?? beside.linked[0]} »`}` : '';
           const cores = beside.cores.map(id => `« ${storeyOnly!.rooms.find(item => item.id === id)?.label ?? id} »`).join(' et ');
-          say(`Pièce créée${joined || (link === 'none' ? ', murs pleins' : '')}${cores ? `, ouverte sur ${cores}` : ''} (${metres(beside.rect.width)} × ${metres(beside.rect.depth)} m)${newElevation ? `, posée à ${metres(newElevation)} m` : ''}${raisedWords(raised)}${beside.refused ? ` ; passage refusé : ${beside.refused}` : ''}. Réglez-la dans l’inspecteur, ou tracez la suivante.`, beside.refused ? 'error' : 'info');
+          say(`Pièce créée${joined || (link === 'none' ? ', murs pleins' : '')}${cores ? `, ouverte sur ${cores}` : ''} (${metres(beside.rect.width)} × ${metres(beside.rect.depth)} m)${upstairs ? `, à « ${upstairs} »${placed.elevation ? `, posée à ${metres(placed.elevation)} m` : ''}` : newElevation ? `, posée à ${metres(newElevation)} m` : ''}${beside.refused ? ` ; passage refusé : ${beside.refused.replace(/\.$/, '')}` : ''}.${raisedWords(raised, lifted)} Réglez-la dans l’inspecteur, ou tracez la suivante.`, beside.refused ? 'error' : 'info');
         }
         return;
       }

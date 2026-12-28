@@ -52,7 +52,8 @@ export class Zia extends ZiaMemory {
       if (speaker.ai?.who && !speaker.ai.who.includes(who)) continue;
       const [x, y, z] = speaker.position;
       if (Math.abs(y - robot[1]) > 3.5) continue;
-      if (here && !inRoom(here, x, z)) continue;
+      // Of this room, not of the one stacked over it (docs/219).
+      if (here && (!inRoom(here, x, z) || (this.roomAt([x, y - 0.5, z])?.storey ?? 0) !== (here.storey ?? 0))) continue;
       const distance = Math.hypot(x - robot[0], z - robot[2]);
       if (distance <= (speaker.ai?.reach ?? SPEAKER_REACH) && distance <= nearest) {
         nearest = distance;

@@ -10,6 +10,7 @@ import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
+import { withClearRises } from './door-rise';
 import { tallRoomProblems, voidProblems, wellProblems, wellRect, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
 import { inRoom, roomCeilingY, roomFloorY } from './room-rects';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
@@ -514,7 +515,7 @@ export const MAX_ELEVATION = 20;
 /** Height of a room's ceiling above its place (PL-15): its own, or the plan's (`roomCeilingY`: over its storey's floor). */
 export const roomHeight = (plan: Pick<FloorPlan, 'height'>, room?: { readonly height?: number | undefined }) => room?.height ?? plan.height;
 /** The least height between a room's floor and its ceiling (m). */
-const MIN_HEADROOM = 1.2;
+export const MIN_HEADROOM = 1.2;
 /**
  * A room given another ceiling height (PL-15), in metres within 2 to 24; the plan's height clears
  * the room's own.
@@ -1232,7 +1233,8 @@ function doorLeaves(door: PlanDoor, motion: DoorMotion, first: Segment, base: { 
   };
   const swing = (side: -1 | 1) => ({ hinge: `${side < 0 ? '-' : '+'}${axisName}` as const, toward: `${intoAfter ? '+' : '-'}${crossName}` as const });
   switch (motion === 'down' && door.storey ? 'up' : motion) {
-    case 'down': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: [0, -base.travel[1], 0] } }];
+    // All of it, and a centimetre: what was left over the floor stopped R-01 (docs/219).
+    case 'down': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: [0, -round(base.size[1] + 0.01), 0] } }];
     case 'slide': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: slideBy(width, sign) } }];
     case 'slide2': return ([-1, 1] as const).map(side => ({ ...half(side), mechanism: { type: 'door', travel: slideBy(width / 2, side) } }));
     case 'swing': return [{ position: base.position, size: base.size, mechanism: { type: 'door', travel: [0, 0, 0], swing: swing(door.flip ? 1 : -1) } }];
@@ -1286,7 +1288,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
   const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey), { whole, storey }));
-  const done = withPiercedBands(whole, withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built)))))))));
+  const done = withClearRises(whole, withPiercedBands(whole, withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))))))))), { segments: planSegments, base: doorBase });
   // The posts of a tall room go up to its ceiling.
   return withTallPosts(whole, done, ({ pillar, partition }) => {
     const own = { rooms: whole.rooms.filter(room => (room.storey ?? 0) === ((pillar ?? partition)!.storey ?? 0)) };

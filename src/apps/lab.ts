@@ -31,7 +31,7 @@ import type { ResourceMonitorHandle } from './resource-monitor';
 import { KeptPrefs } from './kept-prefs';
 import type { mountTestPanel } from './test-panel';
 import type { World } from '../runtime/world';
-import { roomAt } from '../content/floor-plan';
+import { roomAtPoint } from '../content/floor-plan';
 import type { Room } from '../content/room';
 import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
@@ -372,7 +372,7 @@ export function mount(host: HTMLElement) {
         robotRoom: () => {
           if (!active) return undefined;
           const plan = session.world.room.floorPlan;
-          return plan ? roomAt(plan, session.world.player[0], session.world.player[2])?.id : undefined;
+          return plan ? roomAtPoint(plan, ...session.world.player)?.id : undefined;
         },
       },
       editor: () => editing?.editor,
