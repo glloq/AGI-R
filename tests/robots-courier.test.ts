@@ -99,6 +99,15 @@ describe('robot qui porte une caisse', () => {
     expect([count(world, 'takes'), count(world, 'delivers')]).toEqual([1, 1]);
     expect(place(world, 'caisse')[0]).toBeCloseTo(3, 3);
   });
+  it('un drone qui la garde l’attend au-dessus de sa place, jamais dans le sol ; posée, il se pose', () => {
+    const drone = box('agv', [-3, 0.1, 0], [0.5, 0.2, 0.5], { model: 'drone', courier: { start: 'carry', load: 'caisse' } });
+    const world = make([drone, crate('caisse', 0, 1.5)], [-5, 0, 2], orders({ do: 'wait', seconds: 25 }, { do: 'courier', entity: 'agv', order: 'drop' }));
+    run(world, 24, () => expect(place(world, 'caisse')[1]).toBeGreaterThan(0.199));
+    expect([place(world)[0], place(world, 'caisse')[1]]).toEqual([expect.closeTo(-3, 1), expect.closeTo(0.2, 2)]);
+    expect(count(world, 'home')).toBe(0);
+    run(world, 6);
+    expect(count(world, 'delivers')).toBe(1);
+  });
   it('sauvée au milieu, la suite est la même', () => {
     for (const at of [2, 5, 6.5, 9, 12]) {
       const level = roomSchema.parse(hall([robot({ start: 'carry', load: 'caisse', to: 'plaque' }), crate('caisse', 0, 1.5), plate(3, -1.5)], [-5, 0, 2], journal));

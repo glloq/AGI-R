@@ -412,6 +412,12 @@ export class Couriers {
     const { at: offset, turn } = this.engine.routeAt(clip, entity.id, state.head);
     const [x, y, z] = entity.position;
     if (this.approach(actor, [[x + offset[0], z + offset[2]]], seconds) !== 'there') return;
+    // What hangs under a flying one would go into the ground there, or lower on its route: it waits over it.
+    if (actor.robot.flies && state.load) {
+      const least = this.floor(actor) + this.under(state) + entity.size[1] / 2 + HAIR;
+      const lowest = y + Math.min(0, ...(entity.route?.points ?? []).map(point => point[1]));
+      if (lowest < least) { this.rise(actor, Math.max(y + offset[1], least), seconds); return; }
+    }
     if (!this.rise(actor, y + offset[1], seconds) || !this.face(actor, turn, seconds)) return;
     this.look(state);
     state.off = false;
@@ -520,7 +526,7 @@ export class Couriers {
         return [here[0] + x * (out + extentX(block.size[0] / 2, block.size[2] / 2, yaw)), here[2] + z * (out + extentZ(block.size[0] / 2, block.size[2] / 2, yaw))];
       });
       for (const [x, z] of places) {
-        const place: Vec3 = [x, host.ground(x, z, feet) + block.size[1] / 2, z];
+        const place: Vec3 = [x, host.ground(x, z, robot.flies ? feet - block.size[1] : feet) + block.size[1] / 2, z];
         if ((robot.flies || Math.abs(place[1] - block.size[1] / 2 - feet) < 0.3) && fits(place)) { at = place; break; }
       }
       this.leave(actor);
