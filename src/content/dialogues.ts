@@ -19,7 +19,10 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/));
 const message = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,62}$/));
 const line = z.string().check(z.minLength(1), z.maxLength(200));
 const label = z.string().check(z.minLength(1), z.maxLength(40));
-const at = z.optional(z.tuple([z.number().check(z.gte(-5000), z.lte(5000)), z.number().check(z.gte(-5000), z.lte(5000))]));
+/** How far from the origin a node may be drawn, on each axis. */
+export const DIALOGUE_EDGE = 5000;
+const along = z.number().check(z.gte(-DIALOGUE_EDGE), z.lte(DIALOGUE_EDGE));
+const at = z.optional(z.tuple([along, along]));
 /** ZN-1 (docs/166): how an output that may lead to several nodes picks one (absent: at random). */
 export const DIALOGUE_VARY = { random: 'au hasard', order: 'chacune son tour (la dernière reste)' } as const;
 /**

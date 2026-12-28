@@ -115,7 +115,11 @@ export const assetMaterialSchema = z.strictObject({
    * metre: see `mesh-asset-pictures`). A text is written in `ink` on the material's colour.
    */
   picture: z.optional(z.union([
-    z.strictObject({ kind: z.literal('image'), texture: z.string().check(z.refine(id => TEXTURE_ID.test(id) || POSTER_ID.test(id), 'Image du Lab (tex-…) ou affiche du jeu (img-poster-…).')), density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
+    z.strictObject({ kind: z.literal('image'), texture: z.string().check(z.refine(id => TEXTURE_ID.test(id) || POSTER_ID.test(id), 'Image du Lab (tex-…) ou affiche du jeu (img-poster-…).')), density: z.optional(z.enum(['light', 'normal', 'fine'])),
+      /** Beyond its edges the image starts again, or goes back as in a mirror (absent: its edge goes on). */
+      repeat: z.optional(z.enum(['tile', 'mirror'])),
+      /** The empty parts of the image are holes in the zone (grille, leaf). */
+      cutout: z.optional(z.literal(true)) }),
     z.strictObject({ kind: z.literal('text'), text: text(1, 120), ink: rgb, density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
   ])),
 });

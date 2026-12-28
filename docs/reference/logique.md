@@ -31,6 +31,8 @@ Un déclencheur est un **instant**. Plusieurs déclencheurs veulent dire « l'un
 | `shot` | le laser de R-01 touche l'objet |
 | `becomes-true` | une condition entière devient vraie (« les deux plaques **et** R-01 replié ») |
 
+Un déclencheur sur un objet en attend jusqu'à 16, un par un ou par leur **groupe** nommé : « un des objets », ou « tous les objets » (`all`) pour ce qui s'active, se coupe, reste actif ou atteint un nombre ([215](../215-groupes-objets.md)).
+
 ## Seulement si : les conditions
 
 Toutes, l'une d'elles, ou au moins N. Un groupe peut en contenir d'autres, sur un seul niveau.
@@ -67,7 +69,7 @@ Trois sortes : **drapeau** (oui / non), **compteur** (borné), **étapes** nomm�
 
 ## Limites
 
-128 réactions, 64 mémoires, 8 déclencheurs et 8 conditions par réaction, 64 actions, 4 niveaux de listes, 8 cas, 16 objets par action. Au plus 256 actions par pas : une répétition sans attente s'arrête là.
+128 réactions, 64 mémoires, 8 déclencheurs et 8 conditions par réaction, 64 actions, 4 niveaux de listes, 8 cas, 16 objets par action ou par déclencheur. Au plus 256 actions par pas : une répétition sans attente s'arrête là.
 
 Le hasard est rejouable : la même partie donne les mêmes tirages.
 

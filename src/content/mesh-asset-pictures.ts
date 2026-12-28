@@ -45,31 +45,51 @@ const clampSide = (value: number) => Math.min(PICTURE_LIMITS.max, Math.max(PICTU
 
 /**
  * Metres covered by one UV unit, along U and along V, on the faces of each picture material of
- * the asset as the game draws it (scale of nodes and of referenced assets included). An edge
- * mostly along U measures U; mostly along V, V. Faces without UVs are not measured.
+ * the asset as the game draws it (scale of nodes and of referenced assets included): the largest
+ * over its triangles, leaving aside the last 2 % of the surface. An imported model often has a few
+ * slivers squeezed to nothing in the image; they must not decide its size (docs/225).
  */
 export function pictureExtents(asset: MeshAsset, resolve?: AssetResolver) {
-  const extents = new Map<AssetMaterial, { u: number; v: number }>();
+  const spans = new Map<AssetMaterial, { area: number; u: number; v: number }[]>();
   for (const item of flattenAsset(asset, resolve).meshes) {
     const { positions } = item.mesh;
     for (const face of item.mesh.faces) {
       const material = item.materials[face.material];
       if (!material?.picture || !face.uvs) continue;
-      const extent = extents.get(material) ?? { u: 0, v: 0 };
-      for (let i = 0; i < face.verts.length; i++) {
-        const j = (i + 1) % face.verts.length;
-        const a = face.verts[i]! * 3;
-        const b = face.verts[j]! * 3;
-        const length = Math.hypot(positions[b]! - positions[a]!, positions[b + 1]! - positions[a + 1]!, positions[b + 2]! - positions[a + 2]!);
-        const du = Math.abs(face.uvs[j * 2]! - face.uvs[i * 2]!);
-        const dv = Math.abs(face.uvs[j * 2 + 1]! - face.uvs[i * 2 + 1]!);
-        if (du > dv && du > 1e-6) extent.u = Math.max(extent.u, length / du);
-        else if (dv > 1e-6) extent.v = Math.max(extent.v, length / dv);
+      let list = spans.get(material);
+      if (!list) spans.set(material, list = []);
+      for (let i = 1; i + 1 < face.verts.length; i++) {
+        const span = uvSpan(positions, face.verts, face.uvs, i);
+        if (span) list.push(span);
       }
-      extents.set(material, extent);
     }
   }
+  const extents = new Map<AssetMaterial, { u: number; v: number }>();
+  for (const [material, list] of spans) extents.set(material, { u: largest(list, 'u'), v: largest(list, 'v') });
   return extents;
+}
+
+/** Metres per UV unit on the triangle (0, i, i + 1) of a face; nothing for a flat one. */
+function uvSpan(positions: readonly number[], verts: readonly number[], uvs: readonly number[], i: number) {
+  const edge = (k: number) => [0, 1, 2].map(axis => positions[verts[k]! * 3 + axis]! - positions[verts[0]! * 3 + axis]!);
+  const a = edge(i);
+  const b = edge(i + 1);
+  const ua = uvs[i * 2]! - uvs[0]!;
+  const va = uvs[i * 2 + 1]! - uvs[1]!;
+  const ub = uvs[i * 2 + 2]! - uvs[0]!;
+  const vb = uvs[i * 2 + 3]! - uvs[1]!;
+  const turn = ua * vb - ub * va;
+  const area = Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!) / 2;
+  if (Math.abs(turn) < 1e-12 || area < 1e-12) return undefined;
+  const along = (p: number, q: number) => Math.hypot(...a.map((value, axis) => (value * p + b[axis]! * q) / turn));
+  return { area, u: along(vb, -va), v: along(-ub, ua) };
+}
+
+function largest(list: readonly { area: number; u: number; v: number }[], side: 'u' | 'v') {
+  const sorted = [...list].sort((a, b) => b[side] - a[side]);
+  let aside = list.reduce((sum, item) => sum + item.area, 0) * 0.02;
+  for (const item of sorted) { aside -= item.area; if (aside < 0) return item[side]; }
+  return 0;
 }
 
 /**

@@ -117,14 +117,15 @@ export async function publishAsset(asset: MeshAsset, resolve: (id: string, revis
 /** The asset's tree as a GLB for Blender (one node per element, source in the extras). */
 export async function exportForBlender(asset: MeshAsset) {
   const { blenderAssetGlb } = await import('../../rendering/mesh-asset/glb');
-  return blenderAssetGlb(asset);
+  const pictures = await preparePictures(asset, undefined, true);
+  return blenderAssetGlb(asset, undefined, pictures.maps).finally(pictures.dispose);
 }
 
 /** A GLB (Blender, another tool, a published model) as an editable asset with a new id. */
 export async function importGlb(bytes: ArrayBuffer, name: string) {
-  const { editableFromGlb } = await import('../../rendering/mesh-asset/glb');
+  const [{ editableFromGlb }, { pictureKeeper }] = await Promise.all([import('../../rendering/mesh-asset/glb'), import('./imported-pictures')]);
   const label = name.replace(/\.glb$/i, '').slice(0, 40) || 'Modèle';
-  const result = await editableFromGlb(bytes, label, newAssetId(), nowIso());
+  const result = await editableFromGlb(bytes, label, newAssetId(), nowIso(), pictureKeeper);
   // A file carrying a Meshs source keeps its content but becomes a new asset (never overwrites
   // the original by surprise): an explicit copy.
   if (result.exact) return { ...result, asset: copyAsset(result.asset, newAssetId(), nowIso(), 'copy') };

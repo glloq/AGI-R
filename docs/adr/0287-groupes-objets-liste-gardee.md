@@ -20,3 +20,7 @@ Le niveau garde ses groupes (`objectGroups`). Une action donnée à un groupe é
 ## Conséquences
 
 La liste est écrite deux fois. Un outil qui change les objets d'une action passe par `withGroup`, `settled` ou `givenTo` ; sinon le schéma refuse le niveau.
+
+## Suite (GROUPES-2, 28 décembre 2026)
+
+Un déclencheur suit la même décision : `entity`, `also`, `groupId`, et `all` pour « tous les objets » (absent : un des objets). `all` n'existe que sur les évènements qui durent (`turns-on`, `turns-off`, `held`, `reaches`). Écarté : un nouveau type de déclencheur « groupe », que chaque outil aurait dû apprendre.

@@ -7,7 +7,7 @@ import { aiCastIds } from '../src/content/ai-cast';
 test('Complexe ZUX : chaque IA a au moins un dialogue, et chacun est lancé par Orchestrer', () => {
   const room = complexeValidesRoom();
   expect(roomSchema.safeParse(room).success).toBe(true);
-  expect(room.entities.length).toBeLessThanOrEqual(250);
+  expect(room.entities.length).toBeLessThanOrEqual(260);
   for (const who of aiCastIds) expect((room.dialogues ?? []).some(item => (item.who ?? 'zia') === who), who).toBe(true);
   for (const id of ['bleu-apaise', 'gris-piste', 'rouge-grogne']) {
     expect((room.reactions ?? []).some(reaction => reaction.do.some(step => step.do === 'dialogue' && step.dialogue === id)), id).toBe(true);

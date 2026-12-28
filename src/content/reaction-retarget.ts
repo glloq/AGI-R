@@ -4,7 +4,7 @@
  * mechanism, so the same inputs and signal), and its name follows. Pure: the panel shows the choices
  * and saves the copy, which the room's own checks validate like any other reaction.
  */
-import { reactionEntities, REACTION_LIMITS, walkSteps, type Reaction, type ReactionRoom, type Step } from './reactions';
+import { reactionEntities, REACTION_LIMITS, triggerObjects, walkSteps, type Reaction, type ReactionRoom, type Step } from './reactions';
 import { settled } from './object-groups';
 import { commandableInputs, detects, freshId, isInteractive, reactionObjects, type ReactionRoom as LevelRoom } from './reaction-words';
 
@@ -96,7 +96,7 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
   const asked = new Map<string, Set<keyof typeof uses>>();
   const note = (id: string, use: keyof typeof uses) => asked.set(id, (asked.get(id) ?? new Set()).add(use));
   for (const item of mine) {
-    for (const trigger of item.when) if ('entity' in trigger) note(trigger.entity, trigger.on === 'activated' ? 'est actionné' : 'détecte');
+    for (const trigger of item.when) for (const entity of triggerObjects(trigger)) note(entity, trigger.on === 'activated' ? 'est actionné' : 'détecte');
     for (const { step } of walkSteps(item.do)) {
       if ('entity' in step && typeof step.entity === 'string') note(step.entity, 'est commandé');
       if (step.do === 'place-block' && step.at) note(step.at, 'sert de repère');

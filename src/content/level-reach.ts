@@ -2,7 +2,7 @@ import { roomRects } from './floor-plan';
 import { roomFloorY } from './room-rects';
 import { storeyElevation } from './floor-plan-storeys';
 import { framingCamera } from './reaction-clips';
-import { walkSteps, type Condition, type Reaction, type Term, type Trigger } from './reactions';
+import { eachTrigger, walkSteps, type Condition, type Reaction, type Term, type Trigger } from './reactions';
 import { Air, boxOf, overlap, type Box, type Vec3 } from './sealed-air';
 import { playsLoop } from './sound-loops';
 import type { Entity, Room } from './room';
@@ -159,7 +159,9 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
     const may = condition.terms.filter(termMay).length;
     return condition.mode === 'any' ? may > 0 : may >= (condition.mode === 'at-least' ? condition.count ?? 1 : condition.terms.length);
   };
-  const triggerMay = (trigger: Trigger): boolean => {
+  /** GROUPES-2: one of the objects is enough, or each must be able to. */
+  const triggerMay = (whole: Trigger): boolean => ('all' in whole && whole.all ? eachTrigger(whole).every(oneMay) : eachTrigger(whole).some(oneMay));
+  const oneMay = (trigger: Trigger): boolean => {
     switch (trigger.on) {
       case 'activated': return touched.has(trigger.entity) || commanded.has(trigger.entity) || !entities.has(trigger.entity);
       case 'turns-on': case 'turns-off': case 'held': return acts(trigger.entity) && raised(trigger.entity);

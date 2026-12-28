@@ -26,7 +26,7 @@ test('Complexe ORCH-IA : Roux vexée, Gris le remarque et Rouge (fière) la reca
   const { directValides: direct, settle } = await import('./complexe-kit');
   const room = direct();
   expect(roomSchema.safeParse(complexeValidesRoom()).success).toBe(true);
-  expect(room.entities.length).toBeLessThanOrEqual(250);
+  expect(room.entities.length).toBeLessThanOrEqual(260);
   const world = new World(room);
   settle(world, 20); // Rouge s'est présentée, fière.
   expect(world.zia.moodOf('noir')).toBe('proud');

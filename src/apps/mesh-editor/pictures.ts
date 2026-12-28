@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace, type Texture } from 'three';
+import { CanvasTexture, MirroredRepeatWrapping, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { pictureBytes, pictureExtents, pictureKey, pictureSize, textLayout } from '../../content/mesh-asset-pictures';
 import type { AssetMaterial, AssetResolver, MeshAsset } from '../../content/mesh-asset';
 import type { PictureMaps } from '../../rendering/mesh-asset/three-asset';
@@ -57,8 +57,8 @@ export function drawText(material: AssetMaterial, size: { width: number; height:
   return canvas;
 }
 
-/** The picture of one material at the game's size, or undefined (image missing from this browser). */
-export async function drawPicture(material: AssetMaterial, extent: { u: number; v: number } | undefined) {
+/** The picture of one material at the game's size (`whole`: an image as imported), or undefined (image missing from this browser). */
+export async function drawPicture(material: AssetMaterial, extent: { u: number; v: number } | undefined, whole = false) {
   const picture = material.picture;
   if (!picture) return undefined;
   if (picture.kind === 'text') {
@@ -67,28 +67,31 @@ export async function drawPicture(material: AssetMaterial, extent: { u: number; 
   }
   const source = await sourceOf(picture.texture);
   if (!source) return undefined;
+  if (whole) return { canvas: source, mime: 'image/png' as const };
   const size = pictureSize(extent, picture.density, [source.width, source.height]);
   const canvas = source.width === size.width && source.height === size.height ? source : shrink(source, size.width, size.height);
   return { canvas, mime: 'image/webp' as const };
 }
 
-function textureOf(drawn: { canvas: HTMLCanvasElement; mime: 'image/png' | 'image/webp' }) {
+function textureOf(drawn: { canvas: HTMLCanvasElement; mime: 'image/png' | 'image/webp' }, material: AssetMaterial) {
   const texture = new CanvasTexture(drawn.canvas);
   texture.colorSpace = SRGBColorSpace;
   // GLTFExporter writes the image in this format (EXT_texture_webp for WebP).
   texture.userData.mimeType = drawn.mime;
   texture.anisotropy = 4;
+  const repeat = material.picture?.kind === 'image' ? material.picture.repeat : undefined;
+  if (repeat) texture.wrapS = texture.wrapT = repeat === 'mirror' ? MirroredRepeatWrapping : RepeatWrapping;
   return texture;
 }
 
 /** The pictures of an asset for publishing; `dispose` once the GLB is written. */
-export async function preparePictures(asset: MeshAsset, resolve?: AssetResolver) {
+export async function preparePictures(asset: MeshAsset, resolve?: AssetResolver, whole = false) {
   const extents = pictureExtents(asset, resolve);
   const made = new Map<AssetMaterial, Texture>();
   const missing: string[] = [];
   for (const [material, extent] of extents) {
-    const drawn = await drawPicture(material, extent);
-    if (drawn) made.set(material, textureOf(drawn)); else missing.push(material.label);
+    const drawn = await drawPicture(material, extent, whole);
+    if (drawn) made.set(material, textureOf(drawn, material)); else missing.push(material.label);
   }
   const maps: PictureMaps = material => made.get(material);
   const sizes = [...made.values()].map(texture => ({ width: (texture.image as HTMLCanvasElement).width, height: (texture.image as HTMLCanvasElement).height }));
@@ -145,7 +148,7 @@ export class PictureCache {
           this.ready();
           return;
         }
-        this.drawn.set(key, drawn ? textureOf(drawn) : 'missing');
+        this.drawn.set(key, drawn ? textureOf(drawn, material) : 'missing');
         // A text typed letter by letter leaves pictures behind: the oldest are freed.
         while (this.drawn.size > PictureCache.KEPT) {
           const [oldest, value] = this.drawn.entries().next().value!;

@@ -1,5 +1,5 @@
 import type { AiCastId } from './ai-cast';
-import { DIALOGUE_LIMITS, dialoguesSchema, exitTargets, nodeOuts, type Dialogue, type DialogueChannel, type DialogueExit, type DialogueNode, type DialogueNodeKind } from './dialogues';
+import { DIALOGUE_EDGE, DIALOGUE_LIMITS, dialoguesSchema, exitTargets, nodeOuts, type Dialogue, type DialogueChannel, type DialogueExit, type DialogueNode, type DialogueNodeKind } from './dialogues';
 import type { Room } from './room';
 
 export { nodeOuts, type NodeOut } from './dialogues';
@@ -305,6 +305,25 @@ export function removeNode(dialogue: Dialogue, id: string): Dialogue {
 
 export function moveNode(dialogue: Dialogue, id: string, at: [number, number]): Dialogue {
   return mapNode(dialogue, id, node => ({ ...node, at: [Math.round(at[0]), Math.round(at[1])] }));
+}
+
+/** ZIA-CHERCHE-1 (docs/226): removes several nodes at once (never the start). */
+export function removeNodes(dialogue: Dialogue, ids: Iterable<string>): Dialogue {
+  return [...ids].reduce(removeNode, dialogue);
+}
+
+/**
+ * ZIA-CHERCHE-1: moves several nodes by the same step, from where they are drawn (`places`). The
+ * step is cut short at the edge of the graph, so that the block keeps its shape.
+ */
+export function moveNodes(dialogue: Dialogue, places: ReadonlyMap<string, readonly [number, number]>, by: readonly [number, number]): Dialogue {
+  const all = [...places.values()];
+  if (!all.length) return dialogue;
+  const step = ([0, 1] as const).map(axis => {
+    const along = all.map(place => place[axis]);
+    return Math.max(-DIALOGUE_EDGE - Math.min(...along), Math.min(DIALOGUE_EDGE - Math.max(...along), by[axis]));
+  }) as [number, number];
+  return [...places].reduce((next, [id, place]) => moveNode(next, id, [place[0] + step[0], place[1] + step[1]]), dialogue);
 }
 
 /** Replaces node `id` (its id may change: the links follow). */
