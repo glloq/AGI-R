@@ -1,13 +1,14 @@
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
-import { tallRoomProblems, voidProblems, wellProblems, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
-import { roomCeilingY, roomFloorY } from './room-rects';
+import { tallRoomProblems, voidProblems, wellProblems, wellRect, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
+import { inRoom, roomCeilingY, roomFloorY } from './room-rects';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -164,7 +165,9 @@ export function ductThrough(plan: FloorPlan, door: PlanDoor, segments: readonly 
     const [a, b] = axis === 'x' ? [from[0], to[0]] : [from[1], to[1]];
     const across = axis === 'x' ? from[1] : from[0];
     return pieces.some(item => item.axis !== axis && item.line > Math.min(a, b) + EPS && item.line < Math.max(a, b) - EPS &&
-      across > item.from - EPS && across < item.to + EPS);
+      across > item.from - EPS && across < item.to + EPS &&
+      // Well over it (lot CONDUITS-15), it goes through the wall above.
+      levelAlong(duct, index, item.line) < door.height + 1);
   }));
 }
 
@@ -214,37 +217,36 @@ export function planSegments(plan: FloorPlan): Segment[] {
   return segments;
 }
 
-/** Problems that keep the plan from being built, in words (empty: the plan is valid). */
-/** What a duct covers on the ground: itself and its ramps. */
-const ductGround = (duct: FloorPlan['ducts'][number], plan: FloorPlan) => [...ductFootprint(duct), ...ductRamps(duct, (x, z) => roomFloorY(roomAt(plan, x, z)), plan.ducts).map(ramp => ramp.rect)];
 /**
- * Whether two ducts cross: their ground overlaps, less where one joins the other's side (PL-14c,
- * a branch: there it ends inside the other's shell).
+ * Whether two ducts cross (lot CONDUITS-15: at one height, one may pass over the other), less where
+ * one joins the other's side (PL-14c, a branch: there it ends inside the other's shell); their ramps too.
  */
-function ductsCross(plan: FloorPlan, a: FloorPlan['ducts'][number], b: FloorPlan['ducts'][number]) {
-  const joins = (branch: typeof a, parent: typeof a) => ([0, 1] as const).flatMap(end => {
-    const found = junctionAt(branch, end, plan.ducts);
-    return found?.duct === parent ? [ductFootprint(parent)[found.side]!] : [];
-  });
-  const [inA, inB] = [joins(a, b), joins(b, a)];
-  const groundA = subtractAll(ductGround(a, plan), inB);
-  const groundB = subtractAll(ductGround(b, plan), inA);
-  return groundA.some(x => groundB.some(y => overlaps(x, y)));
+function ductsCross(plan: FloorPlan, a: FloorPlan['ducts'][number], b: FloorPlan['ducts'][number], raiseAt: NonNullable<DuctSurroundings['raiseAt']>) {
+  if (ductsTouch(a, b, plan.ducts)) return true;
+  const [rampsA, rampsB] = [ductRamps(a, raiseAt, plan.ducts), ductRamps(b, raiseAt, plan.ducts)];
+  // Standing in front of the other's mouth, unless well over it.
+  const onRamp = (ramps: typeof rampsA, owner: typeof a, duct: typeof a) => ramps.some(ramp => ductFootprint(duct).some(rect => overlaps(rect, ramp.rect)) && Math.min(...ductLevels(duct)) < ductLevels(owner).at(ramp.end ? -1 : 0)! + 0.5);
+  return onRamp(rampsA, a, b) || onRamp(rampsB, b, a) || rampsA.some(x => rampsB.some(y => overlaps(x.rect, y.rect) && Math.abs(x.bottom - y.bottom) < 1));
 }
 
 /** The rooms an opening joins. */
 const pieces0 = (segments: readonly Segment[], door: PlanDoor) => [...new Set(segments.filter(item => item.door === door).flatMap(item => [item.before, item.after]))].filter(room => room !== undefined);
 const metres = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 
-export function checkFloorPlan(input: FloorPlanInput): string[] {
+/**
+ * Problems that keep the plan from being built, in words (empty: the plan is valid). `alone`: one
+ * storey taken out of a building being edited; a duct higher than 2 m may lead to a storey that is
+ * not there, it is checked with the whole building (lot CONDUITS-15).
+ */
+export function checkFloorPlan(input: FloorPlanInput, alone = false): string[] {
   const plan = floorPlanSchema.parse(input);
   // Only the upper part of a tall room is lower than that (PIECES-23): it has no floor.
   const low = plan.rooms.filter(room => !room.open && room.height !== undefined && room.height < 2 - EPS);
-  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...planProblems(plan)];
+  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...planProblems(plan, undefined, alone)];
 }
 
 /** The same of a plan already read: a storey as it is built holds parts of tall rooms lower than a room may be. */
-function planProblems(plan: FloorPlan): string[] {
+function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string[] {
   // Storeys (PL-5): each is checked as a plan of its own, its problems named after it.
   if (storeyCount(plan) > 1 || plan.stairs.length || plan.hatches?.length) {
     const stairs = plan.stairs.flatMap(item => {
@@ -266,11 +268,11 @@ function planProblems(plan: FloorPlan): string[] {
     // A tall room is checked as it is built: its upper part is a neighbour of the rooms upstairs (PIECES-23).
     const tall = tallRoomProblems(plan);
     const built = tall.length ? plan : withTallRooms(plan);
-    return [...stairs, ...crossStoreyProblems(plan), ...hatchProblems(plan), ...liftProblems(plan), ...voidProblems(plan), ...tall, ...wellProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
+    return [...stairs, ...crossStoreyProblems(plan), ...hatchProblems(plan), ...liftProblems(plan), ...voidProblems(plan), ...tall, ...wellProblems(plan), ...storeyDuctProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
       const own = storeyPlan(built, storey);
       if (tall.length) own.rooms = own.rooms.filter(room => !tallRoomOf(plan, room.id));
       // An empty storey (« + Étage », greg 2026-12-10: a new storey starts empty) waits for its first room.
-      const problems = own.rooms.length ? planProblems({ ...own, stairs: [] }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
+      const problems = own.rooms.length ? planProblems({ ...own, stairs: [] }, { whole: plan, storey }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
       return problems.map(problem => (storeyCount(plan) > 1 ? `${storeyLabel(plan, storey)} : ${problem}` : problem));
     }).flat()];
   }
@@ -367,13 +369,16 @@ function planProblems(plan: FloorPlan): string[] {
     if (problem) problems.push(`Le mur intérieur ${index + 1} ${problem}`);
   });
   const ductIds = new Set<string>();
+  const around = plan.ducts.length ? ductSurroundings(plan, segments, tower) : undefined;
+  const climbs = plan.ducts.length ? doorClimbs(plan, segments) : [];
   plan.ducts.forEach((duct, index) => {
     if (ductIds.has(duct.id)) problems.push(`Deux conduits portent l’identifiant « ${duct.id} ».`);
     ductIds.add(duct.id);
-    const problem = ductProblem(duct, ductSurroundings(plan, segments));
+    if (alone && Math.max(...ductLevels(duct)) > ALONE_LEVEL + EPS) return;
+    const problem = ductProblem(duct, around!);
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
-    else if (plan.ducts.slice(0, index).some(other => ductsCross(plan, other, duct))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
-    else if (doorClimbs(plan, segments).some(climb => climb.steps.some(step => ductGround(duct, plan).some(rect => overlaps(rect, step.rect))))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
+    else if (plan.ducts.slice(0, index).some(other => ductsCross(plan, other, duct, around!.raiseAt!))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+    else if (climbs.some(climb => Math.min(...ductLevels(duct)) < climb.base + 1 && climb.steps.some(step => [...ductFootprint(duct), ...ductRamps(duct, around!.raiseAt, plan.ducts).map(ramp => ramp.rect)].some(rect => overlaps(rect, step.rect))))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
   });
   const portalIds = new Set<string>();
   plan.portals.forEach((portal, index) => {
@@ -390,7 +395,7 @@ function planProblems(plan: FloorPlan): string[] {
     if (problem) problems.push(`La lampe ${index + 1} ${problem}`);
   });
   if (!problems.length) {
-    const count = structureCount(plan, segments);
+    const count = structureCount(plan, segments, tower);
     if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus par étage, pour garder de la place au contenu dans les ${ROOM_LIMITS.entities} objets d’un niveau).`);
   }
   return problems;
@@ -411,20 +416,90 @@ export function robotLeaf(plan: FloorPlan, door: PlanDoor, segments: readonly Se
   return door.kind === 'crawl' && (door.look === 'flap' || door.look === 'vent') && !leadsNowhere(plan, door, segments) && !ductThrough(plan, door, segments);
 }
 
-/** What the ducts of a plan need to know of it (floor-plan-ducts.ts does not import this module). */
-export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DuctSurroundings {
+/** The building a storey's plan stands in (lot CONDUITS-15): a duct may go up through the storeys above it. */
+export interface DuctTower { readonly whole: FloorPlan; readonly storey: number }
+/** Highest a duct goes without leaving its storey for sure (m): a storey is 2 m high at least. */
+const ALONE_LEVEL = 2;
+
+/** The rooms of a building as they really stand, seen from the floor of a storey: `floor` to `ceiling`. */
+function standingRooms(whole: FloorPlan, storey: number) {
+  const base = storeyElevation(whole, storey);
+  return whole.rooms.map(room => {
+    const at = room.storey ?? 0;
+    const up = storeyElevation(whole, at) - base;
+    // An open room goes on from the ceiling under it: there is no slab between them.
+    return { room, at, floor: round(up + (room.open ? -SLAB - 0.01 : roomFloorY(room))), ceiling: round(up + roomCeilingY(whole, room)), slab: round(up + (room.elevation ?? 0) - SLAB) };
+  }).filter(item => item.at === storey || item.ceiling > EPS);
+}
+
+/**
+ * What the ducts of a plan need to know of it (floor-plan-ducts.ts does not import this module):
+ * its rooms, walls and what stands in them, and those of the storeys above (lot CONDUITS-15), all
+ * measured from the floor of this storey.
+ */
+export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan), tower: DuctTower = { whole: plan, storey: 0 }): DuctSurroundings {
+  const { whole, storey } = tower;
+  const base = storeyElevation(whole, storey);
+  const rooms = standingRooms(whole, storey);
+  const over = rooms.filter(item => !item.room.open && (item.at > storey || (item.at === storey && item.room.elevation)));
+  const upperFloor = (x: number, z: number, y: number) => over.find(item => y >= item.floor - 0.01 && y < item.ceiling && inRoom(item.room, x, z))?.floor;
+  const built = storeyCount(whole) > 1 ? withTallRooms(whole) : undefined;
+  const storeys = [{ own: plan, segments, up: 0 }, ...(built ? Array.from({ length: storeyCount(whole) - storey - 1 }, (_, index) => {
+    const own = storeyPlan(built, storey + index + 1);
+    return { own, segments: planSegments(own), up: round(storeyElevation(whole, storey + index + 1) - base) };
+  }) : [])];
+  // Where the slabs are open: the rooms without a floor, and the wells.
+  const holes = (at: number) => [...whole.rooms.filter(room => room.open && (room.storey ?? 0) === at).flatMap(room => roomRects(room)), ...(whole.wells ?? []).filter(well => well.storey === at).map(wellRect)];
   return {
-    inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
-    raiseAt: (x, z) => roomFloorY(roomAt(plan, x, z)),
+    inRoom: (x, z, y) => y === undefined ? Boolean(roomAt(plan, x, z)) : rooms.some(item => y < item.ceiling - EPS && (item.at === storey || y >= item.floor - 0.01) && inRoom(item.room, x, z)),
+    raiseAt: (x, z, y) => (y === undefined ? undefined : upperFloor(x, z, y)) ?? roomFloorY(roomAt(plan, x, z)),
+    upperFloor,
+    slabs: rooms.flatMap(item => {
+      const rects = roomRects(item.room);
+      return [
+        ...subtractAll(rects, holes(item.at + 1)).map(rect => ({ rect, low: item.ceiling, high: round(item.ceiling + SLAB), kind: 'ceiling' as const, room: item.room.label })),
+        ...(item.at > storey && !item.room.open ? subtractAll(rects, holes(item.at)).map(rect => ({ rect, low: item.slab, high: item.floor, kind: 'floor' as const, room: item.room.label })) : []),
+      ];
+    }),
     ducts: plan.ducts,
-    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height, ...(item.door ? { door: item.door.kind, doorId: item.door.id } : {}), top: segmentHeight(plan, item) })),
+    walls: storeys.flatMap(({ own, segments: runs, up }) => runs.map(item => {
+      const { door } = item;
+      const foot = door ? up + doorBase(door, runs) : 0;
+      return {
+        axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: door?.kind === 'crawl', height: door ? round(foot + door.height) : undefined,
+        // A door rises by its height when it opens.
+        ...(door ? { door: door.kind, doorId: door.id, ...(door.kind === 'arch' ? {} : { clear: round(foot + door.height * (door.kind === 'door' ? 1.95 : 1) + 0.05) }) } : {}),
+        bottom: round(up + segmentBottom(item)), top: round(up + segmentHeight(own, item)),
+      };
+    })),
     thickness: plan.wall,
-    obstacles: [
-      ...plan.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })),
-      ...plan.partitions.flatMap(partition => partitionBoxes(plan, partition, segments)),
-    ],
+    obstacles: storeys.flatMap(({ own, segments: runs, up }) => {
+      const stand = (room: PlanRoom | undefined) => ({ low: round(up + (room?.elevation ?? 0)), high: round(up + roomCeilingY(own, room)) });
+      // A tall room's pillars and interior walls go up to its own ceiling.
+      const real = (room: PlanRoom | undefined) => (room && whole.rooms.find(item => item.id === room.id)) ?? room;
+      return [
+        ...own.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size, ...stand(real(roomAt(own, pillar.x, pillar.z))) })),
+        ...own.partitions.flatMap(partition => partitionBoxes(own, partition, runs).map(rect => ({ ...rect, ...stand(real(partitionRoom(own, partition))) }))),
+      ];
+    }),
   };
 }
+
+/** Ducts of two storeys that meet (lot CONDUITS-15): one going up past the floor of the other. */
+function storeyDuctProblems(plan: FloorPlan): string[] {
+  return plan.ducts.flatMap((duct, index) => plan.ducts.slice(0, index).flatMap(other => {
+    const [a, b] = [duct.storey ?? 0, other.storey ?? 0];
+    if (a === b || !ductsTouch(duct, other, [], storeyElevation(plan, b) - storeyElevation(plan, a))) return [];
+    return [`Le conduit ${ductName(duct.id)} (${storeyLabel(plan, a)}) croise le conduit ${ductName(other.id)} (${storeyLabel(plan, b)}) : écartez-les, ou passez l’un au-dessus de l’autre.`];
+  }));
+}
+
+/** The ducts of the storeys under one that go up to it (lot CONDUITS-15), their heights from its floor: they go through its walls. */
+const passingDucts = (plan: FloorPlan, storey: number): FloorPlan['ducts'] => plan.ducts.filter(duct => (duct.storey ?? 0) < storey).flatMap(duct => {
+  const down = storeyElevation(plan, storey) - storeyElevation(plan, duct.storey ?? 0);
+  const levels = ductLevels(duct).map(level => round(level - down));
+  return Math.max(...levels) + ductHeight(duct) + DUCT.shell > 0 ? [{ ...duct, levels }] : [];
+});
 
 /** Highest ceiling of a room (m, the schema's): three storeys and more in one volume (PIECES-23). */
 export const MAX_ROOM_HEIGHT = 24;
@@ -769,17 +844,18 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
   return entities;
 }
 
-function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
+function structureCount(plan: FloorPlan, segments: readonly Segment[], tower?: DuctTower) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
   const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
   const hasLeaf = hasLeafIn(plan, segments);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
+  const around = plan.ducts.length ? ductSurroundings(plan, segments, tower) : undefined;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to, plan.wall).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
-    (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
+    (around ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, around).length, 0) : 0) +
     plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + doorFrames(plan, segments).length;
 }
 
@@ -1024,7 +1100,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
   // Set in the air (PIECES-23): a slab at that height, nothing under it (a duct on the ground passes there).
   if (room.elevation) return [slab(item, round(room.elevation - SLAB), raise, id, label)];
   const raiseAt = (x: number, z: number) => roomFloorY(roomAt(plan, x, z));
-  const cuts = raise > EPS ? plan.ducts.flatMap(duct => ductFootprint(duct).flatMap(rect => intersection(rect, item) ?? [])) : [];
+  const cuts = raise > EPS ? plan.ducts.filter(duct => Math.min(...ductLevels(duct)) < raise + 2).flatMap(duct => ductFootprint(duct).flatMap(rect => intersection(rect, item) ?? [])) : [];
   if (!cuts.length) return [slab(item, -SLAB, raise, id, label)];
   const openings = plan.ducts.flatMap(duct => ductEnds(duct, raiseAt, plan.ducts).flatMap(end => (end.exit ? [end.exit.open] : [])));
   const pieces = normalize(subtractAll([item], cuts)).sort((a, b) => area(b) - area(a));
@@ -1043,8 +1119,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   const plan = withTallRooms(whole);
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
-  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
-  const done = withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))))))));
+  const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey), { whole, storey }));
+  const done = withPiercedBands(whole, withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built)))))))));
   // The posts of a tall room go up to its ceiling.
   return withTallPosts(whole, done, ({ pillar, partition }) => {
     const own = { rooms: whole.rooms.filter(room => (room.storey ?? 0) === ((pillar ?? partition)!.storey ?? 0)) };
@@ -1052,9 +1128,52 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   });
 }
 
-function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}, below?: (rect: Rect) => boolean): Entity[] {
+/** The holes of the ducts in a wall between two heights (lot CONDUITS-15: a duct may pass well over a wall, or under it). */
+const holesBetween = (ducts: FloorPlan['ducts'], axis: 'x' | 'z', line: number, from: number, to: number, thickness: number, bottom: number, top: number) =>
+  wallHoles(ducts, axis, line, from, to, thickness).filter(hole => hole.bottom < top - EPS && hole.top > bottom + EPS);
+
+/** A box of wall cut around the ducts that go through it (lot CONDUITS-15): the lintels, and the bands between two storeys. */
+function withDuctHoles(entity: Entity, ducts: FloorPlan['ducts'], axis: 'x' | 'z', line: number, wall: number): Entity[] {
+  const along = axis === 'x' ? 0 : 2;
+  const [from, to] = [entity.position[along] - entity.size[along] / 2, entity.position[along] + entity.size[along] / 2];
+  const [low, high] = [entity.position[1] - entity.size[1] / 2, entity.position[1] + entity.size[1] / 2];
+  const holes = holesBetween(ducts, axis, line, from, to, wall, low, high);
+  if (!holes.length) return [entity];
+  const pieces: Entity[] = [];
+  const piece = (a: number, b: number, bottom: number, top: number) => {
+    if (b - a < 0.001 || top - bottom < 0.001) return;
+    const position = [...entity.position] as Vec3, size = [...entity.size] as Vec3;
+    [position[along], position[1], size[along], size[1]] = [round((a + b) / 2), round((bottom + top) / 2), round(b - a), round(top - bottom)];
+    pieces.push({ ...entity, id: pieces.length ? `${entity.id}-c${pieces.length + 1}` : entity.id, position, size });
+  };
+  let at = from;
+  for (const hole of holes) {
+    piece(at, hole.from, low, high);
+    piece(Math.max(at, hole.from), hole.to, low, Math.min(high, hole.bottom));
+    piece(Math.max(at, hole.from), hole.to, Math.max(low, hole.top), high);
+    at = Math.max(at, hole.to);
+  }
+  piece(at, to, low, high);
+  return pieces;
+}
+
+/** The bands of wall between two storeys of a tall volume pierced by the ducts that go through them (lot CONDUITS-15). */
+function withPiercedBands(plan: FloorPlan, entities: Entity[]): Entity[] {
+  if (!plan.ducts.length || storeyCount(plan) < 2) return entities;
+  const ducts = plan.ducts.map(duct => ({ ...duct, levels: ductLevels(duct).map(level => round(level + storeyElevation(plan, duct.storey ?? 0))) }));
+  return entities.flatMap(entity => {
+    if (!/^plan-(?:void|well)-.+-\d+$/.test(entity.id) || /-rail-\d+$/.test(entity.id)) return [entity];
+    const axis = entity.size[0] > entity.size[2] ? 'x' as const : 'z' as const;
+    return withDuctHoles(entity, ducts, axis, entity.position[axis === 'x' ? 2 : 0], plan.wall);
+  });
+}
+
+function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string, readonly Rect[]>> = {}, below?: (rect: Rect) => boolean, tower?: DuctTower): Entity[] {
   const { wall } = plan;
   const segments = planSegments(plan);
+  // Its walls are pierced by its ducts and by those that come up from the storeys under it (lot CONDUITS-15).
+  const passing = tower ? passingDucts(tower.whole, tower.storey) : [];
+  const pierced = passing.length ? { ...plan, ducts: [...plan.ducts, ...passing] } : plan;
   const entities: Entity[] = [];
   for (const room of plan.rooms) {
     // One floor and one ceiling per rectangle of the room (its parts are numbered from 2).
@@ -1093,7 +1212,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       };
       // The ducts that cross it go through holes of their inside (PL-16): the wall stands around them.
       let at = from;
-      for (const hole of wallHoles(plan.ducts, segment.axis, segment.line, from, to, plan.wall)) {
+      for (const hole of holesBetween(pierced.ducts, segment.axis, segment.line, from, to, plan.wall, bottom, height)) {
         piece(at, hole.from, bottom, height);
         piece(hole.from, hole.to, bottom, Math.max(bottom, hole.bottom));
         piece(hole.from, hole.to, Math.min(height, Math.max(bottom, hole.top)), height);
@@ -1110,17 +1229,17 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       const length = segment.to - segment.from;
       const size: Vec3 = segment.axis === 'x' ? [length, height - top, wall] : [wall, height - top, length];
       const surface = wallSurface(plan, position, size);
-      entities.push({
+      entities.push(...withDuctHoles({
         id: `plan-lintel-${door.id}`, label: `Linteau · ${[segment.before, segment.after].filter(Boolean).map(room => room!.label).join(' / ')}`, structure: 'lintel', solid: true,
         position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
         surface: { ...surface, faces: { ...surface.faces, bottom: finishOf((segment.before ?? segment.after)!.walls) } },
-      } as Entity);
+      } as Entity, pierced.ducts, segment.axis, segment.line, wall));
     }
   }
   // Frames round the openings (GR-8): jambs and head in one painted entity.
   for (const frame of doorFrames(plan, segments)) entities.push(frame.entity);
   // Skirting (PL-17, PL-17b): the boards of a room gathered into a few entities (PL-17c).
-  entities.push(...skirtingEntities(plan, segments));
+  entities.push(...skirtingEntities(pierced, segments));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);
@@ -1227,7 +1346,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
   for (const door of plan.doors) entities.push(...doorRail(plan, door, segments));
   // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
   if (plan.ducts.length) {
-    const around = { ...ductSurroundings(plan, segments), roofHoles, ...(below ? { below } : {}) };
+    const around = { ...ductSurroundings(plan, segments, tower), roofHoles, ...(below ? { below } : {}) };
     for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
     // Hidden teleports between ducts (PL-11).
     for (const portal of plan.portals) entities.push(...portalEntities(plan.ducts, portal));

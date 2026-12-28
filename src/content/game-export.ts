@@ -148,10 +148,10 @@ function withPlanForPlay(room: Room): Room {
     ...room,
     floorPlan: {
       version: plan.version, height: plan.height, wall: plan.wall, ...(plan.storeys ? { storeys: plan.storeys } : {}),
-      // `storey`, `height` and `raise` give each storey's altitude in play (`storeyElevation`).
+      // `storey`, `elevation`, `height` and `raise` give each storey's altitude in play (`storeyElevation`).
       // `light`, `lightLevel` and a glowing ceiling give the room's ambience in play (`roomTint`, LUMIERE-PIECE), `ziaNetwork` where ZIA is heard (`runtime/zia.ts`).
-      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls, light, lightLevel, fixtures, ziaNetwork }) => ({
-        id, label, ...(storey ? { storey } : {}), ...(height !== undefined ? { height } : {}), ...(raise ? { raise } : {}),
+      rooms: plan.rooms.map(({ id, label, storey, elevation, height, raise, x, z, width, depth, parts, floor, ceiling, walls, light, lightLevel, fixtures, ziaNetwork }) => ({
+        id, label, ...(storey ? { storey } : {}), ...(elevation ? { elevation } : {}), ...(height !== undefined ? { height } : {}), ...(raise ? { raise } : {}),
         x, z, width, depth, parts, floor, ceiling, walls,
         ...(light ? { light } : {}), ...(ziaNetwork !== undefined ? { ziaNetwork } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
       })),

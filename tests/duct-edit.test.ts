@@ -36,9 +36,10 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(squareCorner([0, 0], [0, 0])).toEqual([]);
   });
 
-  it('garde la hauteur d’un point de 0 à 2 m et suit la grille', () => {
+  it('garde la hauteur d’un point de 0 à 20 m et suit la grille', () => {
     expect(clampLevel(-0.3)).toBe(0);
-    expect(clampLevel(2.7)).toBe(2);
+    expect(clampLevel(2.7)).toBe(2.7);
+    expect(clampLevel(27)).toBe(20);
     expect(snapTo(1.237, 0.05)).toBe(1.25);
   });
 

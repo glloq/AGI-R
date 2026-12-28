@@ -1210,16 +1210,17 @@ export const floorPlanSchema = z.strictObject({
      */
     beltSides: z.optional(z.array(num(0, 3)).check(z.maxLength(15))),
     /**
-     * Height of its inside floor above the room's (v66, PL-10b-2; up to 2 m like its points, CONDUITS-6), on a slab, with a ramp (up to
+     * Height of its inside floor above the room's (v66, PL-10b-2; up to 20 m like its points, CONDUITS-15), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */
-    elevation: z.optional(num(0.05, 2)),
+    elevation: z.optional(num(0.05, 20)),
     /**
-     * Height of its inside floor at each of its points (v70, PL-14a), from 0 to 2 m: between two
+     * Height of its inside floor at each of its points (v70, PL-14a), from 0 to 20 m (CONDUITS-15: up to a room
+     * upstairs or set in the air): between two
      * points of different heights it climbs, by a ramp (up to 30 cm) or stairs in the middle of
      * the side. Absent, `elevation` everywhere.
      */
-    levels: z.optional(z.array(num(0, 2)).check(z.maxLength(16))),
+    levels: z.optional(z.array(num(0, 20)).check(z.maxLength(16))),
     /**
      * Its climbs as continuous slopes (lot CONDUITS-5, docs/117, greg 2026-12-19 « angle adapté aux
      * demandes de l'auteur »): between two points of different heights the whole side slopes, floor,
