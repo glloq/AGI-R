@@ -1,7 +1,7 @@
 import './phrase-light.css';
 import { worldBox } from '../../content/collision-bodies';
-import type { LogicLine } from '../../content/level-logic';
-import { phraseObjects, type PhraseRole } from '../../content/logic-phrases';
+import { entityBoxes } from '../../content/entity-boxes';
+import { phraseObjects, type PhraseRole, type SpokenLine } from '../../content/logic-phrases';
 import type { AutomationEditorHost } from './index';
 import { BOX_EDGES, boxCorners, framing, hull, type Dot, type LitBox } from './light-boxes';
 import type { PreviewAim } from './room-preview';
@@ -12,7 +12,7 @@ const DWELL = 280;
 const TINY = 1 / 9;
 const SVG = 'http://www.w3.org/2000/svg';
 
-interface Lit { readonly id: string; readonly box: LitBox; readonly fill: SVGPathElement; readonly edges: SVGPathElement; readonly label: HTMLElement }
+interface Lit { readonly id: string; readonly boxes: readonly LitBox[]; readonly fill: SVGPathElement; readonly edges: SVGPathElement; readonly label: HTMLElement }
 
 /**
  * ORCH-ÉCLAIR (docs/174, greg 2026-12-28): the objects of the sentence under the pointer are lit in
@@ -33,7 +33,7 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
   let frame = 0, dwell = 0, back = 0;
 
   /** The corners of a box in the view, or nothing when part of it is behind the camera. */
-  function cornersOf({ box }: Lit, rect: DOMRect): Dot[] | undefined {
+  function cornersOf(box: LitBox, rect: DOMRect): Dot[] | undefined {
     const { edit } = lab.session();
     const { position: eye, target } = edit.cameraPose;
     const ahead = [0, 1, 2].map(axis => target[axis]! - eye[axis]!);
@@ -47,19 +47,19 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
     frame = requestAnimationFrame(place);
     const rect = stage.getBoundingClientRect();
     if (!rect.width) return;
-    const seen = lit.map(item => cornersOf(item, rect));
-    const next = seen.map(corners => corners?.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(',') ?? '-').join('|');
+    const seen = lit.map(item => item.boxes.flatMap(box => { const corners = cornersOf(box, rect); return corners ? [corners] : []; }));
+    const next = seen.map(boxes => boxes.map(corners => corners.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(',')).join(';')).join('|');
     if (next === written) return;
     written = next;
     const taken: { x: number; y: number; w: number; h: number }[] = [];
     lit.forEach((item, index) => {
-      const corners = seen[index];
+      const boxes = seen[index]!;
       const at = ([x, y]: Dot) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-      const around = corners ? hull(corners) : [];
-      item.fill.setAttribute('d', around.length ? `M${around.map(at).join('L')}Z` : '');
-      item.edges.setAttribute('d', corners ? BOX_EDGES.map(([a, b]) => `M${at(corners[a]!)}L${at(corners[b]!)}`).join('') : '');
-      item.label.hidden = !corners;
-      if (!corners) return;
+      item.fill.setAttribute('d', boxes.map(hull).map(around => (around.length ? `M${around.map(at).join('L')}Z` : '')).join(''));
+      item.edges.setAttribute('d', boxes.map(corners => BOX_EDGES.map(([a, b]) => `M${at(corners[a]!)}L${at(corners[b]!)}`).join('')).join(''));
+      item.label.hidden = !boxes.length;
+      if (!boxes.length) return;
+      const corners = boxes.flat();
       // The name over the object, inside the view; a name that would cover another is left out.
       const w = item.label.offsetWidth, h = item.label.offsetHeight;
       const xs = corners.map(([x]) => x), ys = corners.map(([, y]) => y);
@@ -79,8 +79,9 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
     if (!lit.length || !rect.width || !lab.editor.editing) return;
     let largest = 0;
     const visible = lit.every(item => {
-      const corners = cornersOf(item, rect);
-      if (!corners || lab.editor.previewMasked(item.id)) return false;
+      const boxes = item.boxes.map(box => cornersOf(box, rect));
+      if (boxes.includes(undefined) || lab.editor.previewMasked(item.id)) return false;
+      const corners = boxes.flatMap(box => box!);
       const xs = corners.map(([x]) => x), ys = corners.map(([, y]) => y);
       const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
       largest = Math.max(largest, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
@@ -89,7 +90,7 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
     if (visible && largest >= rect.height * TINY) return;
     const { fov } = lab.session().edit.cameraPose;
     const narrow = Math.min(fov, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * rect.width / rect.height) * 180 / Math.PI);
-    aim({ ids: lit.map(item => item.id), ...framing(lit.map(item => item.box), narrow) });
+    aim({ ids: lit.map(item => item.id), ...framing(lit.flatMap(item => item.boxes), narrow) });
   }
   function clear() {
     cancelAnimationFrame(frame);
@@ -100,7 +101,7 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
     delete layer.dataset.lit;
   }
   /** Lights the objects of a line; none: the view goes back to what it showed. */
-  function light(line?: LogicLine) {
+  function light(line?: SpokenLine) {
     const room = lab.editor.editing ? lab.editor.document : undefined;
     const key = line && room ? `${line.system}:${line.key}` : undefined;
     if (key === shown) return;
@@ -129,7 +130,8 @@ export function mountPhraseLight(stage: HTMLElement, lab: AutomationEditorHost, 
       label.dataset.role = role;
       label.textContent = entity.label;
       layer.append(label);
-      return { id, box: worldBox(entity), fill, edges, label };
+      // A zone over a room of several rectangles: each of its boxes, not the one round them all.
+      return { id, boxes: entity.mechanism?.type === 'zone' ? entityBoxes(entity) : [worldBox(entity)], fill, edges, label };
     });
     if (!lit.length) layer.append(none);
     layer.dataset.lit = key;

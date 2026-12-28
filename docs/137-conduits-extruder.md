@@ -33,7 +33,7 @@ près d'un point, d'un coin ou d'un bout se pose au plus près (docs/117 § 18).
 
 - **Dessus et dessous** : une gaine droite se tire de la boule orange d'un endroit cliqué, pas d'une
   face (docs/117 § 19, demande de greg du 2026-12-28 ; avant : pas de gaine, réponse du 2026-12-10).
-- **Côté en pente** : pas de branche sur une pente (le raccord d'un embranchement est à plat).
+- **Côté en pente** : la branche part d'un palier à plat creusé dans la pente avec elle (docs/117 § 20).
 - Tirer une branche qui tourne ensuite : la prolonger en tirant son bout, ou cliquer au sol depuis
   son bout (CONDUITS-3).
 

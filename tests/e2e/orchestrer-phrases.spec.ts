@@ -117,3 +117,33 @@ test('Orchestrer · survoler une phrase éclaire ses objets et la vue revient en
   await inView();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'table-puzzle-5-table');
 });
+
+// ORCH-ÉCLAIR, suite : la même lumière depuis les nœuds du « Schéma », tout le niveau puis une feuille.
+test('Orchestrer · survoler un nœud du Schéma éclaire ses objets', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openComplexe(page);
+  await untilPlayable(page);
+  await page.locator('[data-logic-mode="schema"]').click();
+  const light = page.locator('[data-phrase-light]');
+  const away = async () => { await page.locator('[data-mode-title]').hover(); await expect(light).toHaveCount(0); };
+  await away();
+  // Une réaction de « Tout le niveau » : ses objets, dans leurs rôles.
+  await page.locator('[data-graph-node="reaction:bouton-rouge"]').hover();
+  await expect(light).toHaveAttribute('data-lit', 'reaction:bouton-rouge');
+  await expect(light.locator('[data-role="when"][data-light-object]')).toHaveCount(1);
+  const start = (await light.locator('[data-role="when"][data-light-object]').getAttribute('data-light-object'))!;
+  await away();
+  // Un objet : lui seul.
+  const object = page.locator(`[data-graph-node="object:${start}"]`);
+  await object.hover();
+  await expect(light).toHaveAttribute('data-lit', `node:object:${start}`);
+  await expect(light.locator('[data-light-object]')).toHaveCount(1);
+  await away();
+  // La feuille d'une ligne de production : les objets de l'étape.
+  await page.locator('[data-sheet-tab^="line:"]').first().click();
+  const step = page.locator('.sheet-node[data-entity]').first();
+  await step.hover();
+  await expect(light).toHaveAttribute('data-lit', /^node:line:/);
+  await expect(light.locator(`[data-light-object="${await step.getAttribute('data-entity')}"]`)).toHaveCount(1);
+  await away();
+});

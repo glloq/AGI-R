@@ -2,6 +2,7 @@ import { logicSystemTitles, type LevelLogic, type LogicLine, type LogicSystem } 
 import { openKey, phraseGroups, phraseWarnings, type LogicPhrase } from '../../content/logic-phrases';
 import { sentenceParts } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
+import { onNodeHover } from './node-hover';
 import { button, el } from './reaction-dom';
 import { searchKey, wordFilter } from './search-words';
 
@@ -102,11 +103,7 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   let said = new Map<string, LogicLine>();
   const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-phrase], [data-phrase-part]') ?? undefined : undefined);
   const lineOf = (row?: HTMLElement) => row && said.get(row.dataset.phrase ?? row.dataset.phrasePart!);
-  // A finger has no hover: it opens the line, nothing else.
-  list.addEventListener('pointerover', event => { if (event.pointerType !== 'touch') host.light(lineOf(rowOf(event.target))); });
-  list.addEventListener('pointerleave', () => host.light());
-  list.addEventListener('focusin', event => { if (event.target instanceof Element && event.target.matches(':focus-visible')) host.light(lineOf(rowOf(event.target))); });
-  list.addEventListener('focusout', () => { if (!list.matches(':hover')) host.light(); });
+  onNodeHover(list, target => host.light(lineOf(rowOf(target ?? null))));
 
   list.addEventListener('keydown', event => {
     if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || !(event.target instanceof HTMLElement) || !event.target.matches('[data-phrase], [data-phrase-part]')) return;

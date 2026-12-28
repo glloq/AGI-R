@@ -34,5 +34,5 @@ Grand hall : le conduit part du sol, côté ouest, fait deux coins et débouche 
 ## Limites
 
 - Un embranchement relie deux conduits du même étage de départ.
-- La pente se monte jusqu'à 31° ; au-delà, jusqu'à 72°, elle se descend seulement (docs/117 § 18). Tout droit vers le haut ou vers le bas : la gaine (docs/117 § 19), dans un même étage.
+- La pente se monte jusqu'à 31° ; au-delà, jusqu'à 72°, elle se descend seulement (docs/117 § 18). Tout droit vers le haut ou vers le bas : la gaine (docs/117 § 19), aussi à travers les étages (§ 20).
 - Avec « Masquer les plafonds », le sol d'un étage est caché : il faut le choisir par son nom avant de le cliquer.

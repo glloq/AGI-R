@@ -96,7 +96,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     if (over) {
       const cover = el('button', { type: 'button', title: `La zone prend toute la pièce « ${over.label} », à 30 cm des murs` }, '⛶ Couvrir toute la pièce');
       cover.dataset.zoneCover = '';
-      cover.disabled = JSON.stringify([over.zone.position, over.zone.size]) === JSON.stringify([entity.position, entity.size]);
+      cover.disabled = JSON.stringify([over.zone.position, over.zone.size, over.zone.colliders]) === JSON.stringify([entity.position, entity.size, entity.colliders]);
       cover.onclick = () => {
         let next: Entity | undefined;
         update(entity.id, item => (next = room && zoneOverRoom(room, item)?.zone) ?? item);
