@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
+import { DUCT_SLOPE_LEAD, inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
 import { LAMP_CORE } from '../content/light-shape';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
@@ -74,28 +74,26 @@ export const MAX_SPILLS = 12;
  */
 export const spillReach = (largest: number) => 0.6 + 0.5 * largest;
 /**
- * Added to the room of a strip light inside a duct (lot RENDU-3, note 86): it lights only the
- * fragments over a duct of the grid (\`DUCT_CELL\`); a face of the room outside the duct gets its
- * light only through the duct's mouths and grates, as a halo (\`ductLightSpills\`).
- */
-export const DUCT_LIGHT_MARK = 0.4;
-
-/**
  * The inside of a closed duct is black (greg, 2026-12-10): the room's ambience does not reach it,
  * only the robot's LED and lamp do. At each mouth on a lit room the room's light comes in a little
  * way, fading over `reach` metres (a hatch shuts it as it closes). The boxes are tested in 3D
  * (the roof of a duct, seen from the room, keeps the room's light), within `slack` of their sides.
+ * On a slope, a box leans with the duct (its floor and its roof each climb in one line, docs/117):
+ * a flat box there would light or darken the walls in steps.
+ *
+ * A duct lit by its strips is closed the same way: no lamp and no ambience of the rooms reach it,
+ * its strips give it one even glow (`agiDuctGlow`), and they light nothing outside it.
  * At most {@link MAX_DUCT_BOXES} boxes and {@link MAX_DUCT_SPILLS} mouths.
  */
 export const DUCT_DARK = { reach: 0.9, share: 0.8, slack: 0.012 } as const;
-export const MAX_DUCT_BOXES = 24;
+export const MAX_DUCT_BOXES = 32;
 export const MAX_DUCT_SPILLS = 12;
 /** Added to the room of a cell of the grid over a duct: only there do fragments test its boxes. */
 export const DUCT_CELL = 128;
 /** Height of a mouth's light above the duct's inside floor (m). */
 const MOUTH_HEIGHT = 0.15;
 
-/** The inside of a duct's side, on the ground (centre, half sizes), and its height. */
+/** The inside of a piece of a duct's side, on the ground (centre, half sizes), and its height at its centre. */
 export interface DuctDarkBox {
   readonly x: number;
   readonly z: number;
@@ -103,6 +101,12 @@ export interface DuctDarkBox {
   readonly halfZ: number;
   readonly bottom: number;
   readonly top: number;
+  /** The way the duct runs through it. */
+  readonly axis: 'x' | 'z';
+  /** How much its floor and its roof climb per metre along `axis` (a slope); level when absent. */
+  readonly lean?: { readonly bottom: number; readonly top: number };
+  /** The duct it is part of. */
+  readonly duct: string;
 }
 
 export interface DuctSpill {
@@ -115,37 +119,82 @@ export interface DuctSpill {
   readonly hatch?: string;
 }
 
-type Piece = Pick<Entity, 'id' | 'position' | 'size'> & { readonly solid?: boolean; readonly mechanism?: { readonly type: string; readonly duct?: boolean }; readonly colliders?: Entity['colliders'] };
+type Piece = Pick<Entity, 'id' | 'position' | 'size'> & { readonly solid?: boolean; readonly shape?: string; readonly slope?: string; readonly open?: boolean; readonly mechanism?: { readonly type: string; readonly duct?: boolean }; readonly colliders?: Entity['colliders'] };
 const ZONE = /^plan-duct-(.+)-zone-\d+$/;
+type Box = Omit<DuctDarkBox, 'axis' | 'duct'>;
 /** The boxes of a piece: its colliders when it has some (a duct's merged shell, PL-29), else its box. */
-const boxesOf = (piece: Piece): DuctDarkBox[] => (piece.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }]).map(({ min, max }) => {
+const boxesOf = (piece: Piece): Box[] => (piece.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }]).map(({ min, max }) => {
   const at = (axis: number, value: number) => piece.position[axis]! + (value - 0.5) * piece.size[axis]!;
   return { x: (at(0, min[0]!) + at(0, max[0]!)) / 2, z: (at(2, min[2]!) + at(2, max[2]!)) / 2, halfX: (max[0]! - min[0]!) * piece.size[0]! / 2, halfZ: (max[2]! - min[2]!) * piece.size[2]! / 2, bottom: at(1, min[1]!), top: at(1, max[1]!) };
 });
-const within = (box: DuctDarkBox, x: number, y: number, z: number, margin = 0) =>
-  Math.abs(x - box.x) <= box.halfX + margin && Math.abs(z - box.z) <= box.halfZ + margin && y >= box.bottom - margin && y <= box.top + margin;
+/** Heights of a box's floor and roof `along` metres from its centre. */
+const heightsAt = (box: Pick<DuctDarkBox, 'bottom' | 'top' | 'lean'>, along: number) => [box.bottom + (box.lean?.bottom ?? 0) * along, box.top + (box.lean?.top ?? 0) * along] as const;
+const within = (box: Box & { readonly axis?: 'x' | 'z' }, x: number, y: number, z: number, margin = 0) => {
+  const [bottom, top] = heightsAt(box, box.axis === 'z' ? z - box.z : x - box.x);
+  return Math.abs(x - box.x) <= box.halfX + margin && Math.abs(z - box.z) <= box.halfZ + margin && y >= bottom - margin && y <= top + margin;
+};
+
+/** The ducts lit by their own strips (`plan-duct-…-light-…`). */
+const litDucts = (entities: readonly Piece[]) => new Set(entities.flatMap(item => /^plan-duct-(.+)-light-\d+$/.exec(item.id)?.[1] ?? []));
 
 /**
- * The dark boxes of a room's ducts: the volume of each side (`plan-duct-…-zone-…`, the inside of
- * the duct, generated by floor-plan-ducts.ts, read here so that the game does not load that
- * module). A duct lit by its own strips (`plan-duct-…-light-…`) is not dark. At most MAX_DUCT_BOXES.
+ * The inside of a room's ducts, dark or lit: the volume of each side (`plan-duct-…-zone-…`,
+ * generated by floor-plan-ducts.ts, read here so that the game does not load that module). Over a
+ * continuous slope (`plan-duct-…-climb-…`, open underneath) that volume is a row of steps, right
+ * for the physics: here, one box that leans with it, and another under the roof that starts to
+ * climb DUCT_SLOPE_LEAD before its low end. At most MAX_DUCT_BOXES.
  */
-export function ductBoxes(entities: readonly Piece[]): DuctDarkBox[] {
-  const lit = new Set(entities.flatMap(item => /^plan-duct-(.+)-light-\d+$/.exec(item.id)?.[1] ?? []));
+export function ductShells(entities: readonly Piece[]): DuctDarkBox[] {
   return entities.flatMap(item => {
     const duct = item.mechanism?.type === 'zone' && item.mechanism.duct ? ZONE.exec(item.id)?.[1] : undefined;
-    return duct !== undefined && !lit.has(duct) ? boxesOf(item) : [];
+    if (duct === undefined) return [];
+    const slopes = entities.filter(other => other.open && other.shape === 'ramp' && other.id.startsWith(`plan-duct-${duct}-climb-`) && /^\d+$/.test(other.id.slice(`plan-duct-${duct}-climb-`.length)));
+    let flat: DuctDarkBox[] = boxesOf(item).map(box => ({ ...box, axis: box.halfX > box.halfZ ? 'x' : 'z', duct }));
+    const leaning: DuctDarkBox[] = [];
+    for (const slope of slopes) {
+      const axis = slope.slope!.slice(1) as 'x' | 'z';
+      const [at, other, half, side] = axis === 'x' ? ['x', 'z', 'halfX', 'halfZ'] as const : ['z', 'x', 'halfZ', 'halfX'] as const;
+      const up = slope.slope!.startsWith('-') ? -1 : 1;
+      const [centre, across] = axis === 'x' ? [slope.position[0], slope.position[2]] : [slope.position[2], slope.position[0]];
+      const run = slope.size[axis === 'x' ? 0 : 2]!;
+      const rise = slope.size[1];
+      const low = slope.position[1] - rise / 2;
+      const aligned = (box: DuctDarkBox) => Math.abs(box[other] - across) < 0.02;
+      const steps = flat.filter(box => aligned(box) && Math.abs(box[at] - centre) < run / 2 && box[half] <= run / 2 + 0.02 && box.bottom > low - 0.02 && box.bottom < low + rise);
+      const step = steps[0];
+      if (!step) continue;
+      flat = flat.filter(box => !steps.includes(box));
+      const height = step.top - step.bottom - rise / run * 2 * step[half];
+      const foot = centre - up * run / 2;
+      // The flat piece its low end stands on: its last DUCT_SLOPE_LEAD go under the climbing roof.
+      const landing = flat.find(box => aligned(box) && Math.abs(box[at] + up * box[half] - foot) < 0.02 && Math.abs(box.bottom - low) < 0.02);
+      const lead = Math.min(DUCT_SLOPE_LEAD, landing ? 2 * landing[half] : 0);
+      const climb = rise / (run + DUCT_SLOPE_LEAD);
+      const roofAt = (along: number) => low + height + climb * (along + DUCT_SLOPE_LEAD);
+      const piece = (from: number, to: number, bottom: number, grade: number): DuctDarkBox => ({
+        ...step, [at]: foot + up * (from + to) / 2, [half]: (to - from) / 2, axis, duct, bottom, top: roofAt((from + to) / 2), lean: { bottom: up * grade, top: up * climb },
+      });
+      leaning.push(piece(0, run, low + rise / 2, rise / run));
+      if (!landing || lead <= 0) continue;
+      leaning.push(piece(-lead, 0, low, 0));
+      flat = flat.flatMap(box => box !== landing ? [box] : box[half] * 2 - lead > 0.01 ? [{ ...box, axis, [at]: box[at] - up * lead / 2, [half]: box[half] - lead / 2, [side]: box[side] }] : []);
+    }
+    return [...flat, ...leaning];
   }).slice(0, MAX_DUCT_BOXES);
 }
 
-/** The volumes of every duct side, lit by its strips or dark (\`ductBoxes\` keeps the dark ones). */
-export function ductShells(entities: readonly Piece[]): DuctDarkBox[] {
-  return entities.flatMap(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id) ? boxesOf(item) : []).slice(0, MAX_DUCT_BOXES);
+/** The boxes of the ducts without strips of their own: black, but for the light of their mouths. */
+export function ductBoxes(entities: readonly Piece[]): DuctDarkBox[] {
+  const lit = litDucts(entities);
+  return ductShells(entities).filter(box => !lit.has(box.duct));
 }
 
 interface Mouth {
   readonly x: number;
   readonly z: number;
+  /** Heights of the duct's floor and roof there. */
+  readonly bottom: number;
+  readonly top: number;
   readonly box: DuctDarkBox;
   readonly alongX: boolean;
   /** Where the room in front of it is looked for (x, z). */
@@ -158,26 +207,23 @@ interface Mouth {
  * on another side nor on a solid piece of the duct (a cap), with the hatch that shuts it, if any.
  */
 function mouthsOf(entities: readonly Piece[], boxes: readonly DuctDarkBox[]): Mouth[] {
-  const zones = entities.filter(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id));
-  // Each box of each volume (one per side, or the parts of a whole duct's volume, v92) and its duct.
-  const all = zones.flatMap(boxesOf);
-  const owners = zones.flatMap(item => boxesOf(item).map(() => ZONE.exec(item.id)![1]!));
+  const all = ductShells(entities);
   return boxes.flatMap(box => {
-    const duct = owners[all.findIndex(item => item.x === box.x && item.z === box.z && item.bottom === box.bottom)]!;
-    const pieces = entities.filter(item => item.id.startsWith(`plan-duct-${duct}-`));
-    const alongX = box.halfX > box.halfZ;
-    const y = box.bottom + MOUTH_HEIGHT;
+    const pieces = entities.filter(item => item.id.startsWith(`plan-duct-${box.duct}-`));
+    const alongX = box.axis === 'x';
     return ([1, -1] as const).flatMap((way): Mouth[] => {
+      const [bottom, top] = heightsAt(box, way * (alongX ? box.halfX : box.halfZ));
+      const y = bottom + MOUTH_HEIGHT;
       const [x, z] = alongX ? [box.x + way * box.halfX, box.z] : [box.x, box.z + way * box.halfZ];
       const step = (distance: number) => alongX ? [x + way * distance, z] as const : [x, z + way * distance] as const;
       // On another side of a duct: a bend or a branch, not a mouth.
       const [ox, oz] = step(0.05);
-      if (all.some(other => other !== box && within(other, ox, y, oz, 0.01))) return [];
+      if (all.some(other => !(other.x === box.x && other.z === box.z && other.bottom === box.bottom) && within(other, ox, y, oz, 0.01))) return [];
       // Closed by a solid piece of its duct (a cap).
       const [cx, cz] = step(0.025);
       if (pieces.some(item => item.solid !== false && !/-(zone|hatch|light|ramp)-\d+$/.test(item.id) && boxesOf(item).some(part => within(part, cx, y, cz)))) return [];
       const hatch = pieces.find(item => /-hatch-\d+$/.test(item.id) && Math.hypot(item.position[0] - x, item.position[2] - z) < 0.3);
-      return [{ x, z, box, alongX, front: step(0.4), ...(hatch ? { hatch: hatch.id } : {}) }];
+      return [{ x, z, bottom, top, box, alongX, front: step(0.4), ...(hatch ? { hatch: hatch.id } : {}) }];
     });
   });
 }
@@ -185,8 +231,8 @@ function mouthsOf(entities: readonly Piece[], boxes: readonly DuctDarkBox[]): Mo
 /** The mouths of the dark ducts on a lit room, with that room's light (pure). */
 export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): DuctSpill[] {
   const tints = roomTints(plan, dark);
-  return mouthsOf(entities, ductBoxes(entities)).flatMap(({ x, z, box, front, hatch }): DuctSpill[] => {
-    const y = box.bottom + MOUTH_HEIGHT;
+  return mouthsOf(entities, ductBoxes(entities)).flatMap(({ x, z, bottom, front, hatch }): DuctSpill[] => {
+    const y = bottom + MOUTH_HEIGHT;
     const room = plan.rooms.findIndex(item => roomStorey(item) === storeyAt(fold, y) && inRoom(item, front[0], front[1]));
     const tint = room < 0 ? [1, 1, 1] as const : tints[room]!;
     if (luma(tint) < 0.02) return [];
@@ -203,18 +249,18 @@ const STRIP_SPILL = [0.55, 0.6, 0.65] as const;
  * its grates, as the halo of an opening (\`Spill\`). Pure.
  */
 export function ductLightSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): Spill[] {
-  const lit = new Set(entities.flatMap(item => /^plan-duct-(.+)-light-\d+$/.exec(item.id)?.[1] ?? []));
+  const lit = litDucts(entities);
   if (!lit.size) return [];
-  const litBoxes = ductShells(entities).filter(box => !ductBoxes(entities).some(other => other.x === box.x && other.z === box.z && other.bottom === box.bottom));
+  const litBoxes = ductShells(entities).filter(box => lit.has(box.duct));
   const darkRoomAt = (x: number, y: number, z: number) => plan.rooms.findIndex((item, index) => !!dark[index] && roomStorey(item) === storeyAt(fold, y) && inRoom(item, x, z));
   const found: Spill[] = [];
-  for (const { x, z, box, alongX, front, hatch } of mouthsOf(entities, litBoxes)) {
-    const room = darkRoomAt(front[0], box.bottom + 0.1, front[1]);
+  for (const { x, z, bottom, top, box, alongX, front, hatch } of mouthsOf(entities, litBoxes)) {
+    const room = darkRoomAt(front[0], bottom + 0.1, front[1]);
     if (room < 0) continue;
-    const half = (box.top - box.bottom) / 2;
+    const half = (top - bottom) / 2;
     const side = alongX ? box.halfZ : box.halfX;
     found.push({
-      x, z: foldZ(fold, box.bottom + 0.01, z), y: box.bottom + half, half: alongX ? [0, half, side] : [side, half, 0],
+      x, z: foldZ(fold, bottom + 0.01, z), y: bottom + half, half: alongX ? [0, half, side] : [side, half, 0],
       reach: spillReach(Math.max(2 * half, 2 * side)), tint: STRIP_SPILL, room: room + 1, ...(hatch ? { leaf: hatch } : {}),
     });
   }
@@ -432,6 +478,10 @@ function topStorey(plan: Storeyed, room: FloorPlan['rooms'][number]) {
 const reaches = (plan: Storeyed, room: FloorPlan['rooms'][number], storey: number) => roomStorey(room) <= storey && topStorey(plan, room) >= storey;
 type Storeyed = Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'storeys' | 'height'>>;
 
+/** The lowest and highest points of the inside of a box. */
+const lowest = (box: DuctDarkBox) => box.bottom - Math.abs(box.lean?.bottom ?? 0) * (box.axis === 'x' ? box.halfX : box.halfZ);
+const highest = (box: DuctDarkBox) => box.top + Math.abs(box.lean?.top ?? 0) * (box.axis === 'x' ? box.halfX : box.halfZ);
+
 /** The room grid of a floor plan (pure). */
 export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): RoomGrid {
   const rects = plan.rooms.flatMap(roomRects);
@@ -463,8 +513,9 @@ export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): Ro
     }
   });
   // Cells over a duct, a cell beyond its sides (lot GR-11): their fragments test its boxes.
-  for (const box of ducts) {
-    const centre = foldZ(fold, box.bottom + 0.01, box.z);
+  // On every storey a box goes through (a duct that climbs to the one above).
+  for (const box of ducts) for (let storey = storeyAt(fold, lowest(box) + 0.01); storey <= storeyAt(fold, highest(box)); storey++) {
+    const centre = box.z + storey * fold.stride;
     const c0 = Math.max(0, Math.floor((box.x - box.halfX - x) / cell) - 1);
     const c1 = Math.min(columns, Math.ceil((box.x + box.halfX - x) / cell) + 1);
     const r0 = Math.max(0, Math.floor((centre - box.halfZ - z) / cell) - 1);
@@ -538,7 +589,7 @@ export const roomMaskUniforms = {
   agiSpillTints: { value: new Float32Array(0) },
   /** The box of each opening: height of its centre, half sizes x, y, z (\`Spill\`). */
   agiSpillShapes: { value: new Float32Array(0) },
-  /** Dark boxes of the ducts (`ductBoxes`): x, z, half x, half z; bottom, top (two vec4 each). */
+  /** Boxes of the ducts (`ductShells`), three vec4 each: x, z, half x, half z; bottom, top, how much each climbs per metre; glow of its strips (r, g, b), its way (0 along X, 1 along Z). */
   agiDucts: { value: new Float32Array(0) },
   /** Mouths of the ducts on a lit room (`ductSpills`): x, y, z, how open (w); and their light. */
   agiDuctSpills: { value: new Float32Array(0) },
@@ -556,7 +607,7 @@ const ROOMS = 'AGI_ROOMS';
 const DARK = 'AGI_DARK';
 /** Define of a plan whose openings spill light (`spills`): their number. */
 const SPILLS = 'AGI_SPILLS';
-/** Defines of a plan with ducts: the number of their dark boxes, and of their mouths on a lit room. */
+/** Defines of a plan with ducts: the number of their boxes, and of their mouths on a lit room. */
 const DUCTS = 'AGI_DUCTS';
 const DUCT_SPILLS = 'AGI_DUCT_SPILLS';
 /** Define of a view whose decor is not cut (the editor): the dark rooms are tested per fragment. */
@@ -667,20 +718,24 @@ float agiRoomAt( vec3 p ) {
 #if ! defined( ${DARK} ) || ! defined( ${EXACT} )
 uniform float agiRoomDim;
 #endif
-uniform vec4 agiDucts[ ${DUCTS} * 2 ];
+uniform vec4 agiDucts[ ${DUCTS} * 3 ];
 #ifdef ${DUCT_SPILLS}
 uniform vec4 agiDuctSpills[ ${DUCT_SPILLS} ];
 uniform vec3 agiDuctSpillTints[ ${DUCT_SPILLS} ];
 #endif
-float agiInDuctAt( vec3 at ) {
-  float agiInDuct = 0.0;
+/** The glow of the duct a point is in (r, g, b), and whether it is in one (a). */
+vec4 agiInDuctAt( vec3 at ) {
+  vec4 agiFound = vec4( 0.0 );
   for ( int i = 0; i < ${DUCTS}; i ++ ) {
-    vec2 agiOut = abs( at.xz - agiDucts[ i * 2 ].xy ) - agiDucts[ i * 2 ].zw;
-    vec2 agiHigh = agiDucts[ i * 2 + 1 ].xy;
+    vec2 agiFrom = at.xz - agiDucts[ i * 3 ].xy;
+    vec2 agiOut = abs( agiFrom ) - agiDucts[ i * 3 ].zw;
+    vec4 agiGlow = agiDucts[ i * 3 + 2 ];
+    // Its floor and its roof where the point is: they climb along a slope.
+    vec2 agiHigh = agiDucts[ i * 3 + 1 ].xy + agiDucts[ i * 3 + 1 ].zw * mix( agiFrom.x, agiFrom.y, agiGlow.w );
     float agiBeyond = max( max( agiOut.x, agiOut.y ), max( agiHigh.x - at.y, at.y - agiHigh.y ) );
-    agiInDuct = max( agiInDuct, step( agiBeyond, ${DUCT_DARK.slack} ) );
+    agiFound = max( agiFound, step( agiBeyond, ${DUCT_DARK.slack} ) * vec4( agiGlow.rgb, 1.0 ) );
   }
-  return agiInDuct;
+  return agiFound;
 }
 vec3 agiMouthsAt( vec3 at ) {
   vec3 agiMouths = vec3( 0.0 );
@@ -717,12 +772,27 @@ const DUCT_AIR = `
 	// Only the fragments over a duct (a bit of the grid) test its boxes.
 	float agiInDuct = 0.0;
 	vec3 agiDuctAmbient = vec3( 1.0 );
+	vec3 agiDuctGlow = vec3( 0.0 );
 	if ( agiFragmentCell > ${(DUCT_CELL - 0.5).toFixed(1)} ) {
 		vec3 agiDuctAt = vAgiWorld + inverseTransformDirection( normal, viewMatrix ) * ${AHEAD.toFixed(2)};
-		agiInDuct = agiInDuctAt( agiDuctAt );
+		vec4 agiDuctFound = agiInDuctAt( agiDuctAt );
+		agiInDuct = agiDuctFound.a;
+		// Even all along; the roof and the walls a little darker than the floor, so that its shape reads.
+		agiDuctGlow = agiDuctFound.rgb * ( ( 0.7 + 0.3 * inverseTransformDirection( normal, viewMatrix ).y ) * agiRoomDim );
 		agiDuctAmbient = mix( vec3( 1.0 ), mix( vec3( 1.0 ), agiMouthsAt( agiDuctAt ), agiInDuct ), agiRoomDim );
 	}
 	float agiOpenAir = 1.0 - agiInDuct * agiRoomDim;
+#endif
+#ifdef ${DARK}
+	// The ambience of the room; its tint stops at the shell of a duct.
+	#ifdef ${EXACT}
+		vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, 0.0 );
+	#else
+		vec3 agiRoomAmbient = vAgiAmbient;
+	#endif
+	#ifdef ${DUCTS}
+		agiRoomAmbient = mix( agiRoomAmbient, vec3( 1.0 ), agiInDuct );
+	#endif
 #endif`;
 const ductCut = (room: string) => `
 #ifdef ${DUCTS}
@@ -745,16 +815,17 @@ function maskedLights() {
   const chunk = T.ShaderChunk.lights_fragment_begin;
   const point = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
   const spot = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
+  const sun = 'getDirectionalLightInfo( directionalLight, directLight );';
   const start = 'vec3 geometryNormal = normal;';
-  if (![point, spot, start].every(text => chunk.includes(text))) throw new Error('three: lights_fragment_begin changed, room mask not applied');
+  if (![point, spot, sun, start].every(text => chunk.includes(text))) throw new Error('three: lights_fragment_begin changed, room mask not applied');
   const rooms = (code: string) => `\n#ifdef ${ROOMS}\n${code}\n#endif`;
   return chunk
     .replace(start, start + rooms(`float agiFragmentCell = agiCellAt( vAgiWorld + inverseTransformDirection( normal, viewMatrix ) * ${AHEAD.toFixed(2)} );\nfloat agiFragmentRoom = mod( agiFragmentCell, ${DUCT_CELL.toFixed(1)} );${DUCT_AIR}`))
     // A light of another room is cut: no shadow lookup (\`visible\`) and no lighting term for it.
     // A room's lamp: the soft law of light-shape.ts (`lampFalloff`), the one of the vertices.
-    .replace(point, LAMP_LAW + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')
-      // A strip light of a duct (RENDU-3) lights only over its duct: the room gets it through the mouths.
-      + `\n\t\tif ( fract( agiPointRooms[ i ] ) > 0.3 && agiFragmentCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) directLight.color = vec3( 0.0 );`))
+    .replace(point, LAMP_LAW + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')))
+    // The sun stops at the shell of a duct too, with or without its shadow map.
+    .replace(sun, `${sun}\n#if defined( ${ROOMS} ) && defined( ${DUCTS} )\n\t\tdirectLight.color *= agiOpenAir;\n#endif`)
     .replace(spot, `${spot}
 		if ( fract( agiSpotRooms[ i ] ) > 0.1 ) {
 			vec3 agiTo = spotLight.position - geometryPosition;
@@ -766,14 +837,10 @@ function maskedLights() {
     .replaceAll('RE_Direct( directLight,', 'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,')
     + `
 #if defined( ${DARK} ) && defined( RE_IndirectDiffuse )
-	#ifdef ${EXACT}
-		irradiance *= agiAmbientAt( vAgiWorld, 0.0 );
-	#else
-		irradiance *= vAgiAmbient;
-	#endif
+	irradiance *= agiRoomAmbient;
 #endif
 #if defined( ${DUCTS} ) && defined( RE_IndirectDiffuse )
-	irradiance *= agiDuctAmbient;
+	irradiance = irradiance * agiDuctAmbient + agiDuctGlow;
 #endif
 #if defined( RE_IndirectDiffuse )
 	if ( agiLed.w > 0.5 ) {
@@ -802,24 +869,17 @@ const LIGHTS_END = '#include <lights_fragment_end>';
  */
 const DARK_REFLECTIONS = `
 #if defined( ${DUCTS} ) && defined( RE_IndirectSpecular )
-	radiance *= agiDuctAmbient;
+	// Its roof hides what the metal of its floor would mirror: a bright patch there read as a stain.
+	radiance *= agiOpenAir;
 #endif
 #if defined( ${DUCTS} ) && defined( RE_IndirectDiffuse )
 	iblIrradiance *= agiDuctAmbient;
 #endif
 #if defined( ${DARK} ) && defined( RE_IndirectSpecular )
-	#ifdef ${EXACT}
-		radiance *= agiAmbientAt( vAgiWorld, 0.0 );
-	#else
-		radiance *= vAgiAmbient;
-	#endif
+	radiance *= agiRoomAmbient;
 #endif
 #if defined( ${DARK} ) && defined( RE_IndirectDiffuse )
-	#ifdef ${EXACT}
-		iblIrradiance *= agiAmbientAt( vAgiWorld, 0.0 );
-	#else
-		iblIrradiance *= vAgiAmbient;
-	#endif
+	iblIrradiance *= agiRoomAmbient;
 #endif
 `;
 
@@ -896,7 +956,7 @@ export class RoomLightMask {
   private readonly spillData = new Float32Array(0);
   private readonly spillTints = new Float32Array(0);
   private readonly spillShapes = new Float32Array(0);
-  /** Dark boxes of the ducts (`ductBoxes`), and their mouths on a lit room (`ductSpills`, lot GR-11). */
+  /** Boxes of the ducts, dark or lit (`ductShells`), and their mouths on a lit room (`ductSpills`, lot GR-11). */
   readonly ducts: readonly DuctDarkBox[] = [];
   readonly ductSpills: readonly DuctSpill[] = [];
   private readonly ductData = new Float32Array(0);
@@ -928,15 +988,14 @@ export class RoomLightMask {
   constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
     if (!plan) return;
     plan = litShafts(plan as typeof plan & { lifts?: FloorPlan['lifts'] });
-    this.ducts = ductBoxes(entities);
-    // Every duct marks its cells, lit ones too: their strips light only there (RENDU-3).
-    this.grid = roomGrid(plan, ductShells(entities));
+    this.ducts = ductShells(entities);
+    this.grid = roomGrid(plan, this.ducts);
     const fold = this.grid.fold;
     this.dark = new Float32Array(darkRects(plan, dark, fold));
     this.tints = new Float32Array(darkTints(plan, dark));
     this.ids = new Float32Array(darkRoomIds(plan, dark));
     if (this.ducts.length) {
-      this.ductData = new Float32Array(this.ducts.flatMap(box => [box.x, box.z, box.halfX, box.halfZ, box.bottom, box.top, 0, 0]));
+      this.ductData = new Float32Array(this.ducts.flatMap(box => [box.x, box.z, box.halfX, box.halfZ, box.bottom, box.top, box.lean?.bottom ?? 0, box.lean?.top ?? 0, 0, 0, 0, box.axis === 'x' ? 0 : 1]));
       this.ductSpills = ductSpills(plan, entities, dark, fold);
       this.ductSpillData = new Float32Array(this.ductSpills.flatMap(item => [item.x, item.y, item.z, item.hatch ? 0 : 1]));
       this.ductSpillTints = new Float32Array(this.ductSpills.flatMap(item => [...item.tint]));
@@ -978,6 +1037,22 @@ export class RoomLightMask {
     this.spills.forEach((item, index) => follow(item.leaf, this.spillData, index));
     // The mouths of the ducts follow their hatches (lot GR-11).
     this.ductSpills.forEach((item, index) => follow(item.hatch, this.ductSpillData, index));
+    return changed;
+  }
+
+  /** The light of each duct's own strips now (r, g, b), nothing for a duct without any. Returns whether one changed. */
+  glowDucts(glowOf: (duct: string) => readonly [number, number, number] | undefined) {
+    let changed = false;
+    this.ducts.forEach(({ duct }, index) => {
+      const glow = glowOf(duct);
+      for (let channel = 0; channel < 3; channel++) {
+        const value = Math.fround(glow?.[channel] ?? 0);
+        const at = index * 12 + 8 + channel;
+        if (this.ductData[at] === value) continue;
+        this.ductData[at] = value;
+        changed = true;
+      }
+    });
     return changed;
   }
 
@@ -1030,7 +1105,7 @@ export class RoomLightMask {
       // limit of its room, and lights through a door the robot stands in (lot GR-5d, docs/61).
       const free = light === halo && light.castShadow;
       const room = this.grid && !free ? gridRoom(this.grid, this.position.x, this.position.z, this.position.y) : 0;
-      ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : light.userData.agiDuctLight ? DUCT_LIGHT_MARK : 0));
+      ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : 0));
     }
     if (roomMaskUniforms.agiPointRooms.value.length !== points.length) roomMaskUniforms.agiPointRooms.value = new Float32Array(points.length);
     if (roomMaskUniforms.agiSpotRooms.value.length !== spots.length) roomMaskUniforms.agiSpotRooms.value = new Float32Array(spots.length);

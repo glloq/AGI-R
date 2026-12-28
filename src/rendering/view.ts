@@ -1538,6 +1538,8 @@ export class View {
         this.contactDirty = true;
       }
     }
+    // A duct glows as its strips do.
+    if (this.roomMask.glowDucts(duct => this.roomLights.ductGlow(duct))) this.changes++;
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
     if (this.lampGlows?.update()) {
