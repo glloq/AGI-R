@@ -154,13 +154,14 @@ describe('lampes gardées dans leur pièce', () => {
     expect(test).toContain('return mix( vec3( 1.0 ), tint, agiRoomDim );');
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
-    expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld, 0.0 ); #else irradiance *= vAgiAmbient; #endif');
+    expect(dim.replace(/\s+/g, ' ')).toContain('irradiance *= agiRoomAmbient;');
+    expect(shader.fragmentShader.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, 0.0 ); #else vec3 agiRoomAmbient = vAgiAmbient; #endif #ifdef AGI_DUCTS agiRoomAmbient = mix( agiRoomAmbient, vec3( 1.0 ), agiInDuct ); #endif');
     // The light of the environment (reflections, Normal and Qualité) follows the ambience, after its maps (GR-5a).
     const end = shader.fragmentShader.indexOf('#include <lights_fragment_end>');
     const before = shader.fragmentShader.slice(0, end).replace(/\s+/g, ' ');
-    expect(before).toContain('iblIrradiance *= vAgiAmbient;');
-    expect(before).toContain('radiance *= vAgiAmbient;');
-    expect(before.lastIndexOf('#include <lights_fragment_maps>')).toBeLessThan(before.lastIndexOf('iblIrradiance *= vAgiAmbient;'));
+    expect(before).toContain('iblIrradiance *= agiRoomAmbient;');
+    expect(before).toContain('radiance *= agiRoomAmbient;');
+    expect(before.lastIndexOf('#include <lights_fragment_maps>')).toBeLessThan(before.lastIndexOf('iblIrradiance *= agiRoomAmbient;'));
     // The LEDs of R-01 (GR-5b): a window on the distance to two points, no light of Three.js.
     expect(shader.uniforms).toHaveProperty('agiLed');
     expect(shader.fragmentShader).toContain('vec3 agiToLed = agiLed.xyz - geometryPosition;');
@@ -426,7 +427,7 @@ describe('intérieur des conduits noir, lumière aux bouches (GR-11, docs/61)', 
 
   it('chaque côté du conduit est une boîte noire ; chaque bouche sur une pièce éclairée en reçoit la lumière', () => {
     const boxes = ductBoxes(entities as never);
-    expect(boxes).toEqual([{ x: 0, z: 0.5, halfX: 0.3, halfZ: 2.5, bottom: 0, top: 0.34 }]);
+    expect(boxes).toEqual([{ x: 0, z: 0.5, halfX: 0.3, halfZ: 2.5, bottom: 0, top: 0.34, axis: 'z', duct: 'conduit-1' }]);
     const mouths = ductSpills(plan, entities as never, [false, false]);
     expect(mouths).toEqual([
       { x: 0, y: 0.15, z: 3, tint: [1, 1, 1], hatch: 'plan-duct-conduit-1-hatch-1' },
@@ -453,7 +454,7 @@ describe('intérieur des conduits noir, lumière aux bouches (GR-11, docs/61)', 
     mask.prepare(scene, camera);
     expect(material.defines).toMatchObject({ AGI_DUCTS: 1, AGI_DUCT_SPILLS: 2 });
     expect(material.defines).not.toHaveProperty('AGI_DARK');
-    expect(roomMaskUniforms.agiDucts.value).toHaveLength(8);
+    expect(roomMaskUniforms.agiDucts.value).toHaveLength(12);
     const hatch = mask.ductSpills.findIndex(item => item.hatch);
     expect(roomMaskUniforms.agiDuctSpills.value[hatch * 4 + 3]).toBe(0);
     expect(mask.openSpills(leaf => leaf === 'plan-duct-conduit-1-hatch-1' ? 1 : undefined)).toBe(true);
@@ -484,7 +485,10 @@ describe('intérieur des conduits noir, lumière aux bouches (GR-11, docs/61)', 
     const shader = { uniforms: {} as Record<string, unknown>, vertexShader: T.ShaderLib.lambert.vertexShader, fragmentShader: T.ShaderLib.lambert.fragmentShader };
     material.onBeforeCompile(shader as never, {} as never);
     expect(shader.fragmentShader).toContain(`if ( agiFragmentCell > ${DUCT_CELL - 0.5} ) {`);
-    expect(shader.fragmentShader).toContain('irradiance *= agiDuctAmbient;');
+    expect(shader.fragmentShader).toContain('irradiance = irradiance * agiDuctAmbient + agiDuctGlow;');
+    // Ni le soleil ni les reflets de la pièce n'y entrent.
+    expect(shader.fragmentShader).toMatch(/getDirectionalLightInfo[^;]*;\s*#if defined\( AGI_ROOMS \) && defined\( AGI_DUCTS \)\s*directLight\.color \*= agiOpenAir;/);
+    expect(shader.fragmentShader).toContain('radiance *= agiOpenAir;');
     // Les lampes des pièces s'arrêtent à la paroi ; la lampe du robot (son halo) passe.
     expect(shader.fragmentShader).toContain('if ( agiSpotRooms[ i ] > 0.5 && fract( agiSpotRooms[ i ] ) < 0.1 ) {');
     expect(shader.vertexShader).not.toContain('agiInDuctAt');

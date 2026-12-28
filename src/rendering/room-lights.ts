@@ -2,12 +2,9 @@ import * as T from 'three';
 import { hexColor } from '../content/animation/easing';
 import type { Entity } from '../content/room';
 import { CAPSULE_LAMP, capsuleToWorld } from '../content/capsule';
-import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
+import { followPlan, isDuctStrip, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { pointShadowSide } from '../core/graphics-profiles';
-import { DUCT_LIGHT_MARK, gridRoom, roomGrid, storeyAt, storeyFloor, type RoomGrid } from './room-mask';
-
-/** The strip lights of a duct (floor-plan-ducts.ts). */
-const DUCT_LIGHT = /^plan-duct-.+-light-\d+$/;
+import { gridRoom, roomGrid, storeyAt, storeyFloor, type RoomGrid } from './room-mask';
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
 import { LAMP_UP, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { turnedAbout } from '../runtime/facing';
@@ -35,6 +32,22 @@ const CANDELA_PER_POWER = { point: 9, spot: 16 } as const;
 const DECAY = FIXED_DECAY;
 /** The capsule's light (ADR 0148): warm, soft, short. */
 const CAPSULE_LIGHT = { color: '#ffc98a', intensity: 1.6, range: 2.6 } as const;
+
+/** Glow of a duct for one unit of its strips' intensity, as irradiance (0.8 for a strip of the plan). */
+const STRIP_GLOW = 5;
+
+/** A strip of a duct: no light of the scene, its share of the even glow of its duct (`isDuctStrip`). */
+interface DuctStrip {
+  readonly entity: Entity;
+  readonly duct: string;
+  /** Linear colour. */
+  readonly color: T.Color;
+  /** Changed in the editor: the world does not know it yet (`RoomLight.own`). */
+  readonly own?: true;
+  on?: boolean;
+  factor?: number | undefined;
+  forced?: boolean | undefined;
+}
 
 interface RoomLight {
   /** Replaced when the editor moves the lamp (`moveLight`). */
@@ -82,6 +95,9 @@ const RIDES_ABOUT = 4;
  */
 export class RoomLights {
   private readonly lights: RoomLight[] = [];
+  /** The strips of the ducts, by entity, and the glow they give each duct now (rebuilt when one changes). */
+  private strips = new Map<string, DuctStrip>();
+  private glows?: Map<string, readonly [number, number, number]> | undefined;
   /** Lights left out by the budget: their fixture still glows, the logic is unaffected. */
   culled = 0;
   /** Lamps lit by the fixed path (docs/engine/22). */
@@ -106,9 +122,33 @@ export class RoomLights {
         this.addCapsule(scene, entity);
         continue;
       }
+      const strip = this.strip(entity);
+      if (strip) this.strips.set(entity.id, strip);
       const item = this.create(entity);
       if (item) this.lights.push(item);
     }
+  }
+
+  private strip(entity: Entity): DuctStrip | undefined {
+    if (entity.mechanism?.type !== 'light' || !isDuctStrip(entity.id)) return undefined;
+    return { entity, duct: entity.id.replace(/^plan-duct-(.+)-light-\d+$/, '$1'), color: new T.Color(entity.color) };
+  }
+
+  /**
+   * The light inside a duct with strips of its own (r, g, b, as irradiance): the mean of its strips,
+   * switched, dimmed and tinted like any lamp. Nothing for a duct without strips.
+   */
+  ductGlow(duct: string) {
+    if (!this.glows) {
+      const sums = new Map<string, [number, number, number, number]>();
+      for (const { duct: of, entity, color, on, factor } of this.strips.values()) {
+        const sum = sums.get(of) ?? [0, 0, 0, 0];
+        const level = on ? (entity.mechanism as { intensity: number }).intensity * STRIP_GLOW * (factor ?? 1) : 0;
+        sums.set(of, [sum[0] + color.r * level, sum[1] + color.g * level, sum[2] + color.b * level, sum[3] + 1]);
+      }
+      this.glows = new Map([...sums].map(([of, [r, g, b, count]]) => [of, [r / count, g / count, b / count]]));
+    }
+    return this.glows.get(duct);
   }
 
   /** Height of a lamp above the floor of its storey (m). */
@@ -121,12 +161,11 @@ export class RoomLights {
   /** The Three.js light of a lamp entity, added to the scene unseen (the budget shows it). */
   private create(entity: Entity): RoomLight | undefined {
     const mechanism = entity.mechanism;
-    if (mechanism?.type !== 'light') return undefined;
+    if (mechanism?.type !== 'light' || isDuctStrip(entity.id)) return undefined;
     const scene = this.scene;
     const color = new T.Color(entity.color);
     let light: T.PointLight | T.SpotLight;
-    const duct = DUCT_LIGHT.test(entity.id);
-    const up = !duct && (mechanism.style === 'ceiling' || mechanism.style === 'strip' || entity.structure === 'light') ? LAMP_UP : 1;
+    const up = mechanism.style === 'ceiling' || mechanism.style === 'strip' || entity.structure === 'light' ? LAMP_UP : 1;
     let spot: FixedLight['spot'];
     // The plan's own lamps reach the floor, as bright, whatever the height of their room (LUMIERE-3).
     const range = entity.structure === 'light' ? Math.max(mechanism.range, this.heightOf(entity)) : mechanism.range;
@@ -159,10 +198,8 @@ export class RoomLights {
     light.visible = false;
     scene.add(light);
     const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
-    // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
-    light.userData.agiDuctLight = duct;
     return {
-      entity, light, room, rides: this.world.riderOn(entity.id) !== undefined, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, up, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
+      entity, light, room, rides: this.world.riderOn(entity.id) !== undefined, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, up, room },
       intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind] * (mechanism.kind === 'point' ? lampGain(range) * range / mechanism.range : 1), point: mechanism.kind === 'point',
       wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
       group: `${mechanism.kind}|${mechanism.shadows}`,
@@ -175,6 +212,8 @@ export class RoomLights {
    * lights per group: no shader recompiles. False when the lamp is not one of these lights.
    */
   moveLight(entity: Entity): boolean {
+    // A strip lights its duct evenly, wherever it hangs in it.
+    if (this.strips.has(entity.id)) return true;
     const item = this.lights.find(candidate => candidate.entity.id === entity.id);
     if (!item) return false;
     const mechanism = entity.mechanism;
@@ -209,7 +248,7 @@ export class RoomLights {
   private enter(item: RoomLight) {
     const { x, y, z } = item.light.position;
     item.room = this.grid ? gridRoom(this.grid, x, z, y) : 0;
-    item.still = { ...item.still, room: item.room + (DUCT_LIGHT.test(item.entity.id) ? DUCT_LIGHT_MARK : 0) };
+    item.still = { ...item.still, room: item.room };
   }
 
   /**
@@ -244,7 +283,15 @@ export class RoomLights {
     const lit = entities.filter(entity => entity.mechanism?.type === 'light' || (entity.mechanism?.type === 'capsule' && entity.mechanism.light));
     if (lit.some(entity => entity.mechanism?.type === 'capsule' && !known.get(entity.id)?.capsule)) return false;
     const next: RoomLight[] = [];
+    const strips = new Map<string, DuctStrip>();
+    this.glows = undefined;
     for (const entity of lit) {
+      const strip = this.strip(entity);
+      if (strip) {
+        const before = this.strips.get(entity.id);
+        strips.set(entity.id, before && JSON.stringify(before.entity) === JSON.stringify(entity) ? before : { ...strip, own: true });
+        continue;
+      }
       const item = known.get(entity.id);
       if (item?.capsule) {
         next.push(item);
@@ -263,6 +310,7 @@ export class RoomLights {
     for (const gone of new Set([...known.values()].filter(item => !next.includes(item)))) this.drop(gone);
     // Lights replaced: the old one leaves the scene too.
     for (const item of this.lights) if (!next.includes(item) && item.light.parent) this.drop(item);
+    this.strips = strips;
     this.lights.splice(0, this.lights.length, ...next);
     this.followed = undefined;
     return true;
@@ -369,6 +417,12 @@ export class RoomLights {
   /** Follows the world signals; returns true when a light changed (shadow maps need a refresh). */
   update(world: World, allOn = false) {
     let changed = false;
+    for (const strip of this.strips.values()) {
+      const on = strip.forced ?? (allOn || (strip.own ? (strip.entity.mechanism as { on?: boolean }).on !== false : world.active(strip.entity.id)));
+      if (on === strip.on) continue;
+      strip.on = on;
+      this.glows = undefined;
+    }
     for (const item of this.lights) {
       // `allOn`: the editor previews every light lit, whatever its wiring says.
       if (item.capsule && item.forced === undefined && !allOn) {
@@ -401,6 +455,16 @@ export class RoomLights {
    * give the light back its own look.
    */
   animate(id: string, factor: number | undefined, tint: string | undefined, forced: boolean | undefined) {
+    const strip = this.strips.get(id);
+    if (strip) {
+      strip.factor = factor;
+      strip.forced = forced;
+      if (forced !== undefined) strip.on = forced;
+      if (tint === undefined) strip.color.set(strip.entity.color);
+      else strip.color.setHex(hexColor(tint));
+      this.glows = undefined;
+      return;
+    }
     let item: (typeof this.lights)[number] | undefined;
     for (const light of this.lights) if (light.entity.id === id) { item = light; break; }
     if (!item) return;
