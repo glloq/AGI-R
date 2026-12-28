@@ -116,11 +116,17 @@ export function followPlan(lights: readonly (PlannedLight & { readonly group: st
   return { enabled, casting, fixed };
 }
 
+/**
+ * A strip inside a duct (`plan-duct-…-light-…`): no lamp of the budget. It gives its duct an even
+ * glow (room-mask.ts) and lights nothing outside it.
+ */
+export const isDuctStrip = (id: string) => /^plan-duct-.+-light-\d+$/.test(id);
+
 /** The lights of a room as the planner sees them, in document order (a capsule's soft light too, ADR 0148). */
 export function plannedLights(entities: readonly Entity[]) {
   return entities.flatMap(entity => {
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'capsule') return mechanism.light ? [{ entity, clue: false, wantsShadow: false, point: true }] : [];
-    return mechanism?.type === 'light' ? [{ entity, clue: mechanism.kind === 'spot' && mechanism.shadows, wantsShadow: mechanism.shadows, point: mechanism.kind === 'point' }] : [];
+    return mechanism?.type === 'light' && !isDuctStrip(entity.id) ? [{ entity, clue: mechanism.kind === 'spot' && mechanism.shadows, wantsShadow: mechanism.shadows, point: mechanism.kind === 'point' }] : [];
   });
 }
