@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { DUCT_SLOPE_LEAD, inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
+import { DUCT_SLOPE_LEAD, ductRoofShort, inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
 import { LAMP_CORE } from '../content/light-shape';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
@@ -169,12 +169,16 @@ export function ductShells(entities: readonly Piece[]): DuctDarkBox[] {
       // The flat piece its low end stands on: its last DUCT_SLOPE_LEAD go under the climbing roof.
       const landing = flat.find(box => aligned(box) && Math.abs(box[at] + up * box[half] - foot) < 0.02 && Math.abs(box.bottom - low) < 0.02);
       const lead = Math.min(DUCT_SLOPE_LEAD, landing ? 2 * landing[half] : 0);
-      const climb = rise / (run + DUCT_SLOPE_LEAD);
+      const grade = rise / run;
+      const short = ductRoofShort(rise, run, height);
+      const climb = rise / (run + DUCT_SLOPE_LEAD - short);
       const roofAt = (along: number) => low + height + climb * (along + DUCT_SLOPE_LEAD);
       const piece = (from: number, to: number, bottom: number, grade: number): DuctDarkBox => ({
         ...step, [at]: foot + up * (from + to) / 2, [half]: (to - from) / 2, axis, duct, bottom, top: roofAt((from + to) / 2), lean: { bottom: up * grade, top: up * climb },
       });
-      leaning.push(piece(0, run, low + rise / 2, rise / run));
+      leaning.push(piece(0, run - short, low + grade * (run - short) / 2, grade));
+      // At the top of a steep slope, its roof is already flat.
+      if (short > 0) leaning.push({ ...piece(run - short, run, low + rise - grade * short / 2, grade), top: low + rise + height, lean: { bottom: up * grade, top: 0 } });
       if (!landing || lead <= 0) continue;
       leaning.push(piece(-lead, 0, low, 0));
       flat = flat.flatMap(box => box !== landing ? [box] : box[half] * 2 - lead > 0.01 ? [{ ...box, axis, [at]: box[at] - up * lead / 2, [half]: box[half] - lead / 2, [side]: box[side] }] : []);

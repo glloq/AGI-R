@@ -145,6 +145,7 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
       const parent = junctionAt(duct, end, plan.ducts.filter(item => (item.storey ?? 0) === (duct.storey ?? 0)))?.duct;
       if (parent) join(ductNode(duct.id), ductNode(parent.id));
     }
+    for (const opening of duct.openings ?? []) if (opening.shaft !== undefined && opening.to) join(ductNode(duct.id), ductNode(opening.to));
   }
   for (const portal of plan.portals) join(ductNode(portal.from), ductNode(portal.to));
   // Placed by hand: teleports, and whatever carries R-01 (platforms, springs, ramps, movers).

@@ -981,6 +981,8 @@ export const MAX_PHOTO_PROJECTORS = 2;
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
 export const STAIRS_MAX_SLOPE = 0.6;
+/** Steepest slope of a duct that R-01 only goes down (lot CONDUITS-17): slippery, open underneath. */
+const SLIDE_MAX_SLOPE = 3;
 
 // Migrations from older versions live in `room-migrations.ts` (ADR 0101, DP3): the game reads
 // the current version only; the Studio opens older files through `roomSchema` there.
@@ -1329,6 +1331,12 @@ export const floorPlanSchema = z.strictObject({
        * Optional, no migration.
        */
       oneWay: z.optional(z.union([z.literal(1), z.literal(-1)])),
+      /**
+       * Lot CONDUITS-18 (greg 2026-12-28 « faire des conduits vers le haut ou vers le bas ») : a
+       * straight shaft on the opening, up from the roof or down from the floor, that long (m); with
+       * `to`, it reaches that duct, whatever its height. Optional, no migration.
+       */
+      shaft: z.optional(num(0.05, 20)),
     })).check(z.maxLength(8))),
   })).check(z.maxLength(8)), []),
   /**
@@ -2497,10 +2505,13 @@ export const roomDocumentSchema = z.strictObject({
       // A slippery ramp (lot CONDUITS-10) too: R-01 is not meant to climb it, it slides back. And a
       // ramp open underneath (a duct's slope, greg 2026-12-20 « pas besoin d'escaliers dans un
       // conduit ») : measured, R-01 folded or standing climbs 52 cm a metre of it.
-      const slippery = mechanism?.type === 'conveyor' || room.entities[index]!.open === true || resolveSurface(room.entities[index]!.physics).grip <= STOPPED_BELT.grip + 1e-9;
-      const steepest = slippery ? STAIRS_MAX_SLOPE : 0.3;
+      const oily = resolveSurface(room.entities[index]!.physics).grip <= STOPPED_BELT.grip + 1e-9;
+      const slippery = mechanism?.type === 'conveyor' || room.entities[index]!.open === true || oily;
+      // Both at once: a duct's slope to go down only (lot CONDUITS-17, greg 2026-12-28).
+      const slide = mechanism === undefined && room.entities[index]!.open === true && oily;
+      const steepest = slide ? SLIDE_MAX_SLOPE : slippery ? STAIRS_MAX_SLOPE : 0.3;
       if (size[1] / run > steepest + 1e-9) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: slippery ? 'Rampe à tapis ou glissante trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: slide ? 'Pente à descendre trop raide : 3 m par mètre au maximum.' : slippery ? 'Rampe à tapis ou glissante trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
       }
     }
     if (shape === 'stairs' && slope) {

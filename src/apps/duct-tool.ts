@@ -4,7 +4,7 @@ import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { rebuiltByPlan } from '../content/floor-plan';
 import { ROBOT_HATCH_TINTS } from '../content/floor-plan-data';
-import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductSpan, DUCT_WIDTHS, ductWidth, ductLevels, ductLook, junctionAt, levelAlong, portalPlacement, DUCT_STEEPEST, TRAP_LENGTH, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
+import { MAX_DUCT_LEVEL, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductSpan, DUCT_WIDTHS, ductWidth, ductLevels, ductLook, junctionAt, levelAlong, portalPlacement, DUCT_SLIDE, DUCT_STEEPEST, downOnly, TRAP_LENGTH, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
 import { extendDuct, insertDuctPoint, interpretDuct, moveDuct, removeDuct, moveDuctPoint, restyleDuct, setDuctHeight, setDuctWidth, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings, softenDuctPoint, withDuctStorey } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../content/floor-plan-storeys';
 import { planElementOf } from '../content/floor-plan-element';
@@ -13,10 +13,11 @@ import { alongAxis, onLevel } from '../content/tube-points';
 import { arrowAt, GIZMO_SCALE, rayAxis } from '../runtime/editor-pick';
 import { hiddenStopInDuct, levelEndAtEnd, levelEndInDuct } from '../content/duct-end-of-level';
 import { ductName } from '../content/duct-name';
-import { joinPoints, movedGroup, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, nextDuctPoints, sideAt, snapTo } from '../content/duct-edit';
+import { joinPoints, movedGroup, nearestSpot, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, nextDuctPoints, sideAt, snapTo } from '../content/duct-edit';
 import { climbAlong, FLOOR_APART, floorOver, floorUnder, levelOptions, topLevel } from '../content/duct-floors';
 import { DUCT_BELT_SPEEDS, DUCT_LEAN_HEIGHT } from '../content/duct-belt';
-import { branchPoints, branchReach, ductFaceAt, pullLength, pullTarget, type DuctFace } from '../content/duct-extrude';
+import { layShaft, leadShaft, pulledShaft, shaftPlace, shaftStart, type PulledShaft, type ShaftPlace } from '../content/duct-shaft';
+import { branchPoints, branchReach, ductFaceAt, leavePoints, openFace, pullLength, pullTarget, spotsOn, type DuctFace } from '../content/duct-extrude';
 import type { BeltLook } from '../content/conveyor-look';
 import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
@@ -71,7 +72,7 @@ export interface DuctHost {
 
 type GizmoAxis = 'x' | 'y' | 'z';
 /** What the inspector offers at the place clicked on a duct. */
-type DuctHere = 'fall' | 'trap' | 'grate' | 'fan' | 'point' | 'end' | 'stop';
+type DuctHere = 'branch' | 'up' | 'down' | 'fall' | 'trap' | 'grate' | 'fan' | 'point' | 'end' | 'stop';
 
 /** A handle of a point editor: a ball of `size` m at `at` (lot CD-6). */
 export interface PointHandle { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }
@@ -83,13 +84,18 @@ const PLUS_SIDE = 5 * GRAB;
 const WHITE = POINT_COLORS.point;
 const HOT = POINT_COLORS.hot;
 const PLUS = POINT_COLORS.plus;
+/** How near a handle a press over the duct itself must be to take it (lot CONDUITS-17): on its ball. */
+const ON_DUCT = 8;
 /** The whole duct's handle (lot CD-5). */
 const MOVE = [0.3, 0.9, 0.55] as const;
 const OUTLINE = [0.45, 0.86, 0.81] as const;
 /** How far over the whole duct's handle its green arrow floats (lot CONDUITS-5, m). */
 const RISE_ARROW = 0.35;
-/** The slopes offered for a side (lot CONDUITS-5), in degrees: a smooth ramp up to 30° (greg 2026-12-20: no steps). */
-const SLOPES = [30, 25, 16, 10, 5, 0, -5, -10, -16, -25, -30] as const;
+/**
+ * The slopes offered for a side (lot CONDUITS-5), in degrees: a smooth ramp up to 30° (greg
+ * 2026-12-20: no steps); steeper, R-01 only goes down it (lot CONDUITS-17).
+ */
+const SLOPES = [70, 60, 45, 30, 25, 16, 10, 5, 0, -5, -10, -16, -25, -30, -45, -60, -70] as const;
 /** Heights offered for the first point of the next duct (lot CONDUITS-6), in metres above its floor. */
 /** The fastest belt speed offered for a side (lot CONDUITS-9), an acceleration (m/s). */
 const BELT_BOOST = 2.2;
@@ -119,7 +125,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
    * `level` is the height of the next point (Page↑ / Page↓ while drawing), `fixed` a storey chosen
    * in the panel (else the first click's).
    */
-  let drawing: { storey: number; fixed?: boolean; points: [number, number][]; levels: number[]; level: number; extend?: { id: string; end: 0 | 1 }; like?: PlanDuct;
+  let drawing: { storey: number; fixed?: boolean; points: [number, number][]; levels: number[]; level: number; extend?: { id: string; end: 0 | 1 }; like?: PlanDuct; from?: { id: string; side: number; at: Point; shaft?: PulledShaft; laid?: boolean };
     /** What was drawn before a click made earlier points climb, for « ↶ Point ». */
     flat?: { count: number; points: [number, number][]; levels: number[]; level: number } } | undefined;
   /**
@@ -128,6 +134,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
    * a branch, seen as it goes; pressed and released in place, a click on the duct as before.
    */
   let faceHover: DuctFace | undefined;
+  /** The ball of a place pressed (lot CONDUITS-18): dragged up or down, a shaft comes out there. */
+  let rising: { pointer: number; x: number; y: number; place: ShaftPlace; from: number; started: boolean; shaft?: PulledShaft | undefined } | undefined;
   let pull: { pointer: number; x: number; y: number; face: DuctFace; started: boolean; length: number } | undefined;
   let hover: Point | undefined;
   /** The height a click there would lay the point at, over the drawing's storey; and that floor in the world, nothing being drawn. */
@@ -254,20 +262,32 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   }
 
   /** What a click at `at` adds to the duct being drawn: its corner, and the climb to a floor aimed at (lot CONDUITS-15). */
-  function pointsTo(at: Point, level: number): { kept: number; points: [number, number][]; levels: number[] } | { reason: string } {
+  function pointsTo(at: Point, level: number): { kept: number; points: [number, number][]; levels: number[]; start?: [number, number] } | { reason: string } {
     const whole = plan();
     if (!drawing || !whole) return { kept: 0, points: [], levels: [] };
-    const ahead = nextDuctPoints(drawing.points, at, drawnWidth());
+    // Its first side out of another duct (lot CONDUITS-17): square to its wall, from the nearest place that takes it.
+    const begun = drawing.points.length === 1 ? drawing.from : undefined;
+    const out = begun?.shaft ? ledFrom(begun.at, at) : begun ? leavePoints(whole, begun.id, begun.side, begun.at, at) : undefined;
+    const ahead = out ?? nextDuctPoints(drawing.points, at, drawnWidth());
     if ('reason' in ahead) return ahead;
-    const kept = drawing.points.length;
+    const start = out && 'start' in out ? { start: out.start } : {};
+    const drawn = start.start ? [start.start] : drawing.points;
+    const kept = drawn.length;
     const from = drawing.levels.at(-1) ?? level;
     // Aimed at, or its height chosen first in the list: a floor is reached flat, through its wall.
     const ground = Math.abs(level - from) >= FLOOR_APART && Math.abs(floorUnder(whole, drawing.storey, at, level) - level) < 1e-6;
-    return kept && ahead.added.length && (ground || Math.abs(level - drawing.level) > 1e-6) ? climbAlong(whole, drawing.storey, drawing.points, drawing.levels, ahead.added, level, drawnWidth()) : { kept, points: ahead.added, levels: ahead.added.map(() => level) };
+    return { ...start, ...(kept && ahead.added.length && (ground || Math.abs(level - drawing.level) > 1e-6) ? climbAlong(whole, drawing.storey, drawn, drawing.levels, ahead.added, level, drawnWidth()) : { kept, points: ahead.added, levels: ahead.added.map(() => level) }) };
+  }
+  /** The first side out of the end of a shaft (lot CONDUITS-18): from behind it, on over it. */
+  function ledFrom(from: Point, to: Point): { start: [number, number]; added: [number, number][] } | { reason: string } {
+    const ahead = nextDuctPoints([from], to, drawnWidth() + DUCT.shell);
+    if ('reason' in ahead || !ahead.added.length || !drawing?.like) return { reason: 'Cliquez plus loin de la gaine : le conduit part de son bout.' };
+    return { start: shaftStart(drawing.like, from, ahead.added[0]!), added: ahead.added };
   }
   /** Adds what a click laid to the duct being drawn; gone down to a storey under its own, it is measured from there. */
-  function lay({ kept, points, levels }: { kept: number; points: readonly [number, number][]; levels: readonly number[] }) {
+  function lay({ kept, points, levels, start }: { kept: number; points: readonly [number, number][]; levels: readonly number[]; start?: [number, number] }) {
     if (!drawing) return;
+    if (start) drawing.points[0] = start;
     if (kept < drawing.points.length) {
       drawing.flat = { count: kept + points.length, points: [...drawing.points], levels: [...drawing.levels], level: drawing.levels.at(-1)! };
       drawing.points.length = kept;
@@ -329,35 +349,46 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const at = indices.map(index => handles[index]!).filter(Boolean);
     return [0, 1, 2].map(k => at.reduce((sum, item) => sum + item[k]!, 0) / at.length) as unknown as Vec3;
   }
-  function gizmoAt(x: number, y: number): GizmoAxis | undefined {
+  function gizmoAt(x: number, y: number, share = 1): GizmoAxis | undefined {
     const centre = gizmoCentre();
     if (!centre) return undefined;
     const { origin, direction } = ray(x, y);
     const scale = Math.hypot(...centre.map((value, k) => value - origin[k]!)) * GIZMO_SCALE;
-    return arrowAt(origin as Vec3, direction as Vec3, centre, scale, scale * 0.12);
+    return arrowAt(origin as Vec3, direction as Vec3, centre, scale, scale * 0.12 * share);
   }
 
-  function grabAt(x: number, y: number): { index: number; insert?: number; whole?: boolean; rise?: boolean; gizmo?: GizmoAxis } | undefined {
+  function grabAt(x: number, y: number, reach = GRAB): { index: number; insert?: number; whole?: boolean; rise?: boolean; gizmo?: GizmoAxis } | undefined {
     const whole = plan();
     const duct = chosen();
     if (!whole || !duct) return undefined;
     // The whole duct's handle (lot CD-5) first: it stands apart, over the middle.
     const centre = ductCentre(ductHandles(whole, duct));
     const [cx, cy] = host.project(centre);
-    if (Math.hypot(cx - x, cy - y) <= GRAB) return { index: -1, whole: true };
+    if (Math.hypot(cx - x, cy - y) <= reach) return { index: -1, whole: true };
     // Its points next: the arrow over the handle may stand in front of one seen from above.
-    const point = grabPoint(ductHandles(whole, duct), undefined, host.project, x, y, GRAB);
+    const point = grabPoint(ductHandles(whole, duct), undefined, host.project, x, y, reach);
     if (point) return point;
     // The three arrows (lot CONDUITS-6): the points taken, else the whole duct.
-    const gizmo = gizmoAt(x, y);
+    const gizmo = gizmoAt(x, y, reach / GRAB);
     if (gizmo) return { index: -1, gizmo };
     // The arrow over the whole duct's handle (lot CONDUITS-5): the duct up or down, as a move tool's.
     const [ax, ay] = host.project(liftOf(centre));
-    if (!host.gizmo && Math.hypot(ax - x, ay - y) <= GRAB) return { index: -1, whole: true, rise: true };
+    if (!host.gizmo && Math.hypot(ax - x, ay - y) <= reach) return { index: -1, whole: true, rise: true };
     // From afar a side is short on screen: its « + » would take every click meant for a place of the duct (docs/200).
     const handles = ductHandles(whole, duct), ends = handles.map(at => host.project(at));
     const middles = ductMiddles(whole, duct).map((at, index) => (Math.hypot(ends[index]![0] - ends[index + 1]![0], ends[index]![1] - ends[index + 1]![1]) >= PLUS_SIDE ? at : undefined));
-    return grabPoint(handles, duct.points.length < 16 ? middles : undefined, host.project, x, y, GRAB);
+    return grabPoint(handles, duct.points.length < 16 ? middles : undefined, host.project, x, y, reach);
+  }
+  /**
+   * What a press at a client point takes: a handle of the chosen duct, or a face to pull. Over the
+   * duct itself a handle is taken only when the pointer is really on it (lot CONDUITS-17, greg 2026-12-28 « trop
+   * de points sur le conduit, ça m'a empêché de démarrer proche d'un point »).
+   */
+  function under(x: number, y: number): { grabbed?: NonNullable<ReturnType<typeof grabAt>>; face?: DuctFace } {
+    if (liftAt(x, y)) return {};
+    const face = faceAt(x, y);
+    const grabbed = grabAt(x, y, face || ductUnder(x, y)?.id === selected ? ON_DUCT : GRAB);
+    return grabbed ? { grabbed } : face ? { face } : {};
   }
 
   /** Where the green arrow that lifts the whole duct stands (lot CONDUITS-5): over its handle. */
@@ -389,7 +420,10 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   function drawGuides() {
     const whole = plan();
     const shown = canvas();
-    if (shown) delete shown.dataset.ductLift;
+    if (shown) {
+      delete shown.dataset.ductLift;
+      delete shown.dataset.ductLiftBall;
+    }
     const guides: Guide[] = [];
     const balls: PointHandle[] = [];
     // A point (lot CD-6): a ball over everything, and a thin stem down to the duct's roof so that its
@@ -416,12 +450,26 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         cross(at, lit ? 0.22 : end ? 0.18 : 0.15, lit ? HOT : end ? DRAFT : WHITE, HANDLE_LIFT + DUCT.shell);
         probe.push(host.project(at).map(value => value.toFixed(1)).join(','));
       });
-      if (!drag && points.length < 16) for (const at of ductMiddles(whole, duct, points, levels)) cross(at, 0.09, PLUS);
+      // Not over a face about to be pulled (lot CONDUITS-17): its way out stays clear.
+      if (!drag && !faceHover && points.length < 16) for (const at of ductMiddles(whole, duct, points, levels)) cross(at, 0.09, PLUS);
       // The place clicked on it (lot CONDUITS-3): an orange ball on its roof, its side drawn orange.
       if (place && !drag && points[place.side + 1]) {
         const level = levels[place.side] ?? 0;
         const roof = base + level + ductHeight(duct) + DUCT.shell;
-        cross([place.at[0], roof + 0.04, place.at[1]], 0.14, HOT);
+        // With its two arrows, up and down, where a shaft may come out of it (lot CONDUITS-18).
+        const ball = placeBall();
+        const [x, y, z] = ball?.at ?? [place.at[0], roof + 0.04, place.at[1]];
+        cross([x, y, z], ball ? 0.2 : 0.14, HOT);
+        if (ball && !rising?.started) {
+          const { direction } = ray(...host.project(ball.at));
+          const flat = Math.hypot(direction[0]!, direction[2]!) || 1;
+          const [ux, uz] = [-direction[2]! / flat * 0.09, direction[0]! / flat * 0.09];
+          for (const way of [1, -1]) {
+            const tip = y + way * 0.5;
+            guides.push({ points: [x, y, z, x, tip, z, x - ux, tip - way * 0.13, z - uz, x, tip, z, x + ux, tip - way * 0.13, z + uz, x, tip, z], color: HOT });
+          }
+        }
+        if (shown) shown.dataset.ductLiftBall = `${x},${y},${z}`;
         guides.push(...ductOutline([points[place.side]!, points[place.side + 1]!], [level, levels[place.side + 1] ?? level], base, ductHeight(duct), HOT));
       }
       // The whole duct's handle (lot CD-5): a larger cross with a ring of four ticks.
@@ -456,7 +504,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const base = storeyElevation(whole, drawing.storey);
       const ahead = hover ? pointsTo(hover, hoverLevel ?? drawing.level) : undefined;
       const next = ahead && 'points' in ahead ? ahead : { kept: drawing.points.length, points: [], levels: [] };
-      const shown = [...drawing.points.slice(0, next.kept), ...next.points];
+      const shown = [...('start' in next && next.start ? [next.start] : drawing.points.slice(0, next.kept)), ...next.points];
       const levels = [...drawing.levels.slice(0, next.kept), ...next.levels];
       // A simple outline led by its points (notes 32): each at its own height.
       if (shown.length >= 2) guides.push(...ductOutline(shown, levels, base, drawing.like ? ductHeight(drawing.like) : height, DRAFT));
@@ -475,11 +523,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
           const { rise, run } = worst;
           const total = climbs.reduce((sum, item) => sum + item.rise, 0);
           const degrees = Math.round(Math.atan(Math.abs(rise) / run) * 180 / Math.PI);
-          const steep = Math.abs(rise) / run > DUCT_STEEPEST + 1e-6;
+          const grade = Math.abs(rise) / run;
+          const length = (slope: number) => metres(Math.abs(total) / slope + climbs.length * margin);
           readout.hidden = false;
-          readout.dataset.kind = steep ? 'error' : 'info';
-          readout.textContent = steep
-            ? `Trop raide (${degrees}°) : il faut ${metres(Math.abs(total) / DUCT_STEEPEST + climbs.length * margin)} de conduit pour ${total > 0 ? 'monter' : 'descendre'} de ${metres(Math.abs(total))}. Éloignez le point, ou faites un détour.`
+          readout.dataset.kind = grade > DUCT_SLIDE + 1e-6 ? 'error' : 'info';
+          readout.dataset.ductDownOnly = String(downOnly(grade));
+          readout.textContent = grade > DUCT_SLIDE + 1e-6
+            ? `Trop raide (${degrees}°) : il faut au moins ${length(DUCT_SLIDE)} de conduit. Éloignez le point.`
+            : downOnly(grade) ? `⤓ Descente seulement (${degrees}°) : R-01 y glisse et ne peut pas remonter. Pour pouvoir monter : ${length(DUCT_STEEPEST)} de conduit.`
             : `Le conduit ${total > 0 ? 'monte' : 'descend'} de ${degrees}° (${metres(Math.abs(total))}).`;
         } else readout.hidden = true;
       }
@@ -492,6 +543,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     } else if (open && whole && hover && !duct) {
       cross([hover[0], hoverY + 0.05, hover[1]], 0.1, DRAFT);
     }
+    if (open && whole && rising?.started && rising.shaft) guides.push(...shaftGuides(whole, rising.place, rising.shaft));
+    if (open && whole && drawing?.from?.shaft && !drawing.from.laid) guides.push(...shaftGuides(whole, drawing.from, drawing.from.shaft));
     const lit = pull?.face ?? (!drawing && !drag && !press ? faceHover : undefined);
     if (open && whole && lit) guides.push(...faceGuides(whole, lit));
     if (shown) {
@@ -521,6 +574,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       // Diagnostic: the stored points of the chosen duct (« x z,… ») and their heights.
       const stored = open ? chosen() : undefined;
       if (stored) {
+        view.dataset.ductShafts = (stored.openings ?? []).filter(item => item.shaft !== undefined).map(item => `${item.face}:${item.shaft}${item.to ? `>${item.to}` : ''}`).join(',');
         view.dataset.ductPoints = stored.points.map(item => item.join(' ')).join(',');
         view.dataset.ductLevels = ductLevels(stored).join(',');
         view.dataset.ductEnds = `${endKind(stored, 0)},${endKind(stored, 1)}`;
@@ -532,6 +586,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         view.dataset.ductWidth = String(ductWidth(stored));
         view.dataset.ductBeltSides = (stored.beltSides ?? []).join(',');
       } else {
+        delete view.dataset.ductShafts;
         delete view.dataset.ductPoints;
         delete view.dataset.ductLevels;
         delete view.dataset.ductEnds;
@@ -682,11 +737,18 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const rise = (levels[side + 1] ?? 0) - (levels[side] ?? 0);
       const run = slopeRun(duct, side);
       const now = run > 0 ? Math.round(Math.atan(rise / run) * 180 / Math.PI) : 0;
+      const steep = run > 0 && downOnly(Math.abs(rise) / run);
       const choices = [...new Set([...SLOPES, now])].sort((a, b) => b - a);
       return `<section class="duct-part" data-duct-part="side-${side}"><h5>Ici, côté ${side + 1}</h5>
-        <label class="duct-row" title="La suite du conduit monte ou descend avec ce côté, en rampe lisse, 30° au plus">Pente <select data-duct-slope="${side}">${choices.map(value => `<option value="${value}"${value === now ? ' selected' : ''}>${value === 0 ? 'à plat' : `${value > 0 ? 'monte' : 'descend'} de ${Math.abs(value)}°${slick ? ' (glissante)' : ''}`}</option>`).join('')}</select></label>
-        ${duct.belt ? sideBeltRow(duct, side) : ''}
-        ${Math.abs(rise) > 1e-6 ? `<label class="duct-check" title="Une rampe lisse et huilée, jamais de marches : au-delà de 20° environ, R-01 commence à monter puis glisse en arrière (cul-de-sac)"><input type="checkbox" data-duct-slick="${side}"${slick ? ' checked' : ''}> Pente glissante</label>` : ''}
+        <label class="duct-row" title="La suite du conduit monte ou descend avec ce côté, en rampe lisse ; au-delà de 31°, R-01 peut seulement la descendre">Pente <select data-duct-slope="${side}">${choices.map(value => `<option value="${value}"${value === now ? ' selected' : ''}>${value === 0 ? 'à plat' : `${value > 0 ? 'monte' : 'descend'} de ${Math.abs(value)}°${Math.tan(Math.abs(value) * Math.PI / 180) > DUCT_STEEPEST + 0.01 ? ' · descente seulement' : slick ? ' (glissante)' : ''}`}</option>`).join('')}</select></label>
+        ${steep ? '<small class="duct-fit" data-duct-down-only>⤓ Descente seulement : R-01 y glisse et ne peut pas remonter.</small>' : ''}
+        ${duct.belt && !steep ? sideBeltRow(duct, side) : ''}
+        ${Math.abs(rise) > 1e-6 && !steep ? `<label class="duct-check" title="Une rampe lisse et huilée, jamais de marches : au-delà de 20° environ, R-01 commence à monter puis glisse en arrière (cul-de-sac)"><input type="checkbox" data-duct-slick="${side}"${slick ? ' checked' : ''}> Pente glissante</label>` : ''}
+        <button type="button" class="duct-automate" data-duct-here="branch" title="Un nouveau conduit raccordé à celui-ci, ici ou au plus près : cliquez ensuite où il va. On peut aussi tirer le côté du conduit dans la vue">⎇ Conduit d’ici</button>
+        <div class="duct-ends" role="group" aria-label="Conduit vertical ici">
+          <button type="button" data-duct-here="up" title="Une gaine droite sort du toit ; cliquez ensuite où le conduit continue en haut. On peut aussi tirer la boule orange vers le haut dans la vue"><b aria-hidden="true">↑</b>Vers le haut</button>
+          <button type="button" data-duct-here="down" title="Une gaine droite sort du fond : R-01 y tombe. Jusqu’au conduit dessous, ou cliquez où le conduit continue en bas. On peut aussi tirer la boule orange vers le bas dans la vue"><b aria-hidden="true">↓</b>Vers le bas</button>
+        </div>
         <div class="duct-ends" role="group" aria-label="Ajouter ici">
           <button type="button" data-duct-here="fall" title="Un trou au fond : R-01 tombe dans la pièce s’il y a 50 cm dessous, sinon dans le noir"><b aria-hidden="true">⇣</b>Trou (chute)</button>
           <button type="button" data-duct-here="trap" title="Une grille au fond qui cède quand R-01 roule dessus : il tombe dans la pièce dessous, sinon dans le noir"><b aria-hidden="true">▤</b>Grille piège</button>
@@ -704,7 +766,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   /** What the chosen duct carries (holes, grates, fans, teleports), each with its × (lot CONDUITS-3). */
   function extrasCard(whole: FloorPlan, duct: PlanDuct) {
     const others = storeyPlan(whole, duct.storey ?? 0).ducts.filter(item => item.id !== duct.id);
-    const rows = (duct.openings ?? []).map((opening, index) => (opening.face === 'bottom'
+    const rows = (duct.openings ?? []).map((opening, index) => (opening.shaft !== undefined
+      ? `<div class="duct-row" data-duct-shaft="${index}"><span>Gaine vers le ${opening.face === 'top' ? 'haut' : 'bas'}, côté ${opening.side + 1}${opening.to ? ` → conduit ${escape(ductName(opening.to))}` : ` (${metres(opening.shaft)})`}</span><button type="button" data-duct-fall-remove="${index}" title="Retirer cette gaine">×</button></div>`
+      : opening.face === 'bottom'
       ? `<div class="duct-row" data-duct-fall="${index}"><span>${opening.grate ? 'Grille piège' : 'Trou'}, côté ${opening.side + 1}</span><label class="duct-check" title="Une grille au fond qui cède quand R-01 roule dessus (sinon un trou ouvert)"><input type="checkbox" data-duct-trap="${index}"${opening.grate ? ' checked' : ''}> Piège</label>${opening.grate ? `<select data-duct-trap-way="${index}" title="La grille cède sous R-01 qui va dans ce sens (en marche avant comme en marche arrière) ; dans l’autre sens elle tient et il passe">${([[0, 'dans les deux sens'], [1, 'vers l’arrivée seulement'], [-1, 'vers le départ seulement']] as const).map(([value, label]) => `<option value="${value}"${(opening.oneWay ?? 0) === value ? ' selected' : ''}>${label}</option>`).join('')}</select>` : ''}<select data-duct-fall-to="${index}" title="Sans pièce dessous : le noir. Déconnexion (retour au départ) ou un conduit où R-01 ressort"><option value="">noir : déconnexion</option>${others.map(item => `<option value="${escape(item.id)}"${opening.to === item.id ? ' selected' : ''}>vers Conduit ${escape(ductName(item.id))}</option>`).join('')}</select><button type="button" data-duct-fall-remove="${index}" title="Retirer ce trou">×</button></div>`
       : `<div class="duct-row" data-duct-top="${index}"><span>Ouverture en haut, côté ${opening.side + 1}</span><label class="duct-check" title="Une grille : on voit à travers, R-01 ne passe pas"><input type="checkbox" data-duct-grate="${index}"${opening.grate ? ' checked' : ''}> Grille</label><button type="button" data-duct-fall-remove="${index}" title="Retirer cette ouverture">×</button></div>`));
     rows.push(...(duct.fans ?? []).map(side => `<div class="duct-row" data-duct-fan-row="${side}"><span>Ventilateur, côté ${side + 1}</span><button type="button" data-duct-fan-remove="${side}" title="Retirer ce ventilateur">×</button></div>`));
@@ -1045,7 +1109,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (edit(all => {
       const inclined = duct.incline ? all : { ...all, ducts: all.ducts.map(item => (item.id === duct.id ? { ...item, incline: true as const } : item)) };
       return layAt(inclined, duct, next);
-    })) say(degrees ? `Côté ${side + 1} en pente de ${Math.abs(degrees)}°.` : `Côté ${side + 1} à plat.`, 'info');
+    })) say(degrees ? `Côté ${side + 1} en pente de ${Math.abs(degrees)}°${Math.abs(degrees) > 31 ? ' : R-01 peut seulement la descendre' : ''}.` : `Côté ${side + 1} à plat.`, 'info');
     refresh();
   }
 
@@ -1054,7 +1118,20 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const duct = chosen();
     if (!duct || !place) return;
     const at = place.at;
-    if (what === 'fall') addFall(at);
+    if (what === 'branch') {
+      // A duct begun here (lot CONDUITS-17): the clicks lead it, no handle in the way.
+      const level = levelAlong(duct, place.side, Math.abs(duct.points[place.side]![1] - duct.points[place.side + 1]![1]) < 1e-6 ? at[0] : at[1]);
+      drawing = { storey: duct.storey ?? 0, fixed: true, points: [[at[0], at[1]]], levels: [level], level, like: duct, from: { id: duct.id, side: place.side, at } };
+      selected = undefined;
+      place = undefined;
+      hover = undefined;
+      say('Cliquez où va le nouveau conduit : il sort du mur tout droit. Double-clic ou Entrée pour finir, Échap pour annuler.', 'info');
+    } else if (what === 'up' || what === 'down') {
+      const spot = shaftPlace(duct, place.side, at);
+      // Up a metre, or to the duct over it; down to the duct under it, else to the floor.
+      if (spot) raised(spot, what === 'up' ? 1 : -MAX_DUCT_LEVEL);
+      else say('Pas la place d’une gaine ici : choisissez une partie à plat, plus longue.');
+    } else if (what === 'fall') addFall(at);
     else if (what === 'trap') addFall(at, true);
     else if (what === 'grate') addGrate(at);
     else if (what === 'fan') setFan(place.side, !(duct.fans?.includes(place.side) ?? false));
@@ -1346,7 +1423,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
 
   /** The last point of the duct being drawn taken back; the end a duct is made longer from stays (lot CONDUITS-3). */
   function dropLast() {
-    if (!drawing || drawing.points.length <= (drawing.extend ? 1 : 0)) return;
+    if (!drawing || drawing.points.length <= (drawing.extend || drawing.from ? 1 : 0)) return;
     // The points this click had raised are level again.
     if (drawing.flat?.count === drawing.points.length) {
       const { points, levels, level } = drawing.flat;
@@ -1363,6 +1440,11 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   }
 
   function finish() {
+    // Nothing led on from a shaft (lot CONDUITS-18): it stays open, when it can.
+    if (drawing?.from?.shaft && drawing.points.length < 2) {
+      cancel();
+      return;
+    }
     if (!drawing || drawing.points.length < 2) return;
     const { storey, points, extend } = drawing;
     // Lot CONDUITS-3: a duct made longer from its end keeps its id, ends and what it carries.
@@ -1385,9 +1467,13 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     let reason: string | undefined;
     // A branch pulled out of a duct (lot EXTRUDE-1) takes its style: a junction joins two ducts of one width.
     const like = drawing.like;
+    const shafted = Boolean(drawing.from?.shaft);
     const style = styleOf(like);
     const next = edit(all => {
       const levels = drawing!.levels.some(value => Math.abs(value) > 1e-6) ? [...drawing!.levels] : undefined;
+      const from = drawing!.from;
+      if (from?.shaft) return leadShaft(all, from.id, from.shaft.opening, points, drawing!.levels, { look: style.look, light: style.light, width: style.width, incline: true, rampless: [true, true] },
+        { incline: true, rampless: [true, true], ...(style.fill !== 'none' ? { fill: style.fill } : {}), ...(style.leds ? { leds: true as const } : {}) });
       const made = interpretDuct(all, points, undefined, style.height, 0, { look: style.look, light: style.light, width: style.width, incline: true, rampless: [true, true], storey, ...(levels ? { levels } : {}) });
       // Lot CONDUITS-2: its insides.
       // Lot CONDUITS-5: its climbs are continuous slopes (greg 2026-12-19: no ramp in the middle by default).
@@ -1401,12 +1487,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       selected = next.ducts.find(item => !before.has(item.id))?.id;
       point = undefined;
       place = undefined;
-      say(like ? `Branche posée, raccordée au conduit ${ductName(like.id)} : tirez encore une face pour continuer.` : 'Conduit posé : cliquez un bout pour le fermer, l’équiper d’une trappe ou le prolonger ; un endroit du conduit pour un trou ou une grille.', 'info');
+      say(shafted ? `Conduit posé au bout de la gaine du conduit ${ductName(like!.id)}.` : like ? `Branche posée, raccordée au conduit ${ductName(like.id)} : tirez encore une face pour continuer.` : 'Conduit posé : cliquez un bout pour le fermer, l’équiper d’une trappe ou le prolonger ; un endroit du conduit pour un trou ou une grille.', 'info');
     } else if (reason) say(points.length > 2 ? `${reason} Retour arrière enlève le dernier point.` : reason);
     refresh();
   }
 
   function cancel() {
+    // A duct begun on another one: that one is chosen again.
+    if (drawing?.from) selected = drawing.from.id;
     drawing = undefined;
     hover = undefined;
     say(undefined);
@@ -1431,7 +1519,107 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const hit = surfaceHit(host.surfaces(), origin, direction);
     const found = hit ? planElementOf(whole, hit.entity) : undefined;
     const under = hit ? { id: found?.kind === 'duct' ? found.id : '', hit: hit.at, distance: hit.distance } : undefined;
-    return ductFaceAt(whole, origin, direction, under, step(), selected);
+    const face = ductFaceAt(whole, origin, direction, under, step(), selected);
+    return face && openFace(whole, face);
+  }
+  /**
+   * How the duct being drawn reaches a side of another one (lots CONDUITS-4, CONDUITS-17): that side,
+   * or the one after or before it when it has no place left (a click on a corner, near an end).
+   */
+  function joinTo(other: PlanDuct, clicked: number, at: Point): { side: number; points: [number, number][]; start?: [number, number] } | undefined {
+    const whole = plan();
+    const last = drawing?.points.at(-1);
+    if (!whole || !drawing || !last) return undefined;
+    const out = drawing.points.length === 1 ? drawing.from : undefined;
+    for (const side of [clicked, clicked - 1, clicked + 1]) {
+      const [a, b] = [other.points[side], other.points[side + 1]];
+      if (!a || !b) continue;
+      const k = Math.abs(a[1] - b[1]) < 1e-6 ? 1 : 0;
+      const way = last[k] > a[k] ? 1 : -1;
+      const spots = spotsOn(whole, other.id, side, way);
+      if (!out) {
+        const points = joinPoints(last, [a, b], at, spots);
+        if (points) return { side, points };
+        continue;
+      }
+      // Straight from the wall of one duct to the other's: the first side out of the first one.
+      const along = nearestSpot(spots, at[1 - k]!);
+      if (along === undefined) continue;
+      const tip: [number, number] = k ? [along, a[1]] : [a[0], along];
+      const left = leavePoints(whole, out.id, out.side, out.at, tip);
+      if ('reason' in left) continue;
+      const before = left.added.at(-2) ?? left.start;
+      const end = left.added.at(-1)!;
+      // It arrives across that side, where it can be joined.
+      if (Math.abs(before[1 - k]! - end[1 - k]!) < 1e-6 && spots.some(([from, to]) => end[1 - k]! >= from - 1e-6 && end[1 - k]! <= to + 1e-6)) return { side, points: left.added, start: left.start };
+    }
+    return undefined;
+  }
+  /** The ball of the place clicked on a duct, and where a shaft may come out there (lot CONDUITS-18). */
+  function placeBall(): { spot: ShaftPlace; at: Vec3 } | undefined {
+    const whole = plan();
+    const duct = chosen();
+    const spot = place && !drawing && whole && duct && shaftPlace(duct, place.side, place.at);
+    return whole && duct && spot ? { spot, at: [spot.at[0], ductBase(whole, duct) + spot.roof + 0.04, spot.at[1]] } : undefined;
+  }
+  /** That ball under a client point: dragged up or down, a shaft comes out of the duct. */
+  function liftAt(x: number, y: number): ShaftPlace | undefined {
+    const ball = placeBall();
+    if (!ball) return undefined;
+    const [bx, by] = host.project(ball.at);
+    return Math.hypot(bx - x, by - y) <= GRAB ? ball.spot : undefined;
+  }
+  /** How high the pointer aims on the vertical line of a place. */
+  function heightAt(spot: ShaftPlace, x: number, y: number): number | undefined {
+    const whole = plan();
+    const duct = whole?.ducts.find(item => item.id === spot.id);
+    if (!whole || !duct) return undefined;
+    const { origin, direction } = ray(x, y);
+    const base = ductBase(whole, duct) + spot.roof;
+    const hit = rayAxis(origin as Vec3, direction as Vec3, [spot.at[0], base, spot.at[1]], 'y');
+    return hit && hit.t;
+  }
+  /** A shaft shown before it is laid: its edges, and its end. */
+  function shaftGuides(whole: FloorPlan, spot: { id: string; at: Point }, shaft: PulledShaft): Guide[] {
+    const duct = whole.ducts.find(item => item.id === spot.id);
+    if (!duct) return [];
+    const { OUTER } = ductSpan(duct);
+    const base = ductBase(whole, duct);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => [spot.at[0] + x! * OUTER, spot.at[1] + z! * OUTER] as const);
+    const points = corners.flatMap(([x, z], index) => {
+      const [nx, nz] = corners[(index + 1) % 4]!;
+      return [x, base + shaft.low, z, x, base + shaft.high, z, ...[shaft.low, shaft.high].flatMap(y => [x, base + y, z, nx, base + y, nz])];
+    });
+    return [{ points, color: shaft.opening.to ? MOVE : HOT }];
+  }
+  /** That ball pulled up or down and let go (lot CONDUITS-18): its shaft, and the duct led on from its end by the next clicks. */
+  function raised(spot: ShaftPlace, by: number) {
+    const whole = plan();
+    const duct = whole?.ducts.find(item => item.id === spot.id);
+    const shaft = whole && pulledShaft(whole, spot, by);
+    if (!whole || !duct || !shaft) {
+      say(by < 0 ? 'Pas la place vers le bas : le conduit est trop près du sol. Montez-le d’abord, ou tirez vers le haut.' : 'Tirez plus loin.');
+      refresh();
+      return;
+    }
+    const joined = shaft.opening.to;
+    const laid = shaft.stands ? Boolean(edit(all => layShaft(all, duct.id, shaft.opening))) : false;
+    if (shaft.stands && !laid) {
+      refresh();
+      return;
+    }
+    place = undefined;
+    point = undefined;
+    if (joined) {
+      selected = duct.id;
+      say(`Gaine posée : elle rejoint le conduit ${ductName(joined)}. R-01 y tombe, il n’y remonte pas.`, 'info');
+    } else {
+      drawing = { storey: duct.storey ?? 0, fixed: true, points: [[spot.at[0], spot.at[1]]], levels: [shaft.level], level: shaft.level, like: duct, from: { id: duct.id, side: spot.side, at: spot.at, shaft, laid } };
+      selected = undefined;
+      hover = undefined;
+      say(laid ? 'Gaine posée. Cliquez où le conduit continue, ou Échap pour la laisser ouverte.' : 'Cliquez où le conduit continue en bas : la gaine y mène. Échap pour annuler.', 'info');
+    }
+    refresh();
   }
   /** A face lit (lot EXTRUDE-1): its frame, and an arrow out of it the way it pulls. */
   function faceGuides(whole: FloorPlan, face: DuctFace): Guide[] {
@@ -1483,7 +1671,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (!points) {
       say(length < branchReach(duct) - 1e-6
         ? `Tirez plus loin : la branche sort du mur à ${metres(branchReach(duct))} du milieu du conduit.`
-        : 'Branche impossible ici : trop près d’un coin ou d’un bout du conduit, tirez un côté plus loin de ses coins.');
+        : 'Branche impossible sur ce côté : pas de partie à plat assez longue pour elle.');
       refresh();
       return;
     }
@@ -1579,19 +1767,22 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         }
         // Another duct clicked (lot CONDUITS-4): the tracing ends square on its side and joins it.
         const target = drawing.points.length ? ductAt(event.clientX, event.clientY, drawing.storey) : undefined;
-        const other = target && target.id !== drawing.extend?.id ? ducts().find(item => item.id === target.id && (item.storey ?? 0) === drawing!.storey) : undefined;
+        const other = target && target.id !== drawing.extend?.id && !(target.id === drawing.from?.id && drawing.points.length === 1) ? ducts().find(item => item.id === target.id && (item.storey ?? 0) === drawing!.storey) : undefined;
         const spot = other && target ? sideAt(other.points, target.at, ductSpan(other).OUTER + 0.12) : undefined;
         if (other && target && spot) {
-          const joined = joinPoints(drawing.points.at(-1)!, [other.points[spot.side]!, other.points[spot.side + 1]!], target.at);
+          const reached = joinTo(other, spot.side, target.at);
+          const joined = reached?.points;
           if (!joined) {
-            say(`Raccord impossible ici : arrivez sur le conduit ${ductName(other.id)} par le travers, loin de ses bouts.`);
+            say(`Raccord impossible ici : arrivez sur le conduit ${ductName(other.id)} par le travers, sur une partie à plat.`);
             refresh();
             return true;
           }
+          const begun = drawing.points[0]!;
+          if (reached.start) drawing.points[0] = reached.start;
           drawing.points.push(...joined);
           // At the other's height there (lot CONDUITS-15): the last side climbs to it.
-          const [a, b, tip] = [other.points[spot.side]!, other.points[spot.side + 1]!, joined.at(-1)!];
-          const theirs = levelAlong(other, spot.side, Math.abs(a[1] - b[1]) < 1e-6 ? tip[0] : tip[1]);
+          const [a, b, tip] = [other.points[reached.side]!, other.points[reached.side + 1]!, joined.at(-1)!];
+          const theirs = levelAlong(other, reached.side, Math.abs(a[1] - b[1]) < 1e-6 ? tip[0] : tip[1]);
           drawing.levels.push(...joined.map((_, index) => (index === joined.length - 1 ? theirs : drawing!.level)));
           const name = other.id;
           finish();
@@ -1599,6 +1790,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
           else {
             drawing.points.splice(-joined.length);
             drawing.levels.splice(-joined.length);
+            drawing.points[0] = begun;
           }
           refresh();
           return true;
@@ -1644,7 +1836,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         refresh();
         return true;
       }
-      const grabbed = grabAt(event.clientX, event.clientY);
+      const { grabbed, face } = under(event.clientX, event.clientY);
       const duct = chosen();
       if (grabbed && duct) {
         if (grabbed.gizmo) {
@@ -1712,16 +1904,39 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       }
       // A face of a duct pressed (lot EXTRUDE-1): pulled, it makes the duct longer or branches it;
       // released in place, the click below.
-      const face = !event.shiftKey ? faceAt(event.clientX, event.clientY) : undefined;
-      if (face) {
+      if (face && !event.shiftKey) {
         event.target.setPointerCapture(event.pointerId);
         pull = { pointer: event.pointerId, x: event.clientX, y: event.clientY, face, started: false, length: 0 };
+        return true;
+      }
+      // The ball of the place clicked (lot CONDUITS-18): dragged up or down, a shaft comes out there.
+      const spot = event.shiftKey ? undefined : liftAt(event.clientX, event.clientY);
+      const from = spot && heightAt(spot, event.clientX, event.clientY);
+      if (spot && from !== undefined) {
+        event.target.setPointerCapture(event.pointerId);
+        rising = { pointer: event.pointerId, x: event.clientX, y: event.clientY, place: spot, from, started: false };
         return true;
       }
       return clickDuct(event.clientX, event.clientY, event.shiftKey) ?? startDrawing(event, event.target);
     },
     pointerMove(event: PointerEvent): boolean {
       if (!open) return false;
+      if (rising && event.pointerId === rising.pointer) {
+        if (!rising.started && Math.hypot(event.clientX - rising.x, event.clientY - rising.y) > 6) {
+          rising.started = true;
+          say('Tirez vers le haut ou vers le bas : une gaine sort du conduit. Lâchez pour la poser.', 'info');
+          refresh();
+        }
+        const height = rising.started ? heightAt(rising.place, event.clientX, event.clientY) : undefined;
+        const whole = plan();
+        if (whole && height !== undefined) {
+          rising.shaft = pulledShaft(whole, rising.place, Math.round((height - rising.from) / 0.05) * 0.05);
+          const shown = canvas();
+          if (shown) shown.dataset.ductLifted = rising.shaft ? `${rising.shaft.opening.face}:${rising.shaft.opening.shaft}${rising.shaft.opening.to ? `>${rising.shaft.opening.to}` : ''}` : '';
+          drawGuides();
+        }
+        return true;
+      }
       if (pull && event.pointerId === pull.pointer) {
         if (!pull.started && Math.hypot(event.clientX - pull.x, event.clientY - pull.y) > 6) {
           pull.started = true;
@@ -1743,8 +1958,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         return true;
       }
       // A face of a duct under the pointer, lit (lot EXTRUDE-1): pressed and pulled, it grows.
-      if (!event.buttons && !drawing && !drag && !press && !picking) {
-        const face = faceAt(event.clientX, event.clientY);
+      if (!event.buttons && !drawing && !drag && !press && !picking && !rising) {
+        const { face } = under(event.clientX, event.clientY);
         const key = (item?: DuctFace) => (item ? `${item.id}:${item.kind}:${item.index}:${item.anchor.join(',')}` : '');
         if (key(face) !== key(faceHover)) {
           faceHover = face;
@@ -1754,6 +1969,15 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       return moveRest(event);
     },
     pointerUp(event: PointerEvent, keep: boolean): boolean {
+      if (rising && event.pointerId === rising.pointer) {
+        const done = rising;
+        rising = undefined;
+        delete canvas()?.dataset.ductLifted;
+        const height = keep && done.started ? heightAt(done.place, event.clientX, event.clientY) : undefined;
+        if (height !== undefined) raised(done.place, Math.round((height - done.from) / 0.05) * 0.05);
+        else refresh();
+        return true;
+      }
       if (pull && event.pointerId === pull.pointer) {
         const done = pull;
         pull = undefined;
@@ -2062,7 +2286,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         }
         return { plan: current };
       });
-      if (!ok && done.insert !== undefined) point = undefined;
+      if (!ok && done.insert !== undefined) {
+        point = undefined;
+        // No room for a point there, and none pulled: a click on that place of the duct (lot CONDUITS-17).
+        if (!done.moved) {
+          place = placeOn(duct.id, done.start);
+          say(undefined);
+        }
+      }
       refresh();
       return true;
   }
