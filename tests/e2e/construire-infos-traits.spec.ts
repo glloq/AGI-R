@@ -34,7 +34,7 @@ test('vue 3D : infos de la sélection et traits cachés ou montrés depuis la ba
   await lines.click();
   await expect(lines).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveAttribute('data-edit-lines', 'false');
-  await selectEntity(page, 'banc-assise');
+  await selectEntity(page, 'banc-remplacants');
   await selectEntity(page, 'marche-2');
   await expect(labels).toBeHidden();
 

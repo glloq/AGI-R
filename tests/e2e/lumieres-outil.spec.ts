@@ -58,9 +58,9 @@ test('« Lampes » : toutes les lampes par endroit, posées sans recharger la vu
     expect(panel.size).toEqual([0.6, 0.04, 0.6]);
     expect(panel.mechanism).toMatchObject({ style: 'ceiling' });
   }).toPass();
-  // The glowing lines: two types, opened on their model in the tool of the lines.
+  // The glowing lines: two types and three shapes of light (question 3194), opened on their model in the tool of the lines.
   await side.getByRole('button', { name: 'Veilleuses' }).click();
   await expect(left.locator('[data-route-tool="glow"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(left.locator('[data-catalog-route="glow:veilleuses"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(left.locator('[data-catalog-route^="glow:"]')).toHaveCount(2);
+  await expect(left.locator('[data-catalog-route^="glow:"]')).toHaveCount(5);
 });
