@@ -69,7 +69,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | Liens directs | 400 | refus au-delà |
 | Réactions / mémoires | 128 / 64 | refus au-delà |
 | Objets, triangles, vraies lampes par vue | 250, 70 000, 4 | repère de fluidité, affiché par la jauge ([180](../180-limites-d-un-niveau.md)) |
-| Lampes de pièce sans ombre, à la fois | 16 | les plus utiles sont gardées |
+| Lampes de pièce sans ombre | sans limite ([209](../209-lampes-sans-limite.md)) | chaque pièce ne calcule que les siennes ; la vue d’édition n’en allume que quelques-unes, « Tester » les montre toutes |
 | Projections photo / branches d'un laser | 3 par salle / 8 | plafond identique dans tous les profils |
 
 ## Ce qui n'existe pas

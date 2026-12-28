@@ -17,7 +17,7 @@ Constaté en images sur l'Usine complète et Complexe, profil Normal :
 - Toute lampe ponctuelle suit `lampFalloff` (`src/content/light-shape.ts`) : un cœur doux au lieu d'un point, une fin progressive. La portée logique garde un tiers de la fenêtre : capteurs et énigmes ne changent pas.
 - Une lampe de plafond envoie 30 % de sa lumière au-dessus d'elle.
 - Une lampe du plan 2D atteint le sol quelle que soit la hauteur de sa pièce, avec une force proportionnée.
-- Sans ombre, une lampe de pièce est calculée aux sommets dans tous les profils, 16 à la fois. Les lampes à ombre et les spots restent par pixel.
+- Sans ombre, une lampe de pièce est calculée aux sommets dans tous les profils (16 à la fois alors, sans limite depuis [docs/209](209-lampes-sans-limite.md)). Les lampes à ombre et les spots restent par pixel.
 - Murs, sols et plafonds n'ont plus d'aplats ; les objets et R-01 les gardent, le contour noir aussi.
 
 ## 3. Mesures
@@ -37,4 +37,4 @@ Images par seconde, rendu logiciel, Normal, 1000 × 620, R-01 qui tourne, passes
 
 - Les petits reflets des lampes sans ombre sur les sols brillants ne sont plus calculés ; ceux de l'environnement restent.
 - La vue d'édition garde ses lampes par pixel (décor non découpé), avec la même loi mais seulement cinq à la fois.
-- Au-delà de 16 lampes, les plus proches de R-01 gagnent.
+- ~~Au-delà de 16 lampes, les plus proches de R-01 gagnent.~~ Plus de limite depuis [docs/209](209-lampes-sans-limite.md).

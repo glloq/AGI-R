@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
-import { FIXED_LIGHTS, followPlan, planLights } from '../src/content/light-budget';
+import { followPlan, planLights } from '../src/content/light-budget';
 import { LAMP_UP, lampFalloff, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Entity } from '../src/content/room';
@@ -45,14 +45,14 @@ describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
     expect(plan.culled).toBe(0);
   });
 
-  it('un spot d’indice n’est jamais sur le chemin fixe ; au-delà de la table, les lampes gardent leur luminaire seul', () => {
-    const lights = [clue, ...Array.from({ length: FIXED_LIGHTS + 3 }, () => plain)];
+  it('un spot d’indice n’est jamais sur le chemin fixe ; toutes les autres lampes y ont leur place, sans limite (docs/209)', () => {
+    const lights = [clue, ...Array.from({ length: 200 }, () => plain)];
     const plan = planLights(lights, 'eco', false);
     expect(plan.enabled[0]).toBe(true);
     expect(plan.casting[0]).toBe(true);
     expect(plan.fixed[0]).toBe(false);
-    expect(plan.fixed.filter(Boolean).length).toBe(FIXED_LIGHTS);
-    expect(plan.culled).toBe(3);
+    expect(plan.fixed.slice(1).every(Boolean)).toBe(true);
+    expect(plan.culled).toBe(0);
     // A lamp is never both a dynamic light and a fixed one.
     for (const profile of ['eco', 'normal', 'fluid'] as const) {
       const mixed = planLights([clue, plain, shadowed, plain, shadowed, plain, plain, plain, shadowed], profile, true);
@@ -73,17 +73,16 @@ describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
     expect(eco.culled).toBe(3);
   });
 
-  it('les places du chemin fixe suivent le robot : les plus proches d’abord, sans changer leur nombre', () => {
-    const lights = Array.from({ length: FIXED_LIGHTS + 4 }, () => ({ ...plain, group: 'point|false' }));
-    const base = planLights(lights, 'eco', false);
-    expect(base.fixed.filter(Boolean).length).toBe(FIXED_LIGHTS);
-    // The robot stands by the last lamps: they take the places of the first ones.
-    const priority = lights.map((_, index) => lights.length - index);
-    const next = followPlan(lights, base, priority);
-    expect(next.fixed.filter(Boolean).length).toBe(FIXED_LIGHTS);
-    expect(next.fixed.slice(0, 4)).toEqual([false, false, false, false]);
-    expect(next.fixed.slice(4).every(Boolean)).toBe(true);
-    expect(next.enabled.some(Boolean)).toBe(false);
+  it('R-01 change de pièce : les lumières par pixel changent de lampe, celles qui restent sont toutes éclairées au sommet', () => {
+    const lights = Array.from({ length: 20 }, () => ({ ...shadowed, group: 'point|true' }));
+    const base = planLights(lights, 'normal', false);
+    const next = followPlan(lights, base, lights.map((_, index) => lights.length - index));
+    expect(next.enabled.filter(Boolean).length).toBe(base.enabled.filter(Boolean).length);
+    expect(next.enabled.at(-1)).toBe(true);
+    next.fixed.forEach((fixed, index) => expect(fixed).toBe(!next.enabled[index]));
+    // The editor's view has no fixed path: a swap gives none.
+    const edit = planLights(lights, 'normal', false, 'budget', false);
+    expect(followPlan(lights, edit, lights.map((_, index) => -index)).fixed.some(Boolean)).toBe(false);
   });
 });
 
@@ -97,12 +96,17 @@ function compiled() {
   return { material, shader };
 }
 
+type Compiled = ReturnType<typeof compiled>['shader'];
+/** The table of the lamps the shaders read, and one of its texels. */
+const table = (shader: Compiled) => shader.uniforms.agiFixedLamps!.value as T.DataTexture;
+const texel = (shader: Compiled, column: number, row: number) => [...(table(shader).image.data as Float32Array).slice((row * 4 + column) * 4, (row * 4 + column) * 4 + 4)];
+
 describe('chemin fixe : correctif des matériaux éclairés', () => {
   it('calcule la lumière au sommet et l’ajoute au diffus, dans le shader de Three.js tel qu’installé', () => {
     const { material, shader } = compiled();
     expect(shader.vertexShader).toContain('vAgiFixed = agiFixedLight( agiFixedWorld.xyz, inverseTransformDirection( transformedNormal, viewMatrix ), agiFixedWorld.xyz + mat3( modelMatrix ) * agiFixedCell );');
     expect(shader.vertexShader).toContain('attribute vec3 agiFixedCell;');
-    expect(shader.vertexShader).toContain('for ( int i = 0; i < agiFixedCount; i ++ )');
+    expect(shader.vertexShader).toContain('for ( int i = 0; i < everywhere + own.y; i ++ )');
     expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n#endif\n#include <lights_fragment_maps>');
     // Inside a duct (GR-11), the lamps lit at the vertices do not reach either.
     expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * agiOpenAir * BRDF_Lambert( material.diffuseColor );');
@@ -136,7 +140,7 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     expect(chunk).toContain('return smoothstep( coneCosine, penumbraCosine, angleCosine );');
     const { shader } = compiled();
     expect(shader.vertexShader).toContain(`max( pow( away, ${FIXED_DECAY.toFixed(1)} ), 0.01 )`);
-    expect(shader.vertexShader).toContain('smoothstep( shape.y, shape.z, dot( - toLight, agiFixedAxis[ i ] ) )');
+    expect(shader.vertexShader).toContain('smoothstep( cone.w, color.w, dot( - toLight, cone.xyz ) )');
     // A dynamic lamp and a fixed one decay alike.
     expect(new T.PointLight('#fff', 1, 6, FIXED_DECAY).decay).toBe(FIXED_DECAY);
   });
@@ -153,26 +157,37 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     expect(at(lampRange(range) * 0.95) / brightest).toBeLessThan(0.01);
   });
 
-  it('n’écrit que les lampes allumées, dans l’ordre, et s’arrête à la taille de la table', () => {
+  it('range les lampes allumées par pièce : un sommet ne lit que celles de la sienne, et celles hors des pièces (docs/209)', () => {
     const { shader } = compiled();
-    const lamp = (x: number, power: number) => ({ position: new T.Vector3(x, 2, 0), color: new T.Color(power, power, power), range: 6, room: 0 });
-    writeFixedLights([lamp(1, 0), lamp(2, 3), lamp(3, 0), lamp(4, 5)]);
-    expect(shader.uniforms.agiFixedCount!.value).toBe(2);
-    // Flat arrays, x, y, z of each lamp in turn: Three.js sends them as they are (lot OPTIM-IMAGE).
-    const positions = shader.uniforms.agiFixedPosition!.value as Float32Array;
-    expect(positions).toBeInstanceOf(Float32Array);
-    expect([positions[0], positions[3]]).toEqual([2, 4]);
-    expect(positions.length).toBe(FIXED_LIGHTS * 3);
-    writeFixedLights(Array.from({ length: FIXED_LIGHTS + 5 }, (_, index) => lamp(index, 1)));
-    expect(shader.uniforms.agiFixedCount!.value).toBe(FIXED_LIGHTS);
-    // A spot gives its cone, a point lamp the « no cone » mark.
-    writeFixedLights([{ ...lamp(0, 1), spot: { axis: new T.Vector3(0, -1, 0), coneCos: 0.8, penumbraCos: 0.9 }, room: 2 }, lamp(1, 1)]);
-    const shapes = shader.uniforms.agiFixedShape!.value as Float32Array;
-    expect(shapes.length).toBe(FIXED_LIGHTS * 4);
-    expect([...shapes.slice(0, 4)].map(value => Number(value.toFixed(4)))).toEqual([6, 0.8, 0.9, 2]);
-    expect([...shapes.slice(4, 8)]).toEqual([6, -2, 1, 0]);
+    const lamp = (x: number, power: number, room = 0) => ({ position: new T.Vector3(x, 2, 0), color: new T.Color(power, power, power), range: 6, room });
+    writeFixedLights([lamp(1, 0), lamp(2, 3, 2), lamp(3, 0, 1), lamp(4, 5, 1), lamp(5, 1), lamp(6, 1, 2.4)]);
+    expect(shader.uniforms.agiFixedCount!.value).toBe(4);
+    expect(shader.uniforms.agiFixedCommon!.value).toBe(1);
+    // Rooms 0, 1, 2 in turn; the order of the level inside a room.
+    expect([0, 1, 2, 3].map(row => texel(shader, 0, row)[0])).toEqual([5, 4, 2, 6]);
+    // The fourth column: first lamp and count of a room; a room without a lamp has none.
+    expect([0, 1, 2, 3].map(room => texel(shader, 3, room).slice(0, 2))).toEqual([[0, 1], [1, 1], [2, 2], [0, 0]]);
+    // A spot gives its cone, a point lamp the « no cone » mark, a strip of a duct its own.
+    expect(texel(shader, 1, 1)[3]).toBe(-2);
+    expect(texel(shader, 1, 3)[3]).toBe(-3);
+    writeFixedLights([{ ...lamp(0, 1), spot: { axis: new T.Vector3(0, -1, 0), coneCos: 0.8, penumbraCos: 0.9 }, room: 2 }]);
+    expect([...texel(shader, 1, 0), texel(shader, 2, 0)[3]!].map(value => Number(value.toFixed(4)))).toEqual([0, -1, 0, 0.8, 0.9]);
     writeFixedLights([]);
     expect(shader.uniforms.agiFixedCount!.value).toBe(0);
+    expect(texel(shader, 3, 2)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('la table grandit avec le niveau, sans rien recompiler ; la même liste ne la renvoie pas', () => {
+    const { shader } = compiled();
+    const many = Array.from({ length: 300 }, (_, index) => ({ position: new T.Vector3(index, 2, 0), color: new T.Color(1, 1, 1), range: 6, room: 1 + index % 100 }));
+    writeFixedLights(many);
+    expect(shader.uniforms.agiFixedCount!.value).toBe(300);
+    expect(table(shader).image.height).toBeGreaterThanOrEqual(300);
+    expect(texel(shader, 3, 100).slice(0, 2)).toEqual([297, 3]);
+    const { version } = table(shader);
+    writeFixedLights(many);
+    expect(table(shader).version).toBe(version);
+    writeFixedLights([]);
   });
 });
 
@@ -223,6 +238,17 @@ describe('lampes de la salle sur le chemin fixe', () => {
     expect(lights.fixable).toEqual([]);
   });
 
+  it('vue d’édition : les lampes de l’auteur suivent la vue, celles du bout du niveau s’allument aussi (docs/209)', () => {
+    const { lights, scene, world } = room(...Array.from({ length: 20 }, (_, index) => light(`l${index}`, 'point', false, index)));
+    const lit = () => scene.children.filter(child => (child as T.Light).isLight && child.visible).map(child => child.position.x).sort((a, b) => a - b);
+    lights.setBudget('normal', true, 'budget', false);
+    lights.update(world);
+    lights.follow([19, 2, 0]);
+    expect(lit()).toEqual([15, 16, 17, 18, 19]);
+    lights.follow([0, 2, 0]);
+    expect(lit()).toEqual([0, 1, 2, 3, 4]);
+  });
+
   it('une lampe éteinte quitte la table sans rien compiler ; rallumée, elle y revient', () => {
     const { lights, scene, world } = room(light('a', 'point', false, -1), light('b', 'point', false, 1, false));
     const { shader } = compiled();
@@ -232,9 +258,8 @@ describe('lampes de la salle sur le chemin fixe', () => {
     // Two lamps on the fixed path, one of them lit.
     expect(lights.fixedCount).toBe(2);
     expect(shader.uniforms.agiFixedCount!.value).toBe(1);
-    const colors = shader.uniforms.agiFixedColor!.value as Float32Array;
     // Colour times candela (4 × 9 for a point lamp), brought to the soft law (`lampGain`).
-    expect(colors[0]).toBeCloseTo(new T.Color('#fff4e0').r * 36 * lampGain(6), 5);
+    expect(texel(shader, 2, 0)[0]).toBeCloseTo(new T.Color('#fff4e0').r * 36 * lampGain(6), 5);
     expect(lights.update(world)).toBe(false);
     // The editor's « everything lit » preview lights the second one.
     expect(lights.update(world, true)).toBe(true);
@@ -263,15 +288,13 @@ describe('lampes de la salle sur le chemin fixe', () => {
     lights.setBudget('eco', true);
     lights.update(world);
     lights.prepare(scene);
-    const axis = shader.uniforms.agiFixedAxis!.value as Float32Array;
     // Pitch −90°: straight down.
-    expect(axis[1]).toBeCloseTo(-1, 5);
-    const shape = shader.uniforms.agiFixedShape!.value as Float32Array;
+    expect(texel(shader, 1, 0)[1]).toBeCloseTo(-1, 5);
     // The visual shape, wider than the logical one (range 6, half-angle 0.5): the same as the
     // light of the renderer it stands for (content/light-shape.ts).
     const reference = scene.children.find(child => (child as T.SpotLight).isSpotLight) as T.SpotLight;
     // Single precision, as the shader reads them (the vectors of before were sent the same way).
-    const [range, cone, full] = shape;
+    const [range, cone, full] = [texel(shader, 0, 0)[3], texel(shader, 1, 0)[3], texel(shader, 2, 0)[3]];
     expect(range).toBe(Math.fround(reference.distance));
     expect(range).toBeCloseTo(visualRange(6), 5);
     expect(cone).toBeCloseTo(Math.cos(reference.angle), 6);

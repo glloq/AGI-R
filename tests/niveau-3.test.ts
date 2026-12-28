@@ -1,5 +1,4 @@
 // Level 3 (docs/204): its document, then the shift played from the capsule to CLERK's way out.
-import { FIXED_LIGHTS, plannedLights } from '../src/content/light-budget';
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
@@ -150,8 +149,6 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     for (const route of level.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
     expect(handIssues(level)).toEqual([]);
     expect(levelIssues(level)).toEqual([]);
-    // Beyond the sixteen lamps the renderer lights at once, the last ones of the level stay dark.
-    expect(plannedLights(level.entities).length).toBeLessThanOrEqual(FIXED_LIGHTS);
     const [objects, view, , lamps] = limitLines(analyzeLevel({ room: level }));
     expect(objects!.percent, objects!.text).toBeLessThanOrEqual(100);
     expect(view!.percent, `${view!.text} ${view!.room}`).toBeLessThanOrEqual(100);
