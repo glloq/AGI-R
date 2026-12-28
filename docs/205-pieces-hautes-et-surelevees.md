@@ -34,7 +34,7 @@ Retours de greg après essai (2026-12-28) : les contrôles renvoyaient au plan 2
 - **Portes et trappes** : on clique un mur à la hauteur de l'étage voulu ; une ouverture se glisse sur tout mur de tout étage et garde ses réglages.
 - **Marches en option** : une nouvelle ouverture vers une pièce plus basse n'en a pas. La case « Marches jusqu'à l'ouverture » de l'inspecteur les pose. Celles des niveaux existants ne bougent pas.
 - **Plus de renvoi au plan 2D** : l'inspecteur dit « Modifier dans l'outil Pièces » ou « … Conduits » et ouvre l'outil dans la vue, le bon étage et la bonne pièce choisis. L'arborescence et la fiche du niveau aussi. Le plan 2D ne s'ouvre plus que par le bouton de l'en-tête.
-- Un niveau sans plan (ancien fichier) reçoit ses pièces à la première action de l'outil.
+- Un niveau sans plan (ancien fichier, modèle) : ses murs deviennent une pièce dès que l’outil « Pièces » s’ouvre.
 
 Code : `src/content/room-stack.ts` (`stackRoom`, `moveOpening`), `withStepsOnlyAsked` (`floor-plan.ts`), `withFloorPlan` (`plan-from-shell.ts`).
 

@@ -20,7 +20,7 @@ import { floorPlanSchema } from '../content/room';
 import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, MAX_ELEVATION, MAX_ROOM_HEIGHT, ROOM_ELEVATIONS, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
 import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, placeRoom, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
 import type { PlanElement } from '../content/floor-plan-element';
-import { withFloorPlan } from '../content/plan-from-shell';
+import { planFromShell, withFloorPlan } from '../content/plan-from-shell';
 import { stackRoom } from '../content/room-stack';
 import { movedPart, roomLevelsNote, roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
@@ -442,7 +442,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const room = host.room();
     if (!room) return;
     try {
-      if (host.commitPlan(withFloorPlan(room))) say('Ce niveau n’avait pas encore de pièces modifiables : c’est fait (Ctrl+Z pour revenir). Recommencez votre geste.', 'info');
+      if (host.commitPlan(withFloorPlan(room))) say('Les pièces de ce niveau se règlent maintenant ici (Ctrl+Z pour revenir).', 'info');
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
     }
@@ -1643,6 +1643,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         host.hide?.([]);
         inspect();
       }
+      // An old level, or a model: the walls it has become a room as soon as the tool is taken.
+      const room = value ? host.room() : undefined;
+      if (room && !plan() && planFromShell(room)) giveRooms();
       refresh();
     },
     /** An object was chosen elsewhere: the inspector is its own, nothing of the plan stays chosen. */

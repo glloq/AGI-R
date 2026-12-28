@@ -82,3 +82,18 @@ test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, 
   await expect(side.locator('[data-room-top]')).toHaveValue('1');
   await shot(page, '6-outil');
 });
+
+// A level made from a model has no plan of rooms yet: its walls become a room when the tool is taken (PIECES-24).
+test('un niveau tiré d’un modèle : ses murs deviennent une pièce dès que l’outil « Pièces » s’ouvre', async ({ page }) => {
+  await page.goto('./?page=studio&scene=noir');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator(hooks.open.nouvelleScene).click();
+  await page.locator('[data-new-template]').evaluate(d => { (d as HTMLDetailsElement).open = true; });
+  await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
+  await page.locator(hooks.creerEtEditer).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await page.locator(hooks.leftTab.outils).click();
+  await page.locator('[data-left-tools] [data-tool-tile="rooms"]').click();
+  await expect(page.locator('[data-room-message]')).toContainText('se règlent maintenant ici');
+  await expect(page.locator('[data-room-item]')).toHaveCount(1);
+});

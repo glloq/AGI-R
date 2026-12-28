@@ -17,7 +17,6 @@ import type { TerminalEditor } from './terminal-editor';
 import type { SoundEditor } from './sound-editor';
 import type { MeshEditor } from './mesh-editor';
 import { asNewLevel } from '../content/new-level';
-import { withFloorPlan } from '../content/plan-from-shell';
 import { NEW_SCENE_STYLES } from '../content/new-scene-styles';
 import { planPreviewSvg } from './plan-preview';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
@@ -495,9 +494,9 @@ export function mountLabEditing(lab: LabEditingHost) {
     event.preventDefault();
     const values = new FormData(newRoom);
     try {
-      const room = asNewLevel(withFloorPlan(buildTemplate(String(values.get('template')) as TemplateId, {
+      const room = asNewLevel(buildTemplate(String(values.get('template')) as TemplateId, {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
-      })));
+      }));
       newRoomDialog.close();
       guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id });
