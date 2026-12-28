@@ -1,6 +1,6 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
-import { partAt, wholeOf, type BlockPart } from '../content/collision-bodies';
+import { partAt, turnedOf, wholeOf, type BlockPart } from '../content/collision-bodies';
 import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 import { boxesMeet, extentX, extentZ, type BoxContact } from './boxes2d';
@@ -67,6 +67,9 @@ function overlaps(a: Position, sizeA: Position, b: Position, sizeB: Position) {
     Math.abs(a[axis] - b[axis]) < (sizeA[axis] + sizeB[axis]) / 2 - EPSILON,
   );
 }
+
+/** Whether a box over a cell of a solid that an animation turns meets that solid itself (docs/224); true for any other. */
+const leans = (entity: Entity, [x, y, z]: Position, size: Position) => turnedOf(entity)?.meets(x, y, z, size[0] / 2, size[1] / 2, size[2] / 2) ?? true;
 
 export class PushBlocks {
   private readonly blocks: Entity[];
@@ -668,8 +671,10 @@ export class PushBlocks {
       const position = locate(entity);
       const size = entity.size;
       if (Math.abs(position[1] - at[1]) >= (size[1] + height) / 2 - EPSILON) continue;
-      const other = this.angle(entity);
-      if (yaw === 0 && other === 0) {
+      const other = this.angle(entity), leaning = turnedOf(entity);
+      if (leaning) {
+        if (leaning.meets(at[0], at[1], at[2], width / 2, height / 2, depth / 2, yaw)) return true;
+      } else if (yaw === 0 && other === 0) {
         if (Math.abs(position[0] - at[0]) < (size[0] + width) / 2 - EPSILON && Math.abs(position[2] - at[2]) < (size[2] + depth) / 2 - EPSILON) return true;
       } else if (boxesMeet(at[0], at[2], width / 2, depth / 2, yaw, position[0], position[2], size[0] / 2, size[2] / 2, other, undefined, EPSILON)) return true;
     }
@@ -1075,7 +1080,7 @@ export class PushBlocks {
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
       const position = locate(entity);
-      if (!overlaps(center, swept, position, this.box(entity))) continue;
+      if (!overlaps(center, swept, position, this.box(entity)) || !leans(entity, center, swept)) continue;
       const gap = sign * (position[axis] - at[axis]) - (this.box(entity)[axis] + this.box(item)[axis]) / 2;
       room = Math.min(room, Math.max(0, gap - CONTACT));
     }
@@ -1100,7 +1105,7 @@ export class PushBlocks {
   private blocked(at: Position, size: Position, block: Entity, cargo: readonly Entity[], locate: Locate) {
     for (const entity of this.solids) {
       if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
-      if (overlaps(at, size, locate(entity), this.box(entity))) return true;
+      if (overlaps(at, size, locate(entity), this.box(entity)) && leans(entity, at, size)) return true;
     }
     return false;
   }

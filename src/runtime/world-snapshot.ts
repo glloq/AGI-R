@@ -205,6 +205,8 @@ export const worldSnapshotSchema = z.strictObject({
      * clip puts it, and in older snapshots.
      */
     held: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
+    /** The same for the turn of an obstacle (docs/224): degrees, and the point it turns about from its middle. */
+    turned: z.optional(z.record(id, z.strictObject({ angles: z.tuple([finite, finite, finite]), pivot: z.tuple([finite, finite, finite]) }))),
   })),
   /** ROBOTS-2 (docs/217): robots stopped by something, or going round it: seconds stopped, points left (offsets), where they take their route again, where they face. */
   detours: z.optional(z.record(id, z.strictObject({ still: finite, points: z.optional(z.array(z.tuple([finite, finite])).check(z.maxLength(64))), head: finite, turn: finite, back: z.boolean() }))),

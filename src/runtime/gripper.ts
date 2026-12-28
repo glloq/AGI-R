@@ -1,4 +1,4 @@
-import { wholeOf } from '../content/collision-bodies';
+import { turnedOf, wholeOf } from '../content/collision-bodies';
 import { flatTop } from '../content/hand-traits';
 import type { Entity } from '../content/room';
 import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
@@ -247,7 +247,8 @@ export class Gripper {
       if (!wall.solid) continue;
       const at = where(wall);
       if (at[1] + wall.size[1] / 2 <= over || at[1] - wall.size[1] / 2 >= over + load.size[1]) continue;
-      if (boxesMeet(cx, cz, load.size[0] / 2, load.size[2] / 2, yaw, at[0], at[2], wall.size[0] / 2, wall.size[2] / 2, turn(wall))) return true;
+      if (boxesMeet(cx, cz, load.size[0] / 2, load.size[2] / 2, yaw, at[0], at[2], wall.size[0] / 2, wall.size[2] / 2, turn(wall)) &&
+        (turnedOf(wall)?.meets(cx, over + load.size[1] / 2, cz, load.size[0] / 2, load.size[1] / 2, load.size[2] / 2, yaw) ?? true)) return true;
     }
     return false;
   }

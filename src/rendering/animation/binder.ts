@@ -300,8 +300,9 @@ export class AnimationBinder {
   /** Current offset, rotation or scale of `group`; raises `dirty` when it changed since the last picture. */
   private vector(bound: Bound, group: PropertyGroup | undefined, engine: AnimationEngine): readonly number[] | undefined {
     if (!group) return undefined;
-    // In play the simulation owns the offset of a solid (it may be held back by the robot): the picture shows it as applied.
-    const value = group.functional && !this.preview ? engine.offset(group.target) : engine.evaluate(group, this.out);
+    // In play the simulation owns the offset and the turn of a solid (it may be held back by the robot): the picture shows it as applied.
+    const value = !group.functional || this.preview ? engine.evaluate(group, this.out)
+      : group.property === 'transform.rotation' ? engine.turns.get(group.target)!.angles : engine.offset(group.target);
     const before = bound.last.get(group);
     if (same(before, value)) return before as readonly number[];
     this.dirty = true;
@@ -320,7 +321,7 @@ export class AnimationBinder {
     bound.moved = dirty;
     if (!dirty) return false;
     const [ex, ey, ez] = bound.entity.position;
-    const pivot = bound.rotation?.pivot ?? bound.scale?.pivot;
+    const pivot = (rotation && !this.preview && engine.turns.get(bound.entity.id)?.pivot) || (bound.rotation?.pivot ?? bound.scale?.pivot);
     this.pivot.set(ex + (pivot?.[0] ?? 0), ey + (pivot?.[1] ?? 0), ez + (pivot?.[2] ?? 0));
     // local = T(pivot + offset) · R · S · T(−pivot)
     this.quaternion.identity();

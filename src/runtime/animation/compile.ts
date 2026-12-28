@@ -1,4 +1,5 @@
 import { behaviour as findBehaviour, reader, type Behaviour, type Reader } from '../../content/animation/behaviours';
+import { turnedObstacles, type TurnedObstacles } from '../../content/animation/turning';
 import { ease, hash, lerpAngle, lerpColor, slerpEuler, type EaseShape } from '../../content/animation/easing';
 import { functionalOn, properties, type AnimationValue, type PropertyId } from '../../content/animation/properties';
 import type { AnimationCamera, AnimationClip, AnimationEvent, Animations, AnimationTrack, RobotAction, Stagger, TrackOf } from '../../content/animation/schema';
@@ -111,6 +112,8 @@ export interface CompiledAnimations {
   readonly byId: ReadonlyMap<string, CompiledClip>;
   readonly cameras: ReadonlyMap<string, AnimationCamera>;
   readonly groups: readonly PropertyGroup[];
+  /** The solids whose obstacle turns with them (docs/224). */
+  readonly turned: TurnedObstacles | undefined;
   readonly functional: readonly PropertyGroup[];
   readonly visual: readonly PropertyGroup[];
 }
@@ -150,6 +153,7 @@ export function playing(clip: AnimationClip): AnimationTrack[] {
  */
 export function compileAnimations(animations: Animations | undefined, entities: readonly EntityLike[], preview = false): CompiledAnimations {
   const source = animations?.clips ?? [];
+  const turned = turnedObstacles(entities as Parameters<typeof turnedObstacles>[0], source);
   const byEntity = new Map(entities.map(entity => [entity.id, entity]));
   const index = new Map(source.map((clip, position) => [clip.id, position]));
   const groups = new Map<string, PropertyGroup>();
@@ -205,7 +209,7 @@ export function compileAnimations(animations: Animations | undefined, entities: 
               const key = `${target}\n${track.property}\n${track.part ?? ''}`;
               let group = groups.get(key);
               if (!group) {
-                group = { target, property: track.property, part: track.part, functional: functionalOn(track.property, entity), writers: [], pivot: undefined };
+                group = { target, property: track.property, part: track.part, functional: functionalOn(track.property, entity) || (turned?.movers.has(target) === true && !track.part && (track.property === 'transform.rotation' || track.property === 'motion.offset')), writers: [], pivot: undefined };
                 groups.set(key, group);
               }
               group.writers.push({ track: compiled, offset: staggerOffset(track.stagger, order) });
@@ -257,7 +261,7 @@ export function compileAnimations(animations: Animations | undefined, entities: 
   for (const group of groups.values()) group.writers.sort((a, b) => source[a.track.clip]!.priority - source[b.track.clip]!.priority);
   const all = [...groups.values()];
   return {
-    clips, byId: new Map(clips.map(clip => [clip.clip.id, clip])), cameras: new Map((animations?.cameras ?? []).map(camera => [camera.id, camera])),
+    turned, clips, byId: new Map(clips.map(clip => [clip.clip.id, clip])), cameras: new Map((animations?.cameras ?? []).map(camera => [camera.id, camera])),
     groups: all, functional: all.filter(group => group.functional), visual: all.filter(group => !group.functional),
   };
 }

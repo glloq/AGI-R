@@ -32,6 +32,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
 | donner du poids ou du rebond à un mouvement | Animer › Timeline, une clé, « Arrivée à cette clé » › Dessinée | [227](../227-sons-et-courbes-dans-animer.md) |
 | entendre une ligne qui tourne sans lancer un test | Animer › Cycles › Voir tourner | [227](../227-sons-et-courbes-dans-animer.md) |
+| une barrière qui se lève, un tourniquet, une pale, un pont-levis : l'obstacle tourne avec l'objet | Animer › « Rotation » d'un objet solide | [224](../224-obstacles-qui-tournent.md) |
 | une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
 | un geste de R-01 | Animer › Robot | [36](../36-animations-robot.md), [202](../202-bras-mains-jambes-dans-les-gestes.md) |
 | une ligne de production | Déco et construction › **Industrie** | [161](../161-usine-automatisee.md), [172](../172-options-des-machines.md) |

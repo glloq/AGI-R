@@ -6,6 +6,7 @@ import {
   deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setKeyComponent, setStagger, setTargets,
   partTrack, timedItems, trackTitle, updateTrack,
 } from '../../content/animation/edit';
+import { plainSolid } from '../../content/animation/turning';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
 import { puppetOf } from '../../content/puppets';
@@ -109,7 +110,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       }
       const first = accepted[0]!;
       const ids = accepted.map(entity => entity.id);
-      if (functionalOn(id, first)) name.append(el('small', { className: 'anim-badge', title: 'Simulé : collisions, capteurs et énigmes en dépendent.' }, 'simulé'));
+      if (functionalOn(id, first) || (id === 'transform.rotation' && plainSolid(first))) name.append(el('small', { className: 'anim-badge', title: 'Simulé : collisions, capteurs et énigmes en dépendent.' }, 'simulé'));
       if (accepted.some(entity => bench.held(entity.id, id))) name.append(el('small', { className: 'anim-badge is-held', title: 'Pose non enregistrée : « Poser une clé » l’écrit.' }, 'pose'));
       const editor = valueEditor(`sel.${id}`, property, bench.valueOf(first.id, id), value => bench.keyValue(ids, id, value), !clip);
       const key = button('◆', () => bench.keyValue(ids, id, bench.valueOf(first.id, id)), 'Poser une clé de cette valeur à la tête de lecture');

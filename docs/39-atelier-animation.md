@@ -183,7 +183,7 @@ Interpolations : `step`, `linear`, `ease-in`, `ease-out`, `ease-in-out`, `smooth
 | Propriété | Type | Domaine | Remarque |
 |---|---|---|---|
 | `motion.offset` | vecteur (m) | fonctionnel sur un solide, visuel sinon | Un solide s'arrête devant le robot et le porte |
-| `transform.rotation` | angles (°) | visuel | La collision ne tourne pas |
+| `transform.rotation` | angles (°) | visuel, ou simulé (solide simple) | L'obstacle d'un solide simple tourne avec lui, s'arrête devant R-01 et le porte ([docs/224](224-obstacles-qui-tournent.md)) |
 | `transform.scale` | vecteur (×) | visuel | La collision ne change pas |
 | `light.on` | oui/non | fonctionnel | Capteurs de lumière et marquages révélés la suivent |
 | `light.intensity` | nombre (×) | visuel | Les capteurs ne la lisent pas ; les ombres ne sont pas recalculées |
@@ -448,7 +448,7 @@ Rien ici ne change les données d'une salle ni le moteur de jeu.
 | `nothing-played` | Aucune piste, ou toutes désactivées | « Ouvrir » (timeline) |
 | `never-starts` | Ni « Démarre avec le niveau », ni contrôleur, ni autre animation qui la lance (événement « Lancer », sous-séquence) | « Démarrer avec le niveau » (une étape d'annulation) ou « La relier à un signal » (volet Logique) |
 | `no-start-wire` | Un contrôleur, mais aucun fil sur « Démarrer » ni sur « Avancement » | « Relier « Démarrer » » ou « Démarrer avec le niveau » |
-| `solid-turn` | Une piste active de rotation ou d'échelle vise un objet solide | « Ouvrir la piste » ; le texte dit d'animer le « Déplacement » (simulé) pour ouvrir un passage |
+| `solid-turn` | Une piste active d'échelle vise un objet solide, ou une piste de rotation vise un solide dont l'obstacle ne tourne pas : objet à mécanisme, rampe, porté à la pince ([docs/224](224-obstacles-qui-tournent.md)). Une roue (boîte carrée autour de son axe) est dite à part : rien à faire | « Ouvrir la piste » ; le texte dit d'animer le « Déplacement » (simulé) pour ouvrir un passage, ou de dessiner les boîtes d'une roue à bras |
 | `solid-hidden` | Une clé « Visible » éteinte, ou une clé d'opacité à 0,05 ou moins, sur un objet solide | « Ouvrir la piste » |
 | `gesture-cut` | Sur une piste Robot, un geste de R‑01, ou une réaction autre que « surprise », commence avant la fin du geste précédent : il le coupe. Pas de remarque si « Aller à » ou « Tourner » s'intercale, car ils retiennent la piste (docs/36 § 12.7) | « Ouvrir la piste » ; le texte donne l'instant où le geste finirait |
 | `out-of-reach` | Sur une piste Robot, un « Actionner » vise un objet plus loin de l'œil de R‑01 que sa portée (0,85 m), là où son trajet le mène à cet instant (le départ, puis chaque destination « Aller à » dans l'ordre des temps). Le jeu refuserait l'action. Une destination posée sur l'objet lui-même (au centimètre, « Objet sélectionné ») compte comme atteinte : le robot s'arrête contre lui. Calculé dans `content/animation/advice.ts` avec la portée et la hauteur d'œil que l'éditeur lui passe (`robotDimensions`). Le cap et la place de départ supposés sont ceux du début du niveau (point de départ de la salle, cap 0°) : pour une animation lancée plus tard, R‑01 part d'où il se trouve ; sans elles (lecture du câblage), pas de remarque (2026-12-07) | **« Approcher »** : un « Aller à » sur l'objet (au centimètre), à mi-chemin entre l'action d'avant (ou 0 s) et « Actionner », une étape ; refusé si « Actionner » est à 0 s ou sans place avant lui, ou si la piste est pleine (`content/animation/robot-approach.ts`). « Ouvrir la piste » ; le texte donne l'instant, la distance et la portée |
