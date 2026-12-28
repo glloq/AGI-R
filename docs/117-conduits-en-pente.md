@@ -250,6 +250,28 @@ Demande de greg : « il manque la capacité de faire des conduits vers le haut o
   suit le conduit qu'elle rejoint quand il change de hauteur (`ductShafts`) ; elle part avec lui.
 - **En jeu**, R-01 tombe par la gaine et repart en bas ; il n'y remonte pas. Lancé à pleine vitesse,
   il peut franchir une ouverture de 60 cm en ligne droite.
-- **Limites** : une gaine reste dans son étage (ni plafond ni sol percé) et part d'une partie à plat.
+- Elle restait dans son étage et partait d'une partie à plat : levé par CONDUITS-19 (§ 20).
 - La lampe d'un conduit s'écarte de la gaine qui y arrive. Dans le Lab, le volume d'un conduit se
   montre par parties, plus par une grande boîte autour de tout.
+
+## 20. CONDUITS-19 (2026-12-28) : d'un étage à l'autre, et depuis une pente
+
+Demande de greg : « Ok pour les 3 premiers points » (un conduit vertical qui traverse plusieurs étages,
+un départ depuis une partie en pente).
+
+- **À travers les étages.** La boule orange tirée au-delà du plafond ou du sol perce les dalles
+  (`withShaftHoles`) : la gaine rejoint un conduit d'un autre étage, ou arrive au ras du sol de la
+  pièce au-dessus, au plafond ou plus bas dans celle du dessous. Elle ne finit jamais dans
+  l'épaisseur d'une dalle, ni hors du bâtiment (`pulledShaft`). Les clics suivants mènent le conduit
+  dans l'étage où elle arrive (`storeyAt`).
+- **« ↓ Vers le bas »** s'arrête au premier conduit dessous, sinon au sol de la pièce, sinon à l'étage dessous.
+- **La donnée** ne change pas : `openings[].to` peut nommer un conduit d'un autre étage. Un étage
+  modifié seul garde ce lien ; le bâtiment entier le vérifie. Un mur, un pilier ou un conduit sur le
+  chemin, à n'importe quel étage, est refusé avec sa raison.
+- **Depuis une pente.** Une branche tirée du côté, « Conduit d'ici » ou une gaine creusent un **palier à
+  plat** à l'endroit choisi (`src/content/duct-landing.ts`), posé avec le nouveau conduit et pas avant.
+  C'est deux points de plus sur le conduit ; les deux pentes restantes gardent la même raideur, un peu
+  plus forte. Vitesses de tapis, côtés huilés, ventilateurs et ouvertures restent à leur place.
+- **Refusé, avec la raison** : une pente trop courte (environ 2 m pour un conduit de 60 cm), une pente
+  que R-01 ne pourrait plus remonter, un conduit de 16 points, une ancienne rampe au milieu d'un côté.
+- **Limite** : R-01 tombe par une gaine et n'y remonte pas.
