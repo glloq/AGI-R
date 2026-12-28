@@ -66,8 +66,8 @@ export interface RobotRig {
   readonly headSide?: { readonly node: Object3D; readonly at: Vector3Tuple };
   /** The charge left, 0 to 1, on the battery cells of the hull (1 without battery rule). */
   battery?(level: number): void;
-  /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */
-  strike?(taps: number, yaw?: number): void;
+  /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it; `at`: the place it touches (world, TETE-1). */
+  strike?(taps: number, yaw?: number, at?: Vector3Tuple): void;
   /** A trainee's straitjacket over the arms, which are not drawn (lots ROBOT-3, ROBOT-3b). */
   trainee?(on: boolean): void;
   /** The straitjacket is there and drawn (it is fetched the first time a trainee asks it). */

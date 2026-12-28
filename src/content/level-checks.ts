@@ -3,7 +3,7 @@ import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
 import { allowedRobotModes, liftOf, robotModeIds, type RobotModeId } from './robot-modes';
-import { handGesture, handGets, HULL } from './hand-traits';
+import { handGesture, handGets, headGets, HULL } from './hand-traits';
 import { ambience, DARK_AMBIENT, darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
@@ -71,8 +71,13 @@ export function handIssues(room: Room, modes = allowedRobotModes(room.settings?.
     const [x, y, z] = entity.position, [w, h, d] = entity.size, low = y - h / 2;
     const floors = ground.filter(({ position: at, size }) => Math.abs(at[0] - x) < (size[0] + w) / 2 + 0.4 && Math.abs(at[2] - z) < (size[2] + d) / 2 + 0.4)
       .map(({ position: at, size }) => at[1] + size[1] / 2).filter(top => top < y + h / 2);
-    const gets = (mode: RobotModeId) => floors.some(top => handGets(mode, HULL * scale, low - top, low + h - top, scale));
+    // TETE-1: in a straitjacket the head presses, on a neck that has its own reach.
+    const head = room.settings?.trainee === true && handGesture(entity) === 'press';
+    const gets = (mode: RobotModeId) => floors.some(top => head ? mode === 'tall' && headGets(HULL * scale, low - top, low + h - top, scale) : handGets(mode, HULL * scale, low - top, low + h - top, scale));
     if (!floors.length || forms.some(gets)) return [];
+    if (head) {
+      return [{ severity: 'warning' as const, entity: entity.id, lower: { entity: entity.id, height: Math.max(...floors) + 0.6 * scale }, text: `« ${entity.label} » est trop haut pour la tête de R-01 en camisole : baissez-le (0,60 m du sol au plus).` }];
+    }
     const other = robotModeIds.find(mode => mode !== 'compact' && gets(mode));
     const limit = other === 'humanoid' ? 0.5 : other ? undefined : 1;
     const height = limit === undefined ? undefined : Math.max(...floors) + limit * scale;
