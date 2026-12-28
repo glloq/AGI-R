@@ -3,9 +3,11 @@ import { placeProbe, speakerMoved, speakerOnWall } from '../src/apps/terminal-ed
 import { moveRoom } from '../src/content/floor-plan';
 import { gameLevel } from '../src/content/game-export';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { reactionWarnings, stepText, ziaNetworkChoices } from '../src/content/reaction-words';
 import { createPiece } from '../src/content/pieces';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { World } from '../src/runtime/world';
 import { Zia } from '../src/runtime/zia';
 import { levelUsesZia } from '../src/runtime/zia-memory';
 
@@ -39,6 +41,61 @@ describe('zones de réseau', () => {
     const room = complexeRoom();
     expect(network(room, 11, 5.3)).toBe(0);
     expect(network(room, 12.5, 4)).toBe(2);
+  });
+});
+
+describe('réseau changé en jeu dans une pièce (RESEAU-2)', () => {
+  const [HALL, RED, DARK] = [[4, 0, 3], [10, 0, 1.5], [12.5, 0, 4]] as const;
+  const made = () => { const room = complexeRoom(), zia = new Zia(room.floorPlan, room.entities); return { zia, all: () => [HALL, RED, DARK].map(point => zia.network([...point])) }; };
+
+  it('une pièce change seule, zones comprises, puis reprend son réseau', () => {
+    const { zia, all } = made();
+    expect(all()).toEqual([2, 1, 2]);
+    zia.setNetwork(3, 'rouge');
+    zia.setNetwork(0, 'sombre');
+    expect(all()).toEqual([2, 3, 0]);
+    zia.setNetwork('rooms', 'rouge');
+    zia.setNetwork('rooms', 'sombre');
+    expect(all()).toEqual([2, 1, 2]);
+    expect(zia.snapshot()).toBeUndefined();
+  });
+
+  it('la dernière action l’emporte, pièce ou niveau entier, et la sauvegarde la garde', () => {
+    const { zia, all } = made();
+    zia.setNetwork(0);
+    zia.setNetwork(3, 'rouge');
+    zia.setNetwork('rooms', 'accueil');
+    expect(all()).toEqual([2, 3, 0]);
+    const again = made();
+    again.zia.restore(zia.snapshot());
+    expect(again.all()).toEqual([2, 3, 0]);
+    zia.setNetwork(1);
+    expect(all()).toEqual([1, 1, 1]);
+    zia.setNetwork('rooms');
+    expect(all()).toEqual([2, 1, 2]);
+  });
+
+  it('la phrase nomme la pièce ; une pièce supprimée est signalée, sans rien bloquer', () => {
+    const base = complexeRoom();
+    const step = (value: 0 | 3 | 'rooms', room?: string) => ({ do: 'zia-network' as const, value, ...(room ? { room } : {}) });
+    expect(stepText(base, step(0))).toBe('Couper le réseau de ZIA partout');
+    expect(stepText(base, step(0, 'rouge'))).toBe('Couper le réseau de ZIA dans « Salle rouge »');
+    expect(stepText(base, step(3, 'rouge'))).toBe('Régler le réseau de ZIA sur « bon » dans « Salle rouge »');
+    expect(stepText(base, step('rooms', 'rouge'))).toBe('Rendre son réseau de ZIA à « Salle rouge »');
+    const lost = roomSchema.parse({ ...base, reactions: [{ id: 'coupe', label: 'Coupe', when: [{ on: 'activated', entity: 'zia-haut-parleur' }], do: [step(0, 'partie')] }] });
+    expect(reactionWarnings(lost).filter(item => item.text.includes('pièce supprimée'))).toHaveLength(1);
+    expect(reactionWarnings(base).filter(item => item.text.includes('pièce supprimée'))).toEqual([]);
+    expect(ziaNetworkChoices(base, step(0, 'partie')).where.at(-1)).toEqual(['partie', '(pièce supprimée)']);
+    expect(ziaNetworkChoices(base, step(0, 'rouge')).setWhere('')).toEqual(step(0));
+  });
+
+  it('Complexe : la photo envoyée, ZIA répare le réseau de la seule salle rouge', () => {
+    const world = new World(complexeRoom());
+    world.zia.setNetwork('rooms');
+    world.reactions!.post('zia-photo');
+    for (let t = 0; t < 180; t++) world.step(0, 0, 1 / 30);
+    expect(world.zia.network([...RED])).toBe(3);
+    expect(world.zia.network([...HALL])).toBe(2);
   });
 });
 

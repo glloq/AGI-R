@@ -1,7 +1,8 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { artworkIds } from '../../content/surface-materials';
+import { ziaNetworkChoices } from '../../content/reaction-words';
 import type { Step } from '../../content/reactions';
-import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaMoods, ziaReplyChoices, type ZiaNetwork } from '../../content/zia';
+import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
 import { button, el, numberField, select, textArea, textField } from './reaction-dom';
 import type { FieldsContext } from './reaction-step-fields';
 
@@ -32,8 +33,9 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
   const inline: (Node | string)[] = [];
   const below: (Node | string)[] = [];
   if (step.do === 'zia-network') {
-    inline.push(select(`${key}.value`, [['rooms', 'celui de chaque pièce'], ...([3, 2, 1, 0] as const).map(value => [String(value), `${ZIA_NETWORK_WORDS[value]} partout`] as const)],
-      String(step.value), value => put({ ...step, value: value === 'rooms' ? 'rooms' : Number(value) as ZiaNetwork }), 'Réseau de ZIA'));
+    const { where, values, setWhere, setValue } = ziaNetworkChoices(context.room, step);
+    if (where.length > 1) inline.push(select(`${key}.room`, where, step.room ?? '', id => put(setWhere(id)), 'Où le réseau change'));
+    inline.push(select(`${key}.value`, values, String(step.value), value => put(setValue(value)), 'Réseau de ZIA'));
     return { inline, below };
   }
   if (step.do !== 'zia') return undefined;

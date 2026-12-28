@@ -50,7 +50,10 @@ export default {
     { id: 'zia-photo', label: 'ZIA : photo envoyée', group: 'ZIA', when: [{ on: 'message', message: 'zia-photo' }],
       do: [{ do: 'if', if: { mode: 'all', terms: [{ ziaMood: 'sulky', is: true }] },
         then: [{ do: 'zia', say: 'yes', mood: 'happy' }, { do: 'zia', text: 'Je ne boude plus. Voilà la salle rouge.', image: 'machine-photo' }],
-        else: [{ do: 'zia', text: 'Voilà la salle rouge, avant qu’elle ne rouille.', mood: 'happy', image: 'machine-photo' }] }] },
+        else: [{ do: 'zia', text: 'Voilà la salle rouge, avant qu’elle ne rouille.', mood: 'happy', image: 'machine-photo' }] },
+        // RESEAU-2 (docs/213): the network of one room changed in play, the others kept.
+        { do: 'wait', seconds: 4 }, { do: 'zia-network', value: 3, room: 'rouge' },
+        { do: 'zia', text: 'J’ai aussi réparé le réseau de la salle rouge. Là-bas, tu peux me répondre maintenant.' }] },
     { id: 'zia-pas-de-photo', label: 'ZIA : pas de photo', group: 'ZIA', when: [{ on: 'message', message: 'zia-pas-de-photo' }],
       do: [{ do: 'zia', say: 'sulk' }, { do: 'wait', seconds: 2 }, { do: 'zia', text: 'Je la garde pour moi. Sauf si tu me la redemandes.', choices: [{ label: 'Montre-la', send: 'zia-photo' }] }] },
     { id: 'zia-coupure', label: 'ZIA : coupure du réseau', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'zia-haut-parleur' }],

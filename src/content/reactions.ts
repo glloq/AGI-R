@@ -490,8 +490,11 @@ const simpleSteps = [
     /** Lot IA-3 (docs/96, optional): who of the cast writes (absent: ZIA); her own mood, no affection but ZIA's. */
     who: z.optional(z.enum(aiCastIds)),
   }),
-  /** Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4). */
-  step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]) }),
+  /**
+   * Her network everywhere (0 to 3), or back to each room's own (`rooms`): a breakdown, a repair (Z-4).
+   * RESEAU-2 (docs/213): with `room`, in this room of the plan only.
+   */
+  step({ do: z.literal('zia-network'), value: z.union([int(0, 3), z.literal('rooms')]), room: z.optional(id) }),
   /** Lot DG-1 (docs/98): starts a dialogue of the level's AIs (`room.dialogues`); ignored while it runs. */
   step({ do: z.literal('dialogue'), dialogue: id }),
   /** Lot Z-13: a score board comes on (again: its random lines change); `board` absent: every one. */

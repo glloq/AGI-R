@@ -48,6 +48,8 @@ export interface ZiaState {
   /** ZA-7: the keyword that answered last (for her follow-ups). */
   lastKeyword?: string | undefined;
   override?: ZiaNetwork | undefined;
+  /** RESEAU-2: the network the logic set in one room of the plan (`rooms`: the room's own, under a whole-level `override`). */
+  roomOverrides?: Record<string, ZiaNetwork | 'rooms'> | undefined;
   posts: ZiaPost[];
   pending: Omit<ZiaPost, 'via' | 'at' | 'speaker'>[];
 }
@@ -96,10 +98,13 @@ export class ZiaMemory {
     return best;
   }
 
-  /** Her network where R-01 stands: the logic's, else the zone's, else the room's, else good. */
+  /** Her network where R-01 stands: the logic's (in this room, else everywhere), else the zone's, else the room's, else good. */
   network(robot: Vec3): ZiaNetwork {
-    if (this.state.override !== undefined) return this.state.override;
+    const { override, roomOverrides } = this.state;
+    if (override !== undefined && !roomOverrides) return override;
     const room = this.roomAt(robot);
+    const here = (room && roomOverrides?.[room.id]) ?? override;
+    if (here !== undefined && here !== 'rooms') return here;
     let network = room?.ziaNetwork ?? ZIA_NETWORK_DEFAULT;
     // RESEAU-1 (docs/213): a zone drawn in the room wins over it, the last drawn over the others.
     for (const zone of room?.ziaZones ?? []) if (inRoom(zone, robot[0], robot[2])) network = zone.network;
@@ -145,8 +150,20 @@ export class ZiaMemory {
     else delete this.state.affections;
   }
 
-  /** The logic sets her network everywhere, or gives each room its own back. */
-  setNetwork(value: ZiaNetwork | 'rooms') {
+  /**
+   * The logic sets her network everywhere, or gives each room its own back; with `room`, in this room
+   * only (RESEAU-2). The last action wins: one for the whole level forgets those of the rooms.
+   */
+  setNetwork(value: ZiaNetwork | 'rooms', room?: string) {
+    if (room !== undefined) {
+      const { [room]: _old, ...rest } = this.state.roomOverrides ?? {};
+      void _old;
+      const next = value === 'rooms' && this.state.override === undefined ? rest : { ...rest, [room]: value };
+      if (Object.keys(next).length) this.state.roomOverrides = next;
+      else delete this.state.roomOverrides;
+      return;
+    }
+    delete this.state.roomOverrides;
     if (value === 'rooms') delete this.state.override;
     else this.state.override = value;
   }
@@ -161,7 +178,7 @@ export class ZiaMemory {
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.moods === undefined && state.override === undefined && !state.pending.length && state.affection === undefined && state.affections === undefined && state.heard === undefined && state.heardBy === undefined && state.lastKeyword === undefined) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.moods === undefined && state.override === undefined && state.roomOverrides === undefined && !state.pending.length && state.affection === undefined && state.affections === undefined && state.heard === undefined && state.heardBy === undefined && state.lastKeyword === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 

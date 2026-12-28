@@ -53,7 +53,7 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `animate`, `motion`, `behave`, `stop-motion` | faire bouger un objet, rejouer un mouvement enregistré, comportement continu, l'arrêter |
 | `shot`, `camera-back` | cadrer un objet ou R-01, rendre la caméra |
 | `robot`, `robot-mode`, `capability` | faire agir R-01, débloquer une forme, changer une capacité |
-| `zia`, `dialogue`, `zia-network` | une IA écrit, lancer un dialogue, couper ou rétablir le réseau |
+| `zia`, `dialogue`, `zia-network` | une IA écrit, lancer un dialogue, couper ou rétablir le réseau, partout ou dans une pièce (`room`, [213](../213-reseau-et-haut-parleurs.md)) |
 | `terminal` | commander un terminal programmé |
 | `slime`, `companion`, `clerk`, `z-pet` | faire agir un personnage |
 | `place-block` | remettre une caisse à sa place |

@@ -102,3 +102,25 @@ test('haut-parleurs : posé au mur d’un clic, portée, IA qui s’en servent, 
   await page.locator('[data-terminals-mode]').click();
   await expect(plan.locator(`[data-zia-speaker="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('réseau changé en jeu (RESEAU-2) : la pièce liste sa réaction, Orchestrer choisit la pièce ou tout le niveau', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { plan, settings } = await open(page);
+  await plan.locator('[data-zia-place-room="grand-hall"]').click();
+  await expect(settings.locator('[data-zia-net-reaction="zia-coupure"]')).toBeVisible();
+  await expect(settings.locator('[data-zia-net-reaction="zia-photo"]')).toHaveCount(0);
+  await settings.locator('[data-zia-places-back]').click();
+  await plan.locator('[data-zia-place-room="rouge"]').click();
+  await settings.locator('[data-zia-net-reaction="zia-photo"]').click();
+  const card = page.locator('[data-rx-card]');
+  const sentence = card.locator('[data-rx-sentence]');
+  const where = card.locator('[data-key="do.2.room"]');
+  await expect(where).toHaveValue('rouge', { timeout: 20_000 });
+  await expect(sentence).toContainText('dans « Salle rouge »');
+  await page.screenshot({ path: test.info().outputPath('zia-reseau-action.png') });
+  await where.selectOption('sombre');
+  await card.locator('[data-key="do.2.value"]').selectOption('0');
+  await expect(sentence).toContainText('ouper le réseau de ZIA dans « Pièce sombre »');
+  await where.selectOption('');
+  await expect(sentence).toContainText('ouper le réseau de ZIA partout');
+});
