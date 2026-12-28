@@ -17,17 +17,34 @@
 .studio-body > .anim-dock { grid-column: 3; grid-row: 2; height: var(--anim-dock, 320px); }
 .studio-shell[data-anim-wide] .studio-body > .anim-dock { grid-column: 3 / span 3; }
 /* The Lab's own inspector (materials, wiring, place) is not the subject here: only the animation's settings stay. */
-.studio-shell[data-animate] .studio-right > :not(.anim-inspector) { display: none; }
+.studio-shell[data-animate] .studio-right > :not(.anim-inspector, .anim-preview) { display: none; }
 .studio-shell[data-animate] .anim-inspector { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 /* A low view: the editor's tools lie in a row under its top bar instead of a column down its side. */
 .studio-shell[data-animate] .editor-tools { flex-direction: row; top: 40px; }
 .studio-shell[data-animate] .editor-tools .editor-keep { margin: 0 0 0 1px; height: 30px; }
+/* The view at the top of the inspector (ANIMER-11): the dock has the whole centre, as in « Orchestrer ». */
+.studio-shell[data-anim-side] .studio-body { grid-template-rows: var(--anim-all, auto); row-gap: 0; }
+.studio-shell[data-anim-side] .studio-body > :is(.anim-dock, [data-panel], [data-splitter]) { grid-row: 1; }
+.studio-shell[data-anim-side] .studio-center { pointer-events: none; }
+.studio-shell[data-anim-side] .studio-edge { pointer-events: auto; }
+.studio-shell[data-anim-side] .anim-dock { margin-inline: 6px; }
+.studio-shell[data-anim-side] .anim-bar:first-of-type { padding-top: 6px; }
+/* It stays in sight while the settings scroll under it: a slider is moved with its object in view. */
+.anim-preview { position: sticky; top: -8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: -8px -10px 8px; padding: 8px 10px 6px; border-bottom: 1px solid var(--line); background: #141f29; }
+.anim-preview .stage { flex: 0 0 100%; height: clamp(170px, 30vh, 320px); }
+.anim-preview[data-big] .stage { height: clamp(260px, 52vh, 560px); }
+.anim-preview .anim-view { position: static; flex: 1; min-width: 0; padding-inline: 0; background: none; }
+.anim-preview .anim-view label { flex: 1; min-width: 0; }
+.anim-preview .anim-view select { flex: 1; min-width: 0; }
+.anim-preview > button { padding: 3px 8px; font-size: .78rem; }
+.anim-preview :is(.editor-topbar, .editor-camera) { display: none; }
+.studio-shell[data-anim-side] .anim-preview .editor-tools { top: 6px; right: 6px; }
 @media (max-width: 900px) {
   .studio-shell[data-animate] .studio-body { grid-template-rows: none; }
   .studio-shell[data-animate] .studio-body > [data-panel="left"], .studio-shell[data-animate] .studio-body > [data-panel="right"] { height: auto; max-height: 34vh; }
   .studio-body > .anim-dock { margin-left: 0; }
 }
-.studio-shell[data-anim-posing] .studio-center .stage { outline: 2px solid #d7a464; outline-offset: -2px; }
+.studio-shell[data-anim-posing] .stage { outline: 2px solid #d7a464; outline-offset: -2px; }
 /* Where the preview looks: a small bar over the view, bottom left (the camera cube has the right). */
 .anim-view { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 3px 5px 3px 8px; border-radius: 6px; background: rgba(12, 17, 21, .86); font-size: .78rem; }
 .anim-view[hidden] { display: none; }
@@ -87,7 +104,7 @@
 .anim-budget[data-cost="medium"] { border-left-color: #d7c064; }
 .anim-budget[data-cost="high"] { border-left-color: #e08a4f; }
 .anim-conflict { color: #132129; background: #e08a4f; border-color: #e08a4f; font-weight: 700; }
-.anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Sélectionnez un objet, puis un comportement ou « Enregistrer ».'; color: var(--muted); }
+.anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Déplacez un objet dans la vue, puis « Poser une clé ».'; color: var(--muted); }
 .anim-bar select, .anim-tools select, .anim-pane select { padding: 2px 4px; height: 26px; }
 .anim-pane input[type="number"], .anim-pane input[type="text"] { height: 24px; box-sizing: border-box; }
 .anim-bar input[type="number"] { padding: 2px 4px; height: 26px; box-sizing: border-box; }
