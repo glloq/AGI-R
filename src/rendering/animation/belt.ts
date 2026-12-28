@@ -128,8 +128,8 @@ export function curvedBeltGeometry(design: BeltDesign, size: readonly [number, n
     for (let k = 0; k + 1 < n; k++) {
       const [a, b, c, d] = [first + k, first + k + 1, first + n + k, first + n + k + 1];
       // Seen from above whichever corner it turns about.
-      if (cx * cz > 0) index.push(a, c, b, b, c, d);
-      else index.push(a, b, c, c, b, d);
+      if (cx * cz > 0) index.push(a, c, d, a, d, b);
+      else index.push(a, b, d, a, d, c);
     }
   };
   if (design === 'rollers') {

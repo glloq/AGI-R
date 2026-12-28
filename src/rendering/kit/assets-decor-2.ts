@@ -212,7 +212,10 @@ function curvedConveyor({ body }: Parameters<Builder>[0], { size, color, mechani
   // Under a bank, the rails of a low one go down to the floor.
   ring(outer - rail, outer, raised ? -bed : flat, 0.008, c.base, false, false);
   if (inner > rail) ring(inner, inner + rail, raised ? -bed : flat, 0.008, c.base, false, false);
-  ring(inner > rail ? inner + rail : 0, outer - rail, -bed, look === 'rollers' ? -Math.min(0.04, bed * 0.7) : 0, darkSteel, raised, false);
+  const [low, high] = [inner > rail ? inner + rail : inner, outer - rail];
+  const top = look === 'rollers' ? -Math.min(0.04, bed * 0.7) : bank ? -0.015 : 0;
+  // A banked belt is twisted: its bed is cut along the middle as the belt is, and stays clear under it.
+  for (const [r0, r1] of bank ? [[low, (low + high) / 2], [(low + high) / 2, high]] as const : [[low, high]] as const) ring(r0, r1, -bed, top, darkSteel, raised, false);
   if (raised) {
     const { leg, radii, angles } = curveStations(size, curve);
     for (const t of angles) for (const r of radii) {

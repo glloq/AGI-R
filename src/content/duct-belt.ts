@@ -10,9 +10,13 @@
  * - The turn is banked (« virage relevé »): along the two outer walls of the corner square, a
  *   strip of floor rises towards the wall. R-01, thrown outwards by the belt, rides up on it and
  *   comes round. Two small ramps a corner: no new mesh, no shader.
+ * - Or the turn is a curve (`ducts[].beltCurve`, docs/223): one curved belt fills the corner square
+ *   round its inner angle, flat, or leaning in a duct high enough. A corner where the duct climbs or
+ *   has a hole keeps the square belts.
  */
 import { subtractAll, type Point, type Rect } from './plan-rects';
 import { ductName } from './duct-name';
+import { bankRise } from './belt-curve';
 import type { Entity } from './room';
 import type { BeltLook } from './conveyor-look';
 
@@ -25,6 +29,12 @@ export const DUCT_BELT_SPEEDS = { slow: 0.5, normal: 0.8, fast: 1.4 } as const;
 export const DUCT_BELT_THICK = [0.012, 0.016] as const;
 /** The banked strip of a turn: how far from the wall it starts (m) and how high it rises there. */
 export const DUCT_BANK = { depth: 0.2, rise: 0.05 } as const;
+/** From this inside height (m), the curves of a duct may lean: under it, R-01 would meet the roof. */
+export const DUCT_LEAN_HEIGHT = 0.6;
+/** What R-01 folded up needs over the highest edge of a leaning curve (m). */
+const HEADROOM = 0.35;
+/** How high the outer edge of a leaning curve rises (m); 0 in a duct too low. */
+export const ductLean = (width: number, height: number, bank: number | undefined) => (bank === undefined || height < DUCT_LEAN_HEIGHT - EPS ? 0 : Math.max(0, Math.floor(Math.min(bankRise(0, width, bank), height - HEADROOM) * 1000) / 1000));
 /** Colour of the belt's frame (what shows round the chevrons). */
 const FRAME = '#3a4146';
 
@@ -52,6 +62,10 @@ export interface DuctBeltInput {
   readonly plate: (level: number) => number;
   /** Where no belt lies: holes, a way out by stairs, another duct's inside at a junction. */
   readonly cuts: readonly Rect[];
+  /** Its corners as curves, leaning by `bank` degrees. */
+  readonly curve?: { readonly bank?: number | undefined } | undefined;
+  /** Inside height (m). */
+  readonly height: number;
 }
 
 const sign = (side: Side) => Math.sign(side.axis === 'x' ? side.to[0] - side.from[0] : side.to[1] - side.from[1]) as 1 | -1;
@@ -74,6 +88,18 @@ function insideOf(sides: readonly Side[], index: number, half: number): Rect {
     : { x: round(across - half), z: round(low), width: round(half * 2), depth: round(high - low) };
 }
 
+const meet = (a: Rect, b: Rect) => a.x < b.x + b.width - EPS && b.x < a.x + a.width - EPS && a.z < b.z + b.depth - EPS && b.z < a.z + a.depth - EPS;
+
+/** The corner square between a side and the next, when a curved belt fills it. */
+function curvedCorner(input: DuctBeltInput, index: number, speedOf: (index: number) => number): Rect | undefined {
+  const { sides, half } = input;
+  if (!input.curve || !turns(sides, index, index + 1) || speedOf(index) < 0.05 || speedOf(index + 1) < 0.05) return undefined;
+  const [x, z] = sides[index]!.to;
+  const square = { x: round(x - half), z: round(z - half), width: round(half * 2), depth: round(half * 2) };
+  const blocked = [...input.cuts, ...[index, index + 1].flatMap(side => input.climb(side)?.rect ?? [])];
+  return blocked.some(rect => meet(square, rect)) ? undefined : square;
+}
+
 /** The belts, and the banked strips of its turns. */
 export function ductBeltEntities(input: DuctBeltInput): Entity[] {
   const { id, speed, sides, half } = input;
@@ -81,6 +107,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
   const entities: Entity[] = [];
   let count = 0;
   const speedOf = (index: number) => input.sideSpeeds?.[index] ?? Math.abs(speed);
+  const corners = sides.map((_, index) => curvedCorner(input, index, speedOf));
   sides.forEach((side, index) => {
     const axis = side.axis;
     const way = beltWay(sides, index, speed);
@@ -88,7 +115,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
     if (speedOf(index) < 0.05) return;
     const thick = DUCT_BELT_THICK[index % 2]!;
     const climb = input.climb(index);
-    const pieces = subtractAll([insideOf(sides, index, half)], [...input.cuts, ...(climb ? [climb.rect] : [])]);
+    const pieces = subtractAll([insideOf(sides, index, half)], [...input.cuts, ...(climb ? [climb.rect] : []), ...[corners[index - 1], corners[index]].flatMap(corner => corner ?? [])]);
     for (const rect of pieces) {
       const length = axis === 'x' ? rect.width : rect.depth;
       if (length < 0.05) continue;
@@ -102,11 +129,32 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
       } as Entity);
     }
   });
+  /** The curved belt of a corner: round its inner angle, at the speed of the side R-01 comes by. */
+  const curve = (index: number, square: Rect): Entity => {
+    const [before, after] = [sides[index]!, sides[index + 1]!];
+    const corner = before.to;
+    const level = input.level(index, before.axis === 'x' ? corner[0] : corner[1]);
+    const thick = DUCT_BELT_THICK[1];
+    const bank = ductLean(half * 2, input.height, input.curve!.bank);
+    const [back, on] = [-sign(before) as 1 | -1, sign(after)];
+    return {
+      id: `plan-duct-${id}-curve-${index + 1}`, label: `Tapis en virage · conduit ${ductName(id)}`, structure: 'floor', model: 'conveyor', solid: false, shape: 'curve', color: FRAME,
+      position: [round(square.x + half), round(level + input.plate(level) + (thick + bank) / 2), round(square.z + half)], size: [square.width, round(thick + bank), square.depth],
+      mechanism: {
+        type: 'conveyor', axis: 'x', speed: round((before.axis === 'x' ? -1 : 1) * Math.sign(speed) * speedOf(speed > 0 ? index : index + 1)), acceleration: 2, on: true, ...(input.look ? { look: input.look } : {}),
+        curve: { centre: before.axis === 'x' ? [back, on] : [on, back], inner: 0, ...(bank ? { bank } : {}) },
+      },
+    } as Entity;
+  };
   // Banked turns: at each corner, a strip rising towards the wall R-01 is carried into (ahead of
   // the side it comes from) and towards the outer wall behind the side it leaves by.
   let bank = 0;
   for (let index = 0; index + 1 < sides.length; index++) {
     if (!turns(sides, index, index + 1) || speedOf(index) < 0.05 || speedOf(index + 1) < 0.05) continue;
+    if (corners[index]) {
+      entities.push(curve(index, corners[index]!));
+      continue;
+    }
     const [inSide, outSide] = speed > 0 ? [sides[index]!, sides[index + 1]!] : [sides[index + 1]!, sides[index]!];
     const corner = sides[index]!.to;
     const comeWay = beltWay(sides, speed > 0 ? index : index + 1, speed);

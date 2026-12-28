@@ -698,7 +698,7 @@ export class PartFlow {
 
   /** Carried by the belt under its centre, and drawn to the middle of it. */
   private ride(part: Part, index: number, seconds: number) {
-    let belt = this.belts[part.belt];
+    const belt = this.belts[part.belt];
     if (!belt) { part.state = 'falling'; return false; }
     const speed = this.host.beltSpeed(belt.entity.id);
     const centre = this.host.position(belt.entity);

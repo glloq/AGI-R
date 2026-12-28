@@ -1346,7 +1346,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
   if (duct.belt) {
     entities.push(...ductBeltEntities({
-      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, look: duct.beltLook, sides, half: HALF,
+      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, look: duct.beltLook, curve: duct.beltCurve, height, sides, half: HALF,
       climb: index => sideClimb(duct, index), level: (index, along) => levelAlong(duct, index, along),
       plate: level => (level <= EPS ? PLATE : 0),
       cuts: [...bottoms.map(item => item.place.inside), ...parentInside, ...exits.map(exit => exit.rect)],

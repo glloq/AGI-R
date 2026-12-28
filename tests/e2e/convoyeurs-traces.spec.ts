@@ -44,7 +44,7 @@ test('Plateformes › Tapis : convoyeur tracé par points, coin à angle droit e
   // TAPIS-3: the whole belt is one line of the room's list.
   const listed = left.locator('[data-equipment-side] [data-conveyor-line="convoyeur-1"]');
   await expect(listed).toHaveCount(1);
-  await expect(listed).toContainText('3 tronçons');
+  await expect(listed).toContainText('3 tronçons, 2 virages');
   await expect(view).toHaveAttribute('data-conveyor-points', /;.*;.*;/);
   // Close up for the report (lot CONVOYEURS-1): legs, grids and the slope.
   const [mid] = await screen(view, [[0, 0.5, 1.2]]);

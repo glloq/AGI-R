@@ -468,10 +468,12 @@ function wholeBelts(room: EquipmentRoom, found: EquipmentRoom['entities'], items
     if (parts.length === 1 && !line) return first;
     const ids = new Set(parts.map(part => part.id));
     const speed = Math.abs(byId.get(first.id)?.mechanism?.speed ?? 0);
+    const turns = parts.filter(part => byId.get(part.id)?.shape === 'curve').length;
+    const straight = parts.length - turns;
     return {
       ...first,
       label: line ? lineName({ id: line }) : first.label,
-      detail: `${parts.length} tronçon${parts.length > 1 ? 's' : ''}, ${String(speed).replace('.', ',')} m/s`,
+      detail: `${straight} tronçon${straight > 1 ? 's' : ''}${turns ? `, ${turns} virage${turns > 1 ? 's' : ''}` : ''}, ${String(speed).replace('.', ',')} m/s`,
       pieces: parts.map(part => part.id),
       ...(line ? { line } : {}),
       wires: parts.reduce((sum, part) => sum + part.wires, 0),
