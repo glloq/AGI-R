@@ -322,6 +322,15 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       commit(withSettings(latest(), { trainee: trainee.checked ? true : undefined }));
       host.refresh();
     };
+    // SORTIE-6 (greg 2026-12-27): once freed, on its platform or anywhere, the arms stay in unless the author says so.
+    const freed = el('input', { type: 'checkbox', checked: room.settings?.freedArms === true });
+    freed.dataset.robotFreedArms = '';
+    freed.onchange = () => {
+      commit(withSettings(latest(), { freedArms: freed.checked ? true : undefined }));
+      host.refresh();
+    };
+    const freeing = el('label', { className: 'inline', title: 'Quand la camisole est retirée (plateforme et bras, ou action de R-01). Coché : R-01 sort aussitôt ses bras. Décoché : ils restent rangés, le joueur les sort avec R.' },
+      freed, ' Sort les bras une fois la camisole retirée');
     // VERINS-1 (greg 2026-12-25): what a leaning deck does to R-01, off for a level that wants it steady.
     const balance = el('input', { type: 'checkbox', checked: room.settings?.deckBalance !== false });
     balance.dataset.robotDeckBalance = '';
@@ -344,7 +353,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       trainee, ' Robot stagiaire (sans pince)');
     return group('modes', 'Modes du robot',
       'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 45° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',
-      grid, folding, leaning, taken, apprentice);
+      grid, folding, leaning, taken, apprentice, ...(room.settings?.trainee ? [freeing] : []));
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start' | 'lock' | 'unlock') {

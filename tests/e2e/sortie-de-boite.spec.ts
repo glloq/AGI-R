@@ -1,11 +1,11 @@
 // Lots SORTIE-1/3/4/5 (scène de greg du 2026-12-20, docs/189) sur sa petite carte, « Retrait de la camisole » :
 // R-01 commence en stagiaire (camisole) ; il roule sur le plateau, des cales tiennent ses chenilles, le
 // plateau le lève et le tourne dos au bras, qui tire la camisole (un 1er essai raté, puis un 2e), la montre
-// et la lance dans la poubelle ; ses bras sortent, la pince est rendue.
+// et la lance dans la poubelle ; la pince est rendue, ses bras restent rangés.
 import { expect, test } from '@playwright/test';
 import { untilPlayable } from './helpers';
 
-test('Retrait de la camisole : le bras l’ôte à R-01 sur le plateau, ses bras et la pince reviennent', async ({ page }) => {
+test('Retrait de la camisole : le bras l’ôte à R-01 sur le plateau, la pince revient', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));

@@ -1,5 +1,5 @@
 import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type BufferAttribute, type Object3D } from 'three';
-import { HAUL, haulPull, JACKET_GRIP, snapBack, tossFlight, TOSS, TUG, tugPull, tugShare } from '../content/jacket';
+import { HAUL, haulPull, JACKET_GRIP, jacketFold, snapBack, tossFlight, TOSS, TUG, tugPull, tugShare } from '../content/jacket';
 import { patchTones } from './bd-tones';
 import { DOFF_MS, mergeParts, toFloat } from './robot-beta';
 import type { JacketDrawn } from './robot-rig';
@@ -14,11 +14,13 @@ const CLOTH = '#e6e0cf';
 const INK = '#26292c';
 /** The print on the flat back panel of the jacket (hull's frame, m: +Z is the back). */
 const PRINT = { x: 0.086, low: -0.016, high: 0.13, z: 0.2435 };
-/** Held between two jaws, it swings about the line that joins them (rad/s²: its weight, the grip's stiffness; 1/s: friction). */
-const SWING = { weight: 48, inertia: 5, stiff: 34, damping: 3.2, most: 1.1 } as const;
+/** Held between two jaws, it swings about the line that joins them (rad/s²: its weight, the grip's stiffness; 1/s: friction, nearly all of it: it follows, it does not dangle; s: what it feels, smoothed). */
+const SWING = { weight: 48, inertia: 5, stiff: 34, damping: 14, most: 0.35, smooth: 0.07 } as const;
 /** It swings once out of R-01: from this way since it was taken (m), fully at the second. */
 const CLEAR = [0.2, 0.42] as const;
 const GRAVITY = 9.81;
+/** The empty jacket folds up between these two ways. */
+const FOLD = [0.16, 0.3] as const;
 /** Let go with nowhere to land (`rest` 0), it falls this long, then is gone (s). */
 const FALL_SECONDS = 0.8;
 /** Landed on an edge, it flops flat in about this long (s). */
@@ -27,6 +29,7 @@ const FLOP_SECONDS = 0.12;
 const BIN_LEAN = 0.24;
 const BIN_SECONDS = 0.7;
 const UP = new Vector3(0, 1, 0);
+const STILL = new Vector3();
 
 /** On its way into a bin (SORTIE-5): its middle, how it is turned, from and to. */
 interface Toss {
@@ -55,9 +58,15 @@ export class RobotJacket {
   /** When the gesture being drawn started, and when it was last drawn (ms). */
   private start = 0;
   private last = 0;
-  /** Its stretch as drawn (1: the failed try's), and the one it had when it was taken. */
-  private pull = 0;
-  private taken = 0;
+  /** How far what is held is pulled, as drawn (hull's frame, m), and when it was let go or taken. */
+  private readonly pull = new Vector3();
+  private readonly taken = new Vector3();
+  /** Where the part that pulls holds it, from that part. */
+  private hand: Vector3 | undefined;
+  /** When it slipped out of the jaws (s, from the gesture). */
+  private loose: number | undefined;
+  /** How folded it is, off R-01 (0: as worn). */
+  private folded = 0;
   private toss: Toss | undefined;
   /** What holds it: a throw leaves from where that is now, not from the last image. */
   private holder: Object3D | undefined;
@@ -70,6 +79,7 @@ export class RobotJacket {
   private readonly before = new Vector3();
   private readonly speed = new Vector3();
   private readonly push = new Vector3();
+  private readonly ahead = new Vector3();
   private falling = false;
   /** It lies where it fell: in the world, no longer on the robot. */
   private lying = false;
@@ -126,12 +136,14 @@ export class RobotJacket {
     const mesh = this.mesh;
     if (on) {
       if (!this.worn) {
-        if (this.lying) this.chassis.add(mesh);
+        this.chassis.add(mesh);
         this.held = undefined;
         this.falling = this.lying = false;
         this.doffing = undefined;
         this.still();
         mesh.visible = true;
+        this.worn = true;
+        this.stretch(STILL);
       }
       this.worn = true;
       return;
@@ -166,20 +178,29 @@ export class RobotJacket {
     if (gesture?.key !== this.key) {
       this.key = gesture?.key;
       this.start = this.last = now;
+      // Held where it is now: before R-01 or the part has moved.
+      holder?.updateWorldMatrix(true, false);
+      this.chassis.updateWorldMatrix(true, false);
+      this.hand = gesture?.mode === 'tug' && holder ? this.gripAt(this.chassis.matrixWorld, new Vector3()).applyMatrix4(holder.matrixWorld.clone().invert()) : this.hand;
+      this.loose = undefined;
       if (gesture?.mode === 'take') this.take(holder);
       this.falling = gesture?.mode === 'drop' && this.held !== undefined;
       if (this.falling && this.holder) this.follow(this.holder);
       this.toss = this.falling && gesture?.into ? this.aim(gesture.into, gesture.rest ?? 0) : undefined;
-      if (!gesture && !this.lying) this.held = undefined;
+      if (!gesture && !this.lying && this.held) {
+        this.held = undefined;
+        this.chassis.add(this.mesh);
+        this.still();
+      }
     }
     const seconds = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const t = (now - this.start) / 1000;
     this.tugging = gesture?.mode === 'tug' && this.worn && t < (gesture.hard ? HAUL : TUG).seconds;
-    if (this.tugging) this.stretch(gesture?.hard ? haulPull(t) : tugPull(t));
+    if (this.tugging) this.stretch(this.pulled(gesture?.hard === true, t, holder));
     // Out of R-01 at full stretch: the tips catch up with the jaws, past them, and back.
-    else if (gesture?.mode === 'take' && this.taken && t < 1) this.stretch(this.taken * snapBack(t) * (1 - t), true);
-    else this.stretch(0);
+    else if (gesture?.mode === 'take' && t < 1) this.stretch(this.ahead.copy(this.taken).multiplyScalar(snapBack(t) * (1 - t)), true);
+    else this.stretch(STILL);
     if (!this.held || this.lying) return;
     if (this.toss) this.fly(this.toss, t);
     else if (this.falling) this.fall(seconds, t, gesture?.rest ?? 0);
@@ -190,20 +211,49 @@ export class RobotJacket {
     if (this.held) this.put();
   }
 
+  /** How far the cloth is pulled now: as far as the part that holds it went, or as the common numbers say without one. */
+  private pulled(hard: boolean, t: number, holder: Object3D | undefined): Vector3 {
+    const share = hard ? haulPull(t) : tugPull(t);
+    const out = this.ahead.set(0, TUG.up, TUG.back);
+    if (!this.hand || !holder) return out.multiplyScalar(share);
+    // Out of the jaws: back from where they let it go.
+    if (t >= (hard ? HAUL.release : TUG.release)) this.loose ??= t;
+    if (this.loose !== undefined) {
+      const after = t - this.loose;
+      return out.copy(this.taken).multiplyScalar(after < 0.6 ? snapBack(after) * (1 - after / 0.6) : 0);
+    }
+    holder.updateWorldMatrix(true, false);
+    this.chassis.updateWorldMatrix(true, false);
+    out.copy(this.hand).applyMatrix4(holder.matrixWorld).applyMatrix4(this.scratch.copy(this.chassis.matrixWorld).invert());
+    out.set(out.x, out.y - JACKET_GRIP.y, out.z - JACKET_GRIP.z);
+    // Already gone further than the cloth gives: it slipped before this image.
+    if (!hard && out.length() > 1.25 * Math.hypot(TUG.up, TUG.back)) {
+      this.loose = t;
+      return out.copy(this.taken);
+    }
+    this.taken.copy(out);
+    return out;
+  }
+
   /** The cloth between what is pulled and the two front tips, that stay on R-01's arms; `held`, what is pulled stays instead. */
-  private stretch(pull: number, held = false) {
-    if (!pull && !this.pull) return;
-    this.pull = pull;
-    const kept = held ? pull : 0;
+  private stretch(pull: Vector3, held = false) {
+    const folded = this.worn || !this.held ? 0 : Math.max(this.folded, step(FOLD[0], FOLD[1], this.grip.distanceTo(this.held.from)));
+    const strain = pull.length() / TUG.back;
+    if (!strain && !this.pull.lengthSq() && folded === this.folded) return;
+    const refold = folded !== this.folded;
+    this.folded = folded;
+    this.pull.copy(pull);
+    const kept = held ? 1 : 0;
     const position = this.mesh.geometry.getAttribute('position') as BufferAttribute;
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [this.rest[i * 3]!, this.rest[i * 3 + 1]!, this.rest[i * 3 + 2]!];
-      const share = tugShare(z) * pull;
+      const [x, y, z] = jacketFold(this.rest[i * 3]!, this.rest[i * 3 + 1]!, this.rest[i * 3 + 2]!, folded);
+      const share = tugShare(z);
       // Longer, so a little narrower where it gives (between the tips and the hands of the gripper).
-      const thin = 4 * tugShare(z) * (1 - tugShare(z)) * pull;
-      position.setXYZ(i, x * (1 - 0.06 * Math.min(1, share) - 0.1 * thin), y + TUG.up * (share - kept), z + TUG.back * (share - kept));
+      const thin = 4 * share * (1 - share) * strain;
+      position.setXYZ(i, x * (1 - 0.1 * thin) + pull.x * (share - kept), y + pull.y * (share - kept), z + pull.z * (share - kept));
     }
     position.needsUpdate = true;
+    if (refold) this.mesh.geometry.computeVertexNormals();
   }
 
   /** It goes where the part that holds it goes. */
@@ -225,14 +275,17 @@ export class RobotJacket {
     this.chassis.updateWorldMatrix(true, true);
     holder?.updateWorldMatrix(true, false);
     // Stretched, what the jaws hold is already on its way.
-    this.taken = this.pull;
-    const place = this.mesh.matrixWorld.clone().multiply(this.scratch.makeTranslation(0, TUG.up * this.taken, TUG.back * this.taken));
+    this.taken.copy(this.pull);
+    const place = this.mesh.matrixWorld.clone().multiply(this.scratch.makeTranslation(this.taken.x, this.taken.y, this.taken.z));
     const offset = holder ? holder.matrixWorld.clone().invert().multiply(place) : new Matrix4();
     this.angle = this.spin = 0;
     const from = this.gripAt(place, new Vector3());
     this.before.copy(from);
+    this.grip.copy(from);
     this.speed.set(0, 0, 0);
     this.held = { offset, place, from, axis: new Vector3() };
+    // No longer on R-01: its own shakes must not move it.
+    this.top().add(this.mesh);
   }
 
   private gripAt(place: Matrix4, out: Vector3) {
@@ -248,10 +301,11 @@ export class RobotJacket {
       // What it feels: its weight, less the grip's own acceleration.
       this.push.copy(this.grip).sub(this.before).divideScalar(seconds);
       const [vx, vy, vz] = [this.push.x, this.push.y, this.push.z];
-      this.push.sub(this.speed).divideScalar(-seconds).clampLength(0, 25);
+      // Against its smoothed speed, never from one image to the next: uneven images made it shake.
+      this.push.sub(this.speed).divideScalar(-SWING.smooth).clampLength(0, 12);
       this.push.y -= GRAVITY;
       this.push.divideScalar(GRAVITY);
-      this.speed.set(vx, vy, vz);
+      this.speed.lerp(new Vector3(vx, vy, vz), 1 - Math.exp(-seconds / SWING.smooth));
       this.before.copy(this.grip);
       const free = step(CLEAR[0], CLEAR[1], this.grip.distanceTo(held.from));
       // Its middle, from the jaws, in the plane it swings in: ahead of them (−z of the jacket).
@@ -306,10 +360,10 @@ export class RobotJacket {
     let [wide, long] = [1, 1];
     if (after > 0) {
       const left = Math.max(0, 1 - after / BIN_SECONDS);
-      const squash = 0.4 * Math.sin(after * 17) * Math.exp(-4 * after) * left;
+      const squash = 0.4 * Math.sin(after * 17) * Math.exp(-8 * after) * left;
       [wide, long] = [1 + squash * 0.25, 1 - squash];
       middle.y -= (this.shape.max.z - this.shape.min.z) / 2 * toss.scale.z * squash;
-      turned.premultiply(this.turn.setFromAxisAngle(toss.across, 0.1 * Math.sin(after * 13) * Math.exp(-4 * after) * left));
+      turned.premultiply(this.turn.setFromAxisAngle(toss.across, 0.1 * Math.sin(after * 13) * Math.exp(-7 * after) * left));
     }
     this.world.compose(middle, turned, new Vector3(toss.scale.x * wide, toss.scale.y * wide, toss.scale.z * long))
       .multiply(size.makeTranslation(-centre.x, -centre.y, -centre.z));
@@ -352,18 +406,20 @@ export class RobotJacket {
     this.lying = true;
     this.falling = false;
     this.toss = undefined;
-    let root: Object3D = this.chassis;
-    while (root.parent) root = root.parent;
-    root.add(this.mesh);
     this.world.decompose(this.mesh.position, this.mesh.quaternion, this.mesh.scale);
   }
 
-  /** Puts the mesh at `world`, from the chassis that carries it. */
+  /** What the robot stands in. */
+  private top() {
+    let root: Object3D = this.chassis;
+    while (root.parent) root = root.parent;
+    return root;
+  }
+
+  /** Puts the mesh at `world`. */
   private put() {
     if (this.lying) return;
-    this.chassis.updateWorldMatrix(true, false);
-    this.scratch.copy(this.chassis.matrixWorld).invert().multiply(this.world);
-    this.scratch.decompose(this.mesh.position, this.mesh.quaternion, this.mesh.scale);
+    this.world.decompose(this.mesh.position, this.mesh.quaternion, this.mesh.scale);
   }
 
   dispose() {
