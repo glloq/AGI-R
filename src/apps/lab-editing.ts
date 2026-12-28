@@ -95,8 +95,6 @@ export function mountLabEditing(lab: LabEditingHost) {
     openTool: key => openTool(key),
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
     dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
-    // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
-    openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -150,7 +148,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
   let levelDialog: LevelDialog | undefined;
   const levelLoading = lazyPart('Réglages du niveau', () => import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
-    openPlan: () => floorPlan.open(),
+    openPlan: () => openTool('rooms'),
     openLights: () => void lightingPanel.open(),
     test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
     export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
@@ -203,11 +201,11 @@ export function mountLabEditing(lab: LabEditingHost) {
       settings.showLight(target);
     },
     lightShown: () => settings.lightShown,
-    // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
+    // « Niveau », the root of the tree (lot C5): settings by tab, the rooms' tool, the routes.
     openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => {
       editor.releaseTool();
-      floorPlan.open();
+      openTool('rooms');
     },
     selectRoute: id => editor.selectRoute(id),
     // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
@@ -375,7 +373,17 @@ export function mountLabEditing(lab: LabEditingHost) {
   const handlingPanel = mountHandlingPanel(host.querySelector<HTMLDetailsElement>('[data-handling-group]')!, editor);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
-    openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    openPlan: (focus, y) => {
+      if (!editor.editing) return;
+      // PIECES-24 (greg 2026-12-28): what the plan built is changed in the 3D view, never in a 2D window.
+      if (focus.kind === 'duct') {
+        openTool('ducts');
+        editor.openDuct(focus.id);
+      } else {
+        openTool('rooms');
+        editor.showInRooms(focus, y);
+      }
+    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
     addPiece: value => catalogAdd(value),

@@ -29,6 +29,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
+import type { PlanElement } from '../content/floor-plan-element';
 import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
@@ -199,8 +200,6 @@ export interface EditorHost {
   openTool?(key: string): void;
   /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
   dragItem?: { start(value: string): void; end(): void };
-  /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
-  openPlanDuct?(id: string): void;
 }
 
 /**
@@ -418,6 +417,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
+    viewWhole: (centre, radius) => {
+      const session = host.session();
+      session.edit.focus([centre[0], centre[1], centre[2]]);
+      session.orbit = { ...session.orbit, distance: Math.max(session.orbit.distance, radius * 2.1) };
+    },
     viewHeight: y => {
       const edit = host.session().edit;
       const at = edit.focused ?? [0, 0, 0];
@@ -425,7 +429,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       edit.focus([at[0], y, at[2]]);
       applyVisibility();
     },
-    ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
     if (!editing()) return;
@@ -2837,6 +2840,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     openDuct(id: string) {
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
       lines.ducts.select(id);
+    },
+    /** « Pièces » of the « Outils » tab (its tile pressed by the caller), on what was clicked in the view (PIECES-24). */
+    showInRooms(element: PlanElement, y: number) {
+      select(undefined);
+      lines.rooms.show(element, y);
     },
     /** « Plateformes » › « Tapis » of the « Outils » tab, on a line drawn by points (TAPIS-3). */
     openBelt(line: string) { lines.openBelt(line); },

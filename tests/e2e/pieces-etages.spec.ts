@@ -2,7 +2,7 @@
 // de chaque pièce ; du mal pour créer une map avec plusieurs pièces au même niveau ») : tout depuis
 // l'outil « Pièces » de la vue 3D, sans ouvrir le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, openTool, selectEntity, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -79,6 +79,7 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   await openTool(left, 'rooms');
   await side.locator('[data-room-mode="pick"]').click();
   await side.locator(`[data-room-item="${made}"]`).click();
+  await openMeasures(page);
   await side.locator('[data-room-height-value]').fill('3.4');
   await side.locator('[data-room-height-value]').press('Enter');
   await expect(view).toHaveAttribute('data-room-heights', new RegExp(`${made} 3\\.4 0`));

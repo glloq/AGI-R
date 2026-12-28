@@ -2,19 +2,24 @@
  * « Portes et trappes » (lot AC-3, docs/93): the first tool of « Outils ». The author picks, in
  * pictures, the size (an opening for people or a low passage for R-01), the look and how it opens,
  * then clicks a wall in the 3D view: the opening is added to the floor plan there (the same rule as
- * the plan's pen), the room rebuilt at once, the new door chosen in the inspector. Every setting
- * stays in the plan; the plan's window keeps them all.
+ * the plan's pen), the room rebuilt at once, the new door chosen in the inspector. An opening already
+ * there is chosen by a click and taken elsewhere by a drag, on any storey (PIECES-24).
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { DOOR_LOOK_SPECS } from '../content/floor-plan-data';
-import { rebuiltByPlan, doorRooms, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
+import { rebuiltByPlan, doorBase, doorRooms, planSegments, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
 import { interpretStroke } from '../content/floor-plan-ops';
-import { storeyCount, storeyElevation, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { withFloorPlan } from '../content/plan-from-shell';
+import { moveOpening } from '../content/room-stack';
 import { openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { pickHit } from '../runtime/editor-pick';
+import type { FloorLineHost } from './floor-line-tool';
 import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
+
+type Guide = Parameters<FloorLineHost['guides']>[0][number];
 
 export interface DoorHost {
   /** Says a refusal over the view too, where the author is clicking (docs/190). */
@@ -26,6 +31,8 @@ export interface DoorHost {
   grid(): number;
   /** Chooses an object in the view and the inspector. */
   select?(id: string): void;
+  /** Lines drawn over the view: where the opening dragged would go. */
+  guides?(segments: readonly Guide[]): void;
 }
 
 type Vec3 = [number, number, number];
@@ -47,13 +54,15 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   let chosen: string | undefined;
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
+  /** An opening held since the press: a drag takes it elsewhere on the walls. */
+  let drag: { readonly pointer: number; readonly id: string; readonly from: readonly [number, number]; moved: boolean } | undefined;
 
   const element = document.createElement('div');
   element.className = 'door-side';
   element.dataset.doorSide = '';
   element.hidden = true;
   element.innerHTML = `
-    <p class="route-equipment-help" title="Une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit">Choisissez un modèle, puis cliquez sur un mur dans la vue.</p>
+    <p class="route-equipment-help" title="Une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit">Choisissez un modèle, puis cliquez sur un mur dans la vue, à la hauteur de l’étage voulu. Glissez une ouverture pour la déplacer.</p>
     <div data-door-tool-picker></div>
     <p class="route-message" data-door-tool-message hidden></p>
     <section class="route-list"><h4 data-door-tool-title></h4><ul data-door-tool-list></ul></section>`;
@@ -179,8 +188,14 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   function place(x: number, y: number) {
     const whole = plan();
     const room = host.room();
-    if (!whole || !room) {
-      say('Ce niveau n’a pas de plan d’étage : créez ses pièces dans « Plan » d’abord.');
+    if (!room) return;
+    if (!whole) {
+      // An old level without floor plan: its walls become rooms, no detour by the plan 2D.
+      try {
+        if (host.commitPlan(withFloorPlan(room))) say('Les murs de ce niveau sont maintenant modifiables (Ctrl+Z pour revenir) : cliquez à nouveau sur le mur.', 'info');
+      } catch (error) {
+        say(error instanceof Error ? error.message : String(error));
+      }
       return;
     }
     const found = wallAt(x, y);
@@ -227,10 +242,51 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     else if (added) choose(added.id);
   }
 
+  /** The plan with the opening dragged where the pointer is, or why not; nothing off the walls. */
+  function moved(id: string, x: number, y: number) {
+    const whole = plan();
+    if (!whole) return undefined;
+    const step = Math.max(0.05, host.grid());
+    // Its own wall first, at any storey: another one that stands in front of it does not take the opening.
+    const door = whole.doors.find(item => item.id === id);
+    const own = door && planSegments(storeyPlan(whole, door.storey ?? 0)).find(item => item.door?.id === id);
+    if (own) {
+      const { origin, direction } = host.ray(x, y);
+      const across = own.axis === 'x' ? 2 : 0;
+      const reach = Math.abs(direction[across]!) < 1e-6 ? -1 : (own.line - origin[across]!) / direction[across]!;
+      const height = origin[1]! + direction[1]! * reach;
+      if (reach > 0 && height >= 0) {
+        let storey = 0;
+        for (let next = 1; next < storeyCount(whole); next++) if (height >= storeyElevation(whole, next) - 0.01) storey = next;
+        const made = moveOpening(whole, id, storey, [origin[0]! + direction[0]! * reach, origin[2]! + direction[2]! * reach], step);
+        if ('plan' in made) return made;
+      }
+    }
+    const found = wallAt(x, y);
+    return found && moveOpening(whole, id, found.storey, found.at, step);
+  }
+  /** The outline of the opening where it would go. */
+  function drawAt(id: string, made: ReturnType<typeof moved>) {
+    const door = made && 'plan' in made ? made.plan.doors.find(item => item.id === id) : undefined;
+    if (!made || !('plan' in made) || !door) return host.guides?.([]);
+    const sp = storeyPlan(made.plan, door.storey ?? 0);
+    const segments = planSegments(sp);
+    const segment = segments.find(item => item.door?.id === id);
+    if (!segment) return host.guides?.([]);
+    const low = storeyElevation(made.plan, door.storey ?? 0) + doorBase(segment.door!, segments);
+    const at = (along: number, up: number): Vec3 => (segment.axis === 'x' ? [along, low + up, segment.line] : [segment.line, low + up, along]);
+    const corners = [at(segment.from, 0), at(segment.to, 0), at(segment.to, door.height), at(segment.from, door.height)];
+    host.guides?.([{ points: corners.flatMap((from, index) => [...from, ...corners[(index + 1) % 4]!]), color: [0.3, 0.85, 0.55] }]);
+  }
+
   return {
     element,
     setOpen(value: boolean) {
       open = value;
+      if (!value && drag) {
+        drag = undefined;
+        host.guides?.([]);
+      }
       element.hidden = !value;
       if (value) ensurePicker();
       if (value) refresh();
@@ -244,10 +300,43 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     pointerDown(event: PointerEvent): boolean {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey) return false;
       const there = openingUnder(event.clientX, event.clientY);
-      if (there) choose(there);
-      else {
+      if (there) {
+        choose(there);
+        drag = { pointer: event.pointerId, id: there, from: [event.clientX, event.clientY], moved: false };
+        event.target.setPointerCapture?.(event.pointerId);
+      } else {
         chosen = undefined;
         place(event.clientX, event.clientY);
+      }
+      refresh();
+      return true;
+    },
+    pointerMove(event: PointerEvent): boolean {
+      if (!drag || event.pointerId !== drag.pointer) return false;
+      if (!drag.moved && Math.hypot(event.clientX - drag.from[0], event.clientY - drag.from[1]) < 6) return true;
+      drag.moved = true;
+      const made = moved(drag.id, event.clientX, event.clientY);
+      drawAt(drag.id, made);
+      const note = element.querySelector<HTMLElement>('[data-door-tool-message]')!;
+      note.hidden = false;
+      note.dataset.kind = 'info';
+      note.textContent = made && 'plan' in made ? `Lâchez pour poser l’ouverture ici${storeyCount(made.plan) > 1 ? ` (${storeyLabel(made.plan, made.plan.doors.find(door => door.id === drag!.id)?.storey ?? 0)})` : ''}.`
+        : made?.reason ?? 'Amenez l’ouverture sur un mur, à l’étage voulu.';
+      return true;
+    },
+    pointerUp(event: PointerEvent, keep: boolean): boolean {
+      if (!drag || event.pointerId !== drag.pointer) return false;
+      const done = drag;
+      drag = undefined;
+      host.guides?.([]);
+      if (keep && done.moved) {
+        const made = moved(done.id, event.clientX, event.clientY);
+        if (!made) say('Lâchez l’ouverture sur un mur de pièce : elle est restée à sa place.');
+        else if ('reason' in made) say(`${made.reason} Elle est restée à sa place.`);
+        else if (change(() => made.plan, 'Ouverture déplacée (Ctrl+Z pour revenir).')) {
+          choose(done.id);
+          say('Ouverture déplacée (Ctrl+Z pour revenir).', 'info');
+        }
       }
       refresh();
       return true;

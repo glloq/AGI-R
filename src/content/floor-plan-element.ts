@@ -1,5 +1,6 @@
 import { ductName } from './duct-name';
 import { doorRooms, planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
+import { storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
 
 /**
@@ -20,8 +21,10 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   const take = (pattern: RegExp) => pattern.exec(id)?.[1];
   // Floors and ceilings: `plan-floor-<room>` (or `-p2`… for the pieces of a room of any shape).
   const floor = take(/^plan-floor-(.+?)(?:-p\d+)?(?:-[cbd]\d+)?$/);
+  // The upper part of a tall room (PIECES-23) is that room.
+  const whole = (room: string | undefined) => (room && !exists(plan.rooms, room) ? tallRoomOf(plan, room)?.id : room);
   if (exists(plan.rooms, floor)) return { kind: 'room', id: floor!, part: 'floor' };
-  const ceiling = take(/^plan-ceiling-(.+?)(?:-p\d+)?$/);
+  const ceiling = whole(take(/^plan-ceiling-(.+?)(?:-p\d+)?$/));
   if (exists(plan.rooms, ceiling)) return { kind: 'room', id: ceiling!, part: 'ceiling' };
   // The skirting boards of a room, chosen in the view: its settings (PLINTHES-1).
   const skirting = take(/^plan-skirting-(.+)-\d+$/);
@@ -38,13 +41,17 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|approach-\d+|reader-\d+|zone-\d+|ramp-\d+|stairs-\d+|light-\d+|climb-\d+|fan-\d+|roof-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
   if (duct) return { kind: 'duct', id: duct.id };
   if (entity.structure === 'light' && planLamps(plan).some(item => item.entity === id)) return { kind: 'lamp', id };
-  if (/^plan-wall-\d+$/.test(id)) {
-    const [x, , z] = entity.position;
-    const run = wallAt(plan, x, z, plan.wall);
+  if (/^plan-wall-\d+(?:-e\d+)?$/.test(id) || /^plan-void-.+-\d+$/.test(id)) {
+    const [x, y, z] = entity.position;
+    // On its own storey: the rooms of the others share the same ground.
+    let storey = 0;
+    for (let next = 1; next < storeyCount(plan); next++) if (y >= storeyElevation(plan, next) - 0.01) storey = next;
+    const level = storeyPlan(plan, storey);
+    const run = wallAt(level, x, z, plan.wall);
     if (!run) return undefined;
     const reach = plan.wall / 2 + 0.05;
-    const sides = run.axis === 'x' ? [roomAt(plan, x, z - reach), roomAt(plan, x, z + reach)] : [roomAt(plan, x - reach, z), roomAt(plan, x + reach, z)];
-    return { kind: 'wall', run, rooms: [...new Set(sides.filter(Boolean).map(room => room!.id))] };
+    const sides = run.axis === 'x' ? [roomAt(level, x, z - reach), roomAt(level, x, z + reach)] : [roomAt(level, x - reach, z), roomAt(level, x + reach, z)];
+    return { kind: 'wall', run, rooms: [...new Set(sides.filter(Boolean).map(room => whole(room!.id)!))] };
   }
   return undefined;
 }

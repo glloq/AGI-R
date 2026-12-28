@@ -1,4 +1,4 @@
-import { singleRoomPlan } from './floor-plan';
+import { rebuiltByPlan, singleRoomPlan } from './floor-plan';
 import type { FloorPlan, Room } from './room';
 import { roomShell } from './room-styles';
 
@@ -42,4 +42,13 @@ export function withoutOldShell<T extends Pick<Room, 'entities' | 'floorPlan'>>(
   // roomShell's floor list may hold several slabs: all of them go.
   for (const item of roomShell(room).floor) gone.add(item.id);
   return { ...room, entities: room.entities.filter(item => !gone.has(item.id)) };
+}
+
+/**
+ * A level without floor plan (a model of « Une pièce toute faite », an old file) given one, so that the
+ * tools of the 3D view shape its rooms: its own shell as a room, or a first room when it has none
+ * (PIECES-24, greg 2026-12-28: no detour by the plan 2D). The room itself when it has a plan.
+ */
+export function withFloorPlan(room: Room): Room {
+  return room.floorPlan ? room : rebuiltByPlan(withoutOldShell(room), planFromShell(room) ?? singleRoomPlan());
 }

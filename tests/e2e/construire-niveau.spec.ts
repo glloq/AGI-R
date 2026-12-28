@@ -1,10 +1,10 @@
-// Lot C5 (onglet Construire) : l'arborescence part de « Niveau », la base du niveau — plan 2D,
+// Lot C5 (onglet Construire) : l'arborescence part de « Niveau », la base du niveau — ses pièces,
 // réglages par onglet, tracés — puis le robot, la lumière globale et les pièces.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
-test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et choisit un tracé', async ({ page }) => {
+test('arborescence : « Niveau » ouvre l’outil Pièces, un onglet des réglages et choisit un tracé', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -47,9 +47,10 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   // (the catalogue's list of routes is not shown while the tree is: the view says which route is chosen)
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute(id.startsWith('ligne') ? 'data-line-selected' : 'data-tube-selected', id);
 
-  // The 2D plan opens from its row.
+  // The rooms' tool of the 3D view opens from its row, never a 2D window (PIECES-24).
   await tree.locator('[data-tree-item="level:plan"] > .scene-tree-row').click();
-  await expect(page.locator('[data-floor-plan]')).toBeVisible();
+  await expect(page.locator('[data-left-tools] [data-tool-tile="rooms"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-floor-plan]')).toBeHidden();
 });
 
 test('clic droit dans l’arborescence : renommer un objet et le niveau (CONSTRUIRE-3, note 17)', async ({ page }) => {

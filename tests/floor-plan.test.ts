@@ -168,8 +168,8 @@ describe('plan d’étage → structure', () => {
     const room = floorPlanRoom(singleRoomPlan(), 'piece', 'Pièce');
     const wall = room.entities.find(entity => entity.structure === 'wall')!;
     const moved = { ...room, entities: room.entities.map(entity => entity === wall ? { ...entity, position: [wall.position[0] + 1, wall.position[1], wall.position[2]] as Entity['position'] } : entity) };
-    expect(structureChange(room, moved)).toMatch(/plan d’étage/);
-    expect(structureChange(room, { ...room, entities: room.entities.filter(entity => entity !== wall) })).toMatch(/suit le plan/);
+    expect(structureChange(room, moved)).toMatch(/suit sa pièce/);
+    expect(structureChange(room, { ...room, entities: room.entities.filter(entity => entity !== wall) })).toMatch(/suit sa pièce/);
     // A material change is allowed (the face of a wall), and so is any change to the content.
     const painted = { ...room, entities: room.entities.map(entity => entity === wall ? { ...entity, surface: { material: 'brick' } } : entity) } as typeof room;
     expect(structureChange(room, painted)).toBeUndefined();

@@ -6,7 +6,7 @@ import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTall
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
-import { tallRoomProblems, voidProblems, wellProblems, withStoreyVoids } from './floor-plan-voids';
+import { tallRoomProblems, voidProblems, wellProblems, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
 import { roomCeilingY, roomFloorY } from './room-rects';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -541,6 +541,20 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
 }
 
 /**
+ * Steps are the author's choice (PIECES-24, greg 2026-12-28: « je ne sais pas si mettre un escalier par
+ * défaut est une bonne idée […] on doit rendre ça optionnel »): an opening that a change of the Lab
+ * puts over a lower floor stays bare (`climb: false`) until its box is ticked. One that had its steps
+ * before the change keeps them, so the levels already made stay as they are.
+ */
+export function withStepsOnlyAsked(before: FloorPlan, after: FloorPlan): FloorPlan {
+  const stepped = (plan: FloorPlan) => new Set(Array.from({ length: storeyCount(plan) }, (_, storey) => doorClimbs(storeyPlan(plan, storey))).flat().filter(item => item.steps.length).map(item => item.door.id));
+  const asked = new Set(after.doors.filter(door => door.climb !== undefined).map(door => door.id));
+  const old = stepped(before);
+  const bare = new Set([...stepped(after)].filter(id => !old.has(id) && !asked.has(id)));
+  return bare.size ? { ...after, doors: after.doors.map(door => (bare.has(door.id) ? { ...door, climb: false } : door)) } : after;
+}
+
+/**
  * The sides of an opening that give onto a drop (PIECES-23): the open part of a tall room, or a floor
  * more than 50 cm lower without a way up. 0 is the smaller side of the wall.
  */
@@ -1030,7 +1044,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
   const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
-  const done = withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built)))))));
+  const done = withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))))))));
   // The posts of a tall room go up to its ceiling.
   return withTallPosts(whole, done, ({ pillar, partition }) => {
     const own = { rooms: whole.rooms.filter(room => (room.storey ?? 0) === ((pillar ?? partition)!.storey ?? 0)) };
@@ -1647,7 +1661,8 @@ function routesAfter(routes: Room['routes'], before: FloorPlan | undefined, afte
  * tools of the Lab, whose `commitPlan` says so and checks the room (LIENS-16, docs/140).
  */
 export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
-  const plan = floorPlanSchema.parse(input);
+  const asked = floorPlanSchema.parse(input);
+  const plan = room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked;
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
@@ -1740,7 +1755,7 @@ export function structureChange(before: Room, after: Room, unlocked: ReadonlySet
     const moved = !now || now.structure !== entity.structure || now.position.some((value, axis) => Math.abs(value - entity.position[axis]!) > EPS) ||
       now.size.some((value, axis) => Math.abs(value - entity.size[axis]!) > EPS) || (now.yaw ?? 0) !== (entity.yaw ?? 0) ||
       JSON.stringify(now.tilt ?? null) !== JSON.stringify(entity.tilt ?? null);
-    if (moved) return `« ${entity.label} » suit le plan d’étage : murs, sols, plafonds et portes se modifient dans « Plan ».`;
+    if (moved) return `« ${entity.label} » suit sa pièce : dans l’inspecteur, « Modifier dans l’outil » la règle dans la vue.`;
   }
   return undefined;
 }
