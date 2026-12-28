@@ -2,14 +2,15 @@
 // by the world while the level is tested, and explained by « Pourquoi ? ».
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { approachPrompt, fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, fixtureRoom, openTestControls, openTestRoom, ROOM_SCHEMA_VERSION } from './helpers';
 import { hooks } from './ui';
 
 test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqué par « Pourquoi ? »', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  const why = page.getByRole('button', { name: 'Pourquoi ?' });
+  await openTestControls(page);
+  const why = page.locator(hooks.open.pourquoi);
   const diagnostic = page.getByRole('dialog', { name: 'Pourquoi ?' });
   // A room of stations declares no objective: the diagnostic shows none.
   await why.click();

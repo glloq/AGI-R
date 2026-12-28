@@ -290,7 +290,7 @@ test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
   const { width, height } = page.viewportSize()!;
   expect(await canvas.boundingBox()).toEqual({ x: 0, y: 0, width, height });
   expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth])).toEqual([0, 0]);
-  await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-why]')).toHaveCount(0);
+  await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-test], [data-open-why]')).toHaveCount(0);
   await canvas.focus();
   // Restart, help and the other settings are in the gear of the view.
   await page.locator('[data-game-settings-button]').click();

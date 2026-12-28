@@ -2374,6 +2374,29 @@ export class World {
     return this.forced;
   }
 
+  /** Test tool of the Lab: R-01 stands at `position` now, still; false where it does not fit. */
+  testPlace(position: Position, heading: number) {
+    if (!this.canSpawn(position)) return false;
+    this.sinking = this.spin = undefined;
+    this.putBack({ position: [...position], heading });
+    // A level without a pit keeps no safe place (its snapshot would not be read back).
+    if (this.pits.length) this.safe = this.safeNow = { position: [...position], heading };
+    return true;
+  }
+
+  /** Seconds played, for the test tools of the Lab. */
+  get playedTime() { return this.time; }
+
+  /** Test tool of the Lab: every capability and mode the level gives sooner or later, given now. */
+  testUnlock() {
+    for (const { id, status } of this.capabilities.views()) {
+      if (status === 'off' || status === 'ready') continue;
+      this.changeCapability('enable', id);
+      this.changeCapability('grant', id);
+    }
+    for (const mode of [...this.lockedModes]) this.lockMode(mode, false);
+  }
+
   private refreshSignals() {
     // Forced signals take the place of an output: the graph then never computes that entity.
     const outputs = this.forced.size ? new Map([...this.outputs, ...this.forced]) : this.outputs;

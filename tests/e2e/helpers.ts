@@ -296,12 +296,21 @@ export async function settings(page: Page, change: (dialog: Locator) => Promise<
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
 
+/** « Contrôles du test », beside the view while a level is tested in the Lab. */
+export async function openTestControls(page: Page) {
+  const button = page.locator(hooks.open.controlesTest);
+  await button.waitFor();
+  if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+  await page.locator('[data-test-panel]').waitFor();
+}
+
 /** The « Réglages » dialog: from the Lab's bar, or on a page of the game from the gear of its view. */
 export async function openSettings(page: Page) {
   const gear = page.locator('.game-shell--bare [data-game-settings-button]');
   const bar = page.locator(hooks.open.reglagesLab);
-  await gear.or(bar).first().waitFor();
-  if (!await gear.count()) return bar.click();
+  await gear.or(bar).first().waitFor({ state: 'attached' });
+  // While a level is tested in the Lab, the gear is behind « Contrôles du test » (controles-test.spec.ts).
+  if (!await gear.count()) return await bar.isVisible() ? bar.click() : bar.dispatchEvent('click');
   await gear.click();
   await page.locator('[data-more-settings]').click();
 }

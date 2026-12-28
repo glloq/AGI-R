@@ -165,6 +165,7 @@ test('« Pourquoi ? » à travers les réactions : la porte est expliquée par l
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   // La porte s'ouvre une seconde après le voyant : on attend qu'elle le soit.
   await expect(page.locator('[data-rx-log]')).toContainText('Ouvrir « Porte du sas »', { timeout: 10_000 });
+  await page.locator(hooks.open.controlesTest).click();
   await page.locator('[data-open-why]').click();
   const dialog = page.locator('[data-why-dialog]');
   await expect(dialog).toBeVisible();

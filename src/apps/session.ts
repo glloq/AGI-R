@@ -3014,9 +3014,9 @@ export function startSession(
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
     },
-    /** Test tools: simulated seconds per real second (0.1 to 2); the steps keep their length, so a replay is unchanged. */
+    /** Test tools: simulated seconds per real second (0.1 to 4, as far as the machine follows); the steps keep their length, so a replay is unchanged. */
     setSpeed(factor: number) {
-      clock.scale = Math.max(0.1, Math.min(2, factor));
+      clock.scale = Math.max(0.1, Math.min(4, factor));
       expose('timeScale', String(clock.scale));
     },
     get paused() { return paused; },

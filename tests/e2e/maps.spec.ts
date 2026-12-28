@@ -1,7 +1,7 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
 // « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { face, faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+import { face, faceTowards, goTo, openSettings, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
@@ -123,7 +123,7 @@ test('le Lab joue aussi le démarrage de R-01 quand « Réglages du Lab » le ga
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-boot', /wait|on|done/);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Réglages du Lab' }).click();
+  await openSettings(page);
   const box = page.locator('[data-lab-robot-boot]');
   await expect(box).toBeChecked();
   await box.uncheck();

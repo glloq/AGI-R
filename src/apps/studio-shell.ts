@@ -1,7 +1,7 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { controlsHelp, labRobotBoot, preferenceFields, profileField, wirePreferences } from './layout';
+import { controlsHelp, labRobotBoot, preferenceFields, profileField, readPreferences, wirePreferences } from './layout';
 import { closeOutside } from './color-picker/field-palette';
 import { icon } from './icons';
 import { tabStep } from './dom';
@@ -49,9 +49,9 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes du niveau">${icon('plan')}</button>
           <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('flag')}</button>
-          <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
+          <button type="button" class="has-icon" data-open-test data-play-only aria-pressed="false" title="Contrôles du test : passer une étape, volumes, luminosité, vitesse, repère, portes, batterie">${icon('sliders')}<span>Contrôles du test</span></button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
-          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('settings')}</button>
+          <button type="button" class="icon-button has-icon" data-open-settings data-edit-only aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('settings')}</button>
         </div>
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
@@ -268,15 +268,22 @@ ${floorPlanMarkup}
   build.onclick = () => pressed()?.click();
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
   for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
+  // Read again at each opening: « Contrôles du test » changes the same volumes and brightness.
+  const settings = host.querySelector<HTMLDialogElement>('[data-settings]')!;
+  const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
+  const readAgain = () => {
+    readPreferences(settings);
+    light.value = String(brightness());
+  };
   wirePreferences(host);
+  readAgain();
+  host.querySelector('[data-open-settings]')!.addEventListener('click', readAgain);
   const robotBoot = host.querySelector<HTMLInputElement>('[data-lab-robot-boot]')!;
   robotBoot.checked = labRobotBoot();
   robotBoot.onchange = () => labRobotBoot(robotBoot.checked);
   const colorClose = host.querySelector<HTMLInputElement>('[data-color-close-outside]')!;
   colorClose.checked = closeOutside();
   colorClose.onchange = () => closeOutside(colorClose.checked);
-  const light = host.querySelector<HTMLInputElement>('[data-brightness-pref]')!;
-  light.value = String(brightness());
   light.oninput = () => {
     brightness(Number(light.value));
     window.dispatchEvent(new Event('agi-brightness'));

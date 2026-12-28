@@ -1,7 +1,7 @@
 // Diagnostic « Pourquoi ? » du Lab (docs/engine/18-diagnostic-pourquoi.md) : ce que reçoit un objet
 // et ce qui le bloque, lu dans le monde en cours d'essai, puis au départ du niveau en édition.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { approachPrompt, fixtureRoom, openTestControls, openTestRoom, selectEntity } from './helpers';
 import { hooks } from './ui';
 
 test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en édition', async ({ page }) => {
@@ -10,7 +10,8 @@ test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en éd
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
 
   // While testing: the door waits for its switch.
-  const open = page.getByRole('button', { name: 'Pourquoi ?' });
+  await openTestControls(page);
+  const open = page.locator(hooks.open.pourquoi);
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Pourquoi ?' });
   // Five cells, five doors of the same name: the list tells them apart; the first one waiting is proposed.
@@ -53,7 +54,8 @@ test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en éd
 test('Lab : « Pourquoi ? » dit ce qu’une plaque de poids pèse et ce qu’elle attend', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/weight'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Pourquoi ?' }).click();
+  await openTestControls(page);
+  await page.locator(hooks.open.pourquoi).click();
   const dialog = page.getByRole('dialog', { name: 'Pourquoi ?' });
   await dialog.locator('[data-why-target]').selectOption('weight-1-gate');
   await expect(dialog.locator('[data-why-summary]')).toHaveAttribute('data-why-summary', 'blocking');
