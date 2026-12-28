@@ -809,8 +809,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     const source = place.at === 'cue' ? room.entities.find(entity => entity.id === place.id) : undefined;
     const sound = slotSound(room, place);
     if (place.at === 'action') {
-      // A shock of its own (2026-12-17): heard as in the game, a metal knock and the next gag of its tin body.
-      if ((place.key === 'bump' || place.key === 'landing') && sound === 'thud') listen('thud', bumpSettings('metal', gagTurn++));
+      // A shock of its own (2026-12-17): heard as in the game, a metal knock; a landing as from a real fall, with the next gag.
+      if ((place.key === 'bump' || place.key === 'landing') && sound === 'thud') listen('thud', bumpSettings('metal', place.key === 'landing' ? gagTurn++ : undefined));
       else if (sound) listen(sound);
     } else if (place.at === 'cue') { if (source && sound === place.cue && ownSoundName(source, place.cue)) void listenOwn(source, place.cue); else if (sound) listen(sound, undefined, source); }
     else {

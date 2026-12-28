@@ -248,6 +248,8 @@ const WIND_TICKS = 5;
 const BUMP_TRAVEL = 0.25;
 /** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
 const BUMP_SHARE = 0.2;
+/** Speed lost in a shock, in ordinary top speeds, from which it is a fierce one. */
+const FIERCE_BUMP = 1.1;
 /** Coming down faster than this (m/s, a drop of about 40 cm: more than a plain jump) is a hard landing that knocks. */
 const LANDING_SPEED = 2.8;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
@@ -579,8 +581,10 @@ export class World {
   bumpedEntity: Entity | undefined;
   /** How hard the last shock was (0.3 grazing … 1 head-on): the share of its way the robot lost. */
   bumpStrength = 1;
+  /** The last shock was fierce: more speed lost at once than R-01's ordinary top speed (a boost, a skid). */
+  bumpFierce = false;
   /**
-   * Hard landings of R-01 since the world was made (gag knocks): coming down faster than
+   * Hard landings of R-01 since the world was made: coming down faster than
    * LANDING_SPEED. Presentation only, like `bumps`.
    */
   landings = 0;
@@ -4410,6 +4414,7 @@ export class World {
         this.stats.add('bumps');
         this.sinceBump = 0;
         this.bumpStrength = Math.min(1, 0.3 + 0.7 * lost);
+        this.bumpFierce = speed * lost > this.size.speed * FIERCE_BUMP;
         const px = Math.sign(wantX) * lostX;
         const pz = Math.sign(wantZ) * lostZ;
         const probe = Math.hypot(px, pz);
