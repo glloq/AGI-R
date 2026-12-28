@@ -878,7 +878,7 @@ interface VisualEntity {
   readonly size: readonly [number, number, number];
   readonly model?: KitAssetId;
   readonly mechanism?: Mechanism;
-  readonly shape?: 'box' | 'ramp' | 'stairs';
+  readonly shape?: 'box' | 'ramp' | 'stairs' | 'curve';
 }
 
 /** The visual used by an entity: explicit model, mechanism default, or a plain block. */

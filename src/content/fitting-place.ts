@@ -19,7 +19,7 @@ export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entit
 export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'part-arm';
 
 /** A belt takes a motor on one of its sides, which holds its points (lot 26); one tilted by hand has none. */
-export const driven = (entity: Pick<Entity, 'mechanism' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.tilt;
+export const driven = (entity: Pick<Entity, 'mechanism' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.mechanism.curve && !entity.tilt;
 /** What a belt is plugged to. */
 export const BELT_PORTS = ['power', 'data'] as const satisfies readonly PortKind[];
 /** The motor of a belt: along it, up, and how far it stands out (m). */

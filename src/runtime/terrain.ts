@@ -1,3 +1,4 @@
+import type * as Curves from '../content/belt-curve';
 import type { Entity } from '../content/room';
 
 type Vec3 = [number, number, number];
@@ -45,7 +46,10 @@ export const BASE_FLOOR = 0;
 export const STAIR_RISER = 0.06;
 
 /** Ramps and stairs: walkable surfaces that never block movement. */
-export const isSlope = (entity: Pick<Entity, 'shape'>) => entity.shape === 'ramp' || entity.shape === 'stairs';
+export const isSlope = (entity: Pick<Entity, 'shape'>) => entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve';
+
+/** Curved belts (docs/223): what the machines' family brings when a level has some (runtime/machine-kit.ts). */
+export const curves: { belt?: Pick<typeof Curves, 'curveHeight' | 'curveLean' | 'curveStep' | 'slipSpeed'> } = {};
 
 /** Number of steps of stairs `height` high (risers of 6 cm at most, or `riser`). */
 export const stairSteps = (height: number, riser = STAIR_RISER) => Math.max(1, Math.ceil(height / riser - 1e-9));
@@ -93,6 +97,7 @@ export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, rad
   if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, radius, radius);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
   return entity.solid ? bottom + size[1] : undefined;
@@ -104,6 +109,7 @@ export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number,
   if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, halfX, halfZ);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);
   return entity.solid ? bottom + size[1] : undefined;
@@ -200,6 +206,8 @@ export function rampTop(entities: readonly Entity[], locate: Locate, x: number, 
     const surface = surfaceUnder(entity, at, x, z, radius);
     if (surface === undefined) continue;
     if (entity.open && entity.slope && slopeUnderside(entity, at, x, z, radius) >= head) continue;
+    // Under a curved belt in the air, between its legs.
+    if (entity.shape === 'curve' && at[1] - entity.size[1] / 2 >= head) continue;
     top = Math.max(top, surface - extraClimb(entity, tall));
   }
   return top;
@@ -212,14 +220,22 @@ export function deckNormal({ gx, gz }: Deck, out: Vec3): Vec3 {
   return out;
 }
 
+/** Unit normal of a curved belt at a point of it, written into `out`. */
+export function curveNormal(entity: Entity, at: Vec3, x: number, z: number, out: Vec3): Vec3 {
+  const [gx, gz] = curves.belt?.curveLean(entity, at, x, z) ?? [0, 0];
+  return deckNormal({ y: 0, gx, gz }, out);
+}
+
 /** Unit normal of the ground below the robot centre, for tilting the visual on slopes. */
 export function groundNormal(entities: readonly Entity[], locate: Locate, x: number, z: number, floor: number): Vec3 {
   for (const entity of entities) {
     const deck = entity.jacks && decks.get(entity);
-    if (!deck && (!isSlope(entity) || !entity.slope)) continue;
+    const curved = entity.shape === 'curve';
+    if (!deck && !curved && (!isSlope(entity) || !entity.slope)) continue;
     const top = surfaceUnder(entity, locate(entity), x, z, 0);
     if (top === undefined || Math.abs(top - floor) > STEP_HEIGHT) continue;
     if (deck) return deckNormal(deck, [0, 1, 0]);
+    if (curved) return curveNormal(entity, locate(entity), x, z, [0, 1, 0]);
     if (!entity.slope) continue;
     const axis = entity.slope[1] === 'x' ? 0 : 2;
     const rising = entity.slope[0] === '+' ? 1 : -1;

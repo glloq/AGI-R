@@ -281,6 +281,7 @@ export const mechanismFields: MechanismFields = {
     look: elsewhere('Inspecteur › Convoyeur'),
     tint: elsewhere('Inspecteur › Convoyeur'),
     legs: elsewhere('Outils › Interactions › Plateformes'),
+    curve: elsewhere('Inspecteur › Convoyeur'),
     sidesOpen: elsewhere('Outils › Interactions › Plateformes'),
   },
   // Production lines (lot USINE-1, docs/161).

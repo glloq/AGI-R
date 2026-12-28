@@ -13,7 +13,7 @@ const tidy = (value: number) => Number(value.toFixed(3));
 
 /** Where a belt ends, the way it goes: its axis, the sign of that way, and the edge along it. */
 export function beltEnd(belt: Entity): { readonly axis: 0 | 2; readonly way: 1 | -1; readonly edge: number } | undefined {
-  if (belt.mechanism?.type !== 'conveyor' || belt.shape === 'ramp') return undefined;
+  if (belt.mechanism?.type !== 'conveyor' || belt.shape === 'ramp' || belt.shape === 'curve') return undefined;
   const axis = belt.mechanism.axis === 'x' ? 0 : 2;
   const way = belt.mechanism.speed < 0 ? -1 : 1;
   return { axis, way, edge: belt.position[axis] + way * belt.size[axis] / 2 };

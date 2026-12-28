@@ -2,7 +2,8 @@ import * as T from 'three';
 import type { Entity } from '../../content/room';
 import type { BeltDesign } from '../../content/conveyor-look';
 import { BELT_PERIOD, BELT_PIXELS, BELT_ROW, ROLLER_RADIUS, beltPixels } from './belt-patterns';
-import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../../content/conveyor-frame';
+import { bankAt, type BeltCurve } from '../../content/belt-curve';
+import { CURVE_SEGMENTS, CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../../content/conveyor-frame';
 
 /**
  * Moving surface of a functional conveyor: one small geometry on top of the bed whose picture
@@ -93,6 +94,64 @@ export function beltGeometry(design: BeltDesign, length: number, across: number,
   return geometry;
 }
 
+/**
+ * The surface of a belt that turns (docs/223), round its box's middle, the top of its inner edge at
+ * y = 0: the picture bends round the centre and runs at the pace of the middle line. `way`: the
+ * marks point from x to z round the centre (1) or back (−1).
+ */
+export function curvedBeltGeometry(design: BeltDesign, size: readonly [number, number, number], curve: BeltCurve, way: 1 | -1, rail: number, segments: number, proud: number) {
+  const outer = size[0];
+  const { inner, bank = 0 } = curve;
+  const [cx, cz] = curve.centre;
+  const middle = (inner + outer) / 2;
+  const [r0, r1] = [inner > rail ? inner + rail : inner, outer - rail];
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [];
+  const period = BELT_PERIOD[design];
+  const rows = BELT_ROW[design] ? Math.max(1, Math.round((r1 - r0) / BELT_ROW[design])) : 1;
+  // The middle of the belt has its own line of points: the picture bends without a seam.
+  const across = design === 'rollers' ? [0, 1] : [0, 0.5, 1];
+  const line = (t: number, run: number, y: number, tilt: number) => {
+    for (const share of across) {
+      const r = r0 + (r1 - r0) * share;
+      const [c, s] = [Math.cos(t), Math.sin(t)];
+      position.push(cx * (outer / 2 - r * c), y + bankAt(inner, outer, bank, r, t), cz * (outer / 2 - r * s));
+      // Leaning inwards by the bank, along the run by the roundness of a roller.
+      const lean = bank * Math.sin(2 * t) / (outer - inner);
+      const [nu, nw] = [-lean * c - tilt * s, -lean * s + tilt * c];
+      const length = Math.hypot(nu, 1 - Math.abs(tilt), nw) || 1;
+      normal.push(-cx * nu / length, (1 - Math.abs(tilt)) / length, -cz * nw / length);
+      uv.push(way * run / period, share * rows);
+    }
+  };
+  const join = (first: number) => {
+    const n = across.length;
+    for (let k = 0; k + 1 < n; k++) {
+      const [a, b, c, d] = [first + k, first + k + 1, first + n + k, first + n + k + 1];
+      // Seen from above whichever corner it turns about.
+      if (cx * cz > 0) index.push(a, c, b, b, c, d);
+      else index.push(a, b, c, c, b, d);
+    }
+  };
+  if (design === 'rollers') {
+    const count = Math.max(1, Math.min(ROLLERS, Math.floor(middle * Math.PI / 2 / ROLLER_PITCH)));
+    const open = Math.acos(Math.max(0, (ROLLER_RADIUS - proud) / ROLLER_RADIUS));
+    for (let i = 0; i < count; i++) for (let k = 0; k <= ARC; k++) {
+      const angle = (k / ARC * 2 - 1) * open;
+      if (k) join(position.length / 3 - across.length);
+      line((i + 0.5) / count * Math.PI / 2 + ROLLER_RADIUS * Math.sin(angle) / middle, ROLLER_RADIUS * angle + i * 0.083, ROLLER_RADIUS * (Math.cos(angle) - 1), Math.sin(angle));
+    }
+  } else for (let i = 0; i <= segments; i++) {
+    if (i) join(position.length / 3 - across.length);
+    line(i / segments * Math.PI / 2, i / segments * Math.PI / 2 * middle, 0, 0);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 export class BeltVisual {
   readonly mesh: T.Mesh;
   readonly map: T.Texture;
@@ -120,12 +179,22 @@ export class BeltVisual {
     const tilted = slope !== undefined && slope[1] === axis;
     const along = tilted ? Math.hypot(run, size[1]) : run;
     const across = axis === 'x' ? size[2] : size[0];
-    const bed = model === 'conveyor' ? conveyorBed(size[1], mechanism.legs, tilted) : undefined;
+    const bed = model === 'conveyor' ? conveyorBed(size[1] - (mechanism.curve?.bank ?? 0), mechanism.legs, tilted) : undefined;
     const lit = design === 'arrows';
     this.material = new T.MeshStandardMaterial({
       map: this.map, metalness: 0, roughness: design === 'slats' || design === 'rollers' ? 0.45 : design === 'links' ? 0.6 : 0.92,
       ...(lit ? { emissive: 0xffffff, emissiveMap: this.map, emissiveIntensity: 0.8 } : {}),
     });
+    const { curve } = mechanism;
+    if (curve) {
+      const wide = size[0] - curve.inner;
+      const rail = model === 'conveyor' ? CONVEYOR_RAIL(wide) : 0;
+      this.mesh = new T.Mesh(curvedBeltGeometry(design, size, curve, this.way, rail, mechanism.sides ? CURVE_SEGMENTS.dressed : CURVE_SEGMENTS.bare, bed ? ROLLER_RADIUS * 0.95 : 0.012), this.material);
+      this.lift = size[1] / 2 - (curve.bank ?? 0) + 0.004;
+      this.mesh.receiveShadow = true;
+      this.mesh.name = 'belt';
+      return;
+    }
     const inner = across - 2 * (model === 'conveyor' ? CONVEYOR_RAIL(across) : Math.min(0.05, 0.1 * across));
     const [low, high] = conveyorTrim(mechanism.sidesOpen, across);
     const stretch = along / run;

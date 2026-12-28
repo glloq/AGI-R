@@ -3,6 +3,7 @@ import '../src/runtime/families-all';
 import type { Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { usineRoom } from '../src/content/maps/usine';
+import { lineEntities } from '../src/content/conveyor-line';
 import { World } from '../src/runtime/world';
 
 const TICK = 1 / 60;
@@ -38,6 +39,26 @@ describe('the pieces of a production line', () => {
     const off = small([belt('tapis', 0, 0, 6), source('source', -2, 0), { id: 'marche', label: 'Marche', position: [4, 0.5, 4], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } }], [{ from: 'marche', to: 'source' }]);
     run(off, 7);
     expect(off.parts!.parts.every(part => part.state === 'waiting')).toBe(true);
+  });
+
+  it('takes the pieces round a curved belt, drawn to its middle and square again after it (docs/223)', () => {
+    for (const side of [1, -1]) {
+      const line = lineEntities({ id: 'l', points: [[-3, 0.5, 0], [1, 0.5, 0], [1, 0.5, 4 * side]], curve: { radius: 0.8, bank: 10 } });
+      const world = small([...line, source('source', -2.5, 0, { shape: 'cube', count: 3, every: 2 })]);
+      let turned = 0, off = 0;
+      run(world, 12, () => {
+        for (const part of world.parts!.parts) if (part.state === 'belt' && part.at[0] > 0.25 && Math.abs(part.at[2]) < 0.75) {
+          turned = Math.max(turned, Math.abs(part.yaw));
+          off = Math.max(off, Math.abs(Math.hypot(part.at[0] - 0.2, part.at[2] - 0.8 * side) - 0.8));
+        }
+      });
+      const last = world.parts!.parts.find(part => part.state === 'belt' && Math.abs(part.at[2]) > 1);
+      expect(last, `${side}`).toBeDefined();
+      expect(last!.at[0]).toBeCloseTo(1, 1);
+      expect(last!.yaw).toBe(0);
+      expect(turned).toBeGreaterThan(1);
+      expect(off).toBeLessThan(0.05);
+    }
   });
 
   it('changes the shape and the colour in a station', () => {

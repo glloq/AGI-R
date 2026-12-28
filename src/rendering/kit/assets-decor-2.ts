@@ -1,7 +1,8 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
 import { motors } from './fittings';
-import { CONVEYOR_RAIL, conveyorBed, conveyorStations, conveyorTrim } from '../../content/conveyor-frame';
+import { bankAt, curveStations } from '../../content/belt-curve';
+import { CURVE_SEGMENTS, CONVEYOR_RAIL, conveyorBed, conveyorStations, conveyorTrim } from '../../content/conveyor-frame';
 import {
   alarm, black, darkSteel, fitted, glass, hazard, paper, shades, skin, steel, white, type Builder,
 } from './parts';
@@ -79,7 +80,10 @@ const drillPress: Builder = ({ body }, { size, color }) => {
  * part is a box or a convex block: under 500 triangles at 8 m (the kit's budget is 600).
  * Lot TAPIS-2: side rails, a core set back from the drums, cross-bars between tall legs.
  */
-const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope, fittings }) => {
+const bareConveyor: Builder = (parts, spec) => {
+  if (spec.mechanism?.type === 'conveyor' && spec.mechanism.curve) return curvedConveyor(parts, spec);
+  const { body } = parts;
+  const { size: [w, h, d], color, mechanism, slope, fittings } = spec;
   const c = shades(color);
   const y0 = -h / 2;
   const belt = mechanism?.type === 'conveyor' ? mechanism : undefined;
@@ -169,11 +173,75 @@ const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, sl
   }
 };
 
+/**
+ * A belt that turns (docs/223): a quarter of a ring. The same rails, core, legs and dressings as the
+ * straight one, bent; only their faces that can be seen (no caps between two segments), so that the
+ * budget of a model holds with twelve segments.
+ */
+function curvedConveyor({ body }: Parameters<Builder>[0], { size, color, mechanism }: Parameters<Builder>[1]) {
+  if (mechanism?.type !== 'conveyor' || !mechanism.curve) return;
+  const { curve, sides: dress, legs, look } = mechanism;
+  const c = shades(color);
+  const [outer, h] = size;
+  const { inner, bank = 0 } = curve;
+  const base = h / 2 - bank;
+  const [cx, cz] = curve.centre;
+  const segments = dress ? CURVE_SEGMENTS.dressed : CURVE_SEGMENTS.bare;
+  const at = (r: number, t: number, over: number): Vec3 => [cx * (outer / 2 - r * Math.cos(t)), base + over + bankAt(inner, outer, bank, Math.max(inner, r), t), cz * (outer / 2 - r * Math.sin(t))];
+  const bed = conveyorBed(h - bank, legs, false) ?? h - bank;
+  const flat = -h / 2 - base;
+  /** A ring between two radii, from `below` to `above` the surface; its underside only when it is seen. */
+  const ring = (r0: number, r1: number, below: number, above: number, tone: RGB, under = false, ends = true) => {
+    const first = body.prims.length;
+    const start = body.triangles;
+    for (let i = 0; i < segments; i++) {
+      const [t0, t1] = [i / segments * Math.PI / 2, (i + 1) / segments * Math.PI / 2];
+      const m = (t0 + t1) / 2;
+      const out: Vec3 = [-cx * Math.cos(m), 0, -cz * Math.sin(m)];
+      body.quad(at(r0, t0, above), at(r1, t0, above), at(r1, t1, above), at(r0, t1, above), tone, [0, 1, 0]);
+      body.quad(at(r1, t0, below), at(r1, t0, above), at(r1, t1, above), at(r1, t1, below), tone, out);
+      if (r0 > 0.01) body.quad(at(r0, t0, below), at(r0, t0, above), at(r0, t1, above), at(r0, t1, below), tone, [-out[0], 0, -out[2]]);
+      if (under) body.quad(at(r0, t0, below), at(r1, t0, below), at(r1, t1, below), at(r0, t1, below), tone, [0, -1, 0]);
+    }
+    if (ends) for (const [t, out] of [[0, [0, 0, cz]], [Math.PI / 2, [cx, 0, 0]]] as [number, Vec3][]) body.quad(at(r0, t, below), at(r1, t, below), at(r1, t, above), at(r0, t, above), tone, out);
+    // One part: shaded as a whole, not segment by segment.
+    body.prims.splice(first, Infinity, { start, end: body.triangles, solid: false });
+  };
+  const rail = CONVEYOR_RAIL(outer - inner);
+  const raised = legs !== undefined;
+  // Under a bank, the rails of a low one go down to the floor.
+  ring(outer - rail, outer, raised ? -bed : flat, 0.008, c.base, false, false);
+  if (inner > rail) ring(inner, inner + rail, raised ? -bed : flat, 0.008, c.base, false, false);
+  ring(inner > rail ? inner + rail : 0, outer - rail, -bed, look === 'rollers' ? -Math.min(0.04, bed * 0.7) : 0, darkSteel, raised, false);
+  if (raised) {
+    const { leg, radii, angles } = curveStations(size, curve);
+    for (const t of angles) for (const r of radii) {
+      const [x, top, z] = at(r, t, -bed);
+      const floor = -h / 2 - legs;
+      if (top - floor > 0.01) body.box([x, (top + floor) / 2, z], [leg, top - floor, leg], darkSteel);
+    }
+  }
+  if (!dress) return;
+  for (const edge of [inner, outer]) {
+    if (edge < 0.05) continue;
+    const [r0, r1] = edge === inner ? [edge - 0.02, edge + 0.005] : [edge - 0.005, edge + 0.02];
+    if (dress === 'wall') { ring(r0, r1, -bed, 0.12, c.dark); continue; }
+    const [low, high] = dress === 'guide' ? [0.05, 0.08] : [0.26, 0.29];
+    ring(r0, r1, low, high, steel);
+    // Its posts: closer together round the outside.
+    const posts = Math.max(2, Math.min(edge === inner ? 3 : 5, Math.ceil(edge * Math.PI / 2 / 0.4) + 1));
+    for (let i = 0; i < posts; i++) {
+      const [x, y, z] = at(edge + (edge === inner ? -0.01 : 0.01), (0.04 + 0.92 * i / (posts - 1)) * Math.PI / 2, 0);
+      body.box([x, y + low / 2, z], [0.016, low, 0.016], darkSteel);
+    }
+  }
+}
+
 /** The belt, then its motor; a very long one that has no room left for it in the budget of a model goes without. */
 const conveyor: Builder = (parts, spec) => {
   bareConveyor(parts, spec);
   const { fittings, mechanism, slope, size } = spec;
-  if (fittings?.length && mechanism?.type === 'conveyor' && parts.body.triangles < 480) motors(parts.body, fittings, size, mechanism.axis, slope);
+  if (fittings?.length && mechanism?.type === 'conveyor' && !mechanism.curve && parts.body.triangles < 480) motors(parts.body, fittings, size, mechanism.axis, slope);
 };
 
 /** Optical table: a breadboard top ruled as a grid, on four legs. */

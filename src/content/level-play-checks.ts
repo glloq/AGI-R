@@ -154,7 +154,7 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
       const target = entity.mechanism.target;
       const ends = storeys.flatMap((_, storey) => [at(storey, ...under(entity)), at(storey, target[0], target[2])]);
       join(...ends);
-    } else if (!entity.structure && (entity.mechanism?.type === 'elevator' || entity.route || entity.spring || entity.shape === 'ramp' || entity.shape === 'stairs')) {
+    } else if (!entity.structure && (entity.mechanism?.type === 'elevator' || entity.route || entity.spring || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve')) {
       const rect = { x: entity.position[0] - entity.size[0] / 2, z: entity.position[2] - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] };
       join(...storeys.flatMap((_, storey) => touching(storey, rect)));
     }
