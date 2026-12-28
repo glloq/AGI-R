@@ -77,6 +77,9 @@ interface SoundEditorHost {
   };
 }
 
+/** The place of a ready tune heard in the library: no speaker of the level. */
+const LIBRARY_MUSIC = 'bibliotheque';
+
 /** The library: every sound ready to use, whatever the types shown on the plan. */
 const librarySections = [
   { label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
@@ -168,7 +171,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   let placingKind: Exclude<SoundKind, 'interaction'> = 'zia';
   /** The point being put is a sound point (SO-U6): an invisible source with a background noise. */
   let placingNoise = false;
-  let placingMusic = false;
+  /** The point being put is a speaker that plays this music. */
+  let placingMusic: Music | undefined;
   /** The music being tried (MUSIQUE-1): the speaker it is of, and since when. */
   let musicTried: { readonly id: string; readonly since: number; /** Heard from the list of ready tunes, not chosen: its id. */ readonly tune?: string } | undefined;
   /** The last tune asked in the list: a slower answer to an earlier click does nothing. */
@@ -780,7 +784,28 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   /** The library (SONS-8): every sound there is, to try, sort and edit. */
   const library = soundBrowser({ room: () => editor.document, labels, listen: audition, favourites: favouriteSounds, edit: editSound });
   /** Its bank loads with its tab, not with the workshop. */
-  const showLibrary = () => { if (library.element.parentElement?.hidden === false) library.refresh(); };
+  const showLibrary = () => {
+    if (libraryPane.hidden) return;
+    if (libraryShelf === 'tunes') libraryTunes.refresh();
+    else library.refresh();
+  };
+  /** The two shelves of the library: the sounds, and the ready tunes of the .mid catalogue. */
+  let libraryShelf: 'sounds' | 'tunes' = prefs.number('shelf', 0, 0, 1) ? 'tunes' : 'sounds';
+  const shelves = ([['sounds', 'Sons', 'Les sons du moteur et du niveau'], ['tunes', 'Musiques MIDI', 'Toutes les musiques prêtes, par ambiance']] as const).map(([id, label, title]) => {
+    const control = button(label, () => { prefs.set('shelf', id === 'tunes' ? 1 : 0); chooseShelf(id); }, title);
+    control.dataset.libraryShelf = id;
+    return { id, control };
+  });
+  const libraryPane = el('div', { className: 'sound-tab-pane', hidden: true },
+    el('div', { className: 'sound-library-shelves', role: 'group', ariaLabel: 'Sons ou musiques' }, ...shelves.map(item => item.control)));
+  function chooseShelf(id: typeof libraryShelf) {
+    libraryShelf = id;
+    for (const shelf of shelves) shelf.control.setAttribute('aria-pressed', String(shelf.id === id));
+    library.element.hidden = id !== 'sounds';
+    libraryTunes.element.hidden = id !== 'tunes';
+    showLibrary();
+  }
+
 
   const slotName = (place: SoundSlot): string => place.at === 'action' ? actionLabels[place.key]
     : place.at === 'family' ? `${place.use === 'impact' ? 'Choc' : 'Roulement'} · ${SOUND_FAMILY_LABELS[place.family]}`
@@ -879,17 +904,17 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     const entity = room?.entities.find(item => item.id === editor.selection?.id);
     return room && entity?.mechanism?.type === 'speaker' ? { room, entity, mechanism: entity.mechanism } : undefined;
   };
-  /** Plays a music as the listening point hears this speaker; tried again, it goes on from where it is. */
-  function tryMusic(room: Room, entity: Entity, music: Music) {
+  /** Plays a music as the listening point hears this speaker, or as it is without one; tried again, it goes on from where it is. */
+  function tryMusic(room: Room, entity: Entity | undefined, music: Music) {
     if (!musicTried) return;
     const elapsed = (performance.now() - musicTried.since) / 1000;
-    player.music({ id: entity.id, music, gain: gainFromListener(entity) * level.valueAsNumber / 100, muffled: muffledAtListener(entity),
+    player.music({ id: entity?.id ?? LIBRARY_MUSIC, music, gain: (entity ? gainFromListener(entity) : 1) * level.valueAsNumber / 100, muffled: !!entity && muffledAtListener(entity),
       light: !!audioProfileOf(designProfileOf(room.settings)).lightMusic, at: elapsed });
   }
-  function startMusic(room: Room, entity: Entity, music: Music, tune?: string) {
+  function startMusic(room: Room, entity: Entity | undefined, music: Music, tune?: string) {
     if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
     const since = performance.now();
-    musicTried = { id: entity.id, since, tune };
+    musicTried = { id: entity?.id ?? LIBRARY_MUSIC, since, tune };
     tryMusic(room, entity, music);
     stop.disabled = false;
     status.textContent = `Préécoute · ${music.title ?? 'Musique'}`;
@@ -907,32 +932,73 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     editor.commit({ ...latest, entities: latest.entities.map(item => item.id === id ? { ...entity, mechanism } : item),
       ...(route ? { reactions: (latest.reactions ?? []).filter(reaction => reaction !== route) } : {}) });
   }
-  /** Loads a ready tune for the speaker chosen now; forgotten when another click or another source comes first. */
-  async function withTune(tune: Tune, load: () => Promise<Music>, use: (now: NonNullable<ReturnType<typeof speakerNow>>, music: Music) => void) {
+  /** Loads a ready tune for the speaker chosen now, if any; forgotten when another click or another source comes first. */
+  async function withTune(tune: Tune, load: () => Promise<Music>, use: (now: ReturnType<typeof speakerNow>, music: Music) => void) {
     const asked = ++tuneAsked;
     const id = speakerNow()?.entity.id;
     try {
       const music = await load();
       const now = speakerNow();
-      if (asked === tuneAsked && now && now.entity.id === id) use(now, music);
+      if (asked === tuneAsked && now?.entity.id === id) use(now, music);
     } catch {
       if (asked === tuneAsked) status.textContent = `« ${tune.titre} » n’a pas pu être chargée : réessayez.`;
     }
   }
+  function chooseTune(tune: Tune, { room, entity }: NonNullable<ReturnType<typeof speakerNow>>, music: Music) {
+    // Already heard from its own list, it goes on without a break.
+    if (musicTried?.tune === tune.id && musicTried.id === entity.id) musicTried = { id: musicTried.id, since: musicTried.since };
+    else startMusic(room, entity, music);
+    setMusic(entity.id, music);
+    draw();
+  }
   const tunes = musicBrowser({
     listen: (tune, load) => {
       if (musicTried?.tune === tune.id) { stop.click(); return; }
-      void withTune(tune, load, ({ room, entity }, music) => { startMusic(room, entity, music, tune.id); draw(); });
+      void withTune(tune, load, (now, music) => { if (now) { startMusic(now.room, now.entity, music, tune.id); draw(); } });
     },
-    choose: (tune, load) => void withTune(tune, load, ({ room, entity }, music) => {
-      // Already heard from the list, it goes on without a break.
-      if (musicTried?.tune === tune.id) musicTried = { id: musicTried.id, since: musicTried.since };
-      else startMusic(room, entity, music);
-      setMusic(entity.id, music);
-      draw();
-    }),
+    choose: (tune, load) => void withTune(tune, load, (now, music) => { if (now) chooseTune(tune, now, music); }),
     playing: () => musicTried?.tune,
     current: () => speakerNow()?.mechanism.music?.title,
+  });
+  /** The speaker whose settings are shown: a tune of the library goes there. */
+  const speakerShown = () => robot ? undefined : speakerNow();
+  /**
+   * The same tunes in « Bibliothèque » (MUSIQUE-4): heard as they are, with no speaker chosen, and
+   * put in the speaker shown or in a new one to lay on the plan.
+   */
+  const libraryTunes = musicBrowser({
+    listen: (tune, load) => {
+      if (musicTried?.tune === tune.id) { stop.click(); return; }
+      void withTune(tune, load, (_, music) => {
+        const room = editor.document;
+        if (room) { startMusic(room, undefined, music, tune.id); draw(); }
+      });
+    },
+    choose: (tune, load) => {
+      const chosen = speakerShown()?.entity.id;
+      void withTune(tune, load, (now, music) => {
+        if (chosen && now) {
+          chooseTune(tune, now, music);
+          status.textContent = `« ${tune.titre} » est dans « ${now.entity.label ?? now.entity.id} ».`;
+          return;
+        }
+        placingKind = music.loop ? 'continuous' : 'ambience';
+        placingNoise = false;
+        placingMusic = music;
+        robot = false;
+        reveal(placingKind);
+        draw();
+        setPlacement(true);
+        placement.textContent = `« ${tune.titre} » : cliquez sur le plan pour poser son haut-parleur, ou déplacez le repère avec les flèches puis Entrée. Échap annule.`;
+      });
+    },
+    playing: () => musicTried?.tune,
+    current: () => speakerShown()?.mechanism.music?.title,
+    target: () => {
+      const now = speakerShown();
+      return now ? `Un clic sur un titre met la musique dans « ${now.entity.label ?? now.entity.id} », le haut-parleur choisi.`
+        : 'Un clic sur un titre, puis un clic sur le plan : un haut-parleur qui joue la musique y est posé.';
+    },
   });
   /** The inspector of the place chosen, on the right: its sound, and the whole library for another. */
   const chooser = slotPanel({
@@ -1216,7 +1282,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       closePops();
       placingKind = kind;
       placingNoise = noise;
-      placingMusic = music;
+      placingMusic = music ? RONDE_DE_NUIT : undefined;
       robot = false;
       reveal(kind);
       draw();
@@ -1284,7 +1350,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   const tabs = [
     { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
       search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, scriptedNode, sources) },
-    { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library.element) },
+    { id: 'library', label: 'Bibliothèque', pane: libraryPane },
     { id: 'create', label: 'Création', pane: creationPane() },
     { id: 'materials', label: 'Robot', pane: materials.pane },
   ].map(tab => {
@@ -1300,7 +1366,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       tab.pane.hidden = tab !== chosen;
     }
     if (chosen.id === 'materials') materials.refresh();
-    if (chosen.id === 'library') library.refresh();
+    if (chosen.id === 'library') showLibrary();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {
@@ -1317,6 +1383,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       next.button.focus();
     };
   });
+  libraryPane.append(library.element, libraryTunes.element);
+  chooseShelf(libraryShelf);
   chooseTab(tabs[prefs.number('tab', 0, 0, tabs.length - 1)] ?? tabs[0]!);
   const leftPane = el('div', { className: 'sound-left', hidden: true },
     el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, création et sons du robot' }, ...tabs.map(tab => tab.button)),
@@ -1738,7 +1806,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
         }
         inspector.append(acoustics);
         // Another source is chosen: the music tried on the one before stops.
-        if (musicTried && musicTried.id !== active.id) { musicTried = undefined; player.music(undefined); }
+        if (musicTried && musicTried.id !== active.id && musicTried.id !== LIBRARY_MUSIC) { musicTried = undefined; player.music(undefined); }
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
           const purpose = keyed(el('select', {},
@@ -1814,6 +1882,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       }
       restoreField = focusKey;
     }
+    // The tune heard, and where the next one goes.
+    if (!mapOnly && libraryShelf === 'tunes') showLibrary();
     drawMap(room, selected);
     // The focus goes back where it was once everything is in place: one layout for the whole pass.
     if (restoreField && document.activeElement?.getAttribute('data-sound-field') !== restoreField) {
@@ -2123,7 +2193,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       // A sound point: nothing to see nor to bump into, only its background noise (SO-U6).
       ...(!existing && placingNoise ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Point sonore'), solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
       // A background music (MUSIQUE-1): the ready-made piece, to hear it at once.
-      ...(!existing && placingMusic ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Musique'), soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
+      ...(!existing && placingMusic ? { label: freshLabel(new Set(room.entities.map(item => item.label)), 'Musique'), soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: placingMusic } } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
     // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
     const loop = !existing && placingKind === 'continuous' && !placingNoise && !placingMusic && entity.mechanism.type === 'speaker'

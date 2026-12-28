@@ -134,3 +134,60 @@ test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie e
   await expect(panel.locator('[data-music-loop]')).toHaveValue('once');
   await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
 });
+
+test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance, écouté sans haut-parleur, posé sur le plan', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const asked: string[] = [];
+  page.on('request', request => { if (/\.mid(\?|$)/.test(request.url())) asked.push(request.url()); });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const dock = page.locator(hooks.sons.dock);
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const left = page.locator(hooks.sons.left);
+  await left.locator(hooks.sons.tab.bibliotheque).click();
+  await left.locator(hooks.sons.musiques).click();
+  const tunes = left.locator('[data-library-tunes]');
+  await expect(left.locator('[data-library-search]')).toBeHidden();
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-target]')).toContainText('un clic sur le plan');
+  // The music of a place and the short answers to an event are two parts.
+  await expect(tunes.locator('[data-tune-part="boucle"] [data-tune-mood]')).toHaveCount(7);
+  await expect(tunes.locator('[data-tune-part="une-fois"] [data-tune-mood]')).toHaveCount(13);
+  // Every file is there, by its mood.
+  const counts = await tunes.locator('[data-tune-mood] > summary small').allTextContents();
+  expect(counts.reduce((sum, text) => sum + Number(text), 0)).toBe(154);
+  expect(asked).toEqual([]);
+
+  // Heard with nothing chosen: one file asked, nothing in the level.
+  await tunes.locator('[data-tune-search]').fill('ENIGME calcul');
+  const listen = tunes.locator('[data-tune-listen="calcul-critique"]');
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'true');
+  const speakers = dock.locator('.sound-pins button[data-kind="continuous"]');
+  const before = await speakers.count();
+
+  // Chosen: the next click on the plan lays a speaker that plays it.
+  await tunes.locator('[data-tune-pick="calcul-critique"]').click();
+  await expect(dock.locator('.sound-placement')).toContainText('Calcul critique');
+  await dock.locator('.sound-map').click({ position: { x: 110, y: 420 } });
+  const title = page.locator('[data-panel="right"] [data-music-panel] .music-title');
+  await expect(title).toHaveText('Calcul critique');
+  await expect(speakers).toHaveCount(before + 1);
+  await expect(tunes.locator('[data-tune-pick="calcul-critique"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(asked).toHaveLength(1);
+  // The library music still plays: its button stops it.
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'false');
+
+  // With this speaker chosen, a click replaces its music; undone in one step.
+  await expect(tunes.locator('[data-tune-target]')).toContainText('le haut-parleur choisi');
+  await tunes.locator('[data-tune-search]').fill('');
+  await tunes.locator('[data-tune-use="une-fois"]').click();
+  await expect(tunes.locator('[data-tune-part="boucle"]')).toHaveCount(0);
+  await tunes.locator('[data-tune-mood="Validation"] > summary').click();
+  await tunes.locator('[data-tune-pick="rx-midi-ok-retro"]').click();
+  await expect(title).not.toHaveText('Calcul critique');
+  await expect(speakers).toHaveCount(before);
+  await page.locator('[data-edit-undo]').click();
+  await expect(title).toHaveText('Calcul critique');
+});
