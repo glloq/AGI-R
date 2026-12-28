@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { FIXED_LIGHTS } from '../content/light-budget';
 import { LAMP_CORE, SPOT_DECAY } from '../content/light-shape';
 import { AHEAD, CELL_ATTRIBUTE, CELL_DECLARATION, DUCT_CELL, roomMaskUniforms } from './room-mask';
 import { patchShader } from './shader-patch';
@@ -9,8 +8,10 @@ import type { FaceTest } from './subdivide';
  * The fixed path of the room lamps (ADR 0045 § 4, docs/engine/22). A lamp without a shadow moves
  * nothing on screen: instead of a Three.js light, paid per pixel with its highlight, its diffuse
  * light is computed where the triangles end, at the vertices, and interpolated. Every lit
- * material carries the same arrays of `FIXED_LIGHTS` lamps: switching a lamp, or giving its place
- * to another one, only writes uniforms. Moving objects are lit like the decor, where they stand.
+ * material reads the same table, a small texture of the lit lamps in the order of their rooms: a
+ * vertex reads only the lamps of its own room, so a level holds as many lamps as its author wants
+ * (docs/209, ADR 0281), none ever waits for its turn, and switching one only writes the table.
+ * Moving objects are lit like the decor, where they stand.
  *
  * The falloff, the cone of a spot and the room test are those of the dynamic lights
  * (three/src/renderers/shaders/ShaderChunk/lights_pars_begin.glsl.js, `room-mask.ts`).
@@ -54,61 +55,64 @@ export interface FixedLight {
 }
 
 /**
- * The arrays of the lamps, flat (x, y, z of each lamp in turn): Three.js sends a `Float32Array` as
- * it is. An array of `Vector3` was copied into one, lamp by lamp, for every program of every
- * image, about forty times an image in Complexe (lot OPTIM-IMAGE, docs/status).
+ * The table of the lamps, four texels a row. Row n holds, in its first three texels, the n-th lit
+ * lamp: its position and range; its axis (a spot) and the cosine of its cone (`POINT`: a point lamp,
+ * `DUCT_POINT`: a strip light of a duct); its colour and the cosine of its full-light cone (a point
+ * lamp: its share upwards). The fourth texel of row n is for room n: its first lamp and its count.
+ * The lamps outside every room come first: they light every room.
  */
-const flat = (width: number) => new Float32Array(FIXED_LIGHTS * width);
-const shapes = flat(4);
-// Until a lamp is written there: a point lamp (cone −2) that sheds nothing.
-for (let index = 0; index < FIXED_LIGHTS; index++) shapes.set([0, -2, -2, 0], index * 4);
+const COLUMNS = 4;
+const POINT = -2;
+const DUCT_POINT = -3;
+/** Rows at first: one per room of the grid (`DUCT_CELL`, the numbers it can hold), then doubled as the lamps ask. */
+const makeTable = (rows: number) => {
+  const texture = new T.DataTexture(new Float32Array(COLUMNS * 4 * rows), COLUMNS, rows, T.RGBAFormat, T.FloatType);
+  texture.name = 'fixed-lights';
+  texture.needsUpdate = true;
+  return texture;
+};
 /** Uniforms shared by every patched material (one active view at a time). */
 const shared = {
-  /** Lamps written in the arrays: the shaders stop there. */
+  /** Lamps written in the table, and those of them outside every room (its first ones). */
   agiFixedCount: { value: 0 },
-  agiFixedPosition: { value: flat(3) },
-  agiFixedColor: { value: flat(3) },
-  /** Range, cosine of the cone (−2: a point lamp), cosine of the full-light cone (a point lamp: its share upwards), room. */
-  agiFixedShape: { value: shapes },
-  agiFixedAxis: { value: flat(3) },
+  agiFixedCommon: { value: 0 },
+  agiFixedLamps: { value: makeTable(DUCT_CELL) },
   agiFixedRoomOn: roomMaskUniforms.agiRoomOn,
   agiFixedRoomMap: roomMaskUniforms.agiRoomMap,
   agiFixedRoomBox: roomMaskUniforms.agiRoomBox,
   agiFixedStoreys: roomMaskUniforms.agiStoreys,
 };
 
-/**
- * Writes the lamps of the fixed path (at most `FIXED_LIGHTS`). Lamps that are off are left out:
- * the shaders only loop over the lit ones.
- */
+/** The lamps the table holds: the same list again (each image, `RoomLights.prepare`) writes and sends nothing. */
+let written: readonly FixedLight[] | undefined;
+
+/** Writes the lamps of the fixed path, a new list at each change. Lamps that are off are left out: no vertex reads them. */
 export function writeFixedLights(lights: readonly FixedLight[]) {
-  const positions = shared.agiFixedPosition.value;
-  const colors = shared.agiFixedColor.value;
-  const axes = shared.agiFixedAxis.value;
-  let count = 0;
-  for (const light of lights) {
-    if (count === FIXED_LIGHTS) break;
-    if (light.color.r + light.color.g + light.color.b <= 0) continue;
-    const at = count * 3;
-    positions[at] = light.position.x;
-    positions[at + 1] = light.position.y;
-    positions[at + 2] = light.position.z;
-    colors[at] = light.color.r;
-    colors[at + 1] = light.color.g;
-    colors[at + 2] = light.color.b;
-    const shape = count * 4;
-    shapes[shape] = light.range;
-    shapes[shape + 1] = light.spot?.coneCos ?? -2;
-    shapes[shape + 2] = light.spot?.penumbraCos ?? light.up ?? 1;
-    shapes[shape + 3] = light.room;
-    if (light.spot) {
-      axes[at] = light.spot.axis.x;
-      axes[at + 1] = light.spot.axis.y;
-      axes[at + 2] = light.spot.axis.z;
-    }
-    count++;
+  if (lights === written) return;
+  written = lights;
+  const lit = lights.filter(({ color }) => color.r + color.g + color.b > 0).sort((a, b) => Math.floor(a.room) - Math.floor(b.room));
+  let texture = shared.agiFixedLamps.value;
+  let rows = texture.image.height;
+  if (lit.length > rows) {
+    while (rows < lit.length) rows *= 2;
+    texture.dispose();
+    texture = shared.agiFixedLamps.value = makeTable(rows);
   }
-  shared.agiFixedCount.value = count;
+  const data = texture.image.data as Float32Array;
+  data.fill(0);
+  lit.forEach(({ position, range, spot, color, up, room }, index) => {
+    const at = index * COLUMNS * 4;
+    const own = Math.floor(room);
+    data.set([position.x, position.y, position.z, range,
+      spot?.axis.x ?? 0, spot?.axis.y ?? 0, spot?.axis.z ?? 0, spot?.coneCos ?? (room > own ? DUCT_POINT : POINT),
+      color.r, color.g, color.b, spot?.penumbraCos ?? up ?? 1], at);
+    const entry = own * COLUMNS * 4 + 12;
+    if (!data[entry + 1]) data[entry] = index;
+    data[entry + 1]!++;
+  });
+  shared.agiFixedCount.value = lit.length;
+  shared.agiFixedCommon.value = data[13]!;
+  texture.needsUpdate = true;
 }
 
 /**
@@ -142,10 +146,8 @@ export function reachedByLamps(lamps: readonly Pick<FixedLight, 'position' | 'ra
 /** The light of the fixed lamps on a surface point (world space), without its albedo. */
 const LIGHT = `
 uniform int agiFixedCount;
-uniform vec3 agiFixedPosition[ ${FIXED_LIGHTS} ];
-uniform vec3 agiFixedColor[ ${FIXED_LIGHTS} ];
-uniform vec4 agiFixedShape[ ${FIXED_LIGHTS} ];
-uniform vec3 agiFixedAxis[ ${FIXED_LIGHTS} ];
+uniform int agiFixedCommon;
+uniform sampler2D agiFixedLamps;
 uniform float agiFixedRoomOn;
 uniform sampler2D agiFixedRoomMap;
 uniform vec4 agiFixedRoomBox;
@@ -161,35 +163,42 @@ vec3 agiFixedLight( vec3 point, vec3 normal, vec3 cell ) {
   vec3 sum = vec3( 0.0 );
   if ( agiFixedCount == 0 ) return sum;
   float agiCell = agiFixedRoomAt( cell + normal * ${AHEAD.toFixed(2)} );
-  float room = mod( agiCell, ${DUCT_CELL.toFixed(1)} );
-  for ( int i = 0; i < agiFixedCount; i ++ ) {
-    vec3 color = agiFixedColor[ i ];
-    vec4 shape = agiFixedShape[ i ];
-    if ( room > 0.5 && shape.w > 0.5 && abs( room - shape.w ) > 0.5 ) continue;
+  int room = int( mod( agiCell, ${DUCT_CELL.toFixed(1)} ) + 0.5 );
+  // A room reads the lamps outside every room, then its own; a point outside every room, all of them.
+  int everywhere = agiFixedCount;
+  ivec2 own = ivec2( 0 );
+  if ( room > 0 ) {
+    everywhere = agiFixedCommon;
+    own = ivec2( texelFetch( agiFixedLamps, ivec2( 3, room ), 0 ).xy );
+  }
+  for ( int i = 0; i < everywhere + own.y; i ++ ) {
+    int row = i < everywhere ? i : own.x + i - everywhere;
+    vec4 place = texelFetch( agiFixedLamps, ivec2( 0, row ), 0 );
+    vec3 toLight = place.xyz - point;
+    float squared = dot( toLight, toLight );
+    float reach = place.w * place.w;
+    if ( reach > 0.0 && squared >= reach ) continue;
+    vec4 cone = texelFetch( agiFixedLamps, ivec2( 1, row ), 0 );
     // A strip light of a duct lights only over its duct (RENDU-3, room-mask.ts \`DUCT_LIGHT_MARK\`).
-    if ( fract( shape.w ) > 0.3 && agiCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) continue;
-    vec3 toLight = agiFixedPosition[ i ] - point;
+    if ( cone.w < -2.5 && agiCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) continue;
+    vec4 color = texelFetch( agiFixedLamps, ivec2( 2, row ), 0 );
     // A room's lamp: soft core and soft end (light-shape.ts lampFalloff), no root and no power.
-    if ( shape.y < -1.5 ) {
-      float squared = dot( toLight, toLight );
-      float reach = shape.x * shape.x;
-      if ( squared >= reach ) continue;
+    if ( cone.w < -1.5 ) {
       float soft = 1.0 - squared / reach;
-      sum += color * ( mix( shape.z, 1.0, clamp( toLight.y + 0.5, 0.0, 1.0 ) ) * max( dot( normal, toLight ), 0.0 ) * soft * soft / ( squared + reach * ${(LAMP_CORE ** 2).toFixed(6)} ) );
+      sum += color.rgb * ( mix( color.w, 1.0, clamp( toLight.y + 0.5, 0.0, 1.0 ) ) * max( dot( normal, toLight ), 0.0 ) * soft * soft / ( squared + reach * ${(LAMP_CORE ** 2).toFixed(6)} ) );
       continue;
     }
-    float away = length( toLight );
-    if ( shape.x > 0.0 && away >= shape.x ) continue;
+    float away = sqrt( squared );
     toLight /= max( away, 0.0001 );
     float lit = max( dot( normal, toLight ), 0.0 ) / max( pow( away, ${FIXED_DECAY.toFixed(1)} ), 0.01 );
-    if ( shape.x > 0.0 ) {
-      float edge = away / shape.x;
+    if ( reach > 0.0 ) {
+      float edge = away / place.w;
       edge *= edge;
       edge = clamp( 1.0 - edge * edge, 0.0, 1.0 );
       lit *= edge * edge;
     }
-    lit *= smoothstep( shape.y, shape.z, dot( - toLight, agiFixedAxis[ i ] ) );
-    sum += color * lit;
+    lit *= smoothstep( cone.w, color.w, dot( - toLight, cone.xyz ) );
+    sum += color.rgb * lit;
   }
   return sum;
 }

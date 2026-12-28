@@ -37,4 +37,4 @@ Images par seconde, rendu logiciel, Normal, 1000 × 620, R-01 qui tourne, passes
 
 - Les petits reflets des lampes sans ombre sur les sols brillants ne sont plus calculés ; ceux de l'environnement restent.
 - La vue d'édition garde ses lampes par pixel (décor non découpé), avec la même loi mais seulement cinq à la fois.
-- Au-delà de 16 lampes, les plus proches de R-01 gagnent.
+- ~~Au-delà de 16 lampes, les plus proches de R-01 gagnent.~~ Plus de limite depuis [docs/209](209-lampes-sans-limite.md).

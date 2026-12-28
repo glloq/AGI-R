@@ -102,8 +102,7 @@ export function shadowSummary(room: Room) {
     if (plan.robotLamp) names.push('lampe du robot');
     const still = plan.fixed.filter(Boolean).length;
     const fixed = still ? ` · ${still} lampe(s) éclairée(s) au sommet, sans reflet ni ombre` : '';
-    const culled = plan.culled ? ` · ${plan.culled} lampe(s) réduite(s) à leur luminaire` : '';
-    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${fixed}${culled}` };
+    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${fixed}` };
   });
 }
 

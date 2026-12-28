@@ -2,6 +2,8 @@
 
 > **Depuis le 2026-12-23 (LUMIERE-3, [docs/170](../170-lumieres-par-piece.md), ADR 0242)** : 16 lampes à la fois au lieu de 8, et les lampes de pièce sans ombre passent par ce chemin dans **tous** les profils, avec une loi plus douce. Les chiffres ci-dessous datent d'avant.
 
+> **Depuis le 2026-12-28 ([docs/209](../209-lampes-sans-limite.md), ADR 0281)** : plus de limite de nombre ni de places qui suivent le robot ; les lampes sont dans une table rangée par pièce, et chaque sommet ne lit que celles de la sienne.
+
 État : **implémenté et testé** (unitaire et navigateur). Cadence en rendu logiciel : **aucun changement établi** (écarts dans le bruit, voir § 6). Économie par pixel sur carte graphique : **NON MESURÉE**. Décision : [ADR 0056](../adr/0056-lampes-fixes-au-sommet.md). Applique le § 4 de l'[ADR 0045](../adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) (lumières fixes déduites par le moteur) et remplace les propositions B5 et B6 de [docs/38](../38-audit-eclairage-ombres.md) par une forme plus simple, sans précalcul.
 
 Scène de qualification : `?page=studio&scene=lumieres` (sept lampes dont un spot d'indice), à voir dans les trois profils. Scènes de mesure : `lumieres`, `hauteurs`, `showcase`, `demo`, `lighting`.
