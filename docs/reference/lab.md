@@ -36,7 +36,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Orchestrer
 
-- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. **Schéma** montre la même logique en nœuds.
+- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. Survoler une phrase éclaire ses objets dans la vue 3D. **Schéma** montre la même logique en nœuds.
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.
 - **Rien n'est caché** : tout ce qu'un objet fait de lui-même doit s'y voir.

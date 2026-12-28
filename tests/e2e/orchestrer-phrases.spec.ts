@@ -1,7 +1,7 @@
 // ORCH-CLAIR (docs/174, greg 2026-12-24) : « Orchestrer » s'ouvre sur des phrases par pièce ; la
 // réaction cliquée se règle dessous, au centre ; déclencheur et action se choisissent en deux temps.
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, untilPlayable } from './helpers';
 
 async function openComplexe(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -80,4 +80,40 @@ test('Orchestrer · « + Quand… faire… » : déclencheur puis action, chacun
   await expect(act.locator('.rx-picker-chosen')).toContainText('Porte libre');
   await act.locator('[data-rx-option]').first().click();
   await expect(row).toContainText('Ouvrir Porte libre');
+});
+
+// ORCH-ÉCLAIR (docs/174, greg 2026-12-28) : la phrase survolée éclaire ses objets dans la vue 3D.
+test('Orchestrer · survoler une phrase éclaire ses objets et la vue revient ensuite', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openComplexe(page);
+  await untilPlayable(page);
+  const canvas = page.locator('.auto-preview canvas[data-robot-model]');
+  const camera = () => canvas.evaluate(node => [node.dataset.orbitYaw, node.dataset.orbitPitch].join());
+  const before = await camera();
+  const light = page.locator('[data-phrase-light]');
+  await expect(light).toHaveCount(0);
+  await page.locator('[data-phrase="reaction:bouton-rouge"]').hover();
+  await expect(light).toHaveAttribute('data-lit', 'reaction:bouton-rouge');
+  const start = light.locator('[data-role="when"][data-light-object]');
+  await expect(start).toHaveCount(1);
+  // Dessiné, et amené dans l'image quand il n'y était pas ou qu'il était trop petit.
+  const inView = () => expect.poll(async () => {
+    const view = (await canvas.boundingBox())!;
+    const box = await start.locator('path').first().boundingBox();
+    return !!box && box.width > 4 && box.x + box.width > view.x && box.x < view.x + view.width && box.y + box.height > view.y && box.y < view.y + view.height;
+  }, { timeout: 20_000 }).toBe(true);
+  await inView();
+  await expect(light.locator('span[data-role="when"]')).toBeVisible();
+  // La souris partie, plus rien n'est éclairé et la vue est comme avant.
+  await page.locator('[data-mode-title]').hover();
+  await expect(light).toHaveCount(0);
+  await expect.poll(camera).toBe(before);
+  // Rien n'est choisi ni modifié par un survol.
+  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  // Une autre pièce isolée par la sélection : les objets de la phrase se montrent quand même.
+  await selectEntity(page, 'table-puzzle-5-table');
+  await expect(page.locator('.auto-scope')).toContainText('Voir tout');
+  await page.locator('[data-phrase="reaction:bouton-rouge"]').hover();
+  await inView();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'table-puzzle-5-table');
 });
