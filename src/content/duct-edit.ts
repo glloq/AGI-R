@@ -164,25 +164,32 @@ export function sideAt(points: readonly Point[], at: Point, reach = DUCT.width /
   return best && { side: best.side, at: best.at };
 }
 
+/** The nearest place to `along` in some stretches of a side; undefined when there is none. */
+export function nearestSpot(spots: readonly (readonly [number, number])[], along: number): number | undefined {
+  const places = spots.map(([from, to]) => round(Math.min(to, Math.max(from, along))));
+  return places.sort((p, q) => Math.abs(p - along) - Math.abs(q - along))[0];
+}
+
 /**
  * The points that join a duct being drawn to the side `side` of another duct (lot CONDUITS-4,
  * greg 2026-12-19 « raccordements faciles »): its last side square to that side, its end on the
  * other's middle line and clear of its ends (as `junctionAt` wants), straight in front of `last`
  * when it can be, else at the click `at` after a corner. Undefined when the side is too short, or
- * `last` stands on its line.
+ * `last` stands on its line. `spots`: where that side may be joined (lot CONDUITS-17, `joinSpots`),
+ * else all of it but near its ends.
  */
-export function joinPoints(last: Point, side: readonly [Point, Point], at: Point): [number, number][] | undefined {
+export function joinPoints(last: Point, side: readonly [Point, Point], at: Point, spots?: readonly (readonly [number, number])[]): [number, number][] | undefined {
   const [a, b] = side;
   const alongX = Math.abs(a[1] - b[1]) < EPS;
   const margin = DUCT.width + DUCT.shell;
   const [low, high] = alongX ? [Math.min(a[0], b[0]) + margin, Math.max(a[0], b[0]) - margin] : [Math.min(a[1], b[1]) + margin, Math.max(a[1], b[1]) - margin];
-  if (high < low - EPS) return undefined;
+  const open = spots ?? (high < low - EPS ? [] : [[low, high] as const]);
+  if (!open.length) return undefined;
   const line = alongX ? a[1] : a[0];
   const [mine, across] = alongX ? [last[0], last[1]] : [last[1], last[0]];
   if (Math.abs(across - line) < EPS) return undefined;
-  const clamp = (value: number) => round(Math.min(high, Math.max(low, value)));
-  const straight = mine >= low - EPS && mine <= high + EPS;
-  const along = straight ? round(mine) : clamp(alongX ? at[0] : at[1]);
+  const straight = open.some(([from, to]) => mine >= from - EPS && mine <= to + EPS);
+  const along = straight ? round(mine) : nearestSpot(open, alongX ? at[0] : at[1])!;
   const target: [number, number] = alongX ? [along, line] : [line, along];
   if (straight) return [target];
   const corner: [number, number] = alongX ? [along, last[1]] : [last[0], along];

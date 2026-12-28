@@ -60,12 +60,12 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     expect(top.normals[1]).toBeGreaterThan(0.9);
   });
 
-  it('jamais de marches (greg 2026-12-20) : une rampe ouverte dessous jusqu’à 60 cm par mètre, refus au-delà', () => {
+  it('jamais de marches (greg 2026-12-20) : une rampe ouverte dessous jusqu’à 60 cm par mètre ; au-delà, à descendre seulement (CONDUITS-17)', () => {
     const steep = sloping([0, 2]);
     expect(sideClimb(steep.ducts[0]!, 0)!.stairs).toBe(false);
     expect(floorPlanEntities(steep).find(item => item.id === 'plan-duct-conduit-1-climb-1')).toMatchObject({ shape: 'ramp', open: true });
     expect(() => roomSchema.parse(floorPlanRoom(steep, 'pente', 'Pente'))).not.toThrow();
-    expect(checkFloorPlan(sloping([0, 2], 2)).join(' ')).toContain('trop raide');
+    expect(floorPlanEntities(sloping([0, 2], 2)).find(item => item.id === 'plan-duct-conduit-1-climb-1')).toMatchObject({ shape: 'ramp', open: true, physics: { material: 'oily' } });
   });
 });
 

@@ -476,6 +476,8 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
     const point = points[end]!;
     const next = points[end ? end - 1 : 1]!;
     const axis = Math.abs(point[1] - next[1]) < EPS ? 'x' : 'z';
+    // Already on a duct's middle line where it can be joined (lot CONDUITS-17: at a corner too).
+    if (junctionAt({ points: points as [number, number][], ...wide, height, elevation, levels: style.levels?.length === points.length ? style.levels : undefined }, end ? 1 : 0, plan.ducts)) continue;
     for (const other of plan.ducts) {
       // A click a little beside the other duct counts too (PL-16).
       const side = ductSides(other).find((item, index) => item.axis !== axis && ductFootprint(other)[index] !== undefined &&
@@ -488,7 +490,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
         continue;
       }
       if (!junctionAt({ points: points as [number, number][], ...wide }, end ? 1 : 0, [other])) {
-        return { kind: 'invalid', reason: `Embranchement trop près d’un coude ou d’un bout du conduit ${ductName(other.id)} : posez-le à ${Math.round((OUTER + HALF) * 100)} cm au moins de ses coudes et de ses bouts.`, points };
+        return { kind: 'invalid', reason: `Embranchement trop près d’un bout du conduit ${ductName(other.id)} : posez-le à ${Math.round(OUTER * 100)} cm au moins de ses bouts.`, points };
       }
       break;
     }

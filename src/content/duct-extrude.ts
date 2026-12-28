@@ -3,9 +3,9 @@
 // makes the duct longer; a side face pulled lays a branch joined to it (the hole in its wall is made
 // by the junction, as for any branch).
 import type { FloorPlan } from './room';
-import { DUCT, ductHeight, ductLevels, ductSpan, junctionAt, type PlanDuct } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductSpan, joinSpots, junctionAt, type PlanDuct } from './floor-plan-ducts';
 import { storeyPlan } from './floor-plan-storeys';
-import { ductBase, joinPoints, snapTo } from './duct-edit';
+import { ductBase, nearestSpot, snapTo } from './duct-edit';
 
 type Point = [number, number];
 type Vec3 = readonly [number, number, number];
@@ -147,20 +147,61 @@ export function pullLength(face: DuctFace, duct: Pick<PlanDuct, 'height'>, origi
 export const pullTarget = (face: DuctFace, length: number): Point =>
   [snapTo(face.anchor[0] + face.normal[0] * length, 0.001), snapTo(face.anchor[1] + face.normal[1] * length, 0.001)];
 
+/** Where a branch may leave a side of a duct of the plan, towards `way` across it (lot CONDUITS-17). */
+export function spotsOn(plan: FloorPlan, id: string, side: number, way: 1 | -1): [number, number][] {
+  const storey = plan.ducts.find(item => item.id === id)?.storey ?? 0;
+  const ducts = storeyPlan(plan, storey).ducts;
+  const duct = ducts.find(item => item.id === id);
+  return duct ? joinSpots(duct, side, way, ducts) : [];
+}
+
+/** A side face with its pull moved to the nearest place where a branch may leave it (lot CONDUITS-17): near a corner or the end of the duct too. */
+export function openFace(plan: FloorPlan, face: DuctFace): DuctFace {
+  if (face.kind !== 'side') return face;
+  const k = face.normal[0] ? 1 : 0;
+  const along = nearestSpot(spotsOn(plan, face.id, face.index, (face.normal[1 - k]! > 0 ? 1 : -1)), face.anchor[k]);
+  return along === undefined ? face : { ...face, anchor: k ? [face.anchor[0], along] : [along, face.anchor[1]] };
+}
+
+/**
+ * The way a duct begun at a place of another one goes (lot CONDUITS-17, « Conduit d'ici »): its
+ * first point on that duct's middle line, near `at`, then straight out of its wall to `to`, with a
+ * corner when it is not in front. Or why it cannot.
+ */
+export function leavePoints(plan: FloorPlan, id: string, side: number, at: readonly [number, number], to: readonly [number, number]): { start: [number, number]; added: [number, number][] } | { reason: string } {
+  const duct = plan.ducts.find(item => item.id === id);
+  const [a, b] = [duct?.points[side], duct?.points[side + 1]];
+  if (!duct || !a || !b) return { reason: 'Ce côté n’existe plus.' };
+  const k = Math.abs(a[1] - b[1]) < EPS ? 0 : 1;
+  const away = to[1 - k]! - a[1 - k]!;
+  if (Math.abs(away) < branchReach(duct) - EPS) return { reason: `Cliquez plus loin sur le côté du conduit : à ${String(branchReach(duct)).replace('.', ',')} m au moins de son milieu.` };
+  const spots = spotsOn(plan, id, side, away > 0 ? 1 : -1);
+  const spot = nearestSpot(spots, at[k]!);
+  if (spot === undefined) return { reason: 'Pas la place de brancher un conduit sur ce côté : choisissez une partie à plat.' };
+  const place = (along: number, across: number): [number, number] => (k ? [across, along] : [along, across]);
+  const { WIDTH } = ductSpan(duct);
+  // In front of the place, or nearly: straight out.
+  if (Math.abs(to[k]! - spot) < WIDTH - EPS) {
+    const along = nearestSpot(spots, to[k]!)!;
+    return { start: place(along, a[1 - k]!), added: [place(along, to[1 - k]!)] };
+  }
+  return { start: place(spot, a[1 - k]!), added: [place(spot, to[1 - k]!), [to[0], to[1]]] };
+}
+
 /**
  * The points of the branch a side face pulled `length` out lays, from its far end to its end on
  * the duct's middle line (as a drawn duct joined to it, CONDUITS-4); undefined when too short to
- * leave the wall, or too near the duct's corners (it would have to bend).
+ * leave the wall, or when that side has no place for one (a slope, a side too short).
  */
 export function branchPoints(plan: FloorPlan, face: DuctFace, length: number): [number, number][] | undefined {
   const duct = plan.ducts.find(item => item.id === face.id);
   if (!duct || face.kind !== 'side') return undefined;
   const { OUTER } = ductSpan(duct);
   if (length < OUTER + DUCT.width - EPS) return undefined;
-  const far = pullTarget(face, length);
-  const joined = joinPoints(far, [duct.points[face.index]!, duct.points[face.index + 1]!], face.anchor);
-  // Straight out of the wall only: too near a corner, no branch (rather than one that bends).
-  return joined?.length === 1 ? [far, ...joined] : undefined;
+  const k = face.normal[0] ? 1 : 0;
+  if (!spotsOn(plan, face.id, face.index, face.normal[1 - k]! > 0 ? 1 : -1).length) return undefined;
+  const from = openFace(plan, face);
+  return [pullTarget(from, length), [from.anchor[0], from.anchor[1]]];
 }
 
 /** The shortest pull of a side face that lays a branch (m). */

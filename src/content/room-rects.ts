@@ -62,3 +62,14 @@ export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtur
 
 /** Length before the low end of a duct's continuous slope over which its roof already climbs (m, docs/117): R-01 folded, end to end. */
 export const DUCT_SLOPE_LEAD = 0.4;
+/** Up to this slope (rise over run) the roof of a duct runs straight over its floor to the top. */
+const ROOF_STEEP = 0.6;
+/**
+ * How far before its high end the roof of a duct's slope is already at the top (lot CONDUITS-17):
+ * nothing up to 31°; steeper, the roof moves down the slope so that the inside keeps its height
+ * measured square to the floor.
+ */
+export const ductRoofShort = (rise: number, run: number, height: number) => {
+  const grade = rise / run;
+  return grade > ROOF_STEEP ? Math.min(run / 2, height * (Math.sqrt((1 + grade * grade) / (1 + ROOF_STEEP * ROOF_STEEP)) - 1) / grade) : 0;
+};
