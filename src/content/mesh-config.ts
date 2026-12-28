@@ -24,9 +24,10 @@ export type MeshKind = 'visual' | 'simple' | 'geometric' | 'trigger';
  * boxes of the model (table top and legs, imported COL_ boxes). `hull`, `simplified`, `precise`:
  * boxes baked in the editor from the geometry (`content/collision-bake.ts`), coarse to fine; the
  * engine only ever collides axis-aligned boxes. `auto`: the editor picks (compound when the model
- * has boxes of its own, else primitive; a geometric mesh is baked simplified).
+ * has boxes of its own, else primitive; a geometric mesh is baked simplified). `drawn`: boxes the
+ * author drew by hand (docs/208), kept when the model or the shape changes.
  */
-export type CollisionLod = 'none' | 'primitive' | 'compound' | 'hull' | 'simplified' | 'precise' | 'auto';
+export type CollisionLod = 'none' | 'primitive' | 'compound' | 'hull' | 'simplified' | 'precise' | 'drawn' | 'auto';
 export type PhysicsMode = 'static' | 'kinematic' | 'dynamic';
 
 /** Stored values of `entity.mesh`: only what differs from the default is written. */
@@ -34,7 +35,7 @@ export const meshSchema = z.strictObject({
   /** Collisions follow the geometry (hull, simplified or precise boxes) rather than primitives. */
   geometric: z.optional(z.literal(true)),
   /** Collision LOD chosen by the author (absent: automatic). */
-  lod: z.optional(z.enum(['primitive', 'compound', 'hull', 'simplified', 'precise'])),
+  lod: z.optional(z.enum(['primitive', 'compound', 'hull', 'simplified', 'precise', 'drawn'])),
   /** The LOD of a puzzle-critical object: never changed by a group, a multiple selection or a re-bake. */
   lock: z.optional(z.literal(true)),
   /** The robot drives through it (and never stands on it). */
@@ -62,7 +63,7 @@ export const meshKindLabels: Record<MeshKind, string> = {
 };
 export const lodLabels: Record<CollisionLod, string> = {
   none: 'Aucune', primitive: 'Primitive', compound: 'Primitives combinées', hull: 'Enveloppe convexe',
-  simplified: 'Mesh simplifié', precise: 'Mesh précis', auto: 'Automatique',
+  simplified: 'Mesh simplifié', precise: 'Mesh précis', drawn: 'Dessinée à la main', auto: 'Automatique',
 };
 export const physicsLabels: Record<PhysicsMode, string> = { static: 'Statique', kinematic: 'Cinématique', dynamic: 'Dynamique' };
 
@@ -151,7 +152,9 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
 export function allowedLods(entity: MeshEntity, kind: MeshKind, options: { compound: boolean; geometry: boolean }): CollisionLod[] {
   if (kind === 'visual' || kind === 'trigger') return ['none'];
   if (kind === 'geometric') return options.geometry ? ['auto', 'hull', 'simplified', 'precise'] : [];
-  return decor(entity) && options.compound ? ['auto', 'primitive', 'compound'] : ['auto', 'primitive'];
+  // Drawn boxes are made in the view, never chosen from the list.
+  const drawn: CollisionLod[] = entity.mesh?.lod === 'drawn' ? ['drawn'] : [];
+  return decor(entity) && options.compound ? ['auto', 'primitive', 'compound', ...drawn] : ['auto', 'primitive', ...drawn];
 }
 
 /** Which settings of « Config Mesh » apply to a kind (the panel shows these only). */
@@ -196,7 +199,7 @@ export function meshIssues(entity: MeshEntity): string[] {
   const others = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.optics === false;
   if ((slope ? others : collision) && !entity.solid) issues.push('Physique et collisions : les réglages de collision ne valent que pour un objet solide.');
   if (mesh.geometric && !decor(entity)) issues.push('Physique et collisions : seule une pièce de décor suit sa géométrie.');
-  if (mesh.lod === 'compound' && mesh.geometric) issues.push('Physique et collisions : une collision géométrique n’est pas faite de primitives.');
+  if ((mesh.lod === 'compound' || mesh.lod === 'drawn') && mesh.geometric) issues.push('Physique et collisions : une collision géométrique n’est pas faite de primitives.');
   if ((mesh.lod === 'hull' || mesh.lod === 'simplified' || mesh.lod === 'precise') && !mesh.geometric) issues.push('Physique et collisions : ce LOD suit la géométrie (type « Collision géométrique »).');
   if (mesh.lod && mesh.lod !== 'primitive' && !entity.colliders) issues.push('Physique et collisions : ce LOD demande ses boîtes de collision.');
   if (mesh.lod === 'primitive' && entity.colliders) issues.push('Physique et collisions : une primitive n’a pas de boîtes de collision.');
