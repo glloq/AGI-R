@@ -56,6 +56,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | Je veux | Où | Détail |
 |---|---|---|
 | une IA qui parle, pose une question, change d'humeur | **ZIA** : un graphe par conversation, cinq IA | [108](../108-onglet-zia-en-noeuds-par-ia.md), [126](../126-onglet-zia-ux.md) |
+| retrouver une réplique, déplacer ou retirer un bloc de nœuds | ZIA › Dialogues : « Chercher un mot… », Maj + clic ou ⬚ | [226](../226-chercher-et-choisir-des-noeuds.md) |
 | qu'elle réponde à ce que le joueur écrit | ZIA › Quand le joueur écrit ; base de discussion commune, tolérante aux fautes | [192](../192-base-de-discussion-des-ia.md) |
 | qu'une IA soit coupée ou captée dans une pièce ou un coin, choisir d'où elle parle | ZIA › **Réseau et haut-parleurs** | [213](../213-reseau-et-haut-parleurs.md) |
 | qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Réseau et haut-parleurs | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
