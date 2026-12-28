@@ -1,3 +1,4 @@
+import { inRoom, roomFloorY } from '../../content/room-rects';
 import { storeyCount, storeyElevation, storeyLabel } from '../../content/floor-plan-storeys';
 import type { Entity, FloorPlan } from '../../content/room';
 
@@ -47,4 +48,9 @@ export function storeyReach(plan: FloorPlan | undefined, source: Pick<Entity, 'p
     });
   }
   return list.sort((a, b) => Math.abs(a.storey - own) - Math.abs(b.storey - own));
+}
+
+/** The floor under a point of a storey: a room set in the air has its own (docs/219). */
+export function floorUnder(plan: FloorPlan, storey: number, x: number, z: number): number {
+  return storeyElevation(plan, storey) + roomFloorY(plan.rooms.find(room => (room.storey ?? 0) === storey && inRoom(room, x, z)));
 }

@@ -17,7 +17,7 @@ import { scriptedOpen, scriptedSounds, withScriptedCue } from './scripted-sounds
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
 import { loopKindOf, playsLoop } from '../../content/sound-loops';
 import { roomOwners, sourceGroups } from './source-tree';
-import { groundReach, storeyReach } from './storey-reach';
+import { floorUnder, groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
 import { zzfxDesigner } from './zzfx-designer';
 import { openMachineSounds } from './machine-sounds';
@@ -1188,7 +1188,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   clearListener.hidden = true;
 
   function placeListener(room: Room, x: number, z: number) {
-    const altitude = room.floorPlan ? storeyElevation(room.floorPlan, storey) : room.spawn[1];
+    const altitude = room.floorPlan ? floorUnder(room.floorPlan, storey, x, z) : room.spawn[1];
     listener = { roomId: room.id, storey, position: [x, altitude, z] };
     setPlacement(false);
     status.textContent = '';
@@ -1786,7 +1786,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
             : `À travers un mur ou une porte fermée : ${Math.round(transmission.wall * 100)} % du volume, assourdi${active.soundReach === undefined ? '.' : ' (zone en pointillés sur le plan).'}`));
         // Height (lot SO-U10): how far it carries on its own floor, then what it does to the storeys above and below.
         const metres = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-        const height = active.position[1] - (room.floorPlan ? storeyElevation(room.floorPlan, floorOf(room, active)) : room.spawn[1]);
+        const height = active.position[1] - (room.floorPlan ? floorUnder(room.floorPlan, floorOf(room, active), active.position[0], active.position[2]) : room.spawn[1]);
         if (active.soundReach !== undefined && height > 0.05) {
           const ground = groundReach(active.soundReach, height);
           inspector.append(el('p', { className: 'sound-source-type sound-height' }, ground > 0
@@ -1794,7 +1794,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
             : `À ${metres(height)} m du sol : trop haut pour être entendu au sol avec cette portée.`));
         }
         for (const item of touched) {
-          const where = item.side === 'above' ? `l’étage du dessus (${item.label})` : `l’étage du dessous (${item.label})`;
+          const where = Math.abs(item.storey - floorOf(room, active)) > 1 ? `« ${item.label} »` : item.side === 'above' ? `l’étage du dessus (${item.label})` : `l’étage du dessous (${item.label})`;
           const slab = item.side === 'above' ? 'plafond' : 'plancher';
           const share = floorShare <= 0 ? `Le ${slab} l’arrête : rien ne passe à ${where}.`
             : item.ground <= 0 ? `Atteint le ${slab}, sans porter jusqu’au sol de ${where}.`
@@ -2148,8 +2148,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
 
   function speakerPosition(room: Room, entity: Entity, x: number, z: number, existing: boolean): Entity['position'] {
     const plan = room.floorPlan;
-    const base = plan ? storeyElevation(plan, storey) : 0;
-    const origin = existing && plan ? storeyElevation(plan, floorOf(room, entity)) : 0;
+    const base = plan ? floorUnder(plan, storey, x, z) : 0;
+    const origin = existing && plan ? floorUnder(plan, floorOf(room, entity), entity.position[0], entity.position[2]) : 0;
     return [x, base + entity.position[1] - origin, z];
   }
 
