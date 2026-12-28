@@ -56,8 +56,11 @@ test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démar
 });
 
 test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le conduit', async ({ page }) => {
-  // The longest drive of the suite: 232 s on a slow runner of main (2026-12-27), against 104 s on a fast one.
+  // The longest drive of the suite: up to 369 s at full size on the slowest runners (2026-12-28).
   test.setTimeout(process.env.CI ? 360_000 : 120_000);
+  // Drawing takes nearly all of that time (software rendering), and nothing here looks at the picture:
+  // a small view more than halves it. The test above plays the same map at full size.
+  if (!process.env.AGI_R_SAVE_PHOTOS) await page.setViewportSize({ width: 640, height: 360 });
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await page.goto('./?page=jouer&scene=complexe');
