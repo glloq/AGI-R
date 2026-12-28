@@ -263,6 +263,13 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-ease-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-items: center; min-width: 0; }
 .anim-curve { border: 1px solid var(--line); border-radius: 4px; background: #101c25; flex: none; }
 .anim-curve-guides { fill: none; stroke: #2c4150; stroke-width: 1; stroke-dasharray: 2 2; }
+.anim-ease-drawn { display: grid; gap: 4px; }
+.anim-ease-pad { position: relative; height: 170px; border: 1px solid var(--line); border-radius: 4px; background: #101c25; cursor: crosshair; touch-action: none; }
+.anim-ease-pad svg { display: block; width: 100%; height: 100%; }
+.anim-ease-pad path { vector-effect: non-scaling-stroke; }
+.anim-ease-dot { position: absolute; width: 11px; height: 11px; margin: -6.5px 0 0 -6.5px; border: 1px solid #101c25; border-radius: 50%; background: var(--accent); cursor: grab; }
+.anim-ease-dot::after { content: ''; position: absolute; inset: -5px; }
+.anim-ease-dot:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .anim-curve-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 /* A confirmation asked where the gesture was made (confirm.ts): above everything, inside the window. */
 .anim-confirm { position: fixed; z-index: 60; display: grid; gap: 5px; width: min(340px, calc(100vw - 16px)); padding: 9px 10px; box-sizing: border-box; border: 1px solid #a8683f; border-radius: 8px; background: #17232b; color: #e6edf0; box-shadow: 0 8px 24px rgb(0 0 0 / 45%); font-size: .84rem; }

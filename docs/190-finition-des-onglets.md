@@ -57,7 +57,7 @@ Méthode : un petit niveau construit comme un auteur, à 1366 × 768 (deux pièc
 - R-01 reste à son départ. Les commandes qu'il devrait presser pour mettre la ligne en marche sont tenues, et montrées en cases à cocher : décocher « Marche de la ligne » l'arrête. Un arrêt d'urgence n'est jamais tenu.
 - Un réglage changé pendant la marche s'applique au même instant. La vitesse de l'aperçu (× 0,1 à × 4) s'applique aussi.
 - Changer d'onglet, lire une animation ou quitter « Animer » arrête la marche.
-- Limites : aucun son pendant la marche ; ce qui attend une réaction du jeu (et non un fil) n'est pas déclenché. « Tester » reste le vrai essai.
+- Les sons s'entendent depuis le 2026-12-28 ([docs/227](227-sons-et-courbes-dans-animer.md)). Limite : ce qui attend une réaction du jeu (et non un fil) n'est pas déclenché. « Tester » reste le vrai essai.
 - Code : `animation-editor/live-run.ts` (`LiveRun`), `session.edit.live`, `View.setLive`.
 
 ## FINITION-6 : un niveau refait en entier, onglet par onglet

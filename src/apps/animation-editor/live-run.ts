@@ -34,6 +34,8 @@ export class LiveRun {
   speed = 1;
   /** The controls held for the run, and whether each is pressed now. */
   readonly controls = new Map<string, boolean>();
+  /** After each step of the game: what it asked to be heard is still there. */
+  stepped: (() => void) | undefined;
   private due = 0;
 
   constructor(room: Room) {
@@ -70,6 +72,9 @@ export class LiveRun {
 
   /** By whole steps of the game, whatever the speed: slower or faster, the same run. */
   tick() {
-    for (this.due += this.speed; this.due >= 1 - 1e-9; this.due--) this.world.step(0, 0, TICK_SECONDS);
+    for (this.due += this.speed; this.due >= 1 - 1e-9; this.due--) {
+      this.world.step(0, 0, TICK_SECONDS);
+      this.stepped?.();
+    }
   }
 }

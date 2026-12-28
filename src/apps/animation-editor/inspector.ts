@@ -13,7 +13,7 @@ import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
-import { easeField, easeOptions } from './ease-field';
+import { DRAWN_OPTION, easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { shotView } from '../../content/animation/camera-edit';
 import { cameraViewFields } from './camera-fields';
@@ -576,7 +576,11 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     if (count > 1) {
       const box = section(`${count} éléments choisis`);
       box.dataset.animItems = '';
-      const eases = selectInput<Easing | ''>('items.ease', '', [['', 'Interpolation…'], ...easeOptions], ease => {
+      // A curve drawn on one of the chosen keys can be given to them all (docs/227).
+      const drawn = clip.tracks.flatMap(track => (track.type === 'keys' || track.type === 'signal' ? track.keys.filter((_, index) => selection.get(track.id)?.has(index)) : []))
+        .map(key => key.ease).find(shape => typeof shape === 'object');
+      const eases = selectInput<Easing | typeof DRAWN_OPTION | ''>('items.ease', '', [['', 'Interpolation…'], ...easeOptions, ...(drawn ? [[DRAWN_OPTION, 'Dessinée (celle d’une clé choisie)'] as const] : [])], choice => {
+        const ease = choice === DRAWN_OPTION ? drawn : choice;
         if (!ease) return;
         bench.changeClip(current => ({ ...current, tracks: current.tracks.map(track => {
           const picked = selection.get(track.id);
@@ -616,7 +620,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('label', { className: 'anim-field' }, el('span', {}, property.unit ? `Valeur (${property.unit})` : 'Valeur'),
         valueEditor('item.v', property, key.v, value => set({ ...key, v: (typeof value === 'object' ? [...value] : value) as typeof key.v }), locked)));
       if (property.easings === 'all') {
-        box.append(easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'linear', ease => set({ ...key, ease }), 'Comment la valeur passe de la clé précédente à celle-ci : le temps va vers la droite, la valeur monte.', locked || index === 0));
+        box.append(easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'linear', ease => set({ ...key, ease }), bench.report, 'Comment la valeur passe de la clé précédente à celle-ci : le temps va vers la droite, la valeur monte.', locked || index === 0));
       }
     } else if (track.type === 'signal') {
       const key = track.keys[index]!;
@@ -625,7 +629,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       else {
         box.append(
           numberField('item.v', 'Valeur', typeof key.v === 'number' ? key.v : 0, { min: -1e6, max: 1e6, step: 0.1, disabled: locked }, v => set({ ...key, v })),
-          easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'step', ease => set({ ...key, ease }), 'Comment le nombre passe de la clé précédente à celle-ci.', locked || index === 0),
+          easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'step', ease => set({ ...key, ease }), bench.report, 'Comment le nombre passe de la clé précédente à celle-ci.', locked || index === 0),
         );
       }
     } else if (track.type === 'events') eventFields(box, clip, track, index, locked);
@@ -640,7 +644,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         // Going through the keys without stopping leaves one choice: the move, or a cut.
         track.path === 'flow'
           ? checkField('item.cut', 'Coupe franche', shot.ease === 'step', cut => { const { ease: _ease, ...rest } = shot; void _ease; set(cut ? { ...rest, ease: 'step' } : rest); }, 'L’image saute à cette clé au lieu d’y aller.', locked || index === 0)
-          : easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'smoothstep', ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
+          : easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'smoothstep', ease => set({ ...shot, ease }), bench.report, '« Palier » : coupe franche.', locked || index === 0),
       );
       const view = Math.abs(bench.time() - shot.t) < 1e-3 ? bench.filming.current() : shotView(bench.animations(), shot);
       // The settings are read and written with things where they are at this key.

@@ -1,5 +1,5 @@
 import { behaviour as findBehaviour, reader, type Behaviour, type Reader } from '../../content/animation/behaviours';
-import { ease, hash, lerpAngle, lerpColor, slerpEuler, type Easing } from '../../content/animation/easing';
+import { ease, hash, lerpAngle, lerpColor, slerpEuler, type EaseShape } from '../../content/animation/easing';
 import { functionalOn, properties, type AnimationValue, type PropertyId } from '../../content/animation/properties';
 import type { AnimationCamera, AnimationClip, AnimationEvent, Animations, AnimationTrack, RobotAction, Stagger, TrackOf } from '../../content/animation/schema';
 
@@ -18,7 +18,7 @@ interface KeySource {
   readonly kind: 'keys';
   readonly times: number[];
   readonly values: AnimationValue[];
-  readonly eases: Easing[];
+  readonly eases: EaseShape[];
   readonly turn: TrackOf<'keys'>['turn'];
   readonly smooth: boolean;
   /** Segment found by the last evaluation: the next one almost always starts there. */
@@ -128,7 +128,7 @@ export function staggerOffset(stagger: Stagger | undefined, index: number): numb
   }
 }
 
-function keySource(keys: readonly { t: number; v: AnimationValue; ease?: Easing | undefined }[], fallback: Easing, turn?: TrackOf<'keys'>['turn'], smooth = false): KeySource {
+function keySource(keys: readonly { t: number; v: AnimationValue; ease?: EaseShape | undefined }[], fallback: EaseShape, turn?: TrackOf<'keys'>['turn'], smooth = false): KeySource {
   return { kind: 'keys', times: keys.map(key => key.t), values: keys.map(key => key.v), eases: keys.map(key => key.ease ?? fallback), turn, smooth, cursor: 0 };
 }
 

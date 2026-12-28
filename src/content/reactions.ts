@@ -4,8 +4,7 @@ import { companionEvents, companionGestures } from './companion';
 import { zPetEvents, zPetOrders, zPetGestures } from './z-pet';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
-import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
-import { easings } from './animation/easing';
+import { animationCues, easeShape, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { propertyIds, type PropertyId } from './animation/properties';
 import { capabilityIds, capabilityOps, taughtCapabilities } from './level-settings';
 import { allowedRobotModes, robotModeIds, robotModeOps, type RobotModes } from './robot-modes';
@@ -358,7 +357,7 @@ const step = <S extends Record<string, z.core.SomeType>>(shape: S) => z.strictOb
 const motionKey = z.strictObject({
   t: num(0, 600),
   v: z.union([z.number(), z.boolean(), z.string().check(z.regex(/^#[0-9a-f]{6}$/i)), list(z.number(), 2, 3)]),
-  ease: z.optional(z.enum(easings)),
+  ease: z.optional(easeShape),
 });
 /** The keys of one property of the registry; values as the tracks of « Animer » write them. */
 const motionTrack = z.strictObject({ property: z.enum(propertyIds), keys: list(motionKey, 1, 32) });

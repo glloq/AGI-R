@@ -30,6 +30,8 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | une plateforme qui se déplace, un tapis (virages droits, courbes ou relevés), un robot mobile | Interactions › **Plateformes** (trois onglets) | [168](../168-plateformes-tapis-robots.md), [132](../132-convoyeurs-par-points.md), [223](../223-tapis-courbes-et-releves.md), [133](../133-robots-mobiles.md) |
 | une plateforme à vérins | même outil | [195](../195-plateforme-a-verins.md) |
 | animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
+| donner du poids ou du rebond à un mouvement | Animer › Timeline, une clé, « Arrivée à cette clé » › Dessinée | [227](../227-sons-et-courbes-dans-animer.md) |
+| entendre une ligne qui tourne sans lancer un test | Animer › Cycles › Voir tourner | [227](../227-sons-et-courbes-dans-animer.md) |
 | une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
 | un geste de R-01 | Animer › Robot | [36](../36-animations-robot.md), [202](../202-bras-mains-jambes-dans-les-gestes.md) |
 | une ligne de production | Déco et construction › **Industrie** | [161](../161-usine-automatisee.md), [172](../172-options-des-machines.md) |
