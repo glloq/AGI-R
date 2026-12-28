@@ -59,3 +59,6 @@ export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtur
   const [r, g, b] = base ?? [1, 1, 1];
   return [r * lift, g * lift, b * lift];
 }
+
+/** Length before the low end of a duct's continuous slope over which its roof already climbs (m, docs/117): R-01 folded, end to end. */
+export const DUCT_SLOPE_LEAD = 0.4;

@@ -438,8 +438,8 @@ describe('conduits qui montent et descendent (PL-14a)', () => {
     if (result.kind !== 'duct') return;
     expect(result.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[-2, 1.5], [5, 1.5], [11.4, 1.5]], levels: [0, 0.5, 0] });
     expect(checkFloorPlan(result.plan)).toEqual([]);
-    // The holes in the walls it crosses follow its height there: past its climb, from 0.5 m to 0.84 m.
-    expect([3, 7].map(line => wallHoles(result.plan.ducts, 'z', line, -2.5, 2.5))).toEqual([[{ from: 1.15, to: 1.85, bottom: 0.5, top: 0.89 }], [{ from: 1.15, to: 1.85, bottom: 0.5, top: 0.89 }]]);
+    // The holes in the walls it crosses follow its height there: past its climb, from under its slab (0.45 m) to over its roof.
+    expect([3, 7].map(line => wallHoles(result.plan.ducts, 'z', line, -2.5, 2.5))).toEqual([[{ from: 1.15, to: 1.85, bottom: 0.45, top: 0.89 }], [{ from: 1.15, to: 1.85, bottom: 0.45, top: 0.89 }]]);
   });
 
   it('monte au milieu d’un côté par des marches, redescend ; les parois suivent ; R-01 replié passe d’une salle à l’autre', () => {
