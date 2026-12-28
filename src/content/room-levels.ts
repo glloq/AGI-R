@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorBase, MAX_ELEVATION, MAX_ROOM_HEIGHT, planSegments, roomRaise, withRoomHeight } from './floor-plan';
+import { checkFloorPlan, doorBase, MAX_ELEVATION, MAX_ROOM_HEIGHT, MIN_HEADROOM, planSegments, roomRaise, withRoomHeight } from './floor-plan';
 import { storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, tallRoomOf, tallRoomPieces } from './floor-plan-storeys';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 import { roomCeilingY, roomRects } from './room-rects';
@@ -10,11 +10,14 @@ import { roomCeilingY, roomRects } from './room-rects';
  * whole plan, each in one step for the author:
  * - `roomOntoStoreys`: a room that goes up to a storey, the storeys it lacks made on the way;
  * - `setRoomCeiling`: its ceiling in metres;
+ * - `setStoreyHeight`: a storey's height, what goes through it going up with the storeys above;
  * - `setRoomElevation`: the room set at a height over its storey, the rooms it opens onto high enough.
  */
 type PlanRoom = FloorPlan['rooms'][number];
 export type Made<T = unknown> = ({ plan: FloorPlan } & T) | { reason: string };
 const EPS = 1e-6;
+/** The tallest a storey may be fixed at (m, the schema's). */
+export const MAX_STOREY_HEIGHT = 8;
 const cents = (value: number) => Math.round(value * 100) / 100;
 const storeyOf = (item: { readonly storey?: number | undefined }) => item.storey ?? 0;
 const GONE = 'Cette pièce n’existe plus.';
@@ -79,6 +82,44 @@ export function setRoomCeiling(whole: FloorPlan, id: string, value: number): Mad
   return accepted(whole, withoutEmptyTop(whole, withRoom(whole, id, item => withRoomHeight(whole, item, value))), {});
 }
 
+/**
+ * A storey given another height: the storeys above move with their floor, and so does what goes up to
+ * them from here or below, the tall rooms by their ceiling, the ducts by their high points. Without that,
+ * a hall whose top storey went up would stop under its openings.
+ * `undefined`: automatic again, the height of its tallest room.
+ */
+export function setStoreyHeight(whole: FloorPlan, storey: number, value: number | undefined): Made {
+  const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
+  const storeys = labels.map((item, index) => {
+    if (index !== storey) return item;
+    const { height: _old, ...rest } = item;
+    void _old;
+    return value === undefined ? rest : { ...rest, height: value };
+  });
+  const plan = { ...whole, storeys } as FloorPlan;
+  const grown = storeyHeight(plan, storey) - storeyHeight(whole, storey);
+  if (value === undefined || Math.abs(grown) < EPS) return accepted(whole, plan, {});
+  const next = storeyElevation(whole, storey + 1);
+  const rooms = plan.rooms.map(room => (storeyOf(room) <= storey && roomTopStorey(whole, room) > storey ? withRoomHeight(whole, room, (room.height ?? whole.height) + grown) : room));
+  const ducts = plan.ducts.map(duct => {
+    if (storeyOf(duct) > storey || !duct.levels) return duct;
+    const floor = next - storeyElevation(whole, storeyOf(duct));
+    return duct.levels.some(level => level >= floor - EPS) ? { ...duct, levels: duct.levels.map(level => (level >= floor - EPS ? cents(level + grown) : level)) } : duct;
+  });
+  return accepted(whole, { ...plan, rooms, ducts }, {});
+}
+
+/** Where the storey above stands over this one's floor, when there is one. */
+export const nextFloor = (plan: FloorPlan, storey: number) => (storey + 1 < storeyCount(plan) ? cents(storeyElevation(plan, storey + 1) - storeyElevation(plan, storey)) : undefined);
+/** A place in the air closer than that to the floor of the storey above is that floor. */
+const NEAR_FLOOR = 0.5;
+
+/** The storey a room drawn at `value` over `storey` belongs to, and its place there: 3 m up may be a room of the first floor. */
+export function storeyAtHeight(plan: FloorPlan, storey: number, value: number): { storey: number; elevation: number } {
+  const next = nextFloor(plan, storey);
+  return next === undefined || value < next - NEAR_FLOOR ? { storey, elevation: value } : storeyAtHeight(plan, storey + 1, Math.max(0, cents(value - next)));
+}
+
 /** The rooms a room opens onto, each with the ceiling its highest opening needs. */
 function openedOnto(plan: FloorPlan, room: PlanRoom): { room: PlanRoom; needs: number }[] {
   const own = storeyPlan(plan, storeyOf(room));
@@ -98,8 +139,10 @@ function openedOnto(plan: FloorPlan, room: PlanRoom): { room: PlanRoom; needs: n
 /**
  * A room set at a height over its storey's floor (0: back on it), floor, walls and ceiling together.
  * The rooms it opens onto get a ceiling high enough for the opening (to the next half metre): `raised`.
+ * Under another storey, an opening holds within one storey: this one gets the height it takes, `lifted`,
+ * and what is above goes up with it.
  */
-export function setRoomElevation(whole: FloorPlan, id: string, value: number): Made<{ raised: string[] }> {
+export function setRoomElevation(whole: FloorPlan, id: string, value: number): Made<{ raised: string[]; lifted?: number }> {
   const room = whole.rooms.find(item => item.id === id);
   if (!room || !Number.isFinite(value)) return { reason: GONE };
   const elevation = cents(Math.min(MAX_ELEVATION, Math.max(0, value)));
@@ -116,6 +159,17 @@ export function setRoomElevation(whole: FloorPlan, id: string, value: number): M
     const height = Math.ceil((other.needs - EPS) * 2) / 2 - (other.room.elevation ?? 0);
     plan = withRoom(plan, other.room.id, item => withRoomHeight(plan, item, height));
     raised.push(other.room.label);
+  }
+  const storey = storeyOf(room), next = nextFloor(plan, storey), fixed = plan.storeys?.[storey]?.height;
+  if (elevation && next !== undefined && fixed !== undefined && elevation < next - NEAR_FLOOR) {
+    const placed = plan.rooms.find(item => item.id === id)!;
+    const needs = cents(Math.max(elevation + roomRaise(placed) + MIN_HEADROOM, ...openedOnto(plan, placed).map(item => item.needs)));
+    if (needs > fixed + EPS) {
+      if (needs > MAX_STOREY_HEIGHT) return { reason: `À cette hauteur, son étage ferait ${String(needs).replace('.', ',')} m (${MAX_STOREY_HEIGHT} m au plus) : tracez-la à « ${storeyLabel(plan, storey + 1)} ».` };
+      const made = setStoreyHeight(plan, storey, needs);
+      if ('reason' in made) return made;
+      return accepted(whole, made.plan, { raised, lifted: needs });
+    }
   }
   return accepted(whole, plan, { raised });
 }

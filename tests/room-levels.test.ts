@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, doorDrops, floorPlanEntities, floorPlanRoom, leadsNowhere, planSegments, rebuiltByPlan, singleRoomPlan } from '../src/content/floor-plan';
 import { storeyCount, storeyElevation, storeyPlan, tallRoomOf, withStorey } from '../src/content/floor-plan-storeys';
 import { roomsOutOfReach } from '../src/content/level-play-checks';
-import { movedPart, roomLevelsNote, roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../src/content/room-levels';
+import { movedPart, roomLevelsNote, roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation, setStoreyHeight, storeyAtHeight } from '../src/content/room-levels';
 import { roomSchema } from '../src/content/room-migrations';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from '../src/content/room';
 import { roomBeside } from '../src/content/rooms-in-view';
@@ -173,5 +173,64 @@ describe('pièce posée en hauteur : « Posée à »', () => {
     const after = rebuiltByPlan(room, ok(setRoomElevation(before.plan, before.id, 2)).plan);
     expect(after.entities.find(item => item.id === 'caisse')!.position[1]).toBeCloseTo(2.25);
     expect(after.entities.find(item => item.id === 'en-bas')!.position[1]).toBeCloseTo(0.25);
+  });
+});
+
+describe('pièce posée en hauteur dans un niveau à étages (niveau d’essai, docs/219)', () => {
+  /** A hall over three storeys of 2.6 m, a duct from its floor to a room of the first storey. */
+  const tall = () => beside(ok(roomOntoStoreys(hall(), 'piece-1', 2)).plan, 1).plan;
+  const drawn = (plan: FloorPlan) => {
+    const made = roomBeside(storeyPlan(plan, 0), [-2, 2.6], [2, 6], 0.05, 'door');
+    if (!made || 'reason' in made) throw new Error(made?.reason ?? 'rien');
+    const next = withStorey(plan, 0, made.plan);
+    return { plan: next, id: next.rooms.at(-1)!.id };
+  };
+
+  it('son étage prend la hauteur qu’il faut, le hall et l’étage du dessus montent d’autant', () => {
+    for (const value of [1, 1.5, 2]) {
+      const before = drawn(tall());
+      const made = ok(setRoomElevation(before.plan, before.id, value));
+      expect(checkFloorPlan(made.plan)).toEqual([]);
+      const grown = made.lifted! - 2.6;
+      expect(grown).toBeGreaterThan(0);
+      expect(storeyElevation(made.plan, 1)).toBeCloseTo(storeyElevation(before.plan, 1) + grown);
+      const hallOf = (plan: FloorPlan) => plan.rooms.find(room => room.id === 'piece-1')!;
+      expect(hallOf(made.plan).height).toBeCloseTo(hallOf(before.plan).height! + grown);
+      expect(roomTopStorey(made.plan, hallOf(made.plan))).toBe(2);
+    }
+  });
+
+  it('trop près de l’étage du dessus : refusée si elle existe déjà, tracée à cet étage si elle est nouvelle', () => {
+    const before = drawn(tall());
+    expect(setRoomElevation(before.plan, before.id, 2.5)).toEqual({ reason: expect.stringContaining('mettez-la à cet étage') });
+    expect(storeyAtHeight(before.plan, 0, 1.5)).toEqual({ storey: 0, elevation: 1.5 });
+    expect(storeyAtHeight(before.plan, 0, 2.5)).toEqual({ storey: 1, elevation: 0 });
+    expect(storeyAtHeight(before.plan, 0, 4)).toEqual({ storey: 1, elevation: 1.24 });
+    expect(storeyAtHeight(hall(), 0, 4)).toEqual({ storey: 0, elevation: 4 });
+  });
+
+  it('hauteur d’un étage changée : un conduit qui monte à l’étage du dessus y arrive toujours', () => {
+    const plan = tall();
+    const up = storeyElevation(plan, 1);
+    const withDuct = floorPlanSchema.parse({ ...plan, ducts: [{ id: 'conduit-1', points: [[-2.4, 1.5], [-2.4, -1.8], [2, -1.8], [2, 1.5], [5, 1.5]], levels: [0, 0.9, 2.2, up, up] }] });
+    const problems = checkFloorPlan(withDuct);
+    expect(problems).toEqual([]);
+    const made = ok(setStoreyHeight(withDuct, 0, 2.8)).plan;
+    expect(made.ducts[0]!.levels).toEqual([0, 0.9, 2.2, storeyElevation(made, 1), storeyElevation(made, 1)]);
+    expect(checkFloorPlan(made)).toEqual([]);
+  });
+});
+
+describe('pièce tracée en partant d’un mur (niveau d’essai, docs/219)', () => {
+  it('garde le passage choisi, que le trait commence sur le mur, juste dedans ou juste dehors', () => {
+    for (const x of [2.8, 3, 3.2]) {
+      const made = roomBeside(hall(), [x, -2], [7, 2], 0.05, 'door');
+      expect(made && 'linked' in made ? made.linked : made).toEqual(['piece-1']);
+      expect(made!.rect.x).toBeCloseTo(3);
+    }
+  });
+  it('d’un mur vers l’intérieur, ou du milieu de la pièce : au stylo du plan de décider', () => {
+    expect(roomBeside(hall(), [3, -2], [0, 2], 0.05, 'door')).toBeUndefined();
+    expect(roomBeside(hall(), [1, -2], [7, 2], 0.05, 'door')).toBeUndefined();
   });
 });

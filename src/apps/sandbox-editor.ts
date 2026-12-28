@@ -12,6 +12,7 @@ import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
 import { isLevelEnd } from '../content/unseen-volumes';
+import { heldWhereTheyStand } from '../content/room-groups';
 import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
@@ -1622,7 +1623,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     // Linked objects follow their parent (moves and quarter turns); deleted parents free them.
     try {
-      if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = carryChildren(draft, candidate as Room, plan ? isNumberedWall : undefined);
+      if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) {
+        candidate = carryChildren(draft, candidate as Room, plan ? isNumberedWall : undefined);
+        // One that leaves its room lets go of that room's floor or wall (docs/219).
+        if (!plan && !pose) candidate = heldWhereTheyStand(draft, candidate as Room);
+      }
     } catch (error) {
       refuse(message, describeError(error));
       return false;

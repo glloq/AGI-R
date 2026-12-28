@@ -1,4 +1,4 @@
-import { DUCT, DUCT_LEVELS, ductSpan, MAX_DUCT_LEVEL } from './floor-plan-ducts';
+import { DUCT, DUCT_LEVELS, DUCT_STEEPEST, ductSpan, MAX_DUCT_LEVEL } from './floor-plan-ducts';
 import { storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import { inRoom, roomCeilingY, roomFloorY, roomRects } from './room-rects';
 import type { FloorPlan } from './room';
@@ -117,4 +117,29 @@ export function climbTo(plan: FloorPlan, storey: number, from: Point, fromLevel:
   const levels = [...heights, ...flat.map(() => high)];
   if (!up) { points.reverse(); levels.reverse(); }
   return { points: points.slice(1), levels: levels.slice(1) };
+}
+
+/**
+ * The same climb for a duct already drawn through several points: when what the click adds is too short
+ * for it, the climb begins at an earlier point, as few back as it takes, over the sides laid level
+ * (docs/219: three clicks on the ground then the floor upstairs were refused, the ground being laid flat).
+ * `kept`: how many of the points drawn stay as they are; `points` come after them.
+ */
+export function climbAlong(plan: FloorPlan, storey: number, drawn: readonly Point[], heights: readonly number[], added: readonly Point[], level: number, width: number): { kept: number; points: [number, number][]; levels: number[] } {
+  const last = drawn.length - 1;
+  const from = heights[last]!;
+  const { OUTER } = ductSpan({ width });
+  const made = (start: number) => ({ kept: start + 1, ...climbTo(plan, storey, drawn[start]!, from, [...drawn.slice(start + 1), ...added], level, width) });
+  const holds = ({ kept, points, levels }: ReturnType<typeof made>) => points.every((to, index) => {
+    const before = index ? points[index - 1]! : drawn[kept - 1]!;
+    const rise = Math.abs(levels[index]! - (index ? levels[index - 1]! : from));
+    return rise < EPS || rise <= DUCT_STEEPEST * (Math.hypot(to[0] - before[0], to[1] - before[1]) - 2 * OUTER) + EPS;
+  });
+  const first = made(last);
+  if (Math.abs(level - from) < EPS || holds(first)) return first;
+  for (let start = last - 1; start >= 0 && Math.abs(heights[start]! - from) < EPS; start--) {
+    const back = made(start);
+    if (holds(back)) return back;
+  }
+  return first;
 }

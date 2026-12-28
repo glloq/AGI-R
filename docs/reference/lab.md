@@ -39,6 +39,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 - Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. Survoler une phrase éclaire ses objets dans la vue 3D. **Schéma** montre la même logique en nœuds.
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
+- Famille **Pièces** du déclencheur : R-01 entre dans une pièce, ou en sort. La zone est posée en même temps ([docs/219](../219-niveau-d-essai-complet.md)).
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.
 - **Rien n'est caché** : tout ce qu'un objet fait de lui-même doit s'y voir.
 - Détail : [logique](logique.md), [docs/174](../174-orchestrer-clair.md), [docs/131](../131-orchestrer-graphe.md).

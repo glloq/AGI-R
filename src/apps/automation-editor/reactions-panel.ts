@@ -2,6 +2,9 @@ import { CLERK_DISPLAY } from '../../content/clerk';
 import { CLERK_GESTURES } from '../../content/clerk-gestures';
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
+import { followObjectName } from '../../content/reaction-names';
+import { roomAtPoint } from '../../content/floor-plan';
+import { zoneWatching } from '../../content/zone-room';
 import { choicePicker, type PickGroup, type PickItem, type PickOption } from './choice-picker';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
@@ -425,7 +428,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   function changeReaction(change: (reaction: Reaction) => Reaction, what = 'Réaction modifiée (Ctrl+Z pour revenir).') {
     if (!draft || !room || !editing()) return;
-    draft = change(draft);
+    draft = followObjectName(draft, change(draft), room.entities);
     const id = draft.id;
     // BLOCS-1: a call keeps only what its block still asks for.
     const candidate: Room = { ...room, reactions: [...settledCalls(reactions().map(item => (item.id === id ? draft! : item)))] };
@@ -1129,8 +1132,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const events = (entity: Room['entities'][number]) => objectTriggers(entity, room).map(choice => ({ key: choice.value, label: choice.label, act: () => take(choice.make()) }));
     const messages: PickItem = { id: 'msg', label: 'Un message', hint: 'envoyé par une réaction, un terminal, une IA', icon: 'send', family: 'message',
       options: () => [...new Set([...knownMessages(), 'signal'])].map(message => ({ key: message, label: `« ${message} » est envoyé`, act: () => take({ on: 'message', message }) })) };
+    const starting = room?.floorPlan && roomAtPoint(room.floorPlan, ...room.spawn)?.id;
     return pickerNode({ title: swap ? 'Changer ce déclencheur' : 'Quand…', search: 'Chercher un déclencheur', placeholder: 'Bouton, début du niveau, minuterie…', nothing: 'Aucun déclencheur trouvé.', what: '1 · Quoi ?', which: '2 · Que se passe-t-il ?' }, [
       { id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectTriggers(item, room).length > 0, events) },
+      { id: 'room', label: 'Pièces', icon: 'plan', items: [...room?.floorPlan?.rooms ?? []].sort((a, b) => (a.storey ?? 0) - (b.storey ?? 0)).map(place => ({ id: `room:${place.id}`, label: place.label, icon: 'plan' as IconName, family: 'level',
+        hint: starting === place.id ? 'R-01 y commence : préférez « Le niveau commence »' : 'R-01 y entre, en sort',
+        options: () => ([['turns-on', `R-01 entre dans « ${place.label} »`], ['turns-off', `R-01 sort de « ${place.label} »`]] as const).map(([on, label]) => ({ key: on, label, act: () => {
+          // The zone that watches the room comes with the trigger, in the same step of undo (docs/219).
+          const watch = zoneWatching(room!, place.id);
+          if (!watch) return;
+          if (watch.made) room = { ...room!, entities: [...room!.entities, watch.zone] };
+          take({ on, entity: watch.zone.id });
+        } })) })) },
       { id: 'level', label: 'Niveau et temps', icon: 'clock', items: [...of([['level', 'Le niveau']], 'flag', 'level', 'commence, est résolu'), ...of([['time', 'Le temps qui passe']], 'clock', 'time'), ...of([['cond', 'Une condition']], 'filter', 'level', 'plusieurs états réunis deviennent vrais')] },
       { id: 'message', label: 'Messages', icon: 'send', items: [messages] },
       { id: 'memory', label: 'Mémoires', icon: 'memory', items: of(memoryOptions(), 'memory', 'memory') },
