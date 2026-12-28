@@ -389,7 +389,8 @@ export function mountPlaces(host: PlacesHost) {
       button('＋ Dessiner une zone', () => { tool = 'zone'; host.report('Tirez un rectangle dans la pièce : une coupure, un relais…'); host.refresh(); }, 'Un endroit de la pièce où le réseau est différent', { ziaZoneAdd: '' }));
     const speakers = speakersOf(room).filter(entity => probe!.roomOf(entity)?.id === item.id);
     box.append(h('h4', { textContent: `Haut-parleurs (${speakers.length})` }), ...speakers.map(speakerButton),
-      button('＋ Poser un haut-parleur', () => addSpeaker(item, item.x + item.width / 2, item.z + item.depth / 2), 'Au mur le plus proche du milieu de la pièce ; tirez-le ensuite sur le plan', { ziaSpeakerAdd: '' }));
+      button('＋ Poser un haut-parleur', () => addSpeaker(item, item.x + item.width / 2, item.z + item.depth / 2), 'Au mur le plus proche du milieu de la pièce ; tirez-le ensuite sur le plan', { ziaSpeakerAdd: '' }),
+      ...changedInPlay(room, item));
   }
   function zoneSettings(item: PlanRoom, zone: Zone, at: number, box: HTMLElement) {
     const size = (label: string, key: 'x' | 'z' | 'width' | 'depth') => {
@@ -481,11 +482,16 @@ export function mountPlaces(host: PlacesHost) {
       h('label', { className: 'zia-places-aloud', title: 'Ses messages sortent du haut-parleur le plus proche de R-01, même avec du réseau, et ne vont pas dans le téléphone. Questions, images et réponses restent au téléphone.' }, aloud, h('span', { textContent: `${name} parle d’abord par les haut-parleurs` })),
       ...speakers.map(speakerButton));
     if (!speakers.length) box.append(h('p', { className: 'term-note', textContent: 'Aucun haut-parleur. « ＋ Haut-parleur », puis un clic près d’un mur du plan.' }));
-    // The reactions that change the network everywhere while the level plays: they win over the plan.
-    const cuts = (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) => step.do === 'zia-network'));
-    if (cuts.length) box.append(h('h3', { textContent: 'Changé pendant le jeu' }),
-      h('p', { className: 'term-note', textContent: 'Ces réactions règlent le réseau partout à la fois, et passent avant le plan.' }),
-      ...cuts.map(reaction => button(`${reaction.label} ›`, () => host.openLogic?.({ at: 'reaction', id: reaction.id }), 'Ouvrir dans Orchestrer', { ziaNetReaction: reaction.id })));
+    box.append(...changedInPlay(room));
+  }
+
+  /** The reactions that change the network while the level plays (all, or those that reach a room): they win over the plan. */
+  function changedInPlay(room: Room, of?: PlanRoom): Node[] {
+    const cuts = (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) => step.do === 'zia-network' && (!of || step.room === undefined || step.room === of.id)));
+    if (!cuts.length) return [];
+    return [h('h3', { textContent: 'Changé pendant le jeu' }),
+      h('p', { className: 'term-note', textContent: 'Ces réactions règlent le réseau d’une pièce ou de tout le niveau, et passent avant le plan. La dernière jouée l’emporte.' }),
+      ...cuts.map(reaction => button(`${reaction.label} ›`, () => host.openLogic?.({ at: 'reaction', id: reaction.id }), 'Ouvrir dans Orchestrer', { ziaNetReaction: reaction.id }))];
   }
 
   // ---- The section ----------------------------------------------------------------------------

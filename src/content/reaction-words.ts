@@ -40,6 +40,8 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly motions?: readonly Motion[] | undefined;
   readonly objectGroups?: readonly ObjectGroup[] | undefined;
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
+  /** RESEAU-2: the rooms of the plan « Réseau de ZIA » may name. */
+  readonly floorPlan?: { readonly rooms: readonly { readonly id: string; readonly label: string }[] } | undefined;
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string; readonly label: string }[] | undefined;
   readonly ziaKeywords?: ZiaKeywords | undefined;
@@ -62,6 +64,22 @@ const objectCompared = (entity: Pick<Entity, 'mechanism'> | undefined, mode: Com
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
 /** Objects of the room a reaction may name: not the logic blocks of the advanced wiring, nor the second leaf of a door. */
+const planRoomName = (room: ReactionRoom, id: string) => { const item = room.floorPlan?.rooms.find(entry => entry.id === id); return item ? quoted(item.label) : '(pièce supprimée)'; };
+
+/** RESEAU-2 (docs/213): where « Réseau de ZIA » acts, and what it may set there (both editors of the action). */
+export function ziaNetworkChoices(room: ReactionRoom, step: Extract<Step, { do: 'zia-network' }>) {
+  const rooms = room.floorPlan?.rooms ?? [];
+  const lost = step.room !== undefined && !rooms.some(item => item.id === step.room);
+  const where: (readonly [string, string])[] = [['', 'tout le niveau'], ...rooms.map(item => [item.id, item.label] as const), ...(lost ? [[step.room!, '(pièce supprimée)'] as const] : [])];
+  const own = step.room === undefined ? 'celui de chaque pièce' : 'celui de la pièce';
+  const values: (readonly [string, string])[] = [['rooms', own], ...([3, 2, 1, 0] as const).map(value => [String(value), step.room === undefined ? `${ZIA_NETWORK_WORDS[value]} partout` : ZIA_NETWORK_WORDS[value]] as const)];
+  return {
+    where, values,
+    setWhere: (id: string): Step => ({ do: 'zia-network', value: step.value, ...(id ? { room: id } : {}) }),
+    setValue: (value: string): Step => ({ ...step, value: value === 'rooms' ? 'rooms' : Number(value) }),
+  };
+}
+
 export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => !isSecondLeaf(item.id) && (item.slime || item.companion || (item.mechanism && !isLogic(item.mechanism.type))));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
@@ -420,7 +438,11 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'z-pet': return `${entityName(room, step.entity)} : ${[step.order && zPetOrderWords[step.order].toLowerCase(), step.gesture && Z_PET_GESTURES[step.gesture].label.toLowerCase()].filter(Boolean).join(', ')}`;
     case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
     case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(shownText(step.text, room.memories))})` : ''}`;
-    case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : step.value === 0 ? 'Couper le réseau de ZIA partout' : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » partout`;
+    case 'zia-network': {
+      const where = step.room === undefined ? 'partout' : `dans ${planRoomName(room, step.room)}`;
+      if (step.value === 'rooms') return step.room === undefined ? 'Rendre à chaque pièce son réseau de ZIA' : `Rendre son réseau de ZIA à ${planRoomName(room, step.room)}`;
+      return step.value === 0 ? `Couper le réseau de ZIA ${where}` : `Régler le réseau de ZIA sur « ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} » ${where}`;
+    }
   }
 }
 
@@ -569,6 +591,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     if (!reaction.when.length && !called.has(reaction.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} n’a pas de déclencheur et aucune réaction ne l’appelle : elle ne joue jamais.` });
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'send') sent.add(step.message);
+      if (step.do === 'zia-network' && step.room !== undefined && !room.floorPlan?.rooms.some(item => item.id === step.room)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} règle le réseau de ZIA dans une pièce supprimée : cette action ne fait rien. Choisissez une autre pièce, ou « tout le niveau ».` });
       if (step.do === 'say' || step.do === 'lose') for (const name of unknownValues(step.text, room.memories)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « {${name}} » ne nomme aucune mémoire, le joueur lira ces accolades.` });
       if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
         warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « Répéter sans fin » sans attente s’arrêtera aussitôt. Ajoutez « Attendre » dans la boucle.` });

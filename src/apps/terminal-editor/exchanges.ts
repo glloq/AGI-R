@@ -1,8 +1,8 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
 import type { Reaction, Step, Trigger } from '../../content/reactions';
-import { conditionText, stepText, triggerText } from '../../content/reaction-words';
-import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaIntents, ziaMoods, type ZiaDirection, type ZiaMood, type ZiaNetwork } from '../../content/zia';
+import { conditionText, stepText, triggerText, ziaNetworkChoices } from '../../content/reaction-words';
+import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_LIMITS, ZIA_MOODS, ziaDirections, ziaIntents, ziaMoods, type ZiaDirection, type ZiaMood } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import {
   addAnswer, addQuestion, exchangeOwner, insertStep, moveStep, newExchange, reactionsOn, removeExchange, removeStep, replaceStep, SIMPLE_TRIGGER_WORDS, withReaction, ziaExchanges,
@@ -164,9 +164,10 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
           input(step.seconds, value => { const seconds = Number(value.replace(',', '.')); if (seconds > 0) setSteps(replaceStep(reaction.do, path, { ...step, seconds })); }, 'number', 'Secondes de pause', `pause.${path.join('.')}`),
           ' s'), tools);
       } else if (step.do === 'zia-network') {
+        const { where, values, setWhere, setValue } = ziaNetworkChoices(room, step);
         item.append(h('span', { className: 'zia-net' }, '📶 réseau de ZIA : ',
-          choice([['rooms', 'celui de chaque pièce'], ...([3, 2, 1, 0] as const).map(value => [String(value), `${ZIA_NETWORK_WORDS[value]} partout`] as const)], String(step.value),
-            value => setSteps(replaceStep(reaction.do, path, { ...step, value: value === 'rooms' ? 'rooms' : Number(value) as ZiaNetwork })), 'Réseau de ZIA')), tools);
+          ...(where.length > 1 ? [choice(where, step.room ?? '', id => setSteps(replaceStep(reaction.do, path, setWhere(id))), 'Où le réseau change'), ' '] : []),
+          choice(values, String(step.value), value => setSteps(replaceStep(reaction.do, path, setValue(value))), 'Réseau de ZIA')), tools);
       } else if (step.do === 'if') {
         const then = h('ol', { className: 'zia-branch' });
         drawSteps(step.then, [...path, 'then'], then);
