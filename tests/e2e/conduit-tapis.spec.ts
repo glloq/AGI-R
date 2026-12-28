@@ -1,7 +1,7 @@
 // Lot TAPIS-37 (note 37 de greg, docs/122) : un conduit à tapis roulant, choisi dans la fiche du
 // conduit (Outils › Architecture › Conduits) ; ses virages sont relevés.
 import { expect, test, type Locator } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -53,4 +53,14 @@ test('Conduits : un tapis roulant au fond, virage relevé (TAPIS-37)', async ({ 
   // Back to none: no belt left.
   await belt.selectOption('0');
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(0);
+  // One command for the whole belt (docs/223): its first piece has it, the others say which one.
+  await belt.selectOption('0.8');
+  await side.locator('[data-duct-side-belt="0"]').selectOption('2.2');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-2')).toBe(1);
+  const right = page.locator('[data-panel="right"]');
+  await selectEntity(page, 'plan-duct-conduit-2-belt-1');
+  await expect(right.locator('[data-connection-input="in"]')).toBeVisible();
+  await selectEntity(page, 'plan-duct-conduit-2-belt-2');
+  await expect(right.locator('[data-connection-lead="plan-duct-conduit-2-belt-1"]')).toBeVisible();
+  await expect(right.locator('[data-connection-input]')).toHaveCount(0);
 });

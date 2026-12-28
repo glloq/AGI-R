@@ -1,4 +1,4 @@
-import { climbConveyor, ductBeltEntities, sideBelt } from './duct-belt';
+import { climbConveyor, ductBeltEntities, sideBelt, underOneCommand } from './duct-belt';
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { ductName } from './duct-name';
@@ -1589,7 +1589,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       } : {}),
     } as Entity);
   }
-  return entities;
+  return duct.belt ? underOneCommand(duct.id, entities) : entities;
 }
 
 /**

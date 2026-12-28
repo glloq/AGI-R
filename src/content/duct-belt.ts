@@ -13,6 +13,8 @@
  * - Or the turn is a curve (`ducts[].beltCurve`, docs/223): one curved belt fills the corner square
  *   round its inner angle, flat, or leaning in a duct high enough. A corner where the duct climbs or
  *   has a hole keeps the square belts.
+ * - The whole belt has one command (docs/223, `underOneCommand`): its first flat piece takes the
+ *   orders, the others follow it (`mechanism.lead`), each at the speed of its side.
  */
 import { subtractAll, type Point, type Rect } from './plan-rects';
 import { ductName } from './duct-name';
@@ -194,6 +196,40 @@ export function climbConveyor(sides: readonly Side[], index: number, speed: numb
   if (Math.abs(speed) < 0.05) return undefined;
   return { type: 'conveyor' as const, axis: sides[index]!.axis, speed: round(beltWay(sides, index, speed) * Math.abs(speed)), acceleration: 2, on: true, ...(look ? { look } : {}) };
 }
+
+type Conveyor = Extract<NonNullable<Entity['mechanism']>, { type: 'conveyor' }>;
+const WHOLE = ' · tout le tapis';
+
+/** The pieces of a duct (`entities`, all of one duct) with its belt under one command: its first flat piece, or its first climb. */
+export function underOneCommand(id: string, entities: readonly Entity[]): Entity[] {
+  const belts = entities.filter(entity => entity.mechanism?.type === 'conveyor');
+  const head = belts.find(entity => entity.id === `plan-duct-${id}-belt-1`) ?? belts[0];
+  if (!head || belts.length < 2) return [...entities];
+  return entities.map(entity => (entity === head ? { ...entity, label: `Tapis roulant · conduit ${ductName(id)}${WHOLE}` }
+    : entity.mechanism?.type === 'conveyor' ? { ...entity, mechanism: { ...entity.mechanism, lead: head.id } } as Entity : entity));
+}
+
+/** Whether `entity` is a piece of a duct's belt. */
+export const isDuctBelt = (entity: Pick<Entity, 'id' | 'mechanism'>) => entity.mechanism?.type === 'conveyor' && entity.id.startsWith('plan-duct-');
+
+/**
+ * A piece of a duct's belt redrawn by the plan: how it runs (at the start, near R-01, its
+ * acceleration) stays the author's; its way, speed and lead are the duct's, and its look once
+ * the duct's changes (`planned`: the piece as the plan drew it before). A piece set to run apart before
+ * the belt had one command (`head`: the piece that now leads it, as it was) stays apart.
+ */
+export function ductBeltRun(drawn: Conveyor, was: Conveyor, planned: Conveyor | undefined, head: Conveyor | undefined): Conveyor {
+  const { lead, look: worn, curve: _curve, approach: _approach, ...own } = was;
+  void _curve; void _approach;
+  const look = planned && planned.look !== drawn.look ? drawn.look : worn;
+  const mechanism: Conveyor = { ...own, ...drawn, ...(look ? { look } : {}), on: was.on, acceleration: was.acceleration, ...(was.approach !== undefined ? { approach: was.approach } : {}) };
+  if (!look) delete mechanism.look;
+  if (mechanism.lead && !lead && head && (head.on !== was.on || head.approach !== was.approach)) delete mechanism.lead;
+  return mechanism;
+}
+
+/** `label` as the plan now writes it, when it is the one it wrote before the belt had one command. */
+export const ductBeltLabel = (label: string, given: string | undefined) => (given === `${label}${WHOLE}` ? given : label);
 
 /** Speed of a duct's belt on side `index` (lot CONDUITS-9), signed like `belt`: its side's own, or `belt`'s. */
 export const sideBelt = (duct: { readonly belt?: number | undefined; readonly beltSides?: readonly number[] | undefined }, index: number) =>

@@ -3,6 +3,7 @@ import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -2002,6 +2003,14 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
     // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
     if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;
+    if (entity.mechanism.type === 'conveyor' && before.mechanism?.type === 'conveyor' && isDuctBelt(entity)) {
+      const conveyor = (item: Entity | undefined) => (item?.mechanism?.type === 'conveyor' ? item.mechanism : undefined);
+      const label = ductBeltLabel(before.label, givenName(entity.id));
+      return {
+        ...entity, label: label === givenName(entity.id) ? entity.label : label,
+        mechanism: ductBeltRun(entity.mechanism, before.mechanism, conveyor(drawn(entity.id)), entity.mechanism.lead ? conveyor(previous.get(entity.mechanism.lead)) : undefined),
+      };
+    }
     const mechanism: Record<string, unknown> = { ...before.mechanism, ...entity.mechanism };
     // AC-1: how a leaf opens is the plan's (a door made to rise again loses its hinges).
     if (entity.mechanism.type === 'door' && !entity.mechanism.swing) delete mechanism.swing;

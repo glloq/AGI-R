@@ -43,6 +43,13 @@ Grand hall, au sol au sud : un tapis à flèches de 3 m/s avec un virage relevé
 
 Là où un tapis finit au début du suivant, dans le même sens et avec le même aspect, le motif continue sans saut et la bande ne plonge plus dans un tambour. `src/rendering/animation/belt-joins.ts` le trouve d'après la place des pièces : lignes tracées, pentes, conduits et tapis posés à la main se raccordent, sans rien d'enregistré dans le niveau. Calculé une fois en jeu, et à chaque tapis changé dans le Lab.
 
+## Une seule commande par tapis de conduit
+
+- Plats, pentes et virages d'un conduit suivent son premier plat, « Tapis roulant · conduit N · tout le tapis » (`mechanism.lead`, comme une ligne tracée, [docs/132](132-convoyeurs-par-points.md) TAPIS-4) : un fil ou une réaction met en marche, arrête ou inverse tout. Chaque côté garde sa vitesse, sauf si on commande l'entrée « vitesse » : elle vaut alors partout.
+- La fiche d'un autre morceau dit qui le commande, avec un lien. « En marche sans commande », l'accélération et « Démarre à l'approche » se règlent sur le premier et restent quand le conduit est redessiné.
+- Un morceau qui a son propre fil ou sa propre réaction, ou qu'on avait réglé à part, reste à part. Un ancien niveau prend la commande unique à la première modification de son plan.
+- Code : `underOneCommand` et `ductBeltRun` (`src/content/duct-belt.ts`).
+
 ## Limites
 
 - Un virage fait un quart de tour ; les côtés suivent X ou Z.
