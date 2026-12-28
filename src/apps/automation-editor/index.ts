@@ -1202,7 +1202,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       view.invalidate();
       if (overview) return report('Cliquez une réaction pour la régler. Ctrl+F pour chercher dans le niveau.');
       report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
-        : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
+        : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans le graphe (« Graphe », puis « + Quand… faire… »).');
     };
   }
 
@@ -1681,8 +1681,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       applyLayout();
       const links = full.edges.length;
       if (currentView() === 'reactions') {
-        report(room()?.reactions?.length ? 'Atelier « Orchestrer » : les réactions du niveau sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
-          : 'Atelier « Orchestrer » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
+        report(room()?.reactions?.length ? 'Atelier « Orchestrer » : les réactions du niveau sont à gauche ; un clic ouvre leur fiche. « Graphe » montre tout, circuit des signaux compris.'
+          : 'Atelier « Orchestrer » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. « Graphe » montre toute la logique reliée.');
         return;
       }
       report(links ? 'Orchestrer : chaque ligne dit une réaction du niveau. Cliquez-la pour la régler ; « + Quand… faire… » en écrit une.'

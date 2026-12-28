@@ -687,14 +687,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The pointer next to a list of objects (« ⌖ » in docs/45): the next object picked in the view fills it, if it suits. */
   function pipetteButton(key: string, apply: (id: string) => boolean) {
-    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D, le plan 2D ou l’arborescence (Échap annule)' });
+    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D, le plan ou l’arborescence (Échap annule)' });
     node.append(iconNode('pointer'));
     node.onclick = () => {
       if (pipette?.key === key) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
       pipette = { key, apply };
       lastSelected = host.selected();
       renderCard();
-      host.report('Cliquez l’objet voulu dans la vue 3D, le plan 2D ou l’arborescence (Échap annule).');
+      host.report('Cliquez l’objet voulu dans la vue 3D, le plan ou l’arborescence (Échap annule).');
     };
     return node;
   }
@@ -1062,7 +1062,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         } };
         lastSelected = host.selected();
         renderCard();
-        host.report('Cliquez l’objet voulu dans la vue 3D, le plan 2D ou l’arborescence (Échap annule).');
+        host.report('Cliquez l’objet voulu dans la vue 3D, le plan ou l’arborescence (Échap annule).');
       } },
     });
   }
@@ -1310,7 +1310,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'scores': {
         // Lot Z-13: which score board comes on (every one by default).
         const boards = (room?.entities ?? []).filter(item => item.screen?.show === 'scores');
-        line.append(select(`${key}.board`, [['', boards.length ? 'chaque tableau' : 'chaque tableau (aucun posé : un écran plat du Catalogue, « Tableau des scores »)'], ...boards.map(item => [item.id, `« ${item.label} »`] as const)], step.board ?? '',
+        line.append(select(`${key}.board`, [['', boards.length ? 'chaque tableau' : 'chaque tableau (aucun posé : un écran réglé sur « Le tableau des scores de la partie »)'], ...boards.map(item => [item.id, `« ${item.label} »`] as const)], step.board ?? '',
           value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
         break;
       }
@@ -1591,7 +1591,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     want('cinematic', 'une cinématique ou une séquence filmée', 'Animer › Cinématiques, puis « Jouer » dans une réaction');
     const tips = el('ul', { class: 'rx-tips' },
       el('li', {}, 'Dans une fiche, l’icône ', el('span', { class: 'rx-inline-icon', 'aria-hidden': 'true' }), ' désigne un objet dans la vue ; ', el('strong', { text: '▶ Essayer' }), ' lance la réaction dans le test.'),
-      el('li', {}, 'À gauche, ', el('strong', { text: 'Logique' }), ' montre tout ce qui programme le niveau ; le circuit des fils reste dans ', el('strong', { text: 'Câblage avancé' }), '.'));
+      el('li', {}, 'À gauche, ', el('strong', { text: 'Sommaire' }), ' montre tout ce qui programme le niveau ; le graphe le montre relié, fils compris.'));
     tips.querySelector('.rx-inline-icon')!.innerHTML = icon('pointer');
     box.append(wants);
     box.append(tips);

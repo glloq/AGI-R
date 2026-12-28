@@ -478,7 +478,7 @@ export function wiringWarnings(room: ReadRoom): WiringWarning[] {
   // The same remark as the diagnostic of « Animer » (docs/39 § 10.5), on the block it is about:
   // an animation with a controller no signal starts, and that does not start with the level.
   for (const remark of animationAdvice(room)) {
-    if (remark.kind === 'no-start-wire' && remark.entity !== undefined) out.push({ id: remark.entity, text: `${remark.text} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».` });
+    if (remark.kind === 'no-start-wire' && remark.entity !== undefined) out.push({ id: remark.entity, text: `${remark.text} Écrivez dans Orchestrer une réaction qui la lance (« + Quand… faire… »), ou cochez « Démarre avec le niveau » dans « Animer ».` });
   }
   return out;
 }

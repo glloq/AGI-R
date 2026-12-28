@@ -113,7 +113,7 @@ export function mountCycles(root: HTMLElement, bench: Workbench): Panel & { tick
         const room = bench.room();
         const cycles = room ? motionCycles(room) : [];
         if (!room || !cycles.length) {
-          root.replaceChildren(hint('Rien ne bouge seul dans ce niveau. Un bras, une machine ou une arrivée de pièces (Construire › Outils › Industrie), un robot ou une plateforme sur un trajet montrent ici les étapes de leur cycle.'));
+          root.replaceChildren(hint('Rien ne bouge seul dans ce niveau. Un bras, une machine ou une arrivée de pièces (Construire › Outils › Déco et construction › Industrie), un robot ou une plateforme sur un trajet montrent ici les étapes de leur cycle.'));
           return;
         }
         const chosen = bench.selected()[0];

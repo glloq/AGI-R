@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
-test('« Nouveau niveau » : un style choisi montre son plan, se crée ou s’ouvre dans le plan 2D', async ({ page }) => {
+test('« Nouveau niveau » : un style choisi montre son plan, se crée, puis ses pièces se modifient dans la vue 3D', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -23,13 +23,12 @@ test('« Nouveau niveau » : un style choisi montre son plan, se crée ou s’ou
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Avec un conduit');
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
 
-  // « Modifier ce plan… » : the chosen style opened in the 2D plan, named after it.
+  // « Créer et modifier les pièces » : the chosen style built, the tool « Pièces » open in the 3D view (FINITION-10).
   await page.locator(hooks.open.nouvelleScene).click();
   await dialog.getByRole('button', { name: 'Deux pièces et une porte' }).click();
-  await dialog.getByRole('button', { name: 'Modifier ce plan…' }).click();
-  const plan = page.locator(hooks.dialog.plan);
-  await expect(plan).toBeVisible();
-  await expect(plan.locator('[data-plan-title]')).toHaveValue('Deux pièces et une porte');
-  await plan.getByRole('button', { name: 'Créer le niveau' }).click();
+  await dialog.locator('[data-new-rooms]').click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deux pièces et une porte');
+  await expect(page.locator(hooks.dialog.plan)).toBeHidden();
+  await expect(page.locator('[data-room-tool]')).toBeVisible();
 });
