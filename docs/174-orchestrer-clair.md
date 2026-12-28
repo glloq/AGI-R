@@ -42,6 +42,8 @@ Demande de greg : voir tout de suite de quoi parle une phrase. La survoler, ou l
 - Une animation lancée éclaire les objets qu'elle déplace. Les blocs en coulisses et les mémoires n'ont pas de place dans la vue ; une phrase sans objet le dit.
 - Les objets se voient à travers les murs. S'ils sont hors de l'image, dans une pièce masquée ou trop petits, la vue va les cadrer après 0,3 s, puis revient où elle était quand la souris part. Rien n'est choisi ni modifié.
 - Les lignes sous les pièces (dialogues, animations, objectifs…) éclairent aussi leurs objets. Au doigt, il n'y a pas de survol.
-- Code : `phraseObjects` (`logic-phrases.ts`) dit quels objets et leur rôle, `phrase-light.ts` les dessine en SVG par-dessus la vue, `room-preview.ts` (`aim`) déplace la vue et la ramène. Rien n'est ajouté au jeu exporté.
+- **Schéma** : survoler un nœud fait de même. Un nœud de réaction, de lien ou de feuille éclaire les objets de toute sa chaîne ; un nœud d'objet n'éclaire que cet objet ; une étape de ligne de production éclaire ses machines, et une pastille du nœud, la sienne. Bouton de souris enfoncé (on déplace un nœud ou le fond), rien ne change.
+- Une zone faite de plusieurs boîtes est dessinée boîte par boîte.
+- Code : `phraseObjects` (`logic-phrases.ts`) dit quels objets et leur rôle, `phrase-light.ts` les dessine en SVG par-dessus la vue, `node-hover.ts` écoute la souris et le clavier dans les trois présentations, `room-preview.ts` (`aim`) déplace la vue et la ramène. Rien n'est ajouté au jeu exporté.
 
-Limites : un objet dont une partie passe derrière la caméra n'est pas dessiné ; un nom qui en couvrirait un autre est omis ; le schéma en nœuds n'éclaire pas encore ses objets.
+Limites : un objet dont une partie passe derrière la caméra n'est pas dessiné ; un nom qui en couvrirait un autre est omis.

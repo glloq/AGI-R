@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { type CollisionTier, collisionTiers, TIER_COLOURS } from '../content/collision-tiers';
+import { entityBoxes } from '../content/entity-boxes';
 import type { Entity, Room } from '../content/room';
 import { fillDirections } from './fill-light';
 import { lightDirection } from '../runtime/lighting';
@@ -267,7 +268,7 @@ export class DebugOverlay {
       const lights = world.room.entities.filter(entity => entity.mechanism?.type === 'light');
       this.set('lights', [...lights.flatMap(lightLines), ...sunLines(world.room)]);
       const zones = world.room.entities.filter(entity => entity.mechanism?.type === 'zone');
-      this.set('zones', zones.flatMap(zone => boxEdges(zone.position, zone.size)));
+      this.set('zones', zones.flatMap(entityBoxes).flatMap(box => boxEdges(box.position, box.size)));
       this.counts = { ...this.counts, lights: lights.length, zones: zones.length };
       this.signature = '';
       changed = true;

@@ -38,5 +38,5 @@ Fait à la souris dans le Lab, puis joué du départ à la fin. Il n'est pas pub
 ## Limites
 
 - Un niveau déjà enregistré garde le débattement de ses portes jusqu'au prochain changement de son plan (une pièce, un mur, une porte).
-- Une pièce en plusieurs rectangles est surveillée sur le plus grand.
+- Une pièce en plusieurs rectangles est surveillée en entier (PIECE-ENTIERE, 2026-12-28) : la zone porte une boîte par morceau, jointives, à 30 cm des murs, sans sortie ni nouvelle entrée en passant de l'un à l'autre. Au-delà de 12 boîtes, les plus grandes sont gardées. Une zone posée avant ce lot garde sa taille : « ⛶ Couvrir toute la pièce » l'étend.
 - Quand un étage se rehausse, les pièces basses gardent leur plafond : de l'extérieur, dans le Lab, on voit un vide entre les étages. Rien ne se voit en jeu.

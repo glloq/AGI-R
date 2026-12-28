@@ -1,3 +1,4 @@
+import { standsAt } from './entity-boxes';
 import { roomAtPoint } from './floor-plan';
 import { detach, supportOf } from './hierarchy';
 import type { Entity, Room } from './room';
@@ -55,7 +56,7 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
       const found = contentRoom(parent, depth + 1);
       if (found) return found;
     }
-    return roomAtPoint(plan, entity.position[0], entity.position[1], entity.position[2])?.id;
+    return roomAtPoint(plan, ...standsAt(entity))?.id;
   };
   for (const entity of room.entities) {
     if (entity.structure) continue;
@@ -85,7 +86,7 @@ export function heldWhereTheyStand<R extends Pick<Room, 'entities' | 'floorPlan'
     if (entity.structure || !parent?.structure || was!.position.every((value, k) => value === entity.position[k])) return false;
     const [x, y, z] = parent.position;
     const homes = parent.structure === 'wall' ? facedRooms(plan, parent) : new Set([roomAtPoint(plan, x, parent.structure === 'ceiling' ? y - parent.size[1] / 2 - 0.2 : y, z)?.id]);
-    const now = roomAtPoint(plan, ...entity.position)?.id;
+    const now = roomAtPoint(plan, ...standsAt(entity))?.id;
     return now !== undefined && !homes.has(now);
   });
   if (!left.length) return after;

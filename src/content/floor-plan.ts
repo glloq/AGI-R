@@ -8,6 +8,7 @@ import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
+import { standsAt } from './entity-boxes';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
 import { withClearRises } from './door-rise';
@@ -2041,7 +2042,7 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
     return free;
   };
   const kept = room.entities.filter(entity => !entity.structure).map(entity => {
-    const [x, y, z] = entity.position;
+    const [x, y, z] = standsAt(entity);
     const wall = entity.parent && isNumberedWall(entity.parent) ? previous.get(entity.parent) : undefined;
     if (wall?.structure === 'wall') return onItsWall(entity, wall);
     const home = entity.parent ? undefined : homeOf(x, y, z);

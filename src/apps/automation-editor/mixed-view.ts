@@ -6,8 +6,10 @@ import { mountSheets } from './author-sheets';
 import { systemIcons, type LogicIndexHost } from './logic-index';
 import { filterLogic, objectLogic, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
 import { button, el, glyph } from './reaction-dom';
-import { linesGraph } from '../../content/logic-graph';
-import { drawLogicGraph } from './logic-graph-view';
+import { linesGraph, type LogicGraph } from '../../content/logic-graph';
+import type { SpokenLine } from '../../content/logic-phrases';
+import { drawLogicGraph, logicColumn } from './logic-graph-view';
+import { onNodeHover } from './node-hover';
 import { logicTabColours, logicTabWords, nodeJumps, nodeTab, nodeVoices, type LogicJump } from '../../content/logic-links';
 import { aiCast } from '../../content/ai-cast';
 import { planRoomGroups } from '../../content/room-groups';
@@ -86,7 +88,7 @@ const origin: Record<LogicSystem, string> = {
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string | undefined) => void,
   wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
   montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }, go?: (jump: LogicJump) => void,
-  presentation?: { read(): LogicMode; write(mode: LogicMode): void; close(): void; light(line?: LogicLine): void }) {
+  presentation?: { read(): LogicMode; write(mode: LogicMode): void; close(): void; light(line?: SpokenLine): void }) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -152,6 +154,17 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   let production: readonly ProductionLine[] = [];
   let activeTab = '';
   const lineOf = (chain: string) => current?.sections.flatMap(section => section.lines).find(item => item.system + ':' + item.key === chain);
+  /** ORCH-ÉCLAIR (docs/174): objects of the « Schéma » lit in the 3D view on their own, apart from any line. */
+  const objectsLit = (key: string, ids: readonly string[], role: 'listens' | 'commands' = 'commands'): SpokenLine =>
+    ({ system: 'node', key, objects: new Map(ids.map(id => [id, new Set([role])])) });
+  /** The nodes of « Tout le niveau », as last drawn. */
+  let drawn: LogicGraph | undefined;
+  onNodeHover(result, target => {
+    const id = target?.closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode;
+    const node = id ? drawn?.nodes.find(item => item.id === id) : undefined;
+    // An object in the first column starts something; elsewhere it is commanded. An instant has none to show.
+    presentation?.light(!node ? undefined : node.entity ? objectsLit(node.id, [node.entity], logicColumn(node, drawn!) ? 'commands' : 'listens') : node.line ?? objectsLit(node.id, []));
+  });
   /** ORCH-G4: the sheet a chain lives in: its first piece, else its puzzle, else the whole level. */
   function homeOf(line: LogicLine) {
     const piece = [...scope.places(line)][0];
@@ -159,6 +172,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   }
   const canvas = mountSheetCanvas(root, {
     choose: id => select?.(id),
+    light: node => presentation?.light(!node ? undefined : 'chain' in node ? lineOf(node.chain) : objectsLit(node.key, node.entities)),
     open: chain => {
       const line = lineOf(chain);
       if (!line) return;
@@ -395,6 +409,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(shown ? [shown] : []), ...group])]);
+    drawn = graph;
     if (litEvent) {
       const shownEvent = graph.nodes.find(node => node.id === litEvent);
       if (shownEvent) litName.textContent = litName.title = shownEvent.label;

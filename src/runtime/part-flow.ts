@@ -1,4 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
+import { entityBoxes } from '../content/entity-boxes';
 import { curveHeight, curvePlace, curveRadii, curveStep } from '../content/belt-curve';
 import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, mouthOf, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, rejects, SENSED_TINT, spreads, type PartMark, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
@@ -309,10 +310,11 @@ export class PartFlow {
     return this.carriers.some(item => item.entity.id === id);
   }
 
-  /** Whether a piece of this shape, colour and mark is in a box, even in part: what a sensor sees. */
-  inside({ position, size }: Pick<Entity, 'position' | 'size'>, shape: PartShape | 'any', color?: string, mark?: PartMark) {
-    return this.parts.some(part => part.state !== 'waiting' && sorted(part, shape, color, mark)
-      && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001));
+  /** Whether a piece of this shape, colour and mark is in a zone (one of its boxes), even in part: what a sensor sees. */
+  inside(zone: Pick<Entity, 'position' | 'size' | 'colliders'>, shape: PartShape | 'any', color?: string, mark?: PartMark) {
+    const boxes = entityBoxes(zone);
+    return this.parts.some(part => part.state !== 'waiting' && sorted(part, shape, color, mark) && boxes.some(({ position, size }) =>
+      ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001)));
   }
 
   /** Share of the next piece a source has made: 1 while it waits for the place under it. */

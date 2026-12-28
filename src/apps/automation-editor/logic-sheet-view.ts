@@ -1,4 +1,5 @@
 import { SHEET_NODE, type SheetGraph } from '../../content/logic-sheet';
+import { onNodeHover } from './node-hover';
 import { button, el } from './reaction-dom';
 
 /**
@@ -22,7 +23,10 @@ export interface SheetCanvasHost {
   make?(what: string): void;
   /** LOGIQUE-1 (docs/163): an object of a production line chosen, its settings at the right. */
   choose?(entity: string): void;
+  /** ORCH-ÉCLAIR: the chain, or the objects of a production line, under the pointer; none: no longer any. */
+  light?(node?: SheetLit): void;
 }
+export type SheetLit = { readonly chain: string } | { readonly key: string; readonly entities: readonly string[] };
 export interface SheetPaletteItem { readonly what: string; readonly label: string; readonly title: string }
 const CALC_MARKS: Readonly<Record<string, [string, string]>> = {
   and: ['ET', 'Toutes les conditions'], or: ['OU', 'Au moins une condition'], 'at-least': ['≥', 'Un nombre de conditions'],
@@ -152,6 +156,19 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     else return;
     event.preventDefault();
   });
+
+  /** What a node stands for: its chain, or the objects of its step; a chip in it, what that chip leads to. */
+  function litBy(target?: Element): SheetLit | undefined {
+    const chip = target?.closest<HTMLElement>('[data-sheet-chip]')?.dataset.sheetChip;
+    const own = target?.closest<HTMLElement>('.sheet-node')?.dataset.sheetNode;
+    const node = graph.nodes.find(item => item.id === chip) ?? graph.nodes.find(item => item.id === own);
+    if (!node) return undefined;
+    const member = chip ? node.members?.find(item => (item.entity ?? item.chain) === chip) : undefined;
+    if (member?.chain) return { chain: member.chain };
+    const entities = member?.entity ? [member.entity] : [node.entity, ...(node.members ?? []).map(item => item.entity)].filter(id => id !== undefined);
+    return entities.length ? { key: member ? `object:${chip}` : node.id, entities } : { chain: node.chain };
+  }
+  onNodeHover(canvas, target => host.light?.(litBy(target)));
 
   /** A node: a click opens its chain; dragged more than 4 px, it moves (and keeps its place). */
   function nodeBox(node: SheetGraph['nodes'][number]) {
