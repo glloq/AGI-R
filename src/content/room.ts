@@ -46,6 +46,7 @@ import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, objectGroupsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
 import { canCompanion } from './companion';
+import { carryRefusal, COURIER_GAPS, COURIER_SPEEDS } from './couriers';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { SOUND_FAMILIES } from './material-sounds';
@@ -1987,6 +1988,8 @@ export const roomDocumentSchema = z.strictObject({
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
+    /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */
+    courier: z.optional(z.strictObject({ start: z.optional(z.enum(['follow', 'carry'])), gap: z.optional(num(...COURIER_GAPS)), speed: z.optional(num(...COURIER_SPEEDS)), load: z.optional(id), to: z.optional(id) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
      * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
@@ -2389,6 +2392,23 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (room.entities[index]!.companion && !canCompanion(room.entities[index]!)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot chien réagit ainsi à R-01.' });
+    }
+    const courier = room.entities[index]!.courier;
+    if (courier) {
+      const where = ['entities', index, 'courier'], own = room.entities[index]!;
+      if (!mobileRobot(own) || !solid || mechanism || grippable || mount || own.trap || own.spin) {
+        context.addIssue({ code: 'custom', path: where, message: 'Seul un robot mobile du kit, solide et sans autre rôle, suit R-01 ou porte une caisse.' });
+      }
+      if (courier.load !== undefined) {
+        const load = room.entities.find(other => other.id === courier.load);
+        const refusal = load ? carryRefusal(own, load) : 'La caisse que ce robot doit porter est absente du niveau.';
+        if (refusal) context.addIssue({ code: 'custom', path: [...where, 'load'], message: refusal });
+      }
+      if (courier.to !== undefined && !entities.has(courier.to)) context.addIssue({ code: 'custom', path: [...where, 'to'], message: 'L’endroit où ce robot dépose sa caisse est absent du niveau.' });
+      if (courier.start === 'carry' && courier.load === undefined) context.addIssue({ code: 'custom', path: [...where, 'load'], message: 'Choisissez la caisse que ce robot porte dès le début.' });
+      if (!route && room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(own.id)))) {
+        context.addIssue({ code: 'custom', path: where, message: 'Ce robot est déjà déplacé par une animation : garder l’un ou l’autre.' });
+      }
     }
     if (room.entities[index]!.spring) {
       const where = ['entities', index, 'spring'];

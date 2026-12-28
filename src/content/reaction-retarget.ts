@@ -16,7 +16,7 @@ export interface RetargetChoice {
   readonly options: readonly { readonly id: string; readonly label: string }[];
 }
 
-const kindOf = (entity: ReactionRoom['entities'][number] | undefined) => entity?.mechanism?.type ?? '';
+const kindOf = (entity: ReactionRoom['entities'][number] | undefined) => entity?.mechanism?.type ?? (entity?.courier ? 'courier' : '');
 
 /** The objects a reaction names, each with the objects of the same kind it may be swapped for. */
 export function retargetChoices(room: ReactionRoom, reaction: Reaction): RetargetChoice[] {
@@ -35,9 +35,9 @@ function swapped<T>(value: T, swap: ReadonlyMap<string, string>): T {
   if (Array.isArray(value)) return value.map(item => swapped(item, swap)) as T;
   if (!value || typeof value !== 'object') return value;
   // The mark a crate goes back to, the board of the scores: objects too.
-  const mark = 'do' in value && (value.do === 'place-block' ? 'at' : value.do === 'scores' ? 'board' : undefined);
+  const marks = 'do' in value ? value.do === 'place-block' ? ['at'] : value.do === 'scores' ? ['board'] : value.do === 'courier' ? ['load', 'to'] : [] : [];
   return Object.fromEntries(Object.entries(value).map(([key, inner]) =>
-    [key, (key === 'entity' || key === mark) && typeof inner === 'string' ? (swap.get(inner) ?? inner) : key === 'also' ? (inner as string[]).map(id => swap.get(id) ?? id) : swapped(inner, swap)])) as T;
+    [key, (key === 'entity' || marks.includes(key)) && typeof inner === 'string' ? (swap.get(inner) ?? inner) : key === 'also' ? (inner as string[]).map(id => swap.get(id) ?? id) : swapped(inner, swap)])) as T;
 }
 
 /**
@@ -99,6 +99,7 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
     for (const trigger of item.when) if ('entity' in trigger) note(trigger.entity, trigger.on === 'activated' ? 'est actionné' : 'détecte');
     for (const { step } of walkSteps(item.do)) {
       if ('entity' in step && typeof step.entity === 'string') note(step.entity, 'est commandé');
+      if (step.do === 'courier') for (const mark of [step.load, step.to]) if (mark) note(mark, 'sert de repère');
       if (step.do === 'place-block' && step.at) note(step.at, 'sert de repère');
     }
   }

@@ -31,7 +31,7 @@ export function paramChoices(room: ReactionRoom, block: Reaction, param: BlockPa
   const own = room.entities.find(item => item.id === param.entity);
   if (!own) return room.entities;
   const steps = [...walkSteps(block.do)].map(({ step }) => step);
-  const orders = new Set(steps.filter(step => commandedObjects(step).includes(own.id) || (['slime', 'companion', 'clerk', 'z-pet'].includes(step.do) && 'entity' in step && step.entity === own.id)).map(actionKey));
+  const orders = new Set(steps.filter(step => commandedObjects(step).includes(own.id) || (['slime', 'companion', 'courier', 'clerk', 'z-pet'].includes(step.do) && 'entity' in step && step.entity === own.id)).map(actionKey));
   const placed = steps.some(step => step.do === 'place-block' && step.entity === own.id);
   const terms = readNames(block).some(name => name.entity === own.id) ? objectTerms(own).map(choice => choice.value) : [];
   return room.entities.filter(item => {

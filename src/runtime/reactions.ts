@@ -3,6 +3,7 @@ import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
 import type { ClerkEvent } from '../content/clerk';
 import type { CompanionEvent } from '../content/companion';
+import type { CourierEvent } from '../content/couriers';
 import type { ZPetEvent } from '../content/z-pet';
 import {
   calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
@@ -65,6 +66,7 @@ export interface ReactionHost {
   slime?(entity: string, order: SlimeOrder): void;
   /** CHIEN-1: a quadruped makes a gesture. */
   companion?(order: Extract<Step, { do: 'companion' }>): void;
+  courier?(order: Extract<Step, { do: 'courier' }>): void;
   /** CLERK-2: a counter makes a gesture or writes on its display. */
   clerk?(order: Extract<Step, { do: 'clerk' }>): void;
   /** Z-PET-1: a Z-PET makes a gesture, falls asleep or wakes up. */
@@ -285,6 +287,10 @@ export class Reactions {
   /** CHIEN-1: a quadruped saw R-01 come or go, or was stopped by it. */
   companion(entity: string, event: CompanionEvent) {
     this.activated.add(`companion:${entity}:${event}`);
+  }
+  /** ROBOTS-3: a mobile robot joined R-01, took its crate, put it down… */
+  courier(entity: string, event: CourierEvent) {
+    this.activated.add(`courier:${entity}:${event}`);
   }
   /** Z-PET-1: a Z-PET woke up, saw R-01, was touched… */
   zPet(entity: string, event: ZPetEvent) {
@@ -508,6 +514,7 @@ export class Reactions {
       case 'activated': return activated.has(trigger.entity);
       case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
       case 'shot': return activated.has(`shot:${trigger.entity}`);
+      case 'courier': return activated.has(`courier:${trigger.entity}:${trigger.event}`);
       case 'companion': return activated.has(`companion:${trigger.entity}:${trigger.event}`);
       case 'clerk': return activated.has(`clerk:${trigger.entity}:${trigger.event}`);
       case 'z-pet': return activated.has(`z-pet:${trigger.entity}:${trigger.event}`);
@@ -754,6 +761,7 @@ export class Reactions {
       case 'lose': this.host.lose?.(step.text && this.words(step.text)); break;
       case 'slime': this.host.slime?.(step.entity, step.order); break;
       case 'companion': this.host.companion?.(step); break;
+      case 'courier': this.host.courier?.(step); break;
       case 'clerk': this.host.clerk?.(step); break;
       case 'z-pet': this.host.zPet?.(step); break;
       case 'robot-mode': this.host.robotMode?.(step.op, step.mode); break;
