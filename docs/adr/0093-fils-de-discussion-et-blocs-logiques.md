@@ -1,6 +1,6 @@
 # ADR 0093 — Fils de discussion et blocs logiques du terminal du niveau
 
-Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49](../49-fils-de-discussion.md).
+Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/49-fils-de-discussion.md).
 
 ## Contexte
 

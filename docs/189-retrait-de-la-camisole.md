@@ -1,6 +1,6 @@
 # 189 — Retrait de la camisole (SORTIE-4 à SORTIE-6)
 
-Demande de greg (2026-12-20, reprise le 2026-12-25, relancée le 2026-12-27) : la scène où un bras ôte la camisole de R-01, avec un premier essai raté. Elle servira entre les niveaux 3 et 5. Elle ne revient ni dans Complexe ni dans le niveau 1.
+Demande de greg (2026-12-20, reprise le 2026-12-25, relancée le 2026-12-27) : la scène où un bras ôte la camisole de R-01, avec un premier essai raté. Elle ne revient ni dans Complexe ni dans le niveau 1.
 
 ## La voir
 

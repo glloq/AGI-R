@@ -1,6 +1,6 @@
 # 19 — Objectifs de niveau dans les données
 
-État : **implémenté et testé** (unitaire et navigateur), non qualifié sur matériel (aucun effet attendu sur le rendu). Décision : [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md). Répond au § 15 de la mission et aux points A et B de [08 § 5.2](08-audit-mecanismes-physique.md) (décision V7 de [17](17-decisions-limites-feuille-de-route.md)).
+État : **implémenté et testé** (unitaire et navigateur), non qualifié sur matériel (aucun effet attendu sur le rendu). Décision : [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md). Répond au § 15 de la mission et aux points A et B de [08 § 5.2](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/08-audit-mecanismes-physique.md) (décision V7 de [17](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/17-decisions-limites-feuille-de-route.md)).
 
 ## 1. Ce que cela fait
 

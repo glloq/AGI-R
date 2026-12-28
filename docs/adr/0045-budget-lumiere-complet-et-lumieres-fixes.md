@@ -1,6 +1,6 @@
 # ADR 0045 — Budget de lumière complet, ombre du robot dans le noir, langage lumineux par niveau, lumières fixes déduites
 
-Date : 2026-12-02. Statut : accepté (décisions du concepteur sur l'[audit 38](../38-audit-eclairage-ombres.md) § 9). **Rien n'est encore implémenté.** Révise le tableau de [docs/03](../03-performance.md), complète les ADR [0016](0016-ombres-par-creneaux.md), [0024](0024-lumieres-du-plan-qui-suivent-le-robot.md) et [0037](0037-chargement-selon-les-besoins-du-niveau.md).
+Date : 2026-12-02. Statut : accepté (décisions du concepteur sur l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) § 9). **Rien n'est encore implémenté.** Révise le tableau de [docs/03](../03-performance.md), complète les ADR [0016](0016-ombres-par-creneaux.md), [0024](0024-lumieres-du-plan-qui-suivent-le-robot.md) et [0037](0037-chargement-selon-les-besoins-du-niveau.md).
 
 ## Contexte
 

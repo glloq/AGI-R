@@ -6,29 +6,6 @@ Date : 2026-12-07. Décisions : [ADR 0132](adr/0132-physique-du-deplacement.md) 
 
 Ce document tient lieu d'audit (§ 1), de description du modèle (§ 2 à 8), de guide d'auteur (§ 9), de procédure de qualification (§ 10 à 12) et de bilan (§ 13 à 15).
 
-## 1. Audit de l'existant
-
-Ce qui a été lu avant d'écrire : `tracked-drive.ts`, `terrain.ts`, `suspension.ts`, `suspension-rig.ts`, `world.ts`, `robot-body.ts`, `robot.ts`, `push-blocks.ts`, `mesh-registry.ts`, `collision-bodies.ts`, convoyeurs et ascenseurs dans `world.ts`, `world-snapshot.ts`, `replay.ts`, `mesh-config.ts`, `inspector-profile.ts`, `object-panel.ts`, `mesh-panel.ts`, `robot-mood.ts`, `robot-lowpoly.ts`, `view.ts`, `debug-layers.ts`, le Resource Monitor, les bancs `sim-bench`, `push-bench`, `animation-bench`, l'ADR 0086.
-
-| Sujet | Avant ce chantier | Constat |
-|---|---|---|
-| Moteur des chenilles | `TrackedDrive` : vitesse et rotation approchées à taux fixes (3 m/s², frein 5 m/s²) | Réel, simple. Aucune notion de sol : la vitesse des chenilles **est** la vitesse du robot. |
-| Collisions | Boîtes alignées, axe par axe, couches du `MeshRegistry` | Réel, déterministe, peu coûteux. À garder tel quel. |
-| Sol | `groundAt` : plus haut dessus franchissable sous l'empreinte | Réel. Ne dit pas **quel** corps porte le robot : aucun matériau possible. |
-| Rampes, escaliers | Hauteur suivie ; vitesse inchangée en montée comme en descente | Incomplet : une pente ne coûtait rien et ne faisait jamais glisser. |
-| Bord de plateforme | Le robot tombe quand **toute** son empreinte (carré de 40 cm) a quitté le support | Défaut : il restait suspendu, 99 % dans le vide. Corrigé (§ 4). |
-| Suspension | `sampleTracks` + ressorts de `suspension-rig.ts` | Visuel seulement, réutilisé tel quel. Recalculé à chaque image même à l'arrêt : mis en cache (§ 11). |
-| Humeurs, gestes | `robot-mood.ts`, poses ajoutées aux articulations | Visuel seulement. Réutilisé pour les réactions de conduite (§ 5). |
-| Modes du robot | Hauteur, cou, visée | Aucune différence de conduite. Ajoutée (§ 6). |
-| Blocs poussés | `PushBlocks` (ADR 0086) : poussée à 0,45 m/s, pas de E, empilement, pose instantanée | Réel. Pas de masse, pas d'inertie, pas de pente. Étendu sans changer les blocs existants (§ 8). |
-| Poids des blocs | `weight` du mécanisme | **Logique** (plaques de poids) : gardé tel quel, distinct de la masse. |
-| Convoyeurs, ascenseurs | Supports mobiles cinématiques | Réels. Réutilisés : un bloc dynamique y est porté comme avant. |
-| `BASE_FLOOR` | Sol implicite à y = 0 sous toute la salle | Gardé (§ 4.3). |
-| Instantanés, rejeu | `world-snapshot.ts`, empreintes de `sim-bench` | Réels. Étendus par des champs optionnels (§ 12). |
-| Débogage | Couches collisions, lumières, zones, optique | Réutilisées : une couche « physique » de plus (§ 10). |
-
-Risques relevés : casser l'identité bit à bit des anciennes salles ; ajouter un coût à chaque pas ; mettre du code du Lab dans le jeu. Les trois sont traités et mesurés (§ 12, 13).
-
 ## 2. Principe
 
 Le moteur reste **cinématique** : une position, un cap, une hauteur de sol, des boîtes alignées. Aucun moteur physique générique, aucun solveur de corps rigides, aucune collision mesh‑mesh, aucun raycast Three.js. Trois ajouts :
@@ -216,7 +193,7 @@ Après les lots, deux profils ont été relevés : les allocations d'un pas par 
 | Scène optique retracée et graphe de signaux réévalué à chaque pas où un bloc bouge | `commitOutputs(…, true)` relance tout, même sans optique dans la salle | salle sans émetteur, miroir, lentille, filtre, séparateur, prisme, diaphragme ni récepteur : rien n'est retracé ; si aucune sortie n'a changé, le graphe n'est pas relu |
 | Programme de shader recherché deux fois par image, dans toutes les salles | les crampons instanciés de R‑01 partageaient le matériau du corps (instancié, puis non) | un matériau propre aux crampons ; même nombre de programmes, d'appels de dessin et de triangles |
 
-**Effet mesuré** (Node, machine de développement ; chiffres dans [STATUS](STATUS.md)) : salle chargée au repos 9,2 → 4,4 µs par pas et 22 → 1,5 ko alloués ; en poussée 157 → 90 µs et 229 → 10 ko ; 104 scènes : −13 % au moins sur le pas, empreintes toutes identiques.
+**Effet mesuré** (Node, machine de développement ; chiffres dans [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md)) : salle chargée au repos 9,2 → 4,4 µs par pas et 22 → 1,5 ko alloués ; en poussée 157 → 90 µs et 229 → 10 ko ; 104 scènes : −13 % au moins sur le pas, empreintes toutes identiques.
 
 **Examiné, non changé.**
 
@@ -261,57 +238,3 @@ Toute la chaîne tient en 2 à 9 µs par image, soit moins de 0,02 % d'une image
 - **Instantané** : `drive.slip`, `blockMotion`, `balance`, `push`, tous optionnels. Un instantané d'avant se charge tel quel ; `load` relit le sol sous le robot.
 - **Empreintes de `bench:sim`** : 416 couples scène × mode ; **407 identiques**. Les 9 autres sont `bureaux`, `plateformes` et `elevators` dans les trois modes de conduite : le trajet du banc y passe par des rampes et des bords, où le comportement change à dessein (§ 3, § 4). Tous les états au repos sont identiques.
 - Vérifiés par les tests existants, inchangés : batterie, capteurs, plaques de poids, optique, terminaux, campagne, animations, réactions.
-
-## 13. Mesures
-
-Node v22, machine de développement, sans WebGL. **Elles comparent deux états sur une même machine et ne qualifient aucun matériel.**
-
-### 13.1 Coût par situation (`npm run bench:physics`)
-
-Voir `docs/engine/data/physics-bench.json` ; valeurs recopiées dans [STATUS](STATUS.md). Cibles du cahier : conduite classique < 0,1 ms par pas ; p95 < 0,5 ms en situation complexe ; blocs endormis sans coût.
-
-### 13.2 Avant / après sur 104 scènes (`npm run bench:sim`)
-
-Trois séries de trois passes par état, alternées, minimum par scène. Le bruit d'une série à l'autre atteint ±15 % ; les chiffres retenus sont dans [STATUS](STATUS.md). Ordre de grandeur : **+0,15 à +0,2 µs par pas**, soit moins de 0,001 % du pas de 33,3 ms.
-
-### 13.3 Poids du jeu
-
-JavaScript initial : 403,5 → 409,4 ko gz sur la branche (+5,9 ko) ; après les passes d'optimisation et la fusion avec `main` : 404,1 → **410,5 ko gz** (+6,4 ko), plafond 411. Voir [ADR 0133](adr/0133-plafond-du-jeu-physique.md).
-
-## 14. Scène de qualification (PHY‑10)
-
-Lab, exemple **« Physique du déplacement »** (`?scene=physique`, `src/content/physics-lab.ts`). Vingt stations dans une salle de 12 × 12 m, sans rien de spécifique dans le runtime.
-
-| N° | Station | Où |
-|---|---|---|
-| 1 | Accélérer, freiner (repères tous les mètres) | centre |
-| 2 | Virages | centre |
-| 3 | Rampes sèche et verglacée | nord |
-| 4 | Métal huileux | ouest |
-| 5 | Caoutchouc | ouest |
-| 6 | Marches basses, escalier | sud‑ouest, nord |
-| 7 | Terrain irrégulier : gravier et bosses | nord‑ouest |
-| 8, 9 | Bord et coin du pont (30 cm) | nord |
-| 10 | Une chenille dans le vide : passerelle de 45 cm | nord |
-| 11 | Chutes de 30 et 60 cm, sur tapis ou béton | nord‑est |
-| 12 | Convoyeur et son colis | est |
-| 13 | Ascenseur | nord‑est |
-| 14 | Masses de 8, 30 et 55 kg | sud |
-| 15 | Même bloc sur huile et sur caoutchouc | ouest |
-| 16 | Blocs sur rampe verglacée et sèche | nord‑est |
-| 17 | Bloc qui tombe d'un bord, piles emportée et laissée | nord, sud |
-| 18 | Les trois modes (M) | partout |
-| 19 | Sol statique encombré : 20 plots | sud‑ouest |
-| 20 | 24 blocs, presque tous endormis | sud |
-
-Objectifs : pousser le bloc léger sur sa plaque ; atteindre l'interrupteur du pont. Tests : `tests/physics-lab.test.ts`, `tests/e2e/physics.spec.ts`.
-
-## 15. Bilan
-
-| | |
-|---|---|
-| **Réutilisé** | collisions par boîtes et couches du registre ; `groundAt` ; suspension visuelle et ses ressorts ; pose d'humeur et réactions `fear`, `surprise` ; `PushBlocks`, pas de E, empilement, `PushedShadows` ; convoyeurs et ascenseurs ; instantanés et empreintes ; couches de débogage ; Resource Monitor ; « Config Mesh » |
-| **Amélioré** | `TrackedDrive` (moteur et sol séparés) ; contact au sol (corps porteur nommé) ; chute au bord ; rampes (vitesse, glissade) ; `trackSamples` (cache) ; modes du robot (profil de conduite) ; crampons (patinage) |
-| **Ajouté** | matériaux physiques v60 ; équilibre au bord ; `DriveFeel` ; dynamique des blocs (masse, inertie, gravité, pente, sommeil) ; section « Propriétés physiques » ; sonde et couche de diagnostic ; scène « physique » ; banc `bench:physics` |
-| **Écarté** | moteur physique générique ; restitution ; pente maximale par mode ; renversement, rotation et poussée en chaîne des blocs ; grille spatiale ; chargement à la demande de la dynamique des blocs |
-| **Restant à qualifier** | mesure sur un vrai PC ancien (B03, B06 avec et sans matériaux) ; ressenti manette en main des constantes (`TRACTION`, délais de bascule, amplitudes) ; Firefox ; salles de campagne utilisant des matériaux (aucune aujourd'hui) ; vrais vides sous `BASE_FLOOR` |

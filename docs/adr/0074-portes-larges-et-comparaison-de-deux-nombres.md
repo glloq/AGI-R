@@ -4,7 +4,7 @@ Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-Deux besoins courants restaient chers après les lots AT-8 à AT-15 ([docs/43 § 3](../43-etude-blocs-et-palette.md), [docs/44 § 5](../44-critique-automatiser.md)) :
+Deux besoins courants restaient chers après les lots AT-8 à AT-15 ([docs/43 § 3](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/43-etude-blocs-et-palette.md), [docs/44 § 5](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/44-critique-automatiser.md)) :
 
 - **« Au moins 2 parmi 3 »** demandait six blocs (trois « Valeur », deux « Calculer », un « Comparer ») ;
 - **le code à trois molettes** demandait deux portes ET en chaîne, parce qu'une porte n'avait que deux entrées. La phrase « Quand A et B et C et D » posait de même trois portes.
@@ -55,4 +55,4 @@ Trois formes étaient possibles pour « au moins N » :
 
 ## Vérification
 
-`tests/logic-blocks.test.ts` (portes à deux, trois, quatre entrées ; `atLeast` ; « une seule » ; comparateur à deux nombres ; schéma v32, bornes ; scène « combinaisons » jouée de bout en bout), `tests/explain.test.ts` (« N suffisent »), `tests/wiring-rules.test.ts` (une seule porte, « au moins N », « autant que », refus), `tests/wiring-reading.test.ts` (relecture, point à vérifier), `tests/wiring-graph.test.ts` (entrées repliées, `spare`), `tests/e2e/automation-editor.spec.ts` (huit parcours, dont la scène « Combiner et comparer » : fil lâché sur une porte pleine, liste « Combiner », phrase « ou — 2 au moins », « vaut au plus autant que… », jeu). Résultats et mesures datés : [STATUS](../STATUS.md).
+`tests/logic-blocks.test.ts` (portes à deux, trois, quatre entrées ; `atLeast` ; « une seule » ; comparateur à deux nombres ; schéma v32, bornes ; scène « combinaisons » jouée de bout en bout), `tests/explain.test.ts` (« N suffisent »), `tests/wiring-rules.test.ts` (une seule porte, « au moins N », « autant que », refus), `tests/wiring-reading.test.ts` (relecture, point à vérifier), `tests/wiring-graph.test.ts` (entrées repliées, `spare`), `tests/e2e/automation-editor.spec.ts` (huit parcours, dont la scène « Combiner et comparer » : fil lâché sur une porte pleine, liste « Combiner », phrase « ou — 2 au moins », « vaut au plus autant que… », jeu). Résultats et mesures datés : [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).

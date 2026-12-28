@@ -1,6 +1,6 @@
 # 21 — Profil graphique d'un premier lancement
 
-État : **implémenté et testé** (unitaire et navigateur) ; seuils réglés en rendu logiciel, **non qualifiés sur matériel**. Décision : [ADR 0055](../adr/0055-profil-graphique-initial.md). Répond au point M2 de [docs/32](../32-audit-chargement.md) et au point V4 de [17](17-decisions-limites-feuille-de-route.md).
+État : **implémenté et testé** (unitaire et navigateur) ; seuils réglés en rendu logiciel, **non qualifiés sur matériel**. Décision : [ADR 0055](../adr/0055-profil-graphique-initial.md). Répond au point M2 de [docs/32](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/32-audit-chargement.md) et au point V4 de [17](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/17-decisions-limites-feuille-de-route.md).
 
 ## 1. Ce que cela fait
 

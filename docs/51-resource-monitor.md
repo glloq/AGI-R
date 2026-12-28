@@ -11,29 +11,6 @@ Surveillance, budget et optimisation des ressources d'un niveau dans le Lab ([AD
 - Le pourcentage affiché est celui de la **ressource la plus contrainte** : jamais une moyenne.
 - Une valeur **inconnue** n'est jamais affichée comme 0. L'analyse est alors **partielle** (marque `*`).
 
-## 2. Audit : ce qui existait et ce qui est réutilisé
-
-| Existant | Rôle dans le moniteur |
-|---|---|
-| `compileLevel` (`content/level-manifest.ts`, cache WeakMap) | Profils de lumière (`lighting.profiles[eco|normal|fluid]` : cartes d'ombre pire cas), éléments critiques, profondeur des dépendances, alertes du manifeste. |
-| `planLights` / `LIGHT_BUDGET` (`light-budget.ts`) | Règle « lampe sans ombre = éclairage fixe » en Éco / Normal, spot à ombre = indice. |
-| `planRoomGroups`, `planSegments`, `roomAt` (`content/floor-plan*`) | Pièces, murs partagés, portes (voisines), salle du robot. |
-| `drawPlan` + `PlanOverlay` (`apps/plan/render.ts`) | Carte des salles en lecture seule : une couche `resources` (couleur + pourcentage, salle critique en pointillés). |
-| `textureBytes` / `estimateTextureMemory` (`rendering/texture-memory.ts`) | Taille des textures recensées. |
-| `animatedEntities` | Entités animées (animations, et exclues du décor fusionné). |
-| `staticEntity` (`content/static-entity.ts`) | Règle de fusion du décor statique en jeu (`view.ts`). |
-| Diagnostics de session (`Metrics`, `percentile`, compteurs `renderer.info`), événement `diagnostic` (2 Hz) | Mesures d'exécution sans boucle `requestAnimationFrame` supplémentaire. |
-| `GpuTimer` | **Non branché** : la requête de temps GPU reste dans la page Benchmark (B01–B06) ; le moniteur l'affiche « indisponible ici ». |
-| `gameTerminals`, `textureIdsOf`, `modelIdsOf`, magasins IndexedDB | Taille de l'export joueur et de ses dépendances. |
-| `editor.commit` (annuler / rétablir) | Seul chemin d'écriture : profil cible, optimisation appliquée. |
-
-Points d'intégration :
-- `src/apps/lab.ts` charge le moniteur par `import()` dynamique (Lab seulement) ;
-- `src/rendering/view.ts` expose `censusRoots()` ;
-- `src/apps/lab-editing.ts` expose `reveal(id)` ;
-- l'onglet Moteur de la fenêtre Niveau ajoute « Budget de conception » ;
-- la fenêtre d'export accueille le rapport pré-export.
-
 ## 3. Modèle de métrique
 
 `src/content/resources/metrics.ts`, pur (aucun DOM, aucun Three.js). Une métrique porte :
@@ -275,7 +252,7 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 - Le code du moniteur (`src/apps/resource-monitor/`, `analysis.ts`, `budgets.ts`, `metrics.ts`, `verdict.ts`, `census.ts`, `resource-census.ts`) est dans des chunks chargés **par le Lab seulement** : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB (2,5 kB gzip), `budgets` 15,2 kB (5,5 kB gzip).
 - Le Player n'importe que `profile.ts` : enum et schéma du réglage `settings.resources`, utilisé par le schéma de salle.
 - **Fermeture statique du Player** (chunk `play-*` et ses imports statiques, mesurée sur `dist/`) : **1 701 420 → 1 702 373 octets (+953), 507 370 → 507 763 gzip (+393)**, dont `view.censusOf` (partagé par la vue, appelé par le Lab seulement) et les deux emplacements de balisage. Aucun chunk du moniteur n'en fait partie.
-- **Coût du moniteur** : il est affiché dans la Synthèse (dernière analyse, recensement, nombre d'analyses) ; voir les mesures de [STATUS](STATUS.md). Le pas d'analyse est en O(entités + segments du plan × salles). Le recensement parcourt la scène une fois par document et par vue.
+- **Coût du moniteur** : il est affiché dans la Synthèse (dernière analyse, recensement, nombre d'analyses) ; voir les mesures de [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md). Le pas d'analyse est en O(entités + segments du plan × salles). Le recensement parcourt la scène une fois par document et par vue.
 
 ## 13. Étendre
 
@@ -291,35 +268,6 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 
   Sans objets construits ni jumeau du même modèle : « triangles connus après l'ajout », jamais 0.
 - **Nouvelle optimisation** : un type d'`OptimizationAction`, une fonction pure qui rend un document neuf ou refuse, et un test qui vérifie le refus sur un élément d'énigme.
-
-## 14. Tests
-
-- `tests/resource-monitor.test.ts` (16) :
-  - profils et défaut, migration v46 → v47 ;
-  - le profil ne change ni contenu ni manifeste ;
-  - utilisation, budget nul, inconnu ≠ 0 ;
-  - maximum et non moyenne ;
-  - analyse partielle sans recensement, vingt instances dédupliquées ;
-  - voisines par les portes, niveau sans plan ;
-  - lumières fixe / décorative / indice, Ultra Low 200 % ;
-  - Libre avec alertes du contrat ;
-  - export estimé puis mesuré ;
-  - vue de jeu annotée, décor statique fusionné par matériau ;
-  - refus d'optimisation, impact d'un jumeau.
-- `tests/resource-census.test.ts` (1) : géométries et textures partagées, instances, enfants d'une autre entité.
-- `tests/resource-verdict.test.ts` (6) :
-  - noms simples, profils lisibles, « 1 objet » ;
-  - une limite dite une fois ;
-  - verdict (état, salle du plus gros contributeur, budget nul, Libre, analyse partielle) ;
-  - coût dans l'inspecteur ;
-  - impact d'un ajout (triangles d'abord, une fois par unité, « reste à », géométrie inconnue).
-- `tests/e2e/resource-monitor.spec.ts` (2) :
-  - barre « PC modeste », survol, clavier, verdict en phrase sans mot technique, édition ≈ jeu ;
-  - Synthèse (verdict, légende, détails repliés), « Voir ce qui coûte » (dix lignes, quatre colonnes) ;
-  - profil « Très vieux PC » enregistré et exporté (`schemaVersion`), écart affiché dans la barre, annulation ;
-  - « Ouvrir » sélectionne l'élément, ligne de coût dans l'inspecteur ;
-  - bulle d'impact au survol du catalogue ;
-  - confirmation à l'export.
 
 ## 15. Limites
 

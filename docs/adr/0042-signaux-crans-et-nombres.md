@@ -1,6 +1,6 @@
 # 0042 — Signaux en crans et en nombres, positions portées par les pièces (schéma v16)
 
-Date : 2026-12-02. Conception, audit et décisions : [docs/35](../35-signaux-crans-et-nombres.md).
+Date : 2026-12-02. Conception, audit et décisions : [docs/35](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/35-signaux-crans-et-nombres.md).
 
 ## Contexte
 

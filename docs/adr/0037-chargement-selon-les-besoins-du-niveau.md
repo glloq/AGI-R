@@ -2,7 +2,7 @@
 
 ## Contexte
 
-[Audit de chargement](../32-audit-chargement.md) § 9 : le moteur ne chargeait à la demande que par route et par salle. Tous les niveaux téléchargeaient les outils d'édition du Lab (59 Ko gzip) et toutes les salles de présentation (un seul morceau). Le plan 2D téléchargeait Three.js. À l'exécution, chaque niveau rendait l'ombre du soleil et préchauffait les variantes du projecteur, même sans aucun mécanisme qui en dépende.
+[Audit de chargement](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/32-audit-chargement.md) § 9 : le moteur ne chargeait à la demande que par route et par salle. Tous les niveaux téléchargeaient les outils d'édition du Lab (59 Ko gzip) et toutes les salles de présentation (un seul morceau). Le plan 2D téléchargeait Three.js. À l'exécution, chaque niveau rendait l'ombre du soleil et préchauffait les variantes du projecteur, même sans aucun mécanisme qui en dépende.
 
 ## Décision
 

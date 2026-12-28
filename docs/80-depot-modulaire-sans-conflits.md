@@ -14,41 +14,6 @@ repasse pas sur ce qui est déjà fait : `docs/couts/` (un fichier par partie) e
 Les notes d'écart de poids vont dans `tools/budget-notes/` (pas sous `docs/`, que la CI ignore : une
 note seule doit relancer le contrôle).
 
-## 1. Ce qui se bat aujourd'hui (mesuré sur main, 6982256e)
-
-Sur les 7 derniers jours : 878 commits, dont 287 fusions. Les fichiers les plus souvent touchés ne sont
-presque pas du code de jeu, ce sont des **points de passage obligés** :
-
-| Fichier | Commits (7 j) | Pourquoi tout le monde y passe |
-|---|---|---|
-| `docs/STATUS.md` (8 295 lignes) | 424 | chaque lot ajoute sa section **en tête** du même fichier |
-| `docs/engine/data/import-graph.{md,json}` | 101 + 101 | fichiers générés, recommités à chaque changement d'import |
-| `src/content/room.ts` (schéma) | 85 | `ROOM_SCHEMA_VERSION = 97` et le schéma entier dans un fichier |
-| `src/content/room-migrations.ts` | 46 | une fonction `toVnn` et la ligne `UPGRADES = [...]` par lot |
-| `public/game/levels/*.json`, `campaign.json`, `src/content/reference.json`, `connection.json` | 43-44 chacun | régénérés à chaque montée de version du schéma |
-| `tools/bundle-budget.mjs` | 35 (55 depuis le 1er) | une ligne d'historique et un plafond relevé par PR |
-| `src/apps/studio-shell.ts`, `studio-markup.ts` | 39, 21 | gabarit HTML central du Lab |
-| `src/content/catalog-sections.ts`, `equipment.ts` | 13, 13 | registres centraux (catalogue, équipements) |
-
-Trois constats chiffrés :
-
-1. **87 des 92 migrations de schéma ne font rien** : `return { ...document, schemaVersion: n }`.
-   Seules v16, v24, v43, v62 et v85 convertissent vraiment un document. Toute la bataille pour
-   v98, v99… et les renumérotations (PR ouvertes : v94, v97, v98, v101 en même temps) vient d'un
-   numéro qui ne sert qu'à dire « un champ optionnel a été ajouté ». Chaque montée régénère en plus
-   une dizaine de JSON de niveaux et de fixtures, qui entrent tous en conflit.
-2. **Le plafond de poids est une seule ligne** que chaque PR relève de 1 ko, avec un commentaire
-   d'historique au même endroit : deux PR ⇒ conflit, ou CI rouge sur main quand les deux +1 ko
-   s'additionnent après fusion.
-3. **Les numéros partagés collisionnent aussi** : `docs/38-*` et `docs/adr/0061-*` existent déjà en
-   double ; deux fils ont visé `docs/74`.
-
-Les tests navigateur cassés par un autre fil (bouton « Tracés » devenu onglet Outils) viennent de ce
-que 1 130 sélecteurs `getByRole` et 295 `getByLabel` portent le texte français de l'interface, recopié
-dans chaque spec (« Tracés » apparaît dans 10 specs), et que la suite légère des branches choisit
-ses tests par mots du chemin modifié : renommer un bouton dans `studio-shell.ts` ne réveille pas les
-specs qui le cliquent.
-
 ## 2. Recommandations, classées par gain / coût
 
 Coût en ressources du jeu : **nul pour toutes**, sauf mention. Ce sont des règles d'écriture, de l'outillage
@@ -168,39 +133,3 @@ de dépôt et de CI ; rien ne s'ajoute à la boucle de rendu.
 - **Drapeaux de fonctionnalité à l'exécution** (code livré éteint) : utile pour livrer tôt, mais ajoute
   du code mort au jeu et des branches dans la boucle ; contraire au budget.
 - **Résolution automatique par l'IA à la fusion** : ne retire pas la cause, et cache des erreurs.
-
-## 3. Lots proposés
-
-| Lot | Contenu | Recos | Taille | Touche le jeu ? |
-|---|---|---|---|---|
-| MD-1 | `.gitattributes` (`merge=union` sur STATUS), graphe d'imports hors du dépôt, test « pas de numéro de doc/ADR en double », règles R1/R8/R9 dans AGENTS.md | R1 (règle), R3 (immédiat), R4, R8 | ½ j | non |
-| MD-2 | STATUS en un fichier par lot, archive, STATUS.md court | R3 | ½ j | non |
-| MD-3 | Budget : palier, écart par PR via le cache de main, notes `tools/budget-notes/` | R5 | ½ j | non (CI) |
-| MD-4 | Migrations : dossier `migrations/`, `MIGRATION_ORDER` en union, version calculée, test anti-identité, message « fichier plus récent » | R1, R2 | 1 j | non (même résultat) |
-| MD-5 | `tests/e2e/ui.ts`, `data-ui` sur la structure du Lab, specs de navigation migrées ; e2e-plan réveille les specs des textes retirés | R6 | 1-2 j | non (Studio) |
-| MD-6 | Catalogue et onglet Outils en auto-découverte (exemple : Plateformes) | R7 | 1 j | non (poids mesuré) |
-| MD-7 | Équipements et panneaux du shell en auto-découverte | R7 | 1-2 j | non (poids mesuré) |
-| MD-8 | Schéma `room.ts` découpé par fonctionnalité | R7 | 2 j | non (poids mesuré) |
-
-Ordre conseillé : MD-1 → MD-2 → MD-3 → MD-4 (ce sont les quatre qui suppriment l'essentiel des
-conflits pour 2 jours de travail), puis MD-5, et MD-6 à MD-8 au fil des lots qui touchent ces registres.
-MD-1 à MD-4 touchent des fichiers que tous les fils modifient : ils se fusionnent **seuls**, à un moment
-où peu de PR sont ouvertes, et chaque fil ouvert reçoit une note (fusionner main, retirer sa montée de
-version identité).
-
-## 4. Questions (350-369)
-
-- **350.** D'accord pour ne plus monter la version du schéma pour un champ optionnel (R1) ? Les PR ouvertes
-  (v94, v97, v98, v101) retireraient leur montée en fusionnant main.
-- **351.** Pour les vraies conversions : numéro donné à la fusion par la liste `ORDER` (R2), ou on garde le
-  numéro à la main puisqu'elles deviennent rares ?
-- **352.** STATUS en un fichier par lot (R3) : ok ? Garder le journal complet dans une archive, ou repartir d'un STATUS court ?
-- **353.** Graphe d'imports : le sortir du dépôt (généré à la demande), ou le régénérer seulement sur main ?
-- **354.** Budget : quel palier maintenant (420 ko ? 450 ko ?) et quel écart par PR sans note (+1,5 ko ?) ?
-- **355.** Le palier se relève seulement sur ta décision (une question posée par le fil), ou un fil peut le relever avec une ADR ?
-- **356.** Tests navigateur : ok pour l'attribut `data-ui` sur les éléments de structure du Lab (pas dans le jeu) ?
-- **357.** Merge queue : déplacer AGI-R dans une organisation GitHub gratuite (adresse du site et du dépôt changent, avec redirection), ou file de fusion tenue par le coordinateur ?
-- **358.** Fusion quotidienne de main dans les branches longues, le matin : ok comme règle pour tous les fils ?
-- **359.** Le coordinateur réserve aussi les numéros de docs et d'ADR par fil (R8) : ok ?
-- **360.** Auto-découverte (R7) au fil de l'eau seulement, ou un chantier dédié après MD-4 ?
-- **361.** Je lance MD-1 à MD-4 dans ce fil (fusion seule de chacun, à un moment calme), ou tu préfères attendre que les PR ouvertes soient fusionnées ?

@@ -2,7 +2,7 @@
 
 ## Contexte
 
-Mesures de l'[audit de chargement](../32-audit-chargement.md) § 6 : l'écran V5 et la carte compacte étaient dans le DOM, mais jamais peints pendant un changement de scène ou l'entrée en édition, car ils étaient affichés puis masqués dans une même tâche bloquante. Au premier démarrage, l'animation se figeait vers 0,35 s. Juste après « prêt », le préchauffage de ~100 programmes de shaders gelait la page 1 à 2 s. Les ~140 vignettes du catalogue étaient rendues au démarrage dans un second contexte WebGL, alors que le catalogue était masqué.
+Mesures de l'[audit de chargement](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/32-audit-chargement.md) § 6 : l'écran V5 et la carte compacte étaient dans le DOM, mais jamais peints pendant un changement de scène ou l'entrée en édition, car ils étaient affichés puis masqués dans une même tâche bloquante. Au premier démarrage, l'animation se figeait vers 0,35 s. Juste après « prêt », le préchauffage de ~100 programmes de shaders gelait la page 1 à 2 s. Les ~140 vignettes du catalogue étaient rendues au démarrage dans un second contexte WebGL, alors que le catalogue était masqué.
 
 ## Décision
 
