@@ -115,6 +115,26 @@ test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, 
   await shot(page, '6-outil');
 });
 
+// FINITION-11: a room drawn renumbers the walls of the plan; what hangs on one of them stays there.
+test('un objet posé sur un mur y reste quand une pièce est tracée à côté', async ({ page }) => {
+  const start = fixtureRoom('salles/piece-vide') as unknown as { title: string; entities: { id: string; position: number[]; size: number[] }[] };
+  const east = start.entities.filter(item => item.id.startsWith('plan-wall-')).sort((a, b) => b.position[0]! - a.position[0]!)[0]!;
+  const place = [east.position[0]! - 0.1, 0.55, 2];
+  start.entities.push({ id: 'bouton', label: 'Bouton', position: place, size: [0.05, 0.1, 0.1], color: '#ffffff', solid: false, parent: east.id } as never);
+  await openTestRoom(page, start as never, { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  await page.locator('[data-panel="left"]').locator(hooks.leftTab.outils).click();
+  await page.locator('[data-panel="left"] [data-tool-tile="rooms"]').click();
+  const side = page.locator('[data-room-side], [data-room-inspector]');
+  await side.locator('[data-room-mode="room"]').click();
+  const [from, to] = await screen(view, [[-3, 0, 0.2], [-0.2, 0, 5.8]]) as [[number, number], [number, number]];
+  await drag(page, from, to);
+  await expect(side.locator('[data-room-message]')).toContainText('Pièce créée');
+  await selectEntity(page, 'bouton');
+  const at = await page.locator('[data-edit-position]').evaluateAll(fields => fields.map(field => Number((field as HTMLInputElement).value)));
+  place.forEach((value, axis) => expect(at[axis]).toBeCloseTo(value, 2));
+});
+
 // A level made from a model has no plan of rooms yet: its walls become a room when the tool is taken (PIECES-24).
 test('un niveau tiré d’un modèle : ses murs deviennent une pièce dès que l’outil « Pièces » s’ouvre', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir');
