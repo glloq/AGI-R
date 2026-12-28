@@ -1,11 +1,13 @@
 // Player et campagne.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, driveUntil, face, faceTowards, fixtureRoom, goTo, openTestRoom, pushUntil, robotPosition, turnSteps, untilPlayable, west } from './helpers';
+import { approachPrompt, driveUntil, face, faceTowards, fixtureRoom, goTo, openTestRoom, pushUntil, robotPosition, turnSteps, untilDrawn, untilPlayable, west } from './helpers';
 
 /** Each exit shows the end-of-level table first (Z-12): « Continuer » goes on to the next room. */
 async function passEndTable(page: Page) {
   const table = page.locator('[data-end-table]');
   await expect.poll(async () => { await page.clock.runFor(50).catch(() => undefined); return table.isVisible(); }, { timeout: 15_000 }).toBe(true);
+  // The frames of this room out of the way before the next one is built.
+  await untilDrawn(page);
   await table.locator('[data-end-table-continue]').click();
 }
 
