@@ -5,6 +5,7 @@ import { trackSpeeds } from '../audio/track-motors';
 import { ServoSweep, axisRate } from '../audio/head-servo';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { coverAt, floorCovers } from '../content/floor-cover';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
@@ -496,6 +497,8 @@ export function startSession(
   let dizzyAsked = false;
   let birdsHeard = 0;
   let blockKnocksHeard = 0;
+  /** Rugs and other zones laid on the floors: the tracks and the crates are heard on them (docs/228). */
+  const covers = floorCovers(world.room.entities);
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
   /** B3 played (or passed over) once the room is ready to play. */
@@ -1347,6 +1350,7 @@ export function startSession(
   function run() {
     if (document.hidden || unavailable || lent) {
       sounds.roll(undefined, 0);
+      sounds.scrape(undefined);
       sounds.motors(0, 0);
       return;
     }
@@ -1960,7 +1964,7 @@ export function startSession(
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
-    const rollKind = rolling ? rollOf(rolling.surface?.material) : undefined;
+    const rollKind = rolling ? rollOf((coverAt(covers, ...world.player) ?? rolling).surface?.material) : undefined;
     const pace = Math.hypot(world.motion.forward, world.motion.lateral);
     // A9: up a slope the noise goes lower, down it higher (the height gained per metre driven).
     const travelled = Math.hypot(world.player[0] - rollFrom[0], world.player[2] - rollFrom[2]);
@@ -1969,6 +1973,18 @@ export function startSession(
       rollFrom[0] = world.player[0]; rollFrom[1] = world.player[1]; rollFrom[2] = world.player[2];
     } else if (pace < 0.05) climb = 0;
     sounds.roll(rollKind, pace, climb, rollKind && familySound(world.room, rollKind, 'roll'));
+    // A crate pushed, dragged or gliding rubs on the floor under it (docs/228), heard from where it is.
+    const rubbing = running ? world.rubbing : undefined;
+    const rubbedAt = rubbing && world.position(rubbing.block);
+    const rubbed = rubbedAt && entityFamily(coverAt(covers, rubbedAt[0], rubbedAt[1] - rubbing.block.size[1] / 2, rubbedAt[2]) ?? rubbing.floor);
+    const rub = rubbed && familySound(world.room, rubbed, 'push');
+    if (!rubbing || rub === 'silent') sounds.scrape(undefined);
+    else {
+      const { gain, muffled } = soundPath(rubbing.block.soundReach === undefined ? { ...rubbing.block, soundReach: KNOCK_REACH } : rubbing.block, world.player, audioBarriers, openForAudio, rubbedAt);
+      sounds.scrape(muffled ? undefined : rubbed, rubbing.speed, gain, rub);
+    }
+    expose('scraping', sounds.scrapingKind ?? 'none');
+    expose('scrapingSound', sounds.scrapingSound ?? 'none');
     // SONS-1 (note 59): the electric motors of the two tracks, heard before the rub on the floor.
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];

@@ -64,6 +64,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 ## Sons
 
 - **Sources** (les haut-parleurs et objets du niveau, sur le plan), **Bibliothèque**, **Création**, **Robot**.
+- **Robot** règle aussi, sol par sol, le roulement de R-01 et le bruit d'un objet poussé ([docs/228](../228-bruit-des-objets-pousses.md)).
 - Bruitages de synthèse (ZzFX), partitions MIDI, sons importés compressés. Le jeu n'emporte que ce qu'il joue.
 - Détail : [docs/148](../148-sons-bibliotheque-et-robot.md), [docs/89](../89-audio-v2.md).
 

@@ -39,6 +39,7 @@ export const ROBOT_GROUPS: readonly { readonly id: string; readonly label: strin
   { id: 'robot', label: 'Gestes et chocs de R-01', help: '', slots: actions(ROBOT_NOISES) },
   { id: 'impact', label: 'Chocs selon la matière heurtée', help: 'Entendus tant que « Choc du robot contre un obstacle » garde son son d’origine.', slots: SOUND_FAMILIES.map(family => ({ at: 'family', family, use: 'impact' })) },
   { id: 'roll', label: 'Roulement selon le sol', help: '', slots: SOUND_FAMILIES.map(family => ({ at: 'family', family, use: 'roll' })) },
+  { id: 'push', label: 'Objet poussé ou traîné selon le sol', help: '', slots: SOUND_FAMILIES.map(family => ({ at: 'family', family, use: 'push' })) },
   { id: 'system', label: 'Interactions du système', help: '', slots: actions(SYSTEM_NOISES) },
 ];
 

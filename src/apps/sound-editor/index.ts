@@ -55,6 +55,7 @@ import { slotFamily, slotOrigin, slotSound, slotTakesCues, slotValue, withSlot, 
 import type { AvailableSound } from './catalogue/available';
 import { planLayers } from '../plan/plan-layers';
 import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
+import { SCRAPE_FULL_SPEED } from '../../audio/scrape';
 import { bumpSettings, knockSettings } from '../../audio/impacts';
 import { SOUND_FAMILY_LABELS, type SoundFamily } from '../../content/material-sounds';
 import { soundEnabled } from '../layout';
@@ -110,7 +111,7 @@ const actionLabels: Record<ActionSound, string> = {
   jump: 'Saut réussi',
   photo: 'Photo prise',
   laser: 'Tir laser',
-  push: 'Objet poussé',
+  push: 'Objet poussé d’un coup (E)',
   pickup: 'Objet ramassé',
   'console-error': 'Commande de console refusée',
   'console-disk': 'Disquette insérée ou éjectée',
@@ -808,7 +809,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
 
 
   const slotName = (place: SoundSlot): string => place.at === 'action' ? actionLabels[place.key]
-    : place.at === 'family' ? `${place.use === 'impact' ? 'Choc' : 'Roulement'} · ${SOUND_FAMILY_LABELS[place.family]}`
+    : place.at === 'family' ? `${place.use === 'impact' ? 'Choc' : place.use === 'push' ? 'Objet poussé' : 'Roulement'} · ${SOUND_FAMILY_LABELS[place.family]}`
       : place.at === 'object' ? `Choc de ${editor.document?.entities.find(entity => entity.id === place.id)?.label ?? place.id}`
         : usageOf(editor.document!.entities.find(entity => entity.id === place.id)!, place.cue);
   /** What the level put there, in words; undefined for the sound of origin. */
@@ -840,7 +841,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     } else if (place.at === 'cue') { if (source && sound === place.cue && ownSoundName(source, place.cue)) void listenOwn(source, place.cue); else if (sound) listen(sound, undefined, source); }
     else {
       const family = slotFamily(room, place)!;
-      if (place.at === 'family' && place.use === 'roll') listenRoll(family, sound as VariantId | undefined);
+      if (place.at === 'family' && place.use !== 'impact') listenRoll(family, place.use, sound as VariantId | undefined);
       else {
         const own = sound ?? (place.at === 'object' ? room.settings?.materialSounds?.[family]?.impact : undefined);
         if (own) listen(own); else listen('thud', knockSettings(family));
@@ -848,15 +849,15 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     }
   }
   let rollStop: ReturnType<typeof setTimeout> | undefined;
-  function listenRoll(family: SoundFamily, sound: VariantId | undefined) {
+  function listenRoll(family: SoundFamily, use: 'roll' | 'push', sound: VariantId | undefined) {
     if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
     const room = editor.document;
     player.useBank(room?.settings?.soundLibrary as never, room?.settings?.soundFiles);
     clearTimeout(rollStop);
     void player.prepare().then(() => {
-      player.roll(family, 1, 0, sound);
-      status.textContent = `Roulement : ${SOUND_FAMILY_LABELS[family]}`;
-      rollStop = setTimeout(() => { player.roll(undefined, 0); status.textContent = ''; }, 1200);
+      if (use === 'push') player.scrape(family, SCRAPE_FULL_SPEED, 1, sound); else player.roll(family, 1, 0, sound);
+      status.textContent = `${use === 'push' ? 'Objet poussé' : 'Roulement'} : ${SOUND_FAMILY_LABELS[family]}`;
+      rollStop = setTimeout(() => { player.roll(undefined, 0); player.scrape(undefined); status.textContent = ''; }, 1200);
     });
   }
 

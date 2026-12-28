@@ -3866,6 +3866,17 @@ export class World {
     return this.fall === 0 ? this.contact.entity : undefined;
   }
 
+  /**
+   * The block rubbing on the floor (docs/228): the one R-01 pushes or drags, else the fastest one
+   * gliding on its own; its speed (m/s) and what is under it. Presentation only, read by the page.
+   */
+  get rubbing(): { readonly block: Entity; readonly speed: number; readonly floor: Entity | undefined } | undefined {
+    const pushed = this.pushing;
+    const moving = pushed ? { block: pushed.block, speed: Math.hypot(pushed.vx, pushed.vz) } : this.blocks.activeCount ? this.blocks.gliding() : undefined;
+    const footing = moving && this.blocks.footing(moving.block, this.locate);
+    return footing && { ...moving, floor: footing.floor };
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;
