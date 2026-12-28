@@ -1,7 +1,7 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, nextOut, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, tidyDialogue,
+  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, moveNodes, newDialogue, nextOut, nodeFamily, nodeOuts, removeNode, removeNodes, replaceNode, tailOut, tidyDialogue,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_WAIT_LOOKS, dialogueLinks, exitTargets, speakerOf, type Dialogue, type DialogueNode } from '../../content/dialogues';
@@ -18,6 +18,7 @@ import { DIALOGUE_MODEL_GROUPS, DIALOGUE_TEMPLATES, dialogueFromTemplate } from 
 import { conditionText } from '../../content/reaction-words';
 import { casesFields, exitsTable, ifFields, launchFields, loopFields, nudgeFields, message, typedFields } from './dialogue-fields';
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
+import { renderPicked, searchBar } from './dialogue-search';
 import { badge, calledNode, lookOf, LOOKS, nodeTitle, outline, toolOf, TOOLS } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
@@ -58,6 +59,19 @@ export interface DialogueEditorState {
   testFrom?: string | undefined;
   current?: string | undefined;
   node?: string | undefined;
+  /** ZIA-CHERCHE-1 (docs/226): two nodes or more chosen together, in the dialogue `of`. */
+  picked?: { readonly of: string; readonly ids: readonly string[] } | undefined;
+  /** « Choisir plusieurs » is on: a click adds a node, the background draws a frame. */
+  picking?: boolean;
+  /** The words searched in the graph. */
+  search?: string;
+}
+
+/** Chooses these nodes: none, one (its settings) or several (moved and removed together). */
+export function pickNodes(state: DialogueEditorState, dialogue: Dialogue, ids: Iterable<string>) {
+  const known = [...new Set(ids)].filter(id => dialogue.nodes.some(node => node.id === id));
+  state.node = known.length === 1 ? known[0] : undefined;
+  state.picked = known.length > 1 ? { of: dialogue.id, ids: known } : undefined;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -135,6 +149,9 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const dialogue = all.find(item => item.id === state.current);
   if (dialogue && !dialogue.nodes.some(node => node.id === state.node)) state.node = undefined;
   if (state.node) state.testFrom = undefined;
+  // One node chosen, another dialogue or nodes gone: the group chosen before goes with it.
+  if (state.node || !dialogue || state.picked?.of !== dialogue.id) state.picked = undefined;
+  else pickNodes(state, dialogue, state.picked.ids);
 
   const commitDialogue = (next: Dialogue, previous = next.id, words?: string) => {
     const current = host.room();
@@ -266,12 +283,19 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     focusChosen = true;
     commitDialogue(made.dialogue, dialogue.id, `« ${calledNode(dialogue, chosenNode.id)} » copié en « ${calledNode(made.dialogue, made.id)} » : ses sorties mènent aux mêmes suites ; reliez une sortie à lui.`);
   }
+  const removePicked = () => { if (dialogue) removeGroup(dialogue, state, commitDialogue); };
   const remove = button('🗑', () => {
+    if (state.picked) { removePicked(); return; }
     if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
     state.node = undefined;
     commitDialogue(removeNode(dialogue, chosenNode.id), dialogue.id, `Nœud « ${calledNode(dialogue, chosenNode.id)} » retiré.`);
-  }, 'Retirer le nœud choisi (Suppr)', { dlgToolRemove: '' });
-  remove.disabled = !chosenNode || chosenNode.kind === 'start';
+  }, state.picked ? `Retirer les ${state.picked.ids.length} nœuds choisis (Suppr)` : 'Retirer le nœud choisi (Suppr)', { dlgToolRemove: '' });
+  remove.disabled = !state.picked && (!chosenNode || chosenNode.kind === 'start');
+  const several = button('⬚', () => { state.picking = !state.picking; host.refresh(); },
+    'Choisir plusieurs nœuds : cliquez-les un par un, ou tracez un cadre sur le fond. Sans ce bouton : Maj + clic, ou Maj + glisser sur le fond', { dlgToolPick: '', termKey: 'dlg-pick' });
+  several.setAttribute('aria-pressed', String(Boolean(state.picking)));
+  several.setAttribute('aria-label', 'Choisir plusieurs nœuds');
+  several.disabled = !dialogue;
   // ZUX-8 (docs/126): ▶ plays from the chosen node (its branch, without replaying the beginning).
   const play = button('▶', () => {
     state.testFrom = chosenNode && chosenNode.kind !== 'start' ? chosenNode.id : undefined;
@@ -279,7 +303,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     host.refresh();
   }, chosenNode && chosenNode.kind !== 'start' ? `Essayer à droite à partir de « ${calledNode(dialogue!, chosenNode.id)} », comme en jeu` : 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
-  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, copy, tidy, fit, remove, play);
+  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, several, copy, tidy, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
@@ -320,12 +344,17 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   // ZUX-1: the node just chosen (or made) takes the keyboard at once.
   if (focusChosen) {
     focusChosen = false;
-    if (state.node) box.querySelector<SVGGElement>(`[data-dlg-node="${CSS.escape(state.node)}"]`)?.focus({ preventScroll: true });
+    // Several nodes: the graph itself, whose keys act on them all.
+    box.querySelector<SVGElement>(state.node ? `[data-dlg-node="${CSS.escape(state.node)}"]` : '[data-dlg-graph]')?.focus({ preventScroll: true });
   }
 
   // Right: the chosen node, or the dialogue.
   const node = dialogue.nodes.find(item => item.id === state.node);
   if (node) renderNode(dialogue, node, state, host, commitDialogue, settings);
+  else if (state.picked) settings.append(renderPicked(room, dialogue, state.picked.ids, {
+    choose: ids => { pickNodes(state, dialogue, ids); revealChosen = focusChosen = true; host.refresh(); },
+    remove: removePicked,
+  }));
   else renderDialogueSettings(room, dialogue, state, host, commitDialogue, settings);
   // ZUX-7: double-clicked, the node's words take the cursor (its text, else its first setting).
   if (editChosen && node) {
@@ -337,10 +366,21 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
 
 type Commit = (next: Dialogue, previous?: string, words?: string) => boolean;
 
+/** Removes the nodes chosen together, in one undo step; the start stays, still chosen. */
+function removeGroup(dialogue: Dialogue, state: DialogueEditorState, commit: Commit) {
+  const ids = state.picked?.ids ?? [];
+  const start = dialogue.nodes.find(node => node.kind === 'start')?.id;
+  const gone = ids.filter(id => id !== start);
+  if (!gone.length) return;
+  pickNodes(state, dialogue, []);
+  focusChosen = true;
+  commit(removeNodes(dialogue, gone), dialogue.id, `${gone.length > 1 ? `${gone.length} nœuds retirés` : '1 nœud retiré'}${gone.length < ids.length ? ' (le départ reste toujours)' : ''}. Annuler ${gone.length > 1 ? 'les' : 'le'} remet.`);
+}
+
 function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost, commit: Commit) {
   const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1, placed: false };
   views.set(dialogue.id, view);
-  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, double clic sur un nœud pour écrire ses mots, flèches gauche et droite pour suivre la conversation, molette pour zoomer, glisser le fond pour se déplacer' });
+  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, double clic sur un nœud pour écrire ses mots, flèches gauche et droite pour suivre la conversation, molette pour zoomer, glisser le fond pour se déplacer, Maj et clic pour choisir plusieurs nœuds, Maj et glisser le fond pour les encadrer, Ctrl et F pour chercher' });
   root.dataset.dlgGraph = dialogue.id;
   // The page gives the keyboard back to the graph after a redraw (same key).
   root.dataset.termKey = 'dlg-graph';
@@ -363,7 +403,15 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
   const nodes = svg('g', { class: 'term-nodes' });
   const ghost = svg('path', { class: 'term-edge dlg-ghost', 'marker-end': 'url(#dlg-arrow)' });
   ghost.style.display = 'none';
-  layer.append(edges, nodes, ghost);
+  const frame = svg('rect', { class: 'dlg-frame' });
+  frame.style.display = 'none';
+  layer.append(edges, nodes, ghost, frame);
+  /** The nodes chosen, one or several. */
+  const chosen = new Set(state.picked?.ids ?? (state.node ? [state.node] : []));
+  const groups = new Map<string, SVGGElement>();
+  const adds = (event: MouseEvent | KeyboardEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
+  const pick = (ids: Iterable<string>) => { pickNodes(state, dialogue, ids); focusChosen = true; host.refresh(); };
+  const toggled = (id: string) => (chosen.has(id) ? [...chosen].filter(other => other !== id) : [...chosen, id]);
   const byId = new Map(dialogue.nodes.map(item => [item.id, item]));
   const arrows = incomingCounts(dialogue);
   const toGraph = (event: PointerEvent): [number, number] => {
@@ -397,7 +445,9 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     const group = svg('g', { class: `term-node dlg-node is-${node.kind}`, transform: `translate(${x} ${y})`, tabindex: 0, role: 'button', 'aria-label': `${calledNode(dialogue, node.id)} : ${words.full}` });
     group.dataset.dlgLook = lookOf(node);
     group.dataset.dlgNode = node.id;
+    groups.set(node.id, group);
     if (node.id === state.node) group.classList.add('is-selected');
+    if (state.picked && chosen.has(node.id)) { group.classList.add('is-together'); group.setAttribute('aria-label', `${group.getAttribute('aria-label')} (choisi)`); }
     if (node.kind === 'start') group.classList.add('is-start');
     const speaker = speakerOf(dialogue, 'who' in node ? node : {});
     // docs/108 § 4: a band in the colour of the kind of message, the head of who speaks at its left.
@@ -552,6 +602,7 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
   }
 
   function wireNode(group: SVGGElement, id: string, start: [number, number]) {
+    const carried = () => new Map(state.picked && chosen.has(id) ? [...chosen].map(other => [other, places.get(other)!] as const) : [[id, start] as const]);
     let drag: { x: number; y: number; moved: boolean } | undefined;
     group.addEventListener('pointerdown', event => {
       event.stopPropagation();
@@ -563,7 +614,9 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       const dx = (event.clientX - drag.x) / view.scale;
       const dy = (event.clientY - drag.y) / view.scale;
       if (Math.hypot(dx, dy) > 3) drag.moved = true;
-      if (drag.moved) group.setAttribute('transform', `translate(${start[0] + dx} ${start[1] + dy})`);
+      if (!drag.moved) return;
+      // A node chosen with others takes them along.
+      for (const [other, [x, y]] of carried()) groups.get(other)?.setAttribute('transform', `translate(${x + dx} ${y + dy})`);
     });
     group.addEventListener('pointerup', event => {
       if (!drag) return;
@@ -571,7 +624,10 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       const dx = (event.clientX - drag.x) / view.scale;
       const dy = (event.clientY - drag.y) / view.scale;
       drag = undefined;
-      if (moved) commit(moveNode(dialogue, id, [start[0] + dx, start[1] + dy]), dialogue.id);
+      if (moved) {
+        if (state.picked) focusChosen = true;
+        commit(moveNodes(dialogue, carried(), [dx, dy]), dialogue.id);
+      } else if (state.picking || adds(event)) pick(toggled(id));
       else {
         // ZUX-7: the graph is redrawn after the first click, so a double click is two clicks close in time.
         const now = event.timeStamp;
@@ -583,7 +639,9 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       }
     });
     group.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); state.node = id; focusChosen = true; host.refresh(); }
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(state.picking || adds(event) ? toggled(id) : [id]); return; }
+      // Several nodes chosen: the keys of the graph act on them all.
+      if (state.picked) return;
       // ZUX-7 (docs/126): the arrows follow the conversation, → its next node, ← the one before.
       if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !event.ctrlKey && !event.altKey) {
         const here = byId.get(id)!;
@@ -606,19 +664,22 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
   // ZUX-1 (docs/126): the first time a dialogue shows, it opens readable — the whole graph if it
   // fits at that zoom, else from its start, the rest a drag away; « Tout voir » shrinks it to fit.
   // FINITION-1: a drawing replaced before its first frame has no size; the next one is placed instead.
-  if (!view.placed) requestAnimationFrame(() => fitView(fitAll.has(dialogue.id)));
-  else if (revealChosen && state.node) {
-    revealChosen = false;
-    const place = places.get(state.node);
-    requestAnimationFrame(() => {
-      const [width, height] = [root.clientWidth, root.clientHeight];
-      if (!place || !width) return;
-      const [sx, sy] = [place[0] * view.scale + view.pan[0], place[1] * view.scale + view.pan[1]];
-      if (sx < 10 || sy < 10 || sx + W * view.scale > width - 10 || sy + PORT * 2 * view.scale > height - 10) {
-        view.pan = [width / 2 - (place[0] + W / 2) * view.scale, height / 2 - (place[1] + PORT) * view.scale];
-        transform();
-      }
-    });
+  const shownNode = revealChosen ? state.node ?? state.picked?.ids[0] : undefined;
+  revealChosen = false;
+  if (!view.placed || shownNode) requestAnimationFrame(() => {
+    if (!view.placed) fitView(fitAll.has(dialogue.id));
+    if (shownNode) reveal(shownNode);
+  });
+  /** Brings a node into view, clear of the search at the top. */
+  function reveal(id: string) {
+    const [width, height] = [root.clientWidth, root.clientHeight];
+    const place = places.get(id);
+    if (!place || !width) return;
+    const [sx, sy] = [place[0] * view.scale + view.pan[0], place[1] * view.scale + view.pan[1]];
+    if (sx < 10 || sy < 44 || sx + W * view.scale > width - 10 || sy + PORT * 2 * view.scale > height - 10) {
+      view.pan = [width / 2 - (place[0] + W / 2) * view.scale, height / 2 - (place[1] + PORT) * view.scale];
+      transform();
+    }
   }
   function fitView(all: boolean) {
     const width = root.clientWidth;
@@ -650,14 +711,32 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     transform();
   }
   // The background: pan, wheel zoom, a click un-chooses the node, a double click adds a message there.
+  // ZIA-CHERCHE-1: with Maj, or « Choisir plusieurs », the background draws a frame instead of panning.
+  let framing: { from: [number, number]; to: [number, number]; add: boolean } | undefined;
+  root.addEventListener('mousedown', event => { if (event.shiftKey) event.preventDefault(); });
   let panning: { x: number; y: number; pan: [number, number]; moved: boolean } | undefined;
   root.addEventListener('pointerdown', event => {
     menu?.remove();
     if (event.target !== root) return;
+    if (state.picking || adds(event)) {
+      const from = toGraph(event);
+      framing = { from, to: from, add: adds(event) };
+      root.setPointerCapture(event.pointerId);
+      return;
+    }
     panning = { x: event.clientX, y: event.clientY, pan: [...view.pan] as [number, number], moved: false };
     root.setPointerCapture(event.pointerId);
   });
   root.addEventListener('pointermove', event => {
+    if (framing) {
+      framing.to = toGraph(event);
+      const { x, y, width, height } = framed(framing);
+      for (const [key, value] of Object.entries({ x, y, width, height })) frame.setAttribute(key, String(value));
+      frame.style.display = '';
+      const inside = within(framing);
+      for (const [id, group] of groups) group.classList.toggle('is-together', inside.includes(id) || (framing.add && chosen.has(id)));
+      return;
+    }
     if (!panning) return;
     const dx = event.clientX - panning.x;
     const dy = event.clientY - panning.y;
@@ -666,12 +745,33 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
     transform();
   });
   root.addEventListener('pointerup', () => {
+    if (framing) {
+      const done = framing;
+      framing = undefined;
+      const { width, height } = framed(done);
+      // A click without a frame: Maj keeps what is chosen, the mode lets go of it.
+      const inside = Math.hypot(width, height) * view.scale > 4 ? within(done) : [];
+      pick(done.add ? [...chosen, ...inside] : inside);
+      return;
+    }
     const click = panning && !panning.moved;
     panning = undefined;
-    if (click && state.node) { state.node = undefined; host.refresh(); }
+    if (click && chosen.size) { pickNodes(state, dialogue, []); host.refresh(); }
   });
+  root.addEventListener('pointercancel', () => { if (framing) { framing = undefined; host.refresh(); } panning = undefined; });
+  function framed({ from, to }: { from: [number, number]; to: [number, number] }) {
+    return { x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1]) };
+  }
+  /** The nodes the frame touches. */
+  function within(corners: { from: [number, number]; to: [number, number] }) {
+    const { x, y, width, height } = framed(corners);
+    return dialogue.nodes.filter(node => {
+      const place = places.get(node.id)!;
+      return place[0] < x + width && place[0] + W > x && place[1] < y + height && place[1] + nodeHeight(node) > y;
+    }).map(node => node.id);
+  }
   root.addEventListener('dblclick', event => {
-    if (event.target !== root) return;
+    if (event.target !== root || state.picking || adds(event)) return;
     const [gx, gy] = toGraph(event as PointerEvent);
     const source = dialogue.nodes.find(node => node.id === state.node);
     const out = source ? freeOut(source) : undefined;
@@ -690,6 +790,12 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
   }, { passive: false });
   // The keys of the graph: F (see all), + and - (zoom), 0 (full size), Ctrl+D (copy the chosen node).
   root.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && ['a', 'f'].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key.toLowerCase() === 'f') search.focus(); else pick(dialogue.nodes.map(node => node.id));
+      return;
+    }
     if (event.ctrlKey && event.key.toLowerCase() === 'd' && state.node) {
       event.preventDefault();
       event.stopPropagation();
@@ -698,7 +804,8 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'Escape' && state.node) { event.preventDefault(); state.node = undefined; host.refresh(); return; }
+    if (event.key === 'Escape' && (chosen.size || state.picking)) { event.preventDefault(); state.picking = false; pick([]); return; }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && state.picked) { event.preventDefault(); event.stopPropagation(); removeGroup(dialogue, state, commit); return; }
     if ((event.key === 'Delete' || event.key === 'Backspace') && state.node && byId.get(state.node)?.kind !== 'start') {
       event.preventDefault();
       const gone = state.node;
@@ -725,7 +832,34 @@ function drawGraph(room: Room, dialogue: Dialogue, state: DialogueEditorState, h
   const showScale = () => { label.textContent = `${Math.round(view.scale * 100)} %`; };
   showScale();
   requestAnimationFrame(showScale);
-  return [root, bar] as const;
+  // ZIA-CHERCHE-1 (docs/226): find a node by a word, top right of the graph.
+  const search = searchBar(room, dialogue, {
+    words: state.search ?? '',
+    chosen: state.node,
+    order: (a, b) => places.get(a)![0] - places.get(b)![0] || places.get(a)![1] - places.get(b)![1],
+    typed: words => { state.search = words; },
+    mark: found => {
+      for (const [id, group] of groups) {
+        group.classList.toggle('is-found', Boolean(found?.includes(id)));
+        group.classList.toggle('is-dimmed', Boolean(found && !found.includes(id)));
+      }
+    },
+    reveal,
+    choose: id => { pickNodes(state, dialogue, [id]); revealChosen = true; host.refresh(); },
+    pick: ids => { revealChosen = true; pick(ids); },
+    open: (id, node) => {
+      const other = room.dialogues?.find(item => item.id === id);
+      if (!other) return;
+      if (!state.open.includes(id)) state.open = [...state.open, id];
+      state.current = id;
+      pickNodes(state, other, [node]);
+      revealChosen = true;
+      const who = other.who ?? 'zia';
+      if (host.choose && who !== (host.who?.() ?? 'zia')) host.choose(who); else host.refresh();
+    },
+    leave: () => root.focus({ preventScroll: true }),
+  });
+  return [root, bar, search.element] as const;
 }
 
 const castChoices = (dialogue: Dialogue): Pair[] => [['', `IA du dialogue (${aiCast[dialogue.who ?? 'zia'].name})`], ...aiCastIds.map(id => [id, aiCast[id].name] as const)];
