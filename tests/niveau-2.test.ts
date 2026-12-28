@@ -3,7 +3,7 @@ import '../src/runtime/families-all';
 import { checkFloorPlan, roomAtPoint } from '../src/content/floor-plan';
 import { handIssues } from '../src/content/level-checks';
 import { niveau2Room } from '../src/content/maps/niveau-2';
-import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan, ROOMS } from '../src/content/maps/niveau-2/commun';
+import { COURSE_LIMITS, LEVEL_3_CODE, niveau2Plan } from '../src/content/maps/niveau-2/commun';
 import { BOOTH, CHART, HIGH_WORD, SLOTS } from '../src/content/maps/niveau-2/21-optique';
 import { CLERK, HATCH } from '../src/content/maps/niveau-2/24-bilan';
 import { cell, HURDLES, LEG_1, LEG_2, LINE_1, LINE_2, RETURNS, START } from '../src/content/maps/niveau-2/23-sport';
