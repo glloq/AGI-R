@@ -85,7 +85,7 @@ import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
+import { FALL_GAG_SPEED, KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -1979,19 +1979,20 @@ export function startSession(
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
-    // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
-    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing') => {
+    // Real falls and fierce shocks only (greg, 2026-12-28): R-01's tin body adds a cartoon effect, a new one each time.
+    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing', fierce: boolean) => {
       const family = entityFamily(entity);
       // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
       const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
       if (assigned === 'silent') return;
-      // SONS-2: an object's own choc comes before its family's (« silent »: the robot's gag alone).
+      // SONS-2: an object's own choc comes before its family's (« silent »: at most the robot's gag).
       const object = objectImpact(entity);
       const own = assigned && assigned !== 'thud' ? assigned : object === 'silent' ? undefined : object ?? familySound(world.room, family, 'impact');
       const now = performance.now();
-      const turn = gagTurn++;
-      const played = own
-        ? sounds.play(own, now, strength) && (sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' }), true)
+      const turn = fierce ? gagTurn++ : undefined;
+      const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' });
+      const played = own ? sounds.play(own, now, strength) && (gag(), true)
+        : object === 'silent' ? gag()
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
@@ -2018,11 +2019,11 @@ export function startSession(
     }
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock');
+      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock', world.bumpFierce);
     }
     if (world.landings !== landingsSeen) {
       landingsSeen = world.landings;
-      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing');
+      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing', world.landingSpeed >= FALL_GAG_SPEED);
     }
     // A9: crates that landed or hit a wall knock with their own material, where they are.
     if (world.blockKnocks.length) {
