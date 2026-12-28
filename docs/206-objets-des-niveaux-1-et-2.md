@@ -2,7 +2,7 @@
 
 Demande de greg du 2026-12-28 : passer en revue chaque objet assemblé pour les niveaux 1 et 2 (retirer, remplacer par un asset existant, ou adapter pour la bibliothèque), puis chaque astuce (faut-il un outil dans le Lab ?).
 
-**État : greg a choisi le 2026-12-28. Les retraits, les remplacements, « Bas de mur » et les nouveaux objets sont faits (§ Choix et avancement) ; trois outils restent à faire.**
+**État : greg a choisi le 2026-12-28. Tout est fait (§ Choix et avancement).**
 
 Mesures sur les niveaux de `main` au commit d166dfd : 784 objets au niveau 1, 518 au niveau 2. Les colonnes « Reco » sont des recommandations, pas des décisions.
 

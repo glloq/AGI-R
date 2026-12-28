@@ -36,7 +36,7 @@ Calculer une fois, à partir des données validées d'un niveau, tout ce que le 
 | Capacité demandée | État |
 |---|---|
 | Classement des lumières (ADR 0045 § 4) | **Fait** : `planLights` range chaque lampe par profil (par pixel, au sommet, luminaire seul) et le manifeste le porte (`dynamicLights`, `fixedLights`, lampes en trop) ; aucune lumière cuite ([22](22-lampes-fixes-au-sommet.md)) |
-| Découpage du décor par zone de visibilité | Absent — écarté tant que les salles tiennent dans 6 000 triangles ([06 § 4](06-audit-geometrie.md)) |
+| Découpage du décor par zone de visibilité | Absent — écarté tant que les salles tiennent dans 6 000 triangles ([06 § 4](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/06-audit-geometrie.md)) |
 | Budget de triangles et de textures avant affichage | Absent : demande la géométrie du kit, donc le rendu ; mesuré par la vue |
 | Manifeste écrit sur disque à la construction | Absent : le calcul coûte moins d'une milliseconde par salle (non chronométré séparément) |
 | Graphe de dépendances des capteurs optiques (lumière, projection) | Partiel : seuls les liens de signaux sont suivis |

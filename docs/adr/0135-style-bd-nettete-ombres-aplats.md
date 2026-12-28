@@ -1,6 +1,6 @@
 # ADR 0135 — Style BD : résolution adaptative par défaut, ombres franches, cartes de 512, aplats sur murs et sols
 
-Date : 2026-12-07. Statut : accepté ; **points 3 et 4 à l'essai** (l'auteur : « on va tester, je reviendrai sur cette décision si besoin »). Implémenté et testé, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 5, § 7 ter, § 9), ADR 0046 (filtrage des ombres), ADR 0048 (résolution adaptative), ADR 0128 (mode BD).
+Date : 2026-12-07. Statut : accepté ; **points 3 et 4 à l'essai** (l'auteur : « on va tester, je reviendrai sur cette décision si besoin »). Implémenté et testé, **non qualifié matériel**. Documents : [étude 09](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/low-resource/09-memoire-et-style-bd.md) (§ 5, § 7 ter, § 9), ADR 0046 (filtrage des ombres), ADR 0048 (résolution adaptative), ADR 0128 (mode BD).
 
 ## Contexte
 
@@ -27,7 +27,7 @@ Les points 3 et 4 valent avec ou sans le mode BD : le réglage « Mode BD » ne 
 
 ## Conséquences
 
-- Mesures en rendu logiciel : [étude 09 § 7 ter](../engine/low-resource/09-memoire-et-style-bd.md).
+- Mesures en rendu logiciel : [étude 09 § 7 ter](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/low-resource/09-memoire-et-style-bd.md).
 - La suite navigateur et les outils de mesure dessinent à résolution fixe (`playwright.config.ts`, `tools/engine-audit/fixed-resolution.mjs`) : sinon la taille de chaque image dépendrait de la vitesse de la machine qui mesure. Deux tests partent d'un stockage vide et vérifient le comportement d'origine.
 - docs/03 : le tableau garde ses plafonds ; les valeurs en service y sont notées.
 - ADR 0046 (bord doux en Qualité) et ADR 0048 (option désactivée par défaut) sont amendés sur ces deux points, le reste tient.

@@ -1,6 +1,6 @@
 # ADR 0038 — « Réglages niveau » : un modal à onglets, écran de chargement et Browser Protocol par niveau
 
-Date : 2026-12-02. Statut : accepté. Conception et décisions du concepteur : [docs/33](../33-modal-reglages-niveau.md).
+Date : 2026-12-02. Statut : accepté. Conception et décisions du concepteur : [docs/33](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/33-modal-reglages-niveau.md).
 
 ## Contexte
 

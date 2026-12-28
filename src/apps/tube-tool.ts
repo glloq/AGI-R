@@ -36,7 +36,7 @@ const SHAPE_HINT: Record<LightShape['kind'], string> = {
   door: 'Cliquez une porte ou un passage : la lumière l’entoure du côté où vous êtes.',
   room: 'Cliquez dans une pièce : la lumière en fait le tour.',
 };
-const SHAPE_NAMES: Record<LightShape['kind'], string> = { circle: 'Cercle lumineux', door: 'Contour de porte', room: 'Tour de pièce' };
+export const SHAPE_NAMES: Record<LightShape['kind'], string> = { circle: 'Cercle lumineux', door: 'Contour de porte', room: 'Tour de pièce' };
 type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color' | 'kind'> & Omit<GlowSettings, 'color' | 'kind'>> & { color?: string; signal?: string; kind?: string };
 /** Kinds of glowing lines (lot TR-3) and the spacings offered for night lights. */
 const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'Bandeau LED' };

@@ -4,7 +4,7 @@ Date : 2026-12-05. Statut : accepté, implémenté et testé (unitaire, navigate
 
 ## Contexte
 
-L'audit de l'atelier « Automatiser » ([docs/45](../45-audit-et-refonte-automatiser.md)) conclut que le choix technique des réglages d'actions est la cause de son manque d'intuition. Une phrase, une suite ou une règle y sont compilées en fils et en blocs cachés, puis relues depuis ce circuit. L'auteur doit donc apprendre environ vingt-cinq notions du circuit (bascule, minuterie d'impulsion, porte OU, contrôleur, bloc de lecture…) pour dire « quand on appuie, ouvrir, attendre, fermer ». Et ce qu'il a écrit n'existe nulle part tel qu'il l'a écrit.
+L'audit de l'atelier « Automatiser » ([docs/45](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/45-audit-et-refonte-automatiser.md)) conclut que le choix technique des réglages d'actions est la cause de son manque d'intuition. Une phrase, une suite ou une règle y sont compilées en fils et en blocs cachés, puis relues depuis ce circuit. L'auteur doit donc apprendre environ vingt-cinq notions du circuit (bascule, minuterie d'impulsion, porte OU, contrôleur, bloc de lecture…) pour dire « quand on appuie, ouvrir, attendre, fermer ». Et ce qu'il a écrit n'existe nulle part tel qu'il l'a écrit.
 
 Le circuit (un niveau par signal, réévalué à chaque pas) dit bien ce qui **dure** (« ouvert tant que la plaque est pressée »). Il dit mal ce qui **arrive** (« quand… faire ceci, puis cela »). Le § 7 de docs/45 compare cinq options et recommande l'option C : stocker des réactions et les faire jouer par un petit exécuteur déterministe.
 
@@ -36,7 +36,7 @@ Le circuit (un niveau par signal, réévalué à chaque pas) dit bien ce qui **d
 ## Conséquences
 
 - « Ouvrir, attendre, fermer », « basculer », « trois appuis », « une seule fois », « répéter 5 fois au milieu », « afficher un message », « quand le niveau commence » s'écrivent sans bloc caché. La scène `?scene=reactions` en joue quatre jusqu'à ses objectifs.
-- Le joueur ne paie rien dans les salles existantes, et l'exécuteur coûte peu là où il sert : mesures dans [STATUS](../STATUS.md).
+- Le joueur ne paie rien dans les salles existantes, et l'exécuteur coûte peu là où il sert : mesures dans [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).
 - Deux écritures cohabitent : les réactions (stockées) et le câblage (fils, blocs, suites de l'ADR 0077). Le maître unique évite les conflits sur une entrée.
 - Supprimer dans « Construire » un objet nommé par une réaction est refusé, comme pour un fil ou un objectif.
 
@@ -50,4 +50,4 @@ Le circuit (un niveau par signal, réévalué à chaque pas) dit bien ce qui **d
 
 ## Vérification
 
-`tests/reactions.test.ts` et `tests/reaction-words.test.ts` (unitaires) ; `tests/e2e/reactions.spec.ts` (navigateur, 1440 × 900 et 1024 × 600) ; `npm run bench:sim` avant / après et `npm run bench:reactions` ; commandes et résultats dans [STATUS](../STATUS.md).
+`tests/reactions.test.ts` et `tests/reaction-words.test.ts` (unitaires) ; `tests/e2e/reactions.spec.ts` (navigateur, 1440 × 900 et 1024 × 600) ; `npm run bench:sim` avant / après et `npm run bench:reactions` ; commandes et résultats dans [STATUS](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/STATUS.md).

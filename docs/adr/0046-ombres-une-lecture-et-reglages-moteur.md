@@ -1,10 +1,10 @@
 # ADR 0046 — Ombres à une lecture commutées par uniforme, réglages moteur du niveau (schéma v20)
 
-Date : 2026-12-02. Statut : accepté, **implémenté et testé, non qualifié matériel**. Applique le lot LO-1 (A1) de l'[audit 38](../38-audit-eclairage-ombres.md), M1 de docs/32 et le § 2 de l'[ADR 0045](0045-budget-lumiere-complet-et-lumieres-fixes.md).
+Date : 2026-12-02. Statut : accepté, **implémenté et testé, non qualifié matériel**. Applique le lot LO-1 (A1) de l'[audit 38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md), M1 de docs/32 et le § 2 de l'[ADR 0045](0045-budget-lumiere-complet-et-lumieres-fixes.md).
 
 ## Contexte
 
-Three.js r187 lit la carte d'ombre cinq fois par pixel et par lumière à ombre (disque de Vogel tourné par un bruit : une racine, un sinus et un cosinus par lecture). L'audit du moteur ([docs/engine/04](../engine/04-audit-cpu-gpu-memoire.md)) montre que plus de 95 % du temps d'une image est du remplissage de pixels ; ce filtrage en est le premier poste dans une salle éclairée.
+Three.js r187 lit la carte d'ombre cinq fois par pixel et par lumière à ombre (disque de Vogel tourné par un bruit : une racine, un sinus et un cosinus par lecture). L'audit du moteur ([docs/engine/04](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/04-audit-cpu-gpu-memoire.md)) montre que plus de 95 % du temps d'une image est du remplissage de pixels ; ce filtrage en est le premier poste dans une salle éclairée.
 
 Deux voies existaient : le type d'ombre du renderer (`BasicShadowMap`), qui change tous les shaders, perd le filtrage matériel et ne se règle pas par lumière ; ou un correctif du morceau de shader.
 

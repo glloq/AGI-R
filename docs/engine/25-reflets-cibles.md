@@ -1,6 +1,6 @@
 # 25 — Reflets de l'environnement sur les seuls matériaux qui les montrent (E2)
 
-État : **implémenté et testé** (unitaire, navigateur, banc de rendu). Gain mesuré en rendu logiciel seulement : **NON QUALIFIÉ**. **Aspect du profil « Qualité » changé, à valider à l'œil.** Décision : [ADR 0061](../adr/0061-reflets-cibles.md). Applique la proposition E2 de [docs/38](../38-audit-eclairage-ombres.md) (lot LO-6) ; réduit le constat H10.
+État : **implémenté et testé** (unitaire, navigateur, banc de rendu). Gain mesuré en rendu logiciel seulement : **NON QUALIFIÉ**. **Aspect du profil « Qualité » changé, à valider à l'œil.** Décision : [ADR 0061](../adr/0061-reflets-cibles.md). Applique la proposition E2 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) (lot LO-6) ; réduit le constat H10.
 
 ## 1. Le défaut
 
@@ -79,7 +79,7 @@ Luminance moyenne de l'image au départ de la scène (0 à 1), 1280×720 :
 
 ### 4.4 Suite : le reflet seul
 
-Les captures de `materials` ont montré R‑01 et le métal encore éclairés par la part diffuse de l'environnement. Elle est retirée dans le lot suivant ([26 § 4](26-tri-des-propositions-d-eclairage.md)) : les luminances de « Qualité » du § 4.2 baissent encore (tableau de 26 § 4.3), la cadence ne change pas.
+Les captures de `materials` ont montré R‑01 et le métal encore éclairés par la part diffuse de l'environnement. Elle est retirée dans le lot suivant ([26 § 4](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/26-tri-des-propositions-d-eclairage.md)) : les luminances de « Qualité » du § 4.2 baissent encore (tableau de 26 § 4.3), la cadence ne change pas.
 
 ## 5. Tests
 
@@ -93,4 +93,4 @@ Les captures de `materials` ont montré R‑01 et le métal encore éclairés pa
 - **Mesuré en rendu logiciel.** Sur une vraie carte, la lecture de l'environnement coûte moins par pixel : le gain sera plus faible. À mesurer avec la qualification matérielle.
 - **Seuil net** : une face à 0,46 de rugosité ne reflète rien, une face à 0,45 reflète. Un auteur le règle face par face.
 - **Recompilation** d'un matériau quand il gagne ou perd l'environnement : au changement de profil ou de salle seulement.
-- **Reflets dans « Normal »** (ouverts par E2 dans l'audit) : essayés ensuite, −17 à −18 % sur trois scènes sur cinq en rendu logiciel, écartés ([26 § 2.3](26-tri-des-propositions-d-eclairage.md)).
+- **Reflets dans « Normal »** (ouverts par E2 dans l'audit) : essayés ensuite, −17 à −18 % sur trois scènes sur cinq en rendu logiciel, écartés ([26 § 2.3](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/26-tri-des-propositions-d-eclairage.md)).

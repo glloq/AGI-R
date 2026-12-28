@@ -125,7 +125,7 @@ Même défaut de forme en édition : `View.setLinks` remplaçait les attributs d
 
 Vérifié par `tests/lit-material.test.ts` et `tests/e2e/warmup.spec.ts` (aucune source liée deux fois dans la Vitrine). Gain : un tiers de liaisons en moins et un préchauffage terminé 1,5 s plus tôt en rendu logiciel ; l'effet sur une vraie carte, où la liaison coûte davantage qu'ici, est **NON MESURÉ**.
 
-**Anomalie de l'audit levée.** [04 § 5](04-audit-cpu-gpu-memoire.md) relevait « 59 programmes liés en Éco contre 23 dans les deux autres profils sur B06 ». Ce n'était pas un écart entre profils : le préchauffage compile un matériau par image peinte, et le protocole court lisait le compteur avant sa fin. L'Éco, qui peint le plus d'images par seconde, était simplement le plus avancé. À la fin du préchauffage, les totaux sont ceux du tableau.
+**Anomalie de l'audit levée.** [04 § 5](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/04-audit-cpu-gpu-memoire.md) relevait « 59 programmes liés en Éco contre 23 dans les deux autres profils sur B06 ». Ce n'était pas un écart entre profils : le préchauffage compile un matériau par image peinte, et le protocole court lisait le compteur avant sa fin. L'Éco, qui peint le plus d'images par seconde, était simplement le plus avancé. À la fin du préchauffage, les totaux sont ceux du tableau.
 
 ## 8. Environnement de reflets (Qualité) — tâche longue expliquée, fuite corrigée (ADR 0051)
 
@@ -187,7 +187,7 @@ Script : −32 à −36 %. Travail natif du navigateur : −33 à −39 %. Les �
 
 ## 10. Corps des mécanismes immobiles fusionnés au décor — mesuré, écarté (D26)
 
-Recommandation 1 de [06 § 7](06-audit-geometrie.md). Essai complet au commit `c531d7b`, retiré au commit suivant : en jeu, le corps d'un mécanisme qui ne bouge, ne tourne, ne disparaît ni ne se déforme jamais (interrupteur, porte logique, capteur, socle, terminal, lampe…) rejoignait les lots statiques ; seul son voyant restait un objet. Trait `still` par type de mécanisme, règle partagée avec le manifeste, trois tests (aucun mécanisme « immobile » ne bouge dans les 79 salles pendant une conduite ; corps fusionné + voyant = objet entier, même matériau, même rôle d'ombre, même place).
+Recommandation 1 de [06 § 7](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/06-audit-geometrie.md). Essai complet au commit `c531d7b`, retiré au commit suivant : en jeu, le corps d'un mécanisme qui ne bouge, ne tourne, ne disparaît ni ne se déforme jamais (interrupteur, porte logique, capteur, socle, terminal, lampe…) rejoignait les lots statiques ; seul son voyant restait un objet. Trait `still` par type de mécanisme, règle partagée avec le manifeste, trois tests (aucun mécanisme « immobile » ne bouge dans les 79 salles pendant une conduite ; corps fusionné + voyant = objet entier, même matériau, même rôle d'ombre, même place).
 
 Outil : `tools/engine-audit/draw-calls.mjs`. Le robot tourne sur place, chaque appel de dessin WebGL de la page est compté par image dessinée (la caméra suit le robot : le compte change avec ce qui est en vue). 1280×720, 6 s par passe. Fichiers `data/draw-calls-*.json`.
 
@@ -221,7 +221,7 @@ Outil : `tools/engine-audit/draw-calls.mjs`. Le robot tourne sur place, chaque a
 
 ## 11. Outils d'édition de `View` dans le Player — mesuré, laissé en l'état (D27)
 
-Question de l'audit structurel ([01 § 10](01-audit-structurel.md)) : `View` porte les outils de l'éditeur (sélection, gizmo, coupe des murs, fils de signaux, fantôme, aperçu, masquage, lumière d'édition), et le Player charge `View`. Combien pèsent-ils dans son téléchargement ?
+Question de l'audit structurel ([01 § 10](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/01-audit-structurel.md)) : `View` porte les outils de l'éditeur (sélection, gizmo, coupe des murs, fils de signaux, fantôme, aperçu, masquage, lumière d'édition), et le Player charge `View`. Combien pèsent-ils dans son téléchargement ?
 
 **Protocole.** Dans une copie jetable, le corps des onze méthodes d'édition de `src/rendering/view.ts` (`setSelection`, `buildGizmo`, `setGizmo`, `cutAway`, `setLinks`, `setGhost`, `upsertEntity`, `removeEntity`, `setPreview`, `setHidden`, `setEditLight` : 7 294 octets de source) est vidé, puis `npm run build`. C'est une **borne haute** : un vrai découpage garde les champs, les appels et une interface.
 
@@ -268,7 +268,7 @@ Détail : [25 § 4](25-reflets-cibles.md). `draw-calls.mjs`, 1280×720, « Quali
 
 ## 17. Bornes hautes des propositions d'éclairage restantes (D34 à D36)
 
-Détail : [26](26-tri-des-propositions-d-eclairage.md). Constructions jetables où le travail visé est supprimé, comparées à la construction courante, deux passes alternées, `draw-calls.mjs`, 1280×720, rendu logiciel, **NON QUALIFIÉ**.
+Détail : [26](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/engine/26-tri-des-propositions-d-eclairage.md). Constructions jetables où le travail visé est supprimé, comparées à la construction courante, deux passes alternées, `draw-calls.mjs`, 1280×720, rendu logiciel, **NON QUALIFIÉ**.
 
 | Borne | Données | Écart en images par seconde |
 |---|---|---|

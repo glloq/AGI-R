@@ -13,7 +13,7 @@ import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
 import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { thumbnail } from './surface-preset-picker';
-import { mountTubeTool, type TubeProfile } from './tube-tool';
+import { mountTubeTool, SHAPE_NAMES, type TubeProfile } from './tube-tool';
 import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
 import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
@@ -217,7 +217,7 @@ function routeName(route: Route): string {
   if (route.profile === 'floor-line' && isWear(route)) return numberedName(route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé', route.id);
   if (route.profile === 'floor-line') return numberedName('Marquage', route.id);
   if (route.profile === 'pipe') return numberedName(route.solid ? 'Tuyau solide' : 'Tuyau', route.id);
-  if (route.profile === 'glow') return numberedName(route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
+  if (route.profile === 'glow') return numberedName(route.shape ? SHAPE_NAMES[route.shape.kind] : route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
   if (route.profile === 'barrier') return numberedName(({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind], route.id);
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return numberedName(kind, route.id);

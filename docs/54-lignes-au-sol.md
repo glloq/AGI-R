@@ -230,20 +230,6 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 - une icône ajoutée à `icons.ts`, qui est dans le jeu : le SVG est maintenant dans l'outil ;
 - les constantes de `room.ts` (`ROUTE_COLORS`, `routeSchema`…) importées par l'outil : chaque export de plus coûte des octets au bloc `room` du jeu. L'outil n'en importe que les types, et une copie de `ROUTE_LIMITS` est vérifiée par un test.
 
-## 8. Lots, tests et qualification
-
-| Lot | Contenu | Tests |
-|---|---|---|
-| **L0** ✅ | Schéma v55 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
-| **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
-| **L2** ✅ | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
-| **L3** ✅ | Supports mobiles (trappes) | Unitaires : règles d'un support, morceau découpé à la hauteur du couvercle sans contremarche, plafond de 4, scène du Lab ; navigateur : la plaque ouvre la trappe et le morceau bascule de 0 à 90° avec elle |
-| **L4** ✅ (fait avec T2, docs/55 § 7.1) | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur (`tests/resource-monitor.test.ts`, `tests/e2e/tube-tool.spec.ts`) |
-
-**Scène de qualification** (Lab, « Lignes au sol ») : deux pièces reliées par une porte, une trappe de sol, un établi, une armoire et une chaise. Elle contient les quatre styles, des flèches et une ligne contournée.
-
-On y mesure, en Éco et en Normal : les appels de dessin (+1 attendu, +1 par trappe), les triangles, le temps de génération au chargement, le temps du calcul d'itinéraire, et la tenue des 20 i/s en édition pendant le glissement d'une ancre.
-
 ## 9. Ce qui est exclu de la v55
 
 - Lignes qui grimpent un meuble haut ou une plateforme de plus d'un pas sans rampe ni escalier : elles restent au sol, dessous.
