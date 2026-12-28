@@ -4,7 +4,7 @@
 import type { Entity } from '../../room';
 import { SLIDE, TABLE } from './02-formes';
 import { box, painted, picture, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
-import { along, band, covering, form, framed, glow, hung, round, symbol } from './surfaces';
+import { along, band, form, framed, glow, hung, round, symbol } from './surfaces';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 
@@ -22,7 +22,6 @@ function stockage({ put, add }: Kit) {
 /** The waiting room: worn panelling for people, a brand-new lit stand for robots, one after the other. */
 function accueil({ put, add }: Kit) {
   add(
-    covering('sol-robots', 'Sol neuf du stand', [6.08, 19.92], [5.45, 8.92], ['resin', '#cfdbe2']),
     // West, seen on the way back only: the two eras face to face.
     sign('ouest-bienvenue', 'BIENVENUE AUX ROBOTS', [6.085, 2.5, 7.15], 'east', [3, 0.34], { background: '#d8452e', color: '#ffe9a8' }),
     picture('ouest-affiche', 'Publicité · force robotique', 'robot-poster', [6.085, 1.75, 6.3], 'east', [0.8, 1.05]),
@@ -73,8 +72,6 @@ function mobilite({ put, add }: Kit) {
 function observation({ put, add }: Kit) {
   add(
     form('rideau-direction', 'Rideau de la direction', 'curtain', { w: 3.9, h: 3.54, open: 0.8 }, [15, 1.82, 12.14], '#c22c34', { surface: undefined } as Partial<Entity>),
-    covering('tapis-entree', 'Tapis de la direction', [15.95, 19.9], [14.55, 15.45], ['carpet', '#d8404a']),
-    covering('tapis-sortie', 'Tapis de la direction', [10.1, 14.05], [14.55, 15.45], ['carpet', '#d8404a']),
     framed('courbe-recales', 'Candidats recalés, par heure', 'chart', [10.085, 1.8, 13.1], 'east', [1.2, 0.8], 'metal'),
     sign('courbe-recales-nom', 'CANDIDATS RECALÉS', [10.085, 1.3, 13.1], 'east', [1.2, 0.14], { background: '#7a2420', color: '#ffe9a8' }),
     sign('silence', 'SILENCE\nON VOUS JUGE', [10.085, 1.8, 16.9], 'east', [1.3, 0.5], { background: '#7a2420', color: '#ffe9a8' }),

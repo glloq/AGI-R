@@ -74,11 +74,12 @@ export function tallRoomPieces(plan: FloorPlan, room: PlanRoom): { storey: numbe
 
 /** The upper parts of a tall room, as rooms of the storeys it crosses. */
 function piecesAsRooms(plan: FloorPlan, room: PlanRoom): PlanRoom[] {
-  const { raise: _raise, elevation: _elevation, skirting: _skirting, wallBases: _wallBases, ...rest } = room;
+  const { raise: _raise, elevation: _elevation, skirting: _skirting, wallBases: _wallBases, floorZones: _floorZones, ...rest } = room;
   void _raise;
   void _elevation;
   void _skirting;
   void _wallBases;
+  void _floorZones;
   const pieces = tallRoomPieces(plan, room);
   return pieces.map((piece, index) => ({ ...rest, id: `${room.id}-haut-${index + 1}`, storey: piece.storey, height: piece.height, open: true, lights: index === pieces.length - 1 ? room.lights : false }) as PlanRoom);
 }

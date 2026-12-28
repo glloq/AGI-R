@@ -2,7 +2,7 @@
 // room, on its walls, its floor and its ceiling, as in level 1. Nothing here is played: what is solid
 // stands along the walls, out of the lines of sight of the tests and of the path of R-01.
 import { poster, painted, shutPlates, sign, type NiveauPart } from '../niveau-1/commun';
-import { band, covering, framed, glow, hung, round, symbol } from '../niveau-1/surfaces';
+import { band, framed, glow, hung, round, symbol } from '../niveau-1/surfaces';
 import { INK, NAVY, PAPER, ROOMS, SHUT_DOORS, YELLOW } from './commun';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
@@ -15,7 +15,6 @@ const ring = (x: number, y: number, z: number, radius: number): Point[] =>
 /** The airlock: ribbed metal, safety stripes, a queue for one. */
 function sas({ put, add }: Kit) {
   add(
-    covering('sas-sol', 'Tapis du sas', [0.08, 3.92], [2, 3.8], ['tread-plate', '#b9c6ce']),
     sign('sas-compteur', 'JOURS SANS EMBAUCHE\n412', [0.72, 1.72, 3.915], 'north', [0.95, 0.42], { background: '#1e8a4c' }),
     sign('sas-attente', 'Appelé : 0003', [2.42, 1.78, 0.085], 'south', [0.62, 0.18], { background: '#14181b', color: '#ff6a3a' }),
   );
@@ -26,7 +25,6 @@ function sas({ put, add }: Kit) {
 function optique({ put, add }: Kit) {
   add(
     // The reading lane: a pale floor that leads the eye to it.
-    covering('lecture-couloir', 'Couloir de lecture', [11.8, 15.9], [0.1, 2.68], ['resin', '#b5dbe8']),
     { ...painted('lecture-interdit', 'NE PAS FRANCHIR', [13.5, 1.4], [2.2, 0.34], '#c2392f'), yaw: 3 },
     sign('lecture-consigne', 'PLANCHE 1 : DERRIÈRE LA BARRIÈRE\nVotre zoom est fourni.', [15.895, 2.2, 1.4], 'west', [2.2, 0.36], { background: YELLOW, color: INK }),
     // The house watches the patient back.
@@ -45,7 +43,6 @@ function optique({ put, add }: Kit) {
 function memoire({ put, add }: Kit) {
   const note = (rank: number, text: string, x: number, y: number, tint: string) => sign(`rappel-${rank}`, text, [x, y, 7.085], 'south', [0.5, 0.42], { background: tint, color: INK, font: 'sans' });
   add(
-    covering('tapis-memoire', 'Tapis du pupitre', [12.4, 15.4], [11.6, 13.2], ['carpet', '#c08ad0']),
     // Reminders that remind of nothing.
     note(1, 'PENSER\nÀ Y PENSER', 9.5, 2.05, '#ffe066'), note(2, 'NE PAS\nOUBLIER', 9.45, 1.5, '#ff9fb0'), note(3, 'QUOI ?', 7.65, 1.55, '#9fe0c0'),
     framed('oublie-1', 'Portrait d’un collègue', 'portrait', [15.915, 2.1, 10.2], 'west', [0.6, 0.78]),
@@ -60,7 +57,6 @@ function memoire({ put, add }: Kit) {
 /** The store of memories, off test 05: nothing to do there, everything to see. */
 function reserve({ put, add }: Kit) {
   add(
-    covering('reserve-tapis', 'Chemin de la réserve', [3.9, 6.9], [11.9, 13.1], ['carpet', '#c08ad0']),
     sign('reserve-titre', 'SOUVENIRS DES ANCIENS STAGIAIRES', [5, 2.5, 8.585], 'south', [2.9, 0.28], { background: '#5a3d66' }),
     ...([[4, 'R-00', 'parti sans dire où'], [5, 'R-00 bis', 'parti sans dire quand'], [6, 'R-01', 'à venir']] as const).flatMap(([x, name, end], k) => [
       framed(`ancien-${k + 1}`, `Photo souvenir de ${name}`, k === 2 ? 'robot-poster' : 'machine-photo', [x, 1.75, 8.585], 'south', [0.7, 0.8], 'wood'),
@@ -77,13 +73,8 @@ function reserve({ put, add }: Kit) {
 
 /** Test 06: a small stadium. Red track, padded blue walls, a paid audience made of cardboard. */
 function sport({ put, add }: Kit) {
-  const track = ['resin', '#c2573f'] as const;
   add(
     // Red, the circuit; green, the cells it goes round.
-    covering('piste-1', 'Piste', [4, 23.92], [16.06, 23.92], track, 0.003), covering('piste-2', 'Piste', [12.06, 23.92], [14.08, 16.06], track, 0.003),
-    ...([[3, 4, 2], [3, 4, 3], [6, 7, 4], [9, 10, 3]] as const).map(([from, to, row], k) => covering(`pelouse-${k + 2}`, 'Pelouse (synthétique, comme l’ambiance)', [from * 2, to * 2 + 2], [14 + row * 2, 16 + row * 2], ['carpet', '#8fd69a'], 0.006)),
-    covering('pelouse', 'Pelouse (synthétique, comme l’ambiance)', [0.1, 3.94], [18.06, 23.88], ['carpet', '#8fd69a'], 0.003),
-    covering('ligne-finale', 'Ligne d’arrivée', [0.1, 3.94], [21.75, 22.1], ['checker', '#f4f6f6'], 0.005),
     // Over the first lane, read by who runs under them.
     ...([[5.4, 'PLUS VITE', '#c2392f'], [7.8, 'ENCORE PLUS VITE', '#2f6fae'], [10.2, 'TOURNEZ', '#2c8a4c']] as const).map(([x, text, background], k) => hung(`calicot-${k + 1}`, text, [x, 3.05, 17], 'west', [2, 0.5], 4, { background })),
     // Sponsors, on both sides of the first straight.
@@ -101,7 +92,6 @@ function sport({ put, add }: Kit) {
 /** The results: a ceremony with a carpet, gold and marble, for a provisional pass. */
 function bilan({ put, add }: Kit) {
   add(
-    covering('tapis-ceremonie', 'Tapis de cérémonie', [1.55, 3.35], [24.1, 27.6], ['carpet', '#b5303a']),
     sign('felicitations', 'FÉLICITATIONS (PROVISOIRES)', [1.55, 2.62, 29.915], 'north', [2.7, 0.3], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     ...[25.6, 26.5, 27.4].map((z, k) => symbol(`etoile-${k + 1}`, 'Étoile de mérite', 'star', [0.085, 2.4, z], 'east', 0.36, '#c9992e')),
     framed('direction', 'La direction vous regarde', 'portrait', [4.915, 1.75, 28.95], 'west', [0.62, 0.8]),

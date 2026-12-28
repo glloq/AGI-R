@@ -18,7 +18,7 @@ Tout comme recommandé, sauf : 3195 non ; 3180b, 3182b, 3182e, 3182f, 3184a, 318
 | Matière `painted` | toutes les boîtes | fait : `plaster` |
 | Nouveaux objets | 3180d, 3182h, 3184b, 3184c, 3185a à d, 3186a, 3186c, 3187b, 3187c, 3188c à e, 3189c, 3189d | fait : kit lot 43, formes « Socles et rideaux », assemblages « Scène, course et examens » |
 | Ouvertures dans les murets et cloisons | 3192, avec 3188a, 3189a, 3189b et 3189e | fait : murets et cloisons, utilisé au niveau 2 |
-| Zones de sol | 3193 | à faire |
+| Zones de sol | 3193 | fait : outil Pièces et inspecteur, tapis, pistes et pelouses des niveaux 1 et 2 |
 | Formes lumineuses | 3194 | à faire |
 
 ## Objets

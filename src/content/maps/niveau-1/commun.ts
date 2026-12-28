@@ -13,6 +13,11 @@ const HEIGHT = 2.8;
 export type Rect = readonly [x: number, z: number, width: number, depth: number];
 type PlanRoom = FloorPlanInput['rooms'][number];
 type WallBases = NonNullable<PlanRoom['wallBases']>;
+/** A zone of the floor of a room (question 3193), given in the level's metres: a rug, a track, a lawn. */
+export const floorZone = ([x, z]: Rect, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [material, tint]: readonly [string, string]) => {
+  const near = (value: number) => Math.round(value * 1e4) / 1e4;
+  return { x: near(x0 - x), z: near(z0 - z), width: near(x1 - x0), depth: near(z1 - z0), finish: { material, tint } } as NonNullable<PlanRoom['floorZones']>[number];
+};
 export const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: RoomTheme, extra: Partial<PlanRoom> & { light?: RoomLightMode } = {}): PlanRoom => ({
   id, label, x, z, width, depth, theme,
   floor: ROOM_THEMES[theme].floor, ceiling: ROOM_THEMES[theme].ceiling, walls: ROOM_THEMES[theme].walls, ...extra,
@@ -81,10 +86,10 @@ export function niveau1Plan(): FloorPlanInput {
     ambience: { level: 0.75, shadows: false },
     rooms: [
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
-      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
+      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, floorZones: [floorZone(RECTS.accueil, [6, 20], [5.45, 9], ['resin', '#cfdbe2'])], height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { wallBases: WALL_BASES.formes!, height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
       room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { wallBases: WALL_BASES.mobilite!, height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { wallBases: WALL_BASES.observation!, height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { wallBases: WALL_BASES.observation!, floorZones: ([[16, 20], [10, 14]] as const).map(side => floorZone(RECTS.observation, side, [14.55, 15.45], ['carpet', '#d8404a'])), height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),
     ],

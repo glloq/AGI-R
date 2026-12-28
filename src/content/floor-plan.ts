@@ -1,3 +1,4 @@
+import { FLOOR_ZONE, zoneLayers, zonePieces } from './floor-zones';
 import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
@@ -845,6 +846,40 @@ function wallBaseEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
   }));
 }
 
+/**
+ * The zones of the rooms' floors (question 3193, `floor-zones.ts`): thin sheets inside the walls, one entity per
+ * zone and one for its border. A sheet stands just off those it covers.
+ */
+function floorZoneEntities(plan: FloorPlan): Entity[] {
+  const half = plan.wall / 2;
+  return plan.rooms.flatMap(room => {
+    const zones = room.floorZones;
+    if (!zones) return [];
+    // The floor between the walls: two parts of one room touch without a wall.
+    const rects = roomRects(room), open = (x: number, z: number) => rects.some(rect => x > rect.x && x < rect.x + rect.width && z > rect.z && z < rect.z + rect.depth);
+    const parts = rects.map(rect => {
+      const [cx, cz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2], edge = (inside: boolean) => (inside ? 0 : half);
+      const [w, e, n, s] = [edge(open(rect.x - 0.01, cz)), edge(open(rect.x + rect.width + 0.01, cz)), edge(open(cx, rect.z - 0.01)), edge(open(cx, rect.z + rect.depth + 0.01))];
+      return { x: rect.x + w, z: rect.z + n, width: rect.width - w - e, depth: rect.depth - n - s };
+    });
+    const layers = zoneLayers(zones), base = roomFloorY(room);
+    return zones.flatMap((zone, index) => {
+      const { inner, border } = zonePieces(room, zone, parts), tall = FLOOR_ZONE.lift + layers[index]! * FLOOR_ZONE.over;
+      const sheet = (pieces: readonly Rect[], line: boolean): Entity[] => {
+        if (!pieces.length) return [];
+        const { minX, maxX, minZ, maxZ } = bounds(pieces), share = (value: number, low: number, high: number) => Math.min(1, Math.max(0, (value - low) / (high - low)));
+        return [{
+          id: `plan-floorzone-${room.id}-${index + 1}${line ? '-border' : ''}`, label: nameOf(`${line ? 'Bordure de la zone' : 'Zone de sol'} · ${room.label}`), structure: 'floor', solid: false, castShadow: false, mesh: { outline: false },
+          position: [(minX + maxX) / 2, base + tall / 2, (minZ + maxZ) / 2], size: [maxX - minX, tall, maxZ - minZ],
+          ...(line ? { color: zone.border!.color, surface: { material: 'plaster', tint: zone.border!.color } } : { color: colourOf(zone.finish, '#6f7a80'), surface: finishOf(zone.finish) }),
+          ...(pieces.length > 1 ? { colliders: pieces.map(rect => ({ min: [share(rect.x, minX, maxX), 0, share(rect.z, minZ, maxZ)], max: [share(rect.x + rect.width, minX, maxX), 1, share(rect.z + rect.depth, minZ, maxZ)] })) } : {}),
+        } as unknown as Entity];
+      };
+      return [...sheet(inner, false), ...sheet(border, true)];
+    });
+  });
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
@@ -856,7 +891,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to, plan.wall).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + wallBaseEntities(plan, segments).length + doorFrames(plan, segments).length;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + wallBaseEntities(plan, segments).length + floorZoneEntities(plan).length + doorFrames(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -1228,6 +1263,8 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
   entities.push(...skirtingEntities(plan, segments));
   // Coverings of the foot of the walls (question 3191).
   entities.push(...wallBaseEntities(plan, segments));
+  // Zones of the floors (question 3193).
+  entities.push(...floorZoneEntities(plan));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);

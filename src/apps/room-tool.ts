@@ -13,6 +13,7 @@
  *   outwards it grows, from outside into it it is notched, wall to wall it is split).
  * - « Pilier » : a click in a room adds a pillar.
  */
+import { FLOOR_ZONE, newFloorZone } from '../content/floor-zones';
 import { partLengths } from '../content/wall-openings';
 import { mountOpenings } from './wall-openings-panel';
 import type { Entity, FloorPlan, Room } from '../content/room';
@@ -65,14 +66,14 @@ export interface RoomHost {
   inspect?(settings: HTMLElement | undefined): void;
 }
 
-export type RoomMode = 'pick' | 'room' | 'shape' | 'partition' | 'pillar' | 'stairs' | 'hatch' | 'well' | 'lift' | 'core';
+export type RoomMode = 'pick' | 'room' | 'shape' | 'partition' | 'pillar' | 'zone' | 'stairs' | 'hatch' | 'well' | 'lift' | 'core';
 /**
  * What the tool shows (CONSTRUIRE-4, ESC-1): « Pièces » shapes rooms, walls, pillars, holes; « Escaliers
  * et ascenseurs » the ways between storeys (stair cores over several storeys, stairs, lifts).
  */
 export type RoomSection = 'rooms' | 'climb';
 const CLIMB_MODES: readonly RoomMode[] = ['pick', 'core', 'stairs', 'lift'];
-const ROOM_MODES: readonly RoomMode[] = ['pick', 'room', 'shape', 'partition', 'pillar', 'hatch', 'well'];
+const ROOM_MODES: readonly RoomMode[] = ['pick', 'room', 'shape', 'partition', 'pillar', 'zone', 'hatch', 'well'];
 /** One line under the tool, the rest on hover. */
 const SHORT_HELP: Record<RoomSection, string> = {
   rooms: 'Dans la vue : cliquez une pièce pour la choisir, glissez son sol ou un mur.',
@@ -259,6 +260,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <button type="button" data-room-mode="shape" data-room-section="rooms" title="Clic à chaque angle sur le sol : une pièce de toute forme (en L, en U…) ; le premier point ou Entrée la ferme, Retour arrière retire le dernier angle">⌐ Pièce libre</button>
       <button type="button" data-room-mode="partition" data-room-section="rooms" title="Glisser dans une pièce : une cloison droite (d’un mur au mur d’en face : la pièce est coupée en deux). Cliquer sans glisser : un mur en ligne brisée, angle par angle (Entrée ou le dernier angle pour finir)">┃ Cloison</button>
       <button type="button" data-room-mode="pillar" data-room-section="rooms" title="Un clic dans une pièce : un pilier de 30 cm">▪ Pilier</button>
+      <button type="button" data-room-mode="zone" data-room-section="rooms" title="Glisser sur le sol d’une pièce : un tapis, une piste, une pelouse, avec sa matière, sa couleur et une bordure au choix">▨ Zone de sol</button>
       <button type="button" data-room-mode="stairs" data-room-section="climb" title="Un clic dans une pièce : un escalier vers l’étage du dessus">▤ Escalier simple</button>
       <button type="button" data-room-mode="hatch" data-room-section="rooms" title="Un clic dans une pièce d’un étage : une trappe de sol vers la pièce du dessous">⊡ Trappe</button>
       <button type="button" data-room-mode="well" data-room-section="rooms" title="Un clic dans une pièce d’étage : un trou ouvert dans le sol (2 × 2 m, plus petit s’il le faut), garde-corps compris ; R-01 qui y passe tombe à l’étage du dessous">◫ Trémie</button>
@@ -334,6 +336,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   const q = <T extends Element>(selector: string) => (element.querySelector<T>(selector) ?? inspector.querySelector<T>(selector))!;
   // The rest of the chosen room (PIECES-9): style in pictures, surfaces, lamps, light, skirting, network.
   const card = mountRoomCard({
+    drawZone: () => element.querySelector<HTMLButtonElement>('[data-room-mode="zone"]')!.click(),
     level: () => host.room(),
     edit(make, done) {
       const ok = edit(sp => ({ plan: floorPlanSchema.parse(make(sp)) }));
@@ -668,7 +671,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     } else if (drag?.what === 'draw' && drag.moved) {
       const rect = draftRect(sp, drag);
       // A stair core (ESC-1): red while too small for its stairs or lift.
-      const need = mode === 'core' ? coreNeeds(core.kind, core.climber, undefined, core.to - storey) : { length: 1, across: 1 };
+      const need = mode === 'zone' ? { length: FLOOR_ZONE.least, across: FLOOR_ZONE.least } : mode === 'core' ? coreNeeds(core.kind, core.climber, undefined, core.to - storey) : { length: 1, across: 1 };
       const fits = Math.max(rect.width, rect.depth) >= need.length - EPS && Math.min(rect.width, rect.depth) >= need.across - EPS;
       out.push(...rectOutline([rect], base, fits ? DRAFT : BAD));
     }
@@ -693,7 +696,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     return roomAt(sp, current.start[0], current.start[1]) ? rectBetween(current.start, current.to, step()) : snapToWalls(sp, rectBetween(current.start, current.to), 0.45, step()).rect;
   }
   const snapped = (point: Point): Point => [fixed(snapTo(point[0], step())), fixed(snapTo(point[1], step()))];
-  const drawing = () => mode === 'room' || mode === 'shape' || mode === 'partition' || mode === 'core';
+  const drawing = () => mode === 'room' || mode === 'zone' || mode === 'shape' || mode === 'partition' || mode === 'core';
   /** What a click at this ground point would lay (ESC-2): simple stairs or a stair core, seen before. */
   function previewAt(at: Point): typeof hoverShape {
     const whole = plan();
@@ -1183,6 +1186,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     say(mode === 'core' && core.kind === 'lift' ? 'Cliquez sur le sol, près du mur d’une pièce : l’ascenseur (sa gaine vue avant le clic) dessert cet étage jusqu’à celui choisi ci-dessous, un bouton d’appel à chaque étage, un panneau d’étages dans la cabine. Molette : tourner la porte.'
       : mode === 'core' ? 'Cliquez sur le sol, près du mur d’une pièce : la cage (la taille qu’il faut, vue avant le clic) monte de cet étage jusqu’à celui choisi ci-dessous. Molette : tourner. Ou glissez un rectangle pour une autre taille.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
       : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
+        : mode === 'zone' ? 'Glissez sur le sol d’une pièce : la zone prend ce rectangle.'
         : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux. Ou cliquez angle par angle : un mur en ligne brisée (Entrée pour finir).'
           : mode === 'well' ? 'Cliquez dans une pièce d’étage : un trou ouvert s’y perce dans le sol, garde-corps autour ; R-01 qui y passe tombe à l’étage du dessous.'
           : mode === 'lift' ? 'Cliquez dans une pièce : un ascenseur de 1,2 × 1,2 m y monte à l’étage du dessus (depuis le dernier étage : il descend). Le tank replié le prend aussi.'
@@ -1470,6 +1474,18 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       }
       return;
     }
+    if (done.what === 'draw' && mode === 'zone') {
+      const sp = level(), rect = rectBetween(done.start, done.to, step()), room = sp && roomAt(sp, done.start[0], done.start[1]);
+      if (!room) return say('Commencez la zone sur le sol d’une pièce.');
+      if (rect.width < FLOOR_ZONE.least || rect.depth < FLOOR_ZONE.least) return say('Glissez un rectangle sur le sol : la zone prend cette taille.');
+      if ((room.floorZones?.length ?? 0) >= FLOOR_ZONE.most) return say(`Une pièce a au plus ${FLOOR_ZONE.most} zones de sol.`);
+      if (edit(plan => ({ plan: { ...plan, rooms: plan.rooms.map(item => (item.id === room.id ? { ...item, floorZones: [...item.floorZones ?? [], newFloorZone(item, rect)] } : item)) } }))) {
+        selected = room.id;
+        card.open('floor-zones');
+        say('Zone de sol posée : matière, couleur et bordure dans l’inspecteur, ou tracez la suivante.', 'info');
+      }
+      return;
+    }
     if (done.what === 'draw' && mode === 'partition') {
       const [a, b] = [snapped(done.start), snapped(done.to)];
       // A click (no drag): the first corner of a wall in a broken line, ended by Entrée or its last corner.
@@ -1708,7 +1724,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         }
         return true;
       }
-      if (mode === 'room' || mode === 'pillar' || mode === 'hatch' || mode === 'well' || mode === 'partition' || mode === 'stairs' || mode === 'lift' || mode === 'core') {
+      if (mode === 'room' || mode === 'zone' || mode === 'pillar' || mode === 'hatch' || mode === 'well' || mode === 'partition' || mode === 'stairs' || mode === 'lift' || mode === 'core') {
         // The storey of the bar (PIECES-4): a click over a storey seen below draws on the one shaped.
         const y = storeyElevation(whole, storey);
         const at = onPlane(event.clientX, event.clientY, y);

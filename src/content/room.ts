@@ -1111,6 +1111,14 @@ export const floorPlanSchema = z.strictObject({
       height: num(0.2, 4), finish: planFinish, trim: z.optional(color),
     })).check(z.minLength(1), z.maxLength(8))),
     /**
+     * Zones of the floor (question 3193, optional field: no new version): a rug, a track, a lawn. `x`, `z`: from
+     * the room's north-west corner, so that a zone follows its room; `border`: a band inside its edge.
+     */
+    floorZones: z.optional(z.array(z.strictObject({
+      x: coordinate, z: coordinate, width: num(0.1, 100), depth: num(0.1, 100), finish: planFinish,
+      border: z.optional(z.strictObject({ width: num(0.01, 1), color })),
+    })).check(z.minLength(1), z.maxLength(16))),
+    /**
      * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
      */
@@ -2291,8 +2299,8 @@ export const roomDocumentSchema = z.strictObject({
   const carryKeys = new Set<string>();
   const printed = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount, structure }, index) => {
-    // A zone may be several boxes (v92, PL-29: the volume of a whole duct), as may the panels a wall wears; then its colliders are its parts.
-    const volume = !solid && (mechanism?.type === 'zone' || (structure === 'wall' && !mechanism));
+    // A zone may be several boxes (v92, PL-29: the volume of a whole duct), as may the panels a wall wears and the border of a floor's zone; then its colliders are its parts.
+    const volume = !solid && (mechanism?.type === 'zone' || ((structure === 'wall' || structure === 'floor') && !mechanism));
     if (colliders && !volume && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe (ou une zone) peut avoir des boîtes de collision.' });
     }
