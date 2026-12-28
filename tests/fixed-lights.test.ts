@@ -160,16 +160,15 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
   it('range les lampes allumées par pièce : un sommet ne lit que celles de la sienne, et celles hors des pièces (docs/209)', () => {
     const { shader } = compiled();
     const lamp = (x: number, power: number, room = 0) => ({ position: new T.Vector3(x, 2, 0), color: new T.Color(power, power, power), range: 6, room });
-    writeFixedLights([lamp(1, 0), lamp(2, 3, 2), lamp(3, 0, 1), lamp(4, 5, 1), lamp(5, 1), lamp(6, 1, 2.4)]);
+    writeFixedLights([lamp(1, 0), lamp(2, 3, 2), lamp(3, 0, 1), lamp(4, 5, 1), lamp(5, 1), lamp(6, 1, 2)]);
     expect(shader.uniforms.agiFixedCount!.value).toBe(4);
     expect(shader.uniforms.agiFixedCommon!.value).toBe(1);
     // Rooms 0, 1, 2 in turn; the order of the level inside a room.
     expect([0, 1, 2, 3].map(row => texel(shader, 0, row)[0])).toEqual([5, 4, 2, 6]);
     // The fourth column: first lamp and count of a room; a room without a lamp has none.
     expect([0, 1, 2, 3].map(room => texel(shader, 3, room).slice(0, 2))).toEqual([[0, 1], [1, 1], [2, 2], [0, 0]]);
-    // A spot gives its cone, a point lamp the « no cone » mark, a strip of a duct its own.
+    // A spot gives its cone, a point lamp the « no cone » mark.
     expect(texel(shader, 1, 1)[3]).toBe(-2);
-    expect(texel(shader, 1, 3)[3]).toBe(-3);
     writeFixedLights([{ ...lamp(0, 1), spot: { axis: new T.Vector3(0, -1, 0), coneCos: 0.8, penumbraCos: 0.9 }, room: 2 }]);
     expect([...texel(shader, 1, 0), texel(shader, 2, 0)[3]!].map(value => Number(value.toFixed(4)))).toEqual([0, -1, 0, 0.8, 0.9]);
     writeFixedLights([]);

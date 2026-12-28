@@ -54,9 +54,9 @@ describe('conduit en pente à travers un mur : R-01 passe', () => {
     });
   }
 
-  it('sur une pente douce, le trou du mur ne change pas', () => {
+  it('sur une pente douce, le trou du mur suit la coque, dalle comprise', () => {
     const { ducts, wall } = plan(-3, 3, 0.6);
     const [hole] = wallHoles(ducts, 'z', 0, -8, 8, wall);
-    expect(hole!.top - hole!.bottom).toBeCloseTo(0.34 + 0.05 + wall * 0.6 / 5.3, 2);
+    expect(hole!.top - hole!.bottom).toBeCloseTo(0.05 + 0.34 + 0.05 + wall * 0.6 / 5.3, 2);
   });
 });

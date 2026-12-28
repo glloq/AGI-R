@@ -82,6 +82,9 @@ export function contactPatches(entities: readonly Entity[], include: (entity: En
 /** Unit vector from a point towards the closest lit lamp (undefined in the dark or under the sun's own shadows). */
 export type TowardsLight = (position: readonly [number, number, number]) => { x: number; y: number; z: number } | undefined;
 
+/** A piece of a duct's shell (floor-plan-ducts.ts), and what the ids of its duct begin with. */
+const DUCT_SHELL = /^(plan-duct-.+-)(?:roof-)?\d+$/;
+
 /** Below this height an object casts no stretched shadow: its patch under it is enough. */
 const CAST_HEIGHT = 0.25;
 /** A wall or a partition (thin, long and tall): its base band is enough, its cast would fall behind it. */
@@ -136,8 +139,11 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
   /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
   const support = (x: number, z: number, y: number, ignore: string) => {
     let best = -Infinity;
+    // A duct does not stand on itself: its walls over its own raised floor darkened that whole floor,
+    // and not the slope after it (greg 2026-12-28, « afficher un conduit simple »).
+    const duct = DUCT_SHELL.exec(ignore)?.[1];
     for (const body of strips.get(Math.floor(x)) ?? []) {
-      if (body.id === ignore) continue;
+      if (body.id === ignore || (duct && body.id.startsWith(duct))) continue;
       const [bx, by, bz] = body.position;
       const [w, h, d] = body.size;
       if (Math.abs(x - bx) > w / 2 || Math.abs(z - bz) > d / 2) continue;

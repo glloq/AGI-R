@@ -193,3 +193,24 @@ parois coupées en entier par la vue en coupe, bouton « Téléporteur » direct
 `openings[].oneWay` (1 vers l'arrivée, −1 vers le départ) : capteur avant la grille du côté
 piégé, minuterie de 2 s en coulisses, une seule porte de téléportation. Dans l'autre sens la grille
 tient. Compte rendu : docs/status/2026-12-21-conduits-14.md.
+
+## 17. CONDUITS-16 (2026-12-28) : lumière et sol propres
+
+Demande de greg : « un conduit simple sans contamination de lumière non voulue ».
+
+- **Un conduit est fermé à la lumière des pièces**, éclairé ou non : lampes, ambiance, teinte de la
+  pièce, soleil et reflets s'arrêtent à sa coque. Un conduit sans lumière est noir, sauf la lueur de
+  la pièce près de ses bouches et la lampe de R-01.
+- **Un conduit éclairé a une lumière égale d'un bout à l'autre.** Ses bandeaux ne sont plus des
+  lampes : ils donnent une lueur au conduit entier (moyenne de ses bandeaux, avec leur couleur, leur
+  état et leur animation), et ne prennent plus de place parmi les lampes du niveau. Dans une pièce
+  sombre, la lueur sort par les bouches et les grilles.
+- **Le volume suit la pente d'un trait** (`ductShells`, room-mask.ts) : une boîte inclinée par pente
+  et une sous le toit qui monte déjà (`DUCT_SLOPE_LEAD`). Avant, jusqu'à 8 marches plates : elles
+  dessinaient les triangles, et chacune passait pour une bouche sur ses côtés.
+- **Le sol d'un conduit en hauteur traverse les murs** comme son toit : le trou du mur descend sous la
+  dalle (`holeBottom`), et la dalle va jusqu'au bord d'une bouche murale. Avant, on voyait le mur.
+- Les parois n'ombrent plus le sol de leur propre conduit (contact-shadows.ts).
+
+Un niveau enregistré avant ce lot a la nouvelle lumière tout de suite ; le nouveau sol vient à la
+première modification de son plan.

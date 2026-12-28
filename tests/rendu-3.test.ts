@@ -52,7 +52,11 @@ describe('lumière des conduits (note 86)', () => {
     expect(ductLightSpills(room.floorPlan as never, entities as never, [false, false])).toEqual([]);
     expect(ductLightSpills(room.floorPlan as never, room.entities as never, [true, true])).toEqual([]);
     const mask = new RoomLightMask(room.floorPlan as never, [true, true], false, entities as never);
-    expect(mask.ducts).toHaveLength(0);
+    // Fermé aux pièces comme un conduit noir ; ses bandeaux lui donnent une lueur, allumés seulement.
+    expect(mask.ducts).toHaveLength(1);
+    expect(mask.glowDucts(duct => (duct === 'conduit-1' ? [0.5, 0.6, 0.7] : undefined))).toBe(true);
+    expect(mask.glowDucts(() => [0.5, 0.6, 0.7])).toBe(false);
+    expect(mask.glowDucts(() => undefined)).toBe(true);
     expect(mask.spills).toHaveLength(2);
     mask.dispose();
   });

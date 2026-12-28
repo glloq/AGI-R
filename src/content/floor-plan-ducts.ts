@@ -4,6 +4,7 @@ import { intersection, normalize, subtractAll, type Point, type Rect } from './p
 import { ductName } from './duct-name';
 import { frameFor } from './opening-frame';
 import type { Entity, FloorPlan } from './room';
+import { DUCT_SLOPE_LEAD } from './room-rects';
 
 /**
  * Ventilation ducts of the floor plan (PL-10, docs/57 § 2.2), pure: a low tunnel on the floor,
@@ -195,7 +196,7 @@ type Lean = { readonly axis: 'x' | 'z'; readonly from: number; readonly rise: nu
 /** The steepest slope of a duct's climb (lot CONDUITS-5): its ramp up to 30 cm a metre, steps up to 60. */
 export const DUCT_STEEPEST = 0.6;
 /** Length before the low end of a continuous slope where its roof is raised (lot CONDUITS-5): R-01 folded, end to end. */
-const SLOPE_LEAD = 0.4;
+const SLOPE_LEAD = DUCT_SLOPE_LEAD;
 /** R-01 folded on a slope stands at the height of its upper end: its whole length and a little more, and the height it needs (m). */
 const FOLDED = { reach: SLOPE_LEAD + 0.05, height: 0.3 } as const;
 /** The slope of a climb (rise over run), 0 when flat. */
@@ -1136,10 +1137,17 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       }
     }
     // A raised duct hangs in the air (greg 2026-12-20 « il ne faut pas créer de support dessous »):
-    // its floor is a thin slab, cut by the walls like its roof; under a climb, the slab of its lower
+    // its floor is a thin slab, which runs on through the walls it crosses like its roof (greg
+    // 2026-12-28 « des manques au niveau du sol entre les pièces »: the wall showed there), and
+    // through the hole of its mouth; under a climb, the slab of its lower
     // floor carries the ramp or stairs. On the ground, a metal plate of its look (PL-10c): inside,
     // nothing of the room shows but past its mouths.
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter, ...roomFalls]))) {
+    const sills = mouths.flatMap((mouth, at) => {
+      const slab = mouthSlabs[at]!;
+      if ((mouth.end ? sides.length - 1 : 0) !== index) return [];
+      return [mouth.axis === 'x' ? { ...slab, z: round(mouth.across - HALF), depth: round(HALF * 2) } : { ...slab, x: round(mouth.across - HALF), width: round(HALF * 2) }];
+    });
+    for (const piece of [...normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...roomFalls, ...mouthSlabs])), ...subtractAll(sills, [...lowSlabs, ...parentOuter, ...roomFalls])]) {
       for (const part of parts(index, piece)) {
         // Under a slope, its slab slants too, just under the plate that carries R-01.
         if (part.climb && part.lean) slanted(part.rect, part.lean.axis, round(part.lean.from - DUCT_SLAB), part.lean.rise, round(part.lean.from - 0.003), part.lean.rise, 'Socle');
@@ -1504,7 +1512,10 @@ function arrivalOn(duct: PlanDuct, wanted: Point): { point: Point; level: number
   return best ?? { point: duct.points[0]!, level: 0, way: [1, 0] };
 }
 
-/** A hole a duct makes in a wall it crosses (PL-16): along the wall, and from its inside floor to its roof. */
+/** Where the wall is pierced under a duct whose inside floor is at `low`: room for the slab of a raised one. */
+const holeBottom = (low: number) => (low > EPS ? round(Math.max(0, low - DUCT_SLAB)) : low);
+
+/** A hole a duct makes in a wall it crosses (PL-16): along the wall, and from under its floor to its roof. */
 export interface WallHole {
   readonly from: number;
   readonly to: number;
@@ -1528,7 +1539,7 @@ export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: num
     const mouths = thickness === undefined ? [] : wallMouths(duct, [{ axis, line, from, to }], thickness);
     for (const mouth of mouths) {
       if (mouth.across + HALF <= from + EPS || mouth.across - HALF >= to - EPS) continue;
-      holes.push({ from: round(Math.max(from, mouth.across - HALF)), to: round(Math.min(to, mouth.across + HALF)), bottom: mouth.bottom, top: round(mouth.bottom + ductHeight(duct)), mouth: true });
+      holes.push({ from: round(Math.max(from, mouth.across - HALF)), to: round(Math.min(to, mouth.across + HALF)), bottom: holeBottom(mouth.bottom), top: round(mouth.bottom + ductHeight(duct)), mouth: true });
     }
     const last = ductSides(duct).length - 1;
     ductSides(duct).forEach((side, index) => {
@@ -1545,7 +1556,7 @@ export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: num
       // steep slope the wall leaves that much more room over the roof (docs/162).
       const beyond = low === high ? high : Math.max(levelAlong(duct, index, line - half - FOLDED.reach), levelAlong(duct, index, line + half + FOLDED.reach));
       // The whole shell goes through (PL-18): its walls and roof are not cut by the wall.
-      holes.push({ from: round(Math.max(from, across - OUTER)), to: round(Math.min(to, across + OUTER)), bottom: low, top: round(Math.max(high + ductHeight(duct) + DUCT.shell, beyond + FOLDED.height)) });
+      holes.push({ from: round(Math.max(from, across - OUTER)), to: round(Math.min(to, across + OUTER)), bottom: holeBottom(low), top: round(Math.max(high + ductHeight(duct) + DUCT.shell, beyond + FOLDED.height)) });
     });
   }
   return holes.sort((p, q) => p.from - q.from);
