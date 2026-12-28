@@ -1,11 +1,11 @@
 import { lineWithout } from './line-removal';
 import { withoutFeeds } from './line-stopper';
-import { groupsWithout } from './object-groups';
+import { awaiting, groupsWithout } from './object-groups';
 import { settledCalls } from './reaction-blocks';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
-import { reactionEntities, type Condition, type Reaction, type Step, type Trigger, commandedObjects, stepValues, termNames, type Term } from './reactions';
+import { reactionEntities, type Condition, type Reaction, type Step, type Trigger, commandedObjects, stepValues, triggerObjects, termNames, type Term } from './reactions';
 import type { Entity, Room } from './room';
 
 /**
@@ -35,6 +35,12 @@ function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
   return undefined;
 }
 
+/** The trigger with the objects left (GROUPES-2); undefined when none is. */
+function keptTrigger(trigger: Trigger, ids: ReadonlySet<string>): Trigger | undefined {
+  if (!('entity' in trigger) || !trigger.also) return namedByTrigger(trigger, ids) ? undefined : trigger;
+  const kept = triggerObjects(trigger).filter(id => !ids.has(id));
+  return !kept.length ? undefined : kept.length > trigger.also.length ? trigger : awaiting(trigger, kept, trigger.groupId);
+}
 const namedByTrigger = (trigger: Trigger, ids: ReadonlySet<string>) => ('entity' in trigger && ids.has(trigger.entity)) || ('terminal' in trigger && ids.has(trigger.terminal));
 const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step && typeof step.entity === 'string' && ids.has(step.entity))
   || stepValues(step).some(value => typeof value === 'object' && 'entity' in value && ids.has(value.entity))
@@ -109,7 +115,10 @@ function trimmedSteps(steps: readonly Step[], ids: ReadonlySet<string>): Step[] 
  */
 function trimmedReaction(reaction: Reaction, ids: ReadonlySet<string>): Reaction | undefined {
   const when = reaction.when.flatMap((trigger): Trigger[] => {
-    if (trigger.on !== 'becomes-true') return namedByTrigger(trigger, ids) ? [] : [trigger];
+    if (trigger.on !== 'becomes-true') {
+      const kept = keptTrigger(trigger, ids);
+      return kept ? [kept] : [];
+    }
     const condition = trimmedCondition(trigger.if, ids);
     return condition ? [condition === trigger.if ? trigger : { ...trigger, if: condition }] : [];
   });

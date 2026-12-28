@@ -1,7 +1,7 @@
 import type { AiCastId } from './ai-cast';
 import { DIALOGUE_LIMITS, type Dialogue } from './dialogues';
 import { freeId, newDialogue, nodeOuts, sendOut, withDialogue } from './dialogue-edit';
-import type { Reaction, Step, Trigger } from './reactions';
+import { triggerObjects, type Reaction, type Step, type Trigger } from './reactions';
 import { freshId, objectActions, objectTriggers, reactionObjects, reactionShortcuts, roomIds, startsReactions } from './reaction-words';
 import type { Entity, Room } from './room';
 
@@ -11,7 +11,7 @@ import type { Entity, Room } from './room';
  */
 export function dialoguesFrom(room: Pick<Room, 'dialogues' | 'reactions'>, entity: string): Dialogue[] {
   const launched = new Set((room.reactions ?? [])
-    .filter(reaction => reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity))
+    .filter(reaction => reaction.when.some(trigger => triggerObjects(trigger).includes(entity)))
     .flatMap(reaction => reaction.do.flatMap(step => step.do === 'dialogue' ? [step.dialogue] : [])));
   return (room.dialogues ?? []).filter(dialogue => launched.has(dialogue.id));
 }

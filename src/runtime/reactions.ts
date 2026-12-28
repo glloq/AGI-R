@@ -5,7 +5,7 @@ import type { ClerkEvent } from '../content/clerk';
 import type { CompanionEvent } from '../content/companion';
 import type { ZPetEvent } from '../content/z-pet';
 import {
-  calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
+  calculate, commandedObjects, triggerObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
   type SayStyle,
 } from '../content/reactions';
@@ -243,7 +243,7 @@ export class Reactions {
     const clips = new Set<string>();
     for (const reaction of this.reactions) {
       for (const trigger of reaction.when) {
-        if ('entity' in trigger) watched.add(trigger.entity);
+        for (const id of triggerObjects(trigger)) watched.add(id);
         if ('memory' in trigger) watched.add(trigger.memory);
         if ('clip' in trigger) clips.add(trigger.clip);
       }
@@ -493,7 +493,11 @@ export class Reactions {
     const fired = this.reactions.map((reaction, index) => {
       let hit = false;
       reaction.when.forEach((trigger, at) => {
-        if (this.fires(trigger, `${index}.${at}`, now, last, seconds, starting, completed, messages, activated)) hit = true;
+        const key = `${index}.${at}`, ids = triggerObjects(trigger);
+        const fires = (at: string, objects: readonly string[]) => { if (this.fires(trigger, at, objects, now, last, seconds, starting, completed, messages, activated)) hit = true; };
+        // GROUPES-2: each object on its own (every stay is timed), or all of them as one.
+        if (ids.length > 1 && !('all' in trigger && trigger.all)) ids.forEach(id => fires(`${key}:${id}`, [id]));
+        else fires(key, ids);
       });
       return hit;
     });
@@ -501,21 +505,23 @@ export class Reactions {
     return fired;
   }
 
-  private fires(trigger: Trigger, key: string, now: ReadonlyMap<string, Signal | string>, last: Record<string, Signal | string>,
+  private fires(trigger: Trigger, key: string, objects: readonly string[], now: ReadonlyMap<string, Signal | string>, last: Record<string, Signal | string>,
     seconds: number, starting: boolean, completed: boolean, messages: ReadonlySet<string>, activated: ReadonlySet<string>): boolean {
     const before = (id: string) => last[id];
+    const [entity = ''] = objects;
+    const on = (id: string) => now.get(id) === true, wasOn = (id: string) => before(id) === true;
     switch (trigger.on) {
-      case 'activated': return activated.has(trigger.entity);
-      case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
-      case 'shot': return activated.has(`shot:${trigger.entity}`);
-      case 'companion': return activated.has(`companion:${trigger.entity}:${trigger.event}`);
-      case 'clerk': return activated.has(`clerk:${trigger.entity}:${trigger.event}`);
-      case 'z-pet': return activated.has(`z-pet:${trigger.entity}:${trigger.event}`);
-      case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
-      case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
-      case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;
+      case 'activated': return activated.has(entity);
+      case 'slime': return activated.has(`slime:${entity}:${trigger.event}`);
+      case 'shot': return activated.has(`shot:${entity}`);
+      case 'companion': return activated.has(`companion:${entity}:${trigger.event}`);
+      case 'clerk': return activated.has(`clerk:${entity}:${trigger.event}`);
+      case 'z-pet': return activated.has(`z-pet:${entity}:${trigger.event}`);
+      case 'capsule': return activated.has(`capsule:${entity}:${trigger.event}`);
+      case 'turns-on': return objects.every(on) && !objects.every(wasOn);
+      case 'turns-off': return !objects.some(on) && objects.some(wasOn);
       case 'held': {
-        if (now.get(trigger.entity) !== true) { delete this.state.held[key]; return false; }
+        if (!objects.every(on)) { delete this.state.held[key]; return false; }
         const held = this.state.held[key] ?? 0;
         if (held < 0) return false;
         const next = held + seconds;
@@ -524,14 +530,12 @@ export class Reactions {
         this.state.held[key] = next;
         return false;
       }
-      case 'changes': return now.get(trigger.entity) !== before(trigger.entity);
+      case 'changes': return now.get(entity) !== before(entity);
       case 'memory-changes': return now.get(trigger.memory) !== before(trigger.memory);
       case 'reaches': case 'memory-reaches': {
-        const id = trigger.on === 'reaches' ? trigger.entity : trigger.memory;
-        const value = now.get(id);
-        const prior = before(id);
+        const ids = trigger.on === 'reaches' ? objects : [trigger.memory];
         const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
-        return meets(value) && !meets(prior);
+        return ids.every(id => meets(now.get(id))) && !ids.every(id => meets(before(id)));
       }
       case 'memory-step': {
         const memory = this.memories.get(trigger.memory);

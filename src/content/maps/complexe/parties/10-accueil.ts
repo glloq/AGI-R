@@ -10,6 +10,10 @@ const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number, string]
 /** Radius of the signal cable. */
 const r = 0.012;
 
+/** The two door buttons under one name (docs/215): reactions wait for one of them, or both. */
+const BUTTONS = { id: 'boutons-portes', label: 'Boutons des portes', members: MANUAL_DOORS.map(item => item.button) };
+const [door = '', ...others] = BUTTONS.members;
+
 export default {
   entities: ({ structure, add, put }) => {
     // The start capsule (CA-1, CA-3, CA-4): open only at the front, its exit towards the hall (east),
@@ -62,9 +66,13 @@ export default {
     }
   },
   links: MANUAL_DOORS.map(({ door, button }) => ({ from: button, to: `plan-door-${door}` })),
+  objectGroups: [BUTTONS],
   reactions: [
     { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Station technique. Sortez de la capsule et levez la tête.', 5)] },
     { id: 'bouton-rouge', label: 'Bouton de la salle rouge', group: 'Portes', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }], do: [say('La salle rouge s’ouvre.')] },
+    // GROUPES-2 (docs/215): one of the two buttons, or both. Press each (E): the second says both doors are open.
+    { id: 'portes-ouvertes', label: 'Les deux portes ouvertes', group: 'Portes', when: [{ on: 'turns-on', entity: door, also: others, groupId: BUTTONS.id, all: true }], do: [say('Les deux portes sont ouvertes.')] },
+    { id: 'porte-refermee', label: 'Une des portes se referme', group: 'Portes', when: [{ on: 'turns-off', entity: door, also: others, groupId: BUTTONS.id }], do: [say('Une des deux portes se referme.')] },
     { id: 'ambiance-accueil', label: 'Ambiance · Jingle d’accueil', group: 'Ambiances du Plan sonore', rerun: 'ignore',
       when: [{ on: 'level-starts' }], do: [{ do: 'pulse', entity: 'accueil-jingle', input: 'in' }] },
   ],

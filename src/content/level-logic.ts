@@ -119,6 +119,7 @@ function collect(value: unknown, refs: Refs): void {
     if (typeof o.clip === 'string') (clipStarts.has(action) ? refs.clipsStarted : refs.clipsRead).add(o.clip);
   } else if (event !== undefined) {
     role(refs, o.entity, 'listens');
+    if (Array.isArray(o.also)) for (const entity of o.also) role(refs, entity, 'listens');
     if (typeof o.memory === 'string') refs.memoriesRead.add(o.memory);
     if (typeof o.message === 'string') refs.heard.add(o.message);
     if (typeof o.clip === 'string') refs.clipsRead.add(o.clip);

@@ -1,7 +1,7 @@
 import { playedReactions } from '../../content/reaction-blocks';
 import { roomAtPoint, roomRects } from '../../content/floor-plan';
 import { storeyElevation } from '../../content/floor-plan-storeys';
-import { innerLists, walkSteps, type Condition, type Reaction, type Step } from '../../content/reactions';
+import { innerLists, triggerObjects, walkSteps, type Condition, type Reaction, type Step } from '../../content/reactions';
 import type { Entity, Room } from '../../content/room';
 import type { World } from '../../runtime/world';
 
@@ -64,7 +64,7 @@ function doorsOpened(room: Room, steps: readonly Step[], seen = new Set<string>(
 
 const hears = (reaction: Reaction, signal: string) => reaction.when.some(trigger =>
   (trigger.on === 'becomes-true' && JSON.stringify(trigger.if).includes(`"${signal}"`))
-  || ('memory' in trigger && trigger.memory === signal) || ('entity' in trigger && trigger.entity === signal));
+  || ('memory' in trigger && trigger.memory === signal) || triggerObjects(trigger).includes(signal));
 
 /** The doors passing this step opens: by the reactions that give its value, by those it starts, by a link. */
 export function stepDoors(room: Room, objective: Objective): string[] {

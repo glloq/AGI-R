@@ -78,6 +78,6 @@ it('copier pour un autre objet détache du groupe ; coller des objets copie leur
 it('le jeu exporté ne garde pas les groupes ; Complexe et le niveau 2 en montrent', () => {
   const played = gameLevel(room()).room;
   expect([played.objectGroups, marks(played as Room)]).toEqual([undefined, []]);
-  expect(complexeRoom().objectGroups).toEqual([{ id: 'programme-voyants', label: 'Voyants du programme', members: [...PROGRAMME.lamps] }]);
+  expect(complexeRoom().objectGroups).toEqual([{ id: 'boutons-portes', label: 'Boutons des portes', members: ['bouton-rouge', 'bouton-sombre'] }, { id: 'programme-voyants', label: 'Voyants du programme', members: [...PROGRAMME.lamps] }]);
   expect(niveau2Room().objectGroups!.map(group => group.members.length)).toEqual([5, 9]);
 });
