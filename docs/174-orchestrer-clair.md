@@ -35,6 +35,13 @@ Un clic sur une phrase ouvre ses réglages dessous, un second les referme. Dans 
 - `src/apps/automation-editor/logic-phrases-view.ts` : la liste. `arrange` ne déplace pas un nœud déjà à sa place : le champ en cours de frappe garde le clavier.
 - `mixed-view.ts` : `place(slot, key)` pose la fiche au centre, sous sa phrase ou sous les nœuds.
 
-## Laissé de côté
+## Éclairer les objets d'une phrase (ORCH-ÉCLAIR, 2026-12-28)
 
-Survoler une phrase n'éclaire pas encore ses objets dans la vue 3D.
+Demande de greg : voir tout de suite de quoi parle une phrase. La survoler, ou l'atteindre au clavier, éclaire ses objets dans la vue 3D, dans les couleurs de ses mots : orange pour « Quand », violet pour « seulement si », bleu pour « → ». Chaque objet porte son nom.
+
+- Une animation lancée éclaire les objets qu'elle déplace. Les blocs en coulisses et les mémoires n'ont pas de place dans la vue ; une phrase sans objet le dit.
+- Les objets se voient à travers les murs. S'ils sont hors de l'image, dans une pièce masquée ou trop petits, la vue va les cadrer après 0,3 s, puis revient où elle était quand la souris part. Rien n'est choisi ni modifié.
+- Les lignes sous les pièces (dialogues, animations, objectifs…) éclairent aussi leurs objets. Au doigt, il n'y a pas de survol.
+- Code : `phraseObjects` (`logic-phrases.ts`) dit quels objets et leur rôle, `phrase-light.ts` les dessine en SVG par-dessus la vue, `room-preview.ts` (`aim`) déplace la vue et la ramène. Rien n'est ajouté au jeu exporté.
+
+Limites : un objet dont une partie passe derrière la caméra n'est pas dessiné ; un nom qui en couvrirait un autre est omis ; le schéma en nœuds n'éclaire pas encore ses objets.
