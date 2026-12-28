@@ -9,4 +9,6 @@ Retours de greg (27 décembre) : mieux habiller chaque étape, de vraies pièces
 - Le voyant de façade (`panel-lamp`) se pose aussi à plat sur une façade verticale.
 - Disjoncteurs Q1/Q2, fiche H03 et commande T retirés.
 
-Reste à greg : jouer la version en ligne ; choisir le mot affiché à la fin du niveau 2 (`LEVEL_3_CODE`, encore « À DÉFINIR »).
+Le mot affiché à la fin du niveau 2 est « DÉPANNER » (greg, 28 décembre).
+
+Reste à greg : jouer la version en ligne.
