@@ -1,6 +1,6 @@
 # 23 — Parité de la lumière entre la logique et l'image (LO-2)
 
-État : **implémenté et testé** (unitaire, suite navigateur de non-régression). L'image elle-même n'est pas mesurée : la parité est établie sur les paramètres donnés au moteur de rendu et sur ses formules, épinglées par test. **Aspect à valider à l'œil ; non qualifié sur matériel.** Décision : [ADR 0057](../adr/0057-parite-lumiere-logique-image.md). Applique la proposition B2 de [docs/38](../38-audit-eclairage-ombres.md) et corrige ses constats H1 et H2.
+État : **implémenté et testé** (unitaire, suite navigateur de non-régression). L'image elle-même n'est pas mesurée : la parité est établie sur les paramètres donnés au moteur de rendu et sur ses formules, épinglées par test. **Aspect à valider à l'œil ; non qualifié sur matériel.** Décision : [ADR 0057](../adr/0057-parite-lumiere-logique-image.md). Applique la proposition B2 de [docs/38](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/38-audit-eclairage-ombres.md) et corrige ses constats H1 et H2.
 
 ## 1. Le défaut
 

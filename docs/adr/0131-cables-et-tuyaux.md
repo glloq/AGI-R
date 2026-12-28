@@ -1,6 +1,6 @@
 # ADR 0131 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T4 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0129](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T4 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0129](0129-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 

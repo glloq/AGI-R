@@ -1,10 +1,6 @@
-# Norme d'usage du Lab (passe de finalisation)
+# Norme d'usage du Lab
 
-Date : 2026-12-18. Statut : norme validée par greg (réponse 1100 : ordre 0-8 de l'inspecteur pour
-tous les objets). Premier lot livré : INSPECTEUR-1 (docs/status/2026-12-18-inspecteur-1.md).
-Audit complet et lots : document « Passe de finalisation du Lab AGI-R » (fil du même nom).
-
-Tout nouvel atelier, outil ou réglage suit cette fiche. Un écart se justifie dans son compte rendu.
+Validée par greg. Tout nouvel atelier, outil ou réglage suit cette fiche. Un écart se justifie dans le compte rendu du lot.
 
 ## 1. Placement des contrôles
 
@@ -33,8 +29,8 @@ du titre (`.summary-detail`). Un bloc sans objet pour la sélection est caché. 
 | 0 | En-tête | Nom, sorte, « Ouvrir dans Meshs › », réglages du plan ou de la forme, coût | Toujours visible |
 | 1 | Réglages de l'objet (« Fonctionnement ») | Ce qui fait l'objet : écran, interrupteur, lampe, porte… | Ouvert |
 | 1 ter | Porter, traîner, pousser | Ce que R-01 fait de l'objet : fixe, poussé, traîné, porté ; sa masse, sa prise (docs/193) | Ouvert, caché si la question ne se pose pas |
-| 2 | Contenu | Texte, image, qui s'affiche, score | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
-| 3 | Liens | Connexions, récompense, « Pourquoi ? » | Ouvert (dans « Fonctionnement » jusqu'à INSPECTEUR-2) |
+| 2 | Contenu | Texte, image, qui s'affiche, score | Ouvert |
+| 3 | Liens | Connexions, récompense, « Pourquoi ? » | Ouvert |
 | 4 | Apparence | Couleur, matériau, finition | Ouvert |
 | 4 bis | Particules | Ce qui sort de l'objet, d'où et quand (docs/175) | Ouvert seulement si l'auteur en a mis |
 | 5 | Son | Ce que l'objet joue et quand ; le reste dans Sons (LIENS-26) | Fermé |
@@ -58,10 +54,4 @@ Test de garde : tests/e2e/inspecteur-ordre.spec.ts.
 | Supprimer / Retirer | Détruire / enlever d'une liste | « Effacer » |
 | Lampe / Lumière | L'objet / la lumière globale ou d'une pièce | « Lumière » pour un objet |
 | Réglages du niveau | La fenêtre à onglets | « Réglages niveau… » |
-| Physique et collisions | Le bloc 7 | « Config Mesh » (fait en INSPECTEUR-1) |
-
-## 4. Lots
-
-FINAL-0 (fait), INSPECTEUR-1 (fait), TEXTES-1 (8), INSPECTEUR-2 (8), INSPECTEUR-3 (7),
-CONSTRUIRE-4 (6, dont un seul outil escaliers/ascenseurs), ORCHESTRER-1 (6), ANIMER-1 (5),
-REGLAGES-1 (5), MESHS-2 (4), SONS-5 (4), ZIA-FIN (4), JEU-1 (3).
+| Physique et collisions | Le bloc 7 | « Config Mesh » |

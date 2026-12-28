@@ -1,6 +1,6 @@
 # ADR 0026 — Couche optique commune et projecteur dans le monde
 
-Date : 2026-12-01. Statut : accepté. Lot O0 de [docs/27](../27-moteur-optique-faisabilite.md).
+Date : 2026-12-01. Statut : accepté. Lot O0 de [docs/27](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/27-moteur-optique-faisabilite.md).
 
 ## Contexte
 

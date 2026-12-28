@@ -1,6 +1,6 @@
 # 0041 — Texte des affichages : plusieurs lignes et style (schéma v15)
 
-Date : 2026-12-02. Contexte : [docs/34](../34-inspecteur-contextuel.md), décision Q3 du concepteur (« enrichir pour adapter »).
+Date : 2026-12-02. Contexte : [docs/34](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/34-inspecteur-contextuel.md), décision Q3 du concepteur (« enrichir pour adapter »).
 
 ## Contexte
 

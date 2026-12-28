@@ -1,6 +1,6 @@
 # ADR 0138 — Une barre d'ateliers, un Annuler / Rétablir, « Sélection » par défaut
 
-Date : 2026-12-08. Statut : **appliqué ; hypothèses 1, 2 et 4 validées par le concepteur le 2026-12-08, la 3 reportée au chantier « Construire »**. Documents : [docs/41](../41-etude-ateliers-du-studio.md) § 2 et § 3, ADR 0070, [docs/48](../48-audit-ux-terminaux.md), [docs/53](../53-atelier-meshs.md).
+Date : 2026-12-08. Statut : **appliqué ; hypothèses 1, 2 et 4 validées par le concepteur le 2026-12-08, la 3 reportée au chantier « Construire »**. Documents : [docs/41](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/41-etude-ateliers-du-studio.md) § 2 et § 3, ADR 0070, [docs/48](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/48-audit-ux-terminaux.md), [docs/53](../53-atelier-meshs.md).
 
 ## Contexte
 

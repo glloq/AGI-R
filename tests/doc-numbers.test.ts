@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
  * catches a pair that slipped through. The pairs already on main before the rule stay as they are.
  */
 const KNOWN_PAIRS: Record<string, readonly string[]> = {
-  docs: ['38', '61'],
+  docs: [],
   'docs/adr': [],
   'docs/engine': [],
 };

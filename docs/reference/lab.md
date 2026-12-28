@@ -1,0 +1,74 @@
+# Le Lab, atelier par atelier
+
+Le Lab est l'outil de l'auteur : construire un niveau, le tester, l'exporter. Adresse : `/AGI-R/Lab` (pièce vide) ou `/AGI-R/Lab/<niveau>`. Les règles d'interface (où va un réglage, ordre de l'inspecteur, mots à employer) sont dans la [norme du Lab](../103-norme-du-lab.md) : à suivre pour toute modification. Pour partir d'un besoin : [capacités](capacites.md).
+
+## Commun à tous les ateliers
+
+- **Barre du haut** : Annuler, Rétablir, Charger, Exporter, Nouveau niveau, Tester, les six ateliers, Plan, Réglages du niveau, Aide.
+- **Gauche** : ce qu'on ajoute ou cherche. **Centre** : la vue ou le graphe. **Droite** : l'inspecteur de l'objet choisi.
+- La sélection suit d'un atelier à l'autre. Une remarque ou un lien ouvre l'atelier où le point se règle ([docs/140](../140-coherence-du-lab.md)).
+- Le **plan 2D** remplace la vue 3D quand la hauteur ne compte pas.
+- Clic molette tenu : tourner. Clic droit : glisser la vue. Maj, ou Ctrl sous Firefox : l'autre mode de caméra.
+- Un brouillon est gardé dans le navigateur. « Exporter » est la vraie sauvegarde.
+
+Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `automatiser`, **ZIA** est `terminaux`, le dossier d'Orchestrer est `automation-editor`, celui de ZIA `terminal-editor`.
+
+## Construire
+
+À gauche, trois onglets : **Arborescence** (par pièce), **Catalogue** (objets à glisser), **Outils** (ce qui se trace ou se règle en le posant).
+
+| Famille | Outils |
+|---|---|
+| Architecture | Pièces, Murets, Lampes, Tracés lumineux, Conduits, Portes et trappes, Escaliers et ascenseurs |
+| Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores |
+| Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
+| Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
+
+Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
+
+## Animer
+
+- À gauche, les animations par usage : Ambiance, Mécanismes, Séquences, Cinématiques, Robot. Puis les trajets et les caméras virtuelles.
+- En bas : **Comportements** (mouvements prêts), **Cycles**, **Timeline**, **Robot**, **Logique** (ce qui lance l'animation), **Diagnostic**.
+- On pose l'objet dans la vue et on enregistre une clé, ou on choisit un comportement tout fait. Les objets articulés ont un curseur par articulation.
+- Animer dit **comment** ça bouge. Orchestrer dit **quand**.
+- Détail : [docs/39](../39-atelier-animation.md), [docs/127](../127-animer-ux.md), [docs/190](../190-finition-des-onglets.md).
+
+## Orchestrer
+
+- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. **Schéma** montre la même logique en nœuds.
+- « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
+- Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.
+- **Rien n'est caché** : tout ce qu'un objet fait de lui-même doit s'y voir.
+- Détail : [logique](logique.md), [docs/174](../174-orchestrer-clair.md), [docs/131](../131-orchestrer-graphe.md).
+
+## ZIA
+
+- En haut à gauche, l'IA à régler. Dessous : Dialogues, Échanges, Quand le joueur écrit, Humeurs et affection, Modèles, Répliques types, Voix, Lieux.
+- Au centre, la conversation en nœuds. À droite, le nœud choisi et l'aperçu de ce que verra le joueur.
+- ZIA dit **ce qui se dit**. Orchestrer **lance** la conversation.
+- L'ancien éditeur de terminal (mot de passe, commandes, fils) n'est plus dans l'atelier. Le moteur lit encore les programmes enregistrés ([docs/47](../47-terminaux-programmables.md)).
+- Détail : [docs/108](../108-onglet-zia-en-noeuds-par-ia.md), [docs/126](../126-onglet-zia-ux.md), [docs/166](../166-noeuds-de-logique-zia.md).
+
+## Meshs
+
+- Modes : **Assemblage**, **Modélisation**, **Apparence**, **Optimisation**, **Mouvement** (pièces mobiles), **Collisions** (rôle en jeu, solidité, boîtes).
+- À gauche : Bibliothèque, Éléments, Outils du mode.
+- « Publier » met l'objet au catalogue du niveau. GLB en entrée et en sortie.
+- Détail : [docs/106](../106-meshs-par-type-de-travail.md), [docs/53](../53-atelier-meshs.md) (référence technique), [docs/181](../181-uv-coutures-et-depliage.md).
+
+## Sons
+
+- **Sources** (les haut-parleurs et objets du niveau, sur le plan), **Bibliothèque**, **Création**, **Robot**.
+- Bruitages de synthèse (ZzFX), partitions MIDI, sons importés compressés. Le jeu n'emporte que ce qu'il joue.
+- Détail : [docs/148](../148-sons-bibliotheque-et-robot.md), [docs/89](../89-audio-v2.md).
+
+## Réglages du niveau
+
+Général, Ambiance, Objectifs, Chargement, Ghost Protocol, Browser Protocol, Moteur & performances, Statistiques, Vérification. « Vérification » montre la même liste que Construire et Orchestrer.
+
+## Tester et exporter
+
+- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)).
+- **Analyser et optimiser** dit ce que coûte le niveau et la pièce la plus chargée ([docs/51](../51-resource-monitor.md)).
+- **Exporter** : le niveau à garder, le niveau pour le jeu, ou le jeu complet en `.zip` ([docs/184](../184-jeu-pret-a-heberger.md)).

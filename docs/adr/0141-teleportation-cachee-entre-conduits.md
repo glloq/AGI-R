@@ -1,6 +1,6 @@
 # ADR 0141 — Téléportation cachée entre deux conduits : mécanisme `teleport`, endroit choisi par le plan
 
-Date : 2026-12-08. Statut : appliqué avec le lot PL-11 ([docs/57](../57-refonte-plan-2d.md) § 2.3). Documents : ADR 0139 (conduits), `content/floor-plan-ducts.ts`, `runtime/world.ts`.
+Date : 2026-12-08. Statut : appliqué avec le lot PL-11 ([docs/57](https://github.com/glloq/AGI-R/blob/f1f27e3768e99c5f818cb8f292afaa1988b5e199/docs/57-refonte-plan-2d.md) § 2.3). Documents : ADR 0139 (conduits), `content/floor-plan-ducts.ts`, `runtime/world.ts`.
 
 ## Contexte
 
