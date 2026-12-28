@@ -310,3 +310,20 @@
 .low-wall-finish { display: grid; gap: 4px; flex-basis: 100%; min-width: 0; }
 .low-wall-finish .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
 .low-wall-finish > button[aria-pressed='true'] { border-color: #f2c68f; }
+/* PIECES-25 : la pièce choisie sur ses étages (volume, ouvertures), et ses repères dans la vue. */
+.room-side .room-volume { display: grid; gap: 5px; }
+.room-side .room-volume b { font-size: 12px; margin-top: 2px; }
+.room-side .room-volume .room-free { flex-wrap: nowrap; min-width: 0; }
+.room-side .room-volume .room-free button { flex: 1 1 0; min-width: 0; padding: 0 3px; }
+.room-side .room-volume .room-count { flex: 1 1 0; align-self: center; text-align: center; font-weight: 700; }
+.room-volume-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12px; }
+.room-side-openings { display: grid; gap: 4px; }
+.room-side .room-measures > label { margin-top: 6px; }
+.room-marks { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.room-marks[hidden] { display: none; }
+.room-marks > * { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.room-chip { display: flex; align-items: center; gap: 6px; padding: 3px 5px 3px 12px; border: 2px solid #d7a464; border-radius: 20px; background: #0c151bee; color: #ffd9a3; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.room-chip button { width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; }
+.room-chip .room-count { min-width: 1.2em; text-align: center; }
+.room-marks > .room-plus { width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid #0c2a22; border-radius: 50%; background: #5fd3b4; color: #0c2a22; font-size: 22px; font-weight: 700; line-height: 1; }
+.room-marks > .room-plus:is(:hover, :focus-visible) { background: #9cf0d9; }

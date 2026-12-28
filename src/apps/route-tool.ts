@@ -45,6 +45,7 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   inspectTool?(settings: HTMLElement | undefined): void;
   /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
   viewHeight?(y: number): void;
+  viewWhole?(centre: readonly [number, number, number], radius: number): void;
 }
 
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
@@ -506,6 +507,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
     ...(host.inspectTool ? { inspect } : {}),
+    ...(host.viewWhole ? { viewWhole: (centre: readonly [number, number, number], radius: number) => host.viewWhole!(centre, radius) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);

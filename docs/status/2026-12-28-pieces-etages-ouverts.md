@@ -4,7 +4,6 @@ Retours de greg (2026-12-28) sur PIECES-23, docs/205. Branche `claude/project-th
 
 ## Fait
 
-- Une pièce tracée sur 2 à 4 étages d'un coup, ouvertures comprises ; « + Même pièce à l'étage du dessus ».
 - Une ouverture se glisse d'un mur à l'autre et d'un étage à l'autre.
 - Marches et escaliers d'une ouverture en option ; ceux des niveaux existants restent.
 - Outil, inspecteur, arborescence et fiche du niveau mènent aux outils Pièces et Conduits de la vue, jamais au plan 2D.
@@ -17,5 +16,4 @@ Retours de greg (2026-12-28) sur PIECES-23, docs/205. Branche `claude/project-th
 
 ## Limites
 
-- Quatre étages au plus d'un seul tracé (huit dans un niveau).
 - Aucun changement de schéma, aucun changement des niveaux publiés.

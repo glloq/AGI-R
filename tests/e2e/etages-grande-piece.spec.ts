@@ -1,7 +1,7 @@
 // Lot PIECES-24 (greg, 2026-12-28 : « mettre 2 étages avec des ouvertures vers une grande pièce à côté […]
 // ça doit rester simple, facilement éditable ») : depuis la pièce vide, tout dans la vue 3D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -37,16 +37,48 @@ test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, 
   await left.locator('[data-tool-tile="rooms"]').click();
   const side = page.locator('[data-room-side], [data-room-inspector]');
 
-  // One stroke, two storeys: the empty room goes up as high, a passage at each storey.
+  // A stroke against the common room, then « Étages − 1 + » over it: the common room goes up as high.
   await side.locator('[data-room-mode="room"]').click();
-  await side.locator('[data-room-link]').selectOption('passage');
-  await side.locator('[data-room-new-storeys]').selectOption('2');
   const [from, to] = await screen(view, [[west - 3, 0, north + 0.2], [west - 0.2, 0, south - 0.2]]) as [[number, number], [number, number]];
   await drag(page, from, to);
-  await expect(side.locator('[data-room-message]')).toContainText('Pièce créée sur 2 étages');
+  await expect(side.locator('[data-room-message]')).toContainText('Pièce créée');
+  const marks = page.locator('[data-room-marks]');
+  await expect(marks.locator('[data-room-open-here]')).toHaveCount(1);
+  await shot(page, '1-tracer');
+  await marks.locator('[data-room-more]').click();
+  await expect(side.locator('[data-room-message]')).toContainText('empilée sur 2 étages');
   await expect(side.locator('[data-room-message]')).toContainText('monte aussi haut');
+  await marks.locator('[data-room-more]').click();
+  await expect(side.locator('[data-room-count="panel"]')).toHaveText('3');
+  await expect(side.locator('[data-room-storey-pick]')).toHaveCount(3);
+  await expect(marks.locator('[data-room-open-here]')).toHaveCount(3);
+  await shot(page, '2-empiler');
+  await marks.locator('[data-room-fewer]').click();
+  await expect(marks.locator('[data-room-open-here]')).toHaveCount(2);
+  // A green « + » opens where it stands; the inspector says the same, storey by storey.
+  await marks.locator('[data-room-open-here$=":1"]').click();
+  await expect(side.locator('[data-room-open-storey="1"] [data-room-open-kind="passage"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side.locator('[data-room-open-storey="0"] [data-room-open-kind="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await side.locator('[data-room-open-storey="0"] [data-room-open-kind="passage"]').click();
+  await expect(marks.locator('[data-room-open-here]')).toHaveCount(0);
+  await shot(page, '3-ouvrir');
+  // Moved in figures: both storeys, openings with them. Taken out in one click, and back.
+  await openMeasures(page);
+  const depth = side.locator('[data-room-depth]');
+  const was = Number(await depth.inputValue());
+  await depth.fill(String(was - 1));
+  await depth.press('Enter');
+  await expect(side.locator('[data-room-count="panel"]')).toHaveText('2');
+  await expect(side.locator('[data-room-open-storey]')).toHaveCount(2);
+  await depth.fill(String(was));
+  await depth.press('Enter');
+  await expect(side.locator('[data-room-remove]')).toHaveText('Supprimer la pile (2 étages)');
+  await side.locator('[data-room-remove]').click();
+  await expect(side.locator('[data-room-message]')).toContainText('Pile supprimée, 2 étages');
+  await expect(marks).toBeHidden();
+  await view.focus();
+  await page.keyboard.press('Control+z');
   await expect(side.locator('[data-room-storey-pick]')).toHaveCount(2);
-  await shot(page, '1-deux-etages');
 
   // The openings are listed together, whatever their storey, and laid on the wall at the height clicked.
   await left.locator('[data-tool-tile="doors"]').click();
@@ -79,7 +111,7 @@ test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, 
   await section.locator('[data-open-plan-element]').click();
   await expect(page.locator(hooks.dialog.plan)).toBeHidden();
   await expect(view).toHaveAttribute('data-room-selected', 'piece');
-  await expect(side.locator('[data-room-top]')).toHaveValue('1');
+  await expect(side.locator('[data-room-volume-kind="tall"]')).toHaveAttribute('aria-pressed', 'true');
   await shot(page, '6-outil');
 });
 

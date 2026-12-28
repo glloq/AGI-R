@@ -25,7 +25,7 @@ function openedOnto(plan: FloorPlan, id: string): { door: PlanDoor; other: PlanR
 }
 
 /** Whether an opening has a room on both sides on this storey, and nothing in its way. */
-function opensBothWays(plan: FloorPlan, door: PlanDoor): boolean {
+export function opensBothWays(plan: FloorPlan, door: PlanDoor): boolean {
   const next = { ...plan, stairs: [], doors: [...plan.doors, door] };
   if (!planSegments(next).some(item => item.door === door && item.before && item.after)) return false;
   const old = new Set(checkFloorPlan({ ...plan, stairs: [] }));

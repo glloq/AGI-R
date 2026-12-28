@@ -13,7 +13,7 @@ import { roomCeilingY, roomRects } from './room-rects';
  * - `setRoomElevation`: the room set at a height over its storey, the rooms it opens onto high enough.
  */
 type PlanRoom = FloorPlan['rooms'][number];
-type Made<T = unknown> = ({ plan: FloorPlan } & T) | { reason: string };
+export type Made<T = unknown> = ({ plan: FloorPlan } & T) | { reason: string };
 const EPS = 1e-6;
 const cents = (value: number) => Math.round(value * 100) / 100;
 const storeyOf = (item: { readonly storey?: number | undefined }) => item.storey ?? 0;
@@ -29,7 +29,7 @@ export function accepted<T extends object>(before: FloorPlan, after: FloorPlan, 
 export const withRoom = (plan: FloorPlan, id: string, change: (room: PlanRoom) => PlanRoom): FloorPlan => ({ ...plan, rooms: plan.rooms.map(room => (room.id === id ? change(room) : room)) });
 
 /** The storeys on top that only a tall room was in, gone with it when it comes down. */
-function withoutEmptyTop(before: FloorPlan, plan: FloorPlan): FloorPlan {
+export function withoutEmptyTop(before: FloorPlan, plan: FloorPlan): FloorPlan {
   let next = plan;
   for (let top = storeyCount(plan) - 1; top > 0; top--) {
     const own = storeyPlan(next, top);

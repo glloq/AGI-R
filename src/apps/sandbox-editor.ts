@@ -416,6 +416,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
+    viewWhole: (centre, radius) => {
+      const session = host.session();
+      session.edit.focus([centre[0], centre[1], centre[2]]);
+      session.orbit = { ...session.orbit, distance: Math.max(session.orbit.distance, radius * 2.1) };
+    },
     viewHeight: y => {
       const edit = host.session().edit;
       const at = edit.focused ?? [0, 0, 0];
