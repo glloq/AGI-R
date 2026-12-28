@@ -1,3 +1,6 @@
+import { FLOOR_ZONE, zoneLayers, zonePieces } from './floor-zones';
+import { holesOf, panelsOf, partLengths } from './wall-openings';
+import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
@@ -653,10 +656,14 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
   return boards;
 }
 
+/** What an interior wall leaves on the floor: nothing under an opening that starts there. */
+const footBoxes = (plan: FloorPlan, partition: PlanPartition, segments: readonly Segment[]) =>
+  (partition.openings ? partitionPanels(plan, partition, roomHeight(plan, partitionRoom(plan, partition)), segments).filter(panel => panel.y0 < EPS).map(panel => panel.box) : partitionBoxes(plan, partition, segments));
+
 /** The feet of the interior walls and pillars, with the room each stands in. */
 function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: string; room: PlanRoom | undefined; boxes: Rect[] }[] {
   return [
-    ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: partitionBoxes(plan, partition, segments) })),
+    ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: footBoxes(plan, partition, segments) })),
     ...plan.pillars.map(pillar => ({ id: `pillar-${pillar.id}`, room: roomAt(plan, pillar.x, pillar.z), boxes: [{ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size }] })),
   ];
 }
@@ -769,6 +776,124 @@ function skirtingEntities(plan: FloorPlan, segments: readonly Segment[]): Entity
   return entities;
 }
 
+/**
+ * The coverings of the foot of the walls (question 3191, `wall-bases.ts`): thin panels nothing bumps into, cut at
+ * the openings and their frames, the ducts, the interior walls and the pillars. As few entities as can
+ * hold them: one per covering and per 12 pieces, one more for its line.
+ */
+function wallBaseEntities(plan: FloorPlan, segments: readonly Segment[]): Entity[] {
+  if (!plan.rooms.some(room => room.wallBases)) return [];
+  const half = plan.wall / 2;
+  const feet = skirtedFeet(plan, segments).flatMap(foot => foot.boxes);
+  const frames = doorFrames(plan, segments);
+  type Panel = { rect: Rect; low: number; high: number };
+  const made = new Map<string, { room: PlanRoom; index: number; line: boolean; panels: Panel[] }>();
+  // Runs of one wall, whatever its segments: the openings are gaps, not ends.
+  const runs = new Map<string, { room: PlanRoom; axis: 'x' | 'z'; line: number; side: -1 | 1; from: number; to: number }[]>();
+  for (const segment of segments) {
+    ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
+      if (!room?.wallBases) return;
+      const key = `${room.id} ${segment.axis} ${segment.line.toFixed(3)} ${side}`;
+      const list = runs.get(key) ?? [];
+      const touching = list.find(run => Math.abs(run.to - segment.from) < EPS || Math.abs(run.from - segment.to) < EPS);
+      if (touching) Object.assign(touching, { from: Math.min(touching.from, segment.from), to: Math.max(touching.to, segment.to) });
+      else list.push({ room, axis: segment.axis, line: segment.line, side, from: segment.from, to: segment.to });
+      runs.set(key, list);
+    });
+  }
+  for (const { room, axis, line, side, from, to } of [...runs.values()].flat()) {
+    const face = line + side * half;
+    const base = roomFloorY(room);
+    const inRoom = (along: number) => (axis === 'x' ? roomAt(plan, along, face + side * 0.01) : roomAt(plan, face + side * 0.01, along)) === room;
+    // At a corner inside the room the panel stops at the other wall; at one jutting into it, it goes to the wall's end.
+    const [a, b] = [inRoom(from - 0.01) ? from - half : from + half, inRoom(to + 0.01) ? to + half : to - half];
+    const gaps: WallGap[] = [
+      ...segments.flatMap(item => (item.door && item.axis === axis && Math.abs(item.line - line) < EPS && item.to > a && item.from < b
+        ? [{ from: item.from, to: item.to, bottom: doorBase(item.door, segments) - base, top: doorBase(item.door, segments) + item.door.height - base }] : [])),
+      ...frames.flatMap(({ opening, size }) => {
+        if (opening.axis !== axis || Math.abs(opening.line - line) > EPS) return [];
+        const { jamb, head } = FRAME_SIZES[size];
+        return [{ from: opening.from - jamb, to: opening.to + jamb, bottom: opening.base - base, top: opening.base + opening.height + head - base }];
+      }),
+      ...wallHoles(plan.ducts, axis, line, a, b, plan.wall).map(hole => {
+        const jamb = hole.mouth ? FRAME_SIZES.crawl.jamb : 0;
+        return { from: hole.from - jamb, to: hole.to + jamb, bottom: hole.bottom - base, top: hole.top + jamb - base };
+      }),
+      ...feet.flatMap(foot => {
+        const met = intersection(foot, axis === 'x' ? { x: a, z: Math.min(face, face + side * 0.02), width: b - a, depth: 0.02 } : { x: Math.min(face, face + side * 0.02), z: a, width: 0.02, depth: b - a });
+        return met ? [{ from: axis === 'x' ? met.x : met.z, to: axis === 'x' ? met.x + met.width : met.z + met.depth, bottom: 0, top: Infinity }] : [];
+      }),
+    ];
+    const wall = axis === 'x' ? (side > 0 ? 'north' : 'south') : (side > 0 ? 'west' : 'east');
+    const ceiling = roomHeight(plan, room) - (room.raise ?? 0);
+    for (const run of wallBaseRuns(room.wallBases!, wall, axis === 'x' ? room.x : room.z, a, b)) {
+      const { height, trim } = room.wallBases![run.index]!;
+      const high = Math.min(height, ceiling);
+      const lay = (line: boolean, low: number, top: number, thickness: number) => {
+        for (const piece of wallPieces(run.from, run.to, low, top, gaps)) {
+          const key = `${room.id} ${run.index} ${line}`;
+          if (!made.has(key)) made.set(key, { room, index: run.index, line, panels: [] });
+          const across = Math.min(face, face + side * thickness);
+          made.get(key)!.panels.push({ low: piece.low, high: piece.high, rect: axis === 'x'
+            ? { x: piece.from, z: across, width: piece.to - piece.from, depth: thickness } : { x: across, z: piece.from, width: thickness, depth: piece.to - piece.from } });
+        }
+      };
+      lay(false, 0, high, WALL_BASE.thickness);
+      if (trim && high < ceiling - 0.01) lay(true, high - WALL_BASE.trim / 2, Math.min(ceiling, high + WALL_BASE.trim / 2), WALL_BASE.trimThickness);
+    }
+  }
+  return [...made.values()].flatMap(({ room, index, line, panels }) => Array.from({ length: Math.ceil(panels.length / 12) }, (_, part) => {
+    const chunk = panels.slice(part * 12, part * 12 + 12);
+    const { minX, maxX, minZ, maxZ } = bounds(chunk.map(panel => panel.rect));
+    const [low, high] = [Math.min(...chunk.map(panel => panel.low)), Math.max(...chunk.map(panel => panel.high))];
+    const share = (value: number, start: number, end: number) => Math.min(1, Math.max(0, (value - start) / (end - start)));
+    const { finish, trim } = room.wallBases![index]!;
+    return {
+      id: `plan-wallbase-${room.id}-${index + 1}${line ? '-line' : ''}-${part + 1}`, label: nameOf(`${line ? 'Filet du bas de mur' : 'Bas de mur'} · ${room.label}`), structure: 'wall', solid: false, castShadow: false, mesh: { outline: false },
+      position: [(minX + maxX) / 2, roomFloorY(room) + (low + high) / 2, (minZ + maxZ) / 2], size: [maxX - minX, high - low, maxZ - minZ],
+      ...(line ? { color: trim, surface: { material: 'plaster', tint: trim } } : { color: colourOf(finish, '#6f7a80'), surface: finishOf(finish) }),
+      ...(chunk.length > 1 ? { colliders: chunk.map(({ rect, low: y0, high: y1 }) => ({
+        min: [share(rect.x, minX, maxX), share(y0, low, high), share(rect.z, minZ, maxZ)],
+        max: [share(rect.x + rect.width, minX, maxX), share(y1, low, high), share(rect.z + rect.depth, minZ, maxZ)],
+      })) } : {}),
+    } as unknown as Entity;
+  }));
+}
+
+/**
+ * The zones of the rooms' floors (question 3193, `floor-zones.ts`): thin sheets inside the walls, one entity per
+ * zone and one for its border. A sheet stands just off those it covers.
+ */
+function floorZoneEntities(plan: FloorPlan): Entity[] {
+  const half = plan.wall / 2;
+  return plan.rooms.flatMap(room => {
+    const zones = room.floorZones;
+    if (!zones) return [];
+    // The floor between the walls: two parts of one room touch without a wall.
+    const rects = roomRects(room), open = (x: number, z: number) => rects.some(rect => x > rect.x && x < rect.x + rect.width && z > rect.z && z < rect.z + rect.depth);
+    const parts = rects.map(rect => {
+      const [cx, cz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2], edge = (inside: boolean) => (inside ? 0 : half);
+      const [w, e, n, s] = [edge(open(rect.x - 0.01, cz)), edge(open(rect.x + rect.width + 0.01, cz)), edge(open(cx, rect.z - 0.01)), edge(open(cx, rect.z + rect.depth + 0.01))];
+      return { x: rect.x + w, z: rect.z + n, width: rect.width - w - e, depth: rect.depth - n - s };
+    });
+    const layers = zoneLayers(zones), base = roomFloorY(room);
+    return zones.flatMap((zone, index) => {
+      const { inner, border } = zonePieces(room, zone, parts), tall = FLOOR_ZONE.lift + layers[index]! * FLOOR_ZONE.over;
+      const sheet = (pieces: readonly Rect[], line: boolean): Entity[] => {
+        if (!pieces.length) return [];
+        const { minX, maxX, minZ, maxZ } = bounds(pieces), share = (value: number, low: number, high: number) => Math.min(1, Math.max(0, (value - low) / (high - low)));
+        return [{
+          id: `plan-floorzone-${room.id}-${index + 1}${line ? '-border' : ''}`, label: nameOf(`${line ? 'Bordure de la zone' : 'Zone de sol'} · ${room.label}`), structure: 'floor', solid: false, castShadow: false, mesh: { outline: false },
+          position: [(minX + maxX) / 2, base + tall / 2, (minZ + maxZ) / 2], size: [maxX - minX, tall, maxZ - minZ],
+          ...(line ? { color: zone.border!.color, surface: { material: 'plaster', tint: zone.border!.color } } : { color: colourOf(zone.finish, '#6f7a80'), surface: finishOf(zone.finish) }),
+          ...(pieces.length > 1 ? { colliders: pieces.map(rect => ({ min: [share(rect.x, minX, maxX), 0, share(rect.z, minZ, maxZ)], max: [share(rect.x + rect.width, minX, maxX), 1, share(rect.z + rect.depth, minZ, maxZ)] })) } : {}),
+        } as unknown as Entity];
+      };
+      return [...sheet(inner, false), ...sheet(border, true)];
+    });
+  });
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
@@ -776,11 +901,11 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const hasLeaf = hasLeafIn(plan, segments);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
-  const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
+  const partitions = plan.partitions.reduce((sum, partition) => sum + (partition.openings ? partitionPanels(plan, partition, roomHeight(plan, partitionRoom(plan, partition)), segments) : partitionBoxes(plan, partition, segments)).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to, plan.wall).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + doorFrames(plan, segments).length;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingEntities(plan, segments).length + wallBaseEntities(plan, segments).length + floorZoneEntities(plan).length + doorFrames(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -876,6 +1001,35 @@ export function partitionBoxes(plan: FloorPlan, partition: Pick<PlanPartition, '
       ? { x: round(low), z: round(side.from[1] - half), width: round(high - low), depth: plan.wall }
       : { x: round(side.from[0] - half), z: round(low), width: plan.wall, depth: round(high - low) };
   }).filter(box => box.width > EPS && box.depth > EPS);
+}
+
+/** How tall an interior wall is drawn: its room's height, on its storey. */
+export function partitionHeight(whole: FloorPlan, id: string): number {
+  const storey = whole.partitions.find(item => item.id === id)?.storey ?? 0, plan = storeyPlan(whole, storey), wall = plan.partitions.find(item => item.id === id);
+  return roomHeight(plan, wall && partitionRoom(plan, wall));
+}
+
+/** What stands of an interior wall `height` tall: its boxes, cut round its openings (question 3192). */
+export function partitionPanels(plan: FloorPlan, partition: Pick<PlanPartition, 'points' | 'openings'>, height: number, segments: readonly Segment[] = planSegments(plan)): { readonly box: Rect; readonly y0: number; readonly y1: number }[] {
+  const boxes = partitionBoxes(plan, partition, segments);
+  const { openings, points } = partition;
+  if (!openings?.length) return boxes.map(box => ({ box, y0: 0, y1: height }));
+  return partitionSides(partition).flatMap((side, part) => {
+    const along = side.axis === 'x' ? 0 : 1, line = side.from[1 - along]!, box = boxes.find(item => {
+      const [low, wide, across, deep] = along ? [item.z, item.depth, item.x, item.width] : [item.x, item.width, item.z, item.depth];
+      const middle = (side.from[along]! + side.to[along]!) / 2;
+      return Math.abs(across + deep / 2 - line) < EPS && middle > low && middle < low + wide;
+    });
+    if (!box) return [];
+    const from = side.from[along]!, to = side.to[along]!, length = Math.abs(to - from), sign = Math.sign(to - from);
+    const [low, high] = along ? [box.z, box.z + box.depth] : [box.x, box.x + box.width];
+    return panelsOf(length, height, holesOf(partLengths(points), height, openings)[part]!).flatMap(({ s0, s1, y0, y1 }) => {
+      // The part's own ends are those of its box (trimmed at a wall, or over a corner).
+      const ends = [s0, s1].map(s => (s < EPS ? (sign > 0 ? low : high) : s > length - EPS ? (sign > 0 ? high : low) : from + sign * s)).sort((a, b) => a - b) as [number, number];
+      const [start, wide] = [round(ends[0]), round(ends[1] - ends[0])];
+      return wide > EPS ? [{ box: along ? { ...box, z: start, depth: wide } : { ...box, x: start, width: wide }, y0, y1 }] : [];
+    });
+  });
 }
 
 /**
@@ -1121,15 +1275,19 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
   for (const frame of doorFrames(plan, segments)) entities.push(frame.entity);
   // Skirting (PL-17, PL-17b): the boards of a room gathered into a few entities (PL-17c).
   entities.push(...skirtingEntities(plan, segments));
+  // Coverings of the foot of the walls (question 3191).
+  entities.push(...wallBaseEntities(plan, segments));
+  // Zones of the floors (question 3193).
+  entities.push(...floorZoneEntities(plan));
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);
     const height = roomHeight(plan, room);
     const base = room?.elevation ?? 0;
-    partitionBoxes(plan, partition, segments).forEach((box, index) => {
+    partitionPanels(plan, partition, height, segments).forEach(({ box, y0, y1 }, index) => {
       entities.push({
         id: `plan-partition-${partition.id}-${index + 1}`, label: `Mur intérieur · ${room?.label ?? 'hors pièce'}`, structure: 'wall', solid: true,
-        position: [box.x + box.width / 2, base + height / 2, box.z + box.depth / 2], size: [box.width, height, box.depth],
+        position: [box.x + box.width / 2, base + (y0 + y1) / 2, box.z + box.depth / 2], size: [box.width, y1 - y0, box.depth],
         color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'), surface: finishOf(room?.walls ?? EXTERIOR),
       } as Entity);
     });

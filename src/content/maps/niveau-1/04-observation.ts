@@ -7,7 +7,8 @@ import type { Entity } from '../../room';
 import type { Music } from '../../music';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Dialogue } from '../../dialogues';
-import { box, call, first, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
+import { call, first, flat, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
+import { form } from './surfaces';
 
 /** How long the room stays shut after the last wrong answer (s): the first time, and for who has played before. */
 export const SHUT = 165;
@@ -103,13 +104,13 @@ export default {
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'circle', frame: 'none', clue: false, reveal: 'always' } } as Entity,
       ...SPOTS.flatMap(([x, z], k) => spotlight(k + 1, x, z)),
       piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 9, mechanism: { type: 'speaker', message: '♪ (tension, très bas) ♪', tones: '', seconds: 4, music: tension() } }, 3),
-      box('jury-table', 'Table du jury', [15, 0.4, 13.2], [4.4, 0.8, 0.44], '#c08a5c', { surface: { material: 'wood', tint: '#c08a5c' } }),
-      // The seats, by their number; why each is empty stands on the table, on an easel.
+      ...[13.9, 16.1].map((x, k) => form(`jury-table-${k + 1}`, 'Table du jury', 'worktable', { w: 2.2, h: 0.8, d: 0.5, legs: 1 }, [x, 0.4, 13.2], '#a8743f', { solid: true, surface: undefined } as Partial<Entity>)),
+      // The seats, by their number; why each is empty stands on the table, on a folded card.
       ...JURY.flatMap((x, k) => [
         piece(structure, 'kit:meeting-chair', `jury-${k + 1}`, 'Chaise du jury', [x, 12.62], {}),
-        sign(`jury-nom-${k + 1}`, `JURÉ ${k + 1}`, [x, 0.5, 13.43], 'south', [0.8, 0.24], { background: '#e6dcc0', color: '#2a1d08', font: 'serif' }),
-        box(`jury-chevalet-${k + 1}`, 'Présentoir', [x, 0.93, 13.2], [0.74, 0.26, 0.05], '#c9992e'),
-        sign(`jury-motif-${k + 1}`, ['ABSENT', 'EXCUSÉ', 'EN ATTENTE\nDE SÉLECTION'][k]!, [x, 0.93, 13.232], 'south', [0.68, 0.2], { background: '#1d2730', color: '#ffe9a8' }),
+        // Folded card: its words on both slopes.
+        { ...flat(`jury-nom-${k + 1}`, `Chevalet · juré ${k + 1}`, [x, 0.93, 13.2], 'south', [0.7, 0.26], { content: 'text', support: 'tent',
+          text: `JURÉ ${k + 1}\n${['ABSENT', 'EXCUSÉ', 'EN ATTENTE'][k]!}`, textStyle: { font: 'serif', bold: true, align: 'center', background: '#e6dcc0' } }, { color: '#2a1d08' }), size: [0.7, 0.26, 0.2] } as Entity,
       ]),
       // ---- Across the room, behind R-01: the bosses and the industry.
       ...([['z-rouge', 'agir-style-rouge-1', 11.3, 0.8, 1.06], ['chef', 'agir-performances', 12.75, 1, 1], ['patron', 'agir-z-jaune', 14.25, 1, 1], ['tour', 'agir-style-4', 15.65, 0.8, 1.06], ['cadence-chef', 'agir-discipline', 17.05, 1, 1], ['qualite', 'agir-qualite', 18.5, 1, 1]] as const)

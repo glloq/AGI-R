@@ -3,25 +3,19 @@
 // typing), then points at the cheapest upgrade: a floppy fallen by the bin of the human side.
 import type { Entity } from '../../room';
 import { piece, say, turnOn } from '../../demos/demo-kit';
-import { box, first, painted, paper, picture, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
-import { form } from './surfaces';
+import { first, flat, painted, paper, picture, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** The charging bays of the robots' side (x). */
 const BAYS = [8, 9.6, 11.2] as const;
 
-/** The portrait on the north wall: gilt frame in relief, the photo, the engraved plaque, its lamp. */
+/** The portrait on the north wall: a gilt frame that stands off it, the engraved plaque, its lamp. */
 function employeeOfTheMonth(): Entity[] {
-  const [x, y] = [7.95, 1.8], [w, h] = [0.9, 1.05], bar = 0.08;
-  const gilt = (part: string, dx: number, dy: number, size: readonly [number, number]) =>
-    box(`cadre-employe-${part}`, 'Cadre doré', [x + dx, y + dy, 0.105], [size[0], size[1], 0.06], '#c9992e', { solid: false });
+  const [x, y, h] = [7.95, 1.8, 1.2];
+  const thick = (made: Entity, depth: number): Entity => ({ ...made, size: [made.size[0], made.size[1], depth], mechanism: { ...made.mechanism, support: 'plate' } } as Entity);
+  const portrait = picture('portrait-employe', 'Portrait · la plante verte', 'plant-portrait', [x, y, 0.105], 'south', [1.05, h]);
   return [
-    box('cadre-fond', 'Velours du cadre', [x, y - 0.1, 0.08], [1.4, 1.8, 0.01], '#7a2420', { solid: false }),
-    picture('portrait-employe', 'Portrait · la plante verte', 'plant-portrait', [x, y, 0.09], 'south', [w, h]),
-    gilt('haut', 0, h / 2 + bar / 2, [w + 2 * bar, bar]), gilt('bas', 0, -h / 2 - bar / 2, [w + 2 * bar, bar]),
-    gilt('gauche', -w / 2 - bar / 2, 0, [bar, h]), gilt('droite', w / 2 + bar / 2, 0, [bar, h]),
-    sign('employe-du-mois', 'EMPLOYÉ DU MOIS\nLa plante verte', [x, y - h / 2 - 0.27, 0.095], 'south', [1, 0.26], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
-    sign('employe-detail', 'Absences : 0 · Réclamations : 0', [x, y - h / 2 - 0.45, 0.09], 'south', [0.8, 0.07], { background: '#7a2420', color: '#ffe9a8' }),
-    box('applique-employe', 'Lampe du tableau', [x, y + h / 2 + 0.24, 0.17], [0.5, 0.05, 0.06], '#c9992e', { solid: false }),
+    thick({ ...portrait, mechanism: { ...portrait.mechanism, frame: 'gold' } } as Entity, 0.06),
+    thick(sign('employe-du-mois', 'EMPLOYÉ DU MOIS\nLa plante verte\nAbsences : 0 · Réclamations : 0', [x, y - h / 2 - 0.24, 0.09], 'south', [1, 0.34], { background: '#c9992e', color: '#2a1d08', font: 'serif' }), 0.03),
     { id: 'lumiere-employe', label: 'Éclairage du portrait', position: [x, y + h / 2 + 0.24, 0.62], size: [0.06, 0.06, 0.06], color: '#ffe2a8', solid: false,
       mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 1.1, range: 2.6, angle: 0.7, yaw: 0, pitch: -1, on: true, shadows: false } } as unknown as Entity,
   ];
@@ -52,8 +46,7 @@ export default {
     put('kit:scattered-papers', 'papiers-sol', 'Papiers tombés', [10.6, 2.6], {}, 1);
     put('kit:brochure-rack', 'brochures', 'Brochures Z Industries', [10.73, 0.32]);
     // The winner in person, beside its portrait.
-    put('kit:plant', 'plante-1', 'La plante verte', [6.75, 0.5], { position: [6.75, 0.75, 0.5], color: '#4f9a4c' });
-    add(box('plante-socle', 'Socle de la plante verte', [6.75, 0.15, 0.5], [0.6, 0.3, 0.6], '#7a4f2a'));
+    put('kit:plant', 'plante-1', 'La plante verte', [6.75, 0.5], { position: [6.75, 0.45, 0.5], color: '#4f9a4c' });
     put('kit:chain-posts', 'plante-cordon', 'Cordon (ne pas arroser sans badge)', [7.35, 0.95], { size: [1.7, 0.75, 0.2], position: [7.35, 0.375, 0.95] });
     // What a waiting room gathers when nobody is called.
     put('kit:rug', 'tapis', 'Tapis râpé', [13, 1.6], { size: [3.6, 0.012, 1.7], color: '#8a4b3c' });
@@ -90,8 +83,6 @@ export default {
     for (const [index, x] of BAYS.entries()) {
       put('kit:agv-dock', `borne-${index + 1}`, 'Borne Z-Charge universelle', [x, 8.7], {}, 2);
       add(
-        form(`borne-voyant-${index + 1}`, 'Voyant de charge', 'sphere', { r: 0.06 }, [x, 1.13, 8.7], '#58d08a'),
-        box(`borne-tapis-${index + 1}`, 'Tapis de charge', [x, 0.01, 7.85], [0.9, 0.02, 0.9], '#2c343a'),
         painted(`case-${index + 1}`, `CHARGE ${index + 1}`, [x, 7.2], [0.9, 0.2]),
         sign(`borne-nom-${index + 1}`, ['TOUS MODÈLES', 'TOUTES PRISES', 'TOUTES HEURES'][index]!, [x, 1.36, 8.915], 'north', [0.9, 0.14], { background: '#1e8a4c' }),
       );
@@ -101,15 +92,9 @@ export default {
     put('kit:diagnostic-station', 'diagnostic', 'Poste de diagnostic', [16.4, 8.55], {}, 2);
     put('kit:robot-lockers', 'casiers', 'Casiers des candidats', [18.4, 8.6], {}, 2);
     put('kit:brochure-rack', 'brochures-robots', 'Brochures « Louez votre équipe »', [13.35, 8.65], {}, 2);
-    // Two stands on the floor, back to back with nothing: what the visitor sees from the lane.
-    for (const [index, x, artwork] of [[1, 10.55, 'robot-force'], [2, 13, 'robot-poster']] as const) {
-      add(
-        box(`totem-pub-${index}`, 'Panneau publicitaire', [x, 0.85, 6.2], [1.1, 1.6, 0.06], '#1d2730'),
-        box(`totem-pied-${index}`, 'Pied du panneau', [x, 0.025, 6.2], [1.2, 0.05, 0.4], '#5d666e'),
-        picture(`totem-affiche-${index}`, 'Publicité · force robotique', artwork, [x, 0.9, 6.163], 'north', [1, 1.35]),
-        picture(`totem-dos-${index}`, 'Publicité · force robotique', 'robot-force', [x, 0.9, 6.237], 'south', [1, 1.35]),
-      );
-    }
+    // Two roll-up banners: what the visitor sees from the lane.
+    for (const [index, x, artwork] of [[1, 10.55, 'robot-force'], [2, 13, 'robot-poster']] as const)
+      add({ ...flat(`totem-pub-${index}`, 'Publicité · force robotique', [x, 0.88, 6.2], 'north', [1.1, 1.76], { content: 'artwork', artwork, support: 'rollup' }), size: [1.1, 1.76, 0.4], solid: true } as Entity);
     add(
       sign('cote-robots', 'Z-FORCE · LA FORCE ROBOTIQUE', [10.4, 2.62, 8.915], 'north', [4.6, 0.36], { background: '#d8452e', color: '#ffe9a8' }),
       sign('cote-robots-regle', 'Une prise, tous les robots, zéro pause.', [10.4, 2.3, 8.915], 'north', [4.6, 0.2], { background: '#e6ebee', color: '#22313c' }),

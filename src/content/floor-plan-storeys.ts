@@ -19,7 +19,7 @@ const GAP = 0.01;
 const round = (value: number) => Math.round(value * 10000) / 10000;
 
 type Storeyed = { readonly storey?: number | undefined };
-const storeyOf = (item: Storeyed) => item.storey ?? 0;
+export const storeyOf = (item: Storeyed) => item.storey ?? 0;
 type PlanRoom = FloorPlan['rooms'][number];
 
 /** Number of storeys of a plan (1 without `storeys`). */
@@ -74,10 +74,12 @@ export function tallRoomPieces(plan: FloorPlan, room: PlanRoom): { storey: numbe
 
 /** The upper parts of a tall room, as rooms of the storeys it crosses. */
 function piecesAsRooms(plan: FloorPlan, room: PlanRoom): PlanRoom[] {
-  const { raise: _raise, elevation: _elevation, skirting: _skirting, ...rest } = room;
+  const { raise: _raise, elevation: _elevation, skirting: _skirting, wallBases: _wallBases, floorZones: _floorZones, ...rest } = room;
   void _raise;
   void _elevation;
   void _skirting;
+  void _wallBases;
+  void _floorZones;
   const pieces = tallRoomPieces(plan, room);
   return pieces.map((piece, index) => ({ ...rest, id: `${room.id}-haut-${index + 1}`, storey: piece.storey, height: piece.height, open: true, lights: index === pieces.length - 1 ? room.lights : false }) as PlanRoom);
 }
@@ -119,10 +121,21 @@ export function withTallPosts(plan: FloorPlan, entities: Entity[], roomOf: (item
   for (const pillar of plan.pillars) note(`plan-pillar-${pillar.id}`, roomOf({ pillar }));
   for (const partition of plan.partitions) note(`plan-partition-${partition.id}`, roomOf({ partition }));
   if (!heights.size) return entities;
+  // An interior wall with openings is several boxes: those that reach its top go up, from where they stand.
+  const partOf = (entity: Entity) => (entity.id.startsWith('plan-partition-') ? entity.id.replace(/-\d+(-e\d+)?$/, '') : undefined);
+  const spans = new Map<string, [foot: number, top: number]>();
+  for (const entity of entities) {
+    const key = partOf(entity);
+    if (!key || !heights.has(key)) continue;
+    const [foot, top] = spans.get(key) ?? [Infinity, -Infinity];
+    spans.set(key, [Math.min(foot, entity.position[1] - entity.size[1] / 2), Math.max(top, entity.position[1] + entity.size[1] / 2)]);
+  }
   return entities.map(entity => {
-    const height = heights.get(entity.id) ?? (entity.id.startsWith('plan-partition-') ? heights.get(entity.id.replace(/-\d+(-e\d+)?$/, '')) : undefined);
-    if (height === undefined) return entity;
+    const key = partOf(entity), span = key ? spans.get(key) : undefined, full = heights.get(entity.id) ?? (key ? heights.get(key) : undefined);
+    if (full === undefined) return entity;
     const bottom = entity.position[1] - entity.size[1] / 2;
+    if (span && entity.position[1] + entity.size[1] / 2 < span[1] - 1e-3) return entity;
+    const height = span ? full - (bottom - span[0]) : full;
     return { ...entity, position: [entity.position[0], round(bottom + height / 2), entity.position[2]], size: [entity.size[0], round(height), entity.size[2]] } as Entity;
   });
 }

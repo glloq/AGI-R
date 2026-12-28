@@ -9,7 +9,7 @@ import { glowDots, glowMesh, tubesMesh } from './tube-mesh';
 import { DOT_TRIANGLES, glowDotsMaterial, glowDotsMesh } from './glow-dots';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
-import { finishedWalls, isFinishedWall } from './low-wall-mesh';
+import { finishedWalls, isFinishedWall, withDrawnFinish } from './low-wall-mesh';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
@@ -125,7 +125,7 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const valid = routesOf(routes);
   if (valid.length < routes.length) console.warn(`Tracés ignorés : ${routes.length - valid.length} ne respectent pas leur schéma (docs/55).`);
   const built = floorLinesMesh(valid.filter(isFloorLine), entities, rules);
-  const allTubes = valid.filter(isTube);
+  const allTubes = valid.filter(isTube).map(tube => (surface ? withDrawnFinish(tube) : tube));
   // Signal cables: a mesh and a material each, their glow follows their object (docs/55 § 8.2).
   const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
   // Low walls (lot MURET-1): one mesh for them all, that casts its shadow; made only where there are some.

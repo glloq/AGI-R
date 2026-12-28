@@ -52,4 +52,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   41: ['z-pet'],
   // Lot JOINTS-1 (docs/201 § 7): the orange arm, with what an animation moves in it.
   42: ['robot-arm'],
+  // Lot OBJETS-1 (docs/206): what levels 1 and 2 had made from plain boxes.
+  43: ['gym-bench', 'wall-bars', 'balloon-bunch', 'party-cake', 'gift-box', 'mirror-ball', 'letter-block', 'winners-podium', 'start-gantry', 'symbol-desk', 'showcase', 'simon-cabinet', 'eye-board', 'race-clock'],
 };

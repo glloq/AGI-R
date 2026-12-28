@@ -44,7 +44,11 @@ export function mountEquipmentSide(host: EquipmentHost) {
 ${family === 'light' ? `
       <section class="route-models"><h4>Tracés lumineux</h4><div class="route-presets" role="group" aria-label="Tracés lumineux">
         <button type="button" data-equipment-glow="veilleuses" title="Points lumineux le long d’un tracé, au sol ou sur un mur : brillent sans éclairer">Veilleuses</button>
-        <button type="button" data-equipment-glow="bandeau" title="Bande lumineuse continue le long d’un tracé : brille sans éclairer">Bandeau LED</button></div></section>` : ''}
+        <button type="button" data-equipment-glow="bandeau" title="Bande lumineuse continue le long d’un tracé : brille sans éclairer">Bandeau LED</button></div>
+        <div class="route-presets" role="group" aria-label="Formes lumineuses">
+        <button type="button" data-equipment-glow="cercle" title="Un anneau de lumière, posé d’un clic sur un mur, le sol ou le plafond">Cercle</button>
+        <button type="button" data-equipment-glow="contour-porte" title="Une porte ou un passage entouré de lumière, d’un clic">Contour de porte</button>
+        <button type="button" data-equipment-glow="tour-piece" title="Le tour d’une pièce, d’un clic ; hauteur et murs se règlent ensuite">Tour de pièce</button></div></section>` : ''}
       <section class="route-list"><h4 data-equipment-title>${spec.name} du niveau (${items.length})</h4><ul>${items.length ? items.map(item => `<li class="route-equipment-item">
         <button type="button" class="route-item" data-equipment-item="${item.id}"${item.line ? ` data-conveyor-line="${escape(item.line)}"` : ''} title="Choisir « ${escape(item.label)} » dans la vue">
           <span class="route-item-name">${escape(item.label)}${item.detail ? `<small>${escape(item.detail)}</small>` : ''}${item.pair ? `<small data-equipment-pair${item.lonely ? ' data-warn' : ''}>${escape(item.pair)}</small>` : ''}${item.tags?.length ? `<small data-equipment-tags>${item.tags.join(' · ')}</small>` : ''}${item.kind === 'item' || !spec.next ? '' : `<small data-equipment-tie${item.wires + item.reactions ? '' : ' data-warn'}>${equipmentTie(item, family)}</small>`}</span></button>

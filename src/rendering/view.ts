@@ -86,7 +86,12 @@ function puppetWork(entity: Entity, world: World, camera: T.Camera, object: T.Ob
   return { on: true, ...(clerk ? { clerk: { ...clerk, ...seen } } : { pet: { ...pet!, ...seen } }) };
 }
 function workOf(entity: Entity, world: World): RigWork | undefined {
-  if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
+  if (entity.mechanism?.type === 'count') {
+    // A memory of the level is a signal too; one shown in tenths on the screen is read in tenths here.
+    const { memory } = entity.mechanism, shown = Number(world.signalValue(memory ?? entity.id) ?? 0);
+    const tenths = memory !== undefined && world.room.memories?.some(item => item.id === memory && item.kind === 'counter' && item.hud === 'tenths');
+    return { on: false, value: tenths ? shown / 10 : shown };
+  }
   const companion = entity.companion && world.companions?.show(entity.id);
   if (companion) return { on: true, companion: { ...companion, robot: world.player } };
   const { parts } = world;

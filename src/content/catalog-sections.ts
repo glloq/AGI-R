@@ -89,7 +89,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'suspendues', label: 'Lampes suspendues', items: [kits('lamp-bulb', 'pendant-cone', 'pendant-globe', 'pendant-dish', 'pendant-batten'), ...kit('grow-lamp', 'hanging-neon')] },
       { id: 'murs', label: 'Lampes aux murs', items: kit('lamp-wall', 'uv-lamp', 'safelight') },
       { id: 'posees', label: 'Lampes au sol et sur les meubles', items: ['kit:lamp-floor', 'kit:exam-lamp', kits('desk-lamp', 'architect-lamp'), 'kit:magnifier-lamp', 'kit:floor-nightlight'] },
-      { id: 'signaux', label: 'Spots, voyants et signaux', items: ['spot-light', 'lamp', 'kit:panel-lamp', 'kit:rotating-beacon'] },
+      { id: 'signaux', label: 'Spots, voyants et signaux', items: ['spot-light', 'lamp', 'kit:panel-lamp', 'kit:rotating-beacon', 'kit:race-clock'] },
       { id: 'miroirs', label: 'Miroirs', items: [group('mirror', 'mirror-concave', 'mirror-convex'), 'gimbal-mirror', 'portable-mirror'] },
       { id: 'lentilles', label: 'Lentilles, filtres et prismes', items: [group('lens-convex', 'lens-concave', 'lens-cylinder'), 'portable-lens', 'optical-filter', 'diaphragm', 'beam-splitter', 'prism'] },
       { id: 'banc', label: 'Banc optique', items: ['optical-carriage', ...kit('optical-rail', 'optical-table', 'lens-mount')] },
@@ -176,6 +176,8 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         'kit:monitor-wall', 'kit:supervision-desk', 'kit:control-console', 'kit:mimic-board', 'kit:radio-rack', kits('radio-charger', 'headset'), kits('cctv-camera', 'dome-camera'), 'kit:strobe-siren',
         'kit:fire-alarm-panel', 'kit:hotline-phone', 'kit:patrol-clipboard', 'kit:metal-detector', 'kit:xray-scanner', 'kit:guard-booth', 'kit:site-map-table',
       ] },
+      // Lot 43 (docs/206).
+      { id: 'fete', label: 'Fête, sport et jeux', items: kit('balloon-bunch', 'party-cake', 'gift-box', 'mirror-ball', 'letter-block', 'gym-bench', 'wall-bars', 'winners-podium', 'start-gantry', 'symbol-desk', 'showcase', 'simon-cabinet', 'eye-board') },
       { id: 'exterieur', label: 'Toit et extérieur', items: [
         kits('relay-antenna', 'satellite-dish'), 'kit:lightning-rod', 'kit:weather-station', kits('solar-panel', 'solar-inverter'), 'kit:rooftop-ac-unit', kits('mushroom-vent', 'smoke-vent'),
         'kit:water-tower', 'kit:brick-chimney', 'kit:lifeline', 'kit:cooling-tower', 'kit:outdoor-cabinet',
@@ -193,6 +195,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
+      { id: 'scene', label: 'Scène, course et examens', items: prefab('letter-cube', 'plinth-plate', 'turning-stage', 'start-gantry', 'simon-game', 'symbol-desk', 'showcase-curtain', 'eye-test') },
       { id: 'lignes', label: 'Bras et lignes de production', items: prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'dice-line', 'recycle-line', 'saw-line', 'mold-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench') },
       { id: 'parcours', label: 'Plateformes et parcours', items: prefab('ramp', 'springboard', 'platform-jacks-3', 'platform-jacks-6', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path') },
     ],
@@ -231,6 +234,7 @@ export type DecorFunction = (typeof decorFunctions)[number]['id'];
  */
 const functionOf: Readonly<Record<'meuble' | 'rangement' | 'objet' | 'plante', readonly KitAssetId[]>> = {
   meuble: [
+    'gym-bench', 'wall-bars', 'party-cake', 'symbol-desk', 'showcase', 'winners-podium',
     'table', 'chair', 'desk', 'office-chair', 'sofa', 'armchair', 'coffee-table', 'tv-stand', 'drafting-table', 'workbench', 'reception-counter', 'waiting-bench', 'conference-table',
     'meeting-chair', 'lectern', 'canteen-table', 'stacked-chairs', 'serving-counter', 'prep-table', 'kitchen-counter', 'lab-bench', 'lab-stool', 'hospital-bed', 'stretcher', 'wheelchair',
     'folding-screen', 'changing-bench', 'bunk-bed', 'camp-bed', 'nightstand', 'dresser', 'ironing-board', 'potting-bench', 'raised-bed', 'supervision-desk', 'site-map-table', 'guard-booth',
@@ -244,6 +248,7 @@ const functionOf: Readonly<Record<'meuble' | 'rangement' | 'objet' | 'plante', r
     'plant-trolley', 'cargo-crate', 'smashed-crate', 'cardboard-box', 'stacked-boxes', 'pallet', 'cleaning-cart', 'suitcases', 'card-rack', 'grow-shelf', 'mushroom-rack', 'radio-charger',
   ],
   objet: [
+    'balloon-bunch', 'gift-box', 'letter-block',
     'mug', 'thermos', 'keyboard', 'computer-mouse', 'typewriter', 'rubber-stamp', 'file-stack', 'book-stack', 'desk-phone', 'desk-globe', 'dictaphone', 'cassette-recorder', 'shortwave-radio', 'alarm-clock', 'boombox',
     'playing-cards', 'chessboard', 'umbrella', 'backpack', 'carafe-tray', 'meal-tray', 'stockpot', 'specimen-jars', 'petri-dishes', 'beaker-rack', 'test-tube-rack', 'pipette-stand',
     'bunsen-burner', 'stethoscope', 'pill-bottles', 'crutches', 'folded-linen', 'hammer', 'adjustable-wrench', 'screwdriver', 'jerrycan', 'gas-bottle', 'multimeter', 'circuit-card',
@@ -304,6 +309,7 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'pallet-wrapper': fixed({ type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' }),
   'part-gate': fixed({ type: 'part-station', seconds: 1 }), 'part-welder': fixed({ type: 'part-station', seconds: 3, mark: 'weld' }), 'part-scale': fixed({ type: 'part-station', seconds: 1.5 }), 'part-lift': fixed({ type: 'part-station', seconds: 3, passage: 'lift' }),
   'cabinet-door': swing('-x', '+z'), 'cabinet-latch': fixed({ type: 'switch', initial: false }), 'din-breaker': fixed({ type: 'switch', initial: true }), 'part-sensor': fixed({ type: 'zone', part: 'any' }), 'safety-mat': fixed({ type: 'zone' }), 'count-display': fixed({ type: 'count', min: 0, max: 999, wrap: true }), 'panel-lamp': fixed({ type: 'lamp' }), 'wash-tunnel': fixed({ type: 'part-station', seconds: 2.5, passage: 'through' }), 'heat-tunnel': fixed({ type: 'part-station', seconds: 6, passage: 'through' }), 'cool-tunnel': fixed({ type: 'part-station', seconds: 4, passage: 'through' }), 'polish-tunnel': fixed({ type: 'part-station', seconds: 2.5, passage: 'through' }), 'check-gantry': fixed({ type: 'part-station', seconds: 1, passage: 'through' }),
+  'race-clock': fixed({ type: 'count', min: 0, max: 999, wrap: false }),
   'part-grinder': fixed({ type: 'part-station', seconds: 2, shape: 'granules' }), 'cube-press': fixed({ type: 'part-station', seconds: 2, shape: 'cube' }), 'paint-booth': fixed({ type: 'part-station', seconds: 2, color: '#f4f5f3' }),
   'stacker-arm': fixed({ type: 'part-arm', onto: [], seconds: 3, reach: 1.6, columns: 3, rows: 3, layers: 2 }), 'pallet-stand': fixed({ type: 'part-stock', count: 4, low: 0 }),
   'fork-arm': fixed({ type: 'part-arm', onto: [], seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 }),

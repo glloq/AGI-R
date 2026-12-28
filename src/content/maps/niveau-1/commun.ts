@@ -12,6 +12,12 @@ const HEIGHT = 2.8;
 
 export type Rect = readonly [x: number, z: number, width: number, depth: number];
 type PlanRoom = FloorPlanInput['rooms'][number];
+type WallBases = NonNullable<PlanRoom['wallBases']>;
+/** A zone of the floor of a room (question 3193), given in the level's metres: a rug, a track, a lawn. */
+export const floorZone = ([x, z]: Rect, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [material, tint]: readonly [string, string]) => {
+  const near = (value: number) => Math.round(value * 1e4) / 1e4;
+  return { x: near(x0 - x), z: near(z0 - z), width: near(x1 - x0), depth: near(z1 - z0), finish: { material, tint } } as NonNullable<PlanRoom['floorZones']>[number];
+};
 export const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: RoomTheme, extra: Partial<PlanRoom> & { light?: RoomLightMode } = {}): PlanRoom => ({
   id, label, x, z, width, depth, theme,
   floor: ROOM_THEMES[theme].floor, ceiling: ROOM_THEMES[theme].ceiling, walls: ROOM_THEMES[theme].walls, ...extra,
@@ -22,6 +28,42 @@ export const RECTS = {
   stockage: [0, 2, 6, 5], accueil: [6, 0, 14, 9], formes: [20, 2, 10, 8], mobilite: [20, 10, 12, 12],
   observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 3.4, 4],
 } as const satisfies Record<string, Rect>;
+type PlanDoor = NonNullable<FloorPlanInput['doors']>[number];
+/** A door of the building that leads nowhere, shut for good by the plan: one for people, one the size of R-01. Its plate says why. */
+export interface ShutDoor { readonly id: string; readonly who: 'human' | 'robot'; readonly text: string; readonly side: 'north' | 'south' | 'east' | 'west'; readonly at: readonly [x: number, z: number]; readonly more?: Partial<PlanDoor> }
+export const shutDoors = (doors: readonly ShutDoor[]): PlanDoor[] => doors.map(({ id, who, at: [x, z], more }) => ({
+  id: `decor-${id}`, x, z, kind: 'door', auto: false, frame: 'metal',
+  ...(who === 'human' ? { width: 0.9, height: 2.1, look: 'office', tint: '#6f8aa3' } : { width: 0.62, height: 0.72, look: 'rollup', tint: '#d07a2c' }), ...more,
+}));
+/** Its plate, on the leaf. */
+export const shutPlates = (doors: readonly ShutDoor[]): Entity[] => doors.map(({ id, who, text, side, at: [x, z] }) => {
+  const out = side === 'west' || side === 'north' ? 0.045 : -0.045, along = side === 'north' || side === 'south';
+  return sign(`decor-${id}-nom`, text, [along ? x : x + out, who === 'human' ? 1.5 : 0.45, along ? z + out : z], ({ north: 'south', south: 'north', west: 'east', east: 'west' } as const)[side],
+    who === 'human' ? [0.6, 0.24] : [0.46, 0.2], { background: '#22262a', color: '#ffd84d' });
+});
+/** Two a room (greg, 2026-12-25), all on outer walls: a door for show never hides a real room (greg, 2026-12-27; `mock-openings.ts` checks it). */
+export const SHUT_DOORS: readonly ShutDoor[] = [
+  { id: 'livraisons', who: 'human', text: 'LIVRAISONS\n(par l’avant)', side: 'west', at: [0, 3], more: { width: 0.8 } },
+  { id: 'retours', who: 'robot', text: 'RETOURS\nCOMPLET', side: 'west', at: [0, 5.95] },
+  { id: 'personnel', who: 'human', text: 'PERSONNEL\n(remercié)', side: 'east', at: [20, 1.35] },
+  { id: 'service-robots', who: 'robot', text: 'SERVICE\nFERMÉ', side: 'west', at: [6, 8.25] },
+  { id: 'adultes', who: 'human', text: 'ADULTES\nINTERDITS', side: 'north', at: [23.6, 2], more: { height: 2 } },
+  { id: 'refus', who: 'robot', text: 'REFUSÉES\nPLEIN', side: 'east', at: [30, 8.45] },
+  { id: 'vestiaire', who: 'human', text: 'VESTIAIRE\n(supprimé)', side: 'south', at: [29.6, 22] },
+  { id: 'infirmerie', who: 'robot', text: 'ATELIER\nCOMPLET', side: 'east', at: [32, 11.5] },
+  { id: 'archives', who: 'human', text: 'ARCHIVES\n(brûlées)', side: 'north', at: [11.3, 12], more: { height: 2, look: 'wood', tint: '#8a5a3a' } },
+  { id: 'recales', who: 'robot', text: 'RECALÉS\nCOMPLET', side: 'south', at: [12, 18] },
+  { id: 'cuisine', who: 'human', text: 'CUISINE\n(louée)', side: 'north', at: [-2.2, 10] },
+  { id: 'monte-plats', who: 'robot', text: 'PLATS\nHORS SERVICE', side: 'west', at: [-4, 17.5] },
+];
+/** What the foot of the walls wears (cut at the doors by the plan). The waiting room: worn panelling for people, new panels for robots. */
+const OLD = { height: 0.92, finish: { material: 'wood', tint: '#8f6544' }, trim: '#5c3d26' } as const, NEW = { height: 1.05, finish: { material: 'panels', tint: '#dfe8ee' } } as const;
+const WALL_BASES: Partial<Record<Place, WallBases>> = {
+  accueil: [{ ...OLD, sides: ['north'] }, { ...OLD, sides: ['west', 'east'], span: [0, 3.2] }, { ...NEW, sides: ['south'] }, { ...NEW, sides: ['west', 'east'], span: [5.4, 9] }],
+  formes: [{ height: 0.8, finish: { material: 'plaster', tint: '#6fb2d8' }, trim: '#f4f2ec' }],
+  mobilite: [{ height: 1.2, finish: { material: 'plaster', tint: '#2f5f9e' } }],
+  observation: [{ height: 1.05, finish: { material: 'wood', tint: '#a87450' }, trim: '#c9992e' }],
+};
 /** The duct CLERK opens in the cupboard: out through its east wall. It seems to go on round a corner; the level ends before. */
 export const WAY_OUT_DUCT = 'conduit-niveau-2';
 export type Place = keyof typeof RECTS;
@@ -44,10 +86,10 @@ export function niveau1Plan(): FloorPlanInput {
     ambience: { level: 0.75, shadows: false },
     rooms: [
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
-      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
-      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
-      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
-      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
+      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, floorZones: [floorZone(RECTS.accueil, [6, 20], [5.45, 9], ['resin', '#cfdbe2'])], height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
+      room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { wallBases: WALL_BASES.formes!, height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
+      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { wallBases: WALL_BASES.mobilite!, height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
+      room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { wallBases: WALL_BASES.observation!, floorZones: ([[16, 20], [10, 14]] as const).map(side => floorZone(RECTS.observation, side, [14.55, 15.45], ['carpet', '#d8404a'])), height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),
     ],
@@ -60,6 +102,7 @@ export function niveau1Plan(): FloorPlanInput {
       { id: 'passage-direct', x: 20, z: 15, kind: 'door', width: 1.1, auto: false, look: 'office', motion: 'swing2', flip: true, frame: 'metal' },
       { id: 'porte-fete', x: 10, z: 15, kind: 'sliding', width: 1.6, auto: false, look: 'wood', motion: 'slide', frame: 'metal' },
       { id: 'porte-cagibi', x: 1.5, z: 20, kind: 'door', auto: false, look: 'office', frame: 'metal' },
+      ...shutDoors(SHUT_DOORS),
     ],
     ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [17.6, 20.9], [17.6, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
     lamps: [
@@ -100,8 +143,8 @@ export const flat = (id: string, label: string, [x, y, z]: readonly [number, num
   mechanism: { type: 'decal', facing: FACING[way], frame: 'none', clue: false, reveal: 'always', ...mechanism }, ...extra,
 } as Entity);
 
-interface TextLook { readonly font?: string; readonly background?: string; readonly color?: string; readonly align?: string; readonly size?: number }
-const textStyle = ({ font = 'condensed', background, align = 'center', size }: TextLook) => ({ font, bold: true, align, ...(background ? { background } : {}), ...(size ? { size } : {}) });
+interface TextLook { readonly font?: string; readonly background?: string; readonly color?: string; readonly align?: string; readonly size?: number; readonly taper?: boolean }
+const textStyle = ({ font = 'condensed', background, align = 'center', size, taper }: TextLook) => ({ font, bold: true, align, ...(background ? { background } : {}), ...(size ? { size } : {}), ...(taper ? { taper } : {}) });
 /** Words on a wall. */
 export const sign = (id: string, text: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], look: TextLook = {}): Entity =>
   flat(id, `Panneau · ${text.replaceAll('\n', ' ')}`.slice(0, 80), at, way, size, { content: 'text', text, textStyle: textStyle({ background: '#1f4f6f', ...look }) }, { color: look.color ?? '#ffffff' });
@@ -116,24 +159,13 @@ export const paper = (id: string, title: string, lines: string[], at: readonly [
 export const poster = (id: string, name: string, at: readonly [number, number, number], way: Way, size: readonly [number, number] = [0.7, 0.7]): Entity =>
   flat(id, `Affiche · ${name}`, at, way, size, { content: 'texture', texture: `img-poster-${name}` });
 
-/** A plain box of the decor, painted. */
+/** A plain box of the decor, smooth, of its own colour (the `painted` finish shows an old flaking coat, green under every tint). */
 export const box = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], color: string, extra: Partial<Entity> = {}): Entity =>
-  ({ id, label, position: [...position], size: [...size], color, solid: true, surface: { material: 'painted', tint: color }, ...extra } as Entity);
+  ({ id, label, position: [...position], size: [...size], color, solid: true, surface: { material: 'plaster', tint: color }, ...extra } as Entity);
 
 /** A picture of the game's own painters on a wall (`surface-materials.ts`). */
 export const picture = (id: string, label: string, artwork: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], extra: Partial<Entity> = {}): Entity =>
   flat(id, label, at, way, size, { content: 'artwork', artwork }, extra);
-
-/** An open, empty cardboard box: its bottom, its four sides, two flaps folded back. */
-export function openBox(id: string, label: string, [x, y, z]: readonly [number, number, number], [w, h, d]: readonly [number, number, number], tint = '#b98d57'): Entity[] {
-  const side = (name: string, dx: number, dy: number, dz: number, size: readonly [number, number, number], color = tint) => box(`${id}-${name}`, label, [x + dx, y + dy, z + dz], size, color);
-  return [
-    side('fond', 0, 0.01, 0, [w, 0.02, d], '#8f6a3e'),
-    side('gauche', -w / 2 + 0.01, h / 2, 0, [0.02, h, d]), side('droite', w / 2 - 0.01, h / 2, 0, [0.02, h, d]),
-    side('arriere', 0, h / 2, -d / 2 + 0.01, [w - 0.04, h, 0.02]), side('avant', 0, h / 2, d / 2 - 0.01, [w - 0.04, h, 0.02]),
-    side('rabat-g', -w / 2 - 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'), side('rabat-d', w / 2 + 0.07, h - 0.01, 0, [0.14, 0.015, d - 0.02], '#cda06a'),
-  ];
-}
 
 /** A parametric platform whose deck is `top` metres high, centred on (x, z). */
 export function platform(id: string, label: string, [x, z]: readonly [number, number], top: number, params: Record<string, number>, extra: Partial<Entity> = {}): Entity {

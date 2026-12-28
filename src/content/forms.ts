@@ -21,6 +21,7 @@ export const FORM_FAMILIES = [
   { id: 'primitives', label: 'Volumes simples' },
   { id: 'profiles', label: 'Profilés et poutres' },
   { id: 'mechanical', label: 'Pièces mécaniques' },
+  { id: 'stage', label: 'Socles et rideaux' },
 ] as const;
 
 /** Shapes offered in the catalogue, by family, in the library's order. */
@@ -48,7 +49,7 @@ export function paramChoices(param: PrimitiveParam): { readonly label: string; r
 
 /** A yes / no parameter of a parametric furniture (0 or 1): a box to tick, not a number. */
 export const paramToggle = (shape: string, param: PrimitiveParam) =>
-  isFormShape(shape) && primitives[shape].family === 'furniture' && param.step === 1 && param.min === 0 && param.max === 1;
+  isFormShape(shape) && ['furniture', 'stage'].includes(primitives[shape].family) && param.step === 1 && param.min === 0 && param.max === 1;
 
 /** The axis the shape's main axis lies along (its own when the form names none). */
 export const formAxis = (form: Form): Axis => (form.axis as Axis | undefined) ?? (isFormShape(form.shape) ? primitives[form.shape].axis : 'y');
@@ -103,7 +104,7 @@ export function createFormPiece(room: Pick<Room, 'entities'>, shape: string, x =
   const size = formSize(form);
   return {
     id: freeId(room, `forme-${shape}`), label: primitives[shape].label, position: [x, round(formBase(form) + size[1] / 2), z], size,
-    color: '#8fa3ad', solid: true, model: 'block', form, ...collidersOf(form),
+    color: shape === 'curtain' ? '#a8433f' : '#8fa3ad', solid: shape !== 'curtain', model: 'block', form, ...collidersOf(form),
   } as Entity;
 }
 

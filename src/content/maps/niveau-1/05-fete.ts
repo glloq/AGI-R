@@ -8,7 +8,6 @@ import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Music } from '../../music';
 import { box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, WAY_OUT_DUCT, when, zia, type NiveauPart, type Step } from './commun';
 import { clerkWayOut } from '../clerk-way-out';
-import { form } from './surfaces';
 
 const CLERK = 'clerk-depart';
 /** Greg's ending (2026-12-26): CLERK, busy, opens the hatch of a duct; the duct ends the level and gives the answer. */
@@ -44,15 +43,9 @@ function fanfare(): Music {
 }
 
 const LIGHTS = ['gyro-1', 'gyro-2', 'gyro-3', 'gyro-4'] as const;
-const CANNONS = [[1.5, 12.4], [6.5, 12.4], [1.5, 17.6], [6.5, 17.6]] as const;
+const BEACONS = [[1.5, 12.4], [6.5, 12.4], [1.5, 17.6], [6.5, 17.6]] as const;
 /** One turn of the light show: two by two. */
 const flash: Step[] = [turnOn('gyro-1'), turnOn('gyro-4'), turnOff('gyro-2'), turnOff('gyro-3'), wait(0.5), turnOff('gyro-1'), turnOff('gyro-4'), turnOn('gyro-2'), turnOn('gyro-3'), wait(0.5)];
-
-/** A balloon and its string, tied to the floor. */
-const balloon = (rank: number, x: number, y: number, z: number, tint: string): Entity[] => [
-  form(`ballon-${rank}`, 'Ballon (dégonflé depuis)', 'sphere', { r: 0.16 }, [x, y, z], tint),
-  box(`ballon-ficelle-${rank}`, 'Ficelle', [x, (y - 0.16) / 2, z], [0.01, y - 0.16, 0.01], '#e6ebee', { solid: false }),
-];
 
 export default {
   // From the corner across the hatch: the finger of CLERK and what it points at, in one picture.
@@ -73,10 +66,9 @@ export default {
       piece(structure, 'speaker', 'fanfare', 'Sono de la cérémonie', [-3.8, 11.4], { position: [-3.8, 2.4, 11.4], soundReach: 16, mechanism: { type: 'speaker', message: '♪ Fanfare et applaudissements synthétiques ♪', tones: '', seconds: 4, music: fanfare() } }, 1),
     );
     put('kit:lectern', 'pupitre-fete', 'Pupitre des discours', [-1.6, 12.1], { position: [-1.6, 0.72, 12.1] }, 1);
-    // ---- The show: beacons on the ceiling beams, confetti cannons.
-    LIGHTS.forEach((id, k) => add({ ...piece(structure, 'kit:rotating-beacon', id, 'Gyrophare de fête', [CANNONS[k]![0], CANNONS[k]![1]], { position: [CANNONS[k]![0], 4.02, CANNONS[k]![1]], size: [0.3, 0.3, 0.3], color: ['#e0483e', '#3aa0e0', '#f0b429', '#58b05c'][k]! }), mechanism: { type: 'lamp' } } as Entity));
-    CANNONS.forEach(([x, z], k) => add({ id: `canon-${k + 1}`, label: 'Canon à confettis', position: [x, 4.24, z], size: [0.4, 0.12, 0.4], color: '#22262a', solid: false,
-      particles: [{ kind: 'confetti', at: [0, -0.5, 0], to: 'down', amount: 40, size: 0.05, speed: 0.6, life: 5, spread: 0.8, area: 1.4, when: 'signal', on: 'relais-fete' }] } as unknown as Entity));
+    // ---- The show: beacons on the ceiling beams, confetti falling from them.
+    LIGHTS.forEach((id, k) => add({ ...piece(structure, 'kit:rotating-beacon', id, 'Gyrophare de fête', [BEACONS[k]![0], BEACONS[k]![1]], { position: [BEACONS[k]![0], 4.02, BEACONS[k]![1]], size: [0.3, 0.3, 0.3], color: ['#e0483e', '#3aa0e0', '#f0b429', '#58b05c'][k]! }), mechanism: { type: 'lamp' },
+      particles: [{ kind: 'confetti', at: [0, -0.3, 0], to: 'down', amount: 40, size: 0.05, speed: 0.6, life: 5, spread: 0.8, area: 1.4, when: 'signal', on: 'relais-fete' }] } as Entity));
     put('kit:strobe-siren', 'relais-fete', 'Flash de la cérémonie', [-3.8, 16.4], { position: [-3.84, 2.4, 16.4], mechanism: { type: 'lamp' } }, 1);
     // ---- What the room has become: shelves, pallets, machines nobody claimed, all along the walls.
     for (const [index, [x, z, turns, label]] of ([
@@ -105,11 +97,10 @@ export default {
     put('kit:cleaning-cart', 'chariot-menage', 'Chariot de ménage (déjà prêt)', [3.4, 19.6]);
     // ---- What is left of the parties: balloons, a mirror ball.
     for (const [index, [x, z, y, tint]] of ([
-      [-3.3, 11.3, 1.9, '#d8452e'], [-3.4, 16.9, 2, '#2f7fd0'],
-      [2.2, 12.9, 1.7, '#d85fa0'], [4.9, 17.6, 1.8, '#d8452e'], [8.6, 14.1, 1.7, '#2f7fd0'],
-    ] as const).entries()) add(...balloon(index + 1, x, y, z, tint));
-    add(form('boule-facettes', 'Boule à facettes', 'sphere', { r: 0.24 }, [4.6, 3.75, 15], '#dfe8ee', { surface: { material: 'brushed-metal', tint: '#dfe8ee' } }),
-      box('boule-tige', 'Tige de la boule', [4.6, 4.2, 15], [0.02, 0.4, 0.02], '#5d666e', { solid: false }));
+      [-3.3, 11.3, 2.05, '#d8452e'], [-3.4, 16.9, 2.15, '#2f7fd0'],
+      [2.2, 12.9, 1.85, '#d85fa0'], [4.9, 17.6, 1.95, '#d8452e'], [8.6, 14.1, 1.85, '#2f7fd0'],
+    ] as const).entries()) put('kit:balloon-bunch', `ballons-${index + 1}`, 'Ballons (dégonflés depuis)', [x, z], { position: [x, y / 2, z], size: [0.5, y, 0.5], color: tint, solid: false }, index % 4);
+    put('kit:mirror-ball', 'boule-facettes', 'Boule à facettes', [4.6, 15], { position: [4.6, 3.95, 15], size: [0.5, 0.9, 0.5] });
     add(
       sign('salle-nom', 'SALLE DES FÊTES', [6.9, 2.75, 10.085], 'south', [3, 0.4], { background: '#a8433f', color: '#ffe9a8' }),
       sign('salle-nouveau-nom', 'STOCKAGE B · NE PLUS FÊTER', [7, 2.42, 10.09], 'south', [2.6, 0.22], { background: '#d9d2bf', color: '#1d2730' }),
@@ -129,7 +120,7 @@ export default {
   links: wayOut.links,
   reactions: [
     { id: 'fete-debut', label: 'La cérémonie commence', group: '05 Fin', once: true, when: [{ on: 'turns-on', entity: 'zone-fete' }],
-      do: [set('fete-en-cours', true), turnOn('relais-fete'), turnOn('fanfare'), { do: 'scores' }, call('fete-lumieres'),
+      do: [set('fete-en-cours', true), turnOn('relais-fete'), turnOn('fanfare'), { do: 'scores' }, call('fete-lumieres'), call('fete-boule'),
         { do: 'say', text: 'FÉLICITATIONS', seconds: 9, style: 'party' },
         // Who has played before goes for time: the way out opens at once, the party goes on without them.
         when([REPLAY], [call('sortie-ouverte')]),
@@ -150,6 +141,7 @@ export default {
         ], [zia('Vous aviez dit : « je roule ». Le jury a vérifié. Vous roulez.', 'happy')]),
         wait(PARTY - 11), call('fete-fin')] },
     { id: 'sortie-ouverte', label: 'Bloc : le cagibi s’ouvre', group: '05 Fin', once: true, when: [], do: [turnOn('plan-door-porte-cagibi'), { do: 'sound', cue: 'unlock' }] },
+    { id: 'fete-boule', label: 'Bloc : la boule à facettes tourne', group: '05 Fin', when: [], rerun: 'ignore', do: [{ do: 'behave', entity: 'boule-facettes', behaviour: 'spin', property: 'transform.rotation', params: { axis: 'y', speed: 60 }, for: PARTY }] },
     { id: 'fete-lumieres', label: 'Bloc : jeux de lumière', group: '05 Fin', when: [], rerun: 'ignore',
       do: [{ do: 'repeat', times: 60, until: { mode: 'all', terms: [{ memory: 'fete-en-cours', is: false }] }, steps: flash }, ...LIGHTS.map(id => turnOff(id))] },
     { id: 'fete-fin', label: 'Bloc : la cérémonie s’arrête net', group: '05 Fin', when: [],
