@@ -18,4 +18,4 @@ Demande de greg du 2026-12-28 (point 5 de sa liste, et les virages relevés des 
 ## Limites
 
 - Non mesuré sur le PC de greg.
-- Les motifs de la bande ne se raccordent pas exactement entre un tronçon et son virage.
+- Les motifs de la bande ne se raccordaient pas entre un tronçon et son virage : fait le soir même ([tapis-raccords](2026-12-28-tapis-raccords.md)).

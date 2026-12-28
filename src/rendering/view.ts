@@ -290,6 +290,8 @@ export class View {
   /** Belts of conveyors merged with the decor, waiting for the lot of their picture, then the lots. */
   private staticBelts: { readonly entity: Entity; readonly belt: BeltVisual }[] = [];
   private beltLots: BeltLot[] = [];
+  /** A belt came or went: those beside it go on from other ones. */
+  private beltsLoose = false;
   /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
   private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
@@ -1184,6 +1186,10 @@ export class View {
     }
     let posed = false;
     let indicators = false;
+    if (this.beltsLoose) {
+      this.beltsLoose = false;
+      if (visuals.get('machines').joinBelts([...this.staticBelts, ...this.dynamic])) this.changes++;
+    }
     if (this.staticBelts.length) {
       for (const key of new Set(this.staticBelts.map(item => item.belt.key))) {
         const lot = new (visuals.get('machines').BeltLot)(this.staticBelts.filter(item => item.belt.key === key));
@@ -2400,6 +2406,7 @@ export class View {
   }
 
   private addEntity(entity: Entity) {
+    if (entity.mechanism?.type === 'conveyor') this.beltsLoose = true;
     // Markings are always drawn by the runtime: an imported model can never hide a clue.
     const marking = entity.mechanism?.type === 'decal';
     const glb = marking ? undefined : this.model?.nodes.get(entity.id);
@@ -2800,6 +2807,7 @@ export class View {
     this.outlines.forget(item!.object);
     item!.object.removeFromParent();
     item!.rig?.dispose();
+    if (item!.belt) this.beltsLoose = true;
     item!.belt?.dispose();
     item!.cone?.dispose();
     item!.mount?.dispose();

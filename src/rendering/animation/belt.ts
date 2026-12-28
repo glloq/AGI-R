@@ -3,6 +3,7 @@ import type { Entity } from '../../content/room';
 import type { BeltDesign } from '../../content/conveyor-look';
 import { BELT_PERIOD, BELT_PIXELS, BELT_ROW, ROLLER_RADIUS, beltPixels } from './belt-patterns';
 import { bankAt, type BeltCurve } from '../../content/belt-curve';
+import { beltJoins, type BeltEntity, type BeltJoin } from './belt-joins';
 import { CURVE_SEGMENTS, CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../../content/conveyor-frame';
 
 /**
@@ -41,8 +42,11 @@ const ARC = 4;
 const ROLLERS = 48;
 const ROLLER_PITCH = 0.1;
 
+/** A belt no other goes on from. */
+const ALONE: BeltJoin = { shift: 0, on: [false, false] };
+
 /** The surface laid along local +x, its top at y = 0; `way`: the marks point to +x (1) or −x (−1). */
-export function beltGeometry(design: BeltDesign, length: number, across: number, way: 1 | -1, drum: number, proud: number, trim: readonly [number, number] = [0, 0]) {
+export function beltGeometry(design: BeltDesign, length: number, across: number, way: 1 | -1, drum: number, proud: number, trim: readonly [number, number] = [0, 0], { shift, on }: BeltJoin = ALONE) {
   const along = length - trim[0] - trim[1];
   const middle = (trim[0] - trim[1]) / 2;
   const position: number[] = [];
@@ -58,7 +62,7 @@ export function beltGeometry(design: BeltDesign, length: number, across: number,
       for (const side of [-0.5, 0.5]) {
         position.push(x + middle, y, side * across);
         normal.push(nx, ny, 0);
-        uv.push(way * (run + middle) / period, (side + 0.5) * rows);
+        uv.push((way * (run + middle) + shift) / period, (side + 0.5) * rows);
       }
       if (i) index.push(first - 2, first - 1, first, first, first - 1, first + 1);
     });
@@ -78,13 +82,19 @@ export function beltGeometry(design: BeltDesign, length: number, across: number,
     }
   } else {
     const r = Math.min(drum, along / 4);
-    const flat = along / 2 - r;
-    const round = (end: 1 | -1) => Array.from({ length: r > 0 ? WRAP : 0 }, (_, k) => {
+    // Another belt goes on at this end: flat up to it, no drum.
+    const flat = (end: 1 | -1) => along / 2 - (on[end > 0 ? 1 : 0] ? 0 : r);
+    const round = (end: 1 | -1) => Array.from({ length: r > 0 && !on[end > 0 ? 1 : 0] ? WRAP : 0 }, (_, k) => {
       const angle = (k + 1) / WRAP * Math.PI;
       const [s, c] = [Math.sin(angle), Math.cos(angle)];
-      return [end * (flat + r * s), r * (c - 1), end * s, c, end * (flat + r * angle)] as const;
+      return [end * (flat(end) + r * s), r * (c - 1), end * s, c, end * (flat(end) + r * angle)] as const;
     });
-    strip([...round(-1).reverse(), [-flat, 0, 0, 1, -flat], [flat, 0, 0, 1, flat], ...round(1)]);
+    strip([...round(-1).reverse(), [-flat(-1), 0, 0, 1, -flat(-1)], [flat(1), 0, 0, 1, flat(1)], ...round(1)]);
+    // The bed stops short of its drums (kit `conveyor`): closed underneath where there is none.
+    if (r > 0) for (const end of [-1, 1] as const) if (on[end > 0 ? 1 : 0]) {
+      const [a, b] = [end * along / 2, end * (along / 2 - r)];
+      strip([[Math.max(a, b), -2 * r, 0, -1, a], [Math.min(a, b), -2 * r, 0, -1, b]]);
+    }
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
@@ -99,7 +109,7 @@ export function beltGeometry(design: BeltDesign, length: number, across: number,
  * y = 0: the picture bends round the centre and runs at the pace of the middle line. `way`: the
  * marks point from x to z round the centre (1) or back (−1).
  */
-export function curvedBeltGeometry(design: BeltDesign, size: readonly [number, number, number], curve: BeltCurve, way: 1 | -1, rail: number, segments: number, proud: number) {
+export function curvedBeltGeometry(design: BeltDesign, size: readonly [number, number, number], curve: BeltCurve, way: 1 | -1, rail: number, segments: number, proud: number, shift = 0) {
   const outer = size[0];
   const { inner, bank = 0 } = curve;
   const [cx, cz] = curve.centre;
@@ -120,7 +130,7 @@ export function curvedBeltGeometry(design: BeltDesign, size: readonly [number, n
       const [nu, nw] = [-lean * c - tilt * s, -lean * s + tilt * c];
       const length = Math.hypot(nu, 1 - Math.abs(tilt), nw) || 1;
       normal.push(-cx * nu / length, (1 - Math.abs(tilt)) / length, -cz * nw / length);
-      uv.push(way * run / period, share * rows);
+      uv.push((way * run + shift) / period, share * rows);
     }
   };
   const join = (first: number) => {
@@ -162,6 +172,9 @@ export class BeltVisual {
   /** Belts of the same picture share a {@link BeltLot}. */
   readonly key: string;
   private shown = Number.NaN;
+  /** Its surface, laid beside the others: made again only when they change. */
+  private readonly lay: (join: BeltJoin) => T.BufferGeometry;
+  private laid = ALONE;
 
   /** Height of the surface over the middle of the entity: its top, or over the nosing line of a slope. */
   private readonly lift: number;
@@ -189,7 +202,8 @@ export class BeltVisual {
     if (curve) {
       const wide = size[0] - curve.inner;
       const rail = model === 'conveyor' ? CONVEYOR_RAIL(wide) : 0;
-      this.mesh = new T.Mesh(curvedBeltGeometry(design, size, curve, this.way, rail, mechanism.sides ? CURVE_SEGMENTS.dressed : CURVE_SEGMENTS.bare, bed ? ROLLER_RADIUS * 0.95 : 0.012), this.material);
+      this.lay = ({ shift }) => curvedBeltGeometry(design, size, curve, this.way, rail, mechanism.sides ? CURVE_SEGMENTS.dressed : CURVE_SEGMENTS.bare, bed ? ROLLER_RADIUS * 0.95 : 0.012, shift);
+      this.mesh = new T.Mesh(this.lay(ALONE), this.material);
       this.lift = size[1] / 2 - (curve.bank ?? 0) + 0.004;
       this.mesh.receiveShadow = true;
       this.mesh.name = 'belt';
@@ -198,16 +212,26 @@ export class BeltVisual {
     const inner = across - 2 * (model === 'conveyor' ? CONVEYOR_RAIL(across) : Math.min(0.05, 0.1 * across));
     const [low, high] = conveyorTrim(mechanism.sidesOpen, across);
     const stretch = along / run;
-    this.mesh = new T.Mesh(beltGeometry(design, along, inner, this.way, bed ? bed / 2 : 0, bed ? ROLLER_RADIUS * 0.95 : 0.012, [low * stretch, high * stretch]), this.material);
+    this.lay = join => beltGeometry(design, along, inner, this.way, bed ? bed / 2 : 0, bed ? ROLLER_RADIUS * 0.95 : 0.012, [low * stretch, high * stretch], join);
+    this.mesh = new T.Mesh(this.lay(ALONE), this.material);
     // Local +x on world +z for a belt that runs along z.
     if (axis === 'z') this.mesh.rotation.y = -Math.PI / 2;
     // Raised towards the way it rises (turned about the belt's width before its own turn).
     if (tilted) this.mesh.rotation.z = Math.atan2(size[1], run) * (slope[0] === '+' ? 1 : -1);
     const proud = design === 'rollers' && !bed ? 0.012 : 0.004;
-    // Over the steps of a flight it passes their nosing; on a ramp it lies on it.
-    this.lift = tilted ? (shape === 'stairs' || !bed ? 0.035 : proud) : size[1] / 2 + proud;
+    // Over the steps of a flight it passes their nosing; on a ramp it lies on it, between the heights of a duct's flat belts at both its ends (16 to 30 mm).
+    this.lift = tilted ? (shape === 'stairs' ? 0.035 : bed ? proud : 0.024) : size[1] / 2 + proud;
     this.mesh.receiveShadow = true;
     this.mesh.name = 'belt';
+  }
+
+  /** Goes on from the belts beside it; returns true when its surface changed. */
+  join(join: BeltJoin = ALONE) {
+    if (Math.abs(join.shift - this.laid.shift) < 1e-6 && join.on.every((on, end) => on === this.laid.on[end])) return false;
+    this.laid = join;
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = this.lay(join);
+    return true;
   }
 
   /** Follows its conveyor; returns true when the picture changed (the belt ran). */
@@ -227,6 +251,13 @@ export class BeltVisual {
     this.map.dispose();
     this.material.dispose();
   }
+}
+
+/** Joins the belts of a scene to one another (belt-joins.ts); returns true when a surface changed. */
+export function joinBelts(items: readonly { readonly entity: Entity; readonly belt?: BeltVisual }[]) {
+  const belts = items.filter((item): item is { readonly entity: Entity & BeltEntity; readonly belt: BeltVisual } => item.belt !== undefined && item.entity.mechanism?.type === 'conveyor');
+  const joins = beltJoins(belts.map(item => item.entity));
+  return belts.reduce((changed, { entity, belt }) => belt.join(joins.get(entity.id)) || changed, false);
 }
 
 /**
