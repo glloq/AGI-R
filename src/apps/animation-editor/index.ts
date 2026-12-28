@@ -49,6 +49,7 @@ import type { Aid, Editor, Session, Workbench } from './workbench';
 import { trackConflicts } from './conflicts';
 import { mountBudget } from './budget';
 import { itemText } from './item-text';
+import { mountViewPlace, type ViewPlace } from './view-place';
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -73,8 +74,8 @@ type Tab = typeof tabs[number][0];
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
 
-/** `share`: part of the height below the Studio's top bar that the dock takes (the view has the rest). */
-interface Prefs { share: number; collapsed: boolean; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean> }
+/** `share`: part of the height below the Studio's top bar that the dock takes when the view is over it; `place`: where the view stands. */
+interface Prefs { share: number; place: ViewPlace; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean> }
 // v2: the dock's height became a share of the window (v1 stored pixels, for a view that came first).
 const PREFS_KEY = 'agi-r.animation-editor.v2';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
@@ -83,17 +84,20 @@ const SHARE = { min: 0.3, max: 0.78, initial: 0.6 } as const;
 /** The view never gets less than this, the dock never less than that (pixels). */
 const VIEW_MIN = 200;
 const DOCK_MIN = 180;
-const defaults = (): Prefs => ({ share: SHARE.initial, collapsed: false, wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'subject', aids: { paths: true, pivots: true, ghosts: false, cameras: true } });
+/** Up to this width the Studio stacks its panels in one column (style.css). */
+const ONE_COLUMN = 900;
+const defaults = (): Prefs => ({ share: SHARE.initial, place: 'side', wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'selection', aids: { paths: true, pivots: true, ghosts: false, cameras: true } });
 function loadPrefs(): Prefs {
   const base = defaults();
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
     return {
-      share: typeof stored.share === 'number' ? Math.max(SHARE.min, Math.min(SHARE.max, stored.share)) : base.share, collapsed: stored.collapsed === true, wide: stored.wide === true,
+      share: typeof stored.share === 'number' ? Math.max(SHARE.min, Math.min(SHARE.max, stored.share)) : base.share, place: stored.place === 'centre' ? 'centre' : 'side', wide: stored.wide === true,
       tab: tabs.some(([id]) => id === stored.tab) ? stored.tab! : base.tab, snap: typeof stored.snap === 'number' ? stored.snap : base.snap,
       mode: stored.mode === 'synchronised' ? 'synchronised' : 'isolated',
       // Looking through a camera is a moment, not a habit: the mode never opens on it.
-      view: stored.view === 'top' || stored.view === 'free' || stored.view === 'robot' ? stored.view : base.view,
+      // Layouts saved before the view went to the inspector follow the chosen object, like a first visit.
+      view: stored.view === 'top' || stored.view === 'free' || stored.view === 'robot' || (stored.view === 'subject' && stored.place) ? stored.view : base.view,
       aids: { ...base.aids, ...(typeof stored.aids === 'object' ? stored.aids : {}) },
     };
   } catch {
@@ -122,7 +126,8 @@ const markup = `
     <label class="anim-speed" title="Vitesse de l’aperçu (la vitesse de l’animation en jeu se règle dans l’inspecteur)"><select data-anim-speed aria-label="Vitesse de l’aperçu">${SPEEDS.map(value => `<option value="${value}"${value === '1' ? ' selected' : ''}>× ${value.replace('.', ',')}</option>`).join('')}</select></label>
     <span class="anim-gap"></span>
     <button type="button" class="has-icon" data-anim-wide aria-pressed="false" aria-label="Élargir le panneau" title="Élargir : la timeline passe aussi sous les réglages (les réglages raccourcissent). Sinon, trois colonnes : liste, travail, réglages sur toute la hauteur">${icon('panelRight')}</button>
-    <button type="button" class="has-icon" data-anim-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
+    <button type="button" class="has-icon" data-anim-place aria-pressed="false">${icon('mesh')}<span>Vue 3D</span></button>
+    <button type="button" class="has-icon" data-anim-collapse hidden aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier les outils de test">${icon('down')}</button>
   </header>
   <div class="anim-bar anim-bar-pose">
     <span class="anim-tabs" role="tablist" aria-label="Volets du panneau d’animation">${tabs.map(([id, label, title]) => `<button type="button" role="tab" data-anim-tab="${id}" aria-selected="false" title="${title}">${label}</button>`).join('')}</span>
@@ -197,9 +202,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const lifetime = new AbortController();
   const prefs = loadPrefs();
   // While the level plays the game comes first: the dock starts folded (its bar stays, to unfold
-  // the test tools on demand); the author's own folding applies to editing only.
+  // the test tools on demand). While editing, it is never folded: the 3D view gives way instead.
   let testOpen = false;
-  const dockFolded = () => editor.editing ? prefs.collapsed : !testOpen;
+  const dockFolded = () => !editor.editing && !testOpen;
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Private browsing: the panel still works, with its default layout next time. */ } };
 
   // Over the view, bottom left: where the preview looks (docs/39 § 10.2). Its own element of the stage, shown with the mode.
@@ -207,8 +212,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const body = host.querySelector<HTMLElement>('[data-studio-body]')!;
   const viewBar = el('div', { className: 'anim-view', hidden: true });
   viewBar.innerHTML = `<label title="Ce que montre la vue pendant que vous animez"><span>Vue</span> <select data-anim-view aria-label="Vue de l’aperçu"></select></label>
-    <button type="button" class="has-icon" data-anim-reframe aria-label="Recadrer" title="Replacer la vue sur l’animation ouverte">${icon('fit')}</button>`;
+    <button type="button" class="has-icon" data-anim-reframe aria-label="Recadrer" title="Replacer la vue sur ce qu’elle suit">${icon('fit')}</button>`;
   stage.append(viewBar);
+  const viewPlace = mountViewPlace(stage, viewBar, inspectorRoot, () => applyView());
+  /** The last press was in the view: what it chooses is already in sight, the camera stays. */
+  let pressedView = false;
+  document.addEventListener('pointerdown', event => { pressedView = stage.contains(event.target as Node); }, { capture: true, signal: lifetime.signal });
   const viewSelect = viewBar.querySelector<HTMLSelectElement>('[data-anim-view]')!;
 
   // ---- State ------------------------------------------------------------------------------------
@@ -529,8 +538,17 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** What the open animation animates: the view is placed again when this changes, not at every edit. */
   function subjectKey() {
     const open = clip();
-    if (!open) return '';
-    return `${open.id}|${open.tracks.flatMap(item => (item.type === 'keys' || item.type === 'behaviour' ? item.targets : item.type === 'robot' ? ['robot'] : [])).sort().join(',')}`;
+    const chosen = prefs.view === 'selection' ? editor.selectedIds.join(',') : '';
+    if (!open) return `||${chosen}`;
+    return `${open.id}|${open.tracks.flatMap(item => (item.type === 'keys' || item.type === 'behaviour' ? item.targets : item.type === 'robot' ? ['robot'] : [])).sort().join(',')}|${chosen}`;
+  }
+  /** The objects chosen and, when the open animation moves them, where it takes them; undefined with none. */
+  function chosenBounds() {
+    const chosen = selected();
+    if (!chosen.length) return undefined;
+    const ids = new Set(chosen.map(entity => entity.id));
+    const open = clip();
+    return (open && clipBounds(open, id => (ids.has(id) ? entityOf(id) : undefined))) ?? boundsOf(chosen);
   }
   function applyView() {
     if (!on || !editor.editing) return;
@@ -547,7 +565,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       session.orbit = { yaw: session.orbit.yaw, pitch: 0.55, distance: 2.4, tilt: 0 };
       return;
     }
-    const bounds = open ? clipBounds(open, entityOf, robot) : undefined;
+    const bounds = (prefs.view === 'selection' ? chosenBounds() : undefined) ?? (open ? clipBounds(open, entityOf, robot) : undefined);
     if (!bounds) {
       // Nothing with a place (a sequence of sounds, no animation yet): the whole room.
       const whole = cameraPreset(current, top ? 'plan' : 'three-quarter');
@@ -1564,7 +1582,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const tab = shownTab();
     fitTimeline();
     // A first target, another object, a robot track: what the animation shows changed, the view follows.
-    if (editor.editing && subjectKey() !== framedKey) applyView();
+    if (editor.editing && subjectKey() !== framedKey) {
+      const animated = (key = '') => key.slice(0, key.lastIndexOf('|'));
+      if (pressedView && animated(subjectKey()) === animated(framedKey)) framedKey = subjectKey();
+      else applyView();
+    }
     // A gesture being made is shown on R-01 by the pane « Robot »: leaving the pane puts the robot
     // at rest (once: a gesture the previewed clip plays meanwhile is not cut).
     if (tab !== 'robot' && lastTab === 'robot') robotPane.rest();
@@ -1705,7 +1727,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   q<HTMLButtonElement>('[data-anim-key]').onclick = () => { keyPending(); };
   q<HTMLButtonElement>('[data-anim-cancel-pose]').onclick = cancelPose;
   viewSelect.onchange = () => setView(viewSelect.value);
-  viewBar.querySelector<HTMLButtonElement>('[data-anim-reframe]')!.onclick = () => { applyView(); report('Vue replacée sur l’animation ouverte.'); };
+  viewBar.querySelector<HTMLButtonElement>('[data-anim-reframe]')!.onclick = () => { applyView(); report(prefs.view === 'selection' && editor.selectedIds.length ? 'Vue replacée sur l’objet choisi.' : 'Vue replacée sur l’animation ouverte.'); };
   const tabButtons = [...dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')];
   const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
   function showTab(tab: Tab) {
@@ -1743,7 +1765,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   snapSelect.value = SNAPS.find(([value]) => Math.abs(Number(value) - prefs.snap) < 1e-6)?.[0] ?? '0.05';
   snapSelect.onchange = () => { prefs.snap = Number(snapSelect.value) || 0; savePrefs(); };
 
-  // Heights of the view and of the dock, and the dock's folding, remembered on this machine.
+  // Place of the view, heights of the view and of the dock, remembered on this machine.
+  const grip = q('[data-anim-resize]');
   const applyLayout = () => {
     // What stands above is measured, not assumed: the Studio's top bar wraps on a narrow window,
     // and the whole mode must still end inside it (12 px: the page's foot).
@@ -1752,7 +1775,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 22);
     // While the level plays the view comes first: the dock only carries the test tools.
     const share = editor.editing ? prefs.share : Math.min(prefs.share, 0.34);
-    const dockHeight = dockFolded() ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
+    // While editing, the view stands in the inspector unless the author wants it over the timeline.
+    // A window of one column has no inspector beside the timeline: the view keeps its place there.
+    const stacked = window.innerWidth <= ONE_COLUMN;
+    const side = editor.editing && prefs.place === 'side' && !stacked;
+    viewPlace.set(side ? 'side' : 'centre');
+    shell.toggleAttribute('data-anim-side', side);
+    const dockHeight = side ? available : dockFolded() ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
     shell.style.setProperty('--anim-dock', `${dockHeight}px`);
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);
@@ -1760,12 +1789,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // Three columns (NL-4, q. 580): the settings keep the whole height, unless the author widens the panel.
     // Under 1280 px the middle column is too narrow for the timeline: the panel keeps the width.
     const forced = window.innerWidth < WIDE_BELOW;
-    shell.toggleAttribute('data-anim-wide', prefs.wide || forced);
+    shell.toggleAttribute('data-anim-wide', !side && (prefs.wide || forced));
     const wide = q<HTMLButtonElement>('[data-anim-wide]');
     wide.setAttribute('aria-pressed', String(prefs.wide || forced));
     wide.disabled = forced;
+    wide.hidden = side;
+    grip.hidden = side;
+    const placeButton = q<HTMLButtonElement>('[data-anim-place]');
+    placeButton.hidden = !editor.editing || stacked;
+    placeButton.setAttribute('aria-pressed', String(!side));
+    placeButton.setAttribute('aria-label', 'Vue 3D au centre');
+    placeButton.title = side ? 'Montrer la vue 3D au centre, au-dessus des animations' : 'Remettre la vue 3D dans l’inspecteur : les animations prennent tout le centre';
     wide.setAttribute('aria-label', prefs.wide ? 'Rétrécir le panneau' : 'Élargir le panneau');
     const collapse = q<HTMLButtonElement>('[data-anim-collapse]');
+    collapse.hidden = editor.editing;
     collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
     collapse.setAttribute('aria-pressed', String(dockFolded()));
     collapse.setAttribute('aria-label', dockFolded() ? 'Déplier le panneau' : 'Replier le panneau');
@@ -1773,13 +1810,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     return available;
   };
   function setCollapsed(value: boolean) {
-    if (editor.editing) { prefs.collapsed = value; savePrefs(); } else testOpen = !value;
+    if (!editor.editing) testOpen = !value;
     applyLayout();
   }
   q<HTMLButtonElement>('[data-anim-collapse]').onclick = () => setCollapsed(!dockFolded());
   q<HTMLButtonElement>('[data-anim-wide]').onclick = () => { prefs.wide = !prefs.wide; savePrefs(); applyLayout(); };
+  q<HTMLButtonElement>('[data-anim-place]').onclick = () => {
+    prefs.place = prefs.place === 'side' ? 'centre' : 'side';
+    savePrefs();
+    applyLayout();
+    applyView();
+  };
   const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
-  const grip = q('[data-anim-resize]');
   grip.addEventListener('pointerdown', event => {
     if (dockFolded()) return;
     grip.setPointerCapture(event.pointerId);
@@ -1908,10 +1950,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     dock.hidden = true;
     inspectorRoot.hidden = true;
     viewBar.hidden = true;
+    viewPlace.set('centre');
     delete shell.dataset.animate;
     editor.refreshAids();
     shell.removeAttribute('data-anim-posing');
     shell.removeAttribute('data-anim-wide');
+    shell.removeAttribute('data-anim-side');
     for (const name of ['--anim-dock', '--anim-view', '--anim-all']) shell.style.removeProperty(name);
     if (leftTab.getAttribute('aria-selected') === 'true') host.querySelector<HTMLButtonElement>('[data-left-tab="catalog"]')!.click();
     message.textContent = '';
@@ -1948,6 +1992,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       budget.dispose();
       for (const fields of paletteFields) fields.dispose();
       dock.replaceChildren();
+      viewPlace.dispose();
       viewBar.remove();
       libraryRoot.replaceChildren();
       inspectorRoot.replaceChildren();
