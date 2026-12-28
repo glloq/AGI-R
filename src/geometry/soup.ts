@@ -63,12 +63,13 @@ export function fromSoups(soups: readonly Soup[], weld = 1e-5): EditableMesh {
 }
 
 function sameAttributes(a: MeshFace, b: MeshFace) {
-  return a.material === b.material && a.color === b.color && !a.corners && !b.corners && !a.uvs && !b.uvs && Boolean(a.smooth) === Boolean(b.smooth);
+  return a.material === b.material && a.color === b.color && !a.corners && !b.corners && !a.uvs === !b.uvs && Boolean(a.smooth) === Boolean(b.smooth);
 }
 
 /**
  * Joins pairs of adjacent coplanar triangles of the same colour and material into convex quads,
- * in face order (deterministic). Triangles with corner colours or UVs are left as they are.
+ * in face order (deterministic). Triangles with corner colours are left as they are; triangles with
+ * UVs are joined when the image lies on both as on one flat piece.
  */
 export function quadify(mesh: EditableMesh): EditableMesh {
   const edges = edgeFaces(mesh);
@@ -92,7 +93,9 @@ export function quadify(mesh: EditableMesh): EditableMesh {
       const apex = other.verts.find(v => v !== a && v !== b);
       const c = face.verts[(k + 2) % 3]!;
       if (apex === undefined || !other.verts.some((v, q) => v === b && other.verts[(q + 1) % 3] === a)) continue;
-      const quad = { ...face, verts: [c, a, apex, b] };
+      const uvs = face.uvs && quadUvs(mesh, face, other, k, apex);
+      if (face.uvs && !uvs) continue;
+      const quad = { ...face, verts: [c, a, apex, b], ...(uvs ? { uvs } : {}) };
       if (!convex(mesh, quad)) continue;
       used[j] = 1;
       joined = quad;
@@ -100,6 +103,26 @@ export function quadify(mesh: EditableMesh): EditableMesh {
     out.push(joined ?? face);
   }
   return { positions: mesh.positions, faces: out.map((face, id) => ({ ...face, id })), nextFace: out.length };
+}
+
+/** UVs of the quad (c, a, apex, b) of two triangles, or nothing when the image bends or jumps between them. */
+function quadUvs(mesh: EditableMesh, face: MeshFace, other: MeshFace, k: number, apex: number) {
+  const uv = (of: MeshFace, corner: number) => [of.uvs![corner * 2]!, of.uvs![corner * 2 + 1]!] as const;
+  const [a, b, c] = [uv(face, k), uv(face, (k + 1) % 3), uv(face, (k + 2) % 3)];
+  const near = (p: readonly number[], q: readonly number[]) => Math.abs(p[0]! - q[0]!) < 1e-4 && Math.abs(p[1]! - q[1]!) < 1e-4;
+  const of = (v: number) => uv(other, other.verts.indexOf(v));
+  if (!near(a, of(face.verts[k]!)) || !near(b, of(face.verts[(k + 1) % 3]!))) return undefined;
+  // Where the first triangle's image would put the apex: apex = a + s·(b − a) + t·(c − a).
+  const from = (v: number) => [0, 1, 2].map(axis => mesh.positions[v * 3 + axis]! - mesh.positions[face.verts[k]! * 3 + axis]!);
+  const [p, q, r] = [from(face.verts[(k + 1) % 3]!), from(face.verts[(k + 2) % 3]!), from(apex)];
+  const by = (m: readonly number[], n: readonly number[]) => m[0]! * n[0]! + m[1]! * n[1]! + m[2]! * n[2]!;
+  const det = by(p, p) * by(q, q) - by(p, q) ** 2;
+  if (det < 1e-18) return undefined;
+  const s = (by(r, p) * by(q, q) - by(r, q) * by(p, q)) / det;
+  const t = (by(r, q) * by(p, p) - by(r, p) * by(p, q)) / det;
+  const d = of(apex);
+  if ([0, 1].some(i => Math.abs(a[i]! + s * (b[i]! - a[i]!) + t * (c[i]! - a[i]!) - d[i]!) > 1e-3)) return undefined;
+  return [...c, ...a, ...d, ...b];
 }
 
 function convex(mesh: EditableMesh, face: MeshFace) {
