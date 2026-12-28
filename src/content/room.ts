@@ -2320,8 +2320,8 @@ export const roomDocumentSchema = z.strictObject({
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount, structure }, index) => {
     // A zone may be several boxes (v92, PL-29: the volume of a whole duct), as may the panels a wall wears and the border of a floor's zone; then its colliders are its parts.
     const volume = !solid && (mechanism?.type === 'zone' || ((structure === 'wall' || structure === 'floor') && !mechanism));
-    if (colliders && !volume && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe (ou une zone) peut avoir des boîtes de collision.' });
+    if (colliders && !volume && (!solid || (mechanism?.type !== 'push-block' && (mechanism || grippable)) || shape === 'ramp' || shape === 'stairs')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide, un objet que R-01 pousse ou une zone peut avoir des boîtes de collision.' });
     }
     colliders?.forEach(({ min, max }, box) => {
       if (min.some((value, axis) => value >= max[axis]!)) {

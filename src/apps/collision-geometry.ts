@@ -70,6 +70,10 @@ export function compoundBoxes(entity: Entity): Collider[] | undefined {
   return entity.tilt ? kitCollidersFor(entity.model, entity.size) : asTurned(entity, kitCollidersFor(entity.model, localSize(entity)));
 }
 
+/** Those boxes for an object whose own may be drawn by hand, R-01 moving it or not (docs/208). */
+export const modelBoxes = (entity: Entity) =>
+  compoundBoxes({ ...entity, solid: true, mechanism: undefined, grippable: undefined, mesh: { ...entity.mesh, lod: 'drawn' } });
+
 /**
  * The boxes of a collision LOD for this entity, or undefined (a primitive, or nothing to compute
  * them from). `auto`: baked « simplified » for a geometric mesh, the model's boxes for a simple one.
