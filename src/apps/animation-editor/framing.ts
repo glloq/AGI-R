@@ -8,9 +8,10 @@ import { EDITOR_LIMITS } from '../../runtime/orbit-camera';
  * shows what the open animation moves rather than the whole room. Pure: the caller sets the
  * editor camera once with the result, and the author may still turn or zoom afterwards.
  */
-export const previewViews = ['subject', 'top', 'free', 'camera', 'robot'] as const;
+export const previewViews = ['selection', 'subject', 'top', 'free', 'camera', 'robot'] as const;
 export type PreviewView = typeof previewViews[number];
 export const previewViewLabels: Readonly<Record<PreviewView, readonly [label: string, title: string]>> = {
+  selection: ['Objet choisi', 'La vue suit l’objet choisi, avec son trajet s’il est animé. Sans objet choisi : ce que l’animation ouverte anime.'],
   subject: ['Cadrer l’animation', 'La vue se place sur ce que l’animation ouverte anime, trajet compris. Elle se replace quand vous ouvrez une autre animation.'],
   top: ['Dessus', 'Vue de dessus de ce que l’animation ouverte anime : trajets, convoyeurs, déplacements du robot.'],
   free: ['Libre', 'La vue reste où vous la placez, comme dans l’éditeur.'],

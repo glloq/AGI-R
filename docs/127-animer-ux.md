@@ -107,3 +107,18 @@ Chaque curseur d'articulation a son ◆, comme les autres propriétés de l'insp
 - Volet Robot à 1366 px : les boutons d'actions aux noms longs (« Camisole tirée sans succès »)
   débordaient sur la liste des actions (colonne de grille à sa largeur de contenu). Deux colonnes
   bornées, noms sur deux lignes ; le test e2e vérifie qu'aucun bouton ne dépasse.
+
+## ANIMER-11 — la vue 3D dans l'inspecteur
+
+Demande de greg (2026-12-28) : comme dans Orchestrer, la vue 3D de l'objet choisi en haut de
+l'inspecteur par défaut ; un bouton à droite de l'en-tête pour revenir à la vue au centre ; ce bouton
+cache ou montre la 3D, jamais les animations.
+
+- `view-place.ts` déplace la seule vue du Lab entre le centre et l'inspecteur. Dans l'inspecteur, elle
+  reste visible quand on fait défiler les réglages ; « Agrandir » la rend plus haute sur place.
+- Bouton « Vue 3D » (`data-anim-place`) : enfoncé = vue au centre. Le choix est retenu (`place` dans
+  `agi-r.animation-editor.v2`). Le repli du panneau n'existe plus en édition, seulement pendant un test.
+- Vue « Objet choisi » (par défaut) : la caméra va sur l'objet choisi et son trajet ; un clic dans la vue
+  ne la déplace pas. Sans objet choisi, elle cadre l'animation ouverte.
+- Dans l'inspecteur, la barre d'aides et le cube de vue sont masqués ; les outils choisir, déplacer,
+  tourner et taille restent. Fenêtre de 900 px ou moins : la vue reste au-dessus des animations.

@@ -866,13 +866,13 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     const context = await browser.newContext({ viewport: { width, height }, baseURL: testInfo.project.use.baseURL! });
     const page = await context.newPage();
     // The timeline as the main surface: the panel widened under the settings (q. 580).
-    await page.addInitScript(() => localStorage.setItem('agi-r.animation-editor.v2', JSON.stringify({ wide: true })));
+    await page.addInitScript(() => localStorage.setItem('agi-r.animation-editor.v2', JSON.stringify({ wide: true, place: 'centre' })));
     const canvas = await animate(page, 'anim-cellule');
     await page.locator('[data-anim-clip]').selectOption('cycle');
     // A room that has animations opens on the timeline.
     await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
     // Transport, record and tabs are reachable; the view keeps a usable height; the page does not scroll sideways.
-    for (const selector of ['[data-anim-go="play"]', 'button[data-anim-key]', '[data-anim-tab="diagnostic"]', '[data-anim-collapse]']) {
+    for (const selector of ['[data-anim-go="play"]', 'button[data-anim-key]', '[data-anim-tab="diagnostic"]', '[data-anim-place]']) {
       await expect(page.locator(selector)).toBeVisible();
     }
     const view = (await canvas.boundingBox())!;
@@ -911,13 +911,14 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
     await shot(page, testInfo, `taille-${width}x${height}`);
-    // Folded, the dock gives its height back to the view.
-    await page.locator('[data-anim-collapse]').click();
-    await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'true');
-    expect((await canvas.boundingBox())!.height).toBeGreaterThan(view.height);
-    // …and unfolds from the same button.
-    await page.locator('[data-anim-collapse]').click();
-    await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'false');
+    // The header's button gives the whole centre to the animations: the view goes to the inspector, nothing of the dock is folded.
+    await page.locator('[data-anim-place]').click();
+    await expect(page.locator('.studio-right .anim-preview .stage')).toBeVisible();
+    expect((await page.locator('[data-anim-dock]').boundingBox())!.height).toBeGreaterThan(dock.height + 150);
+    // …and brings the view back over the timeline.
+    await page.locator('[data-anim-place]').click();
+    await expect(page.locator('.studio-center .stage')).toBeVisible();
+    expect(Math.abs((await canvas.boundingBox())!.height - view.height)).toBeLessThanOrEqual(2);
     await expect(page.locator('[data-anim-tab="timeline"]')).toBeVisible();
     await context.close();
   });
