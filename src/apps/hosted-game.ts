@@ -4,7 +4,7 @@ import { GRABBER_ARM_MODEL, ROBOT_ARM_MODEL } from '../content/bundled-models';
 import { AI_README_FILE } from '../content/campaign-draft';
 import type { CampaignManifest } from '../content/campaign-manifest';
 import { posters } from '../content/poster-library';
-import { ROOM_SCHEMA_VERSION, type Room } from '../content/room';
+import { readCurrentRoom, ROOM_SCHEMA_VERSION, type Room } from '../content/room';
 import { writeZip } from '../content/zip';
 import { EXPORTED_MARK } from '../loading/preview-storage';
 import { visuals } from '../rendering/visuals';
@@ -20,7 +20,9 @@ import { ENGINE_LIST_FILE, ENGINE_LIST_VERSION, familyPart, objectPart, posterPa
  */
 
 /** The parts of the engine these compiled levels use. */
-export function partsOf(rooms: readonly Room[], capabilities?: CampaignManifest['capabilities']): Set<string> {
+export function partsOf(compiled: readonly Room[], capabilities?: CampaignManifest['capabilities']): Set<string> {
+  // An exported level leaves its default values out (« bulb », the style of a lamp): read as the game reads it.
+  const rooms = compiled.map(readCurrentRoom);
   const parts = new Set<string>();
   const text = JSON.stringify(rooms);
   const uses = (part: string, used: boolean) => { if (used) parts.add(part); };

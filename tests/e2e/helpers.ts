@@ -708,3 +708,8 @@ export async function openTool(left: Locator, tool: string) {
   await left.locator(`[data-tool-family="${await tile.getAttribute('data-tool-of')}"]`).click();
   await tile.click();
 }
+
+/** « Mesures » of the chosen room (PIECES-25), folded until asked for. */
+export async function openMeasures(page: Page) {
+  await page.locator('[data-room-measures]').evaluate((box: HTMLDetailsElement) => { box.open = true; });
+}

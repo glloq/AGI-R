@@ -769,7 +769,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         model.report('Atelier Meshs : ajoutez une primitive (bibliothèque à gauche), puis modelez, peignez, enregistrez et publiez.');
         await offerDrafts().catch(() => undefined);
       }
-      viewport.focus();
+      // The library took a while: an author already typing in the search keeps the keyboard.
+      if (!(document.activeElement instanceof HTMLInputElement && dock.contains(document.activeElement))) viewport.focus();
       return;
     }
     on = false;

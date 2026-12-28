@@ -364,7 +364,7 @@ export function mountCameraTool(host: CameraToolHost) {
         });
         return;
       }
-      if (base.follow !== undefined || base.pin) return bench.report('Cette caméra vise un point ou un objet : elle se tourne seule. Choisissez « Vise : rien » pour la tourner à la main.');
+      if (base.follow !== undefined || base.pin) return bench.report('Cette caméra vise un point ou un objet : elle se tourne seule. Mettez « Suit du regard » sur « Rien (point fixe) » pour la tourner à la main.');
       const start = angleAt(event, at, AXES[axis]);
       if (start === undefined) return bench.report('Cet anneau est vu par la tranche : tournez un peu la vue, puis reprenez-le.');
       begin(event, {

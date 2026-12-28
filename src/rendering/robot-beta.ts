@@ -1,5 +1,6 @@
 import { sliceGap } from '../loading/browser';
 import { Box3, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { HEAD_TICKS } from '../content/hand-traits';
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
@@ -122,13 +123,20 @@ const TALL_SHIN = 0.01;
 const TALL_JUMP_DOWN = 0.8;
 const TALL_JUMP_STROKE = 0.03;
 /**
- * Lot ACTIONS-1 (greg's note 53): R-01 presses a control with its head. The neck's telescopic
- * piston thrusts the head out this far (m), the neck leans forward this much in the tall tank
- * (rad); one tap lasts STRIKE_SECONDS, a code is typed with several.
+ * Lot ACTIONS-1 (greg's note 53): R-01 presses a control with its head. Lot TETE-1 (greg, 2026-12-28):
+ * in the tall tank the neck leans and its telescopic ram comes out just as far as the control asks.
+ * Where no place is known (standing, or behind), a tap of fixed length: `STRIKE_REACH` (m).
  */
 export const STRIKE_REACH = 0.07;
 const STRIKE_LEAN = 0.55;
-export const STRIKE_SECONDS = 0.32;
+/** A tap (s): out until the head touches, each tap more of a code, back. */
+export const STRIKE_SECONDS = { out: HEAD_TICKS / 30, again: 0.24, back: 0.34 } as const;
+/** Between two taps of a code the head only draws back this share of the way. */
+const STRIKE_DIP = 0.3;
+/** The front of the head, from its hinge (m, measured on the model). */
+const HEAD_FRONT = 0.094;
+/** What the head tilts by to touch higher or lower than the neck takes it (rad). */
+const STRIKE_PITCHES = [0, -0.2, 0.2, -0.4, 0.4, -0.6, 0.6, -0.8] as const;
 /** The pose of the joints a mode drives (radians, metres), blended from one mode to the next. */
 interface ModePose {
   /** Neck cylinder raised from the deck, hull stood up (nose up), thighs from the hull: radians. */
@@ -468,6 +476,8 @@ export class BetaRobot implements RobotRig {
     this.chassis.rotation.order = 'YZX';
     this.tracks = [find('PIVOT_track_L'), find('PIVOT_track_R')];
     this.neck = find('PIVOT_neck_lift');
+    // A tap turns it to the control, then leans it (TETE-1).
+    this.neck.rotation.order = 'YXZ';
     this.piston = find('SLIDE_neck');
     this.yaw = find('PIVOT_head_yaw');
     this.pitch = find('PIVOT_head_pitch');
@@ -672,9 +682,6 @@ export class BetaRobot implements RobotRig {
     }
     this.rod = this.piston.getObjectByName('SLIDE_neck_mesh');
     const rodMesh = this.rod as RobotPart | undefined;
-    rodMesh?.geometry?.computeBoundingBox?.();
-    const box = rodMesh?.geometry?.boundingBox;
-    if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
     this.stage = this.neckStage(rodMesh);
     if (this.stage) {
       parts.push(this.stage.part);
@@ -898,25 +905,65 @@ export class BetaRobot implements RobotRig {
   /** When the taps of the head on a control began, and when they end (performance.now, ms). */
   private strikeStart = 0;
   private strikeEnd = 0;
-  /** The rod's length along its axis (m), for the telescopic stage that comes out with a strike. */
-  private rodLength = 0;
   /** Where the control is, from the robot's heading (rad): the head turns to it while it taps. */
   private strikeYaw = 0;
+  /** Where the head goes (world); nothing: a tap straight ahead. */
+  private strikeAt: Vector3 | undefined;
+  private strikeTaps = 1;
 
-  /** The head taps a control `taps` times (ACTIONS-1): the piston thrusts it out and back. */
-  strike(taps = 1, yaw = 0) {
+  /** The head taps a control `taps` times (ACTIONS-1), at `at` (world) where the neck takes it (TETE-1). */
+  strike(taps = 1, yaw = 0, at?: Vector3Tuple) {
     const now = performance.now();
     this.strikeYaw = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, yaw));
+    this.strikeAt = at && Math.abs(yaw) <= Math.PI / 2 ? new Vector3(...at) : undefined;
+    this.strikeTaps = Math.max(1, Math.min(6, taps));
     this.strikeStart = now;
-    this.strikeEnd = now + Math.max(1, Math.min(6, taps)) * STRIKE_SECONDS * 1000;
+    this.strikeEnd = now + (STRIKE_SECONDS.out + (this.strikeTaps - 1) * STRIKE_SECONDS.again + STRIKE_SECONDS.back) * 1000;
   }
 
-  /** How far out the head is in its tap now, 0..1 (fast out, slower back). */
+  /** How far out the head is in its tap now, 0..1 (it gathers speed on the way out, and comes back gently). */
   private striking() {
     const now = performance.now();
     if (now >= this.strikeEnd) return 0;
-    const phase = (((now - this.strikeStart) / 1000) % STRIKE_SECONDS) / STRIKE_SECONDS;
-    return phase < 0.35 ? Math.sin((phase / 0.35) * Math.PI / 2) : Math.cos(((phase - 0.35) / 0.65) * Math.PI / 2);
+    const { out, again, back } = STRIKE_SECONDS;
+    const t = (now - this.strikeStart) / 1000;
+    if (t < out) return Math.pow(t / out, 1.6);
+    const more = (t - out) / again;
+    if (more < this.strikeTaps - 1) return 1 - STRIKE_DIP * Math.sin((more % 1) * Math.PI);
+    const left = Math.min(1, (t - out - (this.strikeTaps - 1) * again) / back);
+    return 0.5 + 0.5 * Math.cos(left * Math.PI);
+  }
+
+  /** How far the neck's ram comes out at most, from its pose of the mode (m): its second stage keeps its overlap. */
+  private get ramLeft() {
+    const { stage } = this;
+    return stage ? Math.max(0, this.rest.get(this.piston)!.z - this.pose.piston - (stage.top - stage.rodEnd + STAGE_OVERLAP - stage.reach)) : STRIKE_REACH;
+  }
+
+  /**
+   * TETE-1: how the tall tank's neck brings the front of the head to a point: turned to it (rad), leaning
+   * (rad from upright), its ram out (m), the head tilted (rad); `gap`: what is still missing (m).
+   */
+  private headTo(point: Vector3) {
+    this.chassis.updateWorldMatrix(true, false);
+    const at = point.clone().applyMatrix4(this.chassis.matrixWorld.clone().invert()).sub(this.neck.position);
+    const turn = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.atan2(-at.x, -at.z)));
+    const ahead = Math.hypot(at.x, at.z);
+    const short = -(this.rest.get(this.piston)!.z - this.pose.piston + this.level.position.z), long = short + this.ramLeft;
+    let best = { turn, lean: 0, out: 0, pitch: 0, gap: Infinity }, cost = Infinity;
+    for (const pitch of STRIKE_PITCHES) {
+      // Where the head's hinge has to be, in the upright plane of the neck and the control.
+      const x = ahead - HEAD_FRONT * Math.cos(pitch), y = at.y - HEAD_FRONT * Math.sin(pitch);
+      const length = Math.max(short, Math.min(long, Math.hypot(x, y)));
+      // Nearer than the ram's shortest: it leans just enough not to go through the control.
+      const lean = Math.max(0, Math.min(Math.PI / 2, length > Math.hypot(x, y) ? Math.asin(Math.max(0, Math.min(1, x / length))) : Math.atan2(x, y)));
+      const gap = Math.hypot(length * Math.sin(lean) - x, length * Math.cos(lean) - y);
+      if (gap + 0.01 * Math.abs(pitch) < cost) {
+        cost = gap + 0.01 * Math.abs(pitch);
+        best = { turn, lean, out: length - short, pitch, gap };
+      }
+    }
+    return best;
   }
 
   /** The arms' way to their rest pose after a change of mode (RIG-5b): poses passed through, eased one after the other. */
@@ -1550,23 +1597,32 @@ export class BetaRobot implements RobotRig {
       this.pitch.rotation.x -= up * cos - right * sin;
       this.pitch.rotation.z -= right * cos + up * sin;
     }
-    // ACTIONS-1: a tap of the head. The neck leans forward in the tall tank, the piston thrusts
-    // the head out and its rod stretches like a telescopic stage (no part more to draw).
-    // Each image starts from the mode's pose (applyMode, by `update`): the tap is added to it.
-    const tap = this.striking();
+    // A tap of the head (ACTIONS-1, TETE-1). Each image starts from the mode's pose (applyMode, by
+    // `update`): the tap is added to it. The neck's second stage follows the rod (`placeStage`).
+    this.neck.rotation.y = 0;
     if (performance.now() < this.strikeEnd && this.current !== 'compact') {
-      this.yaw.rotation.y = this.strikeYaw;
-      if (this.rod) this.rod.rotation.z = -this.strikeYaw;
-    }
-    if (tap > 0) {
-      if (this.current === 'tall') {
-        this.neck.rotation.x -= STRIKE_LEAN * tap;
+      const tap = this.striking();
+      const to = this.current === 'tall' && !this.change && this.strikeAt ? this.headTo(this.strikeAt) : undefined;
+      // The head leaves where it looked, and comes back to it.
+      const turned = to ? Math.min(1, tap * 3) : 1;
+      const head = to ? turn + (to.turn - turn) * turned : this.strikeYaw;
+      if (to) {
+        this.neck.rotation.y = to.turn * turned;
+        this.neck.rotation.x -= to.lean * tap;
         this.level.rotation.x = -this.neck.rotation.x - this.pose.tilt;
+        this.piston.position.z -= to.out * tap;
+        this.pitch.rotation.x += (to.pitch - this.pitch.rotation.x) * tap;
+      } else if (tap > 0) {
+        if (this.current === 'tall') {
+          this.neck.rotation.x -= STRIKE_LEAN * tap;
+          this.level.rotation.x = -this.neck.rotation.x - this.pose.tilt;
+        }
+        this.piston.position.z -= STRIKE_REACH * tap;
+        if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
       }
-      this.piston.position.z -= STRIKE_REACH * tap;
-      if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
+      this.yaw.rotation.y = head - this.neck.rotation.y;
+      if (this.rod) this.rod.rotation.z = -this.yaw.rotation.y;
     }
-    if (this.rod) this.rod.scale.z = 1 + (this.rodLength > 0 ? STRIKE_REACH * tap / this.rodLength : 0);
     this.placeStage();
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();

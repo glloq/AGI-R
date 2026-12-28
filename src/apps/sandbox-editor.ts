@@ -29,6 +29,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
+import type { PlanElement } from '../content/floor-plan-element';
 import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
@@ -43,6 +44,7 @@ import { isApproachLink } from '../content/approach-door';
 import { placeSource } from './source-place';
 import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
+import { mountBoxTool } from './box-tool';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEditNotice, PLAIN_CHANGE, refuse } from './edit-notice';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -58,6 +60,8 @@ import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
+import { withLightShapes } from '../content/light-shapes';
+import { withWallGates } from '../content/wall-gates';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
@@ -198,8 +202,6 @@ export interface EditorHost {
   openTool?(key: string): void;
   /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
   dragItem?: { start(value: string): void; end(): void };
-  /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
-  openPlanDuct?(id: string): void;
 }
 
 /**
@@ -417,6 +419,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
+    viewWhole: (centre, radius) => {
+      const session = host.session();
+      session.edit.focus([centre[0], centre[1], centre[2]]);
+      session.orbit = { ...session.orbit, distance: Math.max(session.orbit.distance, radius * 2.1) };
+    },
     viewHeight: y => {
       const edit = host.session().edit;
       const at = edit.focused ?? [0, 0, 0];
@@ -424,7 +431,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       edit.focus([at[0], y, at[2]]);
       applyVisibility();
     },
-    ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
     if (!editing()) return;
@@ -509,7 +515,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function updateGizmo(hot?: Axis) {
     if (pointGizmo || !editing() || pose?.ownsGizmo?.()) return;
-    const box = groupBox(group());
+    const box = boxTool.active ? undefined : groupBox(group());
     host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }
   /** Gizmo handle under the pointer for the current tool. */
@@ -776,7 +782,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
     const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
+    const top = !boxTool.active && !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       wayPoints.show(undefined);
@@ -881,11 +887,31 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }),
   });
 
+  /** « Dessiner les boîtes » (docs/208): the collision boxes of the chosen object, drawn on it. */
+  const boxTool = mountBoxTool(stage, {
+    ray: (x, y) => host.session().edit.ray(x, y),
+    project: point => host.session().edit.project(point),
+    entity: id => (pose ? undefined : draft?.entities.find(item => item.id === id)),
+    commit: next => replaceEntity(next.id, () => next),
+    draw: (lines, balls) => {
+      host.session().edit.guides(lines);
+      host.session().edit.handles(balls);
+    },
+    changed: on => {
+      // Its lines show whatever « Traits » says, and only one tool has the view.
+      if (on) setTool('select');
+      if (editing()) host.session().edit.linesOn(on || viewAids().lines);
+      showSelection();
+    },
+    report: text => refuse(message, text),
+  });
+
   const listeners = new Set<() => void>();
   function showSelection() {
     queueMicrotask(() => { for (const listener of listeners) listener(); });
     const current = entity();
     if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
+    boxTool.sync(editing() && !extra.size ? selected : undefined);
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
     followZones();
@@ -1635,7 +1661,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
     // Solid pipes (docs/55 § 8.3) get the boxes of their points, whatever moved them.
     // A first capsule brings R-01 a battery to recharge (ADR 0148).
-    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data)))));
+    // The gate of an opening in a wall stays in it, and goes with it (question 3192).
+    const rerouted = withLightShapes(withWallGates(withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data))))), draft), draft);
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
@@ -1757,6 +1784,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   function leave(play = true) {
     wayTool.stop();
+    boxTool.stop();
     const room = draft;
     const view: EditView = { focus: host.session().edit.focused, orbit: host.session().orbit, selected };
     draft = undefined;
@@ -1800,7 +1828,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
-    if (!savedTool && wayTool.pointerDown(event)) {
+    if (!savedTool && (boxTool.pointerDown(event) || wayTool.pointerDown(event))) {
       event.stopPropagation();
       event.preventDefault();
       event.target.focus();
@@ -1925,6 +1953,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (editing() && boxTool.pointerMove(event)) {
+      event.stopPropagation();
+      return;
+    }
     if (editing()) {
       wayTool.pointerMove(event);
       wayPoints.pointerMove(event);
@@ -2124,7 +2156,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return true;
   };
   const endDrag = (event: PointerEvent, keep: boolean) => {
-    if (lines.pointerUp(event, keep)) {
+    if (boxTool.pointerUp(event, keep) || lines.pointerUp(event, keep)) {
       event.stopPropagation();
       return;
     }
@@ -2215,7 +2247,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (wayTool.keyDown(event) || wayPoints.keyDown(event) || lines.keyDown(event)) {
+    if (boxTool.keyDown(event) || wayTool.keyDown(event) || wayPoints.keyDown(event) || lines.keyDown(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -2812,6 +2844,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
       lines.ducts.select(id);
     },
+    /** « Pièces » of the « Outils » tab (its tile pressed by the caller), on what was clicked in the view (PIECES-24). */
+    showInRooms(element: PlanElement, y: number) {
+      select(undefined);
+      lines.rooms.show(element, y);
+    },
     /** « Plateformes » › « Tapis » of the « Outils » tab, on a line drawn by points (TAPIS-3). */
     openBelt(line: string) { lines.openBelt(line); },
     /** « Portes » of the « Outils » tab, on an opening nothing stands for in the view (INSPECTEUR-8). */
@@ -2916,6 +2953,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     cancel() { leave(false); },
     dispose() {
       controller.abort();
+      boxTool.dispose();
       cameraBar.dispose();
       notice.dispose();
       toolBar.remove();

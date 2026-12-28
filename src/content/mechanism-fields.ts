@@ -157,6 +157,7 @@ export const mechanismFields: MechanismFields = {
     seconds: seconds('Durée', 0.1, 120),
   },
   count: {
+    memory: custom('Nombre montré'),
     min: { kind: 'number', label: 'Minimum (valeur de départ)', min: -999, max: 999, step: 1, integer: true },
     max: { kind: 'number', label: 'Maximum', min: -999, max: 999, step: 1, integer: true },
     wrap: { kind: 'toggle', label: 'Reprend au minimum après le maximum' },
@@ -275,12 +276,12 @@ export const mechanismFields: MechanismFields = {
     acceleration: { kind: 'number', label: 'Accélération', unit: 'm/s²', min: 0.1, max: 20, step: 0.1, fallback: 2, advanced: true, when: leads },
     on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur son entrée, le convoyeur tourne (ou non) dès le départ.', when: leads },
     approach: { kind: 'number', label: 'Démarre à l’approche', unit: 'm', min: 0.3, max: 5, step: 0.1, optional: true, help: 'Vide : il tourne tout le temps. Sinon il ne tourne que quand R-01 est à cette distance de lui, et s’arrête après son passage.', when: leads },
-    lead: elsewhere('Outils › Plateformes › Tapis'),
+    lead: elsewhere('Outils › Interactions › Plateformes'),
     sides: elsewhere('Inspecteur › Convoyeur'),
     look: elsewhere('Inspecteur › Convoyeur'),
     tint: elsewhere('Inspecteur › Convoyeur'),
-    legs: elsewhere('Outils › Plateformes › Tapis'),
-    sidesOpen: elsewhere('Outils › Plateformes › Tapis'),
+    legs: elsewhere('Outils › Interactions › Plateformes'),
+    sidesOpen: elsewhere('Outils › Interactions › Plateformes'),
   },
   // Production lines (lot USINE-1, docs/161).
   'part-source': {
@@ -399,7 +400,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
   capsule: 'Capsule atelier de R-01 : point de départ (fermée, elle s’ouvre au premier clic ou déplacement) et station de recharge. Garé sur les deux contacts et immobile, R-01 se recharge sur la réserve. Sortie : capsule ouverte.',
-  teleport: 'Générée par le plan entre deux conduits : R-01 qui la traverse continue dans l’autre conduit, sans que rien ne bouge à l’image. Se règle dans le plan (flèche).',
+  teleport: 'Générée par le plan entre deux conduits : R-01 qui la traverse continue dans l’autre conduit, sans que rien ne bouge à l’image. Se règle au bout du conduit (Outils › Architecture › Conduits, « Téléporteur »).',
   lamp: 'S’allume quand son entrée est active.',
   articulated: 'Les pièces et animations du modèle importé suivent l’entrée oui/non « in » et le nombre « value ».',
   and: 'Active quand toutes ses entrées le sont. A et B comptent toujours ; C et D dès qu’elles sont reliées.',

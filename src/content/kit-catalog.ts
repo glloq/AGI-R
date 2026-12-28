@@ -642,6 +642,21 @@ const kitAssetLabels = {
   'round-column': { label: 'Colonne ronde', size: [0.4, 2.6, 0.4], category: 'structure' },
   'plinth-column': { label: 'Colonne sur socle', size: [0.5, 2.6, 0.5], category: 'structure' },
   'octagonal-column': { label: 'Colonne octogonale', size: [0.4, 2.6, 0.4], category: 'structure' },
+  // Lot 43 (docs/206).
+  'gym-bench': { label: 'Banc de gymnase', size: [1.8, 0.35, 0.3], category: 'décor' },
+  'wall-bars': { label: 'Espalier', size: [2, 2.5, 0.16], category: 'décor' },
+  'balloon-bunch': { label: 'Ballons de fête', size: [0.5, 1.9, 0.5], category: 'décor' },
+  'party-cake': { label: 'Gâteau de fête sur sa table', size: [0.8, 0.98, 0.55], category: 'décor' },
+  'gift-box': { label: 'Cadeau', size: [0.4, 0.46, 0.4], category: 'décor' },
+  'mirror-ball': { label: 'Boule à facettes', size: [0.5, 0.9, 0.5], category: 'décor' },
+  'letter-block': { label: 'Cube géant (lettre à poser)', size: [0.6, 0.6, 0.6], category: 'décor' },
+  'winners-podium': { label: 'Podium 1, 2, 3', size: [1.5, 0.42, 0.46], category: 'décor' },
+  'start-gantry': { label: 'Portique de piste', size: [2.1, 1.7, 0.16], category: 'décor' },
+  'symbol-desk': { label: 'Pupitre à plaques', size: [2.7, 0.72, 0.5], category: 'décor' },
+  showcase: { label: 'Présentoir numéroté', size: [3.1, 0.3, 0.56], category: 'décor' },
+  'simon-cabinet': { label: 'Meuble de machine Simon', size: [2.2, 1.92, 1.24], category: 'décor' },
+  'eye-board': { label: 'Tableau de planche de vue', size: [1.1, 1.5, 0.03], category: 'décor' },
+  'race-clock': { label: 'Grand chronomètre', size: [1.6, 0.7, 0.12], category: 'mécanisme' },
   'capsule-crate': { label: 'Caisse de capsule (décor)', size: [0.57, 0.48, 0.6], category: 'décor' },
 } as const satisfies Record<KitAssetId, KitAssetLabel>;
 

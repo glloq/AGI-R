@@ -1,3 +1,4 @@
+import { holesOf, panelsOf, partLengths } from './wall-openings';
 import type { Room } from './room';
 import { barrierSchema, pipeSchema, type Barrier, type Pipe } from './route-schema';
 
@@ -65,13 +66,37 @@ export function pipeBodies(pipe: Pick<Pipe, 'points' | 'radius'>): PipeBody[] {
 /** Length of a piece of a slanted part of a barrier, in its own box (m). */
 const BARRIER_PIECE = 0.25;
 
+/** The boxes of a low wall with openings (question 3192): those of what is left of each part, up to the wall's ends. */
+function openedBodies(wall: Pick<Barrier, 'points' | 'radius' | 'height'> & { readonly openings?: Barrier['openings'] }, piece = BARRIER_PIECE): PipeBody[] {
+  const { points, radius, height, openings } = wall;
+  const lengths = partLengths(points.map(point => [point[0], point[2]])), half = Math.max(0.02, radius);
+  const bodies = holesOf(lengths, height, openings).flatMap((holes, part) => {
+    const [a, b] = [points[part]!, points[part + 1]!], length = lengths[part]!;
+    if (length < 1e-6) return [];
+    const askew = Math.min(Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2])) > ALIGNED, way = [(b[0] - a[0]) / length, (b[2] - a[2]) / length] as const;
+    return panelsOf(length, height, holes).flatMap(({ s0, s1, y0, y1 }) => {
+      const count = askew ? Math.max(1, Math.ceil((s1 - s0) / piece)) : 1;
+      return Array.from({ length: count }, (_, k) => {
+        // The wall runs its half-thickness past its corners, never into an opening.
+        const from = s0 + (s1 - s0) * k / count - (k === 0 && s0 < 1e-6 ? half : 0), to = s0 + (s1 - s0) * (k + 1) / count + (k === count - 1 && s1 > length - 1e-6 ? half : 0);
+        const foot = Math.min(a[1], b[1]), side = [Math.abs(way[1]) * half, Math.abs(way[0]) * half] as const;
+        const [x0, x1] = [a[0] + way[0] * from, a[0] + way[0] * to].sort((p, q) => p - q) as [number, number], [z0, z1] = [a[2] + way[1] * from, a[2] + way[1] * to].sort((p, q) => p - q) as [number, number];
+        return box([x0 - side[0], foot + y0, z0 - side[1]], [x1 + side[0], foot + y1, z1 + side[1]]);
+      });
+    });
+  });
+  // Too many for a route: longer pieces where the wall runs askew.
+  return bodies.length > MAX_PIPE_BODIES && piece < 8 ? openedBodies(wall, piece * 2) : bodies.slice(0, MAX_PIPE_BODIES);
+}
+
 /**
  * The collision boxes of a solid barrier (v71, docs/60 § 6): along each part, from its points up
  * to its height, as thick as its posts (4 cm at least, so that nothing slips through). A part
  * along an axis is one box; a slanted one is cut into pieces of about 25 cm.
  */
-export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'height' | 'kind'>): PipeBody[] {
+export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'height' | 'kind'> & { readonly openings?: Barrier['openings'] }): PipeBody[] {
   const { points } = barrier;
+  if (barrier.kind === 'low-wall' && barrier.openings?.length) return openedBodies(barrier);
   // A handrail on a wall (points off the floor) stands off it on brackets: its box goes from the
   // floor up to the rail, as deep as the bracket and the rail, so the robot cannot hug the wall.
   const onWall = (barrier.kind === 'handrail' || barrier.kind === 'bumper') && points.every(point => point[1] > 0.05);

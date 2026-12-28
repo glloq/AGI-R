@@ -1,7 +1,7 @@
 import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
-import { storeyPlan, withStorey } from '../content/floor-plan-storeys';
-import { setRoomCeiling, setRoomElevation } from '../content/room-levels';
+import { storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
 import { placeRoom, resizeRoom } from '../content/rooms-in-view';
 import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
@@ -13,6 +13,8 @@ import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, with
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { skirtingFields, skirtingText } from './skirting-fields';
+import { floorZoneFields, floorZoneText } from './floor-zone-fields';
+import { wallBaseFields, wallBaseText } from './wall-base-fields';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -23,7 +25,7 @@ import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen-greet';
-import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
+import { MAX_STOREY, type Entity, type FloorPlan, type Mechanism, type Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { inspectorProfile, landingLift, mechanismNames } from '../content/inspector-profile';
@@ -119,7 +121,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void; openBelt?: (line: string) => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus: PlanElement, y: number) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void; openBelt?: (line: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   let editingMiniGame = false;
@@ -129,6 +131,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let roomLightOpen = false;
   /** « Plinthes » unfolded in a room's panel, from one render to the next. */
   let skirtingOpen = false;
+  let wallBaseOpen = false;
+  let floorZoneOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -1128,9 +1132,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    */
   /**
    * What the floor plan built (PL-12, docs/57 § 2.4): the element's settings, the same as the
-   * plan's context bar (a room's name and style, a pillar's shape and side, a duct's height and
-   * hatches, a teleport's arrival and way back), « Modifier dans le plan » that opens the plan on
-   * it, and the lock of walls, floors and ceilings, open until the author closes it again.
+   * tools' (a room's name and style, a pillar's shape and side, a duct's height and
+   * hatches, a teleport's arrival and way back), « Modifier dans l'outil » that opens its tool of the 3D view on
+   * it (PIECES-24), and the lock of walls, floors and ceilings, open until the author closes it again.
    */
   function planElementSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
@@ -1156,17 +1160,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if ('reason' in made) throw new Error(made.reason);
       return made.plan;
     };
-    const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: 'Ouvrir le plan d’étage sur cet élément, choisi' },
-      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, 'Voir dans le plan ›'));
+    const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: element.kind === 'duct' ? 'Outils › Architecture › Conduits, ce conduit choisi : ses points dans la vue' : 'Outils › Architecture › Pièces, cet élément choisi : le déplacer, le redimensionner, régler ses étages dans la vue' },
+      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, element.kind === 'duct' ? 'Modifier dans l’outil Conduits ›' : 'Modifier dans l’outil Pièces ›'));
     open.dataset.openPlanElement = '';
-    open.hidden = !actions.openPlan;
-    open.onclick = () => actions.openPlan?.(element);
-    section.append(el('h3', {}, 'Plan d’étage'), open);
+    // A teleport is set by the duct it leaves from; a lamp and an opening have all their settings here.
+    const owner = element.kind === 'portal' ? plan.portals.find(item => item.id === element.id)?.from : undefined;
+    const target: PlanElement | undefined = owner ? { kind: 'duct', id: owner } : element.kind === 'lamp' || element.kind === 'door' || element.kind === 'portal' ? undefined : element;
+    open.hidden = !actions.openPlan || !target;
+    open.onclick = () => { if (target) actions.openPlan?.(target, entity.position[1]); };
+    section.append(el('h3', {}, element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'), open);
     // Walls, floors, ceilings: their place belongs to the plan; the lock opens it by hand.
     if (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling') {
       const locked = editor.isLocked(entity.id);
-      const lock = el('button', { type: 'button', title: locked ? 'Fixé par le plan : cliquer pour le déplacer ou le redimensionner à la main' : 'Ouvert : modifiable dans la vue jusqu’à ce que vous le refermiez' },
-        locked ? '🔒 Position fixée par le plan' : '🔓 Position libre (cliquer pour refermer)');
+      const lock = el('button', { type: 'button', title: locked ? 'Suit sa pièce : cliquer pour le déplacer ou le redimensionner à la main' : 'Ouvert : modifiable dans la vue jusqu’à ce que vous le refermiez' },
+        locked ? '🔒 Suit sa pièce' : '🔓 Position libre (cliquer pour refermer)');
       lock.dataset.planLock = String(locked);
       lock.onclick = () => {
         editor.setLocked([entity.id], !locked);
@@ -1201,6 +1208,32 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }, { room: () => editor.document }));
       return box;
     };
+    /** The coverings of the foot of its walls (question 3191), folded the same way. */
+    const wallBaseOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'wall-base';
+      const box = el('details', { className: 'plan-room-light', open: chosen || wallBaseOpen }, el('summary', {}, 'Bas de mur ', el('small', {}, wallBaseText(target))));
+      box.dataset.planRoomWallBases = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) wallBaseOpen = box.open; };
+      box.append(wallBaseFields(target, (make, done) => {
+        if (!chosen) wallBaseOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
+    /** The zones of its floor (question 3193), folded the same way. */
+    const floorZonesOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'floor-zone';
+      const box = el('details', { className: 'plan-room-light', open: chosen || floorZoneOpen }, el('summary', {}, 'Zones de sol ', el('small', {}, floorZoneText(target))));
+      box.dataset.planRoomFloorZones = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) floorZoneOpen = box.open; };
+      box.append(floorZoneFields(target, (make, done) => {
+        if (!chosen) floorZoneOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
@@ -1228,6 +1261,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       roomPane.hidden = surfaceTab !== 'room';
       facePane.append(...surfaceOf(aimed.room, side, false));
       if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
+      if (side === 'walls') facePane.append(wallBaseOf(aimed.room));
+      if (side === 'floor') facePane.append(floorZonesOf(aimed.room));
       const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
       facePane.prepend(where);
       if (aimed.other) {
@@ -1246,6 +1281,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
       if (element.kind === 'room' && element.part === 'skirting') box.append(skirtingOf(target));
+      if (element.kind === 'room' && element.part === 'wall-base') box.append(wallBaseOf(target));
+      if (element.kind === 'room' && element.part === 'floor-zone') box.append(floorZonesOf(target));
       const name = el('input', { value: target.label, maxLength: 40 });
       name.dataset.planRoomName = roomId;
       name.onchange = () => {
@@ -1268,11 +1305,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const ceiling = el('input', { type: 'number', min: '2', max: String(MAX_ROOM_HEIGHT), step: '0.1', value: String(roomHeight(plan, target)) });
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => madePlan(setRoomCeiling(current, roomId, ceiling.valueAsNumber)), 'Plafond de la pièce changé');
+      // One volume up to a storey, the storeys beside opening onto it (PIECES-24), as in the « Pièces » tool.
+      const rise = el('select', { title: 'La pièce monte d’un seul volume jusqu’au plafond de cet étage : les étages d’à côté donnent dessus par leurs ouvertures' });
+      rise.dataset.planRoomTop = roomId;
+      const own = target.storey ?? 0;
+      const count = storeyCount(plan);
+      for (let index = own; index <= MAX_STOREY; index++) rise.add(new Option(index === own ? 'son étage' : index < count ? storeyLabel(plan, index) : `Étage ${index} (ajouté)`, String(index), false, index === roomTopStorey(plan, target)));
+      rise.disabled = Boolean(target.core);
+      rise.onchange = () => commitPlan(current => madePlan(roomOntoStoreys(current, roomId, Number(rise.value))), 'Hauteur de la pièce changée');
       // Set in the air over its storey (PIECES-23), as in the « Pièces » tool.
       const place = el('input', { type: 'number', min: '0', max: String(MAX_ELEVATION), step: '0.1', value: String(target.elevation ?? 0), title: 'Toute la pièce posée à cette hauteur au-dessus du sol de l’étage : ses passages donnent en haut du mur des pièces voisines' });
       place.dataset.planRoomElevation = roomId;
       place.onchange = () => commitPlan(current => madePlan(setRoomElevation(current, roomId, place.valueAsNumber || 0)), 'Hauteur de pose changée');
-      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling), field('Posée à (m)', place));
+      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling), field('Monte jusqu’à', rise), field('Posée à (m)', place));
       // Its size and place in figures (FINITION-4), the same operations as the « Pièces » tool's.
       const figure = (key: 'width' | 'depth' | 'x' | 'z', name: string, title: string, done: string) => {
         const input = el('input', { type: 'number', step: '0.05', value: String(target[key]), title, ariaLabel: name, ...(key === 'width' || key === 'depth' ? { min: '1', max: '60' } : {}) });
@@ -1304,6 +1349,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         }
       }
       if (side && side !== 'ceiling') box.append(skirtingOf(target));
+      if (side === 'walls') box.append(wallBaseOf(target));
+      if (side === 'floor') box.append(floorZonesOf(target));
       // Its light, the same picker as the « Pièces » tool's; one line until opened.
       const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
       light.dataset.planRoomLight = roomId;
@@ -1489,7 +1536,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const rise = doorBase(here, segments) - Math.min(...sides.map(room => roomFloorY(room)));
     const climbs = doorClimbs(level, segments).some(item => item.door === here && item.steps.length > 0);
     const heights: HTMLElement[] = [];
-    if (sides.length > 1 && rise > 0.3 && rise <= 4) {
+    if (sides.length > 1 && rise > 0.05 && rise <= 4) {
       const climb = checkbox('Marches jusqu’à l’ouverture', climbs, value => { flip('climb', value, value ? 'Des marches montent à l’ouverture' : 'Marches retirées : l’ouverture donne sur le vide'); });
       climb.querySelector('input')!.dataset.inspectorDoorClimb = '';
       heights.push(climb);
@@ -1861,6 +1908,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section.childElementCount > 1 ? section : undefined;
   }
 
+  /** A counter that counts, or shows a number the level keeps: the time left of a race (docs/206). */
+  function countSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'count' }>) {
+    const counters = (editor.document?.memories ?? []).filter(memory => memory.kind === 'counter');
+    const shown = el('select', {}, el('option', { value: '', selected: !mechanism.memory }, 'Ce qu’il compte lui-même'),
+      ...counters.map(memory => el('option', { value: memory.id, selected: memory.id === mechanism.memory }, memory.label)));
+    if (mechanism.memory && !counters.some(memory => memory.id === mechanism.memory)) shown.append(el('option', { value: mechanism.memory, selected: true }, 'Mémoire supprimée'));
+    shown.dataset.field = 'memory';
+    shown.onchange = () => { withMechanism<typeof mechanism>(entity, { memory: shown.value || undefined }); void render(true); };
+    const section = (mechanism.memory ? undefined : genericSection(entity, mechanism)) ?? el('section', {}, el('h3', {}, mechanismNames.count));
+    section.querySelector('h3')!.after(field('Nombre montré', shown));
+    if (!counters.length) section.append(el('p', { className: 'hint' }, 'Un compteur créé dans « Orchestrer », comme le temps restant d’une course, peut s’afficher ici.'));
+    return section;
+  }
+
   /** Photosensitive matrix (lot O4): its sensitive face and its cells, clicked 1 → 0 → ? in turn. */
   function matrixSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'photo-matrix' }>) {
     const facing = el('select');
@@ -2190,6 +2251,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
       else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
+      else if (mechanism?.type === 'count') section = countSection(entity, mechanism);
       else if (mechanism?.type === 'step-button') section = stepButtonSection(entity, mechanism);
       else if (mechanism?.type === 'selector') section = selectorSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);

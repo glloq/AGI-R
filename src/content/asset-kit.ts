@@ -35,6 +35,7 @@ export interface KitAssetInfo extends KitAssetRule {
  * from it); the author can change it in the inspector. Unlisted assets use a neutral steel.
  */
 export const kitColors: Readonly<Record<string, string>> = {
+  'gym-bench': '#c79a62', 'wall-bars': '#c79a62', 'balloon-bunch': '#d8452e', 'party-cake': '#e58a9c', 'gift-box': '#2f7fd0', 'mirror-ball': '#dfe8ee', 'letter-block': '#d8452e', 'winners-podium': '#2c4a6b', 'start-gantry': '#3a444c', 'symbol-desk': '#8e8a80', showcase: '#b9b2a4', 'simon-cabinet': '#23272c', 'eye-board': '#1f3b57', 'race-clock': '#22282d',
   'cargo-crate': '#9c7a4f', barrel: '#2a6f97', toolbox: '#c0392b', table: '#b08d63', chair: '#2f4858', locker: '#6f8796',
   'server-rack': '#2c343a', workbench: '#8a6440', 'cable-reel': '#8a6440', 'desk-lamp': '#2f4858', monitor: '#2c3a42',
   keypad: '#3a4a52', generator: '#5e6f3a', tank: '#7d8a8f', valve: '#c0392b', sign: '#e2b13c', pallet: '#a07a4a',
@@ -833,6 +834,21 @@ export const kitAssetRules = {
   'pallet-agv': DECOR,
   'fork-arm': { mechanisms: ['part-arm'], decor: true },
   'pallet-truck': DECOR,
+  // Lot 43 (docs/206).
+  'gym-bench': DECOR,
+  'wall-bars': DECOR,
+  'balloon-bunch': DECOR,
+  'party-cake': DECOR,
+  'gift-box': PUSHED,
+  'mirror-ball': DECOR,
+  'letter-block': PUSHED,
+  'winners-podium': DECOR,
+  'start-gantry': DECOR,
+  'symbol-desk': DECOR,
+  showcase: DECOR,
+  'simon-cabinet': DECOR,
+  'eye-board': DECOR,
+  'race-clock': { mechanisms: ['count'], decor: true },
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -943,6 +959,7 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
 export type KitFinish = 'paint' | 'metal' | 'gloss' | 'matte';
 
 const finishes: Partial<Record<KitAssetId, KitFinish>> = {
+  'gym-bench': 'matte', 'wall-bars': 'matte', 'balloon-bunch': 'gloss', 'party-cake': 'matte', 'gift-box': 'gloss', 'mirror-ball': 'metal', 'letter-block': 'matte', 'winners-podium': 'matte', 'start-gantry': 'paint', 'symbol-desk': 'paint', showcase: 'matte', 'simon-cabinet': 'gloss', 'eye-board': 'matte', 'race-clock': 'gloss',
   'blast-door': 'metal', shutter: 'metal', barrel: 'metal', pillar: 'metal', 'pipe-vertical': 'metal', 'pipe-horizontal': 'metal',
   locker: 'metal', 'server-rack': 'metal', toolbox: 'metal', girder: 'metal', generator: 'metal', tank: 'metal', valve: 'metal',
   'cable-tray': 'metal', 'platform-block': 'metal', 'lift-platform': 'metal', 'filing-cabinet': 'metal', 'drill-press': 'metal',

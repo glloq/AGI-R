@@ -4,7 +4,6 @@ import { mountLabStatusBar } from './lab-status-bar';
 import type { GraphicsProfile } from '../core/profile-advisor';
 import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
-import { writeStudioDraft } from './studio-draft';
 import { loadingMode, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { beginLabLoad, expectLabLoad, labPart } from '../loading/lab-loader';
 import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
@@ -129,7 +128,6 @@ export function mount(host: HTMLElement) {
     const dressed = session;
     models.dress(dressed, editing?.editor.document ?? dressed.world.room, () => active && session === dressed);
   };
-  const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
   const editStatus = host.querySelector<HTMLElement>('[data-edit-status]')!;
   // It stands over the tabs of the left panel: read, it goes (docs/200). The bar at the bottom keeps it.
   let statusTimer = 0;
@@ -155,17 +153,6 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
   // A new version published while the Lab is open: its ateliers not loaded yet say so (lab-outdated.ts).
   const stopOutdated = mountOutdatedNotice(host.querySelector<HTMLElement>('[data-studio]') ?? host, () => recovery.flush());
-  edit.onclick = async () => {
-    if (!active) return;
-    edit.disabled = true;
-    try {
-      await writeStudioDraft({ json: JSON.stringify(editing?.editor.document ?? session.world.room, null, 2) });
-      if (mounted) location.assign('./?page=atelier&resume=1&from=studio' + surfacePreviewSuffix(location.search));
-    } catch (error) {
-      editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
-      edit.disabled = false;
-    }
-  };
   // The objective of a scene appears over the view for a few seconds (also in « Aide »).
   const toast = host.querySelector<HTMLElement>('[data-toast]')!;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;

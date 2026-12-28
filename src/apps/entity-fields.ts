@@ -90,6 +90,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const textAlign = q<HTMLSelectElement>('[data-text-align]');
   const textBold = q<HTMLInputElement>('[data-text-bold]');
   const textSize = q<HTMLInputElement>('[data-text-size]');
+  const textTaper = q<HTMLInputElement>('[data-text-taper]');
   const textSizeOut = q<HTMLOutputElement>('[data-text-size-out]');
   const textPlate = q<HTMLInputElement>('[data-text-plate]');
   const textBackground = q<HTMLInputElement>('[data-text-background]');
@@ -347,9 +348,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     const size = Math.min(1, Math.max(0.2, textSize.valueAsNumber / 100));
     const style = {
       font: textFont.value as (typeof TEXT_FONTS)[number], bold: textBold.checked, align: textAlign.value as 'left' | 'center' | 'right',
-      ...(size < 1 ? { size } : {}), ...(textPlate.checked ? { background: textBackground.value } : {}),
+      ...(size < 1 ? { size } : {}), ...(textPlate.checked ? { background: textBackground.value } : {}), ...(textTaper.checked ? { taper: true as const } : {}),
     };
-    const plain = style.font === 'sans' && style.bold && style.align === 'center' && size >= 1 && !textPlate.checked;
+    const plain = style.font === 'sans' && style.bold && style.align === 'center' && size >= 1 && !textPlate.checked && !textTaper.checked;
     return plain ? undefined : style;
   }
 
@@ -473,6 +474,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         textAlign.value = style?.align ?? 'center';
         textBold.checked = style?.bold ?? true;
         textSize.value = String(Math.round((style?.size ?? 1) * 100));
+        textTaper.checked = style?.taper === true;
         textPlate.checked = Boolean(style?.background);
         textBackground.value = style?.background ?? '#1f3b57';
         textBackground.disabled = !textPlate.checked;

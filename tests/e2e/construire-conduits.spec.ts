@@ -112,22 +112,8 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await side.locator('[data-duct-end-kind="hatch"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
 
-  // The plan 2D with its ducts hidden, then the duct asked for: shown again, chosen.
-  await page.locator(hooks.open.plan).click();
-  const dialog = page.locator(hooks.dialog.plan);
-  const plan = dialog.locator('canvas[data-plan-canvas]');
-  await dialog.locator('[data-plan-layers] [data-layer="ducts"]').click();
-  await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'false');
-  await dialog.locator('[data-plan-close]').click();
-  await expect(dialog).toBeHidden();
-  await side.locator('[data-duct-open-plan]').click();
-  await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'true');
-  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-2');
-  // « Éditer en 3D »: the plan closed, the duct chosen in the view's tool.
-  await dialog.locator('[data-plan-duct-3d]').click();
-  await expect(dialog).toBeHidden();
-  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
-  await expect(side.first()).toBeVisible();
+  // No way out to the plan 2D from the tool (PIECES-24): all of the duct is set here.
+  await expect(side.locator('[data-duct-open-plan]')).toHaveCount(0);
 
   // Its points are balls drawn over everything (lot CD-6), whatever « Traits » says.
   await expect(view).toHaveAttribute('data-edit-handles', /^[1-9]/);

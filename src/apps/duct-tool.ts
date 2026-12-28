@@ -58,8 +58,6 @@ export interface DuctHost {
   surfaces(): readonly Entity[];
   /** Adds an object to the room and chooses it (« Fin du niveau » in a duct); false when refused. */
   addObject?(entity: Entity): boolean;
-  /** Opens the floor plan on this duct (« Voir dans le plan 2D »). */
-  openPlan?(id: string): void;
   /** Shows the settings of the chosen duct in the inspector; none: nothing is chosen any more (docs/190). */
   inspect?(settings: HTMLElement | undefined): void;
   /** Chooses an object and starts a reaction that commands it (a hatch, in « Orchestrer »). */
@@ -195,6 +193,23 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       return undefined;
     }
     return next;
+  }
+  /** The same on the whole plan, for what joins two storeys. */
+  function editWhole(make: (whole: FloorPlan) => { plan: FloorPlan } | { reason: string }): boolean {
+    const whole = plan();
+    const room = host.room();
+    if (!whole || !room) return false;
+    const made = make(whole);
+    if ('reason' in made) {
+      say(made.reason);
+      return false;
+    }
+    try {
+      return host.commitPlan(rebuiltByPlan(room, made.plan));
+    } catch (error) {
+      say(error instanceof Error ? error.message : String(error));
+      return false;
+    }
   }
   function say(text: string | undefined, kind: 'error' | 'info' = 'error') {
     message = text;
@@ -679,7 +694,6 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         ${beltRow(duct)}
         ${extrasCard(whole, duct)}
         ${styleCard(duct)}
-        ${host.openPlan ? '<button type="button" class="duct-plan-link" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
       </section>` : '';
     const drawingCard = drawing ? `<section class="duct-new" data-duct-drawing>
         <small class="duct-fit" data-duct-draw-level>${drawing.extend ? `Prolonge le conduit ${escape(ductName(drawing.extend.id))}. ` : ''}Point suivant à ${metres(drawing.level)} du sol</small>
@@ -780,8 +794,6 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (removeButton) removeButton.onclick = () => removePoint();
     const removeDuctButton = q<HTMLButtonElement>('[data-duct-remove]');
     if (removeDuctButton) removeDuctButton.onclick = () => removeChosen();
-    const planButton = q<HTMLButtonElement>('[data-duct-open-plan]');
-    if (planButton && duct) planButton.onclick = () => host.openPlan?.(duct.id);
     for (const button of all<HTMLButtonElement>('[data-duct-item]')) button.onclick = () => select(button.dataset.ductItem);
     for (const button of all<HTMLButtonElement>('[data-duct-item-remove]')) button.onclick = () => {
       selected = button.dataset.ductItemRemove;
@@ -1077,16 +1089,13 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       say('Cliquez sur un autre conduit : R-01 y ressort.');
       return;
     }
-    if ((target.storey ?? 0) !== (duct.storey ?? 0)) {
-      say('Vers un autre étage : réglez-le dans le plan 2D (« Départ vers » sur la fiche du conduit).');
-      return;
-    }
     const point: [number, number] = [snapTo(at[0], 0.05), snapTo(at[1], 0.05)];
-    if (edit(duct.storey ?? 0, storeyOnly => {
-      const jump = { id: nextId('teleport', storeyOnly.portals), from: duct.id, to, both: false, fromEnd: end, at: point };
-      const place = portalPlacement(storeyOnly.ducts, jump);
+    // On the whole plan: the other duct may be on another storey (PL-6b).
+    if (editWhole(all => {
+      const jump = { id: nextId('teleport', all.portals), from: duct.id, to, both: false, fromEnd: end, at: point };
+      const place = portalPlacement(all.ducts, jump);
       if ('reason' in place) return { reason: `Téléportation refusée : elle ${place.reason}` };
-      return { plan: { ...storeyOnly, portals: [...storeyOnly.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)), jump] } };
+      return { plan: { ...all, portals: [...all.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)), jump] } };
     })) {
       picking = undefined;
       say(`Téléportation posée : au bout fermé, R-01 ressort dans le conduit ${ductName(to)}.`, 'info');
@@ -1095,7 +1104,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   function removeJump(end: 0 | 1) {
     const duct = chosen();
     if (!duct) return;
-    edit(duct.storey ?? 0, storeyOnly => ({ plan: { ...storeyOnly, portals: storeyOnly.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)) } }));
+    editWhole(all => ({ plan: { ...all, portals: all.portals.filter(item => !(item.from === duct.id && item.fromEnd === end)) } }));
     refresh();
   }
   /** The heights offered for a point (DUCT_LEVELS), its own value kept if it is between them. */

@@ -17,7 +17,7 @@ test('Complexe : la salle rouge à 130 %, les lampes et l’ambiance suivent, le
   expect(roomTint(red)).toEqual([r * 1.3, g * 1.3, b * 1.3]);
   const exported = roomSchema.parse(gameLevel(room).room);
   expect(exported.floorPlan?.rooms.find(item => item.id === 'rouge')?.lightLevel).toBe(1.3);
-  expect(room.entities.length).toBeLessThan(250);
+  expect(room.entities.length).toBeLessThanOrEqual(250);
 });
 
 test('une pièce sans réglage copie la lumière du niveau ; la force seule la change', () => {

@@ -49,7 +49,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   current(): Room | undefined;
   create(room: Room): Promise<void> | void;
   build(plan: FloorPlan, id: string, title: string): Room;
-  /** Opens the ambient light of the level (the tree's « Lumière globale »), the plan closed. */
+  /** Opens the ambient light of the level (the tree's « Lumière du niveau »), the plan closed. */
   openAmbience?(): void;
   /** Opens a duct in the 3D view's « Conduits » tool (lot CD-2, réponse 387), the plan closed. */
   editDuct3d?(id: string): void;
@@ -1154,7 +1154,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     } else if (ductChosen()) {
       // Ducts are edited in the 3D view only (greg 2026-12-12): the plan shows them, and opens them there.
       const tunnel = ductChosen()!;
-      const open = el('button', { type: 'button', title: 'Ferme le plan et choisit ce conduit dans la vue 3D (Outils › Conduits) : points, hauteur, habillage, trappes, trous, téléportations, ventilateurs et grilles' }, 'Modifier dans la vue 3D ›');
+      const open = el('button', { type: 'button', title: 'Ferme le plan et choisit ce conduit dans la vue 3D (Outils › Architecture › Conduits) : points, hauteur, habillage, trappes, trous, téléportations, ventilateurs et grilles' }, 'Modifier dans la vue 3D ›');
       open.setAttribute('data-plan-duct-3d', '');
       open.disabled = !actions.editDuct3d;
       open.onclick = () => {
@@ -1287,7 +1287,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     };
   }
   // Light of the level.
-  // The ambient light of the whole level lives in the tree's « Lumière globale » (réponse 178): the
+  // The ambient light of the whole level lives in the tree's « Lumière du niveau » (réponse 178): the
   // plan keeps its shadows only, and the level of a plan made before stays as it was.
   const ambience = () => ({ level: plan.ambience?.level ?? 0.9, shadows: plan.ambience?.shadows ?? false });
   q<HTMLButtonElement>('[data-plan-ambient-open]').onclick = () => {
@@ -1406,20 +1406,18 @@ export function mountFloorPlan(host: HTMLElement, actions: {
      * Opens the dialog on the plan of the room being edited, or on a single room; with `focus`
      * (« Modifier dans le plan » from the 3D inspector, PL-12), that element chosen with the Main.
      */
-    open(focus?: PlanElement, start?: { plan: FloorPlan; title: string }) {
-      // `start` (« Modifier ce plan… » of « Nouveau niveau », lot CONSTRUIRE-2): a new plan to shape,
-      // whatever room is being edited.
-      const current = start ? undefined : actions.current();
+    open(focus?: PlanElement) {
+      const current = actions.current();
       const existing = current?.floorPlan;
       // A room without plan: its own shell, not a default room inside it (lot BUGS-1).
-      whole = start ? structuredClone(start.plan) : existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
+      whole = existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
       storey = 0;
       plan = storeyPlan(whole, 0);
       renderStoreys();
       // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
       routes = existing ? routesOf(current?.routes) : [];
       objects = existing ? (current?.entities ?? []).filter(item => !item.id.startsWith('plan-')) : [];
-      title.value = start?.title ?? current?.title ?? 'Plan d’étage';
+      title.value = current?.title ?? 'Plan d’étage';
       hadPlan = existing !== undefined;
       setReadOnly(current !== undefined);
       selection = undefined;

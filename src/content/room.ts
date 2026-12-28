@@ -473,7 +473,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * v31 (docs/43): a number that remembers. +1 each time `up` turns on, −1 for `down`, back to
    * `min` while `reset` is on. Kept between `min` and `max`: it stops there, or goes round (`wrap`).
    */
-  z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false) }),
+  /** `memory` (docs/206): it shows this counter of the level, the time left of a race, instead of counting. */
+  z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false), memory: z.optional(id) }),
   /**
    * v31 (docs/43): what the level itself says. `started`: on from the first step of the level;
    * `complete`: every objective is proven; `objective`: the step `step` of the objectives is.
@@ -663,6 +664,8 @@ const mechanisms = z.discriminatedUnion('type', [
       align: z._default(z.enum(['left', 'center', 'right']), 'center'),
       size: z.optional(num(0.2, 1)),
       background: z.optional(color),
+      /** Each line smaller than the one above (an eye chart; docs/206). */
+      taper: z.optional(z.literal(true)),
     })),
     symbol: z.optional(z.enum(markingSymbols)),
     /** Picture of a `texture` marking: imported texture (tex-…) or bundled image (img-…). */
@@ -985,6 +988,16 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
+/**
+ * An opening through a low wall or an interior wall (question 3192, docs/206): `at`, its middle along
+ * the wall from its first point (m), corners included; `from` and `to`, its height off the floor: from
+ * the floor, a way through; higher, a slot. `gate`: the object that shuts it, a door the Studio keeps in
+ * place (`wall-openings.ts`).
+ */
+export const wallOpening = z.strictObject({ at: num(0, 400), width: num(0.1, 6), from: z._default(num(0, 10), 0), to: num(0.05, 10), gate: z.optional(id) });
+export type WallOpening = z.infer<typeof wallOpening>;
+export const MAX_OPENINGS = 12;
+
 /** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
 export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
@@ -1096,6 +1109,25 @@ export const floorPlanSchema = z.strictObject({
     skirtingHeight: z.optional(num(0.03, 0.3)),
     skirtingFinish: z.optional(planFinish),
     /**
+     * Coverings of the foot of the walls (question 3191, optional field: no new version): panelling, paint, padding
+     * from the floor up to `height`, on the walls named by `sides` (absent: all of them), or only from
+     * `span[0]` to `span[1]` along them (m, from their west or north end). The later one covers the
+     * earlier. `trim`: colour of a line along its top. Cut at the openings by the plan.
+     */
+    wallBases: z.optional(z.array(z.strictObject({
+      sides: z.optional(z.array(z.enum(['north', 'south', 'west', 'east'])).check(z.minLength(1), z.maxLength(4))),
+      span: z.optional(z.tuple([num(0, 100), num(0, 100)])),
+      height: num(0.2, 4), finish: planFinish, trim: z.optional(color),
+    })).check(z.minLength(1), z.maxLength(8))),
+    /**
+     * Zones of the floor (question 3193, optional field: no new version): a rug, a track, a lawn. `x`, `z`: from
+     * the room's north-west corner, so that a zone follows its room; `border`: a band inside its edge.
+     */
+    floorZones: z.optional(z.array(z.strictObject({
+      x: coordinate, z: coordinate, width: num(0.1, 100), depth: num(0.1, 100), finish: planFinish,
+      border: z.optional(z.strictObject({ width: num(0.01, 1), color })),
+    })).check(z.minLength(1), z.maxLength(16))),
+    /**
      * Quality of ZIA's network in the room (lot Z-4, docs/72 § 7, optional field: no new version):
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
      */
@@ -1165,6 +1197,7 @@ export const floorPlanSchema = z.strictObject({
   partitions: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
+    openings: z.optional(z.array(wallOpening).check(z.minLength(1), z.maxLength(MAX_OPENINGS))),
   })).check(z.maxLength(32)), []),
   /**
    * Ventilation ducts (v63, docs/57 § 2.2): low tunnels on the floor, corner by corner, from room
@@ -2282,9 +2315,9 @@ export const roomDocumentSchema = z.strictObject({
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
   const printed = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
-    // A zone may be several boxes (v92, PL-29: the volume of a whole duct); then its colliders are its parts.
-    const volume = mechanism?.type === 'zone' && !solid;
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount, structure }, index) => {
+    // A zone may be several boxes (v92, PL-29: the volume of a whole duct), as may the panels a wall wears and the border of a floor's zone; then its colliders are its parts.
+    const volume = !solid && (mechanism?.type === 'zone' || ((structure === 'wall' || structure === 'floor') && !mechanism));
     if (colliders && !volume && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe (ou une zone) peut avoir des boîtes de collision.' });
     }

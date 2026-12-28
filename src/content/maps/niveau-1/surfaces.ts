@@ -53,6 +53,12 @@ export const symbol = (id: string, label: string, name: string, at: readonly [nu
 export const floorSymbol = (id: string, label: string, name: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, yaw = 0): Entity =>
   ({ id, label, position: [x, y, z], size: [size, 0.01, size], color: tint, solid: false, ...(yaw ? { yaw } : {}),
     mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: name, frame: 'none', clue: false, reveal: 'always' } } as Entity);
+/** A cloth hung from the ceiling by two cables, read from both sides: `at` is the middle of the cloth, `ceiling` the height it hangs from. */
+export const hung = (id: string, text: string, [x, y, z]: readonly [number, number, number], way: Way, [width, height]: readonly [number, number], ceiling: number, { background, color = '#ffffff' }: { readonly background: string; readonly color?: string }): Entity => {
+  const cable = ceiling - y - height / 2, tall = height + cable, across = way === 'east' || way === 'west';
+  const made = flat(id, `Bannière · ${text}`, [x, ceiling - tall / 2, z], way, [width, tall], { content: 'text', text, support: 'hanging', cable, textStyle: { font: 'condensed', bold: true, align: 'center', background } }, { color });
+  return { ...made, size: across ? [0.03, tall, width] : [width, tall, 0.03] } as Entity;
+};
 /** A framed picture. */
 export const framed = (id: string, label: string, artwork: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], frame: 'wood' | 'metal' | 'thin' = 'wood'): Entity => {
   const made = picture(id, label, artwork, at, way, size);

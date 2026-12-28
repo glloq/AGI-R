@@ -334,7 +334,7 @@ const painters: Record<Artwork, (g: G, w: number, h: number, rnd: () => number) 
   },
 };
 
-export const frameColors = { none: undefined, thin: '#1e1e1e', wood: '#7a4f2a', metal: '#9aa4ab', paper: '#ffffff' } as const;
+export const frameColors = { none: undefined, thin: '#1e1e1e', wood: '#7a4f2a', metal: '#9aa4ab', paper: '#ffffff', gold: '#c9992e' } as const;
 
 /**
  * Paints an artwork into a canvas sized to the displayed area, with an optional frame drawn as a

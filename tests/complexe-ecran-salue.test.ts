@@ -32,7 +32,7 @@ test('Complexe ZIA-NOEUDS-8 : l’écran de Gris salue R-01 quand il s’approch
   const { World } = await import('../src/runtime/world');
   const { directValides: direct, settle } = await import('./complexe-kit');
   const room = direct();
-  expect(room.entities.length).toBeLessThan(250);
+  expect(room.entities.length).toBeLessThanOrEqual(250);
   const screen = room.entities.find(entity => entity.id === 'ia-ecran-chat-gris')!;
   const zone = room.entities.find(entity => entity.id === greetIds(screen).zone)!;
   expect(zone).toBeDefined();

@@ -1,6 +1,6 @@
 // Conduits de ventilation (PL-10, docs/57 § 2.2), joués : trop bas pour R-01 debout, il y entre
 // replié (M) et vu par ses yeux ; en sortant la vue d'avant revient, il reste replié. Depuis le
-// 2026-12-12 (greg), les conduits se tracent et se règlent dans la vue 3D (Outils › Conduits,
+// 2026-12-12 (greg), les conduits se tracent et se règlent dans la vue 3D (Outils › Architecture › Conduits,
 // tests/e2e/construire-conduits.spec.ts) ; le plan 2D les montre seulement.
 import { expect, test, type Page } from '@playwright/test';
 import { face, faceTowards, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } from './helpers';

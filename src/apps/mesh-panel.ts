@@ -11,6 +11,8 @@ import { handGesture } from '../content/hand-traits';
 import { selectionFields } from './selection-fields';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
+import { boxDrawing } from './box-tool';
+import { drawRefusal } from '../content/drawn-boxes';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 
@@ -70,7 +72,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       summary.textContent = '';
       return;
     }
-    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.physics, entity.shape, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.hold, entity.model]));
+    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.physics, entity.shape, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.hold, entity.model, boxDrawing.active === entity.id]));
     if (!force && key === shown) return;
     // A control being used keeps its panel until the change is recorded.
     if (!force && body.contains(document.activeElement) && shown.split('"')[1] === key.split('"')[1]) return;
@@ -120,7 +122,20 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       lock.onclick = () => apply(entity => (meshSettings(entity, room).lock ? withMesh(entity, { lock: locked ? undefined : true }) : undefined), 'Verrouillage de la précision');
       const boxes = active.colliders?.length ?? 1;
       nodes.push(el('div', { className: 'mesh-lod-row' }, lodField, lock));
-      nodes.push(hint(resolved === 'primitive' ? 'Collision : la boîte de l’objet.' : `Collision : ${boxes} boîte(s)${kind === 'geometric' ? ' calculée(s) depuis le maillage' : ' du modèle'}.${kind === 'geometric' && !geometry ? ' Pas de maillage du kit : recalcul impossible.' : ''}`));
+      nodes.push(hint(resolved === 'primitive' ? 'Collision : la boîte de l’objet.' : `Collision : ${boxes} boîte(s)${kind === 'geometric' ? ' calculée(s) depuis le maillage' : resolved === 'drawn' ? ' dessinée(s) à la main' : ' du modèle'}.${kind === 'geometric' && !geometry ? ' Pas de maillage du kit : recalcul impossible.' : ''}`));
+    }
+
+    // Boxes drawn on the object, in the view (docs/208).
+    if (!many) {
+      const refusal = drawRefusal(active);
+      const on = boxDrawing.active === active.id;
+      const draw = el('button', { type: 'button', className: 'mesh-draw-boxes', title: 'Choisir dans la vue ce qui arrête R-01 : glisser un rectangle sur l’objet fait une boîte, ses boules blanches la règlent.' }, on ? 'Terminer le dessin des boîtes' : 'Dessiner les boîtes');
+      draw.dataset.drawBoxes = '';
+      draw.setAttribute('aria-pressed', String(on));
+      draw.disabled = active.mesh?.lock === true;
+      draw.onclick = () => { draw.blur(); if (on) boxDrawing.stop?.(); else boxDrawing.start?.(active.id); };
+      if (!refusal) nodes.push(draw);
+      else if (active.solid && !active.structure) nodes.push(hint(`Pas de boîtes à dessiner : ${refusal}.`));
     }
 
     // Whether R-01 moves it is chosen in « Porter, traîner, pousser » (handling-panel.ts); its mode is read here.
@@ -145,7 +160,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     // Interaction and handling by the robot.
     const handling: HTMLElement[] = [];
     // MAINS-7: a control both hands work.
-    if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (Réglages du niveau › Robot), il doit d’abord poser ce qu’il tient.',
+    if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (inspecteur du robot R‑01), il doit d’abord poser ce qu’il tient.',
       entities, entity => entity.hold?.hands === 2,
       on => apply(entity => {
         if (!handGesture(entity) || entity.mechanism?.type === 'item' || entity.mesh?.lock) return undefined;

@@ -62,11 +62,8 @@ function collar({ id, label, z, width, tint }: (typeof HOLES)[number]): Entity[]
   return [{ ...ring, position: [HOLE_X + 0.6 / 4, y, z] }, { ...dark, ...flat, id: 'fond-triangle', label: `Trou · ${label}`, position: [HOLE_X + 0.36 / 4, TABLE.top + 0.003, z], color: '#14181b' } as Entity];
 }
 
-/** A giant wooden toy block with its letter. */
-const toy = (id: string, letter: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, way: 'south' | 'west' | 'north'): Entity[] => [
-  smooth(`jouet-${id}`, `Cube géant « ${letter} »`, [x, y + size / 2, z], [size, size, size], tint),
-  sign(`jouet-${id}-lettre`, letter, way === 'west' ? [x - size / 2 - 0.006, y + size / 2, z] : [x, y + size / 2, z + (way === 'south' ? 1 : -1) * (size / 2 + 0.006)], way, [size * 0.7, size * 0.7], { background: '#fff6dc', color: tint }),
-];
+/** A giant wooden toy block and its letter, which looks north. */
+const TOYS = [['z', 'Z', 20.75, 0, 9.3, 0.8, '#2f7fd0'], ['i', 'I', 21.7, 0, 9.35, 0.7, '#d8452e'], ['a', 'A', 21.2, 0.8, 9.35, 0.6, '#3f9a4a']] as const;
 
 /** Something for the piece being sorted (`tri-rang`: 0 to 2). */
 const current = (steps: (piece: string) => Step[]): Step => first([0, 1].map(rank => [[{ memory: 'tri-rang', compare: 'equal', value: rank }], steps(PIECES[rank]!.id)] as const), steps(PIECES[2].id));
@@ -112,21 +109,16 @@ export default {
       put('weight-plate', `balance-${hole.id}`, `Balance · ${hole.label}`, [HOLE_X, hole.z], { size: [0.8, 0.04, 0.8], mechanism: { type: 'weight-plate', threshold: 1 } });
       put('kit:signal-lamp', `voyant-${hole.id}`, `Voyant · ${hole.label}`, [29.1, hole.z], { position: [29.1, top + 0.23, hole.z], mechanism: { type: 'lamp' } });
     }
-    // ---- The machine that delivers: a hollow case under the ceiling, the pieces on its floor, a hole.
-    const [x, z] = DROP;
-    const low = 1.95, high = 2.85;
+    // ---- The machine that delivers: a chute under the ceiling. The three pieces wait on a shelf, over what R-01 can reach.
+    const [x, z] = DROP, stock = [29.61, 2.5] as const;
+    const shelf = platform('etagere-pieces', 'Étagère des pièces à trier', [stock[0], z], stock[1], { w: 2.4, d: 0.6, h: 0.5, mount: 3, style: 1 });
+    put('kit:part-chute', 'distributeur', 'Distributeur de tâches', [x, z], { position: [x, 2.85, z], size: [0.9, 1.1, 0.9], color: '#d8a820', solid: false });
     add(
-      box('distributeur-fond', 'Distributeur · fond', [x, low, z + 1.5], [1, 0.05, 1.9], '#46505a'),
-      box('distributeur-toit', 'Distributeur · toit', [x, high, z + 1], [1, 0.05, 3], '#46505a'),
-      box('distributeur-face-ouest', 'Distributeur · face', [x - 0.5, (low + high) / 2, z + 1], [0.05, high - low, 3], '#d8a820'),
-      box('distributeur-face-est', 'Distributeur · face', [x + 0.5, (low + high) / 2, z + 1], [0.05, high - low, 3], '#d8a820'),
-      box('distributeur-face-nord', 'Distributeur · face', [x, (low + high) / 2, z - 0.5], [1, high - low, 0.05], '#d8a820'),
-      box('distributeur-face-sud', 'Distributeur · face', [x, (low + high) / 2, z + 2.5], [1, high - low, 0.05], '#d8a820'),
-      ...[-0.42, 0.42].flatMap(dx => [-0.42, 2.42].map((dz, k) => box(`suspente-${dx < 0 ? 'o' : 'e'}-${k}`, 'Suspente', [x + dx, 3.1, z + dz], [0.05, 0.5, 0.05], '#5d666e', { solid: false }))),
-      sign('distributeur-nom', 'DISTRIBUTEUR DE TÂCHES', [x - 0.535, 2.45, z + 1], 'west', [2.2, 0.28], { background: '#22262a', color: '#ffd84d' }),
+      sign('distributeur-nom', 'DISTRIBUTEUR\nDE TÂCHES', [x - 0.47, 2.95, z], 'west', [0.84, 0.32], { background: '#22262a', color: '#ffd84d' }),
+      { ...shelf, yaw: 1, size: [shelf.size[2], shelf.size[1], shelf.size[0]] } as Entity,
     );
     PIECES.forEach((piece, k) => {
-      add({ id: piece.id, label: piece.label, position: [x, low + 0.025 + piece.size / 2, z + 0.95 + k * 0.62], size: [piece.size, piece.size, piece.size], color: piece.color, solid: true, model: 'block',
+      add({ id: piece.id, label: piece.label, position: [stock[0], stock[1] + 0.012 + piece.size / 2, z + (k - 1) * 0.75], size: [piece.size, piece.size, piece.size], color: piece.color, solid: true, model: 'block',
         ...('form' in piece ? { form: piece.form } : {}), surface: { material: 'plaster', tint: piece.color },
         mechanism: { type: 'push-block', weight: 2 }, physics: { gravity: true } } as unknown as Entity);
     });
@@ -139,7 +131,10 @@ export default {
     put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15], mechanism: { type: 'lamp' } });
     put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22.5, 9.4], {}, 2);
     put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [29.4, 9.4]);
-    add(...toy('z', 'Z', [20.75, 0, 9.3], 0.8, '#2f7fd0', 'north'), ...toy('i', 'I', [21.7, 0, 9.35], 0.7, '#d8452e', 'north'), ...toy('a', 'A', [21.2, 0.8, 9.35], 0.6, '#3f9a4a', 'north'));
+    for (const [id, letter, x, y, z, size, color] of TOYS) {
+      put('kit:letter-block', `jouet-${id}`, `Cube géant « ${letter} »`, [x, z], { position: [x, y + size / 2, z], size: [size, size, size], color });
+      add(sign(`jouet-${id}-lettre`, letter, [x, y + size / 2, z - size / 2 - 0.006], 'north', [size * 0.7, size * 0.7], { background: '#fff6dc', color }));
+    }
     put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22.35, 2.14], { position: [22.35, 0.92, 2.14], mechanism: { type: 'timed-button', seconds: 3 } });
     add(
       sign('test-1', 'TEST 1 · CHAQUE CHOSE À SA PLACE', [24.6, 2.6, 2.085], 'south', [3.6, 0.36]),
@@ -205,6 +200,6 @@ export default {
   routes: [
     { id: 'ligne-tri', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[20.4, 6], [21.5, 6]] },
     { id: 'ligne-sortie-tri', profile: 'floor-line', color: 'green', width: 0.05, arrows: 'forward', points: [[27.8, 8.3], [27.8, 9.46], [25.8, 9.46]] },
-    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 8.6, 4]] },
+    { id: 'gaine-distributeur', profile: 'pipe', color: 'orange', radius: 0.07, clamps: true, points: [[25.75, 3.32, 9.85, 4], [25.75, 3.32, 6.4, 4]] },
   ],
 } satisfies NiveauPart;

@@ -88,6 +88,7 @@ export const hooks = {
       creation: '[data-sound-tab="create"]',
       robot: '[data-sound-tab="materials"]',
     },
+    musiques: '[data-library-shelf="tunes"]',
     zzfx: 'dialog:has([data-timeline-composer])',
   },
 } as const;

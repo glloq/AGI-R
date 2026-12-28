@@ -95,8 +95,6 @@ export function mountLabEditing(lab: LabEditingHost) {
     openTool: key => openTool(key),
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
     dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
-    // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
-    openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -150,7 +148,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
   let levelDialog: LevelDialog | undefined;
   const levelLoading = lazyPart('Réglages du niveau', () => import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
-    openPlan: () => floorPlan.open(),
+    openPlan: () => openTool('rooms'),
     openLights: () => void lightingPanel.open(),
     test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
     export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
@@ -203,11 +201,11 @@ export function mountLabEditing(lab: LabEditingHost) {
       settings.showLight(target);
     },
     lightShown: () => settings.lightShown,
-    // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
+    // « Niveau », the root of the tree (lot C5): settings by tab, the rooms' tool, the routes.
     openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => {
       editor.releaseTool();
-      floorPlan.open();
+      openTool('rooms');
     },
     selectRoute: id => editor.selectRoute(id),
     // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
@@ -375,7 +373,17 @@ export function mountLabEditing(lab: LabEditingHost) {
   const handlingPanel = mountHandlingPanel(host.querySelector<HTMLDetailsElement>('[data-handling-group]')!, editor);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
-    openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    openPlan: (focus, y) => {
+      if (!editor.editing) return;
+      // PIECES-24 (greg 2026-12-28): what the plan built is changed in the 3D view, never in a 2D window.
+      if (focus.kind === 'duct') {
+        openTool('ducts');
+        editor.openDuct(focus.id);
+      } else {
+        openTool('rooms');
+        editor.showInRooms(focus, y);
+      }
+    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
     addPiece: value => catalogAdd(value),
@@ -500,6 +508,12 @@ export function mountLabEditing(lab: LabEditingHost) {
 
   // « Plan d’étage… » : rooms, walls and doors on a 2D plan; a new room, or the structure of the
   // room being edited rebuilt (its content stays).
+  function openRoomsTool() {
+    if (!editor.editing) return;
+    host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+    host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-family="architecture"]')?.click();
+    host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-tile="rooms"]')?.click();
+  }
   const floorPlan = mountFloorPlan(host, {
     current: () => (editor.editing ? editor.document : undefined),
     build: floorPlanRoom,
@@ -509,7 +523,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       lab.authored({ id: room.id });
       await edit(newHands(room));
     },
-    // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
+    // The ambient light of the level, as the tree's « Lumière du niveau » opens it (réponse 178).
     openAmbience: () => { if (editor.editing) void openLevel('ambience', 'ambient'); },
     // « Éditer en 3D » on a duct's card (lot CD-2, réponse 387): Outils › Conduits, the duct chosen.
     editDuct3d: id => {
@@ -519,15 +533,11 @@ export function mountLabEditing(lab: LabEditingHost) {
       editor.openDuct(id);
     },
     // Note 20: the plan of a level is changed in the 3D view, in Outils › Architecture › Pièces.
-    openRoomsTool: () => {
-      if (!editor.editing) return;
-      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
-      host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-family="architecture"]')?.click();
-      host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-tile="rooms"]')?.click();
-    },
+    openRoomsTool,
   });
   // « Nouveau niveau » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,
-  // son plan dessiné dessous ; « Créer ce plan » le construit, « Modifier ce plan… » l'ouvre en 2D.
+  // son plan dessiné dessous ; « Créer ce niveau » le construit, « Créer et modifier les pièces » ouvre
+  // en plus l'outil Pièces dans la vue 3D.
   const styles = host.querySelector<HTMLElement>('[data-new-styles]')!;
   const preview = host.querySelector<HTMLElement>('[data-new-preview]')!;
   const summary = host.querySelector<HTMLElement>('[data-new-summary]')!;
@@ -550,23 +560,24 @@ export function mountLabEditing(lab: LabEditingHost) {
     return button;
   }));
   showStyle();
-  host.querySelector<HTMLButtonElement>('[data-new-create]')!.onclick = async () => {
+  /** Builds the chosen style and opens it in the editor; false when it is refused. */
+  const createStyle = async () => {
     try {
       const room = asNewLevel(floorPlanRoom(stylePlan, `salle-${style.id}`, style.label));
       newRoomDialog.close();
       guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id });
       await edit(room);
+      return true;
     } catch (error) {
       summary.textContent = describeError(error);
+      return false;
     }
   };
-  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
-    newRoomDialog.close();
-    floorPlan.open(undefined, { plan: stylePlan, title: style.label });
-  };
+  host.querySelector<HTMLButtonElement>('[data-new-create]')!.onclick = () => void createStyle();
+  host.querySelector<HTMLButtonElement>('[data-new-rooms]')!.onclick = async () => { if (await createStyle()) openRoomsTool(); };
   host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
-  // Header « Plan » : edits the plan of the room being edited, or starts a new one.
+  // Header « Plan » : shows the plan of the room being edited (changed in the 3D view).
   host.querySelector<HTMLButtonElement>('[data-open-plan]')!.onclick = () => floorPlan.open();
 
   /**

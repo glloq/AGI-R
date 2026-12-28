@@ -81,7 +81,7 @@ export function slotPanel(host: SlotPanelHost) {
     family.hidden = slot.at !== 'object';
     if (slot.at === 'object') family.textContent = `← Tous les objets : ${SOUND_FAMILY_LABELS[entityFamily(room.entities.find(entity => entity.id === slot.id))]}`;
     help.textContent = slotLoops(slot) ? 'Le roulement tourne en boucle et suit la vitesse : seuls les sons faits d’échantillons sont proposés (les sons « Marche » se raccordent sans à-coup).'
-      : slot.at === 'action' && (slot.key === 'bump' || slot.key === 'landing') ? 'D’origine : le choc de la matière touchée. Un son choisi ici le remplace partout ; les gags de tôle restent.' : '';
+      : slot.at === 'action' && (slot.key === 'bump' || slot.key === 'landing') ? 'D’origine : le choc de la matière touchée. Un son choisi ici le remplace partout ; un bruitage de R-01 ne s’y ajoute que pour une vraie chute ou un choc très vif.' : '';
     help.hidden = !help.textContent;
     // The objects R-01 can knock into, each with its own choc if wanted (SONS-2, note 65).
     const list = slot.at === 'family' && slot.use === 'impact' ? room.entities.filter(entity => knockable(entity) && entityFamily(entity) === slot.family) : [];

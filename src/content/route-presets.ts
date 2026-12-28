@@ -40,7 +40,8 @@ export type MarkingPreset = PresetBase<'marking', MarkingSettings>;
 export type CablePreset = PresetBase<'cable', CableSettings>;
 export type PipePreset = PresetBase<'pipe', PipeSettings>;
 export type BarrierPreset = PresetBase<'barrier', BarrierSettings>;
-export type GlowPreset = PresetBase<'glow', GlowSettings>;
+/** `shape`: laid with one click, not drawn point by point (question 3194). */
+export type GlowPreset = PresetBase<'glow', GlowSettings> & { readonly shape?: 'circle' | 'door' | 'room' };
 export type RoutePreset = MarkingPreset | CablePreset | PipePreset | BarrierPreset | GlowPreset;
 
 const FLOOR = { kind: 'floor' } as const;
@@ -113,6 +114,9 @@ export const BARRIER_PRESETS: readonly BarrierPreset[] = [
 export const GLOW_PRESETS: readonly GlowPreset[] = [
   { id: 'veilleuses', asset: 'glow', label: 'Veilleuses', help: 'Points blanc chaud tous les 50 cm au sol : un chemin à suivre dans le noir', settings: { kind: 'dots', color: 'warm', radius: 0.02, spacing: 0.5 }, rule: FLOOR },
   { id: 'bandeau', asset: 'glow', label: 'Bandeau LED', help: 'Bande blanche continue, le long des murs à 2 m', settings: { kind: 'strip', color: 'white', radius: 0.015, spacing: 0.5 }, rule: { kind: 'walls', height: 2 } },
+  { id: 'cercle', asset: 'glow', label: 'Cercle', help: 'Un clic sur un mur, le sol ou le plafond pose un anneau de lumière ; son diamètre se règle ensuite', settings: { kind: 'strip', color: 'white', radius: 0.015, spacing: 0.5 }, rule: FLOOR, shape: 'circle' },
+  { id: 'contour-porte', asset: 'glow', label: 'Contour de porte', help: 'Un clic sur une porte ou un passage l’entoure de lumière, du côté cliqué', settings: { kind: 'strip', color: 'green', radius: 0.015, spacing: 0.5 }, rule: FLOOR, shape: 'door' },
+  { id: 'tour-piece', asset: 'glow', label: 'Tour de pièce', help: 'Un clic dans une pièce en fait le tour, sous le plafond ; hauteur et murs se règlent ensuite', settings: { kind: 'strip', color: 'warm', radius: 0.015, spacing: 0.5 }, rule: FLOOR, shape: 'room' },
 ];
 
 /**

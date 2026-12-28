@@ -10,7 +10,7 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0016](0016-ombres-par-creneaux.md) | les budgets de lumière | [0045](0045-budget-lumiere-complet-et-lumieres-fixes.md), [0149](0149-normal-meme-image-que-qualite.md), [0242](0242-lampes-de-piece-douces.md) |
 | [0039](0039-editeur-barre-de-reglages-et-outils.md) | la disposition de l’éditeur | [0138](0138-barre-d-ateliers-unifiee.md), [norme du Lab](../103-norme-du-lab.md) |
 | [0040](0040-inspecteur-contextuel.md) | l’ordre de l’inspecteur | [norme du Lab](../103-norme-du-lab.md) |
-| [0056](0056-lampes-fixes-au-sommet.md) | 8 lampes à la fois | [0242](0242-lampes-de-piece-douces.md) : 16, dans tous les profils |
+| [0056](0056-lampes-fixes-au-sommet.md) | 8 lampes à la fois | [0242](0242-lampes-de-piece-douces.md) : dans tous les profils ; [0281](0281-lampes-rangees-par-piece.md) : sans limite |
 | [0071](0071-atelier-automatiser.md) | le graphe comme vue du câblage | [0203](0203-orchestrer-sommaire-feuilles-et-quand-faire.md), [0246](0246-orchestrer-en-phrases.md) |
 | [0073](0073-la-phrase-ecrit-des-blocs.md) | la phrase qui écrit des blocs | [0078](0078-les-reactions-sont-stockees-et-jouees.md), [0246](0246-orchestrer-en-phrases.md) |
 | [0075](0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md) | la retouche d’une règle par son bloc | [0078](0078-les-reactions-sont-stockees-et-jouees.md), [0246](0246-orchestrer-en-phrases.md) |
@@ -261,4 +261,5 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0275](0275-tester-agit-sur-le-monde-joue-jamais-sur-le-niveau.md) | Tester agit sur le monde joué, jamais sur le niveau |
 | [0276](0276-niveau-3-en-code-et-barres-groupees.md) | le niveau 3 en code, ses barres groupées |
 | [0277](0277-piece-haute-une-seule-piece-parties-calculees.md) | Une pièce haute reste une seule pièce, une pièce surélevée a sa hauteur de pose |
+| [0281](0281-lampes-rangees-par-piece.md) | Les lampes sans ombre dans une table rangée par pièce, sans limite de nombre |
 | [0285](0285-zones-de-reseau-dans-leur-piece.md) | Les zones de réseau appartiennent à leur pièce |

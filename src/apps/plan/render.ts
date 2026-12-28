@@ -169,7 +169,7 @@ function piecesOf(plan: FloorPlan) {
     }
     kept = {
       built,
-      walls: collisionBodies(built.filter(item => item.structure === 'wall' && !item.id.startsWith('plan-skirting-')))
+      walls: collisionBodies(built.filter(item => item.structure === 'wall' && !item.id.startsWith('plan-skirting-') && item.solid))
         .filter(item => !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6)),
     };
     pieces.set(plan, kept);

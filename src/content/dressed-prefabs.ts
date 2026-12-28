@@ -789,6 +789,7 @@ export const dressings: Readonly<Record<string, Dressing>> = {
     items: stocked([[CARTON, ARCHIVES], [ARCHIVES, CARTON]]),
     more: [
       { label: 'Bacs de pièces', items: stocked([[BIN]]) },
+      { label: 'Capsules', items: stocked([[['capsule-crate', 'Capsule fermée', [0.57, 0.48, 0.6]]]]) },
       { label: 'Caisses et bidons', items: stocked([[['cargo-crate', 'Caisse renforcée', [0.45, 0.45, 0.45]]], [['jerrycan', 'Jerrican', [0.36, 0.46, 0.17], '#c0392b'], ['jerrycan', 'Jerrican', [0.36, 0.46, 0.17], '#3d5a40']], [CARTON]]) },
       { label: 'Atelier', items: stocked([[['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#e2b13c'], BIN], [['cable-reel', 'Touret de câble', [0.36, 0.6, 0.6], '#4a3a2a'], CARTON]]) },
       { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
