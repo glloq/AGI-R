@@ -1551,8 +1551,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-config .mesh-group legend { font-size: .78rem; color: var(--muted); }
 .mesh-config .hint { margin: 0; font-size: .76rem; }
 .mesh-readout { margin: 0; font-size: .82rem; }
-.mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
-.mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
+.mesh-debug, .mesh-draw-boxes { justify-self: start; padding: 3px 8px; font-size: .78rem; }
+.mesh-debug[aria-pressed="true"], .mesh-draw-boxes[aria-pressed="true"], .way-bar button[aria-pressed="true"] { outline: 1px solid #59db73; }
 /* « Propriétés physiques » (ADR 0132): folded inside « Config Mesh », compact number rows. */
 .mesh-physics { display: grid; gap: 4px; border: 1px solid var(--line, #33444d); border-radius: 6px; padding: 4px 8px 6px; }
 .mesh-physics > summary, .mesh-physics-advanced > summary { cursor: pointer; font-size: .82rem; }
@@ -1893,12 +1893,13 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .view-cube-axis[data-view-axis="z"]::before { transform: rotateY(90deg); }
 /* Renaming in the tree (right click, CONSTRUIRE-3). */
 .scene-tree-rename { width: 100%; min-width: 0; font: inherit; padding: 0 3px; }
-/* Note 20: the plan of a level being edited is looked at only; it changes in Outils › Pièces. */
-.floor-plan[data-plan-read-only] .floor-plan-group:not(:first-child),
-.floor-plan[data-plan-read-only] [data-plan-undo],
-.floor-plan[data-plan-read-only] [data-plan-redo],
+/* Note 20: the plan of a level being edited is looked at only; it changes in Outils › Architecture › Pièces. */
+.floor-plan[data-plan-read-only] .floor-plan-group,
+.floor-plan[data-plan-read-only] .floor-plan-grid,
 .floor-plan[data-plan-read-only] [data-plan-panel],
 .floor-plan[data-plan-read-only] [data-plan-create],
 .floor-plan[data-plan-read-only] [data-plan-tool-panel] { display: none; }
+/* `.icon-button` sets its own display with !important. */
+.floor-plan[data-plan-read-only] :is([data-plan-undo], [data-plan-redo]) { display: none !important; }
 .floor-plan-read-only { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted, #9fb0ba); }
 .floor-plan-read-only[hidden] { display: none; }

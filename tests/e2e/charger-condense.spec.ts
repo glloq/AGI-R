@@ -12,8 +12,8 @@ test('« Charger » : un clic sur un niveau l’ouvre et ferme la fenêtre ; cli
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('[data-load-level]').first()).toBeVisible();
   await expect(dialog.locator('[data-load-level="noir"]')).toHaveAttribute('aria-current', 'true');
-  // The file and the plan 2D wait folded at the bottom.
-  await expect(dialog.getByRole('button', { name: 'Plan 2D et fichiers' })).toBeHidden();
+  // A file waits folded at the bottom.
+  await expect(dialog.locator('[data-room-file]')).toBeHidden();
   await expect(dialog.locator('[data-load-more]')).not.toHaveAttribute('open', '');
   // A click outside the window's box closes it.
   await page.mouse.click(5, 450);

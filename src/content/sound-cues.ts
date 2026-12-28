@@ -20,7 +20,8 @@ export const ACTION_SOUNDS = {
   'zia-network': 'detect',
   /**
    * R-01's own shocks (greg, 2026-12-17: they must show in Sons): by default the knock of what it
-   * met with a cartoon gag of its tin body (audio/impacts.ts); a sound of the level replaces the
+   * met, with a cartoon gag of its tin body for a real fall or a fierce shock only
+   * (audio/impacts.ts, greg 2026-12-28); a sound of the level replaces the
    * knock, « Aucun son » silences them.
    */
   bump: 'thud',

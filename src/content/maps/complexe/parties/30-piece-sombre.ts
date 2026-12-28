@@ -6,10 +6,7 @@ export default {
   entities: ({ add, put }) => {
     // Dark room: the code on the floor, objects for the robot's lamp and their shadows.
     put('kit:dry-store-shelf', 'sombre-etagere', 'Étagère', [12.6, 5.3], {}, 3);
-    put('kit:barrel', 'sombre-fut-1', 'Fût', [12.6, 3.9]);
-    put('kit:barrel', 'sombre-fut-2', 'Fût', [12, 3.9]);
-    put('kit:pallet', 'sombre-palette', 'Palette', [9.8, 4]);
-    // Audio v2 (A9): the boxes stand on the pallet; pushed off it, they land with a knock (no new
+    // Audio v2 (A9): the boxes stand on a low plinth (99-objets-43); pushed off it, they land with a knock (no new
     // object: one more would put the hall's scenario past 100 draws on « PC modeste »).
     put('push-block', 'sombre-cartons', 'Cartons à pousser', [9.8, 4], { model: 'stacked-boxes', size: [0.8, 0.9, 0.6], position: [9.8, 0.6, 4], physics: { gravity: true } });
     add({ id: 'code-sol', label: 'Code peint au sol', position: [11.4, 0.002, 4.9], size: [0.6, 0.01, 0.3], color: '#f4f1e8', solid: false,

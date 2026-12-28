@@ -13,6 +13,8 @@ import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, with
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { skirtingFields, skirtingText } from './skirting-fields';
+import { floorZoneFields, floorZoneText } from './floor-zone-fields';
+import { wallBaseFields, wallBaseText } from './wall-base-fields';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -130,6 +132,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let roomLightOpen = false;
   /** « Plinthes » unfolded in a room's panel, from one render to the next. */
   let skirtingOpen = false;
+  let wallBaseOpen = false;
+  let floorZoneOpen = false;
   /** The wall whose other side is shown in « Face visée ». */
   let flipped: string | undefined;
 
@@ -1205,6 +1209,32 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }, { room: () => editor.document }));
       return box;
     };
+    /** The coverings of the foot of its walls (question 3191), folded the same way. */
+    const wallBaseOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'wall-base';
+      const box = el('details', { className: 'plan-room-light', open: chosen || wallBaseOpen }, el('summary', {}, 'Bas de mur ', el('small', {}, wallBaseText(target))));
+      box.dataset.planRoomWallBases = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) wallBaseOpen = box.open; };
+      box.append(wallBaseFields(target, (make, done) => {
+        if (!chosen) wallBaseOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
+    /** The zones of its floor (question 3193), folded the same way. */
+    const floorZonesOf = (target: FloorPlanRoom) => {
+      const chosen = element.kind === 'room' && element.part === 'floor-zone';
+      const box = el('details', { className: 'plan-room-light', open: chosen || floorZoneOpen }, el('summary', {}, 'Zones de sol ', el('small', {}, floorZoneText(target))));
+      box.dataset.planRoomFloorZones = target.id;
+      box.ontoggle = () => { if (box.isConnected && !chosen) floorZoneOpen = box.open; };
+      box.append(floorZoneFields(target, (make, done) => {
+        if (!chosen) floorZoneOpen = true;
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), done.replace(/\.$/, ''));
+        void render(true);
+      }, { room: () => editor.document }));
+      return box;
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
@@ -1232,6 +1262,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       roomPane.hidden = surfaceTab !== 'room';
       facePane.append(...surfaceOf(aimed.room, side, false));
       if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
+      if (side === 'walls') facePane.append(wallBaseOf(aimed.room));
+      if (side === 'floor') facePane.append(floorZonesOf(aimed.room));
       const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
       facePane.prepend(where);
       if (aimed.other) {
@@ -1250,6 +1282,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
       if (element.kind === 'room' && element.part === 'skirting') box.append(skirtingOf(target));
+      if (element.kind === 'room' && element.part === 'wall-base') box.append(wallBaseOf(target));
+      if (element.kind === 'room' && element.part === 'floor-zone') box.append(floorZonesOf(target));
       const name = el('input', { value: target.label, maxLength: 40 });
       name.dataset.planRoomName = roomId;
       name.onchange = () => {
@@ -1316,6 +1350,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         }
       }
       if (side && side !== 'ceiling') box.append(skirtingOf(target));
+      if (side === 'walls') box.append(wallBaseOf(target));
+      if (side === 'floor') box.append(floorZonesOf(target));
       // Its light, the same picker as the « Pièces » tool's; one line until opened.
       const light = el('details', { className: 'plan-room-light', open: roomLightOpen }, el('summary', {}, 'Lumière ', el('small', {}, roomAmbienceText(target).toLowerCase())));
       light.dataset.planRoomLight = roomId;
@@ -1876,6 +1912,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section.childElementCount > 1 ? section : undefined;
   }
 
+  /** A counter that counts, or shows a number the level keeps: the time left of a race (docs/206). */
+  function countSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'count' }>) {
+    const counters = (editor.document?.memories ?? []).filter(memory => memory.kind === 'counter');
+    const shown = el('select', {}, el('option', { value: '', selected: !mechanism.memory }, 'Ce qu’il compte lui-même'),
+      ...counters.map(memory => el('option', { value: memory.id, selected: memory.id === mechanism.memory }, memory.label)));
+    if (mechanism.memory && !counters.some(memory => memory.id === mechanism.memory)) shown.append(el('option', { value: mechanism.memory, selected: true }, 'Mémoire supprimée'));
+    shown.dataset.field = 'memory';
+    shown.onchange = () => { withMechanism<typeof mechanism>(entity, { memory: shown.value || undefined }); void render(true); };
+    const section = (mechanism.memory ? undefined : genericSection(entity, mechanism)) ?? el('section', {}, el('h3', {}, mechanismNames.count));
+    section.querySelector('h3')!.after(field('Nombre montré', shown));
+    if (!counters.length) section.append(el('p', { className: 'hint' }, 'Un compteur créé dans « Orchestrer », comme le temps restant d’une course, peut s’afficher ici.'));
+    return section;
+  }
+
   /** Photosensitive matrix (lot O4): its sensitive face and its cells, clicked 1 → 0 → ? in turn. */
   function matrixSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'photo-matrix' }>) {
     const facing = el('select');
@@ -2205,6 +2255,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
       else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
+      else if (mechanism?.type === 'count') section = countSection(entity, mechanism);
       else if (mechanism?.type === 'step-button') section = stepButtonSection(entity, mechanism);
       else if (mechanism?.type === 'selector') section = selectorSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);

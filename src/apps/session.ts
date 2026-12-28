@@ -70,7 +70,7 @@ import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
-import { manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
+import { HEAD_TICKS, manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -85,7 +85,7 @@ import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
+import { FALL_GAG_SPEED, KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
@@ -735,23 +735,25 @@ export function startSession(
       if (world.canExit(entity)) leave(entity.id);
     } else reachFor(entity, { type: 'interact', entity: entity.id });
   }
-  /** The control R-01's hand goes to (MAINS-6): its action, and the steps left before the hand touches it. */
-  let using: { action: WorldAction; ticks: number; gesture?: () => void } | undefined;
+  /** The control R-01's hand or head goes to (MAINS-6): its action, the steps left before it is touched, and how many are left when it sets off. */
+  let using: { action: WorldAction; ticks: number; at: number; gesture?: () => void } | undefined;
   /** E: the hand goes to the control, which acts once touched, half a second later. World says then whether R-01 is still there. */
   function reachFor(entity: Entity, action: WorldAction) {
     if (using) return;
     const hand = world.handFor(entity);
-    // The head taps at once (ACTIONS-1).
-    if (!hand || options.autopilot || (!hand.stand && (hand.head || world.body.mode === 'compact'))) {
+    if (!hand || options.autopilot || (!hand.stand && !hand.head && world.body.mode === 'compact')) {
       queue.push(action);
       return;
     }
+    // The hand, or the head (TETE-1): the control acts when it is touched.
+    const ticks = hand.head ? HEAD_TICKS : USE_TICKS;
+    const gesture = () => { if (hand.head) view.tapHead(world, entity); else view.operate(world, entity, hand.gesture); };
     if (hand.stand) {
       queue.push({ type: 'mode', mode: hand.stand });
-      using = hand.head ? { action, ticks: STAND_TICKS } : { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
+      using = { action, ticks: STAND_TICKS + ticks, at: ticks, gesture };
     } else {
-      using = { action, ticks: USE_TICKS };
-      view.operate(world, entity, hand.gesture);
+      using = { action, ticks, at: 0 };
+      gesture();
     }
   }
   /** The crank of several turns held (MAINS-7): E, T or its button keep it turning until let go. */
@@ -1672,7 +1674,7 @@ export function startSession(
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
     driven = drive[0] !== 0 || drive[1] !== 0;
     if (using) {
-      if (using.ticks === USE_TICKS) using.gesture?.();
+      if (using.ticks === using.at) using.gesture?.();
       if (--using.ticks <= 0) {
         actions.push(using.action);
         using = undefined;
@@ -1979,19 +1981,20 @@ export function startSession(
     expose('rollingSound', sounds.rollingSound ?? 'none');
     expose('rollClimb', climb.toFixed(2));
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
-    // Gags (2026-12-15): R-01's tin body adds a cartoon effect, a new one each shock or hard landing.
-    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing') => {
+    // Real falls and fierce shocks only (greg, 2026-12-28): R-01's tin body adds a cartoon effect, a new one each time.
+    const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing', fierce: boolean) => {
       const family = entityFamily(entity);
       // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
       const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
       if (assigned === 'silent') return;
-      // SONS-2: an object's own choc comes before its family's (« silent »: the robot's gag alone).
+      // SONS-2: an object's own choc comes before its family's (« silent »: at most the robot's gag).
       const object = objectImpact(entity);
       const own = assigned && assigned !== 'thud' ? assigned : object === 'silent' ? undefined : object ?? familySound(world.room, family, 'impact');
       const now = performance.now();
-      const turn = gagTurn++;
-      const played = own
-        ? sounds.play(own, now, strength) && (sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' }), true)
+      const turn = fierce ? gagTurn++ : undefined;
+      const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' });
+      const played = own ? sounds.play(own, now, strength) && (gag(), true)
+        : object === 'silent' ? gag()
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
@@ -2018,11 +2021,11 @@ export function startSession(
     }
     if (world.bumps !== knocksSeen) {
       knocksSeen = world.bumps;
-      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock');
+      if (running) shock(world.bumpedEntity, world.bumpStrength, 'knock', world.bumpFierce);
     }
     if (world.landings !== landingsSeen) {
       landingsSeen = world.landings;
-      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing');
+      if (running && !options.autopilot) shock(world.landedEntity, Math.min(1, 0.5 + world.landingSpeed / LANDING_FULL_SPEED / 2), 'landing', world.landingSpeed >= FALL_GAG_SPEED);
     }
     // A9: crates that landed or hit a wall knock with their own material, where they are.
     if (world.blockKnocks.length) {

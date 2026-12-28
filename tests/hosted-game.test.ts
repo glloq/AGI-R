@@ -65,6 +65,13 @@ describe('parties du moteur qu’un niveau utilise', () => {
     expect([...full].some(part => part.startsWith('image:poster-'))).toBe(true);
     expect(partsOf([], { laser: 'start' } as never)).toContain('family:laser');
   });
+
+  it('une ampoule au style par défaut, que l’export n’écrit pas, garde son dessin', async () => {
+    const { rooms } = await compile(complexeRoom());
+    const lamp = rooms[0]!.entities.find(entity => entity.id === 'guirlande-1');
+    expect(lamp?.mechanism).not.toHaveProperty('style');
+    expect(partsOf(rooms)).toContain('object:lamp-bulb');
+  });
 });
 
 describe('jeu prêt à héberger', () => {

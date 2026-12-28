@@ -176,5 +176,5 @@ test('Complexe : cônes, chaises et cartons se prennent, se posent ; un carton s
   settle(world, 0.1);
   expect(grip(world)).toBe('placed');
   expect(where(world, CARTONS[0])[1]).toBeCloseTo(0.45, 2);
-  expect(complexeRoom().entities.length).toBeLessThanOrEqual(226);
+  expect(complexeRoom().entities.length).toBeLessThanOrEqual(250);
 });

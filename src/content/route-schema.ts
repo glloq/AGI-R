@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { planFinish } from './room';
+import { MAX_OPENINGS, planFinish, wallOpening } from './room';
 
 /**
  * Routes of a level (docs/54, docs/55; ADR 0129, ADR 0131): paths drawn from point to point and
@@ -173,6 +173,8 @@ export const barrierSchema = z.strictObject({
   color: z._default(z.enum(BARRIER_COLORS), 'metal'),
   /** A low wall's material (lot MURET-2), a wall finish of the floor plan: brick, concrete, wood… Absent: the plain `color`. */
   finish: z.optional(planFinish),
+  /** Openings through a low wall (question 3192): a gate, a slot, a low passage. */
+  openings: z.optional(list(wallOpening, 1, MAX_OPENINGS)),
   height: z._default(num(0.03, 1.6), 1),
   radius: z._default(num(0.005, 0.1), 0.02),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
@@ -202,6 +204,15 @@ export const glowSchema = z.strictObject({
    * (one draw each); with the signal cables, at most 8 a level.
    */
   signal: z.optional(z.string().check(z.minLength(1), z.maxLength(96))),
+  /**
+   * The shape it was made with (question 3194, optional field: no new version): the Studio computes `points`
+   * from it (`light-shapes.ts`), and again when the plan changes. The game reads the points alone.
+   */
+  shape: z.optional(z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('circle'), radius: num(0.05, 5), face: z.int().check(z.gte(1), z.lte(6)) }),
+    z.strictObject({ kind: z.literal('door'), door: z.string().check(z.minLength(1), z.maxLength(96)), room: z.string().check(z.minLength(1), z.maxLength(96)) }),
+    z.strictObject({ kind: z.literal('room'), room: z.string().check(z.minLength(1), z.maxLength(96)), height: num(0.02, 24), sides: z.optional(list(z.enum(['north', 'south', 'west', 'east']), 1, 4)) }),
+  ])),
 });
 
 export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema, barrierSchema, glowSchema]);

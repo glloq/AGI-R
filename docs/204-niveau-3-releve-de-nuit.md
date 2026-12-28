@@ -54,7 +54,7 @@ Après toute modification : `npm run game:package`.
 ## Limites à respecter
 
 - Vue du hangar : 250 objets au plus (vérifié par le test). La marchandise, les bandeaux et les gaines sont groupés par douze.
-- Seize lampes au plus dans tout le niveau : au-delà, le moteur laisse les dernières éteintes.
+- Les lampes ne sont plus limitées à seize par niveau depuis [docs/209](209-lampes-sans-limite.md).
 - Un bouton pour R-01 debout : 50 cm du sol au plus.
 
 ## Tests

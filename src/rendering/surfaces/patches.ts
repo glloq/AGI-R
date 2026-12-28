@@ -10,13 +10,14 @@ type Vec3 = [number, number, number];
 /**
  * The six faces of a surfaced entity box, each with its own material. The box is the collision
  * box (world axes), so painting follows the collider exactly. Triangles are wound outward. With
- * colliders (a duct's shell, PL-18), each collision box is painted instead of the whole box.
+ * colliders (a duct's shell, PL-18), each collision box is painted instead of the whole box; those
+ * an author drew (docs/208) change what stops R-01, never the look.
  */
-export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] } & Pick<Entity, 'shape' | 'slope' | 'riser' | 'open'>): FacePatch[] {
+export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear']; readonly mesh?: Entity['mesh'] } & Pick<Entity, 'shape' | 'slope' | 'riser' | 'open'>): FacePatch[] {
   if (entity.shear) return sheared(entity, entity.shear);
   if (entity.slope && entity.shape === 'ramp') return ramped(entity, entity.slope);
   if (entity.slope && entity.shape === 'stairs') return stepped(entity, entity.slope);
-  if (!entity.colliders) return boxPatches(entity, [0, 0, 0]);
+  if (!entity.colliders || entity.mesh?.lod === 'drawn') return boxPatches(entity, [0, 0, 0]);
   return entity.colliders.flatMap(({ min, max }) => {
     const offset = [0, 1, 2].map(axis => ((min[axis]! + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as Vec3;
     const size = [0, 1, 2].map(axis => (max[axis]! - min[axis]!) * entity.size[axis]!) as Vec3;

@@ -35,9 +35,22 @@ export const HULL = 0.2;
 /** What is granted beyond (m): no player stands to the millimetre. */
 export const HAND_MARGIN = 0.05;
 
+/**
+ * TETE-1 (greg, 2026-12-28): the same for the head of the tall tank, its neck leaning and the
+ * telescopic ram all the way out (measured on the model, `tests/tete-1.test.ts`). Below 15 cm the
+ * neck lies flat and the head stops a little short: the reach there is the one of before.
+ */
+export const HEAD_ZONE: readonly number[] = [0.38, 0.4, 0.5, 0.49, 0.44, 0.37, 0.21];
+
+/** Whether the raised head gets to a box, told as in `handGets`. */
+export const headGets = (far: number, low: number, high: number, scale = 1) => inZone(HEAD_ZONE, far, low, high, scale);
+
 /** Whether a hand (folded, the head) gets to a box: `far` from R-01's centre on the ground, from `low` to `high` above its feet. */
 export function handGets(mode: RobotModeId, far: number, low: number, high: number, scale = 1): boolean {
-  const zone = HAND_ZONE[mode];
+  return inZone(HAND_ZONE[mode], far, low, high, scale);
+}
+
+function inZone(zone: readonly number[], far: number, low: number, high: number, scale: number): boolean {
   const first = Math.max(0, Math.floor(low / scale / 0.1 + 1e-6));
   const last = Math.min(zone.length - 1, Math.floor(high / scale / 0.1 - 1e-6));
   for (let i = first; i <= last; i++) if (far <= (zone[i]! + HAND_MARGIN) * scale) return true;
@@ -63,3 +76,5 @@ export const flatTop = (entity: { readonly mechanism?: Mechanism | undefined; re
 /** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
 export const USE_TICKS = 15;
 export const STAND_TICKS = 36;
+/** Steps between E and the head on the control (TETE-1). */
+export const HEAD_TICKS = 8;

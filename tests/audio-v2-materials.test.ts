@@ -124,7 +124,7 @@ it('A9 : une caisse qui tombe d’un quai cogne en se posant, avec sa vitesse ; 
   expect(entityFamily(world.room.entities.find(entity => entity.id === 'caisse'))).toBe('wood');
 });
 
-it('A9 : dans Complexe, les cartons reposent sur la palette de la pièce sombre (à pousser pour les entendre tomber)', () => {
+it('A9 : dans Complexe, les cartons reposent sur le socle bas de la pièce sombre (à pousser pour les entendre tomber)', () => {
   const world = new World(complexeRoom());
   const boxes = world.room.entities.find(entity => entity.id === 'sombre-cartons')!;
   for (let tick = 0; tick < 30; tick++) world.drive(0, 0, dt);

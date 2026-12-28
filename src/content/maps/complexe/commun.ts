@@ -26,15 +26,18 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
  */
 const ROOMS = [
   // The hall's whole ceiling as a LED panel (MS-3): no lamp, no live light more.
-  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2 }),
+  // The rug of its armchairs: a zone of its floor (question 3193), tree › Accueil › « Zones de sol ».
+  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2, floorZones: [{ x: 3.2, z: 4.3, width: 2.7, depth: 1.7, finish: { material: 'carpet', tint: '#4f7f8f' } }] }),
   // Its own light at 130 % (LUMIERE-PIECE): tree › Salle rouge › « Lumière de la pièce ».
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
   // Jointed plastic mats rising up the walls (MS-1, MS-5), enamel shades hanging 90 cm (MS-3).
-  // Those mats, blue and 20 cm high instead of the floor's own 12 cm (PLINTHES-1).
+  // Those mats, blue and 20 cm high instead of the floor's own 12 cm (PLINTHES-1); over them, tiles on the foot of the west and north walls (3191).
   room('zia', 'Étage de ZIA', [0, 0, 9, 7], 'lab', 'cold', {
     storey: 1, height: UPSTAIRS_HEIGHT,
-    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', skirtingHeight: 0.2, skirtingFinish: { material: 'resin', tint: '#2f6f8f', relief: 0.6 }, fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
+    floor: { material: 'resin', tint: '#9fb4a6', relief: 0.6 }, skirting: 'cove', skirtingHeight: 0.2, skirtingFinish: { material: 'resin', tint: '#2f6f8f', relief: 0.6 },
+    wallBases: [{ sides: ['west', 'north'], height: 0.9, finish: { material: 'tiles', tint: '#a4d6c8' } }],
+    fixtures: { kind: 'pendant', look: 'dish', density: 20, drop: 0.9 },
   }),
   // PIECES-23 (docs/205): one volume from the ground up to ZIA's ceiling (ground storey fixed at 2.8 m), ZIA's
   // storey opens onto it; beside it a room set 1.5 m up, no storey for it, steps up to its opening.

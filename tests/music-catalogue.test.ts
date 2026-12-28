@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -57,4 +58,10 @@ test('chaque musique prête a un titre à elle et une ambiance d’un seul usage
     expect(uses.get(ambiance) ?? lecture, `${id} : ${ambiance}`).toBe(lecture);
     uses.set(ambiance, lecture);
   }
+});
+
+test('la liste du Lab contient tous les fichiers MIDI du dépôt', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', '*.mid', '*.midi', '*.MID', '*.MIDI'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  expect(tracked.length).toBeGreaterThan(0);
+  expect(TUNES.map(tune => `${root}/${tune.fichier}`).sort()).toEqual([...new Set(tracked)].sort());
 });

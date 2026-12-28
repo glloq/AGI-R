@@ -1,7 +1,7 @@
 import type { Entity, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
-import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type GlowPreset, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
@@ -13,7 +13,7 @@ import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
 import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { thumbnail } from './surface-preset-picker';
-import { mountTubeTool, type TubeProfile } from './tube-tool';
+import { mountTubeTool, SHAPE_NAMES, type TubeProfile } from './tube-tool';
 import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
 import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
@@ -209,7 +209,7 @@ export const presetSwatch = (preset: RoutePreset) => colorOf({ profile: profileO
 /** The picture of a barrier or glow preset (lot TR-8). */
 function pictureOf(preset: RoutePreset): string {
   if (preset.asset === 'barrier') return barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset), materialPicture(preset.settings.finish));
-  if (preset.asset === 'glow') return glowPicture(preset.settings.kind, presetSwatch(preset), preset.rule.kind === 'walls');
+  if (preset.asset === 'glow') return glowPicture(preset.settings.kind, presetSwatch(preset), preset.rule.kind === 'walls', (preset as GlowPreset).shape);
   return '';
 }
 
@@ -218,7 +218,7 @@ function routeName(route: Route): string {
   if (route.profile === 'floor-line' && isWear(route)) return numberedName(route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé', route.id);
   if (route.profile === 'floor-line') return numberedName('Marquage', route.id);
   if (route.profile === 'pipe') return numberedName(route.solid ? 'Tuyau solide' : 'Tuyau', route.id);
-  if (route.profile === 'glow') return numberedName(route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
+  if (route.profile === 'glow') return numberedName(route.shape ? SHAPE_NAMES[route.shape.kind] : route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
   if (route.profile === 'barrier') return numberedName(({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind], route.id);
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return numberedName(kind, route.id);
@@ -676,7 +676,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (assetOfFamily(family) === chosen.asset) familyModels[family] = chosen.id;
     message = undefined;
     if (chosen.asset === 'marking') lines.usePreset((chosen as MarkingPreset).settings);
-    else tubes.usePreset(chosen.asset, chosen.settings);
+    else tubes.usePreset(chosen.asset, chosen.settings, (chosen as GlowPreset).shape);
     render();
   }
 
@@ -832,6 +832,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const settingsOf = (item: RoutePreset) => (item.asset === 'marking' ? (profile === 'floor-line' ? lines.settings : {}) : profile === 'floor-line' ? {} : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => {
       const shownSettings = settingsOf(item);
+      // A shape of light is told by its form, whatever its colour (question 3194).
+      if (item.asset === 'glow' && ((item as GlowPreset).shape || (asset() === 'glow' && tubes.form))) return asset() === 'glow' && (item as GlowPreset).shape === tubes.form;
       return Object.entries(item.settings).every(([key, value]) => key === 'avoid' || key === 'finish' || shownSettings[key] === value)
       && (item.asset !== 'barrier' || JSON.stringify(shownSettings.finish) === JSON.stringify(item.settings.finish))
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid))

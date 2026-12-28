@@ -3,14 +3,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import type { Entity } from '../src/content/room';
 import { atlasDecal, SharedDecals } from '../src/rendering/surfaces/decal';
-import { textResolution, type Decal } from '../src/rendering/surfaces/marking';
+import { paintMarking, textResolution, type Decal } from '../src/rendering/surfaces/marking';
 
 type Drawn = { on: object; box: [number, number, number, number] };
-let drawn: Drawn[];
+let drawn: Drawn[], written: { words: string; y: number; font: string }[];
 beforeEach(() => {
   drawn = [];
+  written = [];
   const context = (canvas: object) => new Proxy({} as Record<string, unknown>, {
     get: (target, key) => key === 'drawImage' ? (_: unknown, ...box: Drawn['box']) => drawn.push({ on: canvas, box })
+      : key === 'fillText' ? (words: string, _x: number, y: number) => written.push({ words, y, font: String(target.font) })
       : key === 'measureText' ? (text: string) => ({ width: text.length * 10 }) : String(key).endsWith('Gradient') ? () => ({ addColorStop: () => undefined }) : target[key as string] ?? (() => undefined),
   });
   vi.stubGlobal('document', { createElement: () => {
@@ -57,4 +59,20 @@ it('les textes du niveau 01 : aucune image n’en recouvre une autre, et pas plu
   }
   expect(materials.size).toBe(seen.size);
   expect(materials.size).toBeLessThanOrEqual(Math.ceil(pictures / 16));
+});
+
+it('planche de vue (docs/206) : chaque ligne est plus petite que celle du dessus, sans la case elles se valent', () => {
+  const sizes = (taper: boolean) => {
+    written = [];
+    const board = text('mire', 'E\nF P\nT O Z', 1, 1), marking = board.mechanism as Decal;
+    paintMarking({ ...marking, textStyle: { ...marking.textStyle!, ...(taper ? { taper: true as const } : {}) } }, '#000000', [1, 1]);
+    expect(written.map(line => line.words)).toEqual(['E', 'F P', 'T O Z']);
+    expect(written[0]!.y).toBeLessThan(written[1]!.y);
+    expect(written[1]!.y).toBeLessThan(written[2]!.y);
+    return written.map(line => Number(/([\d.]+)px/.exec(line.font)![1]));
+  };
+  const [first, second, third] = sizes(true) as [number, number, number];
+  expect(second).toBeLessThan(first * 0.8);
+  expect(third).toBeLessThan(second * 0.8);
+  expect(new Set(sizes(false)).size).toBe(1);
 });

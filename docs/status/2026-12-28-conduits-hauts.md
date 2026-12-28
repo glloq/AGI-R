@@ -6,7 +6,7 @@ Suite de la demande de greg du 2026-12-27 sur les pièces hautes, [docs/212](../
 
 - Un conduit monte jusqu'à 20 m et relie deux étages, ou une pièce posée en hauteur. Les murs sont percés à sa hauteur ; planchers et plafonds ne le sont jamais.
 - Outil Conduits : cliquer le sol d'une autre pièce suffit, le palier et la pente sont calculés. La liste des hauteurs nomme les sols.
-- Complexe : conduit du grand hall à l'étage de ZIA (224 objets, plafond du test porté de 210 à 226 ; moniteur du Lab à 76 % en « PC modeste »).
+- Complexe : conduit du grand hall à l'étage de ZIA (20 objets de plus, plafond du test à 250 ; moniteur du Lab à 76 % en « PC modeste » avant la fusion du groupe 601-610).
 - Corrigé au passage : le jeu exporté perdait la hauteur des pièces « Posée à » (PIECES-23), dont se servent le masquage des pièces et la vue.
 
 ## Tests

@@ -5,7 +5,7 @@ import type { Entity } from '../../../room';
 
 /** The big posters of the hall (greg: five at most in the arrival room): where along which wall, share of its height. */
 const BIG_POSTERS: readonly [number, 'north' | 'south' | 'west', number, string][] = [
-  [4.2, 'south', 0.75, 'agir-z'], [1.6, 'west', 0.6, 'agir-energie'],
+  [4.2, 'south', 0.75, 'agir-z'],
 ];
 /** Radius of the signal cable. */
 const r = 0.012;

@@ -3,6 +3,7 @@ import { CAPSULE_BATTERY } from '../capsule';
 import { content, demoRoom } from '../demos/demo-kit';
 import type { Entity, Room } from '../room';
 import { withSolidBodies } from '../tube-solid';
+import { withWallGates } from '../wall-gates';
 import type { NiveauPart } from './niveau-1/commun';
 import { niveau2Plan, room2Zone, ROOMS, type Room2 } from './niveau-2/commun';
 import sas from './niveau-2/20-sas';
@@ -25,8 +26,8 @@ export const niveau2Room = (): Room => savedLevel(import.meta.glob('../levels/ni
 
 /** As written in code, until a file takes its place (docs/200, lot 5). */
 function niveau2Written(): Room {
-  // The barrier of test 04 is solid: its boxes are computed like the Studio does.
-  return withSolidBodies(demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
+  // The boxes of the solid barriers and low walls, and the gates of their openings, are computed like the Studio does.
+  return withWallGates(withSolidBodies(demoRoom(niveau2Plan(), 'niveau-2-qualification', 'Niveau 02 · Qualification', {
     spawn: [1.7, 0, 2.9],
     spawnHeading: -90,
     battery: { ...CAPSULE_BATTERY, startPercent: 50 },
@@ -62,5 +63,5 @@ function niveau2Written(): Room {
       { id: 'bilan', label: 'Lire ses résultats', signal: 'level02-complete', expected: true },
     ] },
     stats: { show: ['time', 'distance', 'bumps', 'photos', 'battery-left', 'zia-answers'] },
-  }));
+  })));
 }

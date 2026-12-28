@@ -471,7 +471,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return child;
   }
 
-  /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
+  /** « Lumière du niveau » : the lights that belong to the room, not to an object (always first). */
   function globalLight(room: Room) {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');

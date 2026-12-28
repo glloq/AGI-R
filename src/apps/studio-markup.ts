@@ -93,6 +93,7 @@ export const entityFieldsMarkup = `
       </div>
       <label class="inline"><input data-text-bold type="checkbox"> Gras</label>
       <label class="text-size" title="100 % : le plus grand texte qui tient sur la face">Taille <input data-text-size type="range" min="20" max="100" step="5"><output data-text-size-out></output></label>
+      <label class="inline" title="Comme sur une planche de vue : chaque ligne plus petite que celle du dessus"><input data-text-taper type="checkbox"> Lignes de plus en plus petites</label>
       <div class="text-plate"><label class="inline"><input data-text-plate type="checkbox"> Plaque de fond</label> <input data-text-background type="color" aria-label="Couleur de la plaque" value="#1f3b57"></div>
     </div>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
@@ -113,7 +114,7 @@ export const entityFieldsMarkup = `
     <p class="decal-group-title">Fond et cadre</p>
     <label data-decal-board-label title="Tableau blanc, ardoise, liège ou toile derrière le texte, le symbole ou autour de l'image">Fond du tableau <select data-decal-board><option value="">Aucun</option><option value="white">Blanc (feutre)</option><option value="slate">Ardoise (craie)</option><option value="cork">Liège</option><option value="canvas">Toile</option></select></label>
     <label data-decal-frame-label>Cadre <select data-decal-frame>
-      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
+      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option><option value="gold">Doré</option>
     </select></label>
     </div>
     <details class="decal-group" data-decal-group="support">

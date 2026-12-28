@@ -1,5 +1,5 @@
 // Téléportation cachée entre deux conduits (PL-11, docs/57 § 2.3), jouée. Depuis le 2026-12-12
-// (greg), les conduits et leurs téléportations se règlent dans la vue 3D (Outils › Conduits,
+// (greg), les conduits et leurs téléportations se règlent dans la vue 3D (Outils › Architecture › Conduits,
 // tests/e2e/construire-conduits.spec.ts) ; le plan 2D les montre seulement.
 import { expect, test, type Page } from '@playwright/test';
 import { face, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } from './helpers';

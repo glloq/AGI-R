@@ -17,7 +17,7 @@ export interface ReactionModel {
   readonly label: string;
   readonly hint: string;
   readonly slots: readonly Slot[];
-  build(objects: Readonly<Record<string, Pick<Entity, 'id' | 'label'>>>, fresh: (base: string) => string): { reactions: Reaction[]; memories: Memory[] };
+  build(objects: Readonly<Record<string, Pick<Entity, 'id' | 'label' | 'position'>>>, fresh: (base: string) => string): { reactions: Reaction[]; memories: Memory[] };
 }
 
 const fits: Readonly<Record<Need, (room: ReactionRoom, entity: Entity) => boolean>> = {
@@ -183,6 +183,18 @@ export const reactionModels: readonly ReactionModel[] = [
           { id: wrong, label: 'Bloc Simon : erreur, elle remontre', group, when: [], rerun: 'ignore', do: [put(state, 'montre'), { do: 'sound', cue: 'error' }, wait(0.8), call(show)] },
         ],
       };
+    },
+  },
+  {
+    id: 'turning-stage', label: 'Une estrade qui tourne et monte', hint: 'R-01 sur la marque : elle le tourne vers le nord, puis sa lumière s’allume et l’estrade monte. Elle redescend quand il part.',
+    slots: [{ key: 'zone', need: 'sensor', label: 'Zone sur l’estrade', prefer: zones }, { key: 'light', need: 'target', label: 'Lumière qui la fait monter', prefer: lights, near: 'zone' }],
+    build: (o, fresh) => {
+      const [x, , z] = o.zone!.position;
+      return { memories: [], reactions: [
+        { id: fresh('estrade-tourne'), label: 'Estrade : elle tourne R-01, puis monte', group: 'Estrade', when: [{ on: 'turns-on', entity: o.zone!.id }], rerun: 'ignore', lock: 'move',
+          do: [{ do: 'sound', cue: 'thud' }, { do: 'robot', action: { do: 'carried', heading: 0, seconds: 1.6, ease: 'ease-in-out', about: [x, z], centre: false } }, { do: 'wait', seconds: 1.7 }, on(o.light!.id)] },
+        { id: fresh('estrade-redescend'), label: 'Estrade : R-01 est parti, elle redescend', group: 'Estrade', when: [{ on: 'turns-off', entity: o.zone!.id }], rerun: 'ignore', do: [off(o.light!.id)] },
+      ] };
     },
   },
   {

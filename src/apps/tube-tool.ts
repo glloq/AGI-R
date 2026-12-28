@@ -1,3 +1,8 @@
+import type { WallOpening } from '../content/room';
+import { partLengths } from '../content/wall-openings';
+import { circlePoints, LIGHT_SHAPE, openingBoxes, roomOfPoint, shapePoints, sidesFollow, tourHeight, type LightShape } from '../content/light-shapes';
+import { WALL_SIDES } from '../content/wall-bases';
+import { mountOpenings } from './wall-openings-panel';
 import type { Entity, Room, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { BARRIER_COLORS, BARRIER_KIND_STYLES, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, GLOW_COLORS, GLOW_KINDS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Glow, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
@@ -25,6 +30,13 @@ type Look = Cable['look'];
 type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] | undefined; finish?: Barrier['finish'] | undefined };
 type GlowSettings = Pick<Glow, 'kind' | 'color' | 'radius' | 'spacing'>;
+/** What the click of a shape lays (question 3194). */
+const SHAPE_HINT: Record<LightShape['kind'], string> = {
+  circle: 'Cliquez un mur, le sol ou le plafond : l’anneau s’y pose, centré sous le pointeur.',
+  door: 'Cliquez une porte ou un passage : la lumière l’entoure du côté où vous êtes.',
+  room: 'Cliquez dans une pièce : la lumière en fait le tour.',
+};
+export const SHAPE_NAMES: Record<LightShape['kind'], string> = { circle: 'Cercle lumineux', door: 'Contour de porte', room: 'Tour de pièce' };
 type AnySettings = Partial<Omit<CableSettings, 'color'> & Omit<PipeSettings, 'color'> & Omit<BarrierSettings, 'color' | 'kind'> & Omit<GlowSettings, 'color' | 'kind'>> & { color?: string; signal?: string; kind?: string };
 /** Kinds of glowing lines (lot TR-3) and the spacings offered for night lights. */
 const GLOW_NAMES: Record<Glow['kind'], string> = { dots: 'Veilleuses', strip: 'Bandeau LED' };
@@ -140,6 +152,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
     <span class="tube-sprinklers" data-tube-sprinklers-box hidden><button type="button" data-tube-sprinklers title="Une branche sous le plafond de chaque pièce voisine du même niveau, une tête de sprinkler pour environ 9 m² (générer à nouveau remplace les branches)">Générer les sprinklers</button><button type="button" data-tube-sprinklers-off title="Retirer les branches générées depuis ce tuyau">Retirer</button></span>
     <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par niveau)"></select>
+    <div class="light-shape" data-tube-shape hidden></div>
+    <div data-tube-openings hidden></div>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>
@@ -188,6 +202,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** The tube being drawn: its points, and how many each click added (Retour arrière removes them). */
   let draft: { points: TubePoint[]; groups: number[] } | undefined;
   let hover: TubePoint | undefined;
+  /** The shape of light the next click lays (question 3194), and what it would lay under the pointer. */
+  let shaping: LightShape['kind'] | undefined;
+  let shaped: { shape: LightShape; points: TubePoint[] } | undefined;
+  let diameter = LIGHT_SHAPE.radius * 2;
   /** The pipe under the pointer that the next point would join (a tee), if any. */
   let hoverHost: Tube | undefined;
   let free = false;
@@ -255,6 +273,111 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     return picked && { point: picked.point };
   }
 
+  /** The shape a click lays there: a ring on the surface, the opening or the room under the pointer. */
+  function shapeAt(x: number, y: number): { shape: LightShape; points: TubePoint[] } | undefined {
+    const plan = host.room()?.floorPlan, { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
+    const hit = surfaceHit(host.surfaces(), origin, direction);
+    let shape: LightShape | undefined;
+    if (shaping === 'circle') {
+      if (!hit?.face) return undefined;
+      shape = { kind: 'circle', radius: diameter / 2, face: hit.face };
+      return { shape, points: circlePoints(centreOf(tubePointAt(hit, LIGHT_SHAPE.off, SURFACE_GRID)), hit.face, shape.radius) };
+    }
+    if (!plan) return undefined;
+    if (shaping === 'door') {
+      const boxes = openingBoxes(plan), met = surfaceHit(boxes.map(({ door, position, size }) => ({ id: door, position, size }) as unknown as Entity), origin, direction);
+      if (!met || (hit && hit.distance < met.distance - 0.1)) return undefined;
+      const box = boxes.find(item => item.door === met.entity.id)!, near = origin[box.axis === 'x' ? 2 : 0]! > box.line ? 1 : 0;
+      const side = box.rooms[near] ?? box.rooms[1 - near];
+      if (side) shape = { kind: 'door', door: box.door, room: side };
+    } else {
+      const inside = hit && roomOfPoint(plan, [0, 1, 2].map(axis => hit.at[axis]! + hit.normal[axis]! * 0.1) as unknown as Vec3);
+      if (inside) shape = { kind: 'room', room: inside.id, height: tourHeight(plan, inside.id) };
+    }
+    const points = shape && shapePoints(plan, shape, []);
+    return shape && points ? { shape, points } : undefined;
+  }
+
+  /** Lays the shape under the pointer, chosen at once. */
+  function layShape(x: number, y: number) {
+    const room = host.room(), made = shapeAt(x, y);
+    if (!room || !shaping) return;
+    if (!made) notice = !room.floorPlan && shaping !== 'circle' ? 'Ce niveau n’a pas de plan d’étage : seul le cercle s’y pose.' : SHAPE_HINT[shaping];
+    else if ((room.routes?.length ?? 0) >= ROUTE_LIMITS.routes) notice = `Un niveau a au plus ${ROUTE_LIMITS.routes} tracés.`;
+    else {
+      const placed = withAttach({ id: newTubeId(room.routes ?? [], 'glow'), profile: 'glow', ...glow, points: made.points, shape: made.shape } as Tube, room.entities);
+      if (host.commit({ ...room, routes: [...room.routes ?? [], placed] })) {
+        shaped = undefined;
+        select(placed.id);
+        return;
+      }
+    }
+    refresh();
+  }
+
+  /** The chosen shape with other sizes: its points again, in one step of undo. */
+  function reshape(shape: LightShape) {
+    const tube = chosen();
+    if (tube?.profile !== 'glow') return;
+    const points = shapePoints(host.room()?.floorPlan, shape, tube.points);
+    if (points) save(tube.id, item => ({ ...item, points, shape }) as Tube);
+    notice = undefined;
+    refresh();
+  }
+
+  let shapeKey = '';
+  const shapeBox = q<HTMLElement>('[data-tube-shape]');
+  /** The sizes of a shape: a diameter; a height and the walls it follows. */
+  function showShape(tube: Tube | undefined) {
+    const shape = tube?.profile === 'glow' ? tube.shape : undefined, next = !tube && active && shaping === 'circle';
+    shapeBox.hidden = !next && (!shape || shape.kind === 'door');
+    const key = shapeBox.hidden ? '' : JSON.stringify([tube?.id, shape, diameter]);
+    if (key === shapeKey) return;
+    shapeKey = key;
+    shapeBox.replaceChildren();
+    if (shapeBox.hidden) return;
+    const field = (name: string, value: number, min: number, max: number, step: number, change: (value: number) => void) => {
+      const box = document.createElement('label'), input = document.createElement('input');
+      Object.assign(input, { type: 'number', min: String(min), max: String(max), step: String(step), value: String(value) });
+      input.dataset.lightShapeSize = '';
+      input.onchange = () => {
+        const wanted = Math.min(max, Math.max(min, input.valueAsNumber));
+        if (Number.isFinite(wanted)) change(Math.round(wanted * 1000) / 1000);
+        else input.value = String(value);
+      };
+      box.append(`${name} `, input);
+      return box;
+    };
+    if (shape?.kind === 'room') {
+      const place = host.room()?.floorPlan?.rooms.find(item => item.id === shape.room);
+      const sides = document.createElement('span');
+      sides.className = 'light-shape-sides';
+      sides.setAttribute('role', 'group');
+      sides.setAttribute('aria-label', 'Murs suivis');
+      const kept = shape.sides ?? WALL_SIDES.map(side => side.id);
+      for (const { id, label: name } of WALL_SIDES) {
+        const button = document.createElement('button'), on = kept.includes(id), wanted = on ? kept.filter(side => side !== id) : [...kept, id];
+        button.type = 'button';
+        button.textContent = name;
+        button.dataset.lightShapeSide = id;
+        button.setAttribute('aria-pressed', String(on));
+        button.disabled = !place || !sidesFollow(place, wanted);
+        button.title = button.disabled ? 'Les murs suivis se touchent : une seule ligne continue' : `Mur ${name.toLowerCase()}`;
+        button.onclick = () => {
+          const { sides: _sides, ...whole } = shape;
+          void _sides;
+          reshape(wanted.length === WALL_SIDES.length ? whole : { ...whole, sides: wanted });
+        };
+        sides.append(button);
+      }
+      shapeBox.append(field('Hauteur (m)', shape.height, 0.02, 24, 0.05, height => reshape({ ...shape, height })), sides);
+    } else shapeBox.append(field('Diamètre (m)', shape?.kind === 'circle' ? Math.round(shape.radius * 2000) / 1000 : diameter, LIGHT_SHAPE.least * 2, LIGHT_SHAPE.most * 2, 0.05, value => {
+      diameter = value;
+      if (shape?.kind === 'circle') reshape({ ...shape, radius: value / 2 });
+      else refresh();
+    }));
+  }
+
   /** The points a click at `to` adds to the draft: a pipe's corners (unless Maj), or the point. */
   function legTo(to: TubePoint, straight: boolean, host?: Tube): TubePoint[] {
     const last = draft?.points.at(-1);
@@ -303,7 +426,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       arrows.show(at && centreOf(at), held);
     } else arrows.show(undefined);
     for (const item of draft?.points ?? []) cross(centreOf(item), HANDLE, [1, 1, 1]);
-    if (active && hover) {
+    if (active && hover && !shaping) {
       const settings = shown();
       cross(centreOf(hover), HANDLE + settings.radius, hexRgb((TUBE_HEX[settings.profile] as Record<string, string>)[settings.color] ?? '#888888'));
     }
@@ -321,6 +444,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     const pending = draftTube(hover);
     if (pending) shownRoutes.push(pending);
+    if (active && shaping && shaped && !drag) shownRoutes.push({ id: 'forme-en-cours', profile: 'glow', ...glow, points: shaped.points } as RouteData);
     host.showRoutes(shownRoutes);
     drawGuides();
     const view = canvas();
@@ -371,6 +495,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const finish = lowWall ? (settings as BarrierSettings).finish : undefined;
     colors.hidden = finish !== undefined;
     showFinish(lowWall, finish);
+    q<HTMLElement>('[data-tube-openings]').hidden = !lowWall || !tube;
+    openings.refresh();
+    showShape(tube);
     if (settings.profile === 'barrier') {
       // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
       kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
@@ -423,8 +550,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       solidBox.checked = settings.solid === true;
     }
     if (settings.profile === 'glow') {
-      const name = GLOW_NAMES[settings.kind];
-      title.textContent = tube ? numberedName(name, tube.id) : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
+      const form = tube ? (settings as Glow).shape?.kind : shaping, name = form ? SHAPE_NAMES[form] : GLOW_NAMES[settings.kind];
+      title.textContent = tube ? numberedName(name, tube.id) : form ? `Nouveau ${name.toLowerCase()}` : settings.kind === 'dots' ? 'Nouvelles veilleuses' : 'Nouveau bandeau LED';
       remove.title = `Supprimer ${settings.kind === 'dots' ? 'les veilleuses' : 'le bandeau'} (Suppr)`;
     } else if (settings.profile === 'barrier') {
       const name = BARRIER_NAMES[settings.kind];
@@ -440,7 +567,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     remove.hidden = !tube;
     info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
     const from = tube?.profile === 'pipe' ? tube.from : undefined;
-    hint.textContent = hint.title = notice ?? (from && !draft ? `Branche de sprinklers générée depuis le ${numberedName('tuyau', from)} : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+    hint.textContent = hint.title = notice ?? (active && !tube && shaping ? SHAPE_HINT[shaping] : from && !draft ? `Branche de sprinklers générée depuis le ${numberedName('tuyau', from)} : choisissez ce tuyau pour la régénérer.` : tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
     showPoints(tube && !draft ? tube : undefined);
   }
 
@@ -561,6 +688,30 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const next = (room.routes ?? []).flatMap(route => (route.id !== id ? [route] : changed ? [changed] : []));
     return host.commit({ ...room, routes: next });
   }
+
+  /** The openings of the chosen low wall (question 3192). */
+  const openings = mountOpenings({
+    room: () => host.room(),
+    wall() {
+      const wall = draft ? undefined : chosen();
+      if (wall?.profile !== 'barrier' || wall.kind !== 'low-wall') return undefined;
+      const ground = wall.points.map((item): [number, number] => [item[0], item[2]]);
+      return { lengths: partLengths(ground), height: wall.height, openings: wall.openings ?? [], askew: ground.slice(1).some((to, index) => Math.min(Math.abs(to[0] - ground[index]![0]), Math.abs(to[1] - ground[index]![1])) > 1e-3) };
+    },
+    commit(list, gate) {
+      const room = host.room();
+      if (!room || !selected) return false;
+      const routes = (room.routes ?? []).map(route => {
+        if (route.id !== selected) return route;
+        const next = { ...route, openings: [...list] } as typeof route & { openings?: WallOpening[] };
+        if (!list.length) delete next.openings;
+        return next;
+      });
+      return host.commit({ ...room, routes, ...(gate ? { entities: [...room.entities, gate] } : {}) });
+    },
+    say(text) { notice = text; refresh(); },
+  });
+  q('[data-tube-openings]').append(openings.element);
 
   function apply(change: AnySettings) {
     notice = undefined;
@@ -775,6 +926,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     },
     removeRoute() { removeChosen(true); },
     get profile() { return profile; },
+    /** The shape the next click lays, or the chosen line's. */
+    get form() { const tube = chosen(); return tube ? (tube.profile === 'glow' ? tube.shape?.kind : undefined) : shaping; },
     /** Points of the tube being drawn (0: none). */
     get drawing() { return draft?.points.length ?? 0; },
     /** The radius and rigidity of the next tube, or of the chosen one. */
@@ -790,7 +943,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     back,
     cancel,
     /** A preset of the « Tracés » window: the next tube's settings, and the chosen tube's. */
-    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings> | Partial<BarrierSettings> | Partial<GlowSettings>) {
+    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings> | Partial<BarrierSettings> | Partial<GlowSettings>, form?: LightShape['kind']) {
+      // A shape is a new line, never the chosen one turned into it; a plain line leaves the shapes.
+      if (form) {
+        selected = undefined;
+        draft = undefined;
+      }
+      shaping = form;
+      shaped = undefined;
       if (selected && chosen()?.profile !== next) selected = undefined;
       if (next !== profile && !selected) {
         profile = next;
@@ -812,6 +972,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     /** Cable or pipe for the next tube (the profile switch of the « Tracé » bar). */
     setProfile(next: TubeProfile) {
       if (next === profile) return;
+      shaping = shaped = undefined;
       profile = next;
       draft = undefined;
       hover = undefined;
@@ -822,6 +983,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       active = on;
       if (!on) {
         draft = undefined;
+        shaped = undefined;
         hover = undefined;
       }
       refresh();
@@ -862,6 +1024,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
           refresh();
           return true;
         }
+      }
+      if (active && shaping) {
+        layShape(event.clientX, event.clientY);
+        return true;
       }
       if (active) {
         if (event.detail >= 2 && draft) {
@@ -907,6 +1073,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       }
       if (!event.buttons && arrows.hover(chosenAt(), event.clientX, event.clientY)) drawGuides();
       if (!active || event.buttons) return false;
+      if (shaping) {
+        shaped = shapeAt(event.clientX, event.clientY);
+        preview();
+        return false;
+      }
       const placed = place(event.clientX, event.clientY, liftOf(shown()));
       hover = placed?.point;
       hoverHost = placed?.host;
