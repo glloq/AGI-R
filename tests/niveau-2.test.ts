@@ -223,11 +223,12 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
 
   it('test 04 : le mot de la planche 2 ne se voit que cou sorti, de près ; pas de saut dans la salle (greg, 2026-12-27)', () => {
     const world = start();
-    const panels = room.entities.filter(entity => entity.id.startsWith('cabine-haute-'));
+    const panels = room.routes!.filter(route => route.id.startsWith('cabine')).flatMap(route => route.bodies ?? []);
+    expect(panels.length).toBeGreaterThan(8);
     /** Whether the eye sees the middle of the word: the straight line meets no panel of the booth. */
     const sees = () => {
       const { eye } = robotSight(world, { height: world.body.head, yaw: 0, pitch: 0, roll: 0 }), to: [number, number, number] = [BOOTH.back - 0.01, HIGH_WORD.y, SLOTS.high[0]];
-      return !panels.some(({ position, size }) => intersectBox(eye, to, position, size) !== null);
+      return !panels.some(({ position, size }) => intersectBox(eye, to, [...position], [...size]) !== null);
     };
     const look = (x: number) => { place(world, x, SLOTS.high[0]); world.heading = -Math.PI / 2; return sees(); };
     const everywhere = Array.from({ length: 36 }, (_, k) => BOOTH.front - 0.24 - k * 0.2);

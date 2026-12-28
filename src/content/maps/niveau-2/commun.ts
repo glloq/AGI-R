@@ -101,3 +101,7 @@ export const room2Zone = (place: Room2) => {
   const [x, z, width, depth] = ROOMS[place];
   return zone(`zone-${place}`, `Zone · ${place}`, [x + width / 2, 0.5, z + depth / 2], [width - 0.2, 1, depth - 0.2]);
 };
+
+/** A low wall of the tool « Murets », in plaster: its points [x, z], its height and its openings (question 3192). */
+export const lowWall = (id: string, points: readonly (readonly [number, number])[], { height, thick, tint, openings }: { height: number; thick: number; tint: string; openings?: readonly { at: number; width: number; from: number; to: number; gate?: string }[] }) =>
+  ({ id, profile: 'barrier', kind: 'low-wall', color: 'white', finish: { material: 'plaster', tint }, radius: thick / 2, height, solid: true, points: points.map(([x, z]) => [x, 0, z, 3]), ...(openings ? { openings } : {}) });

@@ -17,7 +17,7 @@ Tout comme recommandé, sauf : 3195 non ; 3180b, 3182b, 3182e, 3182f, 3184a, 318
 | Remplacements | 3180a, 3180c, 3181b, 3182a, 3182c, 3182d, 3182g, 3182i (cadre doré), 3183, 3187a, 3189f, 3190a | fait |
 | Matière `painted` | toutes les boîtes | fait : `plaster` |
 | Nouveaux objets | 3180d, 3182h, 3184b, 3184c, 3185a à d, 3186a, 3186c, 3187b, 3187c, 3188c à e, 3189c, 3189d | fait : kit lot 43, formes « Socles et rideaux », assemblages « Scène, course et examens » |
-| Ouvertures dans les murets et cloisons | 3192, avec 3188a, 3189a, 3189b et 3189e | à faire |
+| Ouvertures dans les murets et cloisons | 3192, avec 3188a, 3189a, 3189b et 3189e | fait : murets et cloisons, utilisé au niveau 2 |
 | Zones de sol | 3193 | à faire |
 | Formes lumineuses | 3194 | à faire |
 

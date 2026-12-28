@@ -4,14 +4,13 @@
 // The words are typed on the phone, once R-01 has been at the terminal; nothing is lost by an error.
 import { piece, turnOn } from '../../demos/demo-kit';
 import type { Dialogue } from '../../dialogues';
-import type { Entity } from '../../room';
 import { painted, poster, set, sign, wait, when, zia, zone, type NiveauPart } from '../niveau-1/commun';
-import { box, INK, NAVY, PAPER, WORDS } from './commun';
+import { INK, lowWall, NAVY, PAPER, WORDS } from './commun';
 
 type Node = Dialogue['nodes'][number];
 
 /** The booth of the two charts seen through a slot, right of the far one: z of its three partitions, x of its front and of its back. */
-export const BOOTH = { z: [2.72, 4.82, 6.9], front: 12.4, back: 13.565, height: 1.7 } as const;
+export const BOOTH = { z: [2.72, 4.82, 6.9], front: 12.4, back: 13.565, height: 1.6 } as const;
 /**
  * Chart 2 asks for the telescopic neck (greg, 2026-12-27): its slot is above the eye of a R-01 that
  * has just stood up (0.36 m), its word below the slot, so only an eye above the slot, neck out and
@@ -27,14 +26,15 @@ export const CHART = { z: 1.4, y: 0.95, word: 0.4, barrier: BOOTH.front } as con
 export const TERMINAL = { x: 10.6, z: 0.55 } as const;
 const PANEL = '#cfe9e0';
 
-/** Front of a booth: a panel with a slot through it. */
-function front(id: string, z0: number, z1: number, [cz, width, low, high]: readonly [number, number, number, number]): Entity[] {
-  const wall = (name: string, from: number, to: number, y0: number, y1: number) => box(`${id}-${name}`, 'Cloison d’examen', [BOOTH.front, (y0 + y1) / 2, (from + to) / 2], [0.05, y1 - y0, to - from], PANEL);
+/** The booth, two low walls: round it, the slots of the charts in its front, and between its two halves. The first goes on to the east wall: it shuts the reading lane too. */
+const booth = () => {
+  const [z0, z1, z2] = BOOTH.z, { front, back, height } = BOOTH, look = { height, thick: 0.05, tint: PANEL }, east = 15.92;
+  const slot = ([z, width, from, to]: readonly [number, number, number, number]) => ({ at: Math.round((east - front + z - z0) * 1e4) / 1e4, width, from, to });
   return [
-    ...(low > 0 ? [wall('bas', z0, z1, 0, low)] : []), wall('haut', z0, z1, high, BOOTH.height),
-    wall('gauche', z0, cz - width / 2, low, high), wall('droite', cz + width / 2, z1, low, high),
+    lowWall('cabine', [[east, z0], [front, z0], [front, z2], [back + 0.03, z2], [back + 0.03, z0]], { ...look, openings: [slot(SLOTS.high), slot(SLOTS.low)] }),
+    lowWall('cabine-cloison', [[front, z1], [back + 0.03, z1]], look),
   ];
-}
+};
 
 /** One question of the exam: the word of a chart, asked again as long as it is not the right one. */
 const question = (rank: number, text: string, words: string[], others: string[], help: string, next: string): Node[] => {
@@ -58,7 +58,6 @@ export default {
   memories: [1, 2, 3].map(k => ({ id: `acuite-${k}`, label: `Test 04 : planche ${k} lue`, kind: 'flag' as const, initial: false }))
     .concat([{ id: 'test04-pass', label: 'Test 04 réussi', kind: 'flag', initial: false }, { id: 'examen-ouvert', label: 'Test 04 : questions posées', kind: 'flag', initial: false }]),
   entities: ({ structure, put, add }) => {
-    const [z0, z1, z2] = BOOTH.z, inside = BOOTH.front + 0.025;
     // ---- Chart 1, far away: its last line is read with the zoom, from the barrier.
     add(
       sign('mire-titre', 'PLANCHE 1', [15.887, 1.6, CHART.z], 'west', [1.1, 0.2], { background: NAVY }),
@@ -69,11 +68,7 @@ export default {
     );
     put('kit:eye-board', 'mire-fond', 'Planche 1', [15.91, CHART.z], { position: [15.91, CHART.y, CHART.z], size: [0.03, 1.5, 1.1], solid: false }, 3);
     // ---- Charts 2 and 3: a word at the back of a booth, seen through its slot.
-    // The first partition goes on to the east wall: it shuts the reading lane too.
-    for (const [k, z, to] of [[1, z0, 15.92], [2, z1, BOOTH.back], [3, z2, BOOTH.back]] as const) add(box(`cabine-cloison-${k}`, 'Cloison d’examen', [(inside + to) / 2, BOOTH.height / 2, z], [to - inside, BOOTH.height, 0.05], PANEL));
     add(
-      box('cabine-fond', 'Cloison d’examen', [BOOTH.back + 0.03, BOOTH.height / 2, (z0 + z2) / 2 + 0.02], [0.05, BOOTH.height, z2 - z0 - 0.02], PANEL),
-      ...front('cabine-haute', z0 - 0.025, z1, SLOTS.high), ...front('cabine-basse', z1, z2 + 0.02, SLOTS.low),
       sign('planche-2', 'PLANCHE 2\nCOU SORTI', [BOOTH.front - 0.035, 1.05, SLOTS.high[0]], 'west', [1.4, 0.42], { background: NAVY }),
       sign('planche-3', 'PLANCHE 3\nPOSTE COMPACT', [BOOTH.front - 0.035, 1.05, SLOTS.low[0]], 'west', [1.4, 0.42], { background: NAVY }),
       sign('mot-2', WORDS.high, [BOOTH.back, HIGH_WORD.y, SLOTS.high[0]], 'west', [0.42, HIGH_WORD.height], { background: '#fdfdf8', color: '#15191c', font: 'sans' }),
@@ -134,6 +129,7 @@ export default {
       do: [when([{ memory: 'test04-pass', is: false }], [{ do: 'say', text: 'Vue du robot, puis molette ou curseur : zoom. [1] replie R-01, [2] le relève, [H] ou sa flèche sort le cou.', seconds: 8 }])] },
   ],
   routes: [
+    ...booth(),
     // A post at each point: none stands before the chart.
     { id: 'barriere-lecture', profile: 'barrier', kind: 'railing', style: 'cables', color: 'yellow', height: 1.1, radius: 0.02, solid: true, points: [[CHART.barrier, 0, 0.1], [CHART.barrier, 0, 0.9], [CHART.barrier, 0, 1.9], [CHART.barrier, 0, 2.68]] },
     { id: 'bord-lecture', profile: 'floor-line', width: 0.14, style: 'hazard', points: [[CHART.barrier - 0.16, 0.2], [CHART.barrier - 0.16, 2.7]] },

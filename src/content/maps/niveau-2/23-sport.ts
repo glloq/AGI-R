@@ -6,8 +6,9 @@
 import { piece, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { pushPreset } from '../../push-presets';
+import { newGate } from '../../wall-gates';
 import { add as plus, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
-import { box, COURSE_LIMITS, INK, NAVY, PAPER, YELLOW } from './commun';
+import { box, COURSE_LIMITS, INK, lowWall, NAVY, PAPER, YELLOW } from './commun';
 
 /** The room is a grid of square cells: its corner, the side of a cell (m), columns and rows. */
 const GRID = { x: 0, z: 14, side: 2, columns: 12, rows: 5 } as const;
@@ -121,12 +122,20 @@ const jump = (op: 'disable' | 'enable') => ({ do: 'capability', capability: 'jum
 /** A word in the middle of the screen, read at full speed. */
 const big = (text: string, seconds: number): Step => ({ do: 'say', text, seconds, style: 'big' });
 
-const wall = (id: string, label: string, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [y0, y1]: readonly [number, number], tint = '#cdd7dc'): Entity =>
-  box(id, label, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], tint);
-/** A gate that slides away, beside or under it. */
-const gate = (id: string, label: string, position: readonly [number, number, number], size: readonly [number, number, number], travel: readonly [number, number, number]): Entity =>
-  ({ id, label, position: [...position], size: [...size], color: YELLOW, solid: true, surface: { material: 'hazard' }, mechanism: { type: 'door', travel: [...travel], seconds: 0.5 } }) as unknown as Entity;
+/** A gate of a low wall: its opening gives its place, its size and how it goes away (`wall-gates.ts`). */
+const gate = (id: string, label: string): Entity => ({ ...newGate(id), label, color: YELLOW, surface: { material: 'hazard' } }) as Entity;
 const RETURN_GATES = RETURNS.map((_, k) => `portillon-retour-${k + 1}`);
+const PLASTER = { height: HIGH, thick: THICK, tint: '#cdd7dc' } as const;
+/** The low walls: those of the circuit, one per return gate and the timed door in theirs, and the low passage. */
+const LOW_WALLS = [
+  ...WALLS.map(([x0, x1, z0, z1], k) => lowWall(`circuit-mur-${k + 1}`, x1 - x0 > z1 - z0 ? [[x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]] : [[(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1]], PLASTER)),
+  ...RETURNS.map(([a, b], k) => {
+    const [ax, az] = cell(a), [bx, bz] = cell(b), half = (GRID.side - THICK) / 2, x = (ax + bx) / 2, z = (az + bz) / 2;
+    return lowWall(`muret-retour-${k + 1}`, ax === bx ? [[x - half, z], [x + half, z]] : [[x, z - half], [x, z + half]], { ...PLASTER, openings: [{ at: half, width: 2 * half - 0.1, from: 0, to: HIGH, gate: RETURN_GATES[k]! }] });
+  }),
+  lowWall('cloison-ouest', [[TIMED.x, 18.06], [TIMED.x, 19.94]], { ...PLASTER, openings: [{ at: TIMED.z - 18.06, width: TIMED.width, from: 0, to: HIGH, gate: 'porte-chrono' }] }),
+  lowWall('passage-compact', [[0.08, CRAWL.z], [TIMED.x - 0.06, CRAWL.z]], { ...PLASTER, thick: 0.2, openings: [{ at: CRAWL.x - 0.08, width: CRAWL.width, from: 0, to: CRAWL.height }] }),
+];
 /** The way straight back to the mark: open after a failure, shut when the lights start. */
 const back = (open: boolean): Step => call(open ? 'retour-ouvert' : 'retour-ferme');
 
@@ -144,22 +153,9 @@ export default {
   ],
   entities: ({ structure, put, add }) => {
     const west = TIMED.x, crawl = CRAWL.z;
-    const [timedFrom, timedTo] = [TIMED.z - TIMED.width / 2, TIMED.z + TIMED.width / 2];
-    const [lowFrom, lowTo] = [CRAWL.x - CRAWL.width / 2, CRAWL.x + CRAWL.width / 2];
     add(
-      // ---- The walls of the circuit.
-      ...WALLS.map(([x0, x1, z0, z1], k) => wall(`circuit-mur-${k + 1}`, 'Muret du circuit', [x0, x1], [z0, z1], [0, HIGH])),
-      ...RETURNS.map(([a, b], k) => {
-        const [ax, az] = cell(a), [bx, bz] = cell(b), wide = GRID.side - THICK - 0.02;
-        return gate(RETURN_GATES[k]!, 'Portillon de retour', [(ax + bx) / 2, 0.45, (az + bz) / 2], ax === bx ? [wide, 0.88, 0.06] : [0.06, 0.88, wide], [0, -0.9, 0]);
-      }),
+      ...RETURN_GATES.map(id => gate(id, 'Portillon de retour')), gate('porte-chrono', 'Porte temporisée'),
       ...chevrons('virage-aller', LEG_1, { background: '#c2392f', color: '#ffffff' }), ...chevrons('virage-retour', LEG_2, { background: YELLOW, color: INK }),
-      wall('cloison-ouest-1', 'Cloison d’arrivée', [west - 0.06, west + 0.06], [18.06, timedFrom], [0, HIGH]),
-      wall('cloison-ouest-2', 'Cloison d’arrivée', [west - 0.06, west + 0.06], [timedTo, 19.94], [0, HIGH]),
-      gate('porte-chrono', 'Porte temporisée', [west, 0.45, TIMED.z], [0.06, 0.86, TIMED.width], [0, 0, TIMED.width]),
-      wall('passage-gauche', 'Portique bas', [0.08, lowFrom], [crawl - 0.1, crawl + 0.1], [0, HIGH]),
-      wall('passage-droite', 'Portique bas', [lowTo, west - 0.06], [crawl - 0.1, crawl + 0.1], [0, HIGH]),
-      wall('passage-linteau', 'Linteau du passage compact', [lowFrom, lowTo], [crawl - 0.1, crawl + 0.1], [CRAWL.height, HIGH], '#d9a92a'),
       sign('passage-texte', 'PASSAGE COMPACT', [CRAWL.x, 0.62, crawl - 0.11], 'north', [1.05, 0.2], { background: YELLOW, color: INK }),
       // ---- The start: a gantry with its two lights, a mark on the floor.
       sign('portique-depart', 'ATTENDEZ LE FEU VERT', [3.92, 1.95, 17], 'west', [2.1, 0.28], { background: YELLOW, color: INK }),
@@ -254,6 +250,7 @@ export default {
         turnOn('plan-door-resultats'), { do: 'sound', cue: 'door-open' }] },
   ],
   routes: [
+    ...LOW_WALLS,
     { id: 'ligne-aller', profile: 'floor-line', color: 'white', width: 0.12, arrows: 'forward', points: LINE_1.slice(1).map(([x, z]) => [x, z]) },
     { id: 'ligne-retour', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [...LINE_2.map(([x, z]) => [x, z]), [4.4, 19]] },
     { id: 'bord-freinage', profile: 'floor-line', color: 'red', width: 0.14, style: 'hazard', points: [[22.14, 18.5], [23.86, 18.5], [23.86, 19.5], [22.14, 19.5], [22.14, 18.5]] },

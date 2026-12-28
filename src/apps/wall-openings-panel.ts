@@ -54,7 +54,7 @@ export function mountOpenings(host: OpeningsHost) {
     const total = wall.lengths.reduce((sum, length) => sum + length, 0), drawn = new Set(holesOf(wall.lengths, wall.height, wall.openings).flat().map(hole => hole.index));
     const gates = new Set(host.room()?.entities.map(entity => entity.id));
     const number = (index: number, field: 'width' | 'from' | 'to', label: string, value: number, min: number, max: number) =>
-      `<label>${label} <input type="number" min="${min}" max="${max}" step="1" value="${cm(value)}" data-opening-field="${index}:${field}" aria-label="${label} de l’ouverture ${index + 1} (cm)"> cm</label>`;
+      `<label><span>${label}</span><input type="number" min="${min}" max="${max}" step="1" value="${cm(value)}" data-opening-field="${index}:${field}" aria-label="${label} de l’ouverture ${index + 1} (cm)">cm</label>`;
     list.innerHTML = wall.openings.map((opening, index) => {
       const top = Math.min(opening.to, wall.height), shut = opening.gate !== undefined && gates.has(opening.gate);
       return `<li data-opening="${index}"><b>${index + 1}. ${openingName(shut ? opening : { ...opening, gate: undefined } as WallOpening, wall.height)}</b><button type="button" data-opening-remove="${index}" aria-label="Retirer l’ouverture ${index + 1}" title="Retirer cette ouverture${shut ? ' et son portillon' : ''}">Retirer</button>
