@@ -137,7 +137,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     for (const [x, z] of [[25, 11], [23.6, 12], [23.6, 15], [21, 15], [20.9, 17.2], [31.4, 16], [28, 21.4]] as const) expect(inside(x, z)).toBe(false);
     const low = room.entities.filter(({ id, solid, position: [x, y, z], size: [w, h, d], mechanism }) => solid && !mechanism && id !== 'plan-floor-mobilite' && y - h / 2 < 0.5 &&
       PIT.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1));
-    expect(low.map(entity => entity.id).sort()).toEqual(['axe-plateau', 'palier-1', 'palier-2']);
+    expect(low.map(entity => entity.id).sort()).toEqual(['palier-1', 'palier-2', 'plateau']);
   });
 
   it('chaque étape des sauts se franchit, une au moins demande le saut chargé, et aucune ne se saute', () => {

@@ -16,14 +16,49 @@ Outil « Pièces », pièce choisie :
 
 | Réglage | Effet |
 |---|---|
-| **Monte jusqu'à** | Choisir un étage : la pièce y monte d'un seul volume. Les étages qui manquent sont ajoutés, ceux traversés gardent leur hauteur. « Son étage » la redescend et retire les étages restés vides. |
+| **Volume : Haute** (« Monte jusqu'à » avant PIECES-25) | La pièce monte d'un seul volume sur le nombre d'étages choisi. Les étages qui manquent sont ajoutés, ceux traversés gardent leur hauteur. « 1 étage » la redescend et retire les étages restés vides. |
 | **Posée à (m)** | Toute la pièce (sol, murs, plafond) à cette hauteur au-dessus du sol de l'étage, sans étage à créer. Le plafond des pièces sur lesquelles elle s'ouvre monte s'il est trop bas, et l'outil le dit. |
 | **Boule orange** dans la vue | Le même réglage à la souris (la boule bleue reste celle du plafond). |
 | **La poser à**, pour « Nouvelle pièce » | La pièce tracée à côté d'une autre est reliée et posée à cette hauteur d'un seul geste. |
 
 - À l'étage, tracer une pièce contre la pièce haute avec « Passage » ou « Porte » suffit : l'ouverture donne dessus. Le haut de la pièce est dans la liste (« (haut) ») et un clic ramène à la pièce.
-- Une ouverture au-dessus du vide a « Garde-corps côté vide » (barreaux de 1 m) dans l'inspecteur, et « Marches jusqu'à l'ouverture » jusqu'à 4 m. Au-dessus de 1 m, les marches ne viennent plus seules.
+- Une ouverture au-dessus du vide a « Garde-corps côté vide » (barreaux de 1 m) dans l'inspecteur, et « Marches jusqu'à l'ouverture » jusqu'à 4 m. Les marches ne viennent plus jamais seules (PIECES-24).
 - L'inspecteur et le plan 2D ont aussi « Posée à » ; le plafond va jusqu'à 24 m.
+
+## Deux étages ouverts sur une grande pièce, d'un geste (PIECES-24)
+
+Retours de greg après essai (2026-12-28) : les contrôles renvoyaient au plan 2D, deux étages ouverts sur une grande pièce demandaient trop d'étapes, et une ouverture vers une pièce plus basse posait des marches sans qu'on les demande.
+
+- **Portes et trappes** : on clique un mur à la hauteur de l'étage voulu ; une ouverture se glisse sur tout mur de tout étage et garde ses réglages.
+- **Marches en option** : une nouvelle ouverture vers une pièce plus basse n'en a pas. La case « Marches jusqu'à l'ouverture » de l'inspecteur les pose. Celles des niveaux existants ne bougent pas.
+- **Plus de renvoi au plan 2D** : l'inspecteur dit « Modifier dans l'outil Pièces » ou « … Conduits » et ouvre l'outil dans la vue, le bon étage et la bonne pièce choisis. L'arborescence et la fiche du niveau aussi. Le plan 2D ne s'ouvre plus que par le bouton de l'en-tête.
+- Un niveau sans plan (ancien fichier, modèle) : ses murs deviennent une pièce dès que l’outil « Pièces » s’ouvre.
+
+Code : `src/content/room-stack.ts` (`stackRoom`, `moveOpening`), `withStepsOnlyAsked` (`floor-plan.ts`), `withFloorPlan` (`plan-from-shell.ts`).
+
+## Une pile réglée comme une seule pièce (PIECES-25)
+
+Demande de greg (2026-12-28) : « bien réfléchir l'UI et UX pour création des pièces et la gestion de pièces superposées avec ouverture vers pièce commune, proprement et de façon optimisée ». Maquette validée par lui le même jour.
+
+Le parcours, dans la vue :
+
+1. **Tracer** la pièce contre la pièce commune. Elle devient la pièce choisie.
+2. **Empiler** : « Étages − 1 + » au-dessus d'elle. Chaque « + » pose la même pièce un étage plus haut ; la pièce commune monte avec la pile, et redescend avec elle. La vue recule pour tout montrer.
+3. **Ouvrir** : un « + » vert sur le mur commun, à chaque étage. Le même choix est dans l'inspecteur, étage par étage ou « Partout » : Mur, Passage, Porte.
+4. **Modifier** : déplacer, tirer un mur, changer une largeur, un style ou supprimer prend toute la pile. « Agir sur : Cet étage » limite à un étage, qui quitte la pile si sa forme change.
+
+| Geste | Avant | Maintenant |
+|---|---|---|
+| Déplacer une pile qui a des passages | refusé | un glisser |
+| Supprimer une pile de 3 | étage, pièce, supprimer, trois fois | un clic |
+| Ouvrir 3 étages sur la pièce commune | un clic de porte par étage, dans un autre outil | « Partout : Passage » |
+
+- **Volume** : « 1 étage », « Haute », « Empilée » remplacent « Monte jusqu'à », « + Même pièce à l'étage du dessus » et « Sur : 2 étages ». Hauteur, taille et position sont repliées sous « Mesures ».
+- Une ouverture qui ne mène plus nulle part après un déplacement est retirée, et l'outil le dit ; avant, le déplacement était refusé.
+- Rien n'est enregistré pour la pile : ce sont les pièces de même emprise, posées l'une sur l'autre (`pileOf`). Les niveaux existants en profitent donc sans conversion.
+- **Poids** : les murs extérieurs d'une pièce haute sont d'un seul tenant (`withOnePieceTallWalls`), sans bande à chaque étage traversé. Le mur commun, lui, garde ses étages. Exemple, pièce commune et pile de 3 : 52 objets avant, 36 maintenant.
+
+Code : `src/content/room-pile.ts` (opérations pures), `src/apps/room-tool-volume.ts` (inspecteur et repères dans la vue).
 
 ## Dans les données
 

@@ -1512,8 +1512,12 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
   await level.locator(hooks.levelTab.general).click();
-  await expect(level).toContainText(/Plan d’étage : \d+ pièce/);
-  await level.getByRole('button', { name: 'Ouvrir le plan d’étage…' }).click();
+  await expect(level).toContainText(/\d+ pièce\(s\), \d+ porte\(s\)/);
+  // Its button leads to the rooms' tool of the 3D view (PIECES-24); the plan is looked at from the header.
+  await level.getByRole('button', { name: 'Modifier les pièces dans la vue 3D' }).click();
+  await expect(level).toBeHidden();
+  await expect(page.locator('[data-left-tools] [data-tool-tile="rooms"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator(hooks.open.plan).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   // Note 20: looked at only (no pen, no « Créer »), until « Nouveau niveau depuis ce plan ».
   await expect(dialog.getByRole('button', { name: 'Pièce rectangle' })).toBeHidden();

@@ -8,6 +8,10 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 |---|---|---|
 | des pièces, murs, piliers, étages, pièces très hautes ou surélevées | Construire › Outils › Architecture › **Pièces**, en 3D ou sur le plan 2D | [205](../205-pieces-hautes-et-surelevees.md) |
 | un muret | **Murets** | [54](../54-lignes-au-sol.md) |
+| un portillon, une fente ou un passage bas dans un muret ou une cloison | le mur choisi, puis « Ouvertures » dans l'inspecteur | [206](../206-objets-des-niveaux-1-et-2.md) |
+| un tapis, une piste, une pelouse sur une partie du sol | **Pièces** › Zone de sol | [206](../206-objets-des-niveaux-1-et-2.md) |
+| une matière ou une couleur en bas des murs | **Pièces** › Bas de mur, ou le mur choisi | [206](../206-objets-des-niveaux-1-et-2.md) |
+| un cercle, un contour de porte ou un tour de pièce lumineux | **Lampes** › Tracés lumineux | [206](../206-objets-des-niveaux-1-et-2.md) |
 | une porte, un passage, une trappe | **Portes et trappes** | [129](../129-portes-en-onglets.md), [engine/28](../engine/28-portes-animees.md) |
 | un conduit : coudes, pentes, tapis dedans, grille piège, cul-de-sac | **Conduits** | [117](../117-conduits-en-pente.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md) |
 | un escalier, un ascenseur à plusieurs étages | **Escaliers et ascenseurs** | [74](../74-escaliers-compacts.md), [118](../118-ascenseur-a-etages.md), [130](../130-ascenseur-ferme.md) |
@@ -16,6 +20,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | meubler, garnir une étagère | **Garniture**, Catalogue › Décor et Assemblages | [134](../134-meubles-parametriques.md), [116](../116-assets-3d-prets-pour-le-jeu.md) |
 | câbles, tuyaux, rambardes, marquage, usure du sol | Outils › Déco et construction | [55](../55-cables-et-tuyaux.md), [54](../54-lignes-au-sol.md), [149](../149-usure-au-sol.md) |
 | de la vapeur, de la fumée, des gouttes, des étincelles | l'objet choisi › **Particules** | [175](../175-particules.md) |
+| un objet qui n'arrête R-01 qu'à certains endroits (barreaux, guichet) | l'objet choisi › Physique et collisions › **Dessiner les boîtes** | [208](../208-dessiner-les-boites-de-collision.md) |
 | un objet qui n'existe pas | **Meshs**, ou un GLB de Blender importé | [106](../106-meshs-par-type-de-travail.md), [37](../37-modeles-importes.md) |
 
 ## Ce qui bouge
@@ -64,7 +69,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | Liens directs | 400 | refus au-delà |
 | Réactions / mémoires | 128 / 64 | refus au-delà |
 | Objets, triangles, vraies lampes par vue | 250, 70 000, 4 | repère de fluidité, affiché par la jauge ([180](../180-limites-d-un-niveau.md)) |
-| Lampes de pièce sans ombre, à la fois | 16 | les plus utiles sont gardées |
+| Lampes de pièce sans ombre | sans limite ([209](../209-lampes-sans-limite.md)) | chaque pièce ne calcule que les siennes ; la vue d’édition n’en allume que quelques-unes, « Tester » les montre toutes |
 | Projections photo / branches d'un laser | 3 par salle / 8 | plafond identique dans tous les profils |
 
 ## Ce qui n'existe pas
@@ -75,6 +80,6 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
 - des robots mobiles qui **contournent seuls** un obstacle : ils suivent leur trajet ;
 - un convoyeur courbe : les tapis tournent à angle droit ;
-- le dessin libre des boîtes de collision d'un mur ou d'un meuble dans la vue de Construire (Meshs en a pour ses objets) ;
+- le dessin des boîtes de collision d'un mur, d'une rampe ou d'un objet que R-01 pousse, porte ou actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;
 - une cadence garantie : seul le PC de l'auteur a été essayé, les autres mesures viennent d'un rendu logiciel.

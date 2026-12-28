@@ -49,6 +49,8 @@ const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
 /** Longest warm-up before the game shows; what is left is paid frame by frame, as it was (ms). */
 const WARM_AHEAD_MS = 30_000;
+/** The height (m) the raised head aims at on a tall control (TETE-1). */
+const HEAD_TOP = 0.5;
 /** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
 const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
@@ -84,7 +86,12 @@ function puppetWork(entity: Entity, world: World, camera: T.Camera, object: T.Ob
   return { on: true, ...(clerk ? { clerk: { ...clerk, ...seen } } : { pet: { ...pet!, ...seen } }) };
 }
 function workOf(entity: Entity, world: World): RigWork | undefined {
-  if (entity.mechanism?.type === 'count') return { on: false, value: Number(world.signalValue(entity.id) ?? 0) };
+  if (entity.mechanism?.type === 'count') {
+    // A memory of the level is a signal too; one shown in tenths on the screen is read in tenths here.
+    const { memory } = entity.mechanism, shown = Number(world.signalValue(memory ?? entity.id) ?? 0);
+    const tenths = memory !== undefined && world.room.memories?.some(item => item.id === memory && item.kind === 'counter' && item.hud === 'tenths');
+    return { on: false, value: tenths ? shown / 10 : shown };
+  }
   const companion = entity.companion && world.companions?.show(entity.id);
   if (companion) return { on: true, companion: { ...companion, robot: world.player } };
   const { parts } = world;
@@ -1612,12 +1619,9 @@ export class View {
     }
     if (world.strikes !== this.strikesSeen) {
       this.strikesSeen = world.strikes;
-      // The head turns to the control as it taps (E « aligne » R-01 on it): its yaw from the heading.
-      const target = world.strikeTarget ? world.room.entities.find(entity => entity.id === world.strikeTarget) : undefined;
-      const at = target ? world.position(target) : undefined;
-      const yaw = at ? Math.atan2(Math.sin(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading), Math.cos(Math.atan2(-(at[0] - world.player[0]), -(at[2] - world.player[2])) - world.heading)) : 0;
-      // A hand did it (MAINS-6): the head stays.
-      if (performance.now() - this.handAt > 2000) this.rig.strike?.(world.strikeTaps, yaw);
+      // A hand did it (MAINS-6): the head stays. The head did it already (TETE-1): no second tap.
+      if (performance.now() - this.handAt > 2000) this.tap(world, world.room.entities.find(entity => entity.id === world.strikeTarget), world.strikeTaps);
+      this.handAt = -Infinity;
       this.renderer.domElement.dataset.robotStrikes = String(world.strikes);
       this.changes++;
     }
@@ -3856,6 +3860,24 @@ export class View {
       this.handAt = performance.now();
       this.changes++;
     }
+  }
+
+  /** TETE-1: R-01's head goes to a control, turned to it, its neck out as far as it takes. */
+  private tap(world: World, entity: Entity | undefined, taps: number) {
+    if (!entity) { this.rig.strike?.(taps); return; }
+    const [x, y, z] = world.position(entity), [w, h, d] = entity.size, [px, feet, pz] = world.player;
+    const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
+    const yaw = Math.atan2(-(x - px), -(z - pz)) - world.heading;
+    // The nearest side of the control, at the height the head gets to.
+    const top = feet + HEAD_TOP * world.size.scale;
+    this.rig.strike?.(taps, Math.atan2(Math.sin(yaw), Math.cos(yaw)), [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)]);
+    this.changes++;
+  }
+
+  /** The head goes to a control before the game acts (`HEAD_TICKS`). */
+  tapHead(world: World, entity: Entity) {
+    this.tap(world, entity, 1);
+    this.handAt = performance.now();
   }
 
   private drawHeld(world: World) {

@@ -1,7 +1,7 @@
 import type { Entity, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
-import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type GlowPreset, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
@@ -13,7 +13,7 @@ import { barrierPicture, glowPicture } from './barrier-pictures';
 import { icon } from './icons';
 import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { thumbnail } from './surface-preset-picker';
-import { mountTubeTool, type TubeProfile } from './tube-tool';
+import { mountTubeTool, SHAPE_NAMES, type TubeProfile } from './tube-tool';
 import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
 import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
@@ -29,7 +29,7 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo' | 'addObject'>> {
+export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'handles' | 'gizmo' | 'addObject'>> {
   /** Says a refusal over the view too, where the author is clicking (docs/190). */
   refused?(text: string): void;
   /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
@@ -45,6 +45,7 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   inspectTool?(settings: HTMLElement | undefined): void;
   /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
   viewHeight?(y: number): void;
+  viewWhole?(centre: readonly [number, number, number], radius: number): void;
 }
 
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
@@ -158,17 +159,17 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
   // greg 2026-12-18: rooms, lights, ducts, doors, stairs and lifts; the glowing lines inside « Lampes ».
   { key: 'architecture', label: 'Architecture', short: 'Archi.', picture: FAMILY_PICTURES.architecture, tools: [
     // Lot PIECES-1 (note 19): the rooms, walls and pillars of the floor plan, shaped in the view.
-    { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue (les mêmes que dans le plan 2D)',
+    { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue, sur un ou plusieurs étages',
       picture: g('<rect x="8" y="8" width="30" height="30"/><rect x="38" y="16" width="26" height="22"/><rect x="20" y="20" width="5" height="5" fill="#c9d1d6"/>') },
     // MURET-2 (greg 2026-12-26): the low walls, with the walls' materials; the railings stay in « Déco ».
     route('low-wall'),
     // LUMIERE-1b (notes 23, 28, 29): the lamps, and from their panel the glowing lines.
     family('light'), { ...route('glow'), under: 'light' },
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
-    { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
+    { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
     // Lot AC-3 (docs/93): doors and hatches, laid by a click on a wall in the view.
-    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
+    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue, à tous les étages, puis glissés où l’on veut',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     family('stairs')] },
   { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
@@ -208,7 +209,7 @@ export const presetSwatch = (preset: RoutePreset) => colorOf({ profile: profileO
 /** The picture of a barrier or glow preset (lot TR-8). */
 function pictureOf(preset: RoutePreset): string {
   if (preset.asset === 'barrier') return barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset), materialPicture(preset.settings.finish));
-  if (preset.asset === 'glow') return glowPicture(preset.settings.kind, presetSwatch(preset), preset.rule.kind === 'walls');
+  if (preset.asset === 'glow') return glowPicture(preset.settings.kind, presetSwatch(preset), preset.rule.kind === 'walls', (preset as GlowPreset).shape);
   return '';
 }
 
@@ -217,7 +218,7 @@ function routeName(route: Route): string {
   if (route.profile === 'floor-line' && isWear(route)) return numberedName(route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé', route.id);
   if (route.profile === 'floor-line') return numberedName('Marquage', route.id);
   if (route.profile === 'pipe') return numberedName(route.solid ? 'Tuyau solide' : 'Tuyau', route.id);
-  if (route.profile === 'glow') return numberedName(route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
+  if (route.profile === 'glow') return numberedName(route.shape ? SHAPE_NAMES[route.shape.kind] : route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED', route.id);
   if (route.profile === 'barrier') return numberedName(({ plinth: 'Plinthe', 'low-wall': 'Muret', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante', bumper: 'Rail anti-choc', paint: 'Bande peinte' })[route.kind], route.id);
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'tray' ? 'Chemin de câbles' : route.look === 'protector' ? 'Passe-câble' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return numberedName(kind, route.id);
@@ -467,7 +468,6 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { ductBalls = list; balls(); } } : {}),
     grid: host.grid,
     surfaces: host.surfaces,
-    ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.addObject ? { addObject: host.addObject } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
     ...(host.inspectTool ? { inspect } : {}),
@@ -482,6 +482,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     commitPlan: room => (host.commitPlan ?? host.commit)(room),
     ray: host.ray,
     grid: host.grid,
+    guides: host.guides,
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(doorTool.element);
@@ -506,6 +507,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
     ...(host.inspectTool ? { inspect } : {}),
+    ...(host.viewWhole ? { viewWhole: (centre: readonly [number, number, number], radius: number) => host.viewWhole!(centre, radius) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
@@ -673,7 +675,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (assetOfFamily(family) === chosen.asset) familyModels[family] = chosen.id;
     message = undefined;
     if (chosen.asset === 'marking') lines.usePreset((chosen as MarkingPreset).settings);
-    else tubes.usePreset(chosen.asset, chosen.settings);
+    else tubes.usePreset(chosen.asset, chosen.settings, (chosen as GlowPreset).shape);
     render();
   }
 
@@ -829,6 +831,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const settingsOf = (item: RoutePreset) => (item.asset === 'marking' ? (profile === 'floor-line' ? lines.settings : {}) : profile === 'floor-line' ? {} : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => {
       const shownSettings = settingsOf(item);
+      // A shape of light is told by its form, whatever its colour (question 3194).
+      if (item.asset === 'glow' && ((item as GlowPreset).shape || (asset() === 'glow' && tubes.form))) return asset() === 'glow' && (item as GlowPreset).shape === tubes.form;
       return Object.entries(item.settings).every(([key, value]) => key === 'avoid' || key === 'finish' || shownSettings[key] === value)
       && (item.asset !== 'barrier' || JSON.stringify(shownSettings.finish) === JSON.stringify(item.settings.finish))
       && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid))
@@ -1064,7 +1068,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return taken;
     },
     pointerMove(event: PointerEvent) {
-      if (conveyorTool.pointerMove(event) || ductTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
+      if (conveyorTool.pointerMove(event) || ductTool.pointerMove(event) || doorTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
       if (active && method === 'connect' && !event.buttons) {
         const next = objectAt(event.clientX, event.clientY);
         if (next !== hovered) {
@@ -1076,7 +1080,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return parts.some(item => item.pointerMove(event));
     },
     pointerUp(event: PointerEvent, keep: boolean) {
-      if (conveyorTool.pointerUp(event, keep) || ductTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
+      if (conveyorTool.pointerUp(event, keep) || ductTool.pointerUp(event, keep) || doorTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
       const parts = active && profile !== 'floor-line' ? [tubes, lines] : [lines, tubes];
       return parts.some(item => item.pointerUp(event, keep));
     },

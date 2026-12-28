@@ -154,7 +154,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const size = room ? roomSize(room) : undefined;
     const [x, y, z] = camera.position;
     const outside = size !== undefined && (Math.abs(x) > size.width / 2 || Math.abs(z) > size.depth / 2 || y > size.height || y < 0);
-    const warning = el('p', { className: 'hint anim-warning' }, 'Hors du niveau : un mur ou le plafond peut cacher la scène. Vérifiez le plan avec « Vue caméra », ou rapprochez la vue puis « Reprendre la vue actuelle ».');
+    const warning = el('p', { className: 'hint anim-warning' }, 'Hors du niveau : un mur ou le plafond peut cacher la scène. Regardez par cette caméra (son bouton caméra, dans la liste), ou rapprochez la vue puis « Reprendre la vue actuelle ».');
     warning.dataset.animCameraOutside = '';
     const removeButton = button('Supprimer', () => {
       const used = bench.animations().clips.filter(clip => clip.tracks.some(track => track.type === 'camera' && track.shots.some(shot => shot.camera === camera.id)));

@@ -51,7 +51,11 @@ export function barrierPicture(kind: Barrier['kind'], style: Barrier['style'], c
   }
 }
 
-export function glowPicture(kind: Glow['kind'], c: string, alongWall = false): string {
+export function glowPicture(kind: Glow['kind'], c: string, alongWall = false, shape?: 'circle' | 'door' | 'room'): string {
+  if (shape) {
+    const path = { circle: 'M18 17a10 10 0 1 0 20 0a10 10 0 1 0-20 0', door: 'M19 30V8H37V30', room: 'M4 6L14 11H42L52 6' }[shape];
+    return svg(`${WALL}${GROUND}${shape === 'door' ? '<rect x="22" y="11" width="12" height="19" fill="#5d6b73"/>' : ''}<path d="${path}" fill="none" stroke="${c}" stroke-width="7" opacity=".22"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2.4"/>`);
+  }
   const base = alongWall ? `${WALL}${GROUND}` : `<rect x="2" y="2" width="52" height="30" rx="3" fill="#0f1a20"/>${GROUND}`;
   const y = alongWall ? 14 : 26;
   if (kind === 'strip') return svg(`${base}<path d="M4 ${y}H52" stroke="${c}" stroke-width="7" opacity=".22"/><path d="M4 ${y}H52" stroke="${c}" stroke-width="2.6"/>`);

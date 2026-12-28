@@ -14,9 +14,10 @@ export const PLATFORM_STYLES = ['concrete', 'grating', 'wood', 'crate', 'industr
 export const PLATFORM_EDGES = ['none', 'rail', 'band'] as const;
 /**
  * How the deck holds (lot PF-1, docs/92): a full block down to the floor (as before), floating,
- * on legs, on brackets against a wall (behind it, +z), or hung from the ceiling by rods (`up` long).
+ * on legs, on brackets against a wall (behind it, +z), hung from the ceiling by rods (`up` long),
+ * or on one post in its middle, the axle of a deck that turns.
  */
-export const PLATFORM_MOUNTS = ['block', 'float', 'legs', 'wall', 'ceiling'] as const;
+export const PLATFORM_MOUNTS = ['block', 'float', 'legs', 'wall', 'ceiling', 'mast'] as const;
 /** Colours over the style (lot PF-1): 0 keeps the style's own. */
 export const PLATFORM_TINTS = [undefined, 0xb8bec4, 0x3f6ea8, 0xa8433f, 0x4f8a4a, 0xd8a820, 0xe4e6e8] as const;
 /** Sizes (lot PF-1): for R-01 (small, railing 50 cm) or for a person (mezzanine, railing 1 m). */
@@ -186,7 +187,7 @@ type Solid = (min: [number, number, number], max: [number, number, number], colo
 
 /**
  * What holds a deck that does not reach the floor (lot PF-1): legs at its corners (and every
- * 2 m), brackets on the wall behind it (+z), or rods up to the ceiling `up` metres above it.
+ * 2 m), one post in its middle, brackets on the wall behind it (+z), or rods up to the ceiling `up` metres above it.
  * Steel, solid (R-01 drives round a leg, never through it).
  */
 function supports(mount: PlatformMount, scale: (typeof PLATFORM_SCALES)[number], p: Readonly<Record<string, number>>, x0: number, x1: number, z0: number, z1: number, under: number, h: number, kind: PlatformKind, solid: Solid, boxes: Box[]) {
@@ -205,6 +206,11 @@ function supports(mount: PlatformMount, scale: (typeof PLATFORM_SCALES)[number],
       if (kind === 'l' && z < 0 && x > 0) continue;
       solid([x, 0, z], [x + post, under, z + post], STEEL);
     }
+    return;
+  }
+  if (mount === 'mast') {
+    const half = Math.min(0.15, (x1 - x0) / 6, (z1 - z0) / 6);
+    if (under > 0.01) solid([-half, 0, -half], [half, under, half], STEEL);
     return;
   }
   if (mount === 'wall') {

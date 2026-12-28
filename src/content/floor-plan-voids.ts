@@ -117,6 +117,54 @@ export function withStoreyVoids(plan: FloorPlan, entities: Entity[]): Entity[] {
   return all;
 }
 
+/** Along its wall, across it, and up: the spans of a wall or a strip, `alongX` when it runs east-west. */
+function spans({ position: [x, y, z], size: [width, height, depth] }: Entity, alongX: boolean) {
+  const span = (centre: number, length: number) => [centre - length / 2, centre + length / 2] as const;
+  return alongX ? { run: span(x, width), line: z, up: span(y, height) } : { run: span(z, depth), line: x, up: span(y, height) };
+}
+
+/**
+ * The outside walls of a tall room in one piece, floor to ceiling (PIECES-25): built storey by storey,
+ * they came with a strip at each floor crossed, one more box and a line drawn across the wall. A wall
+ * with a room behind it, or cut differently upstairs (an opening, a duct), stays as it is.
+ */
+export function withOnePieceTallWalls(entities: Entity[]): Entity[] {
+  const strips = entities.filter(entity => /^plan-void-.+-haut-\d+-\d+$/.test(entity.id));
+  if (!strips.length) return entities;
+  const near = (a: number, b: number, reach = 2e-3) => Math.abs(a - b) < reach;
+  const isWall = (entity: Entity) => /^plan-wall-\d+(?:-e\d+)?$/.test(entity.id) && !entity.label.includes(' / ');
+  const walls = new Map(entities.filter(isWall).map(entity => [entity.id, entity]));
+  const dropped = new Set<string>();
+  // From the lowest floor up: a wall just made longer meets the next one.
+  for (const strip of [...strips].sort((a, b) => a.position[1] - b.position[1])) {
+    const alongX = strip.size[0] > strip.size[2];
+    const band = spans(strip, alongX);
+    const onLine = [...walls.values()].filter(wall => near(spans(wall, alongX).line, band.line) && near(wall.size[alongX ? 2 : 0], strip.size[alongX ? 2 : 0]));
+    const joined: (readonly [number, number])[] = [];
+    for (const low of onLine) {
+      const under = spans(low, alongX);
+      if (!near(under.up[1], band.up[0])) continue;
+      const high = onLine.find(wall => {
+        const over = spans(wall, alongX);
+        return near(over.up[0], band.up[1]) && near(over.run[0], under.run[0]) && near(over.run[1], under.run[1])
+          && wall.color === low.color && JSON.stringify(wall.surface) === JSON.stringify(low.surface);
+      });
+      if (!high) continue;
+      const top = spans(high, alongX).up[1];
+      walls.set(low.id, { ...low, position: [low.position[0], (under.up[0] + top) / 2, low.position[2]], size: [low.size[0], top - under.up[0], low.size[2]] });
+      walls.delete(high.id);
+      dropped.add(high.id);
+      joined.push(under.run);
+    }
+    // The strip goes when the walls now cover it; its ends stand in the corner, inside the walls across.
+    const thick = strip.size[alongX ? 2 : 0] + 2e-3;
+    let at = band.run[0] + thick;
+    for (const [from, to] of joined.sort((a, b) => a[0] - b[0])) if (from <= at + 2e-3) at = Math.max(at, to);
+    if (joined.length && at >= band.run[1] - thick) dropped.add(strip.id);
+  }
+  return entities.filter(entity => !dropped.has(entity.id)).map(entity => walls.get(entity.id) ?? entity);
+}
+
 /** An open hole in a floor (PIECES-15). */
 export type PlanWell = NonNullable<FloorPlan['wells']>[number];
 export const wellRect = (well: PlanWell): Rect => ({ x: round(well.x - well.width / 2), z: round(well.z - well.depth / 2), width: well.width, depth: well.depth });

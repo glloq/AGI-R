@@ -1,7 +1,7 @@
 import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { DEFAULT_ENGINE_SETTINGS, type EnginePolicy, type EngineSettings } from '../content/engine-settings';
 import { BODY_BUDGET, compileLevel, profileLabels, PROJECTION_SLOTS, WORST_CASE, type LevelAlert } from '../content/level-manifest';
-import { FIXED_LIGHTS, LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
+import { LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
 import type { Room } from '../content/room';
 import { OPTICAL_LIMITS } from '../runtime/optics/trace';
 import { el, field, hint } from './dom';
@@ -138,10 +138,9 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
       ['Budget (lampe du robot comprise)', ...perProfile(profile => LIGHT_BUDGET[profile].dynamic)],
       [`Lampes du niveau calculées par pixel (sur ${counts.lights})`, ...perProfile(profile => plans[profile].roomLights)],
       ['Lampes éclairées au sommet, hors budget', ...perProfile(profile => plans[profile].fixedLights)],
-      ['Lampes gardant leur seul luminaire', ...perProfile(profile => plans[profile].culled)],
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstLights} / ${WORST_CASE[profile].lights}`)],
     ], 'lights'),
-    hint(`Soleil du niveau : ${yes(lighting.sun)}. Niveau sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe de pièce sans ombre éclaire « au sommet » dans tous les profils : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; un spot garde ses reflets dans le budget de « Normal » et « Qualité »). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
+    hint(`Soleil du niveau : ${yes(lighting.sun)}. Niveau sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe de pièce sans ombre éclaire « au sommet » dans tous les profils : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (un spot garde ses reflets dans le budget de « Normal » et « Qualité »). Leur nombre n’est pas limité : chaque pièce ne calcule que ses propres lampes. La logique (capteurs, révélations) ignore ce partage.`),
 
     el('h3', {}, 'Ombres'),
     el('div', { className: 'level-columns' },

@@ -99,21 +99,21 @@ export default {
     { id: 'mobilite-passee', label: 'Test 2 : quitté par la porte battante', kind: 'flag', initial: false },
   ],
   entities: ({ structure, put, add }) => {
-    // How each kind of deck is built. mount: 0 a block, 1 floating, 2 legs.
+    // How each kind of deck is built. mount: 0 a block, 1 floating, 2 legs, 5 a post in its middle.
     const build: Record<Exclude<DeckKind, 'belt'>, (id: DeckId) => readonly [Record<string, number>, object?]> = {
       step: () => [{ style: 0 }],
       ledge: () => [{ mount: 1 }],
       lift: () => [{ mount: 1 }, { route: { points: [[0, LIFT_UP, 0]], mode: 'auto', speed: 0.6, dwell: 2 } }],
       landing: id => [{ mount: deck(id).top < 4 ? 2 : 1, style: 1 }],
       shuttle: id => [{ mount: 1, tint: 2 }, { route: { points: [TRIPS[id]!], mode: 'cycle', speed: 0.8, dwell: 1.6 } }],
-      turntable: () => [{ kind: 1, mount: 1, style: 0 }, { spin: SPIN }],
+      turntable: () => [{ kind: 1, mount: 5, style: 0 }, { spin: SPIN }],
       falls: () => [{ mount: 1, tint: 5 }, { trap: { kind: 'collapse', after: SLAB, back: 3 } }],
       'pulse-a': () => [{ mount: 1, tint: 4 }, { trap: { kind: 'appear', on: 'rythme-a', after: 1, back: 1 } }],
       'pulse-b': () => [{ mount: 1, tint: 4 }, { trap: { kind: 'appear', on: 'rythme-b', after: 1, back: 1 } }],
       spring: () => [{ mount: 1, tint: 2 }, { spring: { height: 1.1 } }],
       // Lit when the slab lets go: the lamp is the signal of its trap.
       signal: () => [{ mount: 1, tint: 3 }, { trap: { kind: 'signal', on: 'largage', after: 1, back: 3 } }],
-      top: () => [{ mount: 1, tint: 3 }],
+      top: () => [{ mount: 2, tint: 3 }],
     };
     for (const { id, label, at, top, w, d, by } of COURSE) {
       if (by === 'belt') {
@@ -129,16 +129,12 @@ export default {
       ...LANDINGS.map(({ id, at, top, w, d }) => ({ id: `reprise-${id}`, label: `Point de reprise · ${id.replace('palier-', 'palier ')}`, position: [at[0], top + 0.3, at[1]], size: [w - 0.2, 0.6, d - 0.2], color: '#4fc3f7', solid: false, mechanism: { type: 'zone', checkpoint: true } } as Entity)));
     // The two halves of the slabs that come and go: their lamps are the signal, on the wall beside them.
     for (const [k, half] of (['a', 'b'] as const).entries()) put('kit:signal-lamp', `rythme-${half}`, `Voyant des dalles intermittentes ${half.toUpperCase()}`, [20.2, 17.2 + k * 0.6], { position: [20.2, 4.6, 17.2 + k * 0.6], mechanism: { type: 'lamp' } });
-    // The tower: its four legs, and on its face the goal in big, what the player sees first from the door.
+    // The tower: on its face the goal in big, what the player sees first from the door.
     const tower = deck('sommet');
-    for (const [k, [dx, dz]] of ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).entries()) add(box(`sommet-pied-${k + 1}`, 'Pied de la tour', [tower.at[0] + dx * 0.92, (tower.top - 0.06) / 2, tower.at[1] + dz * 0.92], [0.08, tower.top - 0.06, 0.08], '#5d666e'));
     add(box('objectif-toile', 'Panneau de la tour', [tower.at[0], 3.2, 15.52], [1.9, 4.2, 0.04], '#1d2730'),
       sign('objectif-tour', 'OBJECTIF', [tower.at[0], 4.85, 15.494], 'north', [1.8, 0.5], { background: '#f2b632', color: '#1d2730' }),
       ...[1.9, 2.9, 3.9].map((y, k) => ({ id: `objectif-fleche-${k + 1}`, label: 'Flèche vers le sommet', position: [tower.at[0], y, 15.494], size: [0.55, 0.85, 0.01], color: '#f2b632', solid: false,
         mechanism: { type: 'decal', facing: '-z', content: 'symbol', symbol: 'arrow-up', frame: 'none', clue: false, reveal: 'always' } } as Entity)));
-    // The axle of the turntable, from the floor to its hub.
-    const hub = deck('plateau');
-    add(box('axe-plateau', 'Axe du plateau tournant', [hub.at[0], (hub.top - 0.06) / 2, hub.at[1]], [0.3, hub.top - 0.07, 0.3], '#5d666e'));
     const palier = deck('dernier-palier'), sommet = deck('sommet');
     put('kit:signal-lamp', 'largage', 'Voyant « charge maximale »', [sommet.at[0] + 0.85, 17.35], { position: [sommet.at[0] + 0.85, sommet.top + 0.08, 17.35], mechanism: { type: 'lamp' } });
     add(

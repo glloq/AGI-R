@@ -106,8 +106,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     lock.innerHTML = icon(locked ? 'moveOff' : 'move');
     lock.setAttribute('aria-label', `${locked ? 'Débloquer' : 'Rebloquer'} « ${name} »`);
     lock.title = locked
-      ? 'Fixé par le plan d’étage : cliquer pour le déplacer ou le redimensionner à la main'
-      : 'Débloqué : modifiable dans la vue. Cliquer pour le rebloquer (le plan le reconstruit s’il est réappliqué)';
+      ? 'Suit sa pièce : cliquer pour le déplacer ou le redimensionner à la main'
+      : 'Débloqué : modifiable dans la vue. Cliquer pour le rebloquer (changer sa pièce le remet en place)';
     lock.onclick = event => {
       event.stopPropagation();
       editor.setLocked(ids(), !locked);
@@ -348,9 +348,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const plan = room.floorPlan;
     const routes = (room.routes ?? []) as readonly { id: string; profile: string }[];
     const objectives = room.objectives?.steps.length ?? 0;
-    const planRow = branch('level:plan', 'Plan 2D du niveau', plan ? `${plan.rooms.length} pièce(s)` : 'à créer', {
+    const planRow = branch('level:plan', 'Pièces du niveau', plan ? `${plan.rooms.length} pièce(s)` : 'à créer', {
       mark: iconMark('plan', 'Plan'),
-      title: 'Ouvrir le plan d’étage : pièces, murs, portes, sols et plafonds',
+      title: 'Modifier les pièces dans la vue 3D : taille, hauteur, étages, murs (Outils › Architecture › Pièces)',
       onClick: () => level?.openPlan(),
     });
     const settings = branch('level:settings', 'Réglages du niveau', 'Réglages', {
@@ -471,7 +471,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return child;
   }
 
-  /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
+  /** « Lumière du niveau » : the lights that belong to the room, not to an object (always first). */
   function globalLight(room: Room) {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');

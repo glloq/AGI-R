@@ -19,7 +19,7 @@ Depuis l'[ADR 0149](adr/0149-normal-meme-image-que-qualite.md) (2026-12-09), **N
 | Draw calls principaux | 50 | 100 | 200 |
 | Lumières dynamiques | 2 | 6 ([ADR 0149](adr/0149-normal-meme-image-que-qualite.md)) | 6 |
 | Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)), sauf la lampe du robot dans une salle sombre ou dans un niveau dont le plan a une pièce sombre : +1 ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md), [ADR 0137](adr/0137-lumiere-sans-soleil-lampes-traces.md)) | 3 | 3 |
-| Lampes de salle éclairées au sommet, hors budget dynamique : sans ombre ni reflet, aucune lumière du moteur de rendu ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md)) | 16 ([docs/170](170-lumieres-par-piece.md)) | 16 | 16 |
+| Lampes de salle éclairées au sommet, hors budget dynamique : sans ombre ni reflet, aucune lumière du moteur de rendu ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md)) | sans limite de nombre ([docs/209](209-lampes-sans-limite.md)) ; compter les lampes par pièce | sans limite | sans limite |
 | Spots du projecteur photo (créneaux réservés, avec ombre, comptés dans le total, [ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 3 | 3 | 3 |
 | **Total lumières dynamiques, pire cas** | 5 | 9 | 9 |
 | **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 6 | 6 |

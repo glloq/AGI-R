@@ -92,4 +92,4 @@ export const artworkNames: Record<(typeof artworkIds)[number], string> = {
   map: 'Carte', 'safety-poster': 'Affiche de sécurité', 'robot-poster': 'Affiche R-01', 'team-photo': 'Photo d’équipe', 'machine-photo': 'Photo de machine', diagram: 'Schéma',
   floppy: 'Disquette soldée', 'plant-portrait': 'Portrait de la plante verte', 'robot-force': 'Publicité « force robotique »',
 };
-export const frameStyles = ['none', 'thin', 'wood', 'metal', 'paper'] as const;
+export const frameStyles = ['none', 'thin', 'wood', 'metal', 'paper', 'gold'] as const;

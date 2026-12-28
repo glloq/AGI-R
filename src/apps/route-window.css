@@ -293,7 +293,7 @@
 .duct-side .duct-row > select { flex: 0 1 58%; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }
 .duct-side .duct-check, .duct-side .hint, .duct-side .duct-fit { margin: 0; font-size: 12px; }
 .duct-side .duct-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.duct-side .duct-actions button, .duct-side .duct-plan-link { min-height: 28px; margin: 0; padding: 3px 6px; font-size: 12px; white-space: normal; }
+.duct-side .duct-actions button { min-height: 28px; margin: 0; padding: 3px 6px; font-size: 12px; white-space: normal; }
 .duct-side .duct-raise { display: flex; gap: 3px; }
 .duct-side .duct-raise button { width: 30px; min-height: 26px; margin: 0; padding: 0; font-size: 12px; }
 .duct-side summary { cursor: pointer; font-size: 12px; font-weight: 600; }
@@ -310,3 +310,46 @@
 .low-wall-finish { display: grid; gap: 4px; flex-basis: 100%; min-width: 0; }
 .low-wall-finish .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
 .low-wall-finish > button[aria-pressed='true'] { border-color: #f2c68f; }
+/* PIECES-25 : la pièce choisie sur ses étages (volume, ouvertures), et ses repères dans la vue. */
+.room-side .room-volume { display: grid; gap: 5px; }
+.room-side .room-volume b { font-size: 12px; margin-top: 2px; }
+.room-side .room-volume .room-free { flex-wrap: nowrap; min-width: 0; }
+.room-side .room-volume .room-free button { flex: 1 1 0; min-width: 0; padding: 0 3px; }
+.room-side .room-volume .room-count { flex: 1 1 0; align-self: center; text-align: center; font-weight: 700; }
+.room-volume-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12px; }
+.room-side-openings { display: grid; gap: 4px; }
+.room-side .room-measures > label { margin-top: 6px; }
+.room-marks { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.room-marks[hidden] { display: none; }
+.room-marks > * { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.room-chip { display: flex; align-items: center; gap: 6px; padding: 3px 5px 3px 12px; border: 2px solid #d7a464; border-radius: 20px; background: #0c151bee; color: #ffd9a3; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.room-chip button { width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; }
+.room-chip .room-count { min-width: 1.2em; text-align: center; }
+.room-marks > .room-plus { width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid #0c2a22; border-radius: 50%; background: #5fd3b4; color: #0c2a22; font-size: 22px; font-weight: 700; line-height: 1; }
+.room-marks > .room-plus:is(:hover, :focus-visible) { background: #9cf0d9; }
+/* « Ouvertures » of a low wall or an interior wall (question 3192). */
+.wall-openings { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; }
+.wall-openings[hidden], [data-tube-openings][hidden] { display: none; }
+[data-tube-openings] { flex-basis: 100%; min-width: 0; }
+.wall-openings h4 { margin: 4px 0 0; }
+.wall-openings .room-free { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.wall-openings .room-free button { height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }
+.wall-openings ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wall-openings li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; align-items: center; padding: 6px; border-radius: 6px; background: rgba(255, 255, 255, .05); }
+.wall-openings li b { grid-column: span 2; font-size: 12px; }
+.wall-openings li button { margin: 0; height: 24px; padding: 0 6px; font-size: 11px; }
+.wall-openings li label, .room-side .room-chosen .wall-openings li label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; font-size: 11px; }
+.wall-openings li label.wide, .wall-openings li p { grid-column: 1 / -1; }
+.wall-openings li label.wide { flex-wrap: nowrap; }
+.wall-openings input[type="number"] { width: 46px; min-width: 0; height: 24px; padding: 0 3px; font-size: 11px; }
+.wall-openings input[type="range"] { flex: 1 1 auto; min-width: 0; }
+.wall-openings input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.wall-openings p { margin: 0; font-size: 11px; }
+.wall-openings li label > span { flex-basis: 100%; }
+/* A shape of light (question 3194): its diameter, or its height and the walls it follows. */
+.light-shape { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; }
+.light-shape[hidden] { display: none; }
+.light-shape label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.light-shape input { width: 84px; }
+.light-shape-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.light-shape-sides button { margin: 0; padding: 0 4px; height: 28px; font-size: 12px; }

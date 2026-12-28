@@ -157,6 +157,6 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
     points.onclick = () => openTool(line.id);
     section.append(points);
   }
-  else section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Plateformes › Tapis.'));
+  else section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Interactions › Plateformes, onglet « Tapis ».'));
   return section;
 }

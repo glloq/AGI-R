@@ -140,6 +140,9 @@ const textFamilies = {
 } as const;
 const LINE_SPACING = 1.15;
 
+/** An eye chart: each line this share of the one above. */
+const TAPER = 0.66;
+
 /**
  * Text of a display (v15): up to 4 lines, as large as fits the face (times `size`), in the
  * entity colour, over an optional plate. One line without a style is drawn as before v15.
@@ -151,9 +154,12 @@ function paintText(g: CanvasRenderingContext2D, text: string, style: Decal['text
     g.fillRect(0, 0, width, height);
   }
   const font = (size: number) => `${style?.bold === false ? 400 : 700} ${size}px ${textFamilies[style?.font ?? 'sans']}`;
-  let size = height * 0.8 / (lines.length * LINE_SPACING - (LINE_SPACING - 1));
+  const share = lines.map((_, index) => (style?.taper ? TAPER ** index : 1));
+  // Heights of the lines in letters of the first one, the space under each included.
+  const tall = share.reduce((sum, own) => sum + own * LINE_SPACING, 0) - (LINE_SPACING - 1) * share.at(-1)!;
+  let size = height * 0.8 / tall;
   g.font = font(size);
-  const widest = Math.max(...lines.map(line => g.measureText(line).width));
+  const widest = Math.max(...lines.map((line, index) => g.measureText(line).width * share[index]!));
   if (widest > width * 0.92) size *= width * 0.92 / widest;
   size *= style?.size ?? 1;
   g.font = font(size);
@@ -162,8 +168,18 @@ function paintText(g: CanvasRenderingContext2D, text: string, style: Decal['text
   g.textBaseline = 'middle';
   g.fillStyle = color;
   const x = align === 'left' ? width * 0.04 : align === 'right' ? width * 0.96 : width / 2;
-  const top = height / 2 - (lines.length - 1) * size * LINE_SPACING / 2;
-  lines.forEach((line, index) => g.fillText(line, x, top + index * size * LINE_SPACING));
+  if (!style?.taper) {
+    const top = height / 2 - (lines.length - 1) * size * LINE_SPACING / 2;
+    lines.forEach((line, index) => g.fillText(line, x, top + index * size * LINE_SPACING));
+    return;
+  }
+  let y = height / 2 - tall * size / 2;
+  lines.forEach((line, index) => {
+    const own = size * share[index]!;
+    g.font = font(own);
+    g.fillText(line, x, y + own / 2);
+    y += own * LINE_SPACING;
+  });
 }
 
 /** Height of the letters a text aims at in its picture (px): under about 15, words turn to dots. */

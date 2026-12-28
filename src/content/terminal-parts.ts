@@ -234,8 +234,8 @@ export const nodeFieldKinds: Readonly<Record<string, readonly FieldSpec[]>> = {
 const emptyWords: Readonly<Record<RefSource, string>> = {
   'signal-flag': 'aucun objet oui / non ni drapeau dans le niveau', 'signal-number': 'aucun objet à valeur numérique ni compteur dans le niveau',
   'memory-flag': 'aucun drapeau (mémoires d’Orchestrer)', 'memory-counter': 'aucun compteur (mémoires d’Orchestrer)', 'memory-steps': 'aucune mémoire à étapes',
-  memory: 'aucune mémoire (Orchestrer › Mémoires)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
-  var: 'aucune variable (onglet Variables)', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
+  memory: 'aucune mémoire (elles se créent dans Orchestrer)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
+  var: 'aucune variable', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
   command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans le niveau',
   disk: 'aucune disquette dans le niveau', objective: 'aucune étape d’objectif (Réglages du niveau › Objectifs)', entity: 'aucun objet dans le niveau', choice: 'aucun choix dans les dialogues',
   'zia-reply': 'aucune réplique type', zone: 'aucune zone, plaque ni caméra dans le niveau', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',

@@ -30,9 +30,9 @@ export function knockSettings(family: SoundFamily, strength = 1): CueSettings {
 }
 
 /**
- * The gags of R-01's own shocks (greg, 2026-12-15: « limite gag »): over the knock of what it
- * met, its tin body answers with a cartoon effect, a different one each shock so it never wears
- * thin. A few synthesised layers each, nothing stored: same cost as a knock.
+ * The gags of R-01's own shocks (greg, 2026-12-15), kept for real falls and fierce shocks only
+ * (greg, 2026-12-28): over the knock of what it met, its tin body answers with a cartoon effect,
+ * a different one each time. A few synthesised layers each, nothing stored: same cost as a knock.
  */
 const TIN: SynthAsset = [
   { seconds: 0.04, cutoff: 3200, filter: 'bandpass', q: 4, gain: 0.22 },
@@ -68,11 +68,14 @@ export const GAGS: readonly { readonly name: string; readonly layers: SynthAsset
   ] },
 ];
 
-/** R-01 knocking into something of `family` (or landing hard on it): the knock louder, its tin body, and gag number `turn`. */
-export function bumpSettings(family: SoundFamily, turn: number, strength = 1): CueSettings {
-  const gag = GAGS[((turn % GAGS.length) + GAGS.length) % GAGS.length]!;
+/**
+ * R-01 knocking into something of `family` (or landing on it): the knock of that material, louder
+ * than a crate's; with a `turn` (a fierce shock), its tin body and gag number `turn` over it.
+ */
+export function bumpSettings(family: SoundFamily, turn?: number, strength = 1): CueSettings {
   const knock = KNOCKS[family].map(layer => ({ ...layer, gain: layer.gain * 1.5 }));
-  return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers: [...knock, ...TIN, ...gag.layers], vary: { pitch: 2, gain: 1.5 } };
+  const layers = turn === undefined ? knock : [...knock, ...gagSettings(turn).layers!];
+  return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers, vary: { pitch: 2, gain: 1.5 } };
 }
 
 /** The gag alone, over a level's own impact sound. */
@@ -83,3 +86,5 @@ export function gagSettings(turn: number, strength = 1): CueSettings {
 
 /** Speed (m/s) of a landing at its loudest. */
 export const LANDING_FULL_SPEED = 5;
+/** Speed (m/s) from which a landing is a real fall, with a gag: about 52 cm, above the highest jump (45 cm). */
+export const FALL_GAG_SPEED = 3.2;

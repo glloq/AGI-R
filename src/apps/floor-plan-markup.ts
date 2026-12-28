@@ -17,7 +17,7 @@ export const pillarShapeOptions = (Object.keys(PILLAR_LOOKS) as PillarShape[]).m
 
 /** What each tool does, shown on its button and in the hint line. */
 export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
-  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture, un pilier ; Suppr pour supprimer. Un conduit se choisit pour l’ouvrir dans la vue 3D (Outils › Conduits).' },
+  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture, un pilier ; Suppr pour supprimer. Un conduit se choisit pour l’ouvrir dans la vue 3D (Outils › Architecture › Conduits).' },
   rect: { label: 'Pièce rectangle', key: 'R', icon: 'roomRect', help: 'Glisser dans le vide : une pièce ; depuis un mur : collée à lui ; de l’intérieur vers l’extérieur : l’agrandir ; de l’extérieur vers l’intérieur : l’entailler.' },
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
@@ -53,7 +53,7 @@ export const swatch = (finish: { material: string; tint?: string }) => finish.ti
  */
 export type Layer = 'ducts' | 'pipes' | 'cables' | 'markings' | 'objects';
 export const LAYERS: readonly { readonly id: Layer; readonly label: string; readonly help: string }[] = [
-  { id: 'ducts', label: 'Conduits', help: 'Les conduits de ventilation ; ils se modifient dans la vue 3D (Outils › Conduits)' },
+  { id: 'ducts', label: 'Conduits', help: 'Les conduits de ventilation ; ils se modifient dans la vue 3D (Outils › Architecture › Conduits)' },
   { id: 'pipes', label: 'Tuyaux', help: 'Les tuyaux posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
   { id: 'cables', label: 'Câbles', help: 'Les câbles posés dans Construire, vus de dessus (en pointillé : en hauteur)' },
   { id: 'markings', label: 'Marquage au sol', help: 'Les bandes et flèches peintes au sol' },
@@ -116,7 +116,7 @@ export const floorPlanMarkup = `
               <button type="button" data-plan-light-none>Retirer les lumières</button>
             </span>
             <span class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches.</span>
-            <span class="floor-plan-ambient-link">Lumière ambiante de tout le niveau : dans l’arborescence, ligne « Lumière globale » (icône soleil). <button type="button" data-plan-ambient-open title="Ferme le plan et ouvre la lumière ambiante du niveau">Régler la lumière ambiante</button></span>
+            <span class="floor-plan-ambient-link">Lumière ambiante de tout le niveau : dans l’arborescence, ligne « Lumière du niveau » (icône soleil). <button type="button" data-plan-ambient-open title="Ferme le plan et ouvre la lumière ambiante du niveau">Régler la lumière ambiante</button></span>
           </span>
           <span class="floor-plan-options" data-plan-pillarbar>
             <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>

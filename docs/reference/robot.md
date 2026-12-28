@@ -34,6 +34,7 @@ Le carnet (`notebook`) a été **retiré du jeu**. Son id reste lu dans les anci
 ## Corps
 
 - La tête tourne de 90° de chaque côté et se penche de 45°. Son cou monte et descend. Ce qu'elle vise compte pour les capteurs ([docs/26](../26-vue-robot.md)).
+- Un bouton se presse à la main. Les mains bloquées (camisole) ou prises, c'est la tête, en tank debout seulement : le cou se penche et son vérin sort jusqu'au bouton, à 50 cm devant et 70 cm de haut au plus (lot TETE-1).
 - Il roule, monte des marches et des pentes, vacille au bord et tombe. Matières, adhérence et caisses poussées : [docs/56](../56-physique-du-deplacement.md).
 - Sa batterie se vide et se recharge à la capsule de départ ([docs/66](../66-capsule-de-depart.md)). Vide, c'est la fin de partie.
 - Ses petites humeurs sont automatiques. L'auteur peut les régler et écrire ses propres gestes ([docs/36](../36-animations-robot.md), [docs/120](../120-rigging-robot-r01.md), [docs/202](../202-bras-mains-jambes-dans-les-gestes.md)).

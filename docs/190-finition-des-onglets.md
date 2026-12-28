@@ -100,3 +100,13 @@ Un niveau neuf (deux pièces, une porte, un bouton, une sortie, un dialogue) mon
 - **Orchestrer** : un volet ouvert par l'auteur ne se referme plus à chaque modification ; « Mécanismes automatiques » est ouvert tant qu'il n'y a aucune réaction. Le robot chien a ses « Liens » dans Construire.
 - **Meshs** : noms d'articulations lisibles, angles arrondis au dixième.
 - **Sons** : une courbe douce après le limiteur (`softCeiling`) garde les sons forts sous 0,98 ; rien ne change sous 0,8. Mesuré : crêtes de 1,03 et 1,11 ramenées à 0,95 et 0,97, volume moyen inchangé.
+
+## FINITION-10 : plus de renvoi vers une fonction déplacée ou retirée
+
+Retour de greg le 2026-12-28 : un message disait encore de régler une pièce dans le plan 2D. Tous les textes du Lab ont été relevés et comparés à ce qui existe à l'écran.
+
+- **« Nouveau niveau »** : « Créer et modifier les pièces » (`[data-new-rooms]`) crée le niveau puis ouvre Outils › Architecture › Pièces dans la vue 3D, à la place de « Modifier ce plan… » (`openRoomsTool`, lab-editing.ts).
+- **« Charger »** : « Ouvrir un fichier… » ; le bouton vers l'ancienne page « Plan 2D et fichiers » est retiré. La page reste à son adresse (`?page=atelier`).
+- **Plan de l'en-tête** : son titre dit qu'il se consulte. Main, grille, Annuler et Rétablir y sont masqués, sauf après « Nouveau niveau depuis ce plan ».
+- **Textes corrigés** : ZIA (réseau par pièce), plan des ateliers, Orchestrer (onglets « Réactions » et « Câblage avancé » qui ne sont plus affichés, « Sommaire »), Animer (caméra, cycles), Meshs (« Les mains prises »), aide (outil Main), réglages du niveau, tapis, téléporteur, « Lumière du niveau ».
+- **Contrôle** : `tests/lab-paths.test.ts` lit tous les textes ; un chemin « Outils › … » ou « Réglages du niveau › … » qui n'existe pas, ou un texte qui envoie régler quelque chose dans le plan 2D, fait échouer les tests. Les fichiers corrigés avec les pièces hautes (outils d'Architecture, inspecteur) en sont exceptés jusqu'à cette correction.

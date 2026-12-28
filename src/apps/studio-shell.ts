@@ -47,8 +47,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="has-icon" type="button" data-sounds-mode aria-pressed="false" title="Sons : les sons des objets, des actions du robot, des haut-parleurs et des ambiances sur un plan sonore ; portée, murs, variantes">${icon('sound')}<span>Sons</span></button>
         </div>
         <div class="studio-actions">
-          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes du niveau">${icon('plan')}</button>
-          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('flag')}</button>
+          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : le niveau vu de dessus, étage par étage ; il se modifie dans la vue 3D, Outils › Architecture › Pièces">${icon('plan')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, objectifs, chargement, Ghost Protocol, Browser Protocol, performances, statistiques, vérification">${icon('flag')}</button>
           <button type="button" class="has-icon" data-open-test data-play-only aria-pressed="false" title="Contrôles du test : passer une étape, volumes, luminosité, vitesse, repère, portes, batterie">${icon('sliders')}<span>Contrôles du test</span></button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings data-edit-only aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('settings')}</button>
@@ -65,11 +65,10 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <p class="hint">Niveaux du dépôt : un clic l’ouvre.</p>
         <p class="load-scene-row" data-load-scene-row hidden><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></p>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-        <details class="load-file" data-load-more><summary>Fichier ou plan 2D…</summary>
+        <details class="load-file" data-load-more><summary>Ouvrir un fichier…</summary>
           <label for="studio-room-file">Ouvrir un fichier de niveau</label>
           <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
           <p class="hint">Un seul fichier : il contient le niveau et ses textures et modèles importés.</p>
-          <p><button type="button" data-edit-scene title="Le niveau en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
         </details>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
@@ -91,7 +90,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <li><button type="button" data-open-campaign title="Les niveaux du jeu, le niveau de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button> <span>Un ou plusieurs niveaux, prêts à publier sur un site (.zip).</span></li>
         </ul>
         <p class="export-done" data-export-done role="status" hidden></p>
-        <p class="hint">Pour jouer un fichier exporté : « Charger », « Fichier ou plan 2D… », puis « Tester ».</p>
+        <p class="hint">Pour jouer un fichier exporté : « Charger », « Ouvrir un fichier… », puis « Tester ».</p>
         <details data-export-blender><summary>Échanges avec Blender…</summary>
         ${files.export}
         </details>
@@ -103,7 +102,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <figure class="new-preview" data-new-preview></figure>
         <p class="hint" data-new-summary></p>
         <p class="actions"><button type="button" data-new-create>Créer ce niveau</button>
-          <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
+          <button type="button" data-new-rooms title="Crée ce niveau, puis ouvre Outils › Architecture › Pièces : pièces, murs, portes et étages se modifient dans la vue 3D">Créer et modifier les pièces</button>
           <button type="button" data-new-room-close data-close>Fermer</button></p>
         <details class="new-template" data-new-template>
           <summary>Une pièce toute faite, à vos dimensions…</summary>
@@ -133,7 +132,7 @@ ${floorPlanMarkup}
         <p data-guide></p>
         ${controlsHelp}
         <h3>En édition</h3>
-        <p>Outils à droite de la vue : main (déplacer la vue sans rien choisir), sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, <kbd>Maj</kbd> + clic droit pour l’autre mode (« Caméra au sol / libre » : hauteur bloquée ou non), molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
+        <p>Outils à droite de la vue : sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, <kbd>Maj</kbd> + clic droit pour l’autre mode (« Caméra au sol / libre » : hauteur bloquée ou non), molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages du Lab">

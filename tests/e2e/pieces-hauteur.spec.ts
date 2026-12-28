@@ -1,7 +1,7 @@
 // Lot PIECES-23 (greg, 2026-12-27 : « placer une pièce très haute avec 2 à 3 étages qui donnent sur la
 // pièce […] ou placer une pièce en hauteur par rapport à une autre ») : tout depuis l'outil « Pièces ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -48,13 +48,14 @@ test('Pièces : un hall monte sur deux étages et une pièce d’étage donne de
   // The same place in figures, in the inspector; back on the floor, one Ctrl+Z.
   await side.locator('[data-room-mode="pick"]').click();
   await expect(side.locator('[data-room-elevation]')).toHaveValue('2');
+  await openMeasures(page);
   await side.locator('[data-room-elevation-value]').fill('1.4');
   await side.locator('[data-room-elevation-value]').press('Enter');
   await expect(view).toHaveAttribute('data-room-heights', new RegExp(`${high} [\\d.]+ 0 1.4(;|$)`));
 
   // The hall up to a storey that does not exist yet: added, one volume.
   await side.locator('[data-room-item="hall"]').click();
-  await side.locator('[data-room-top]').selectOption('1');
+  await side.locator('[data-room-volume-kind="tall"]').click();
   await expect(side.locator('[data-room-storey-pick]')).toHaveCount(2);
   await expect(side.locator('[data-room-size]')).toContainText('monte jusqu’à « Étage 1 »');
   // Upstairs, its upper part is in the list and leads back to it.
@@ -76,3 +77,32 @@ test('Pièces : un hall monte sur deux étages et une pièce d’étage donne de
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/outil.png` });
 });
+
+// PIECES-24 (greg, 2026-12-28 : « on doit rendre ça optionnel »): the steps of an opening towards a lower floor.
+for (const link of ['passage', 'door'] as const) {
+  test(`une ouverture (${link}) vers une pièce plus basse n’a pas de marches ; une case les pose et les retire`, async ({ page }) => {
+    await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+    const view = page.locator('canvas[data-robot-model]');
+    const left = page.locator('[data-panel="left"]');
+    await left.locator(hooks.leftTab.outils).click();
+    await left.locator('[data-tool-tile="rooms"]').click();
+    const side = page.locator('[data-room-side], [data-room-inspector]');
+    await side.locator('[data-room-mode="room"]').click();
+    await side.locator('[data-room-link]').selectOption(link);
+    await side.locator('[data-room-new-elevation]').selectOption('1');
+    const [from, to] = await screen(view, [[7, 0, 1], [2.8, 0, 5]]) as [[number, number], [number, number]];
+    await drag(page, from, to);
+    await expect(side.locator('[data-room-item]')).toHaveCount(3);
+    await left.locator(hooks.leftTab.arborescence).click();
+    await expect(page.locator('[data-tree-item*="plan-step-"]')).toHaveCount(0);
+    // The frame of the opening is enough to reach it.
+    await selectEntity(page, `plan-${link === 'door' ? 'door' : 'lintel'}-porte-2`);
+    const box = page.locator('[data-inspector-door-climb]');
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await expect(page.locator('[data-inspector-door-climb]')).toBeChecked();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/marches-${link}.png` });
+    await page.locator('[data-inspector-door-climb]').uncheck();
+    await expect(page.locator('[data-inspector-door-climb]')).not.toBeChecked();
+  });
+}

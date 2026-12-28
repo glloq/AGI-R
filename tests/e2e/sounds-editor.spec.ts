@@ -151,13 +151,13 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
   // ACT : les 5 actionneurs du mur ouest ; SONS-CACHES : les trois volées de la cage, qui frottent en jeu ;
-  // COMPLEXE-5 : un haut-parleur de ZIA ; TABLES-1 : trois tables d’énigme ; VERINS-1 : trois boutons ; PORTER-2 : une lampe et son interrupteur ; CLERK-1 : le guichet et son formulaire ; Z-PET-1 : le Z-PET : 24 sources (ce qui est validé est parti, docs/178).
-  await expect(hall.locator('summary small')).toHaveText('24');
+  // COMPLEXE-5 : un haut-parleur de ZIA ; TABLES-1 : trois tables d’énigme ; VERINS-1 : trois boutons ; PORTER-2 : une lampe et son interrupteur ; CLERK-1 : le guichet et son formulaire ; Z-PET-1 : le Z-PET ; TETE-1 : le bouton haut : 25 sources (ce qui est validé est parti, docs/178).
+  await expect(hall.locator('summary small')).toHaveText('25');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit sombre', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Haut-parleur de ZIA (accueil)',
     'Levier mural à deux mains (MAINS-7)', 'Manivelle murale, trois tours (MAINS-7)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)',
     'CLERK, guichet des conduits', 'Formulaire de transit',
-    'Vérins : mouvement', 'Vérins : angle', 'Vérins : vitesse', 'Z-PET',
+    'Vérins : mouvement', 'Vérins : angle', 'Vérins : vitesse', 'Bouton haut, à la tête (TETE-1)', 'Z-PET',
     'Théâtre d’ombres', 'Table à relais', 'Table neuronale',
     'Lampe de la table', 'Interrupteur de la table']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());
@@ -221,8 +221,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  // Les commandes, portes, trappes et terminaux ; ce qui est validé n’y est plus (docs/178) ; les onze tables d’énigme, la perceuse et sa table à l’étage (docs/194) ; les trois boutons de la plateforme à vérins (docs/195) ; la lampe de la table à traîner et son interrupteur (docs/193) ; le guichet de CLERK et son formulaire (docs/197) ; la pédale du bras orange, à l’étage (docs/201).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*38$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
+  // Les commandes, portes, trappes et terminaux ; ce qui est validé n’y est plus (docs/178) ; les onze tables d’énigme, la perceuse et sa table à l’étage (docs/194) ; les trois boutons de la plateforme à vérins (docs/195) ; la lampe de la table à traîner et son interrupteur (docs/193) ; le guichet de CLERK et son formulaire (docs/197) ; la pédale du bras orange, à l’étage (docs/201) ; les 18 lampes de la guirlande (docs/209) ; le bouton haut de l’accueil (TETE-1).
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*57$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -258,10 +258,10 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*38$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*57$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
   // Without its background noise either, the point becomes an « ambiance », a type that is hidden here.
   await right.getByLabel('En boucle').selectOption('');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*38$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*57$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*2$/]);
   // The belts stay: they rub while they run (SONS-CACHES).
   expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Tapis de la perceuse'].sort());
   await type('Ambiance').click();

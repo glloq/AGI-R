@@ -6,6 +6,7 @@ import { buildWorktable } from './worktable';
 import { buildCabinet } from './cabinet';
 import { buildConsole } from './console';
 import { buildCounter } from './counter';
+import { buildCurtain, buildPlinth } from './stage';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -213,11 +214,11 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform' | 'stair-rail' | 'shelving' | 'worktable' | 'cabinet' | 'console' | 'counter';
+  | 'platform' | 'stair-rail' | 'shelving' | 'worktable' | 'cabinet' | 'console' | 'counter' | 'plinth' | 'curtain';
 
 export interface PrimitiveSpec {
   readonly label: string;
-  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms' | 'furniture';
+  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms' | 'furniture' | 'stage';
   readonly params: readonly PrimitiveParam[];
   /** Main axis of the generator, turned by the `axis` parameter. */
   readonly axis: Axis;
@@ -285,9 +286,9 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
     build: p => lathe([[p.r!, -p.h! / 2], [p.r!, p.h! / 2]], p.n!) },
   // Lot P-0 (docs/73): a platform of « Plateformes », its form, style and edge as numbers.
   platform: { label: 'Plateforme', family: 'platforms', axis: 'y',
-    // Lot PF-1 (docs/92): up to 8 × 8 m and 4 m high (a mezzanine), how it holds, its colour, its size class.
-    params: [size('w', 'Largeur', 1, 8), size('d', 'Profondeur', 1, 8), size('h', 'Hauteur', 0.3, 4), count('kind', 'Forme (carrée, ronde, en L, marches, pont)', 0, 0, 4), count('style', 'Style (béton, caillebotis, bois, caisse, industriel)', 0, 0, 4), count('edge', 'Bords (aucun, rambarde, bande jaune)', 0, 0, 2),
-      count('mount', 'Support (bloc plein, volante, pieds au sol, au mur, au plafond)', 0, 0, 4), count('tint', 'Couleur (celle du style, gris clair, bleu, rouge, vert, jaune, blanc)', 0, 0, 6), count('scale', 'Taille (robot, humaine)', 0, 0, 1), size('up', 'Suspentes', 1, 8)],
+    // Lot PF-1 (docs/92): up to 8 × 8 m and 8 m high (a mezzanine, a tower), how it holds, its colour, its size class.
+    params: [size('w', 'Largeur', 1, 8), size('d', 'Profondeur', 1, 8), size('h', 'Hauteur', 0.3, 8), count('kind', 'Forme (carrée, ronde, en L, marches, pont)', 0, 0, 4), count('style', 'Style (béton, caillebotis, bois, caisse, industriel)', 0, 0, 4), count('edge', 'Bords (aucun, rambarde, bande jaune)', 0, 0, 2),
+      count('mount', 'Support (bloc plein, volante, pieds au sol, au mur, au plafond, mât central)', 0, 0, 5), count('tint', 'Couleur (celle du style, gris clair, bleu, rouge, vert, jaune, blanc)', 0, 0, 6), count('scale', 'Taille (robot, humaine)', 0, 0, 1), size('up', 'Suspentes', 1, 8)],
     build: p => buildPlatform(p) },
   // Railing or handrail of a flight of stairs (greg 2026-12-11, answers 285-286): along X, rising towards +X.
   'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',
@@ -296,7 +297,8 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
   // Lot MEUBLES-1 (docs/134, greg 2026-12-21): every shelf and rack of a level, in « Outils › Déco ».
   shelving: { label: 'Étagère réglable', family: 'furniture', axis: 'y',
     params: [size('w', 'Largeur', 1.2, 3), size('h', 'Hauteur', 1.8, 3), size('d', 'Profondeur', 0.45, 1.2), count('n', 'Tablettes', 4, 2, 8),
-      count('back', 'Fond fermé', 0, 0, 1), count('sides', 'Côtés fermés', 0, 0, 1), count('style', 'Style (gris, lourd, bois, noir)', 0, 0, 3)],
+      count('back', 'Fond fermé', 0, 0, 1), count('sides', 'Côtés fermés', 0, 0, 1), count('style', 'Style (gris, lourd, bois, noir)', 0, 0, 3),
+      { key: 'low', label: 'Libre en bas (0 = première tablette au sol)', min: 0, max: 1.5, step: 0.05, value: 0 }],
     build: p => buildShelving(p) },
   // Lot MEUBLES-3 (docs/134): the tables, desks and workbenches, in « Outils › Déco ».
   worktable: { label: 'Table réglable', family: 'furniture', axis: 'y',
@@ -321,6 +323,15 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
       count('ret', 'Retour en L (éléments)', 0, 0, 4), count('sink', 'Évier (n° de l’élément, 0 = aucun)', 0, 0, 12), count('drawers', 'Tiroirs', 0, 0, 1),
       count('style', 'Style (blanc, inox, bois, labo)', 0, 0, 3)],
     build: p => buildCounter(p) },
+  // Lot OBJETS-1 (docs/206): what shows something off, in « Formes ».
+  plinth: { label: 'Socle réglable', family: 'stage', axis: 'y',
+    params: [size('w', 'Largeur', 0.6), size('h', 'Hauteur', 0.5, 2), size('d', 'Profondeur', 0.6), count('kind', 'Forme (carrée, ronde)', 0, 0, 1),
+      count('style', 'Style (uni, dessus clair, bois, noir et or)', 0, 0, 3)],
+    build: p => buildPlinth(p) },
+  curtain: { label: 'Rideau réglable', family: 'stage', axis: 'y',
+    params: [size('w', 'Largeur', 2, 6), size('h', 'Hauteur', 2.2, 6), { key: 'open', label: 'Ouverture (0 = fermé, 1 = ouvert)', min: 0, max: 1, step: 0.05, value: 0 },
+      count('side', 'Tissu (deux pans, à gauche, à droite)', 0, 0, 2), count('rod', 'Tringle', 1, 0, 1)],
+    build: p => buildCurtain(p) },
 };
 
 /** Default parameters of a primitive. */

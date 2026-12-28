@@ -3,7 +3,7 @@
 // (style en images, revêtements, lumière, plinthes, réseau) ; les piliers se posent avec leur forme
 // et leur côté, un pilier ou un mur choisi dans la vue se règle et se supprime.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -154,11 +154,13 @@ test('Pièces : largeur en chiffres, étage ouvert sur le dessous, trémie avec 
   const side = page.locator('[data-room-side], [data-room-inspector]');
   // The hall 7 m wide: only its side moves (the technical room keeps 6 m).
   await side.locator('[data-room-item="hall"]').click();
+  await openMeasures(page);
   await side.locator('[data-room-width]').fill('7');
   await side.locator('[data-room-width]').press('Enter');
   await expect(view).toHaveAttribute('data-room-boxes', /hall -3 0 7 6/);
   await expect(view).toHaveAttribute('data-room-boxes', /local -3 -4 6 4/);
   // A storey over the hall: its room opened onto the hall, then closed again.
+  await openMeasures(page);
   await expect(side.locator('[data-room-open-box]')).toBeHidden();
   await side.locator('[data-room-storey-add]').click();
   await expect(view).toHaveAttribute('data-room-storey', '1');

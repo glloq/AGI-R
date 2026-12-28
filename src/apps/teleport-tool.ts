@@ -193,7 +193,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
 
   function place(x: number, y: number) {
     const whole = plan();
-    if (!whole) return say('Ce niveau n’a pas de plan d’étage : le piège se pose dans une porte du plan.');
+    if (!whole) return say('Aucune porte ici : posez-en une d’abord (Outils › Architecture › Portes et trappes).');
     const found = doorAt(x, y);
     if (!found) return say('Cliquez une porte ou un passage d’un mur.');
     const room = host.room()!;

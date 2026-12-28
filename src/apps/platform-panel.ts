@@ -47,6 +47,7 @@ const MOUNTS: Record<PlatformMount, { label: string; icon: string; title: string
   legs: { label: 'Pieds au sol', icon: '<rect x="4" y="7" width="16" height="3"/><path d="M6 10v10M18 10v10M2 20h20"/>', title: 'Sur des pieds jusqu’au sol' },
   wall: { label: 'Au mur', icon: '<rect x="4" y="8" width="13" height="3"/><path d="M20 3v18M17 11l3 5M8 11h9"/>', title: 'Sur des consoles, collée au mur le plus proche' },
   ceiling: { label: 'Au plafond', icon: '<rect x="4" y="14" width="16" height="3"/><path d="M2 4h20M6 4v10M18 4v10"/>', title: 'Suspendue au plafond par des tiges' },
+  mast: { label: 'Mât central', icon: '<rect x="4" y="7" width="16" height="3"/><path d="M12 10v10M2 20h20" stroke-width="2.4"/>', title: 'Sur un seul mât, au milieu : l’axe d’un plateau tournant' },
 };
 const TINT_NAMES = ['Couleur du style', 'Gris clair', 'Bleu', 'Rouge', 'Vert', 'Jaune', 'Blanc'];
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;

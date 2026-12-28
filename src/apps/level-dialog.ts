@@ -51,7 +51,7 @@ const TABS: readonly { id: LevelTab; label: string; hint: string; control?: bool
 ];
 
 export type LevelDialogActions = {
-  /** Floor plan of the room (walls, floors, ceilings). */
+  /** « Pièces » of the « Outils » tab: the rooms shaped in the 3D view. */
   openPlan(): void;
   /** Floating panel of every light of the room. */
   openLights(): void;
@@ -289,9 +289,9 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       nodes.push(el('h3', {}, 'Taille'), el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
     }
     nodes.push(el('h3', {}, 'Structure'), hint(room.floorPlan
-      ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s), ${room.floorPlan.doors.length} porte(s). Murs, sols et plafonds se modifient dans le plan.`
-      : 'Construire ou reconstruire le niveau avec un plan d’étage (pièces, murs, portes).'),
-    button('Ouvrir le plan d’étage…', () => { dialog.close(); actions.openPlan(); }));
+      ? `${room.floorPlan.rooms.length} pièce(s), ${room.floorPlan.doors.length} porte(s). Tout se modifie dans la vue 3D.`
+      : 'Les pièces, murs et portes se modifient dans la vue 3D.'),
+    button('Modifier les pièces dans la vue 3D', () => { dialog.close(); actions.openPlan(); }));
     const style = el('select');
     for (const [id, preset] of Object.entries(roomStyles)) style.add(new Option(preset.label, id));
     const dress = button('Appliquer le style', () => {

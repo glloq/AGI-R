@@ -2,7 +2,7 @@
 // facilement les étages […] dans la partie escalier des outils ») ; PIECES-17 et 18 (« afficher les points des
 // angles déjà dessinés », « on ne voit pas l'emplacement final du mur avant de relâcher »).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -124,6 +124,7 @@ test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage d
   await expect(side.locator('[data-room-message]')).toContainText('Hauteur de l’étage : 2,6 m');
   // The hall at 5 m: it goes up through « Étage 1 », nothing over it.
   await side.locator('[data-room-item="hall"]').click();
+  await openMeasures(page);
   await side.locator('[data-room-height-value]').fill('5');
   await side.locator('[data-room-height-value]').press('Enter');
   await expect(view).toHaveAttribute('data-room-heights', /hall 5 0/);

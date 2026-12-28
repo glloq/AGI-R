@@ -5,6 +5,7 @@ import type { KitAssetId } from './asset-kit';
  * empty cases. Those of `push-presets.ts` have their mass there, the others get it from their size.
  */
 export const MASS_OF: Readonly<Partial<Record<KitAssetId, number>>> = {
+  'gift-box': 2, 'letter-block': 8, 'balloon-bunch': 1, 'gym-bench': 15,
   hammer: 0.6, toolbox: 6, thermos: 0.8, 'cardboard-box': 3, 'stacked-boxes': 15, 'cargo-crate': 20,
   barrel: 18, 'cable-reel': 20, jerrycan: 8, 'gas-bottle': 12, 'trash-bin': 2, 'mop-bucket': 4, 'parts-bin': 5, 'battery-pack': 5, 'spare-track': 3,
   'office-chair': 12, armchair: 22, sofa: 40, 'coffee-table': 12, table: 22, desk: 35, 'stacked-chairs': 18, nightstand: 9, 'coat-rack': 6, 'camp-bed': 7,

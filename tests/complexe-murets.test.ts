@@ -12,6 +12,12 @@ test('Complexe PLINTHES-1 : les plinthes de l’étage de ZIA sont bleues et hau
   }
 });
 
+test('Complexe 3191 : le bas des murs ouest et nord de l’étage de ZIA est habillé, sans gêner R-01', () => {
+  const panels = direct().entities.filter(entity => entity.id.startsWith('plan-wallbase-zia-'));
+  expect([...new Set(panels.map(panel => panel.surface?.material))].sort()).toEqual(['tiles']);
+  for (const panel of panels) expect(panel.solid).toBe(false);
+});
+
 test('Complexe MURET-1 : deux murets à l’étage de ZIA, R-01 bute contre le droit et contre celui en biais', () => {
   const room = direct();
   expect(room.routes!.filter(route => route.kind === 'low-wall').map(route => route.id)).toEqual(['muret-angle', 'muret-biais']);

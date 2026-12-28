@@ -73,7 +73,7 @@ export function mountPlaces(host: PlacesHost) {
     if (!room || !plan?.rooms.length) {
       storeySelect.hidden = true;
       drawing.style.display = 'none';
-      legend.textContent = 'Pas de plan 2D : le réseau de ZIA est bon partout. Dessinez les pièces dans « Plan 2D » pour régler son réseau par pièce.';
+      legend.textContent = 'Ce niveau n’a pas de pièces dessinées : le réseau de ZIA est bon partout. Pour le régler pièce par pièce, tracez-les dans Construire (Outils › Architecture › Pièces).';
       return;
     }
     drawing.style.display = '';
