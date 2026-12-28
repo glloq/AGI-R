@@ -1911,7 +1911,7 @@ export class View {
     this.setEditLines(this.editLines);
     if (on) return;
     this.leaves.clear();
-    const moved = this.dynamic.filter(({ entity, object, ...item }) => entity.mechanism || entity.route || entity.jacks || entity.grippable || entity.parent !== undefined || item.rig || item.walker || item.capsule || item.place
+    const moved = this.dynamic.filter(({ entity, object, ...item }) => entity.mechanism || entity.route || entity.courier || entity.jacks || entity.grippable || entity.parent !== undefined || item.rig || item.walker || item.capsule || item.place
       || entity.position.some((value, axis) => Math.abs(value - object.position.getComponent(axis)) > 1e-6));
     for (const { entity } of moved) this.upsertEntity(entity);
   }
@@ -2591,8 +2591,8 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
+    const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || entity.courier || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);

@@ -110,6 +110,8 @@ export class PushBlocks {
   /** When set, `slide` and `turn` add to what `revert` puts back instead of starting afresh. */
   private batch = false;
   private readonly touch: BoxContact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, t0: 0, t1: 0 };
+  /** The blocks a robot carries (ROBOTS-3, docs/229): nobody pushes them, they go where it puts them (`seat`). */
+  readonly seated = new Set<string>();
   /** Velocity (x, z, turn rate) that `twist` gives a pushed block. */
   readonly twisted = { vx: 0, vz: 0, w: 0 };
 
@@ -423,7 +425,7 @@ export class PushBlocks {
 
   /** Whether another block may shove this one along (PORTER-3): light, by a mass its author gave it. */
   small(block: Entity) {
-    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS;
+    return (this.dynamics.get(block)?.physics.mass ?? Infinity) <= SMALL_MASS && !this.seated.has(block.id);
   }
 
   /** The small blocks in the way of `blocks` moved by (dx, dz), and those in their way in turn. */
@@ -597,7 +599,7 @@ export class PushBlocks {
    * the way; `revert` puts it back. Returns whether it turned.
    */
   turn(block: Entity, delta: number, locate: Locate) {
-    if (!(Math.abs(delta) > 1e-9)) return false;
+    if (!(Math.abs(delta) > 1e-9) || this.seated.has(block.id)) return false;
     if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
     const dynamic = this.dynamics.get(block);
     const cargo = dynamic && !dynamic.physics.carry ? NO_CARGO : this.cargo(block, locate);
@@ -847,6 +849,7 @@ export class PushBlocks {
     if (to) this.positions.set(block.id, [...to]);
     else this.positions.delete(block.id);
     this.motion.delete(block.id);
+    this.seated.delete(block.id);
     this.wake(block);
     for (const item of cargo) this.wake(item);
     return true;
@@ -881,6 +884,28 @@ export class PushBlocks {
     this.positions.set(block.id, [...at]);
     this.wake(block);
     return true;
+  }
+
+  /** Whether nothing solid but the robot that brings it, nor R-01 (`free`), is where `block` would stand at `at` turned by `yaw`. */
+  fits(block: Entity, at: Position, yaw: number, locate: Locate, free: Free, robot: Entity) {
+    const now = this.angle(block);
+    this.setYaw(block, yaw);
+    const clear = free(at, this.box(block), block) && !this.meets(block, at, block.size[1], block, [robot], locate);
+    this.setYaw(block, now);
+    return clear;
+  }
+
+  /** Puts a block a robot carries at `at`, turned by `yaw`: asleep, nothing tested. */
+  seat(block: Entity, at: Position, yaw: number) {
+    this.seated.add(block.id);
+    this.setYaw(block, yaw);
+    this.positions.set(block.id, [...at]);
+    this.motion.delete(block.id);
+  }
+  /** The robot has let go of it: it is pushed again, and falls if nothing holds it. */
+  unseat(block: Entity) {
+    this.seated.delete(block.id);
+    this.wake(block);
   }
 
   /** Blocks resting on `base` (a lift platform), and the blocks stacked on them. */
@@ -968,6 +993,7 @@ export class PushBlocks {
    */
   slide(block: Entity, axis: 0 | 2, delta: number, locate: Locate, upToContact = false): number {
     if (!this.batch) { this.saved.clear(); this.savedYaws.clear(); }
+    if (this.seated.has(block.id)) return 0;
     const dynamic = this.dynamics.get(block);
     // `physics.carry: false`: what is stacked on it stays behind, and is put down or falls after.
     const riders = this.cargo(block, locate);

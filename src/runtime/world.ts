@@ -1,6 +1,7 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
 import type { Detours } from './detours';
+import type { Couriers } from './couriers';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
@@ -144,7 +145,7 @@ const NO_BLOCKS = {
   state: {}, motionState: {}, yawState: {}, activeCount: 0, dynamicCount: 0, angled: false, tests: 0,
   restore: (state: object, motion?: object, yaws?: object) => !Object.keys(state).length && !Object.keys(motion ?? {}).length && !Object.keys(yaws ?? {}).length,
   position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
-  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [],
+  cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [], seated: new Set(),
 } as unknown as PushBlocks;
 
 /**
@@ -973,7 +974,19 @@ export class World {
       layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
       // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
       robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true,
+    });
+    if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
+      layers: this.layers, holes: this.pits, blocks: this.blocks, player: this.player, radius: this.size.radius,
+      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity),
+      riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
+      ground: (x, z, below) => groundAt(this.layers.ground, this.locate, x, z, 0.01, below, this.barred),
+      held: block => (block.grippable === true && this.gripper.out(block)) || this.gripper.drag?.entity === block,
+      clear: this.clearOfRobot,
+      leaves: id => this.detours?.forget(id),
+      event: (entity, event) => { this.reactions?.courier(entity, event); this.changes++; },
+      moved: () => { this.commitOutputs(this.blocks.signals(), true); this.changes++; },
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
@@ -1191,6 +1204,7 @@ export class World {
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
       companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
+      courier: (order: Extract<Step, { do: 'courier' }>) => { if (this.couriers?.order(order.entity, order.order, order.load, order.to)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
       robotMode: (op: RobotModeOp, mode: RobotModeId) => this.lockMode(mode, op === 'lock'),
@@ -1418,6 +1432,7 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.companions ? { companions: this.companions.snapshot() } : {}),
+      ...(this.couriers ? { couriers: this.couriers.snapshot() } : {}),
       ...(this.clerks.count ? { clerks: this.clerks.state } : {}),
       ...(this.zPets.count ? { zPets: this.zPets.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
@@ -1517,6 +1532,7 @@ export class World {
     if (this.animation && !this.animation.restore(state.animations)) return false;
     if (this.animation) for (const [id, offset] of this.animation.offsets) if (this.pivoting?.moves(id)) this.pivoting.set(id, offset, this.animation.turns.get(id)?.angles ?? ORIGIN, this.animation.turns.get(id)?.pivot);
     this.detours?.restore(state.detours);
+    if (!(this.couriers?.restore(state.couriers) ?? !state.couriers)) return false;
     if (state.routeWaits && !Object.keys(state.routeWaits).every(id => this.routes.some(entity => entity.id === id))) return false;
     this.routeWaits.clear();
     for (const [id, seconds] of Object.entries(state.routeWaits ?? {})) this.routeWaits.set(id, seconds);
@@ -2998,6 +3014,8 @@ export class World {
   slimes: Slimes | undefined;
   /** Mobile robots that go round what bars their way (ROBOTS-2, docs/217); only with one. */
   private detours: Detours | undefined;
+  /** Mobile robots that follow R-01 or carry a crate (ROBOTS-3, docs/229); only with one. */
+  private couriers: Couriers | undefined;
   /** Quadrupeds that mind R-01 (docs/201); undefined in a room without one. */
   companions: Companions | undefined;
   private readonly companionScratch: Position = [0, 0, 0];
@@ -3170,7 +3188,7 @@ export class World {
           for (const body of bodies) {
             if (!body.solid) continue;
             const place = this.position(body);
-            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size) && !this.couriers?.bears(id, block.id);
           }
         }
         // The vehicles of a production line keep their distance: one waits behind the other.
@@ -3483,6 +3501,8 @@ export class World {
     let beside: Entity[] | undefined;
     for (const entity of this.pushables) {
       if (!this.hits(entity, x, z, floor)) continue;
+      // On a robot (docs/229): like a wall.
+      if (this.blocks.seated.has(entity.id)) return speed;
       if (!block) block = entity;
       // Two blocks at once: only small ones go along with the first.
       else if (this.blocks.small(entity)) (beside ??= []).push(entity);
@@ -4475,6 +4495,7 @@ export class World {
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     this.detours?.step(seconds);
+    this.couriers?.step(seconds);
     if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
@@ -4836,7 +4857,7 @@ export class World {
     let nearest: Entity | undefined;
     let reach = Infinity;
     for (const entity of this.grippables) {
-      if (only !== undefined && entity.id !== only) continue;
+      if ((only !== undefined && entity.id !== only) || this.blocks.seated.has(entity.id)) continue;
       if (this.gripper.flying(entity) || (things.length && (things.includes(entity) || !this.gripper.free(entity)))) continue;
       const contact = this.position(entity);
       const distance = this.gripper.reaches(entity, contact, this.player, this.heading);
@@ -4852,7 +4873,7 @@ export class World {
     if (top && top !== nearest && this.gripper.reaches(top, this.position(top), this.player, this.heading) !== undefined && (!things.length || this.gripper.free(top))) nearest = top;
     // Nothing to take: a block to drag (MAINS-5).
     if (!nearest && !this.gripper.drag) for (const entity of this.draggables) {
-      if (only !== undefined && entity.id !== only) continue;
+      if ((only !== undefined && entity.id !== only) || this.blocks.seated.has(entity.id)) continue;
       const distance = this.gripper.grabs(entity, this.position(entity), this.blocks.angle(entity), this.player, this.heading);
       if (distance !== undefined && distance < reach) {
         nearest = entity;

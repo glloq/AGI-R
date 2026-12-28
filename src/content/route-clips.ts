@@ -251,14 +251,21 @@ function spinClip(entity: string, spin: number): AnimationClip {
   };
 }
 
+/** The clip of a robot that has no route but may be sent somewhere (docs/229): it holds it at its place. */
+const placeClip = (entity: string): AnimationClip => ({
+  id: routeClipId(entity), label: `Place de ${entity}`, duration: 0.05, delay: 0, speed: 1, loop: 'none', end: 'hold', autoplay: true, phase: 0, priority: 0,
+  tracks: (['motion.offset', 'transform.rotation'] as const).map((property, index) => ({ id: index ? 'cap' : 'place', type: 'keys', enabled: true, targets: [entity], property, keys: [{ t: 0, v: [0, 0, 0] }] })),
+});
+
 interface RouteRoom {
-  readonly entities: readonly (Traveller & { readonly id: string; readonly spin?: number | undefined; readonly route?: Route | undefined; readonly trap?: Trap | undefined })[];
+  readonly entities: readonly (Traveller & { readonly courier?: unknown; readonly id: string; readonly spin?: number | undefined; readonly route?: Route | undefined; readonly trap?: Trap | undefined })[];
 }
 
 interface Carried {
   readonly id: string;
   readonly parent?: string | undefined;
   readonly route?: unknown;
+  readonly courier?: unknown;
   readonly structure?: unknown;
   readonly mount?: string | undefined;
   readonly mechanism?: { readonly type: string } | undefined;
@@ -273,13 +280,13 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const carried = new Map<string, string>();
   for (const entity of entities) {
-    if (entity.route || entity.structure || entity.mount !== undefined || entity.mechanism?.type === 'push-block') continue;
+    if (entity.route || entity.courier || entity.structure || entity.mount !== undefined || entity.mechanism?.type === 'push-block') continue;
     const seen = new Set([entity.id]);
     for (let up = entity.parent; up !== undefined && !seen.has(up); up = byId.get(up)?.parent) {
       seen.add(up);
       const parent = byId.get(up);
       if (!parent) break;
-      if (parent.route) {
+      if (parent.route || parent.courier) {
         carried.set(entity.id, parent.id);
         break;
       }
@@ -290,5 +297,5 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 
 /** The clips of every route, trap and turntable of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : entity.spin ? [spinClip(entity.id, entity.spin)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : entity.spin ? [spinClip(entity.id, entity.spin)] : entity.courier ? [placeClip(entity.id)] : []);
 }

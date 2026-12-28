@@ -24,7 +24,7 @@ Il ne saute jamais un point où il attend (attente, feu vert) ni la fin de son t
 - Il cherche dans un carré de 6,4 m autour de lui, à sa hauteur ; il ne prend pas de rampe pendant un détour, et un drone ne passe pas par-dessus.
 - Sa boîte de collision ne tourne pas.
 - Un véhicule d'une chaîne de production garde sa file. Un robot chien à qui l'on demande d'attendre R-01 attend.
-- Il ne suit pas R-01 et ne choisit pas où aller.
+- Suivre R-01 ou porter une caisse est un réglage à part ([docs/229](229-robots-qui-suivent-et-portent.md)).
 
 ## Essayer
 

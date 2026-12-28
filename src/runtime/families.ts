@@ -9,6 +9,7 @@ import type * as TalkKit from './talk-kit';
 import type { TalkVoice } from '../content/talk/base';
 import type * as Typos from '../content/talk/typos';
 import type { Detours } from './detours';
+import type { Couriers } from './couriers';
 import type { Slimes } from './slimes';
 import type { Companions } from './companions';
 import type { JackDecks } from './jacks';
@@ -44,6 +45,8 @@ export interface MechanismFamilies {
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
   readonly detours: typeof Detours;
+  /** Mobile robots that follow R-01 or carry a crate (docs/229), about 3 kB gz. */
+  readonly couriers: typeof Couriers;
   /** Quadrupeds that mind R-01 (docs/201), under 1 kB gz. */
   readonly companions: typeof Companions;
   /** Platforms on jacks (docs/195), about 1.5 kB gz. */
@@ -105,7 +108,7 @@ export const families = new Systems<MechanismFamilies>({
     label: 'animations et réactions',
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
     // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
-    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin)":/.test(text),
+    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin|courier)":/.test(text),
   },
   reactions: {
     label: 'réactions et mémoires',
@@ -126,6 +129,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'robots qui contournent un obstacle',
     load: () => import('./detours').then(module => module.Detours),
     needs: ({ text }) => /"around":/.test(text),
+  },
+  couriers: {
+    label: 'robots qui suivent R-01 ou portent une caisse',
+    load: () => import('./couriers').then(module => module.Couriers),
+    needs: ({ text }) => /"courier":\{/.test(text),
   },
   companions: {
     label: 'robots quadrupèdes qui réagissent à R-01',

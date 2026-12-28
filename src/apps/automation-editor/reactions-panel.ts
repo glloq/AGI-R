@@ -1,5 +1,6 @@
 import { CLERK_DISPLAY } from '../../content/clerk';
 import { CLERK_GESTURES } from '../../content/clerk-gestures';
+import { carriable, carryPlaces, placeWords } from '../../content/couriers';
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
 import { followObjectName } from '../../content/reaction-names';
@@ -1413,6 +1414,19 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         }, { label: 'Afficheur (12 caractères)', max: CLERK_DISPLAY }));
         line.append(numberField(`${key}.seconds`, step.seconds ?? (step.gesture ? CLERK_GESTURES[step.gesture].seconds : 3), seconds => put({ ...step, seconds }), { min: 0.5, max: 60, step: 0.5, label: 'Durée' }), ' s');
         break;
+      case 'courier': {
+        // ROBOTS-3: the crate and where it goes; left out, those of the robot's sheet.
+        const robot = step.order === 'carry' ? room?.entities.find(item => item.id === step.entity) : undefined;
+        if (!robot?.courier || !room) break;
+        const { load, to } = robot.courier, name = (id: string) => room!.entities.find(item => item.id === id)?.label ?? id;
+        const crates = carriable(robot, room.entities).filter(item => item.id !== load);
+        line.append(select(`${key}.load`, [...(load ? [['', `« ${name(load)} » (sa fiche)`] as const] : []), ...crates.map(item => [item.id, `« ${item.label} »`] as const)], step.load === load ? '' : step.load ?? '',
+          chosen => put(chosen ? { ...step, load: chosen } : without(step, 'load') as Step), 'Caisse'));
+        const crate = step.load ?? load, sheet = crate === load && to !== undefined;
+        line.append(select(`${key}.to`, [['', sheet ? `${placeWords(crate, to, room.entities)} (sa fiche)` : 'la garde sur lui'], ...carryPlaces(robot.id, crate, room.entities)], step.to ?? '',
+          chosen => put(chosen ? { ...step, to: chosen } : without(step, 'to') as Step), 'Où la déposer'));
+        break;
+      }
       case 'place-block':
         line.append(select(`${key}.at`, [['', 'à sa place'], ...(room?.entities ?? []).filter(item => item.id !== step.entity)
           // What the author placed first, the walls and lamps of the plan last.

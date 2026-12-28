@@ -15,6 +15,7 @@ import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-tra
 import { DRILL_LINE } from '../../../src/content/maps/complexe/parties/63-table-machine';
 import { DRAGGED_SWITCH, DRAGGED_TABLE } from '../../../src/content/maps/complexe/parties/99-porter-table';
 import { PROGRAMME } from '../../../src/content/maps/complexe/parties/99-programme';
+import { CARRIER_TEST } from '../../../src/content/maps/complexe/parties/99-robot-porteur';
 import { DETOUR_TEST } from '../../../src/content/maps/complexe/parties/99-robot-detour';
 import { JACK_TEST } from '../../../src/content/maps/complexe/parties/99-plateforme-verins';
 import type { Room } from '../../../src/content/room';
@@ -57,14 +58,14 @@ import store from './complexe-valides/99-reserve';
  * (CHIEN-1) too: it trots where a conveyor is here; and the orange arm with its pedal (JOINTS-1). CLERK's counter
  * (CLERK-1) as well: it stands where the human stairs and the unboxing station are here.
  * The sign of the programme (VALEURS-1) too, for the limit alone; the vacuum cleaner that goes round (ROBOTS-2), the older one has its place.
- * The tall hall (PIECES-23), its garland (docs/209) and its curved belt (docs/223) too: the lift's shaft is there.
+ * The tall hall (PIECES-23), its garland (docs/209) and its curved belt (docs/223) too, and its carrier robot (ROBOTS-3): the lift's shaft is there.
  */
 const withoutPropsToJudge = (room: Room): Room => ({ ...room,
-  ...(room.reactions ? { reactions: room.reactions.filter(({ id, when: [first] }) => first?.on !== 'companion' && id !== 'bras-orange-lance') } : {}),
+  ...(room.reactions ? { reactions: room.reactions.filter(({ id, when: [first] }) => first?.on !== 'companion' && !id.startsWith('porteur-') && id !== 'bras-orange-lance') } : {}),
   ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== ORANGE_ARM.clip) } } : {}),
   conveyorLines: room.conveyorLines?.filter(line => line.id !== 'convoyeur-1'),
   links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH),
-  entities: room.entities.filter(entity => !([DOG_TEST.dog, ORANGE_ARM.arm, ORANGE_ARM.pedal, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), PROGRAMME.sign, DETOUR_TEST.vacuum, 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-') && !entity.id.startsWith('guirlande-') && !entity.id.startsWith('convoyeur-1-')) });
+  entities: room.entities.filter(entity => !([DOG_TEST.dog, ORANGE_ARM.arm, ORANGE_ARM.pedal, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), PROGRAMME.sign, DETOUR_TEST.vacuum, ...Object.values(CARRIER_TEST), 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-') && !entity.id.startsWith('guirlande-') && !entity.id.startsWith('convoyeur-1-')) });
 
 /** CLERK, its form, what R-01 does when it stamps and their wires out of the map. */
 export const withoutClerk = (room: Room): Room => ({ ...room,

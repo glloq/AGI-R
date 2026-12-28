@@ -272,3 +272,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0296](0296-obstacle-tourne-boite-exacte-et-cellules.md) | L'obstacle qui tourne : une boîte exacte, couverte de cellules droites |
 | [0297](0297-images-d-un-glb-dans-les-images-du-lab.md) | Les images d'un GLB ouvert dans Meshs rejoignent celles du Lab |
 | [0299](0299-courbe-dessinee-par-points.md) | Une courbe de mouvement dessinée est une liste de points, sans dépassement entre deux |
+| [0301](0301-robots-conduits-et-caisse-portee.md) | Un robot qui suit ou porte est conduit hors de son trajet ; la caisse reste une caisse |

@@ -4,6 +4,8 @@ import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
 import { routeClipId, routeLeg } from '../content/route-clips';
 import { firstPoints, mobileRobot, travelling } from '../content/mobile-robots';
+import { carriable, carryPlaces, COURIER_GAP, COURIER_GAPS, COURIER_SPEEDS, NEW_COURIER, type Courier } from '../content/couriers';
+import { reactionEntities } from '../content/reactions';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
@@ -494,8 +496,95 @@ export function robotSection(entity: Entity, update: Update, room?: Room, animat
   if (!mobileRobot(entity) || entity.mount || (entity.mechanism && !HANDLED.includes(entity.mechanism.type))) return undefined;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Robot mobile'));
   section.dataset.mobileRobot = entity.model!;
-  section.append(movementSection(entity, update, room, next => section.replaceWith(robotSection(next, update, room, animate) ?? ''), animate));
+  const redraw = (next: Entity) => section.replaceWith(robotSection(next, update, room, animate) ?? '');
+  section.append(movementSection(entity, update, room, redraw, animate), courierFold(entity, update, room, redraw));
   return section;
+}
+
+type Task = 'none' | 'follow' | 'carry' | 'ask';
+const TASKS: Record<Task, { label: string; icon: string; title: string }> = {
+  none: { label: 'Rien', icon: '<rect x="5" y="9" width="14" height="7" rx="1"/>', title: 'Ni l’un ni l’autre : il fait son trajet, ou reste en place' },
+  follow: { label: 'Suit R-01', icon: '<circle cx="18" cy="12" r="3"/><rect x="2" y="9" width="7" height="6"/><path d="M11 12h2"/>', title: 'Dès le début, il accompagne R-01, contourne ce qui gêne et s’arrête près de lui' },
+  carry: { label: 'Porte une caisse', icon: '<rect x="3" y="14" width="18" height="5"/><rect x="8" y="6" width="8" height="8"/>', title: 'Dès le début, il va chercher une caisse et la dépose où vous le dites' },
+  ask: { label: 'Sur demande', icon: '<rect x="3" y="13" width="9" height="6"/><path d="M14 4h7v6h-4l-3 2z"/>', title: 'Il attend qu’une réaction d’Orchestrer lui dise de suivre ou de porter' },
+};
+
+/** « Suivre et porter » of a mobile robot (lot ROBOTS-3, docs/229): what it does from the start; Orchestrer gives it the other orders. */
+function courierFold(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+  const { courier } = entity;
+  const task: Task = !courier ? 'none' : courier.start ?? 'ask';
+  const box = platformFold('platform-movement', 'Suivre et porter', Boolean(courier));
+  box.dataset.robotCourier = task;
+  const write = (change: (current: Courier) => Courier | undefined, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => {
+      const { courier: old, ...kept } = item, value = change(old ?? { gap: NEW_COURIER.gap, speed: item.route?.speed ?? NEW_COURIER.speed });
+      return (next = value ? { ...travelling(kept), courier: value } : kept);
+    }, live);
+    if (!live && next) redraw(next);
+  };
+  const crates = room ? carriable(entity, room.entities) : [];
+  const asked = room?.reactions?.some(reaction => reactionEntities(reaction).has(entity.id)
+    && /"(on|do)":"courier"/.test(JSON.stringify(reaction)));
+  const row = el('div', { className: 'platform-choices', role: 'group' }, ...(Object.keys(TASKS) as Task[]).map(key => {
+    const { label, icon, title } = TASKS[key];
+    const b = el('button', { type: 'button', className: 'platform-choice', title });
+    b.innerHTML = `${svg(icon)}<span>${label}</span>`;
+    b.dataset.courierTask = key;
+    b.setAttribute('aria-pressed', String(task === key));
+    if (key === 'none' && courier && asked) { b.disabled = true; b.title = 'Des réactions l’utilisent : retirez-les d’abord dans Orchestrer'; }
+    if (key === 'carry' && !crates.length) {
+      b.disabled = true;
+      b.title = mobileRobot(entity)!.load ? 'Posez d’abord dans le niveau une caisse assez petite et légère pour lui' : 'Ce robot est trop petit pour porter une caisse';
+    }
+    b.onclick = () => write(({ start: _start, ...rest }) => {
+      void _start;
+      return key === 'none' ? undefined : key === 'follow' ? { start: 'follow', ...rest } : key === 'ask' ? rest : { start: 'carry', ...rest, load: rest.load ?? crates[0]!.id };
+    });
+    return b;
+  }));
+  row.setAttribute('aria-label', 'Suivre et porter');
+  row.dataset.platform = 'courier';
+  box.append(row);
+  if (!courier) return box;
+  const slider = (label: string, key: 'gap' | 'speed', [min, max]: readonly [number, number], value: number, unit: string) => {
+    const range = el('input', { type: 'range', min: String(min), max: String(max), step: '0.1', value: String(value) });
+    range.setAttribute('aria-label', label);
+    range.dataset.courier = key;
+    const output = el('output', {}, `${metres(value)}${unit}`);
+    range.oninput = () => { output.textContent = `${metres(range.valueAsNumber)}${unit}`; write(current => ({ ...current, [key]: range.valueAsNumber }), true); };
+    range.onchange = () => write(current => ({ ...current, [key]: range.valueAsNumber }));
+    box.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
+  };
+  if (task !== 'carry') slider('S’arrête à', 'gap', COURIER_GAPS, courier.gap ?? COURIER_GAP, '');
+  slider('Vitesse', 'speed', COURIER_SPEEDS, courier.speed ?? entity.route?.speed ?? mobileRobot(entity)!.speed, '/s');
+  const pick = (label: string, key: 'load' | 'to', options: readonly (readonly [string, string])[]) => {
+    const select = el('select', {}, ...options.map(([value, text]) => {
+      const option = el('option', { value }, text);
+      option.selected = value === (courier[key] ?? '');
+      return option;
+    }));
+    select.setAttribute('aria-label', label);
+    select.dataset.courier = key;
+    select.onchange = () => write(current => {
+      const { [key]: old, ...rest } = current;
+      // Its own place goes with the crate; without a crate there is nothing to put down.
+      if (key === 'load') {
+        const { to, ...bare } = rest as Courier;
+        const place = to !== undefined && to === old ? select.value : to;
+        return { ...bare, ...(select.value ? { load: select.value, ...(place ? { to: place } : {}) } : {}) };
+      }
+      return { ...rest, ...(select.value ? { to: select.value } : {}) };
+    });
+    box.append(el('label', { className: 'settings-slider' }, label, select));
+  };
+  if (room && (crates.length || courier.load)) {
+    pick('Caisse', 'load', [...(task === 'carry' ? [] : [['', 'Aucune'] as const]), ...crates.map(item => [item.id, item.label] as const)]);
+    if (courier.load) pick('La dépose', 'to', [['', 'nulle part : la garde sur lui'], ...carryPlaces(entity.id, courier.load, room.entities)]);
+  }
+  box.append(el('p', { className: 'hint' }, task === 'ask' ? 'Dans Orchestrer, « Faire » › ce robot : suivre R-01, rester, porter une caisse, la poser, revenir.'
+    : 'Il reste à son étage. Dans Orchestrer : lui donner un autre ordre, ou réagir quand il rejoint R-01 ou dépose la caisse.'));
+  return box;
 }
 
 type Trap = NonNullable<Entity['trap']>;

@@ -1113,6 +1113,8 @@ export class AnimationEngine {
   stray(clip: string, turn: number | undefined, head?: number) {
     const player = this.find(clip)!;
     if (player.aside === turn && head === undefined) return;
+    // A commanded route that never left has no picture to turn yet.
+    if (turn !== undefined && player.status === 'idle') this.start(player);
     player.aside = turn;
     if (head !== undefined) { player.head = head; player.mark = head; player.blocked = false; }
     this.dirty = true;

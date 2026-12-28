@@ -111,7 +111,7 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
   // Anything an animation, a reaction or a terminal names may move: it closes nothing.
   const animated = strings([room.animations, room.reactions, room.motions, room.terminals]);
   const still = (entity: Entity) => entity.solid && !entity.shape && !entity.angle && !entity.tilt && !entity.shear && !entity.colliders && !entity.importedModel
-    && !entity.form && !entity.route && !entity.trap && !entity.spin && !entity.jacks && !entity.spring && !entity.slime && !entity.companion && !entity.grippable && !entity.mount && !entity.backstage
+    && !entity.form && !entity.route && !entity.trap && !entity.spin && !entity.jacks && !entity.spring && !entity.slime && !entity.companion && !entity.courier && !entity.grippable && !entity.mount && !entity.backstage
     && Object.keys(entity.mesh ?? {}).every(key => key === 'lock' || key === 'outline' || key === 'receiveShadow')
     // A wall of a lift's cabin rides it.
     // (An opened file hangs each lintel under its door in the tree: the wall over a door never moves.)
@@ -298,7 +298,7 @@ interface Grown {
 function leftOut(room: Room, { air, touched, live, commanded, forced, firing, playing, boxes, doors, linksTo }: Grown): LevelReach {
   const plan = room.floorPlan;
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
-  const heard = (entity: Entity) => playsLoop(entity) || entity.soundClue || entity.soundEvents || entity.slime || entity.route
+  const heard = (entity: Entity) => playsLoop(entity) || entity.soundClue || entity.soundEvents || entity.slime || entity.route || entity.courier
     || entity.mechanism?.type === 'speaker' || entity.mechanism?.type === 'elevator'
     // It changes by itself behind the wall: its sound may come through.
     || (entity.mechanism !== undefined && (linksTo.get(entity.id) ?? []).some(link => live.has(link.from)));
@@ -339,7 +339,7 @@ function leftOut(room: Room, { air, touched, live, commanded, forced, firing, pl
     for (const id of [...kept]) {
       const entity = entities.get(id)!;
       if (touched.has(id) || entity.backstage) continue;
-      const moves = entity.slime || entity.route || entity.grippable || entity.mechanism?.type === 'push-block' || entity.mechanism?.type === 'conveyor' || entity.mechanism?.type === 'elevator' || commanded.has(id);
+      const moves = entity.slime || entity.route || entity.courier || entity.grippable || entity.mechanism?.type === 'push-block' || entity.mechanism?.type === 'conveyor' || entity.mechanism?.type === 'elevator' || commanded.has(id);
       if (!moves && !heard(entity)) continue;
       const pocket = air.pocket([boxes.get(id)!]);
       for (const other of room.entities) if (!kept.has(other.id) && (moves || other.structure) && pocket.holds(boxes.get(other.id)!)) { kept.add(other.id); grown = true; }

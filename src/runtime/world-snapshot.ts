@@ -210,6 +210,13 @@ export const worldSnapshotSchema = z.strictObject({
   })),
   /** ROBOTS-2 (docs/217): robots stopped by something, or going round it: seconds stopped, points left (offsets), where they take their route again, where they face. */
   detours: z.optional(z.record(id, z.strictObject({ still: finite, points: z.optional(z.array(z.tuple([finite, finite])).check(z.maxLength(64))), head: finite, turn: finite, back: z.boolean() }))),
+  /** ROBOTS-3 (docs/229): what the robots that follow R-01 or carry a crate are doing (couriers.ts); absent without any. */
+  couriers: z.optional(z.record(id, z.strictObject({
+    base: z.enum(['route', 'follow', 'stay']), off: z.boolean(), head: finite, turn: finite, pace: finite, wait: finite, points: z.array(z.tuple([finite, finite])).check(z.maxLength(128)), goal: z.optional(z.tuple([finite, finite])),
+    job: z.optional(z.strictObject({ load: id, to: z.optional(id) })), drop: z.optional(z.literal(true)), load: z.optional(id), seat: z.optional(z.tuple([finite, finite, finite])), yaw: finite,
+    lift: z.optional(z.strictObject({ block: id, mark: z.optional(id), from: z.tuple([finite, finite, finite]), to: z.tuple([finite, finite, finite]), yaw: z.tuple([finite, finite]), t: finite, down: z.boolean() })),
+    joined: z.boolean(), lost: finite, trail: z.array(z.tuple([finite, finite])).check(z.maxLength(64)),
+  }))),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */

@@ -75,6 +75,11 @@ export class Detours {
     }
   }
 
+  /** This robot was given something else to do (docs/229): its way round is dropped. */
+  forget(id: string) {
+    for (const actor of this.actors) if (actor.entity.id === id) { actor.points = undefined; actor.still = 0; }
+  }
+
   /** One tick along the way round; false when something new is in it. */
   private go(actor: Actor, seconds: number): boolean {
     const { entity, clip, robot } = actor;
