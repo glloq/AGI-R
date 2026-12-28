@@ -21,7 +21,7 @@ Niveaux 1 et 2 : ces objets remplacent ceux qui étaient montés à la main. La 
 
 ## Où regarder
 
-Complexe : horloge au mur ouest de l'accueil (total du programme de la pédale), coin sud-ouest du grand hall (rideau et socle). La carte est à sa limite d'objets : deux fûts et une palette de la pièce sombre sont partis.
+Complexe : horloge au mur ouest de l'accueil (total du programme de la pédale), coin sud-ouest du grand hall (rideau), socle bas sous les cartons de la pièce sombre. La carte est à sa limite d'objets : deux fûts et une palette de la pièce sombre sont partis.
 
 ## Tests
 
