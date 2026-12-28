@@ -28,7 +28,8 @@ test('48 lampes : la dernière pièce est éclairée, et passer une porte ne cha
     Object.defineProperty(window, '__linked', { value: seen });
     const gl = WebGL2RenderingContext.prototype;
     const { linkProgram } = gl;
-    gl.linkProgram = function (program) { seen.linked++; return linkProgram.call(this, program); };
+    // The game's own picture only: the catalogue draws its thumbnails on a canvas out of the page, whenever it is idle.
+    gl.linkProgram = function (program) { if ((this.canvas as HTMLCanvasElement).isConnected) seen.linked++; return linkProgram.call(this, program); };
   });
   const failed: string[] = [];
   page.on('console', message => { if (/Shader Error|INVALID_OPERATION/.test(message.text())) failed.push(message.text()); });
