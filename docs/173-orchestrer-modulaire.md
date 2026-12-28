@@ -40,4 +40,4 @@ Modèles ajoutés : « Une surprise au hasard », « Un nombre secret », « Un 
 
 ## Laissé de côté
 
-Listes d'objets nommées (« toutes les lampes de la pièce »), blocs avec paramètres. Le texte qui affiche la valeur d'une mémoire est fait ([docs/214](214-valeur-dans-un-texte.md)).
+Blocs avec paramètres. Les groupes d'objets sont faits ([docs/215](215-groupes-objets.md)). Le texte qui affiche la valeur d'une mémoire est fait ([docs/214](214-valeur-dans-un-texte.md)).

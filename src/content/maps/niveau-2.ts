@@ -51,6 +51,7 @@ function niveau2Written(): Room {
     },
     links: PARTS.flatMap(part => part.links ?? []),
     memories: PARTS.flatMap(part => part.memories ?? []),
+    objectGroups: PARTS.flatMap(part => part.objectGroups ?? []),
     reactions: PARTS.flatMap(part => part.reactions ?? []),
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
     animations: { cameras: PARTS.flatMap(part => part.cameras ?? []) },

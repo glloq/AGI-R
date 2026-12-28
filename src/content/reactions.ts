@@ -35,7 +35,7 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 export const REACTION_LIMITS = {
   reactions: 128, memories: 64, triggers: 8, terms: 8, steps: 64, depth: 4, stepNames: 12,
   /** Lot ORCH-M (docs/173): cases of one « Choisir », objects one action commands besides the first. */
-  cases: 8, also: 15,
+  cases: 8, also: 15, groups: 32,
   /** Mouvements (v35, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
   keys: 32, motionTracks: 6, motions: 32, threads: 16,
   /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
@@ -375,17 +375,23 @@ export type MotionKey = z.infer<typeof motionKey>;
 
 /** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
 const also = z.optional(list(id, 1, REACTION_LIMITS.also));
+/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
+const groupId = z.optional(id);
+const objectGroupSchema = z.strictObject({ id, label: text(1, 60), members: list(id, 1, REACTION_LIMITS.also + 1) });
+/** Objects under one name, that actions command together. */
+export type ObjectGroup = z.infer<typeof objectGroupSchema>;
+export const objectGroupsSchema = list(objectGroupSchema, 0, REACTION_LIMITS.groups);
 
 /** Actions without a list inside. */
 const simpleSteps = [
   /** Holds a yes/no input of an object: « Ouvrir », « Allumer » (on), « Fermer », « Éteindre » (off). */
-  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean(), also }),
+  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean(), also, groupId }),
   /** « Basculer »: the input takes the other value. */
-  step({ do: z.literal('toggle'), entity: id, input: id, also }),
+  step({ do: z.literal('toggle'), entity: id, input: id, also, groupId }),
   /** A short yes (`REACTION_LIMITS.pulse`): « Imprimer », « Faire l'annonce ». */
-  step({ do: z.literal('pulse'), entity: id, input: id, also }),
+  step({ do: z.literal('pulse'), entity: id, input: id, also, groupId }),
   /** A number input: « Mettre au cran 3 », « Régler la vitesse à 0,8 ». */
-  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6), also,
+  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6), also, groupId,
     /** Lot ORCH-M: read when the action is done, instead of `value`. */
     from: z.optional(valueSchema) }),
   step({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait),
@@ -566,6 +572,20 @@ export function* walkSteps(steps: readonly Step[], depth = 1): Generator<{ step:
   }
 }
 
+/** The actions with each one changed by `change`, nested ones first; an untouched list stays the same object. */
+export function mapSteps(steps: readonly Step[], change: (step: Step) => Step): readonly Step[] {
+  let same = true;
+  const next = steps.map(step => {
+    const made = change(innerLists(step).reduce((outer, [key, inner]) => {
+      const mapped = mapSteps(inner, change);
+      return mapped === inner ? outer : withInner(outer, key, mapped);
+    }, step));
+    if (made !== step) same = false;
+    return made;
+  });
+  return same ? steps : next;
+}
+
 /** The conditions of one action: « Si », « Attendre que », « jusqu'à ce que », the cases of « Choisir ». */
 export function stepConditions(step: Step): Condition[] {
   if (step.do === 'if') return [step.if];
@@ -650,6 +670,7 @@ export interface ReactionRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[]; readonly gestures?: readonly { readonly id: string; readonly label: string }[] | undefined } | undefined;
   readonly motions?: readonly Motion[] | undefined;
+  readonly objectGroups?: readonly ObjectGroup[] | undefined;
   /** Programmable terminals (v41): what a terminal trigger or order may name. */
   readonly terminals?: readonly ReactionTerminal[] | undefined;
   /** ZIA's typical replies written by the author (Z-10). */
@@ -703,6 +724,12 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   (room.motions ?? []).forEach((motion, index) => {
     if ((room.motions ?? []).findIndex(item => item.id === motion.id) !== index) issue(['motions', index, 'id'], 'Deux mouvements enregistrés portent le même identifiant.');
     if (new Set(motion.tracks.map(track => track.property)).size !== motion.tracks.length) issue(['motions', index, 'tracks'], 'Une propriété a une seule ligne de clés par mouvement.');
+  });
+  const groups = new Map((room.objectGroups ?? []).map(group => [group.id, group]));
+  (room.objectGroups ?? []).forEach((group, index) => {
+    if (groups.get(group.id) !== group) issue(['objectGroups', index, 'id'], 'Deux groupes d’objets portent le même identifiant.');
+    if (new Set(group.members).size !== group.members.length) issue(['objectGroups', index, 'members'], `Le groupe « ${group.label} » compte deux fois le même objet.`);
+    if (group.members.some(id => !entities.has(id))) issue(['objectGroups', index, 'members'], `Le groupe « ${group.label} » nomme un objet absent du niveau.`);
   });
   (room.memories ?? []).forEach((memory, index) => {
     const path = ['memories', index];
@@ -783,6 +810,11 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       switch (step.do) {
         case 'set': case 'toggle': case 'pulse': case 'set-number': {
           if (new Set(commandedObjects(step)).size !== 1 + (step.also?.length ?? 0)) issue([...at, 'also'], 'Cette action nomme deux fois le même objet.');
+          if (step.groupId !== undefined) {
+            const group = groups.get(step.groupId);
+            if (!group) issue([...at, 'groupId'], 'Cette action commande un groupe d’objets qui n’existe pas.');
+            else if (group.members.join() !== commandedObjects(step).join()) issue([...at, 'groupId'], `Cette action ne commande pas les objets du groupe « ${group.label} ».`);
+          }
           if (step.do === 'set-number' && step.from !== undefined) checkValue([...at, 'from'], step.from);
           for (const id of commandedObjects(step)) {
             const entity = entities.get(id);

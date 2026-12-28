@@ -59,7 +59,7 @@ On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une a
 | `place-block` | remettre une caisse à sa place |
 | `scores`, `lose` | afficher les scores, faire perdre la partie |
 
-Une action part après la précédente, ou en même temps qu'elle.
+Une action part après la précédente, ou en même temps qu'elle. Une action qui commande une entrée s'adresse à un objet, à plusieurs, ou à un **groupe** nommé ([215](../215-groupes-objets.md)).
 
 ## Mémoires
 

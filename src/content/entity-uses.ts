@@ -1,5 +1,6 @@
 import { lineWithout } from './line-removal';
 import { withoutFeeds } from './line-stopper';
+import { groupsWithout } from './object-groups';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
@@ -168,6 +169,10 @@ export function withoutEntities(whole: Room, asked: ReadonlySet<string>): Room {
     links: room.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
   };
   if (room.reactions) next.reactions = room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]);
+  if (room.objectGroups) {
+    next.objectGroups = groupsWithout(room.objectGroups, ids);
+    if (!next.objectGroups.length) delete next.objectGroups;
+  }
   if (room.animations) next.animations = removeEntityReferences(room.animations, ids, id => room.entities.find(entity => entity.id === id)?.position);
   if (room.objectives) {
     const steps = room.objectives.steps.filter(step => !ids.has(step.signal));

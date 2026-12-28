@@ -5,6 +5,7 @@
  * and saves the copy, which the room's own checks validate like any other reaction.
  */
 import { reactionEntities, REACTION_LIMITS, walkSteps, type Reaction, type ReactionRoom, type Step } from './reactions';
+import { settled } from './object-groups';
 import { commandableInputs, detects, freshId, isInteractive, reactionObjects, type ReactionRoom as LevelRoom } from './reaction-words';
 
 export interface RetargetChoice {
@@ -68,7 +69,8 @@ export function retargetReaction(room: ReactionRoom, reaction: Reaction, swap: R
     do: swapped<Step[]>(reaction.do as Step[], map),
   };
   const words = changes.map(([from, to]) => `« ${byId.get(from)!.label} » → « ${byId.get(to)!.label} »`).join(', ');
-  return { reaction: copy, text: `Réaction copiée pour d’autres objets : « ${label} » (${words}).` };
+  // GROUPES-1: with another object in it, the list is no longer its group.
+  return { reaction: settled([copy], room.objectGroups)[0]!, text: `Réaction copiée pour d’autres objets : « ${label} » (${words}).` };
 }
 
 export interface PuzzleObject extends RetargetChoice {
@@ -115,9 +117,9 @@ export function puzzleObjects(room: LevelRoom, group: string): PuzzleObject[] {
 /** `from` becomes `to` in every reaction of the puzzle; `to` was already in it: the two trade places. */
 export function swapInPuzzle<R extends LevelRoom>(room: R, group: string, from: string, to: string): R {
   const swap = new Map([[from, to], [to, from]]);
-  return { ...room, reactions: (room.reactions ?? []).map(item => (item.group !== group ? item : {
+  return { ...room, reactions: settled((room.reactions ?? []).map(item => (item.group !== group ? item : {
     ...item, when: swapped(item.when, swap), ...(item.if ? { if: swapped(item.if, swap) } : {}), do: swapped<Step[]>(item.do as Step[], swap),
-  })) };
+  })), room.objectGroups) };
 }
 
 /**

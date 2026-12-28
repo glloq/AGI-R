@@ -3,6 +3,7 @@ import { createPiece } from '../pieces';
 import { rotateEntity } from '../room-edit';
 import type * as z from 'zod/mini';
 import { roomDocumentSchema, type Entity, type FloorPlanInput, type Room } from '../room';
+import type { ObjectGroup } from '../reactions';
 import { roomSchema } from '../room-migrations';
 
 /**
@@ -54,6 +55,9 @@ export function board(id: string, title: string, lines: string[], position: Vec3
 
 /** Reaction steps used everywhere: set an input of an object, say something, play a cue. */
 export const turnOn = (entity: string) => ({ do: 'set', entity, input: 'in', value: true }) as const;
+/** The same order given to a named group (GROUPES-1): its objects listed, and the group they come from. */
+export const turnGroup = ({ id: groupId, members: [entity, ...also] }: ObjectGroup, value: boolean) =>
+  ({ do: 'set', entity: entity!, input: 'in', value, ...(also.length ? { also } : {}), groupId }) as const;
 export const turnOff = (entity: string) => ({ do: 'set', entity, input: 'in', value: false }) as const;
 export const say = (text: string, seconds = 4) => ({ do: 'say', text, seconds }) as const;
 export const cue = (name: 'success' | 'error') => ({ do: 'sound', cue: name }) as const;

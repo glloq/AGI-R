@@ -2,7 +2,7 @@
 // replaces it), then: a row of signs to give back at the desk, and a display where one piece changes
 // behind a shutter. A mistake costs nothing. The sequence to repeat is next door, for those who want
 // it (26-simone.ts; greg, 2026-12-27).
-import { turnOff, turnOn } from '../../demos/demo-kit';
+import { turnGroup, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { add as addTo, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
 import { symbol } from '../niveau-1/surfaces';
@@ -28,16 +28,20 @@ const PIECES = [
   ['cone', { r: 0.13, h: 0.26 }, '#e98a3c'], ['cylinder', { r: 0.13, h: 0.18, n: 6 }, '#7d5ba6'], ['cylinder', { r: 0.15, h: 0.22, n: 4 }, '#c9992e'],
 ] as const;
 
+/** The lamps of the row, one per sign found: they all go out at the first mistake. */
+const MOTIF_LAMPS = { id: 'motif-voyants', label: 'Voyants de la combinaison', members: MOTIF.map((_, k) => `motif-voyant-${k + 1}`) };
+
 /** A sign pressed at the desk: the next one of the row, or everything again. */
 const press = (name: Sign): Step[] => {
   const ranks = MOTIF.flatMap((item, k) => (item === name ? [k] : []));
-  const wrong: Step[] = [set('motif-rang', 0), ...MOTIF.map((_, k) => turnOff(`motif-voyant-${k + 1}`)), addTo('motif-erreurs'), { do: 'sound', cue: 'error' }, call('motif-erreur')];
+  const wrong: Step[] = [set('motif-rang', 0), turnGroup(MOTIF_LAMPS, false), addTo('motif-erreurs'), { do: 'sound', cue: 'error' }, call('motif-erreur')];
   const right = (rank: number): Step[] => [addTo('motif-rang'), turnOn(`motif-voyant-${rank + 1}`), { do: 'sound', cue: 'click' }];
   return [when([{ memory: 'motif-pass', is: false }], ranks.length ? [first(ranks.map(rank => [[{ memory: 'motif-rang', compare: 'equal', value: rank }], right(rank)] as const), wrong)] : wrong)];
 };
 const TESTS = ['motif-pass', ...(INSPECTION ? ['inspection-pass'] : [])];
 
 export default {
+  objectGroups: [MOTIF_LAMPS],
   memories: [
     { id: 'photo-donnee', label: 'Test 05 : l’appareil photo est installé', kind: 'flag', initial: false },
     { id: 'photo-capture', label: 'Test 05 : une photo a été prise', kind: 'flag', initial: false },

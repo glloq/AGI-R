@@ -78,7 +78,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 À dire à l'auteur plutôt que de le contourner en silence :
 
-- une action sur une **liste nommée** d'objets, un bloc de réactions à **paramètres** ;
+- un bloc de réactions à **paramètres** ;
 - la valeur d'une mémoire dans ce que dit une **IA**, un document ou le verso d'une affiche (elle va dans les messages et les affiches de texte) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
 - des robots mobiles qui **contournent seuls** un obstacle : ils suivent leur trajet ;

@@ -1,4 +1,5 @@
 import type * as z from 'zod/mini';
+import { ungrouped } from './object-groups';
 import { type Room } from './room';
 import { roomSchema } from './room-migrations';
 import { gameTerminals } from './terminals';
@@ -93,6 +94,9 @@ function withoutEditData(room: Room): Room {
       delete track.label;
     }
   }
+  // GROUPES-1 (docs/215): the actions already list the objects of their group.
+  if (copy.reactions) copy.reactions = copy.objectGroups ? [...ungrouped(copy.reactions)] : copy.reactions;
+  delete copy.objectGroups;
   for (const reaction of copy.reactions ?? []) delete reaction.group;
   // The author's anchors and the avoidance flag of a route (v55, docs/54), and the points of a tube
   // laid on an object (v58, docs/55 § 8.1; the Studio moves them with it): the game reads the points only.

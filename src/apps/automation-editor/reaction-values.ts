@@ -2,7 +2,8 @@ import type { Memory, Operand, Step, Value } from '../../content/reactions';
 import { actionKey, objectActions, objectTerms } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
-import { el, iconButton, numberField, select } from './reaction-dom';
+import { givenTo } from '../../content/object-groups';
+import { button, el, iconButton, numberField, select } from './reaction-dom';
 
 /** Lot ORCH-M (docs/173): the fields where a number is written, read somewhere or drawn. */
 
@@ -60,14 +61,21 @@ const commanding = (step: Step): step is Commanding => step.do === 'set' || step
 
 /** `next` still given to the other objects of `step`, when it speaks to the same input. */
 export function keepTargets(step: Step, next: Step): Step {
-  if (!commanding(step) || !commanding(next) || !step.also || next.also || step.input !== next.input || (step.do === 'set-number') !== (next.do === 'set-number')) return next;
+  if (!commanding(step) || !commanding(next) || !step.also || next.groupId || next.also || step.input !== next.input || (step.do === 'set-number') !== (next.do === 'set-number')) return next;
   const also = step.also.filter(id => id !== next.entity);
   return also.length ? { ...next, also } : next;
 }
 
 /** « et Lampe B, et Lampe C, + objet »: the other objects given the same order at the same instant. */
-export function targetsField(room: Room, key: string, step: Step, limit: number, put: (next: Step) => void): Node | undefined {
+export function targetsField(room: Room, key: string, step: Step, limit: number, put: (next: Step) => void, groups: GroupHost): Node | undefined {
   if (!commanding(step)) return undefined;
+  const group = step.groupId ? room.objectGroups?.find(item => item.id === step.groupId) : undefined;
+  if (group) {
+    const names = group.members.map(id => room.entities.find(item => item.id === id)?.label ?? id);
+    return el('span', { class: 'rx-also', 'data-rx-group-step': group.id }, el('span', { class: 'rx-also-item', title: names.join(', '), text: `${names.length} objet${names.length > 1 ? 's' : ''}` }),
+      button('Ouvrir', { class: 'rx-add', 'data-key': `${key}.group.open`, title: 'Ouvrir la fiche du groupe : son nom, ses objets' }, () => groups.open(group.id)),
+      button('Détacher', { class: 'rx-add', 'data-key': `${key}.group.detach`, title: 'Cette action garde les mêmes objets, un par un, et ne suit plus le groupe' }, () => put(givenTo(step, group.members))));
+  }
   const also = step.also ?? [];
   const taken = new Set([step.entity, ...also]);
   // « Allumer » one and « Allumer » the other: the same verb must exist on both.
@@ -85,5 +93,13 @@ export function targetsField(room: Room, key: string, step: Step, limit: number,
   if (free.length && also.length < limit) {
     box.append(select(`${key}.also.add`, [['', '+ objet'], ...free.map(item => [item.id, item.label] as const)], '', id => { if (id) set([...also, id]); }, 'Commander aussi, au même instant'));
   }
+  // GROUPES-1 (docs/215): these objects under one name, for other actions.
+  if (also.length) box.append(button('Nommer ce groupe', { class: 'rx-add', 'data-key': `${key}.group.make`, title: 'Donne un nom à ces objets : d’autres actions les commandent alors ensemble' }, () => groups.make([step.entity, ...also])));
   return box;
+}
+/** What an action asks of the groups of the level. */
+export interface GroupHost {
+  readonly open: (id: string) => void;
+  /** Names these objects; the action being edited commands the new group. */
+  readonly make: (members: readonly string[]) => void;
 }

@@ -128,6 +128,8 @@ export interface NiveauPart {
   routes?: unknown[];
   dialogues?: Part<'dialogues'>;
   memories?: Part<'memories'>;
+  /** Objects its reactions command under one name (GROUPES-1, docs/215). */
+  objectGroups?: Part<'objectGroups'>;
   /** Virtual cameras, for the shots of its reactions. */
   cameras?: NonNullable<Part<'animations'>>['cameras'];
 }

@@ -15,7 +15,7 @@ import { plainNumber, plainSeconds } from './mechanism-summary';
 import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { shownText, unknownValues } from './live-text';
-import { memoryDisplays, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { type ObjectGroup, memoryDisplays, reactionMemories, readNames, commandedObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -37,6 +37,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly reactions?: readonly Reaction[] | undefined;
   readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
   readonly motions?: readonly Motion[] | undefined;
+  readonly objectGroups?: readonly ObjectGroup[] | undefined;
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string; readonly label: string }[] | undefined;
@@ -260,8 +261,13 @@ export function valueText(room: ReactionRoom, value: Value): string {
   if ('random' in value) return `un nombre au hasard de ${plainNumber(value.random[0])} à ${plainNumber(value.random[1])}`;
   return 'stat' in value ? `« ${PLAY_STATS[value.stat].label} » (partie)` : 'entity' in value ? entityName(room, value.entity) : memoryName(room, value.memory);
 }
+/** GROUPES-1 (docs/215): the named group an action commands. */
+const groupOf = (room: ReactionRoom, step: Step) => ('groupId' in step && step.groupId ? room.objectGroups?.find(item => item.id === step.groupId) : undefined);
+const groupName = (group: ObjectGroup) => `${quoted(group.label)} (${group.members.length} objet${group.members.length > 1 ? 's' : ''})`;
 /** Every object an action commands: « Lampe A », « Lampe B » et « Lampe C ». */
 const targetNames = (room: ReactionRoom, step: Step) => {
+  const group = groupOf(room, step);
+  if (group) return groupName(group);
   const names = commandedObjects(step).map(id => entityName(room, id));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '';
 };
@@ -345,6 +351,8 @@ export function stepText(room: ReactionRoom, step: Step): string {
       const target = entityOf(room, step.entity);
       if (!target) return '(objet supprimé)';
       const text = step.value ? actionText(room, target, step.input) : releaseText(target, step.input);
+      const group = groupOf(room, step);
+      if (group) return text.replace(quoted(target.label), () => groupName(group));
       return step.also ? `${text}${step.also.map((id, index) => `${index === step.also!.length - 1 ? ' et' : ','} ${entityName(room, id)}`).join('')}` : text;
     }
     case 'toggle': return `Basculer ${targetNames(room, step)}${step.input === 'in' ? '' : ` (${inputName(step.input)})`}`;

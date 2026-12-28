@@ -85,6 +85,7 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
     stats: { show: ['time', 'tries', 'distance', 'jumps', 'drops', 'high-drops', 'drop-max', 'bumps', 'pit-falls', 'battery-used', 'pickups', 'rooms', 'zia-answers'] },
     memories: parts.flatMap(part => part.memories ?? []),
+    objectGroups: parts.flatMap(part => part.objectGroups ?? []),
     reactions: parts.flatMap(part => part.reactions ?? []),
     ...(parts.some(part => part.animations) ? { animations: { clips: parts.flatMap(part => part.animations?.clips ?? []), gestures: parts.flatMap(part => part.animations?.gestures ?? []) } } : {}),
     objectives: {

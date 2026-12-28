@@ -42,7 +42,7 @@ import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
 import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
-import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
+import { memoriesSchema, motionsSchema, objectGroupsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
 import { canCompanion } from './companion';
 import { routeClip, routeLength } from './route-clips';
@@ -2099,6 +2099,8 @@ export const roomDocumentSchema = z.strictObject({
   memories: z.optional(memoriesSchema),
   /** Reactions of the room (v33, docs/45): « Quand… seulement si… faire… », stored as written. */
   reactions: z.optional(reactionsSchema),
+  /** Named groups of objects (GROUPES-1, docs/215) that actions of reactions command together. */
+  objectGroups: z.optional(objectGroupsSchema),
   /** Mouvements saved under a name (v35, docs/46 § 6.7), played by reactions on any object. */
   motions: z.optional(motionsSchema),
   /** Programmable terminals (v36, docs/47): dialogues, commands, hints and reactions as data. */

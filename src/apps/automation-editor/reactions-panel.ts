@@ -40,6 +40,9 @@ import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from 
 import { stretchMotion } from '../../content/motion-edit';
 import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine';
 import { ReactionPosing } from './reaction-posing';
+import { groupActions, newGroup } from '../../content/group-words';
+import { givenTo, withGroup, withoutGroup, type GroupStep } from '../../content/object-groups';
+import { groupCard, groupRows } from './object-groups-panel';
 import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } from './saved-motions';
 import { timelineView } from './reaction-timeline-view';
 import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
@@ -95,8 +98,8 @@ export interface ReactionsPanelHost {
 type ListKey = StepListKey;
 /** Where a list of actions is in a reaction: the top list, or inside « Répéter » / « Si ». */
 type ListPath = readonly (number | ListKey)[];
-type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion' | 'link'; readonly id: string } | undefined;
-type Tab = 'reactions' | 'memories' | 'links' | 'motions';
+type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion' | 'link' | 'group'; readonly id: string } | undefined;
+type Tab = 'reactions' | 'memories' | 'groups' | 'links' | 'motions';
 
 const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag', terminal: 'terminal' };
 const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', motion: 'move', camera: 'camera', robot: 'robot', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', terminal: 'terminal', control: 'branch' };
@@ -200,6 +203,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-tabs" role="tablist" aria-label="Contenu de la liste">
         <button type="button" role="tab" data-rx-tab="reactions" aria-selected="true">Réactions <b data-rx-count="reactions"></b></button>
         <button type="button" role="tab" data-rx-tab="memories" aria-selected="false">Mémoires <b data-rx-count="memories"></b></button>
+        <button type="button" role="tab" data-rx-tab="groups" aria-selected="false" title="Groupes d’objets : plusieurs objets sous un nom, commandés ensemble">Groupes <b data-rx-count="groups"></b></button>
         <button type="button" role="tab" data-rx-tab="links" aria-selected="false" title="Liens d’état : un objet suit l’état d’un autre, tant qu’il dure (« la porte est ouverte tant que la plaque est pressée »)">Liens d’état <b data-rx-count="links"></b></button>
         <button type="button" role="tab" data-rx-tab="motions" aria-selected="false" title="Mouvements enregistrés : un geste écrit une fois, rejoué sur n’importe quel objet">Mouvements <b data-rx-count="motions"></b></button>
       </div>
@@ -207,6 +211,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-selection" data-rx-selection hidden></div>
       <div class="rx-list" data-rx-list role="list" aria-label="Réactions"></div>
       <div class="rx-list" data-rx-memories role="list" aria-label="Mémoires" hidden></div>
+      <div class="rx-list" data-rx-groups role="list" aria-label="Groupes d’objets" hidden></div>
       <div class="rx-list" data-rx-links role="list" aria-label="Liens d’état" hidden></div>
       <div class="rx-list" data-rx-motions role="list" aria-label="Mouvements enregistrés" hidden></div>
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
@@ -231,6 +236,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const list = q('[data-rx-list]');
   const memoriesBox = q('[data-rx-memories]');
   const motionsBox = q('[data-rx-motions]');
+  const groupsBox = q('[data-rx-groups]');
   const linksBox = q('[data-rx-links]');
   /** The state link being written (docs/62, PM-2): kept across redraws of the card. */
   let linkDraft: LinkDraft = { target: '', conditions: [] };
@@ -397,7 +403,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const parsed = roomSchema.safeParse(releaseApproach(candidate).room);
     if (!parsed.success) {
       // Only what concerns the card is said; an older problem of the room is the editor's to tell.
-      const mine = parsed.error.issues.filter(item => item.path[0] === 'reactions' || item.path[0] === 'memories');
+      const mine = parsed.error.issues.filter(item => item.path[0] === 'reactions' || item.path[0] === 'memories' || item.path[0] === 'objectGroups');
       issue = `À compléter — ${describeError({ issues: mine.length ? mine : parsed.error.issues })}`;
       renderCard();
       return false;
@@ -446,7 +452,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     issue = '';
     pipette = undefined;
     picker = undefined;
-    if (next) showTab(next.kind === 'memory' ? 'memories' : next.kind === 'motion' ? 'motions' : next.kind === 'link' ? 'links' : 'reactions');
+    if (next) showTab(next.kind === 'memory' ? 'memories' : next.kind === 'motion' ? 'motions' : next.kind === 'group' ? 'groups' : next.kind === 'link' ? 'links' : 'reactions');
     take();
     renderList();
     renderCard();
@@ -466,6 +472,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     if (chosen?.kind === 'motion') {
       if (!(room?.motions ?? []).some(item => item.id === chosen!.id)) { chosen = undefined; return true; }
+      return false;
+    }
+    if (chosen?.kind === 'group') {
+      if (!(room?.objectGroups ?? []).some(item => item.id === chosen!.id)) { chosen = undefined; return true; }
       return false;
     }
     if (chosen?.kind === 'memory') {
@@ -488,6 +498,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     list.hidden = next !== 'reactions';
     memoriesBox.hidden = next !== 'memories';
     motionsBox.hidden = next !== 'motions';
+    groupsBox.hidden = next !== 'groups';
     linksBox.hidden = next !== 'links';
   }
 
@@ -544,6 +555,23 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const id = freshId(`quand-${memory.label}`, roomIds(room));
     const reaction: Reaction = { id, label: `Quand ${memory.label}`.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
     if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée.`)) choose({ kind: 'reaction', id });
+  }
+  /** GROUPES-1 (docs/215): a group of the objects of an action, or of the one selected in the view. */
+  function makeGroup(members: readonly string[], change: (room: Room, id: string) => Room = item => item) {
+    if (!room || !editing()) return;
+    if ((room.objectGroups ?? []).length >= REACTION_LIMITS.groups) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.groups} groupes d’objets.`);
+    const group = newGroup(room, members);
+    if (!save(change(withGroup(room, group), group.id), 'Groupe créé : donnez-lui un nom. Les autres actions le proposent dans « Groupes d’objets ».')) return;
+    choose({ kind: 'group', id: group.id });
+    card.querySelector<HTMLInputElement>('[data-key="label"]')?.select();
+  }
+  function groupOfSelected() {
+    if (!room || !editing()) return;
+    const picked = selectedObject();
+    const probe = picked && { id: '', label: '', members: [picked.id] };
+    const first = probe && groupActions(room, probe).length ? picked : undefined;
+    if (!first) return host.report('Sélectionnez d’abord dans la vue un objet qui se commande (une lampe, une porte…) : le groupe part de lui.');
+    makeGroup([first.id]);
   }
   function useModel(index: number) {
     const model = reactionModels[index];
@@ -713,6 +741,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   // ---- Fields of the card -----------------------------------------------------------------------
 
   const objectOptions = (filter: (entity: Room['entities'][number]) => boolean) => objects().filter(filter).map(item => [`e:${item.id}`, item.label] as const);
+  const groupOptions = () => (room?.objectGroups ?? []).filter(group => groupActions(room!, group).length).map(group => [`g:${group.id}`, group.label] as const);
   const memoryOptions = () => memories().map(item => [`m:${item.id}`, item.label] as const);
   const clipOptions = () => (room?.animations?.clips ?? []).map(clip => [`c:${clip.id}`, clip.label] as const);
 
@@ -901,6 +930,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function stepSubject(step: Step): string {
     const moving = motionSubject(step);
     if (moving) return moving;
+    if ('groupId' in step && step.groupId) return `g:${step.groupId}`;
     if ('entity' in step) return `e:${step.entity}`;
     if ('memory' in step) return `m:${step.memory}`;
     if ('clip' in step) return `c:${step.clip}`;
@@ -914,6 +944,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'e') {
       const entity = entityOf(id);
       return entity && room ? objectActions(room, entity).map(choice => [choice.value, choice.label, choice.make]) : [];
+    }
+    if (kind === 'g') {
+      const group = room?.objectGroups?.find(item => item.id === id);
+      return group ? groupActions(room!, group).map(choice => [choice.value, choice.label, choice.make]) : [];
     }
     if (kind === 'c') {
       const verbs = [['play', 'Jouer'], ['wait-clip', 'Attendre la fin de'], ['stop', 'Arrêter'], ['pause', 'Mettre en pause'], ['resume', 'Reprendre'], ['rewind', 'Remettre au début']] as const;
@@ -1185,7 +1219,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const picked = selectedObject();
     const order = picked && objectActions(room!, picked)[0];
     return pickerNode({ title: swap ? 'Changer cette action' : at < count ? `Insérer en position ${at + 1}` : 'Ajouter une action', search: 'Chercher une action', placeholder: 'Ouvrir porte, son, attendre…', nothing: 'Aucune action trouvée.', what: '1 · Quoi ?', which: '2 · Que fait-il ?' },
-      [{ id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectActions(room!, item).length > 0, orders) }, ...groups],
+      [{ id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectActions(room!, item).length > 0, orders) },
+        ...(groupOptions().length ? [{ id: 'groups', label: 'Groupes d’objets', icon: 'group' as const, items: groupOptions().map(([id, text]): PickItem => ({ id, label: text, hint: 'tous ses objets au même instant', icon: 'group', family: 'object', options: verbs(id) })) }] : []), ...groups],
       swap ? `${key}.${at}.subject` : `${key}.add`,
       picked && order ? { id: 'selected', label: `${order.label} « ${picked.label} »`, hint: 'l’objet sélectionné dans la vue', icon: 'pointer', family: 'object', act: () => add(order.make(), order.label) } : undefined);
   }
@@ -1252,6 +1287,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     line.append(start, grip, el('span', { class: 'rx-num', text: String(index + 1) }), glyph(stepIcons[family], family, stepFamilyNames[family]));
     line.append(opensPicker(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectActions(room!, item).length > 0) },
+      { group: 'Groupes d’objets', options: groupOptions() },
       { group: 'Temps', options: [['wait', 'Attendre'], ['wait-until', 'Attendre que…']] },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
@@ -1380,7 +1416,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       default: break;
     }
-    const targets = room && targetsField(room, key, step, REACTION_LIMITS.also, put);
+    const targets = room && targetsField(room, key, step, REACTION_LIMITS.also, put, {
+      open: id => choose({ kind: 'group', id }),
+      make: members => {
+        const reaction = draft!;
+        makeGroup(members, (made, id) => ({ ...made, reactions: reactions().map(item => (item.id === reaction.id
+          ? { ...reaction, do: editList(reaction.do, path, items => items.map((other, at) => (at === index ? givenTo(step as GroupStep, members, id) : other))) } : item)) }));
+      },
+    });
     if (targets) line.append(targets);
     const fields = room ? motionFields({
       room, key, put, report: text => host.report(text), pipette: pipetteButton,
@@ -1561,6 +1604,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
           const others = without(room!, 'motions');
           if (save((rest.length ? { ...others, motions: rest } : others) as Room, `Mouvement « ${motion.label} » supprimé (Ctrl+Z pour revenir).`)) choose(undefined);
         },
+        open: id => choose({ kind: 'reaction', id }),
+      }));
+    } else if (chosen?.kind === 'group') {
+      const group = room.objectGroups!.find(item => item.id === chosen!.id)!;
+      card.append(groupCard(room, group, {
+        editing: editing(), selected: host.selected(), issue, pipette: pipetteButton, report: text => host.report(text),
+        change: (next, what) => save(withGroup(room!, next), what),
+        remove: () => { if (save(withoutGroup(room!, group.id), `Groupe « ${group.label} » supprimé : ses actions gardent leurs objets (Ctrl+Z pour revenir).`)) choose(undefined); },
         open: id => choose({ kind: 'reaction', id }),
       }));
     } else if (chosen?.kind === 'link') {
@@ -1931,6 +1982,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       motionsBox.append(el('div', { class: 'rx-item', role: 'listitem' }, row));
     }
     if (!room.motions?.length) motionsBox.append(el('p', { class: 'rx-hint', text: 'Un mouvement enregistré se rejoue sur n’importe quel objet, depuis là où il est. Sur une action Mouvement d’une fiche : « Enregistrer comme mouvement ».' }));
+    groupsBox.replaceChildren(...(editing() ? [button('+ Groupe', { class: 'rx-add', 'data-rx-new-group': '', title: 'Un groupe qui part de l’objet sélectionné dans la vue' }, groupOfSelected)] : []),
+      ...groupRows(room, chosen?.kind === 'group' ? chosen.id : undefined, find.value, id => choose({ kind: 'group', id })));
+    q('[data-rx-count="groups"]').textContent = String(room.objectGroups?.length ?? 0);
     linksBox.replaceChildren(...stateLinkRows(room, chosen?.kind === 'link' ? chosen.id : undefined, find.value, linkHost));
     q('[data-rx-count="links"]').textContent = String(linksBox.querySelectorAll('[data-rx-link]').length);
     q('[data-rx-count="motions"]').textContent = String(room.motions?.length ?? 0);
