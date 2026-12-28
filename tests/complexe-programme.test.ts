@@ -22,6 +22,9 @@ test('Complexe ORCH-M : tirage + levier, voyants par cas, bloc qui clignote jusq
   const draw = Number(world.signalValue(PROGRAMME.draw)), total = Number(world.signalValue(PROGRAMME.total));
   expect(total).toBe(draw + Number(world.signalValue('act-levier')));
   expect(lit(world)).toBe(total >= 4 ? 2 : total === 3 ? 1 : 0);
+  // VALEURS-1: the sign reads the numbers just drawn.
+  const sign = room.entities.find(item => item.id === PROGRAMME.sign)!.mechanism as { text: string };
+  expect(world.words(sign.text)).toBe(`TIRAGE : ${draw}\nTOTAL : ${total}`);
   // The lever at its highest: both lamps whatever is drawn, after the block has counted its four flashes.
   expect(world.force('act-levier', 3)).toBe(true);
   settle(world, 0.2);

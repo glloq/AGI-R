@@ -8,6 +8,7 @@ import {
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
   type SayStyle,
 } from '../content/reactions';
+import { liveText } from '../content/live-text';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import type { ZiaMood, ZiaNetwork } from '../content/zia';
@@ -743,12 +744,12 @@ export class Reactions {
       case 'stop-motion': for (const clip of this.made.byEntity.get(step.entity) ?? []) this.host.clip('stop', clip); break;
       case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
-      case 'say': this.host.say(step.text, step.seconds, step.style); break;
+      case 'say': this.host.say(this.words(step.text), step.seconds, step.style); break;
       case 'zia': this.host.zia?.(step); break;
       case 'dialogue': this.host.dialogue?.(step.dialogue); break;
       case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'scores': this.host.scores?.(step.board); break;
-      case 'lose': this.host.lose?.(step.text); break;
+      case 'lose': this.host.lose?.(step.text && this.words(step.text)); break;
       case 'slime': this.host.slime?.(step.entity, step.order); break;
       case 'companion': this.host.companion?.(step); break;
       case 'clerk': this.host.clerk?.(step); break;
@@ -859,6 +860,11 @@ export class Reactions {
 
   memory(id: string): Signal | undefined {
     return this.state.memories[id];
+  }
+
+  /** VALEURS-1: a text with the values its memories have now. */
+  words(text: string): string {
+    return liveText(text, this.reader.declared, this.reader.memory);
   }
 
   /** The countdowns on the screen now: the counters shown to the player (`hud`) that are above zero. */

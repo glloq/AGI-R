@@ -31,7 +31,7 @@ export function mountPlan(
   const remove = inspector.querySelector<HTMLButtonElement>('[data-delete]')!;
   const rotate = inspector.querySelector<HTMLButtonElement>('[data-rotate]')!;
   const extra = mountEntityFields(inspector, textures, () => (room?.entities ?? [])
-    .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
+    .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })), () => room?.memories ?? []);
   let room: Room | undefined;
   let originX = 0;
   let originZ = 0;

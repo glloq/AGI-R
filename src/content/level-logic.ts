@@ -1,3 +1,4 @@
+import { shownMemories, textMemories, unknownValues } from './live-text';
 import { isSecondLeaf } from './approach-door';
 import type { Room } from './room';
 import type { Reaction } from './reactions';
@@ -107,6 +108,7 @@ function collect(value: unknown, refs: Refs): void {
     role(refs, o.entity, 'commands');
     if (Array.isArray(o.also)) for (const entity of o.also) role(refs, entity, 'commands');
     if (typeof o.memory === 'string') (memoryWrites.has(action) ? refs.memoriesWritten : refs.memoriesRead).add(o.memory);
+    if ((action === 'say' || action === 'lose') && typeof o.text === 'string') for (const id of textMemories(o.text)) refs.memoriesRead.add(id);
     if (action === 'send' && typeof o.message === 'string') refs.sent.add(o.message);
     if (action === 'dialogue' && typeof o.dialogue === 'string') refs.dialogues.add(o.dialogue);
     if (typeof o.clip === 'string') (clipStarts.has(action) ? refs.clipsStarted : refs.clipsRead).add(o.clip);
@@ -259,6 +261,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   }
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
+  for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (affichée)`);
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
   const memoryLines: LogicLine[] = memories.map(memory => {
     const w = writers.get(memory.id) ?? [];
@@ -321,6 +324,11 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     const open: LogicOpen = { at: 'memory', id: memory.id };
     if (writers.has(memory.id) && !readers.has(memory.id)) warnings.push({ text: `La mémoire ${quoted(memory.label)} est écrite, mais rien ne la lit.`, open });
     else if (!writers.has(memory.id) && readers.has(memory.id)) warnings.push({ text: `La mémoire ${quoted(memory.label)} est lue, mais rien ne l’écrit : elle garde sa valeur de départ.`, open });
+  }
+  for (const entity of room.entities) {
+    if (entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text') for (const value of unknownValues(entity.mechanism.text, memories)) {
+      warnings.push({ text: `${quoted(entity.label)} : « {${value}} » ne nomme aucune mémoire, le joueur lira ces accolades.`, open: { at: 'object', entity: entity.id } });
+    }
   }
   for (const clip of clips) {
     const usage = usages.get(clip.id);

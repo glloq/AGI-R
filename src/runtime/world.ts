@@ -3334,6 +3334,9 @@ export class World {
     return [...said.reverse(), ...this.speakers.current];
   }
 
+  /** VALEURS-1: a text with the values the memories it names have now. */
+  words(text: string): string { return this.reactions?.words(text) ?? text; }
+
   /** Countdowns shown to the player: counters of the level marked for the screen, while above zero. */
   countdowns(): readonly Countdown[] { return this.reactions?.countdowns() ?? []; }
 

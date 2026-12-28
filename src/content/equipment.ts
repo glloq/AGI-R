@@ -2,8 +2,10 @@
  * Equipment of the « Tracés » rail (lots CO-7 and CO-8, docs/67): speakers and cameras already
  * in the engine, listed with how each is tied to the logic of the level (wires or reactions).
  */
+import { shownText } from './live-text';
 import { lineName } from './conveyor-line';
 import { reactionEntities, type Reaction } from './reactions';
+import type { Memory } from './reactions';
 import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
@@ -328,6 +330,7 @@ interface EquipmentRoom {
   readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly jacks?: { readonly count: number; readonly angle: number } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly companion?: unknown; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown; readonly table?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
+  readonly memories?: readonly Memory[] | undefined;
 }
 
 export interface EquipmentItem {
@@ -395,7 +398,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const items = found.map(entity => {
     const mechanism = entity.mechanism ?? { type: '' };
     // A display (lot CO-1): what it shows, on one line.
-    const shown = mechanism.type !== 'decal' ? undefined : mechanism.content === 'text' ? mechanism.text?.replace(/\n/g, ' · ')
+    const shown = mechanism.type !== 'decal' ? undefined : mechanism.content === 'text' ? mechanism.text && shownText(mechanism.text, room.memories).replace(/\n/g, ' · ')
       : mechanism.content === 'document' ? mechanism.document?.title : mechanism.content === 'artwork' ? artworkNames[mechanism.artwork as keyof typeof artworkNames]
         : mechanism.content === 'symbol' ? `Symbole ${mechanism.symbol ?? ''}`.trim() : mechanism.texture?.startsWith('img-poster-') ? `Affiche du jeu « ${mechanism.texture.slice(11)} »` : 'Image';
     // A conveyor or an elevator (lots CO-5, CO-4): its speed, its run.

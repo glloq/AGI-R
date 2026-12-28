@@ -260,7 +260,7 @@ export const worldSnapshotSchema = z.strictObject({
     picks: z.optional(z.record(z.string().check(z.maxLength(140)), z.int().check(z.gte(1)))),
   })),
   /** LIENS-15: a reaction ended the play, for this reason (empty: none given). */
-  failure: z.optional(z.string().check(z.maxLength(80))),
+  failure: z.optional(z.string().check(z.maxLength(1000))),
   /** Statistics of the play (Z-12); absent while nothing was counted. */
   stats: z.optional(z.strictObject({
     values: z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))),
@@ -272,7 +272,7 @@ export const worldSnapshotSchema = z.strictObject({
     at: z.optional(z.number().check(z.gte(0))),
   })),
   /** Messages of the reactions being shown. */
-  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party', 'big'])) }))),
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(2000)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note', 'party', 'big'])) }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

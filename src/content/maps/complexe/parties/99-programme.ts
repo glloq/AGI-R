@@ -1,12 +1,13 @@
 // Complexe, the modular logic of Orchestrer (lot ORCH-M, docs/173): on the hall's west wall, the foot
 // pedal before the test controls starts a small programme. It draws a number, adds the notch of the lever
 // and lights no lamp, one or both by cases; for both, a block makes them blink until it has counted enough.
-// To try it: drive onto the pedal, set the lever higher (E), drive onto the pedal again. In Orchestrer: the puzzle « Programme ».
+// To try it: drive onto the pedal, set the lever higher (E), drive onto the pedal again. The sign and the messages
+// show the numbers (VALEURS-1). In Orchestrer: the puzzle « Programme ».
 import type { Entity } from '../../../room';
 import { onWestWall, ACTUATOR_WALL } from './99-actionneurs';
-import type { ComplexePart } from '../commun';
+import { WALL, type ComplexePart } from '../commun';
 
-export const PROGRAMME = { lamps: ['programme-voyant-1', 'programme-voyant-2'], draw: 'programme-tirage', total: 'programme-total', blinks: 'programme-eclats' } as const;
+export const PROGRAMME = { sign: 'programme-affiche', lamps: ['programme-voyant-1', 'programme-voyant-2'], draw: 'programme-tirage', total: 'programme-total', blinks: 'programme-eclats' } as const;
 const [one, two] = PROGRAMME.lamps;
 const light = (value: boolean, entity: string, ...also: string[]) => ({ do: 'set', entity, input: 'in', value, ...(also.length ? { also } : {}) }) as const;
 const atLeast = (value: number) => ({ mode: 'all', terms: [{ memory: PROGRAMME.total, compare: 'at-least', value }] }) as const;
@@ -17,6 +18,12 @@ export default {
       const lamp: Entity = onWestWall('lamp', id, `Voyant ${index + 1} du programme`, 2.5 + index * 0.4, 0.78);
       add(lamp);
     });
+    // VALEURS-1 (docs/214): the sign above the lamps shows two memories, painted again at each draw.
+    add({
+      id: PROGRAMME.sign, label: 'Affiche du programme', position: [WALL / 2 + 0.011, 1.05, 2.7], size: [0.02, 0.2, 0.7], color: '#1d2b33', solid: false, shape: 'box',
+      mechanism: { type: 'decal', facing: '+x', content: 'text', text: `TIRAGE : {${PROGRAMME.draw}}\nTOTAL : {${PROGRAMME.total}}`,
+        textStyle: { font: 'condensed', bold: true, align: 'center', background: '#e8ecef' }, support: 'plate', frame: 'none', clue: false, reveal: 'always' },
+    } as Entity);
   },
   memories: [
     { id: PROGRAMME.draw, label: 'Tirage du programme', kind: 'counter', min: 0, max: 3, initial: 0 },
@@ -31,8 +38,8 @@ export default {
       { do: 'wait', seconds: 0.4 },
       { do: 'choose', by: 'first', cases: [
         { if: atLeast(4), steps: [{ do: 'call', reaction: 'programme-gagne', wait: true }] },
-        { if: atLeast(3), steps: [light(true, one), { do: 'say', text: 'Un voyant : montez le levier.', seconds: 3 }] },
-      ], else: [{ do: 'say', text: 'Aucun voyant : montez le levier.', seconds: 3 }] },
+        { if: atLeast(3), steps: [light(true, one), { do: 'say', text: `Total {${PROGRAMME.total}} : un voyant. Montez le levier.`, seconds: 3 }] },
+      ], else: [{ do: 'say', text: `Total {${PROGRAMME.total}} : aucun voyant. Montez le levier.`, seconds: 3 }] },
     ] },
     { id: 'programme-gagne', label: 'Bloc : les deux voyants clignotent', group: 'Programme', when: [], rerun: 'restart', do: [
       { do: 'set-memory', memory: PROGRAMME.blinks, value: 0 },

@@ -1,3 +1,4 @@
+import { textMemories } from './live-text';
 import type { Entity } from './room';
 
 /** Faces painted in the frame of the room: turned by a free angle, such a box stays its own object. */
@@ -26,7 +27,8 @@ function standing({ mechanism }: Pick<Entity, 'mechanism'>) {
 /**
  * A plain poster: a bundled artwork, a picture (bundled or imported), a text, a symbol or a
  * paper, always shown, that neither glows (clue) nor serves as a projection screen. Such posters share the pages of one
- * picture atlas, each picture reduced to its size in the world.
+ * picture atlas, each picture reduced to its size in the world. A text that shows a memory
+ * (VALEURS-1) is painted again as it changes: it keeps its own picture.
  */
 export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
   const marking = entity.mechanism;
@@ -36,7 +38,7 @@ export function atlasPoster(entity: Pick<Entity, 'mechanism'>) {
     case 'texture': return marking.texture !== undefined;
     // Lot AF-2 (docs/77): plain texts, symbols and papers are painted once in the atlas too. A
     // large control board (`panel`) keeps its own sharper picture.
-    case 'text': return marking.text !== undefined || marking.board !== undefined;
+    case 'text': return !textMemories(marking.text).length && (marking.text !== undefined || marking.board !== undefined);
     case 'symbol': return marking.symbol !== undefined;
     case 'document': return marking.document !== undefined && marking.document.style !== 'panel';
   }
