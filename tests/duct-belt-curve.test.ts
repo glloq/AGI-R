@@ -44,16 +44,19 @@ describe('conduit à tapis courbe (docs/223)', () => {
     expect(curves(plan({ height: 0.8, beltCurve: { bank: 18 } }))[0]!.mechanism).toHaveProperty('curve.bank');
   });
 
-  it('un coin où le conduit monte garde ses tapis droits, un côté sans tapis aussi', () => {
+  it('un coin avant ou après une montée tourne en courbe aussi ; pas à côté d’un côté sans tapis', () => {
     expect(curves(plan({ beltSides: [0] }))).toEqual([]);
-    const climbing = plan({ levels: [0, 0.5, 1], incline: true });
-    expect(floorPlanEntities(climbing).some(item => item.id.includes('-belt-') || item.shape === 'curve')).toBe(true);
-    expect(() => roomSchema.parse(floorPlanRoom(climbing, 'tapis', 'Tapis'))).not.toThrow();
+    for (const levels of [[0, 0, 0.8], [0, 0.5, 1], [0.8, 0.8, 0], [0.5, 0, 0.5]]) {
+      const climbing = plan({ levels, incline: true, capped: [true, true] });
+      expect(checkFloorPlan(climbing)).toEqual([]);
+      expect(curves(climbing), levels.join()).toHaveLength(1);
+      expect(() => roomSchema.parse(floorPlanRoom(climbing, 'tapis', 'Tapis'))).not.toThrow();
+    }
   });
 
   for (const [name, duct] of [
     ['à plat, 34 cm', {}], ['à plat, rapide', { belt: 2.2 }], ['relevé, 60 cm', { height: 0.6, belt: 2.2, beltCurve: { bank: 18 } }], ['très relevé, large et haut', { height: 1, width: 1.2, belt: 3, beltCurve: { bank: 26 } }],
-    ['après une montée', { levels: [0, 0.5, 0.5], incline: true }], ['relevé, en hauteur', { levels: [0.6, 0.6, 0.6], height: 0.6, beltCurve: { bank: 26 } }],
+    ['après une montée', { levels: [0, 0.5, 0.5], incline: true }], ['avant une montée', { levels: [0, 0, 0.8], incline: true }], ['entre deux montées, relevé', { levels: [0, 0.5, 1], incline: true, height: 0.6, beltCurve: { bank: 26 } }], ['relevé, en hauteur', { levels: [0.6, 0.6, 0.6], height: 0.6, beltCurve: { bank: 26 } }],
   ] as const) for (const way of [1, -1]) it(`porte R-01 dans le virage : ${name}, ${way > 0 ? 'aller' : 'retour'}`, () => {
     const levels = 'levels' in duct ? duct.levels : [0, 0, 0];
     const made = plan({ ...duct, belt: way * ('belt' in duct ? duct.belt : 1.4), capped: [true, true] });

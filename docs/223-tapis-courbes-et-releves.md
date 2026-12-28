@@ -39,9 +39,14 @@ Les virages d'une ligne s'appellent `<ligne>-v<point>` ; ses tronçons gardent l
 
 Grand hall, au sol au sud : un tapis à flèches de 3 m/s avec un virage relevé de 26°. Passer « Virages » à « Courbe » le montre à plat : R-01 part vers l'extérieur.
 
+## Raccord des bandes
+
+Là où un tapis finit au début du suivant, dans le même sens et avec le même aspect, le motif continue sans saut et la bande ne plonge plus dans un tambour. `src/rendering/animation/belt-joins.ts` le trouve d'après la place des pièces : lignes tracées, pentes, conduits et tapis posés à la main se raccordent, sans rien d'enregistré dans le niveau. Calculé une fois en jeu, et à chaque tapis changé dans le Lab.
+
 ## Limites
 
 - Un virage fait un quart de tour ; les côtés suivent X ou Z.
-- Un coin de conduit où commence une montée, ou percé d'un trou, garde ses tapis à angle droit.
+- Un coin de conduit percé d'un trou, ou d'où part un autre conduit, garde ses tapis à angle droit. Un coin avant ou après une montée tourne en courbe comme les autres.
+- Des tapis posés en rond : les motifs se suivent partout, sauf à un endroit.
 - Les tapis au sol prolongés pièce par pièce (docs/168) et la cage d'escalier à tapis tournent toujours à angle droit.
 - Pas de moteur ni de prise à poser sur un virage : ils vont sur les tronçons droits.
