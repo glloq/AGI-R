@@ -70,7 +70,7 @@ import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
-import { manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
+import { HEAD_TICKS, manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -735,23 +735,25 @@ export function startSession(
       if (world.canExit(entity)) leave(entity.id);
     } else reachFor(entity, { type: 'interact', entity: entity.id });
   }
-  /** The control R-01's hand goes to (MAINS-6): its action, and the steps left before the hand touches it. */
-  let using: { action: WorldAction; ticks: number; gesture?: () => void } | undefined;
+  /** The control R-01's hand or head goes to (MAINS-6): its action, the steps left before it is touched, and how many are left when it sets off. */
+  let using: { action: WorldAction; ticks: number; at: number; gesture?: () => void } | undefined;
   /** E: the hand goes to the control, which acts once touched, half a second later. World says then whether R-01 is still there. */
   function reachFor(entity: Entity, action: WorldAction) {
     if (using) return;
     const hand = world.handFor(entity);
-    // The head taps at once (ACTIONS-1).
-    if (!hand || options.autopilot || (!hand.stand && (hand.head || world.body.mode === 'compact'))) {
+    if (!hand || options.autopilot || (!hand.stand && !hand.head && world.body.mode === 'compact')) {
       queue.push(action);
       return;
     }
+    // The hand, or the head (TETE-1): the control acts when it is touched.
+    const ticks = hand.head ? HEAD_TICKS : USE_TICKS;
+    const gesture = () => { if (hand.head) view.tapHead(world, entity); else view.operate(world, entity, hand.gesture); };
     if (hand.stand) {
       queue.push({ type: 'mode', mode: hand.stand });
-      using = hand.head ? { action, ticks: STAND_TICKS } : { action, ticks: STAND_TICKS + USE_TICKS, gesture: () => view.operate(world, entity, hand.gesture) };
+      using = { action, ticks: STAND_TICKS + ticks, at: ticks, gesture };
     } else {
-      using = { action, ticks: USE_TICKS };
-      view.operate(world, entity, hand.gesture);
+      using = { action, ticks, at: 0 };
+      gesture();
     }
   }
   /** The crank of several turns held (MAINS-7): E, T or its button keep it turning until let go. */
@@ -1672,7 +1674,7 @@ export function startSession(
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
     driven = drive[0] !== 0 || drive[1] !== 0;
     if (using) {
-      if (using.ticks === USE_TICKS) using.gesture?.();
+      if (using.ticks === using.at) using.gesture?.();
       if (--using.ticks <= 0) {
         actions.push(using.action);
         using = undefined;

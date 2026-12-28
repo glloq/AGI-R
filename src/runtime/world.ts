@@ -64,7 +64,7 @@ import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import type { Air } from './flight';
-import { canThrow, handGesture, handGets, type HandGesture } from '../content/hand-traits';
+import { canThrow, handGesture, handGets, headGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
@@ -4991,7 +4991,9 @@ export class World {
     if (this.handsTaken(entity, gesture)) return undefined;
     const at = this.where(entity), [w, h, d] = entity.size, [x, feet, z] = this.player;
     const far = Math.hypot(Math.max(0, Math.abs(at[0] - x) - w / 2), Math.max(0, Math.abs(at[2] - z) - d / 2));
-    const gets = (form: RobotModeId) => handGets(form, far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale);
+    // In a straitjacket, or its hands full, its head presses: its neck has a reach of its own (TETE-1).
+    const head = gesture === 'press' && this.headPresses(entity);
+    const gets = (form: RobotModeId) => head ? headGets(far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale) : handGets(form, far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale);
     if (gesture === 'press') {
       const pressing = this.pressForms(entity);
       if (mode !== 'compact') return pressing.includes(mode) && gets(mode) ? mode : undefined;
@@ -5051,7 +5053,8 @@ export class World {
       }
     }
     const low = this.where(found)[1] - found.size[1] / 2 - this.player[1];
-    const gets = (form: RobotModeId) => handGets(form, 0.2 * this.size.scale, low, low + found!.size[1], this.size.scale);
+    const head = handGesture(found) === 'press' && this.headPresses(found);
+    const gets = (form: RobotModeId) => head ? form === 'tall' && headGets(0.2 * this.size.scale, low, low + found!.size[1], this.size.scale) : handGets(form, 0.2 * this.size.scale, low, low + found!.size[1], this.size.scale);
     const high = !gets(this.body.mode === 'compact' ? 'tall' : this.body.mode);
     const form = high ? this.robotModes.find(mode => mode !== 'compact' && gets(mode)) : undefined;
     return { entity: found, high, ...(form ? { form } : {}) };
