@@ -4,6 +4,7 @@ import { followLinePieces, curveFor, curveRadius, lineEntities, lineHold, linePa
 import { conveyorLegBodies } from '../src/content/conveyor-frame';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
+import { withDrawnBoxes } from '../src/content/drawn-boxes';
 import { createPiece } from '../src/content/pieces';
 import type { Entity, Room } from '../src/content/room';
 import { World } from '../src/runtime/world';
@@ -150,6 +151,25 @@ describe('tapis courbes : ce qu’ils portent', () => {
     const world = new World(room);
     run(world, 6);
     const at = world.position(room.entities.find(item => item.id === 'caisse')!);
+    expect(at[2]).toBeGreaterThan(1.2);
+    expect(Math.abs(at[0])).toBeLessThan(0.15);
+  });
+
+  it('un tabouret aux boîtes dessinées (docs/208) fait le tour sur ses pieds', () => {
+    let room = laid(shell(), { id: 'l', points: path(1, 1), width: 0.8, curve: { radius: 1 } });
+    const size: [number, number, number] = [0.4, 0.4, 0.4];
+    const leg = (x: number, z: number) => ({ min: [x, 0, z] as typeof size, max: [x + 0.05, 0.35, z + 0.05] as typeof size });
+    const stool = withDrawnBoxes({ ...createPiece({ entities: [] }, 'push-block', -2, 0), id: 'tabouret', size, position: [-2, 0.26, 0] } as Entity,
+      [{ min: [0, 0.35, 0], max: size }, leg(0, 0), leg(0.35, 0), leg(0, 0.35), leg(0.35, 0.35)]);
+    room = roomSchema.parse({ ...room, spawn: [4, 0.06, -4], entities: [...room.entities, stool] });
+    const world = new World(room);
+    expect(world.bodies.filter(body => body.id === 'tabouret')).toHaveLength(5);
+    let turned = 0;
+    const whole = room.entities.find(item => item.id === 'tabouret')!;
+    run(world, 6, () => { turned = Math.max(turned, Math.abs(world.blockAngle(whole))); });
+    const at = world.position(whole);
+    expect(turned).toBeGreaterThan(1);
+    expect(at[1]).toBeCloseTo(0.26, 2);
     expect(at[2]).toBeGreaterThan(1.2);
     expect(Math.abs(at[0])).toBeLessThan(0.15);
   });
