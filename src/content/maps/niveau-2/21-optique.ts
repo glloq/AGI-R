@@ -60,15 +60,14 @@ export default {
   entities: ({ structure, put, add }) => {
     const [z0, z1, z2] = BOOTH.z, inside = BOOTH.front + 0.025;
     // ---- Chart 1, far away: its last line is read with the zoom, from the barrier.
-    const line = (id: string, text: string, y: number, height: number, width: number) => sign(id, text, [15.895, y, CHART.z], 'west', [width, height], { background: '#fdfdf8', color: '#15191c', font: 'sans' });
     add(
-      box('mire-fond', 'Planche 1', [15.91, CHART.y, CHART.z], [0.02, 1.5, 1.1], '#fdfdf8', { solid: false }),
-      sign('mire-titre', 'PLANCHE 1', [15.895, 1.85, CHART.z], 'west', [1.1, 0.2], { background: NAVY }),
-      line('mire-1', 'Z', 1.45, 0.34, 0.5), line('mire-2', 'I N D', 1.16, 0.2, 0.8), line('mire-3', 'U S T R', 0.95, 0.13, 0.7), line('mire-4', 'I E S . R H', 0.79, 0.09, 0.6),
-      line('mire-5', 'M E R C I . D E', 0.65, 0.07, 0.6),
+      sign('mire-titre', 'PLANCHE 1', [15.887, 1.6, CHART.z], 'west', [1.1, 0.2], { background: NAVY }),
+      sign('mire-lignes', 'Z\nI N D\nU S T R\nI E S . R H', [15.893, 1.1, CHART.z], 'west', [0.96, 0.8], { background: '#fdfdf8', color: '#15191c', font: 'sans', taper: true }),
+      sign('mire-5', 'M E R C I . D E', [15.893, 0.62, CHART.z], 'west', [0.6, 0.07], { background: '#fdfdf8', color: '#15191c', font: 'sans' }),
       // The word: on a yellow band that says where to aim, black and thick enough for a phone at full zoom.
       sign('mire-mot', WORDS.far, [15.89, CHART.word, CHART.z], 'west', [0.3, 0.062], { background: '#ffe95e', color: '#000000', font: 'sans' }),
     );
+    put('kit:eye-board', 'mire-fond', 'Planche 1', [15.91, CHART.z], { position: [15.91, CHART.y, CHART.z], size: [0.03, 1.5, 1.1], solid: false }, 3);
     // ---- Charts 2 and 3: a word at the back of a booth, seen through its slot.
     // The first partition goes on to the east wall: it shuts the reading lane too.
     for (const [k, z, to] of [[1, z0, 15.92], [2, z1, BOOTH.back], [3, z2, BOOTH.back]] as const) add(box(`cabine-cloison-${k}`, 'Cloison d’examen', [(inside + to) / 2, BOOTH.height / 2, z], [to - inside, BOOTH.height, 0.05], PANEL));

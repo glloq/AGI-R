@@ -62,11 +62,8 @@ function collar({ id, label, z, width, tint }: (typeof HOLES)[number]): Entity[]
   return [{ ...ring, position: [HOLE_X + 0.6 / 4, y, z] }, { ...dark, ...flat, id: 'fond-triangle', label: `Trou · ${label}`, position: [HOLE_X + 0.36 / 4, TABLE.top + 0.003, z], color: '#14181b' } as Entity];
 }
 
-/** A giant wooden toy block with its letter. */
-const toy = (id: string, letter: string, [x, y, z]: readonly [number, number, number], size: number, tint: string, way: 'south' | 'west' | 'north'): Entity[] => [
-  smooth(`jouet-${id}`, `Cube géant « ${letter} »`, [x, y + size / 2, z], [size, size, size], tint),
-  sign(`jouet-${id}-lettre`, letter, way === 'west' ? [x - size / 2 - 0.006, y + size / 2, z] : [x, y + size / 2, z + (way === 'south' ? 1 : -1) * (size / 2 + 0.006)], way, [size * 0.7, size * 0.7], { background: '#fff6dc', color: tint }),
-];
+/** A giant wooden toy block and its letter, which looks north. */
+const TOYS = [['z', 'Z', 20.75, 0, 9.3, 0.8, '#2f7fd0'], ['i', 'I', 21.7, 0, 9.35, 0.7, '#d8452e'], ['a', 'A', 21.2, 0.8, 9.35, 0.6, '#3f9a4a']] as const;
 
 /** Something for the piece being sorted (`tri-rang`: 0 to 2). */
 const current = (steps: (piece: string) => Step[]): Step => first([0, 1].map(rank => [[{ memory: 'tri-rang', compare: 'equal', value: rank }], steps(PIECES[rank]!.id)] as const), steps(PIECES[2].id));
@@ -134,7 +131,10 @@ export default {
     put('kit:strobe-siren', 'sirene-tri', 'Avertisseur', [29.7, 2.3], { position: [29.7, 1.6, 2.15], mechanism: { type: 'lamp' } });
     put('kit:parts-bin', 'bac-1', 'Bac de pièces refusées', [22.5, 9.4], {}, 2);
     put('kit:stacked-boxes', 'cartons-tri', 'Cartons de triangles (surplus)', [29.4, 9.4]);
-    add(...toy('z', 'Z', [20.75, 0, 9.3], 0.8, '#2f7fd0', 'north'), ...toy('i', 'I', [21.7, 0, 9.35], 0.7, '#d8452e', 'north'), ...toy('a', 'A', [21.2, 0.8, 9.35], 0.6, '#3f9a4a', 'north'));
+    for (const [id, letter, x, y, z, size, color] of TOYS) {
+      put('kit:letter-block', `jouet-${id}`, `Cube géant « ${letter} »`, [x, z], { position: [x, y + size / 2, z], size: [size, size, size], color });
+      add(sign(`jouet-${id}-lettre`, letter, [x, y + size / 2, z - size / 2 - 0.006], 'north', [size * 0.7, size * 0.7], { background: '#fff6dc', color }));
+    }
     put('kit:emergency-stop', 'arret-tri', 'Arrêt d’urgence (décoratif)', [22.35, 2.14], { position: [22.35, 0.92, 2.14], mechanism: { type: 'timed-button', seconds: 3 } });
     add(
       sign('test-1', 'TEST 1 · CHAQUE CHOSE À SA PLACE', [24.6, 2.6, 2.085], 'south', [3.6, 0.36]),

@@ -464,7 +464,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * v31 (docs/43): a number that remembers. +1 each time `up` turns on, −1 for `down`, back to
    * `min` while `reset` is on. Kept between `min` and `max`: it stops there, or goes round (`wrap`).
    */
-  z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false) }),
+  /** `memory` (docs/206): it shows this counter of the level, the time left of a race, instead of counting. */
+  z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false), memory: z.optional(id) }),
   /**
    * v31 (docs/43): what the level itself says. `started`: on from the first step of the level;
    * `complete`: every objective is proven; `objective`: the step `step` of the objectives is.
@@ -654,6 +655,8 @@ const mechanisms = z.discriminatedUnion('type', [
       align: z._default(z.enum(['left', 'center', 'right']), 'center'),
       size: z.optional(num(0.2, 1)),
       background: z.optional(color),
+      /** Each line smaller than the one above (an eye chart; docs/206). */
+      taper: z.optional(z.literal(true)),
     })),
     symbol: z.optional(z.enum(markingSymbols)),
     /** Picture of a `texture` marking: imported texture (tex-…) or bundled image (img-…). */

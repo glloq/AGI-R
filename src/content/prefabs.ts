@@ -9,6 +9,7 @@ import { doorPrefabs2 } from './door-prefabs-2';
 import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
 import { dressedPrefabs } from './dressed-prefabs';
+import { stagePrefabs } from './stage-prefabs';
 import { electricCabinetPrefab } from './electric-cabinet-prefab';
 import { dieselCabinet } from './diesel-cabinet-prefab';
 import { serverRowPrefab } from './server-row-prefab';
@@ -73,6 +74,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...speakerPrefabs,
   // Lot HABILLAGE-1: bare kit furniture dressed with other kit objects (dressed-prefabs.ts).
   ...dressedPrefabs,
+  // Lot OBJETS-1 (docs/206): what goes on a stage, in a race or an exam (stage-prefabs.ts).
+  ...stagePrefabs,
   // Lot P-5: courses of platforms in one click (course-prefabs.ts).
   ...coursePrefabs,
   // Lots E-7a, E-7b: game screens, no longer offered (greg 2026-12-23: games only on the arcade

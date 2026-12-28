@@ -6,6 +6,7 @@
 import { turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity, Room } from '../../room';
 import { add as addTo, call, first, painted, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
+import { form } from '../niveau-1/surfaces';
 import { box, INK, NAVY, PAPER } from './commun';
 
 /** Length of the first and of the last sequence. */
@@ -16,14 +17,16 @@ const BAY = { x: 3.5, north: 11.7, south: 13.3, middle: 12.5, mouth: 4.35 } as c
 const TRAVEL = 0.06;
 /** How near the middle of R-01 comes to a pad's frame when its head pushes it (m): its radius and a little. */
 const TOUCH = 0.3;
+/** Height of the middle of her dial (m). */
+const DIAL = 1.37;
 
 interface Pad { readonly id: string; readonly label: string; readonly tint: string; readonly hertz: number; readonly at: readonly [number, number]; readonly size: readonly [number, number]; readonly way: readonly [number, number]; readonly zone: readonly [number, number, number, number]; readonly lamp: readonly [number, number] }
 /** Seen from the door: left, front left, front right, right. `way`: where the pad sinks; `zone`: x and z it is pushed from; `lamp`: its quarter of the disc on the wall. */
 export const PADS: readonly Pad[] = [
-  { id: 'vert', label: 'verte', tint: '#0f5c28', hertz: 392, at: [3.98, BAY.south - TRAVEL / 2], size: [0.7, TRAVEL], way: [0, 1], zone: [3.72, 4.34, BAY.south - TOUCH, BAY.south], lamp: [0.23, 1.63] },
-  { id: 'rouge', label: 'rouge', tint: '#7c1712', hertz: 330, at: [BAY.x + TRAVEL / 2, 12.87], size: [TRAVEL, 0.7], way: [-1, 0], zone: [BAY.x, BAY.x + TOUCH, BAY.middle, BAY.south - TOUCH], lamp: [0.23, 1.17] },
-  { id: 'jaune', label: 'jaune', tint: '#8a6a00', hertz: 262, at: [BAY.x + TRAVEL / 2, 12.13], size: [TRAVEL, 0.7], way: [-1, 0], zone: [BAY.x, BAY.x + TOUCH, BAY.north + TOUCH, BAY.middle], lamp: [-0.23, 1.17] },
-  { id: 'bleu', label: 'bleue', tint: '#123a80', hertz: 196, at: [3.98, BAY.north + TRAVEL / 2], size: [0.7, TRAVEL], way: [0, -1], zone: [3.72, 4.34, BAY.north, BAY.north + TOUCH], lamp: [-0.23, 1.63] },
+  { id: 'vert', label: 'verte', tint: '#0f5c28', hertz: 392, at: [3.98, BAY.south - TRAVEL / 2], size: [0.7, TRAVEL], way: [0, 1], zone: [3.72, 4.34, BAY.south - TOUCH, BAY.south], lamp: [0.2, DIAL + 0.2] },
+  { id: 'rouge', label: 'rouge', tint: '#7c1712', hertz: 330, at: [BAY.x + TRAVEL / 2, 12.87], size: [TRAVEL, 0.7], way: [-1, 0], zone: [BAY.x, BAY.x + TOUCH, BAY.middle, BAY.south - TOUCH], lamp: [0.2, DIAL - 0.2] },
+  { id: 'jaune', label: 'jaune', tint: '#8a6a00', hertz: 262, at: [BAY.x + TRAVEL / 2, 12.13], size: [TRAVEL, 0.7], way: [-1, 0], zone: [BAY.x, BAY.x + TOUCH, BAY.north + TOUCH, BAY.middle], lamp: [-0.2, DIAL - 0.2] },
+  { id: 'bleu', label: 'bleue', tint: '#123a80', hertz: 196, at: [3.98, BAY.north + TRAVEL / 2], size: [0.7, TRAVEL], way: [0, -1], zone: [3.72, 4.34, BAY.north, BAY.north + TOUCH], lamp: [-0.2, DIAL + 0.2] },
 ];
 
 /** The toy greg wanted here (2026-12-27), on a low stand that whoever comes in sees on the right. */
@@ -50,23 +53,20 @@ export default {
     ...RANKS.map(rank => ({ id: note(rank), label: `SIMONE : touche ${rank + 1} de la séquence`, kind: 'counter' as const, min: 0, max: PADS.length - 1, initial: 0 })),
   ],
   entities: ({ put, add }) => {
-    const shell = '#23272c', H = 0.56;
+    const shell = '#23272c';
+    // ---- Her body, open to the door, and her dial: the frames behind the pads stop R-01 where its head has pushed them in.
+    put('kit:simon-cabinet', 'simone', 'SIMONE', [3.72, BAY.middle], { position: [3.72, 0.96, BAY.middle], size: [1.24, 1.92, 2.2], color: shell }, 1);
     add(
-      // ---- Her body: the frames behind the pads stop R-01 where its head has pushed them in.
-      box('simone-dos', 'SIMONE', [3.3, H / 2, BAY.middle], [0.4, H, 2.2], shell),
-      box('simone-flanc-sud', 'SIMONE', [3.92, H / 2, BAY.south + 0.15], [0.84, H, 0.3], shell),
-      box('simone-flanc-nord', 'SIMONE', [3.92, H / 2, BAY.north - 0.15], [0.84, H, 0.3], shell),
       ...PADS.map(({ id, label, tint, at, size }) => box(`simone-${id}`, `Touche ${label}`, [at[0], 0.27, at[1]], [size[0], 0.44, size[1]], tint, { solid: false })),
       // ---- Her face on the wall: the same four colours, seen from the door.
-      box('simone-visage', 'Cadran de SIMONE', [3.11, 1.4, BAY.middle], [0.05, 1.04, 1.04], shell, { solid: false }),
-      ...PADS.map(({ id, label, tint, lamp: [dz, y] }) => ({ ...box(`simone-voyant-${id}`, `Voyant ${label}`, [3.145, y, BAY.middle + dz], [0.03, 0.4, 0.4], tint, { solid: false }), mechanism: { type: 'lamp' }, soundCues: { lamp: `son-simone-${id}` } }) as unknown as Entity),
-      sign('simone-nom', 'SIMONE', [3.165, 1.4, BAY.middle], 'east', [0.5, 0.13], { background: shell, color: '#ffffff' }),
+      ...PADS.map(({ id, label, tint, lamp: [dz, y] }) => ({ ...box(`simone-voyant-${id}`, `Voyant ${label}`, [3.165, y, BAY.middle + dz], [0.03, 0.34, 0.34], tint, { solid: false }), mechanism: { type: 'lamp' }, soundCues: { lamp: `son-simone-${id}` } }) as unknown as Entity),
+      sign('simone-nom', 'SIMONE', [3.19, DIAL, BAY.middle], 'east', [0.5, 0.13], { background: shell, color: '#ffffff' }),
       sign('simone-plaque', 'SIMONE A FORMÉ 17 STAGIAIRES.\nELLE N’EN RECONNAÎT AUCUN.', [3.115, 2.14, BAY.middle], 'east', [1.9, 0.3], { background: PAPER, color: INK }),
-      sign('simone-regle', 'REGARDEZ. PUIS POUSSEZ AVEC LA TÊTE.', [3.115, 0.74, BAY.middle], 'east', [2, 0.18], { background: NAVY }),
+      sign('simone-regle', 'REGARDEZ. PUIS POUSSEZ AVEC LA TÊTE.', [3.14, 0.7, BAY.middle], 'east', [2, 0.18], { background: NAVY }),
       { ...painted('sol-simone', 'ICI', [5.1, BAY.middle], [0.6, 0.3], '#ffffff'), yaw: 1 } as Entity,
       // ---- The Z-PET on its stand.
-      box('z-pet-socle', 'Socle du Z-PET', [PET.x, PET.stand / 2, PET.z], [0.62, PET.stand, 0.5], '#5a3d66'),
-      sign('z-pet-nom', 'Z-PET · NE PAS NOURRIR', [PET.x, PET.stand / 2, PET.z + 0.258], 'south', [0.56, 0.13], { background: PAPER, color: INK }),
+      form('z-pet-socle', 'Socle du Z-PET', 'plinth', { w: 0.62, h: PET.stand, d: 0.5 }, [PET.x, PET.stand / 2, PET.z], '#5a3d66', { solid: true, surface: undefined } as Partial<Entity>),
+      sign('z-pet-nom', 'Z-PET · NE PAS NOURRIR', [PET.x, PET.stand / 2, PET.z + 0.236], 'south', [0.52, 0.12], { background: PAPER, color: INK }),
       zone('zone-simone', 'Zone · devant SIMONE', [4.9, 0.5, BAY.middle], [1.2, 1, 1.5]),
       zone('zone-simone-loin', 'Zone · la réserve', [5, 0.5, 11.25], [3.8, 1, 5.3]),
       ...PADS.map(({ id, label, zone: [x0, x1, z0, z1] }) => zone(`zone-simone-${id}`, `Zone · touche ${label}`, [(x0 + x1) / 2, 0.5, (z0 + z1) / 2], [x1 - x0, 1, z1 - z0])),

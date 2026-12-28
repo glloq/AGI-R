@@ -138,8 +138,8 @@ export const flat = (id: string, label: string, [x, y, z]: readonly [number, num
   mechanism: { type: 'decal', facing: FACING[way], frame: 'none', clue: false, reveal: 'always', ...mechanism }, ...extra,
 } as Entity);
 
-interface TextLook { readonly font?: string; readonly background?: string; readonly color?: string; readonly align?: string; readonly size?: number }
-const textStyle = ({ font = 'condensed', background, align = 'center', size }: TextLook) => ({ font, bold: true, align, ...(background ? { background } : {}), ...(size ? { size } : {}) });
+interface TextLook { readonly font?: string; readonly background?: string; readonly color?: string; readonly align?: string; readonly size?: number; readonly taper?: boolean }
+const textStyle = ({ font = 'condensed', background, align = 'center', size, taper }: TextLook) => ({ font, bold: true, align, ...(background ? { background } : {}), ...(size ? { size } : {}), ...(taper ? { taper } : {}) });
 /** Words on a wall. */
 export const sign = (id: string, text: string, at: readonly [number, number, number], way: Way, size: readonly [number, number], look: TextLook = {}): Entity =>
   flat(id, `Panneau · ${text.replaceAll('\n', ' ')}`.slice(0, 80), at, way, size, { content: 'text', text, textStyle: textStyle({ background: '#1f4f6f', ...look }) }, { color: look.color ?? '#ffffff' });

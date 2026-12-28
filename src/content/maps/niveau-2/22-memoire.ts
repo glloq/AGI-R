@@ -62,23 +62,21 @@ export default {
     );
     // ---- The desk, south-east: six buttons in front of R-01, one lamp a sign.
     add(
-      box('pupitre-memoire', 'Pupitre de restitution', [DESK.x, DESK.top / 2, DESK.z], [2.7, DESK.top, 0.5], '#8e8a80'),
       sign('pupitre-titre', 'RESTITUEZ LA COMBINAISON A', [DESK.x, 1.42, 13.915], 'north', [2.7, 0.24], { background: NAVY }),
       ...SIGNS.map((name, k) => symbol(`touche-symbole-${name}`, 'Symbole du bouton', name, [buttonX(k), 0.56, DESK.z - 0.258], 'north', 0.24, TINT[name])),
-      ...SIGNS.map((name, k) => box(`touche-fond-${name}`, 'Fond du symbole', [buttonX(k), 0.56, DESK.z - 0.252], [0.28, 0.28, 0.006], '#fdfdf8', { solid: false })),
       { ...painted('sol-pupitre', 'RESTITUTION', [DESK.x, 12.35], [1.7, 0.26], '#ffffff'), yaw: 2 },
       zone('zone-pupitre', 'Zone · pupitre de restitution', [DESK.x, 0.5, 12.6], [3, 1, 1.6]),
       zone('zone-coin', 'Zone · derrière la cloison', [8.5, 0.5, 9.8], [2.7, 1, 3.4]),
     );
+    put('kit:symbol-desk', 'pupitre-memoire', 'Pupitre de restitution', [DESK.x, DESK.z], { position: [DESK.x, DESK.top / 2, DESK.z], size: [2.7, DESK.top, 0.5] }, 2);
     SIGNS.forEach((name, k) => put('kit:wall-button', `touche-${name}`, `Bouton « ${{ circle: 'rond', triangle: 'triangle', star: 'étoile', square: 'carré', bolt: 'éclair', cross: 'croix' }[name]} »`, [buttonX(k), DESK.z - 0.275],
       { position: [buttonX(k), 0.32, DESK.z - 0.275], size: [0.13, 0.13, 0.05], color: TINT[name], mechanism: { type: 'timed-button', seconds: 0.4 } }, 2));
     MOTIF.forEach((_, k) => put('kit:signal-lamp', `motif-voyant-${k + 1}`, `Voyant ${k + 1} de la combinaison`, [DESK.x + 0.6 - k * 0.3, DESK.z], { position: [DESK.x + 0.6 - k * 0.3, DESK.top + 0.08, DESK.z], mechanism: { type: 'lamp' } }));
     // ---- The display and its shutter.
     if (INSPECTION) {
+      put('kit:showcase', 'presentoir', 'Présentoir', [DISPLAY.x, DISPLAY.z], { position: [DISPLAY.x, DISPLAY.top / 2, DISPLAY.z], size: [0.56, DISPLAY.top, 3.1] }, 1);
       add(
-        box('presentoir', 'Présentoir', [DISPLAY.x, DISPLAY.top / 2, DISPLAY.z], [0.56, DISPLAY.top, 3.1], '#b9b2a4'),
-        sign('planche-b', 'B · SIX PIÈCES CONFORMES', [7.085, 1.25, DISPLAY.z], 'east', [2.9, 0.24], { background: NAVY }),
-        ...PIECES.map((_, k) => sign(`place-${k + 1}`, String(k + 1), [DISPLAY.x + 0.286, 0.18, placeZ(k + 1)], 'east', [0.18, 0.18], { background: PAPER, color: INK })),
+        sign('planche-b', 'B · SIX PIÈCES CONFORMES', [7.085, 1.17, DISPLAY.z], 'east', [2.9, 0.24], { background: NAVY }),
         // Shut, the shutter hides the six places; it waits above them.
         { id: 'rideau', label: 'Rideau du présentoir', position: [DISPLAY.x + 0.25, 1.62, DISPLAY.z], size: [0.04, 0.62, 3.1], color: '#6e6483', solid: true, surface: { material: 'corrugated', tint: '#6e6483' }, mechanism: { type: 'door', travel: [0, -1.01, 0], seconds: 0.7 } } as unknown as Entity,
         box('rideau-coffre', 'Coffre du rideau', [DISPLAY.x + 0.25, 1.98, DISPLAY.z], [0.2, 0.14, 3.2], '#4f4860', { solid: false }),

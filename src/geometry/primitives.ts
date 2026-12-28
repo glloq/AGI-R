@@ -6,6 +6,7 @@ import { buildWorktable } from './worktable';
 import { buildCabinet } from './cabinet';
 import { buildConsole } from './console';
 import { buildCounter } from './counter';
+import { buildCurtain, buildPlinth } from './stage';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -213,11 +214,11 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform' | 'stair-rail' | 'shelving' | 'worktable' | 'cabinet' | 'console' | 'counter';
+  | 'platform' | 'stair-rail' | 'shelving' | 'worktable' | 'cabinet' | 'console' | 'counter' | 'plinth' | 'curtain';
 
 export interface PrimitiveSpec {
   readonly label: string;
-  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms' | 'furniture';
+  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms' | 'furniture' | 'stage';
   readonly params: readonly PrimitiveParam[];
   /** Main axis of the generator, turned by the `axis` parameter. */
   readonly axis: Axis;
@@ -322,6 +323,15 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
       count('ret', 'Retour en L (éléments)', 0, 0, 4), count('sink', 'Évier (n° de l’élément, 0 = aucun)', 0, 0, 12), count('drawers', 'Tiroirs', 0, 0, 1),
       count('style', 'Style (blanc, inox, bois, labo)', 0, 0, 3)],
     build: p => buildCounter(p) },
+  // Lot OBJETS-1 (docs/206): what shows something off, in « Formes ».
+  plinth: { label: 'Socle réglable', family: 'stage', axis: 'y',
+    params: [size('w', 'Largeur', 0.6), size('h', 'Hauteur', 0.5, 2), size('d', 'Profondeur', 0.6), count('kind', 'Forme (carrée, ronde)', 0, 0, 1),
+      count('style', 'Style (uni, dessus clair, bois, noir et or)', 0, 0, 3)],
+    build: p => buildPlinth(p) },
+  curtain: { label: 'Rideau réglable', family: 'stage', axis: 'y',
+    params: [size('w', 'Largeur', 2, 6), size('h', 'Hauteur', 2.2, 6), { key: 'open', label: 'Ouverture (0 = fermé, 1 = ouvert)', min: 0, max: 1, step: 0.05, value: 0 },
+      count('side', 'Tissu (deux pans, à gauche, à droite)', 0, 0, 2), count('rod', 'Tringle', 1, 0, 1)],
+    build: p => buildCurtain(p) },
 };
 
 /** Default parameters of a primitive. */

@@ -3,7 +3,7 @@
 // stands along the walls, out of the lines of sight of the tests and of the path of R-01.
 import { poster, painted, shutPlates, sign, type NiveauPart } from '../niveau-1/commun';
 import { band, covering, framed, glow, hung, round, symbol } from '../niveau-1/surfaces';
-import { box, INK, NAVY, PAPER, ROOMS, SHUT_DOORS, YELLOW } from './commun';
+import { INK, NAVY, PAPER, ROOMS, SHUT_DOORS, YELLOW } from './commun';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 type Point = readonly [x: number, y: number, z: number];
@@ -91,12 +91,9 @@ function sport({ put, add }: Kit) {
       sign(`sponsor-n-${k + 1}`, text, [x, 0.55, 17.932], 'north', [1.8, 0.42], { background, color }), sign(`sponsor-s-${k + 1}`, text, [x, 0.55, 16.068], 'south', [1.8, 0.42], { background, color }),
     ]),
     // The podium of the arrival: three steps, one candidate.
-    ...([[0.88, 0.42, '1', YELLOW], [0.38, 0.28, '2', '#c9d2d8'], [1.38, 0.18, '3', '#c98a55']] as const).flatMap(([x, height, text, tint]) => [
-      box(`podium-${text}`, `Podium, marche ${text}`, [x, height / 2, 23.62], [0.48, height, 0.46], tint),
-      sign(`podium-nom-${text}`, text, [x, height / 2, 23.385], 'north', [0.16, 0.14], { background: tint, color: INK }),
-    ]),
     sign('podium-mot', 'LE PODIUM EST COMPLET', [0.85, 1.62, 23.915], 'north', [1.4, 0.2], { background: NAVY }),
   );
+  put('kit:winners-podium', 'podium', 'Podium', [0.88, 23.62], { position: [0.88, 0.21, 23.62], size: [1.48, 0.42, 0.46] }, 2);
   put('kit:trophy-cabinet', 'vitrine-trophees', 'Trophées (loués)', [0.3, 19.3], {}, 1);
   for (const [k, x] of [4.6, 11.4, 15.8, 20.2].entries()) put('kit:truss-beam', `ferme-${k + 1}`, 'Poutre du stade', [x, 18.95], { position: [x, 3.68, 18.95], size: [0.1, 0.4, 9.7] }, 1);
 }

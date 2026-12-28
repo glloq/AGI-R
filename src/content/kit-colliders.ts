@@ -31,9 +31,16 @@ export const underColliders: Readonly<Record<string, readonly (readonly number[]
   'clothes-rail': [[0.673, 0.1671, 0.25, 0.827, 0.3435, 0.75], [0.04, 0.1529, 0.356, 0.96, 0.1671, 0.644], [0.9514, 0.0013, 0.05, 0.9686, 0.9929, 0.95], [0.0314, 0.0013, 0.05, 0.0486, 0.9929, 0.95], [0.3611, 0.5459, 0.1, 0.6375, 0.9459, 0.9], [0.04, 0.9259, 0.2, 0.96, 1, 0.8], [0.1225, 0.3259, 0.1, 0.2775, 0.9259, 0.9], [0.7225, 0.3759, 0.1, 0.8789, 0.9459, 0.9]],
 };
 
+/** Objects R-01 climbs on or rolls into (docs/206): the steps of a podium, the bay of a Simon. Same fractions. */
+const shapedColliders: Readonly<Record<string, readonly (readonly number[])[]>> = {
+  'winners-podium': [[0, 0, 0, 0.3333, 0.67, 1], [0.3333, 0, 0, 0.6667, 1, 1], [0.6667, 0, 0, 1, 0.43, 1]],
+  'simon-cabinet': [[0, 0, 0, 1, 0.29, 0.32], [0, 0, 0.32, 0.136, 0.29, 1], [0.864, 0, 0.32, 1, 0.29, 1]],
+  'start-gantry': [[0, 0, 0, 0.05, 1, 1], [0.95, 0, 0, 1, 1, 1], [0.05, 0.85, 0, 0.95, 1, 1]],
+};
+
 type Collider = { min: [number, number, number]; max: [number, number, number] };
 
 /** The collision boxes the Studio gives a kit object: the hand-made ones, else the measured ones (ASSETS-2). */
 export function kitCollidersFor(asset: KitAssetId, size: readonly [number, number, number]): Collider[] | undefined {
-  return kitColliders(asset, size) ?? underColliders[asset]?.map(([x0, y0, z0, x1, y1, z1]) => ({ min: [x0!, y0!, z0!], max: [x1!, y1!, z1!] }));
+  return kitColliders(asset, size) ?? (underColliders[asset] ?? shapedColliders[asset])?.map(([x0, y0, z0, x1, y1, z1]) => ({ min: [x0!, y0!, z0!], max: [x1!, y1!, z1!] }));
 }

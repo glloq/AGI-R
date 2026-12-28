@@ -1,9 +1,10 @@
 // Level 1, how the rooms are dressed (greg, 2026-12-25; docs/183, « L'habillage »): one identity a
 // room, on its walls, its floor and its ceiling. Nothing here is played, and the path of R-01 stays free: what is solid
 // stands along the walls or beside what already stopped it.
+import type { Entity } from '../../room';
 import { SLIDE, TABLE } from './02-formes';
 import { box, painted, picture, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
-import { along, band, covering, form, framed, glow, hung, rail, round, symbol } from './surfaces';
+import { along, band, covering, form, framed, glow, hung, round, symbol } from './surfaces';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 
@@ -54,7 +55,10 @@ function formes({ add }: Kit) {
 }
 
 /** Test 2: the gymnasium, its padded walls, its mats, its slogans; the heights are written on the walls. */
-function mobilite({ add }: Kit) {
+function mobilite({ put, add }: Kit) {
+  // Wall bars; a bench for the substitutes.
+  put('kit:wall-bars', 'espalier', 'Espalier', [24.2, 21.86], { position: [24.2, 1.25, 21.86], size: [2.06, 2.5, 0.12], solid: false }, 2);
+  put('kit:gym-bench', 'banc-remplacants', 'Banc des remplaçants', [20.42, 12.2], { position: [20.42, 0.21, 12.2], size: [0.34, 0.42, 2] }, 1);
   add(
     ...[2, 4, 6].flatMap(y => [
       sign(`hauteur-est-${y}`, `${y} m`, [31.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
@@ -62,19 +66,13 @@ function mobilite({ add }: Kit) {
     ]),
     // The motto of the house.
     ...([[29.3, 13, 'PLUS HAUT'], [21.6, 13, 'PLUS VITE'], [27.6, 16.4, 'PLUS REMPLAÇABLE']] as const).map(([x, z, text], k) => hung(`banniere-${k + 1}`, text, [x, 7.2, z], 'north', [2.5, 0.56], 7.8, { background: ['#d8452e', '#2f7fd0', '#3f9a4a'][k]! })),
-    // Wall bars, too far apart for anyone; a bench for the substitutes.
-    ...[23.2, 24.2, 25.2].map((x, k) => box(`espalier-montant-${k + 1}`, 'Espalier', [x, 1.25, 21.87], [0.06, 2.5, 0.1], '#c79a62', { solid: false, surface: { material: 'wood', tint: '#c79a62' } })),
-    box('banc-assise', 'Banc des remplaçants', [20.42, 0.4, 12.2], [0.34, 0.05, 2], '#c79a62', { surface: { material: 'wood', tint: '#c79a62' } }),
-    ...[11.4, 13].map((z, k) => box(`banc-pied-${k + 1}`, 'Pied du banc', [20.42, 0.19, z], [0.28, 0.37, 0.06], '#5d666e')),
   );
 }
 
 /** Test 3: the court of the direction. Dark wood, dark red, a table of judges who did not come. */
 function observation({ put, add }: Kit) {
-  const drape = ['corrugated', '#c22c34'] as const;
   add(
-    ...[13.4, 16.6].map((x, k) => box(`rideau-${k + 1}`, 'Rideau de la direction', [x, 1.75, 12.13], [0.8, 3.4, 0.1], drape[1], { solid: false, surface: { material: drape[0], tint: drape[1] } })),
-    box('rideau-tringle', 'Cantonnière', [15, 3.52, 12.14], [3.9, 0.14, 0.13], '#c9992e', { solid: false }),
+    form('rideau-direction', 'Rideau de la direction', 'curtain', { w: 3.9, h: 3.54, open: 0.8 }, [15, 1.82, 12.14], '#c22c34', { surface: undefined } as Partial<Entity>),
     covering('tapis-entree', 'Tapis de la direction', [15.95, 19.9], [14.55, 15.45], ['carpet', '#d8404a']),
     covering('tapis-sortie', 'Tapis de la direction', [10.1, 14.05], [14.55, 15.45], ['carpet', '#d8404a']),
     framed('courbe-recales', 'Candidats recalés, par heure', 'chart', [10.085, 1.8, 13.1], 'east', [1.2, 0.8], 'metal'),
@@ -86,26 +84,18 @@ function observation({ put, add }: Kit) {
 }
 
 /** The party store: lights that still work, a cake, presents for nobody. */
-function fete({ add }: Kit) {
-  const drape = '#a8433f';
-  const gift = (rank: number, x: number, z: number, size: number, tint: string, ribbon: string) => [
-    box(`cadeau-${rank}`, 'Cadeau (vide)', [x, size / 2, z], [size, size, size], tint, { surface: { material: 'plaster', tint } }),
-    box(`cadeau-ruban-${rank}-a`, 'Ruban', [x, size / 2 + 0.003, z], [size * 0.16, size + 0.008, size + 0.012], ribbon, { solid: false }),
-  ];
+function fete({ put, add }: Kit) {
+  put('kit:party-cake', 'gateau', 'Gâteau (en plâtre)', [3.1, 12.9]);
+  for (const [k, [x, z, size, color]] of ([[0.35, 16.9, 0.42, '#2f7fd0'], [0.8, 17.3, 0.3, '#d8452e'], [0.2, 17.4, 0.26, '#3f9a4a']] as const).entries()) put('kit:gift-box', `cadeau-${k + 1}`, 'Cadeau (vide)', [x, z], { position: [x, size * 0.575, z], size: [size, size * 1.15, size], color });
   add(
-    ...[11.35, 16.65].map((z, k) => box(`rideau-scene-${k + 1}`, 'Rideau de scène', [-3.88, 1.6, z], [0.08, 3, 0.75], drape, { solid: false, surface: { material: 'corrugated', tint: drape } })),
+    // The stage curtain, open on the screen.
+    form('rideau-scene', 'Rideau de scène', 'curtain', { w: 6, h: 3, open: 1, rod: 0 }, [-3.87, 1.6, 14], '#a8433f', { yaw: 1, size: [0.11, 3, 6], surface: undefined } as Partial<Entity>),
     // East, on each side of the door: the parties of before.
     ...([[11.2, 'FÊTE 1998'], [13, 'FÊTE 2004'], [17.2, 'FÊTE 2011 (dernière)']] as const).flatMap(([z, year], k) => [
       framed(`souvenir-${k + 1}`, `Photo souvenir · ${year}`, 'team-photo', [9.913, 2.2, z], 'west', [1, 0.7]),
       sign(`souvenir-nom-${k + 1}`, year, [9.913, 1.74, z], 'west', [0.8, 0.13], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     ]),
-    // The cake, on its table with a cloth.
-    box('gateau-table', 'Table du gâteau', [3.1, 0.22, 12.9], [0.8, 0.44, 0.55], '#f4efe6', { surface: { material: 'plaster', tint: '#f4efe6' } }),
-    ...([[0.24, 0.16, '#f4d7dc'], [0.17, 0.14, '#fff6ec'], [0.1, 0.12, '#f4d7dc']] as const).map(([r, h, tint], k) => form(`gateau-${k + 1}`, 'Gâteau (en plâtre)', 'cylinder', { r, h }, [3.1, [0.52, 0.67, 0.8][k]!, 12.9], tint)),
-    box('gateau-bougie', 'Bougie', [3.1, 0.91, 12.9], [0.025, 0.1, 0.025], '#d8452e', { solid: false }),
     sign('gateau-mot', 'BRAVO [NOM DU CANDIDAT]', [3.1, 0.24, 13.181], 'south', [0.76, 0.16], { background: '#d8452e' }),
-    ...gift(1, 0.35, 16.9, 0.42, '#2f7fd0', '#f2b632'), ...gift(2, 0.75, 17.3, 0.3, '#d8452e', '#fff6ec'), ...gift(3, 0.2, 17.4, 0.26, '#3f9a4a', '#f2b632'),
-    // The cupboard.
   );
 }
 
@@ -130,10 +120,9 @@ export default {
     { id: 'usure-attente', profile: 'floor-line', style: 'steps', width: 0.6, strength: 0.45, points: [[11, 1.2], [15, 1.3], [17.4, 1.3]] },
     // ---- Test 1.
     glow('sous-table-nord', 'north', [[24.7, 0.44, 2.56], [29.1, 0.44, 2.56]], 'warm', 0.015),
-    // ---- Test 2: heights on the walls, lines of the court, wall bars.
+    // ---- Test 2: heights on the walls, lines of the court.
     ...[2, 4, 6].map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 21.9], ['south', 31.9, 20.1]]), 'white', 0.02, 'dashes')),
     { id: 'terrain-bord', profile: 'floor-line', color: 'white', width: 0.06, points: [[20.7, 10.7], [31.3, 10.7], [31.3, 21.3], [20.7, 21.3], [20.7, 10.7]] },
-    ...[0.4, 1, 1.6, 2.2].map((y, k) => rail(`espalier-barre-${k + 1}`, 'south', [[23.2, y, 21.925], [25.2, y, 21.925]], 'wood')),
     // ---- Test 3: a red glow at the foot of the panelling, the ring of the stand.
     glow('lueur-nord', 'north', along('observation', 'north', [10.1, 19.9], 0.05), 'red', 0.012), glow('lueur-sud', 'south', along('observation', 'south', [10.1, 19.9], 0.05), 'red', 0.012),
     glow('anneau-estrade', 'floor', RING, 'red', 0.014),

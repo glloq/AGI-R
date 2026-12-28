@@ -1879,6 +1879,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section.childElementCount > 1 ? section : undefined;
   }
 
+  /** A counter that counts, or shows a number the level keeps: the time left of a race (docs/206). */
+  function countSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'count' }>) {
+    const counters = (editor.document?.memories ?? []).filter(memory => memory.kind === 'counter');
+    const shown = el('select', {}, el('option', { value: '', selected: !mechanism.memory }, 'Ce qu’il compte lui-même'),
+      ...counters.map(memory => el('option', { value: memory.id, selected: memory.id === mechanism.memory }, memory.label)));
+    if (mechanism.memory && !counters.some(memory => memory.id === mechanism.memory)) shown.append(el('option', { value: mechanism.memory, selected: true }, 'Mémoire supprimée'));
+    shown.dataset.field = 'memory';
+    shown.onchange = () => { withMechanism<typeof mechanism>(entity, { memory: shown.value || undefined }); void render(true); };
+    const section = (mechanism.memory ? undefined : genericSection(entity, mechanism)) ?? el('section', {}, el('h3', {}, mechanismNames.count));
+    section.querySelector('h3')!.after(field('Nombre montré', shown));
+    if (!counters.length) section.append(el('p', { className: 'hint' }, 'Un compteur créé dans « Orchestrer », comme le temps restant d’une course, peut s’afficher ici.'));
+    return section;
+  }
+
   /** Photosensitive matrix (lot O4): its sensitive face and its cells, clicked 1 → 0 → ? in turn. */
   function matrixSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'photo-matrix' }>) {
     const facing = el('select');
@@ -2208,6 +2222,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
       else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
+      else if (mechanism?.type === 'count') section = countSection(entity, mechanism);
       else if (mechanism?.type === 'step-button') section = stepButtonSection(entity, mechanism);
       else if (mechanism?.type === 'selector') section = selectorSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);

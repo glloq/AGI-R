@@ -156,6 +156,7 @@ export const mechanismFields: MechanismFields = {
     seconds: seconds('Durée', 0.1, 120),
   },
   count: {
+    memory: custom('Nombre montré'),
     min: { kind: 'number', label: 'Minimum (valeur de départ)', min: -999, max: 999, step: 1, integer: true },
     max: { kind: 'number', label: 'Maximum', min: -999, max: 999, step: 1, integer: true },
     wrap: { kind: 'toggle', label: 'Reprend au minimum après le maximum' },
