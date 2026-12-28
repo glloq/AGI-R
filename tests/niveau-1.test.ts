@@ -74,6 +74,8 @@ const takeJump = (world: World) => {
   expect(world.apply({ type: 'interact', entity: 'disquette-saut' })).toBe(true);
   talk(world, 0.5);
   expect(world.can('jump')).toBe(true);
+  // Taken in, the floppy is no cargo: nothing stays written on the screen.
+  expect(world.cargoCount).toBe(0);
 };
 /** Down the slide, through the jump room by its floor and out by leaning on the swing doors. */
 const leave = (world: World) => {

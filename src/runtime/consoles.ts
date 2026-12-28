@@ -26,6 +26,8 @@ export class Consoles {
     }
   }
 
+  get any() { return this.states.size > 0; }
+
   get(id: string): Readonly<ConsoleState> | undefined {
     return this.states.get(id);
   }

@@ -66,8 +66,8 @@ export function statusLine(world: World, state: StatusState) {
 export function statusParts(world: World, state: StatusState): { readonly act: string; readonly note: string } {
   const targets = state.targets ?? world.interactables();
   const target = state.target ?? targets[0];
-  const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
-    : world.carriedCount === 1 ? ' · Module transporté' : '';
+  const cargo = world.cargoCount > 1 ? ` · ${world.cargoCount} modules transportés`
+    : world.cargoCount === 1 ? ' · Module transporté' : '';
   // On a phone the acts are on the things and under the thumbs: the line keeps what they do not say.
   const act = state.touch ? '' : !state.firstPerson ? targetPrompt(world, target, targets)
     : world.can('camera') ? 'Vue du robot · E · Photographier le cadre' : 'Vue du robot · A · Vue extérieure';
