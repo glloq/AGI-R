@@ -81,8 +81,10 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
     return element;
   }
   const releases: (() => void)[] = [];
+  /** The neck's two buttons, apart: they go with the neck, the stick stays in hand (REJEU-1). */
+  const neckReleases: (() => void)[] = [];
   /** A button held by one finger; let go wherever the finger ends, and when the page loses the hand. */
-  function hold(element: HTMLElement, run: (held: boolean) => void) {
+  function hold(element: HTMLElement, run: (held: boolean) => void, group = releases) {
     let finger: number | undefined;
     const release = () => {
       if (finger === undefined) return;
@@ -101,7 +103,7 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       element.addEventListener(type, event => { if (event.pointerId === finger) release(); });
     }
-    releases.push(release);
+    group.push(release);
   }
 
   const jump = button('jump', 'Sauter (maintenu : plus haut)', 'Saut');
@@ -146,7 +148,8 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
     stick.addEventListener(type, event => { if (event.pointerId === thumb?.id) releaseStick(); });
   }
   releases.push(releaseStick);
-  const releaseAll = () => releases.forEach(release => release());
+  const releaseNeck = () => neckReleases.forEach(release => release());
+  const releaseAll = () => { releases.forEach(release => release()); releaseNeck(); };
   window.addEventListener('blur', releaseAll, { signal });
   document.addEventListener('visibilitychange', releaseAll, { signal });
   layer.append(stick, lamp, laser, boost, jump);
@@ -173,7 +176,7 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
     hold(element, held => {
       clearTimeout(timer);
       if (held) step(NECK.wait);
-    });
+    }, neckReleases);
     neckGroup.append(element);
     return element;
   };
@@ -214,7 +217,8 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
       shown = key;
       layer.hidden = state.away;
       neckGroup.hidden = state.neck === 'fixed';
-      if (state.away || neckGroup.hidden) releaseAll();
+      if (state.away) releaseAll();
+      else if (neckGroup.hidden) releaseNeck();
       up.setAttribute('aria-disabled', String(state.neck === 'top'));
       down.setAttribute('aria-disabled', String(state.neck === 'bottom'));
       const present = (element: HTMLElement, presence: ControlPresence, release?: () => void) => {

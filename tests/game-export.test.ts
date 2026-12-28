@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findLabScene, labCatalog } from './fixtures/scenes/catalog';
+import { niveau2Room } from '../src/content/maps/niveau-2';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { gameTerminals } from '../src/content/terminals';
@@ -173,10 +174,17 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
     expect(describeGameLevel(level)).toContain('1 réaction(s) désactivée(s)');
   });
 
+  it('garde le nom d’un temps affiché à l’écran, pas celui des autres mémoires', () => {
+    const memories = gameLevel(niveau2Room()).room.memories!;
+    expect(memories.filter(memory => memory.label !== '-').map(memory => [memory.id, memory.label])).toEqual([['temps-restant', 'Temps restant']]);
+  });
+
   it('le plan d’étage ne garde que les rectangles des pièces et la place des ouvertures ; murs, portes et lampes restent des objets', async () => {
     const room = await load('bureaux');
     const level = gameLevel(room);
     const plan = roomSchema.parse(level.room).floorPlan!;
+    // Read by the end table (the time spent in each room) and the score boards.
+    expect(plan.rooms.map(item => item.label)).toEqual(room.floorPlan!.rooms.map(item => item.label));
     expect(plan.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth])).toEqual(room.floorPlan!.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth]));
     expect([plan.pillars.length, plan.lamps.length, plan.partitions.length]).toEqual([0, 0, 0]);
     expect(room.floorPlan!.doors.length).toBeGreaterThan(0);

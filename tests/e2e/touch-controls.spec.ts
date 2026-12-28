@@ -98,6 +98,21 @@ test('cou au doigt : sous les formes, un cran par appui, maintenu jusqu’au bou
   await expect(up).toBeHidden();
 });
 
+test('replié, le manche reste en main quand une autre commande change (REJEU-1)', async ({ page }) => {
+  await play(page);
+  await page.locator('[data-robot-mode="compact"]').tap();
+  await expect(page.locator('.touch-neck')).toBeHidden();
+  const lamp = page.locator('[data-touch-button="lamp"]'), knob = page.locator('[data-touch-stick] > *').first();
+  const lit = await lamp.getAttribute('aria-pressed');
+  await push(page, 0, -44, async () => {
+    const pushed = await knob.getAttribute('style');
+    expect(pushed).toContain('-44px');
+    await page.keyboard.press('KeyF');
+    await expect(lamp).not.toHaveAttribute('aria-pressed', lit!);
+    expect(await knob.getAttribute('style')).toBe(pushed);
+  });
+});
+
 test('téléphone debout : invité à le tourner, jouable quand même, commandes sous la 3D', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await play(page);

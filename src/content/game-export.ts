@@ -21,11 +21,12 @@ import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
  * 2. What nothing uses or never runs: a memory, a saved motion, a camera or a clip (not started with
  *    the level) whose id no other part of the level names; a reaction turned off and a track that is
  *    never played (muted, or beside solo tracks), when nothing names them. Ids are read only by name.
- * 3. Names the player never sees (ADR 0098): labels of reactions, memories, motions, clips, cameras
- *    and plan rooms, and of the objects that are neither a control nor something to read and that no
+ * 3. Names the player never sees (ADR 0098): labels of reactions, memories (but a time shown), motions, clips
+ *    and cameras, and of the objects that are neither a control nor something to read and that no
  *    other part names (walls, floors, decor). They become « - »: the schema wants one.
- * 4. The floor plan keeps what the game reads (the rooms' rectangles, for the light of each room);
- *    the walls, floors, doors, pillars and lamps it generated are already objects of the level.
+ * 4. The floor plan keeps what the game reads (the rooms' rectangles, for the light of each room, and
+ *    their names, for the times of the end table and the score boards); the walls, floors, doors,
+ *    pillars and lamps it generated are already objects of the level.
  * 5. Sounds (`sound-export.ts`, lot SO-U12): the variants nothing audible is assigned to, the type
  *    of a point of the Plan sonore, the settings that change nothing in play, the variants' names.
  *
@@ -127,7 +128,9 @@ function withoutHiddenNames(room: Room): Room {
   for (const entity of copy.entities) {
     if (entity.mechanism === undefined && entity.inspect === undefined && !named.has(entity.id)) entity.label = UNSEEN;
   }
-  for (const list of [copy.reactions, copy.memories, copy.motions, copy.animations?.clips, copy.animations?.cameras, copy.floorPlan?.rooms]) {
+  // The name of a time left on the screen is read over its figures.
+  for (const memory of copy.memories ?? []) if (!('hud' in memory) || memory.hud === undefined) memory.label = UNSEEN;
+  for (const list of [copy.reactions, copy.motions, copy.animations?.clips, copy.animations?.cameras]) {
     for (const item of list ?? []) item.label = UNSEEN;
   }
   return copy;

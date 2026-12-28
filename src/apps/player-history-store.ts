@@ -1,5 +1,5 @@
 import { parseHistory, startPlay, type PlayerHistory } from '../content/player-history';
-import { betterStat, PLAY_STATS, type StatId, type StatSpec } from '../content/play-stats';
+import { betterStat, PLAY_STATS, recordedStats, type StatId, type StatSpec } from '../content/play-stats';
 import type { World } from '../runtime/world';
 
 /**
@@ -17,13 +17,13 @@ export type PlayEnding = 'won' | 'battery' | 'restart';
 export function openPlayerHistory(level: string, world: World) {
   const key = `${KEY}${level}`;
   let written = '';
-  let ended = false;
+  let ended: PlayEnding | undefined;
   let kept: string | null = null;
   try { kept = localStorage.getItem(key); } catch { /* storage refused */ }
   const { read, stored: start } = startPlay(parseHistory(kept ?? unsaved.get(key) ?? null));
   world.useHistory(read);
   let stored: PlayerHistory = start;
-  const base = { falls: stored.falls, disconnections: stored.disconnections, totals: { ...stored.totals }, records: { ...stored.records } };
+  const base = { falls: stored.falls, disconnections: stored.disconnections, totals: { ...stored.totals }, records: { ...stored.records }, wins: stored.wins, best: stored.best };
   /** The level's statistics over every play: this play's added (or the highest kept). */
   const totals = () => {
     const result: PlayerHistory['totals'] = { ...base.totals };
@@ -46,10 +46,12 @@ export function openPlayerHistory(level: string, world: World) {
       mood: world.zia.state.mood, ...(world.zia.state.affection !== undefined ? { affection: world.zia.state.affection } : {}), kept: world.keptMemories(), totals: totals(),
     };
   };
-  /** The records of a won play: each statistic's better value (Z-12). */
+  /** The records of a won play: each statistic's better value (Z-12). Nothing counted where the lowest wins is a zero: no bump at all is the best play. */
   const records = () => {
-    const result: PlayerHistory['records'] = { ...stored.records };
-    for (const [id, value] of Object.entries(world.stats.state.values) as [StatId, number][]) {
+    const result: PlayerHistory['records'] = { ...base.records };
+    for (const id of recordedStats(world.room.stats)) {
+      const value = world.stats.state.values[id] ?? ((PLAY_STATS[id] as StatSpec).best === 'low' ? 0 : undefined);
+      if (value === undefined) continue;
       const better = betterStat(id, result[id], value);
       if (better !== undefined) result[id] = better;
     }
@@ -63,14 +65,17 @@ export function openPlayerHistory(level: string, world: World) {
     previousRecords: () => base.records,
     /** Each second of play: written only when something changed. */
     update() { refresh(); write(); },
-    /** The play ends (once): counted, and remembered as the previous play's ending. */
+    /**
+     * The play ends (once): counted, and remembered as the previous play's ending. Won when the way
+     * out opens, then again when R-01 takes it: the same win, with the values of the end table.
+     */
     end(ending: PlayEnding) {
-      if (ended) return;
-      ended = true;
+      if (ended && !(ended === 'won' && ending === 'won')) return;
+      ended = ending;
       refresh();
       stored = {
         ...stored, ending,
-        ...(ending === 'won' ? { wins: stored.wins + 1, best: Math.min(stored.best ?? Infinity, Math.round(world.seconds)), records: records() } : {}),
+        ...(ending === 'won' ? { wins: base.wins + 1, best: Math.min(base.best ?? Infinity, Math.round(world.seconds)), records: records() } : {}),
         ...(ending === 'battery' ? { battery: stored.battery + 1 } : {}),
         ...(ending === 'restart' ? { restarts: stored.restarts + 1 } : {}),
       };
