@@ -1,14 +1,16 @@
 // docs/200 : ce que refaire des morceaux des niveaux 1 et 2 dans le Lab a montré.
 import { describe, expect, it } from 'vitest';
 import { entityConnections } from '../src/content/connections';
+import { entityBoxes } from '../src/content/entity-boxes';
 import { hiddenStopInDuct, levelEndAtEnd, levelEndInDuct } from '../src/content/duct-end-of-level';
 import { applyFloorPlan, floorPlanRoom } from '../src/content/floor-plan';
 import { levelIssues } from '../src/content/level-checks';
 import { levelLogic } from '../src/content/level-logic';
 import { createPiece } from '../src/content/pieces';
 import { reactionObjects } from '../src/content/reaction-words';
-import { floorPlanSchema, type Room } from '../src/content/room';
+import { floorPlanSchema, type Entity, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { planRoomGroups } from '../src/content/room-groups';
 import { zoneOverRoom, zoneWatching } from '../src/content/zone-room';
 import { placeOn, surfaceHit } from '../src/runtime/placement';
 import '../src/runtime/families-all';
@@ -91,6 +93,60 @@ describe('une zone sur toute la pièce', () => {
     expect(zoneWatching(again, 'a')!.made).toBe(true);
     expect(zoneWatching(room, 'absente')).toBeUndefined();
     expect(roomSchema.safeParse(again).success).toBe(true);
+  });
+});
+
+describe('une zone sur une pièce en plusieurs rectangles (docs/219)', () => {
+  // « Accueil » en L : son milieu tombe dans « Bureau », logé dans le creux du L.
+  const rooms = [
+    { ...plan().rooms[0], x: 0, z: 0, width: 3, depth: 9, parts: [{ x: 3, z: 6, width: 7, depth: 3 }] },
+    { ...plan().rooms[1], x: 3, z: 0, width: 7, depth: 6 },
+  ];
+  const corner = () => build({ rooms, doors: [], ducts: [] });
+  const holds = (zone: Entity, x: number, z: number) => entityBoxes(zone).some(({ position, size }) => Math.abs(x - position[0]) <= size[0] / 2 && Math.abs(z - position[2]) <= size[2] / 2);
+
+  it('couvre toute la pièce à 30 cm des murs, sans trou entre ses parties, et rien d’autre', () => {
+    const room = corner();
+    const { zone, made } = zoneWatching(room, 'a')!;
+    expect(made).toBe(true);
+    expect(zone.colliders).toHaveLength(2);
+    for (let x = 0.05; x < 10; x += 0.1) for (let z = 0.05; z < 9; z += 0.1) {
+      const clear = [-0.3, 0.3].every(dx => [-0.3, 0.3].every(dz => (x + dx > 0 && x + dx < 3 && z + dz > 0 && z + dz < 9) || (x + dx > 0 && x + dx < 10 && z + dz > 6 && z + dz < 9)));
+      expect(holds(zone, x, z), `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(clear);
+    }
+    expect(roomSchema.safeParse({ ...room, entities: [...room.entities, zone] }).success).toBe(true);
+  });
+
+  it('se retrouve au second choix, appartient à sa pièce et se couvre d’un clic', () => {
+    const room = corner();
+    const { zone } = zoneWatching(room, 'a')!;
+    const laid = { ...room, entities: [...room.entities, zone] };
+    expect(zoneWatching(laid, 'a')).toEqual({ made: false, zone });
+    expect(planRoomGroups(laid)!.groups.find(group => group.members.includes(zone.id))!.id).toBe('a');
+    expect(zoneOverRoom(laid, zone)!.zone).toEqual(zone);
+    // Ancienne zone posée sur le seul grand rectangle : « Couvrir toute la pièce » l'étend.
+    const old: Entity = { ...zone, position: [1.5, 0.5, 4.5], size: [2.4, 1, 8.4] };
+    delete old.colliders;
+    expect(zoneOverRoom(laid, old)!.zone).toEqual(zone);
+    // Emmenée dans une pièce simple, elle redevient une seule boîte.
+    expect(zoneOverRoom(build(), { ...zone, position: [8, 0.5, 2.5], size: [1, 1, 1] })!.zone.colliders).toBeUndefined();
+  });
+
+  it('en jeu, R-01 y entre et passe d’une partie à l’autre sans en ressortir', () => {
+    const base = corner();
+    const { zone } = zoneWatching(base, 'a')!;
+    const level = (spawn: [number, number, number]) => new World(roomSchema.parse({ ...base, spawn, entities: [...base.entities, zone] }));
+    // Dans « Bureau », au milieu de la boîte qui entoure le L.
+    expect(level([5, 0, 4.5]).active(zone.id)).toBe(false);
+    const world = level([1.5, 0, 1.5]);
+    for (const [x, z] of [[1.5, 7.5], [8.5, 7.5]] as const) {
+      for (let tick = 0; tick < 900 && Math.hypot(x - world.player[0], z - world.player[2]) > 0.15; tick++) {
+        world.heading = Math.atan2(world.player[0] - x, world.player[2] - z);
+        world.drive(1, 0, 1 / 30);
+        expect(world.active(zone.id)).toBe(true);
+      }
+      expect(Math.hypot(x - world.player[0], z - world.player[2])).toBeLessThan(0.2);
+    }
   });
 });
 

@@ -86,12 +86,15 @@ function clipsPlayed(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
+/** What the view can light: a line of the logic, or objects named apart from any (a node of the « Schéma »). */
+export type SpokenLine = Pick<LogicLine, 'key' | 'objects'> & { readonly system: string };
+
 /**
  * ORCH-ÉCLAIR (docs/174): the objects of the level a line speaks of, each with one role, in the order
  * « Quand », « seulement si », « → ». An animation it plays stands for the objects that move. Blocks
  * set backstage and memories have no place in the view.
  */
-export function phraseObjects(room: Room, line: LogicLine): ReadonlyMap<string, PhraseRole> {
+export function phraseObjects(room: Room, line: SpokenLine): ReadonlyMap<string, PhraseRole> {
   const placed = new Set(room.entities.filter(item => !item.backstage).map(item => item.id));
   const roles = new Map<string, PhraseRole>();
   const add = (id: string, role: PhraseRole) => { if (placed.has(id) && !roles.has(id)) roles.set(id, role); };
