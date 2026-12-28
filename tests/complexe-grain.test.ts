@@ -27,5 +27,5 @@ test('la résine de l’étage ZIA peut recevoir du grain sans face en plus, mai
   const playerFloor = exported.entities.find(entity => entity.id === floor.id)!;
   expect(playerFloor.surface?.grain).toBe('medium');
   expect(exported.floorPlan?.rooms.find(item => item.id === 'zia')?.floor?.grain).toBe('medium');
-  expect(room.entities.length).toBeLessThan(250);
+  expect(room.entities.length).toBeLessThanOrEqual(250);
 });

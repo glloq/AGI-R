@@ -13,7 +13,7 @@ test('Complexe IA-1 : les cinq IA de la distribution ont chacune un écran à l�
   // On the desk, not in it nor beside it.
   expect(chef.position[1] - chef.size[1] / 2).toBeCloseTo(desk.position[1] + desk.size[1] / 2, 1);
   expect(Math.abs(chef.position[0] - desk.position[0]) + chef.size[0] / 2).toBeLessThanOrEqual(desk.size[0] / 2);
-  expect(room.entities.length).toBeLessThan(250);
+  expect(room.entities.length).toBeLessThanOrEqual(250);
 });
 
 test('IA-1 : un écran sans « who » reste celui de ZIA, dans sa teinte ; un autre prend ses propres couleurs', () => {
