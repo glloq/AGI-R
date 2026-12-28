@@ -73,6 +73,16 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(world.body.mode).toBe('tall');
   });
 
+  it('étage au-dessus de la capsule de départ : R-01 y garde sa vue, la capsule ne tient la vue robot qu’à sa hauteur', () => {
+    const room = complexeRoom();
+    const [x, , z] = startCapsule(room)!.position;
+    const world = new World(room);
+    expect(world.capsuleView).toBe(true);
+    // ZIA's storey, right above the capsule, where the drill's line begins (greg 2026-12-28).
+    world.player.splice(0, 3, x, up, z);
+    expect(world.capsuleView).toBe(false);
+  });
+
   it('se joue de bout en bout : boutons des portes, passage en salle rouge, code sous la lampe, cage du tank, terminal, sortie', () => {
     const world = new World(direct());
     settle(world);
