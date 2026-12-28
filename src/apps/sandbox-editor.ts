@@ -58,6 +58,7 @@ import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
+import { withWallGates } from '../content/wall-gates';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
@@ -1635,7 +1636,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
     // Solid pipes (docs/55 § 8.3) get the boxes of their points, whatever moved them.
     // A first capsule brings R-01 a battery to recharge (ADR 0148).
-    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data)))));
+    // The gate of an opening in a wall stays in it, and goes with it (question 3192).
+    const rerouted = withWallGates(withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data))))), draft);
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);

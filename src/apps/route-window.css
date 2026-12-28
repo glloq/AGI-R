@@ -310,3 +310,21 @@
 .low-wall-finish { display: grid; gap: 4px; flex-basis: 100%; min-width: 0; }
 .low-wall-finish .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
 .low-wall-finish > button[aria-pressed='true'] { border-color: #f2c68f; }
+/* « Ouvertures » of a low wall or an interior wall (question 3192). */
+.wall-openings { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; }
+.wall-openings[hidden], [data-tube-openings][hidden] { display: none; }
+[data-tube-openings] { flex-basis: 100%; min-width: 0; }
+.wall-openings h4 { margin: 4px 0 0; }
+.wall-openings .room-free { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.wall-openings .room-free button { height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }
+.wall-openings ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wall-openings li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; align-items: center; padding: 6px; border-radius: 6px; background: rgba(255, 255, 255, .05); }
+.wall-openings li b { grid-column: span 2; font-size: 12px; }
+.wall-openings li button { margin: 0; height: 24px; padding: 0 6px; font-size: 11px; }
+.wall-openings li label, .room-side .room-chosen .wall-openings li label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; font-size: 11px; }
+.wall-openings li label.wide, .wall-openings li p { grid-column: 1 / -1; }
+.wall-openings li label.wide { flex-wrap: nowrap; }
+.wall-openings input[type="number"] { width: 52px; min-width: 0; height: 24px; padding: 0 3px; font-size: 11px; }
+.wall-openings input[type="range"] { flex: 1 1 auto; min-width: 0; }
+.wall-openings input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.wall-openings p { margin: 0; font-size: 11px; }

@@ -979,6 +979,16 @@ const uvPlacement = z.strictObject({
 });
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
+/**
+ * An opening through a low wall or an interior wall (question 3192, docs/206): `at`, its middle along
+ * the wall from its first point (m), corners included; `from` and `to`, its height off the floor: from
+ * the floor, a way through; higher, a slot. `gate`: the object that shuts it, a door the Studio keeps in
+ * place (`wall-openings.ts`).
+ */
+export const wallOpening = z.strictObject({ at: num(0, 400), width: num(0.1, 6), from: z._default(num(0, 10), 0), to: num(0.05, 10), gate: z.optional(id) });
+export type WallOpening = z.infer<typeof wallOpening>;
+export const MAX_OPENINGS = 12;
+
 /** A finish of a wall, floor or ceiling of the plan; also that of a low wall (`route-schema.ts`). */
 export const planFinish = z.strictObject({
   material: surfaceId, tint: z.optional(color),
@@ -1162,6 +1172,7 @@ export const floorPlanSchema = z.strictObject({
   partitions: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
+    openings: z.optional(z.array(wallOpening).check(z.minLength(1), z.maxLength(MAX_OPENINGS))),
   })).check(z.maxLength(32)), []),
   /**
    * Ventilation ducts (v63, docs/57 § 2.2): low tunnels on the floor, corner by corner, from room

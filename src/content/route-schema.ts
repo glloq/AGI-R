@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { planFinish } from './room';
+import { MAX_OPENINGS, planFinish, wallOpening } from './room';
 
 /**
  * Routes of a level (docs/54, docs/55; ADR 0129, ADR 0131): paths drawn from point to point and
@@ -173,6 +173,8 @@ export const barrierSchema = z.strictObject({
   color: z._default(z.enum(BARRIER_COLORS), 'metal'),
   /** A low wall's material (lot MURET-2), a wall finish of the floor plan: brick, concrete, wood… Absent: the plain `color`. */
   finish: z.optional(planFinish),
+  /** Openings through a low wall (question 3192): a gate, a slot, a low passage. */
+  openings: z.optional(list(wallOpening, 1, MAX_OPENINGS)),
   height: z._default(num(0.03, 1.6), 1),
   radius: z._default(num(0.005, 0.1), 0.02),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),

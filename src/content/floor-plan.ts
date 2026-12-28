@@ -1,3 +1,4 @@
+import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
@@ -640,10 +641,14 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
   return boards;
 }
 
+/** What an interior wall leaves on the floor: nothing under an opening that starts there. */
+const footBoxes = (plan: FloorPlan, partition: PlanPartition, segments: readonly Segment[]) =>
+  (partition.openings ? partitionPanels(plan, partition, roomHeight(plan, partitionRoom(plan, partition)), segments).filter(panel => panel.y0 < EPS).map(panel => panel.box) : partitionBoxes(plan, partition, segments));
+
 /** The feet of the interior walls and pillars, with the room each stands in. */
 function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: string; room: PlanRoom | undefined; boxes: Rect[] }[] {
   return [
-    ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: partitionBoxes(plan, partition, segments) })),
+    ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: footBoxes(plan, partition, segments) })),
     ...plan.pillars.map(pillar => ({ id: `pillar-${pillar.id}`, room: roomAt(plan, pillar.x, pillar.z), boxes: [{ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size }] })),
   ];
 }
@@ -847,7 +852,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const hasLeaf = hasLeafIn(plan, segments);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
-  const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
+  const partitions = plan.partitions.reduce((sum, partition) => sum + (partition.openings ? partitionPanels(plan, partition, roomHeight(plan, partitionRoom(plan, partition)), segments) : partitionBoxes(plan, partition, segments)).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to, plan.wall).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
@@ -947,6 +952,35 @@ export function partitionBoxes(plan: FloorPlan, partition: Pick<PlanPartition, '
       ? { x: round(low), z: round(side.from[1] - half), width: round(high - low), depth: plan.wall }
       : { x: round(side.from[0] - half), z: round(low), width: plan.wall, depth: round(high - low) };
   }).filter(box => box.width > EPS && box.depth > EPS);
+}
+
+/** How tall an interior wall is drawn: its room's height, on its storey. */
+export function partitionHeight(whole: FloorPlan, id: string): number {
+  const storey = whole.partitions.find(item => item.id === id)?.storey ?? 0, plan = storeyPlan(whole, storey), wall = plan.partitions.find(item => item.id === id);
+  return roomHeight(plan, wall && partitionRoom(plan, wall));
+}
+
+/** What stands of an interior wall `height` tall: its boxes, cut round its openings (question 3192). */
+export function partitionPanels(plan: FloorPlan, partition: Pick<PlanPartition, 'points' | 'openings'>, height: number, segments: readonly Segment[] = planSegments(plan)): { readonly box: Rect; readonly y0: number; readonly y1: number }[] {
+  const boxes = partitionBoxes(plan, partition, segments);
+  const { openings, points } = partition;
+  if (!openings?.length) return boxes.map(box => ({ box, y0: 0, y1: height }));
+  return partitionSides(partition).flatMap((side, part) => {
+    const along = side.axis === 'x' ? 0 : 1, line = side.from[1 - along]!, box = boxes.find(item => {
+      const [low, wide, across, deep] = along ? [item.z, item.depth, item.x, item.width] : [item.x, item.width, item.z, item.depth];
+      const middle = (side.from[along]! + side.to[along]!) / 2;
+      return Math.abs(across + deep / 2 - line) < EPS && middle > low && middle < low + wide;
+    });
+    if (!box) return [];
+    const from = side.from[along]!, to = side.to[along]!, length = Math.abs(to - from), sign = Math.sign(to - from);
+    const [low, high] = along ? [box.z, box.z + box.depth] : [box.x, box.x + box.width];
+    return panelsOf(length, height, holesOf(partLengths(points), height, openings)[part]!).flatMap(({ s0, s1, y0, y1 }) => {
+      // The part's own ends are those of its box (trimmed at a wall, or over a corner).
+      const ends = [s0, s1].map(s => (s < EPS ? (sign > 0 ? low : high) : s > length - EPS ? (sign > 0 ? high : low) : from + sign * s)).sort((a, b) => a - b) as [number, number];
+      const [start, wide] = [round(ends[0]), round(ends[1] - ends[0])];
+      return wide > EPS ? [{ box: along ? { ...box, z: start, depth: wide } : { ...box, x: start, width: wide }, y0, y1 }] : [];
+    });
+  });
 }
 
 /**
@@ -1199,10 +1233,10 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const room = partitionRoom(plan, partition);
     const height = roomHeight(plan, room);
     const base = room?.elevation ?? 0;
-    partitionBoxes(plan, partition, segments).forEach((box, index) => {
+    partitionPanels(plan, partition, height, segments).forEach(({ box, y0, y1 }, index) => {
       entities.push({
         id: `plan-partition-${partition.id}-${index + 1}`, label: `Mur intérieur · ${room?.label ?? 'hors pièce'}`, structure: 'wall', solid: true,
-        position: [box.x + box.width / 2, base + height / 2, box.z + box.depth / 2], size: [box.width, height, box.depth],
+        position: [box.x + box.width / 2, base + (y0 + y1) / 2, box.z + box.depth / 2], size: [box.width, y1 - y0, box.depth],
         color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'), surface: finishOf(room?.walls ?? EXTERIOR),
       } as Entity);
     });

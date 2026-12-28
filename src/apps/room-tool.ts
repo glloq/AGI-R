@@ -13,11 +13,13 @@
  *   outwards it grows, from outside into it it is notched, wall to wall it is split).
  * - « Pilier » : a click in a room adds a pillar.
  */
+import { partLengths } from '../content/wall-openings';
+import { mountOpenings } from './wall-openings-panel';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
-import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, MAX_ELEVATION, MAX_ROOM_HEIGHT, ROOM_ELEVATIONS, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
+import { partitionHeight, rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, MAX_ELEVATION, MAX_ROOM_HEIGHT, ROOM_ELEVATIONS, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
 import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, placeRoom, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
 import { movedPart, roomLevelsNote, roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
@@ -313,6 +315,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     <section class="room-chosen" data-room-partition-box hidden>
       <h4>Cloison choisie</h4>
       <p class="room-size">Glissez-la dans la vue pour la déplacer.</p>
+      <div data-room-openings></div>
       <div class="room-free"><button type="button" data-room-partition-remove title="Supprimer la cloison (Suppr)">Supprimer la cloison</button></div>
     </section>
     <section class="route-list" data-room-list-box><h4 data-room-title></h4><ul data-room-list></ul></section>
@@ -479,6 +482,28 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return false;
     }
   }
+
+  /** The openings of the chosen interior wall (question 3192). */
+  const openings = mountOpenings({
+    room: () => host.room(),
+    wall() {
+      const whole = plan(), wall = whole?.partitions.find(item => item.id === chosenPartition);
+      return whole && wall ? { lengths: partLengths(wall.points), height: partitionHeight(whole, wall.id), openings: wall.openings ?? [] } : undefined;
+    },
+    commit(list, gate) {
+      const whole = plan(), room = host.room();
+      if (!whole || !room) return false;
+      const partitions = whole.partitions.map(({ openings: old, ...wall }) => (wall.id === chosenPartition ? { ...wall, ...(list.length ? { openings: [...list] } : {}) } : { ...wall, ...(old ? { openings: old } : {}) }));
+      try {
+        return host.commitPlan(rebuiltByPlan(gate ? { ...room, entities: [...room.entities, gate] } : room, { ...whole, partitions }));
+      } catch (error) {
+        say(error instanceof Error ? error.message : String(error));
+        return false;
+      }
+    },
+    say: text => say(text),
+  });
+  q('[data-room-openings]').append(openings.element);
 
   function ray(x: number, y: number) {
     return host.ray(x, y) as { origin: Vec3; direction: Vec3 };
@@ -848,6 +873,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     if (!stairs) chosenStairs = undefined;
     if (chosenPartition && !whole?.partitions.some(item => item.id === chosenPartition)) chosenPartition = undefined;
     q<HTMLElement>('[data-room-partition-box]').hidden = !chosenPartition;
+    openings.refresh();
     q<HTMLElement>('[data-room-stairs-box]').hidden = !stairs;
     if (stairs && whole) {
       const cage = stairs.steps === 'spiral' || stairs.steps === 'switchback';

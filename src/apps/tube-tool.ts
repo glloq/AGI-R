@@ -1,3 +1,6 @@
+import type { WallOpening } from '../content/room';
+import { partLengths } from '../content/wall-openings';
+import { mountOpenings } from './wall-openings-panel';
 import type { Entity, Room, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { BARRIER_COLORS, BARRIER_KIND_STYLES, BARRIER_KINDS, CABLE_COLORS, CABLE_LOOKS, GLOW_COLORS, GLOW_KINDS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Barrier, type Cable, type Glow, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
@@ -140,6 +143,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <label class="line-avoid" data-tube-solid-label title="Solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
     <span class="tube-sprinklers" data-tube-sprinklers-box hidden><button type="button" data-tube-sprinklers title="Une branche sous le plafond de chaque pièce voisine du même niveau, une tête de sprinkler pour environ 9 m² (générer à nouveau remplace les branches)">Générer les sprinklers</button><button type="button" data-tube-sprinklers-off title="Retirer les branches générées depuis ce tuyau">Retirer</button></span>
     <select data-tube-signal aria-label="Signal" title="Signal : le câble s’allume en vert, le balisage s’allume, quand cet objet est actif (au plus 8 par niveau)"></select>
+    <div data-tube-openings hidden></div>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>
@@ -371,6 +375,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const finish = lowWall ? (settings as BarrierSettings).finish : undefined;
     colors.hidden = finish !== undefined;
     showFinish(lowWall, finish);
+    q<HTMLElement>('[data-tube-openings]').hidden = !lowWall || !tube;
+    openings.refresh();
     if (settings.profile === 'barrier') {
       // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
       kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
@@ -561,6 +567,30 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const next = (room.routes ?? []).flatMap(route => (route.id !== id ? [route] : changed ? [changed] : []));
     return host.commit({ ...room, routes: next });
   }
+
+  /** The openings of the chosen low wall (question 3192). */
+  const openings = mountOpenings({
+    room: () => host.room(),
+    wall() {
+      const wall = draft ? undefined : chosen();
+      if (wall?.profile !== 'barrier' || wall.kind !== 'low-wall') return undefined;
+      const ground = wall.points.map((item): [number, number] => [item[0], item[2]]);
+      return { lengths: partLengths(ground), height: wall.height, openings: wall.openings ?? [], askew: ground.slice(1).some((to, index) => Math.min(Math.abs(to[0] - ground[index]![0]), Math.abs(to[1] - ground[index]![1])) > 1e-3) };
+    },
+    commit(list, gate) {
+      const room = host.room();
+      if (!room || !selected) return false;
+      const routes = (room.routes ?? []).map(route => {
+        if (route.id !== selected) return route;
+        const next = { ...route, openings: [...list] } as typeof route & { openings?: WallOpening[] };
+        if (!list.length) delete next.openings;
+        return next;
+      });
+      return host.commit({ ...room, routes, ...(gate ? { entities: [...room.entities, gate] } : {}) });
+    },
+    say(text) { notice = text; refresh(); },
+  });
+  q('[data-tube-openings]').append(openings.element);
 
   function apply(change: AnySettings) {
     notice = undefined;
