@@ -142,7 +142,7 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   const type = entity.mechanism?.type;
   // A lectern or a roll-up (lot AF-5) is a display standing like furniture: it may block the robot.
   const standing = entity.mechanism?.type === 'decal' && (entity.mechanism.support === 'stand' || entity.mechanism.support === 'rollup');
-  if (entity.shape === 'ramp' || entity.shape === 'stairs' || (entity.grippable && type !== 'push-block') || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type) && !standing)) return ['visual'];
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve' || (entity.grippable && type !== 'push-block') || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type) && !standing)) return ['visual'];
   if (type && SOLID_ONLY.has(type)) return ['simple'];
   return ['visual', 'simple'];
 }
@@ -172,7 +172,7 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     physics: collides,
     physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic' && !entity.spring,
     robot: collides,
-    camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
+    camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
     optics: collides,
     shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
@@ -197,7 +197,7 @@ export function meshIssues(entity: MeshEntity): string[] {
   const issues: string[] = [];
   const collision = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.camera === false || mesh.optics === false;
   // A ramp or stairs keeps the camera out too (its volume underneath): « La caméra traverse » may be set on it.
-  const slope = entity.shape === 'ramp' || entity.shape === 'stairs';
+  const slope = entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve';
   const others = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.optics === false;
   if ((slope ? others : collision) && !entity.solid) issues.push('Physique et collisions : les réglages de collision ne valent que pour un objet solide.');
   if (mesh.geometric && !decor(entity)) issues.push('Physique et collisions : seule une pièce de décor suit sa géométrie.');

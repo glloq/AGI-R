@@ -41,6 +41,7 @@ avant de toucher le relevé (sinon la hauteur du relevé le sortait de la fenêt
 
 ## 5. Limites et suites
 
+- Depuis [docs/223](223-tapis-courbes-et-releves.md), « Virages du tapis » propose aussi des courbes, à plat ou relevées ; ce qui suit et précède décrit « à angle droit ».
 - **TAPIS-37b** : R-01 pivote avec le tapis. Son cap suit le changement de sens du tapis qui le
   porte (`World.turnWithBelt`) : 45° puis 90° dans un coin, jamais un demi-tour (un tapis inversé
   ne le fait pas tourner). Vaut pour tous les tapis à coins, ceux des conduits et ceux de Plateformes.

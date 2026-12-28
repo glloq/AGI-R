@@ -54,7 +54,7 @@ export function withSensor(room: Room, id: string, end: SensorEnd): { readonly r
   for (const side of [-1, 1] as const) {
     const at = [machine.position[0], machine.position[2]] as [number, number];
     at[axis / 2]! += side * (machine.size[axis] / 2 + AWAY);
-    const belt = room.entities.filter(isBelt).filter(item => item.shape !== 'ramp' && (item.mechanism.axis === 'x' ? 0 : 2) === axis
+    const belt = room.entities.filter(isBelt).filter(item => item.shape !== 'ramp' && item.shape !== 'curve' && (item.mechanism.axis === 'x' ? 0 : 2) === axis
       && Math.abs(at[0] - item.position[0]) <= item.size[0] / 2 && Math.abs(at[1] - item.position[2]) <= item.size[2] / 2
       && item.position[1] < machine.position[1] + machine.size[1] / 2 + 0.6 && item.position[1] > machine.position[1] - machine.size[1] / 2)
       // On the way in, a machine fed from above has its belt over the one that leaves it.

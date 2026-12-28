@@ -26,6 +26,8 @@ const REST = 0.02;
 const TIP_SPEED = 0.6;
 /** How fast a block over a hole turns straight to go through it (rad/s). */
 const STRAIGHTEN = 5;
+/** Up to this much askew (radians), a block is squared by the straight belt it rides on: it comes out of a curve. */
+const BELT_SQUARES = 0.15;
 /** Share of the footprint, around its centre, that must be held up for a block with gravity to stay. */
 const CENTRE = 0.1;
 /**
@@ -879,9 +881,15 @@ export class PushBlocks {
   /**
    * Slides a block carried by a belt by (dx, dz) when nothing is in the way (`free`: the robot is
    * not there), then rests it on what is under it: at the end of the belt it drops to the floor.
+   * `turn`: how much a curved belt turns it on the way (radians).
    */
-  carry(block: Entity, dx: number, dz: number, locate: Locate, free: Free) {
+  carry(block: Entity, dx: number, dz: number, locate: Locate, free: Free, turn = 0, seconds = 0) {
     const from = locate(block);
+    // Round a curved belt (docs/223) it turns with it; out of it, the straight one squares it.
+    const yaw = this.angle(block);
+    const off = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) - yaw;
+    if (turn) this.setYaw(block, yaw + turn);
+    else if (off && Math.abs(off) < BELT_SQUARES) this.setYaw(block, yaw + Math.sign(off) * Math.min(Math.abs(off), STRAIGHTEN * seconds));
     const to: Position = [from[0] + dx, from[1], from[2] + dz];
     const others = this.solids.filter(entity => entity.id !== block.id);
     // Lot CONVOYEURS-1: from one belt to the next, a block rides over a lip of CARRY_LIP (two
@@ -890,7 +898,10 @@ export class PushBlocks {
     const lifted: Position = [to[0], to[1] + CARRY_LIP / 2, to[2]];
     const shorter: Position = [size[0], Math.max(EPSILON, size[1] - CARRY_LIP), size[2]];
     if (!free(to, size, block) || (this.parts.size ? this.meets(block, lifted, shorter[1], block, NO_CARGO, locate)
-      : others.some(entity => overlaps(lifted, shorter, locate(entity), this.box(entity))))) return false;
+      : others.some(entity => overlaps(lifted, shorter, locate(entity), this.box(entity))))) {
+      if (this.angle(block) !== yaw) this.setYaw(block, yaw);
+      return false;
+    }
     const dynamic = this.dynamics.get(block);
     to[1] = this.rest(block, to, from[1], locate, dynamic);
     this.positions.set(block.id, to);

@@ -14,9 +14,10 @@
  */
 import type { Entity, Room } from '../content/room';
 import {
-  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineEntities, lineName, lineOfPiece, lineProblem, lineWithout, movedLine, nextLineId, nextPoints, pulledLine, squaredPoints, withConveyorLine, withoutConveyorLine,
-  type ConveyorLine, type ConveyorSides, type LinePoint,
+  curveFor, turnOf, LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, LINE_TURNS, lineEntities, linePath, lineName, lineOfPiece, lineProblem, lineWithout, movedLine, nextLineId, nextPoints, pulledLine, squaredPoints, withConveyorLine, withoutConveyorLine,
+  type ConveyorLine, type ConveyorSides, type LinePoint, type LineTurn,
 } from '../content/conveyor-line';
+import { curvePoint, curveRadii, curveHeight } from '../content/belt-curve';
 import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
 import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { alongAxis, grabAt, lockOf, middleOf, nudgeOf, onLevel, toggledLock, type Axis, type Vec3 } from '../content/points-3d';
@@ -62,6 +63,7 @@ export function mountConveyorTool(host: ConveyorHost) {
   let speed: number = LINE_DEFAULTS.speed;
   let sides: ConveyorSides | 'bare' = 'bare';
   let look: BeltDesign = 'chevron';
+  let turns: LineTurn = 'curve';
   let drawing: { points: LinePoint[]; level: number } | undefined;
   let hover: [number, number] | undefined;
   /** A point being dragged: from its place (`insert`: a « + », in the middle of that side) to `to`. */
@@ -78,6 +80,8 @@ export function mountConveyorTool(host: ConveyorHost) {
   element.dataset.conveyorTool = '';
   element.hidden = true;
 
+  /** What the next line is made of, for what depends on its turns. */
+  const shape = () => { const curve = curveFor(turns); return { width, ...(curve ? { curve } : {}) }; };
   const lines = () => host.room()?.conveyorLines ?? [];
   const line = () => lines().find(item => item.id === chosen);
   const step = () => Math.max(0.05, host.grid());
@@ -113,8 +117,12 @@ export function mountConveyorTool(host: ConveyorHost) {
       return;
     }
     const id = nextLineId(room);
-    const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
-    if (commit(next, `${id}-1`)) say(`Tapis posé : ${points.length - 1} tronçon${points.length > 2 ? 's, commandés ensemble' : ', commandé'} dans « Orchestrer ».`, 'info');
+    const next: ConveyorLine = { id, points, speed, ...shape(), ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
+    if (commit(next, `${id}-1`)) {
+      const curved = lineEntities(next).filter(piece => piece.shape === 'curve').length;
+      const square = points.length - 2 - curved;
+      say(`Tapis posé : ${points.length - 1} tronçon${points.length > 2 ? 's' : ''}${curved ? ` et ${curved} virage${curved > 1 ? 's' : ''}` : ''}, commandé${points.length > 2 ? 's ensemble' : ''} dans « Orchestrer ».${turns !== 'square' && square > 0 ? ` ${square > 1 ? `${square} coins restent` : 'Un coin reste'} à angle droit, faute de place pour la courbe.` : ''}`, 'info');
+    }
     render();
   }
 
@@ -138,23 +146,23 @@ export function mountConveyorTool(host: ConveyorHost) {
     if (open && drawing) {
       const shown: Vec3[] = drawing.points.map(item => [...item] as Vec3);
       if (hover) {
-        const ahead = nextPoints(drawing.points, [hover[0], drawing.level, hover[1]]);
+        const ahead = nextPoints(drawing.points, [hover[0], drawing.level, hover[1]], shape());
         shown.push(...('added' in ahead ? ahead.added : []).map(item => [...item] as Vec3));
         // The place under the pointer: a post down to the floor.
         guides.push({ points: [hover[0], 0, hover[1], hover[0], drawing.level, hover[1]], color: DRAFT });
       }
-      polyline(shown, DRAFT);
+      polyline(linePath({ points: shown.map(item => [...item] as LinePoint), ...shape() }), DRAFT);
       for (const at of drawing.points) balls.push({ at: [...at] as Vec3, color: DRAFT, size: 0.09 });
     }
     const current = line();
     if (open && current && !drawing) {
-      const shape = dragged(current);
-      const points = shape?.points ?? current.points;
-      const color = shape && lineProblem({ points }) ? REFUSED : LINE;
-      polyline(points, color);
-      if (shape && color === LINE) for (const piece of lineEntities({ ...current, points })) guides.push(outline(piece, color));
+      const moved = dragged(current);
+      const points = moved?.points ?? current.points;
+      const color = moved && lineProblem({ ...current, points }) ? REFUSED : LINE;
+      polyline(linePath({ ...current, points }), color);
+      if (moved && color === LINE) for (const piece of lineEntities({ ...current, points })) guides.push(outline(piece, color));
       const marks = pointMarks(host.handles !== undefined);
-      const hot = shape?.index ?? point;
+      const hot = moved?.index ?? point;
       marks.points(points, hot, 0.16, !drag && points.length < LINE_LIMITS.points);
       for (const at of points) guides.push({ points: [at[0], current.floor ?? 0, at[2], ...at], color });
       const at = hot === undefined ? undefined : points[hot];
@@ -182,7 +190,13 @@ export function mountConveyorTool(host: ConveyorHost) {
   }
 
   /** The twelve edges of a piece (a slope's top follows it). */
-  function outline({ position: [x, y, z], size: [w, h, d], shape, slope }: Entity, color: Rgb): Guide {
+  function outline(piece: Entity, color: Rgb): Guide {
+    const { position: [x, y, z], size: [w, h, d], shape, slope } = piece;
+    if (piece.mechanism?.type === 'conveyor' && piece.mechanism.curve) {
+      const { inner, outer } = curveRadii(piece.size, piece.mechanism.curve);
+      const at = (radius: number, share: number) => { const [px, pz] = curvePoint(piece, piece.position, share, radius); return [px, curveHeight(piece, piece.position, px, pz, 0.01, 0.01) ?? y + h / 2, pz]; };
+      return { points: [inner, outer].flatMap(radius => Array.from({ length: 8 }, (_, i) => [...at(radius, i / 8), ...at(radius, (i + 1) / 8)]).flat()), color };
+    }
     const top = (sx: number, sz: number) => {
       if (shape !== 'ramp' || !slope) return y + h / 2;
       return y + ((slope.endsWith('x') ? sx : sz) > 0 === slope.startsWith('+') ? h / 2 : -h / 2);
@@ -220,11 +234,12 @@ export function mountConveyorTool(host: ConveyorHost) {
           <button type="button" data-conveyor-drop title="Retirer ce point (Suppr) ; un tapis en garde deux au moins"${current.points.length <= 2 ? ' disabled' : ''}>− Point</button>`}
           <button type="button" data-conveyor-remove title="Supprimer tout le tapis (une étape d’annulation)">Supprimer le tapis</button></div>
       </div>` : ''}
-      ${current && !drawing ? '' : `<details class="conveyor-tool-look" data-conveyor-settings${settingsOpen ? ' open' : ''}><summary>Réglages du prochain <small>${cm(width)}, ${escape(dress.toLowerCase())}</small></summary>
+      ${current && !drawing ? '' : `<details class="conveyor-tool-look" data-conveyor-settings${settingsOpen ? ' open' : ''}><summary>Réglages du prochain <small>${cm(width)}, ${escape(dress.toLowerCase())}, ${turns === 'square' ? 'angles droits' : turns === 'curve' ? 'virages courbes' : 'virages relevés'}</small></summary>
         <div class="conveyor-tool-settings">
         ${row('Largeur', WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" ${pressed(Math.abs(value - width) < 1e-6)}>${cm(value)}</button>`).join(''))}
         ${row('Vitesse', SPEEDS.map(([value, label]) => `<button type="button" data-conveyor-speed="${value}" ${pressed(Math.abs(value - Math.abs(speed)) < 1e-6)}>${label}</button>`).join(''))}
         ${row('Bords', LINE_SIDES.map(([value, label, help]) => `<button type="button" data-conveyor-dress="${value}" title="${escape(help)}" ${pressed(value === sides)}>${label}</button>`).join(''))}
+        ${row('Virages', LINE_TURNS.map(([value, label, help]) => `<button type="button" data-conveyor-turns="${value}" title="${escape(help)}" ${pressed(value === turns)}>${label}</button>`).join(''))}
         ${row('Aspect de la bande', BELT_LOOKS.map(([value, label, help]) => `<button type="button" data-conveyor-look="${value}" title="${escape(help)}" ${pressed(value === look)}>${label}</button>`).join(''))}
         </div></details>`}</section>`;
     const folded = element.querySelector<HTMLDetailsElement>('[data-conveyor-settings]');
@@ -255,6 +270,10 @@ export function mountConveyorTool(host: ConveyorHost) {
         void _old;
         commit(sides === 'bare' ? rest : { ...rest, sides });
       }
+      render();
+    };
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-turns]')) button.onclick = () => {
+      turns = button.dataset.conveyorTurns as LineTurn;
       render();
     };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-speed]')) button.onclick = () => {
@@ -304,6 +323,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       speed = Math.abs(current.speed ?? LINE_DEFAULTS.speed);
       sides = current.sides ?? 'bare';
       look = current.look ?? 'chevron';
+      turns = turnOf(current);
     }
     say(undefined);
     render();
@@ -399,7 +419,7 @@ export function mountConveyorTool(host: ConveyorHost) {
         const { origin, direction } = ray(event.clientX, event.clientY);
         const at = onLevel(origin, direction, drawing.level, step());
         if (!at) return true;
-        const next = nextPoints(drawing.points, [at[0], drawing.level, at[1]]);
+        const next = nextPoints(drawing.points, [at[0], drawing.level, at[1]], shape());
         // Refused: said at once, what is already drawn stays.
         if ('reason' in next) {
           say(next.reason);

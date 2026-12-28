@@ -181,6 +181,10 @@ function quarterTurn(entity: Entity): Entity {
     case 'mirror':
       turned.mechanism = { ...mechanism, axis: mechanism.axis === 'x' ? 'z' : mechanism.axis === 'z' ? 'x' : 'y' };
       break;
+    case 'conveyor':
+      // The centre of a curved belt turns with its box: x becomes z reversed, the way it carries with it.
+      if (mechanism.curve) turned.mechanism = { ...mechanism, curve: { ...mechanism.curve, centre: [mechanism.curve.centre[1], -mechanism.curve.centre[0] as 1 | -1] }, speed: -mechanism.speed };
+      break;
     case 'projector':
       turned.mechanism = { ...mechanism, radians: wrapAngle(mechanism.radians - Math.PI / 2) };
       break;
@@ -211,7 +215,7 @@ export function localSize(entity: Pick<Entity, 'size' | 'yaw' | 'tilt'>): Vec3 {
  */
 export function visualQuarterTurns(entity: Pick<Entity, 'yaw' | 'shape' | 'mechanism'>) {
   const type = entity.mechanism?.type;
-  if (entity.shape === 'ramp' || entity.shape === 'stairs' || type === 'crank' || type === 'lever' || type === 'gear' || type === 'mirror' ||
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve' || type === 'crank' || type === 'lever' || type === 'gear' || type === 'mirror' ||
       type === 'projector' || type === 'decal' || (type === 'light' && entity.mechanism?.type === 'light' && entity.mechanism.style === 'spot')) return 0;
   return entity.yaw ?? 0;
 }

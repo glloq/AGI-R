@@ -22,7 +22,7 @@ export interface Obstacle extends Rect { readonly id: string; readonly label: st
 /** What a leg avoids and where it may go: obstacles, and the floor (undefined: anywhere). */
 export interface Field { readonly obstacles: readonly Obstacle[]; readonly floors: readonly Rect[] | undefined }
 
-const slope = (entity: Entity) => entity.shape === 'ramp' || entity.shape === 'stairs';
+const slope = (entity: Entity) => entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve';
 
 /**
  * Ids of the supports of the ground: ramps and stairs, and the solid props without a mechanism low

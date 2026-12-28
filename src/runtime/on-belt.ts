@@ -14,7 +14,7 @@ import { overlapping, surfaceHit, type Placement, type SurfaceHit } from './plac
 
 type Vec3 = [number, number, number];
 type Belt = Entity & { readonly mechanism: Extract<Mechanism, { type: 'conveyor' }> };
-const isBelt = (entity: Entity): entity is Belt => entity.mechanism?.type === 'conveyor' && entity.shape !== 'ramp';
+const isBelt = (entity: Entity): entity is Belt => entity.mechanism?.type === 'conveyor' && entity.shape !== 'ramp' && entity.shape !== 'curve';
 
 /** Height and width of the belt the machines of the kit are drawn for (m). */
 const DRAWN = { top: 0.5, width: 0.6 } as const;

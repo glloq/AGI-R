@@ -13,8 +13,11 @@
  *   most, its legs down to the floor too.
  * - At a corner one of the two sides covers the corner square: what comes in is carried across
  *   the corner on a diagonal and leaves centred on the next side. A slope never covers it.
+ * - With `curve` (docs/223) each corner that has room for it is a curved belt of its own
+ *   (`<id>-v1` at the second point…), level or banked, the sides stop where it begins.
  * Pure (tested in Node).
  */
+import { bankRise, holdSpeed } from './belt-curve';
 import { withBeltLead } from './belt-lead';
 import { foldedPoints, followedPoints, straightTo, turnsBack } from './points-3d';
 import type { Entity, Room } from './room';
@@ -27,7 +30,30 @@ type Conveyor = Extract<NonNullable<Entity['mechanism']>, { type: 'conveyor' }>;
 /** What a new line takes when nothing is said. */
 export const LINE_DEFAULTS = { width: 0.6, speed: 0.6, color: '#3d4a52' } as const;
 /** Limits of a line, in metres. */
-export const LINE_LIMITS = { width: [0.3, 1.5], height: [0.06, 6], points: 24, lines: 16, steepest: 0.6, shortest: 0.3 } as const;
+export const LINE_LIMITS = { width: [0.3, 1.5], height: [0.06, 6], points: 24, lines: 16, steepest: 0.6, shortest: 0.3, radius: [0.3, 3] } as const;
+/** The turns of a new line: curves of this radius (middle line). */
+export const LINE_CURVE = { radius: 0.8 } as const;
+/** How a line turns at its corners (docs/223). */
+export type LineTurn = 'square' | 'curve' | 'banked';
+export const LINE_TURNS: readonly (readonly [LineTurn, string, string])[] = [
+  ['square', 'Angle droit', 'Un tapis passe sous l’autre au coin : ce qu’ils portent change de direction d’un coup'],
+  ['curve', 'Courbe', 'La bande tourne en arrondi et fait tourner avec elle ce qu’elle porte'],
+  ['banked', 'Courbe relevée', 'Le bord extérieur monte dans le virage : R-01 tient à grande vitesse sans glisser dehors'],
+];
+/** Bank of a line first banked (degrees). */
+export const LINE_BANK = 18;
+export const turnOf = (line: Pick<ConveyorLine, 'curve'>): LineTurn => (line.curve?.bank ? 'banked' : line.curve ? 'curve' : 'square');
+/** The curve a line gets with this way to turn, keeping its radius. */
+export const curveFor = (turn: LineTurn, now?: ConveyorLine['curve']): ConveyorLine['curve'] => (turn === 'square' ? undefined
+  : { radius: now?.radius ?? LINE_CURVE.radius, ...(turn === 'banked' ? { bank: now?.bank ?? LINE_BANK } : {}) });
+/** The line with its turns changed. */
+export function withTurns(line: ConveyorLine, curve: ConveyorLine['curve']): ConveyorLine {
+  const { curve: _old, ...rest } = line;
+  void _old;
+  return curve ? { ...rest, curve } : rest;
+}
+/** What is left straight between two curves, or beside one (m). */
+const CURVE_REST = 0.05;
 /** Thickness of the bed of a belt in the air. */
 export const LINE_BED = 0.1;
 /** Under this height, a flat side is one block down to the floor (no legs). */
@@ -88,12 +114,12 @@ export function squaredPoints(points: readonly LinePoint[]): LinePoint[] {
  * axes, on the side that keeps the line possible (never a half-turn when the other corner works);
  * or why it adds none.
  */
-export function nextPoints(points: readonly LinePoint[], to: LinePoint): { added: LinePoint[] } | { reason: string } {
+export function nextPoints(points: readonly LinePoint[], to: LinePoint, shape: LineShape = {}): { added: LinePoint[] } | { reason: string } {
   const last = points.at(-1);
   const [x, z] = last ? straightTo([last[0], last[2]], [to[0], to[2]], LINE_LIMITS.shortest) : [to[0], to[2]];
   const usual = squaredPoints([...(last ? [last] : []), [x, to[1], z]]).slice(last ? 1 : 0);
   if (!last || !usual.length) return { added: usual };
-  const reasonOf = (added: readonly LinePoint[]) => lineProblem({ points: squaredPoints([...points, ...added]) });
+  const reasonOf = (added: readonly LinePoint[]) => lineProblem({ ...shape, points: squaredPoints([...points, ...added]) });
   const reason = reasonOf(usual);
   if (!reason) return { added: usual };
   if (usual.length === 2) {
@@ -144,8 +170,62 @@ export function lineWithout(points: readonly LinePoint[], index: number): LinePo
   return rest;
 }
 
+/** What of a line shapes its turns. */
+export type LineShape = Pick<ConveyorLine, 'width' | 'curve'>;
+
+/**
+ * The radius of the curve at each point of a line (its middle line): the one asked for, less where
+ * a side beside it is too short or needs its length to climb; undefined where there is no turn, or
+ * no room for a curve as wide as the belt (a square corner then).
+ */
+export function curveRadius(line: Pick<ConveyorLine, 'points'> & LineShape): (number | undefined)[] {
+  const { points, curve } = line;
+  const half = (line.width ?? LINE_DEFAULTS.width) / 2;
+  const sides = lineSides(points);
+  const turnsAt = (index: number) => turns(sides[index - 1], sides[index]);
+  const free = (side: LineSide) => side.length - (sloped(side) ? Math.max(CURVE_REST, Math.abs(side.rise) / LINE_LIMITS.steepest) : CURVE_REST);
+  /** What a side leaves to the turn at one of its ends, when the other end turns too or not. */
+  const share = (side: LineSide, other: number) => (turnsAt(other) ? free(side) / 2 : free(side));
+  return points.map((_, index) => {
+    if (!curve || !turnsAt(index)) return undefined;
+    const most = Math.min(Math.max(curve.radius, half), share(sides[index - 1]!, index - 1), share(sides[index]!, index + 1));
+    return most >= half - EPS ? Math.max(half, Math.floor(most * 1000 + 1e-6) / 1000) : undefined;
+  });
+}
+
+/** The turns of a line that stay square though it asks for curves: the points (from 1) with too little room. */
+export const tightTurns = (line: Pick<ConveyorLine, 'points'> & LineShape): number[] => {
+  if (!line.curve) return [];
+  const sides = lineSides(line.points);
+  return curveRadius(line).flatMap((radius, index) => (radius === undefined && turns(sides[index - 1], sides[index]) ? [index + 1] : []));
+};
+
+/** The fastest the curves of a line may run (m/s) without R-01 slipping outwards; undefined without curve. */
+export function lineHold(line: Pick<ConveyorLine, 'points'> & LineShape): number | undefined {
+  const width = line.width ?? LINE_DEFAULTS.width;
+  const speeds = curveRadius(line).flatMap(radius => (radius === undefined ? [] : [holdSpeed(radius, width, bankRise(radius - width / 2, radius + width / 2, line.curve?.bank ?? 0))]));
+  return speeds.length ? Math.min(...speeds) : undefined;
+}
+
+/** The middle of the belt from end to end, its curves followed (what the Lab outlines). */
+export function linePath(line: Pick<ConveyorLine, 'points'> & LineShape): LinePoint[] {
+  const radii = curveRadius(line);
+  return line.points.flatMap((point, index) => {
+    const radius = radii[index];
+    if (radius === undefined) return [[...point] as LinePoint];
+    const [before, after] = [line.points[index - 1]!, line.points[index + 1]!];
+    const way = (to: LinePoint) => [Math.sign(round(to[0] - point[0])), Math.sign(round(to[2] - point[2]))] as const;
+    const [a, b] = [way(before), way(after)];
+    return Array.from({ length: 7 }, (_, k): LinePoint => {
+      const t = k / 6 * Math.PI / 2;
+      const [back, on] = [radius * (1 - Math.sin(t)), radius * (1 - Math.cos(t))];
+      return [round(point[0] + a[0] * back + b[0] * on), point[1], round(point[2] + a[1] * back + b[1] * on)];
+    });
+  });
+}
+
 /** What keeps a line from being laid, in the author's words; undefined when it is fine. */
-export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefined {
+export function lineProblem(line: Pick<ConveyorLine, 'points'> & LineShape): string | undefined {
   const points = line.points;
   if (points.length < 2) return 'Il faut au moins deux points.';
   if (points.length > LINE_LIMITS.points) return `Une ligne a au plus ${LINE_LIMITS.points} points.`;
@@ -157,10 +237,11 @@ export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefi
     if (side.length < LINE_LIMITS.shortest) return `Le tronçon ${side.index + 1} est trop court (30 cm au moins).`;
     if (Math.abs(side.rise) > LINE_LIMITS.steepest * side.length + EPS) return `Le tronçon ${side.index + 1} est trop raide : ${Math.round(LINE_LIMITS.steepest * 100)} cm par mètre au plus.`;
   }
+  const radii = curveRadius(line);
   for (let index = 0; index + 1 < sides.length; index++) {
     const [a, b] = [sides[index]!, sides[index + 1]!];
     if (a.axis === b.axis && a.way !== b.way) return `Demi-tour au point ${index + 2} : faites un virage en deux coins.`;
-    if (a.axis !== b.axis && Math.abs(a.rise) > EPS && Math.abs(b.rise) > EPS) return `Virage entre deux pentes au point ${index + 2} : mettez un bout plat au virage.`;
+    if (a.axis !== b.axis && radii[index + 1] === undefined && Math.abs(a.rise) > EPS && Math.abs(b.rise) > EPS) return `Virage entre deux pentes au point ${index + 2} : mettez un bout plat au virage.`;
   }
   return undefined;
 }
@@ -174,9 +255,12 @@ export const lineName = (line: Pick<ConveyorLine, 'id'>) => `Tapis ${line.id.rep
 /** The id of the piece of side `index` of a line (from 1). */
 export const pieceId = (line: Pick<ConveyorLine, 'id'>, index: number) => `${line.id}-${index + 1}`;
 
+/** The id of the curve at point `index` of a line (from 1; the first and the last have none). */
+export const curveId = (line: Pick<ConveyorLine, 'id'>, index: number) => `${line.id}-v${index}`;
+
 /** Whether an entity is a piece of a line (its id and its kind). */
 export function isLinePiece(line: Pick<ConveyorLine, 'id'>, entity: Entity) {
-  return entity.mechanism?.type === 'conveyor' && entity.model === 'conveyor' && new RegExp(`^${line.id}-\\d+$`).test(entity.id);
+  return entity.mechanism?.type === 'conveyor' && entity.model === 'conveyor' && new RegExp(`^${line.id}-v?\\d+$`).test(entity.id);
 }
 
 /** The pieces of a line: one conveyor per side (none while it has a problem). */
@@ -188,16 +272,21 @@ export function lineEntities(line: ConveyorLine): Entity[] {
   const floor = line.floor ?? 0;
   const color = line.color ?? LINE_DEFAULTS.color;
   const sides = lineSides(line.points);
-  return sides.map((side, k) => {
+  const radii = curveRadius(line);
+  const straight = sides.map((side, k) => {
     const a = line.points[side.index]!;
     const b = line.points[side.index + 1]!;
     const before = sides[k - 1];
     const after = sides[k + 1];
     // The corner square goes to the flat side after the corner, else to the flat side before it.
-    const coversStart = turns(before, side) && !sloped(side);
-    const coversEnd = turns(side, after) && !sloped(side) && sloped(after!);
-    const start = a[side.axis] - (coversStart ? side.way * half : 0);
-    const end = b[side.axis] + (coversEnd ? side.way * half : 0);
+    // A curve takes its radius from both sides instead.
+    const [curvedStart, curvedEnd] = [radii[k], radii[k + 1]];
+    const squareStart = turns(before, side) && curvedStart === undefined;
+    const squareEnd = turns(side, after) && curvedEnd === undefined;
+    const coversStart = squareStart && !sloped(side);
+    const coversEnd = squareEnd && !sloped(side) && sloped(after!);
+    const start = a[side.axis] - side.way * (coversStart ? half : -(curvedStart ?? 0));
+    const end = b[side.axis] + side.way * (coversEnd ? half : -(curvedEnd ?? 0));
     const across = side.axis === 0 ? 2 : 0;
     const position: [number, number, number] = [0, 0, 0];
     const size: [number, number, number] = [0, 0, 0];
@@ -216,8 +305,8 @@ export function lineEntities(line: ConveyorLine): Entity[] {
       const plusEnd = atEnd ? side.way > 0 : side.way < 0;
       open[(towards > 0 ? 2 : 0) + (plusEnd ? 1 : 0)] = round(length);
     };
-    if (turns(side, after)) cut(true, after!.way, coversEnd ? width : half);
-    if (turns(before, side)) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
+    if (squareEnd) cut(true, after!.way, coversEnd ? width : half);
+    if (squareStart) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
     if (open.some(value => value > 0)) mechanism.sidesOpen = open;
     // TAPIS-4: the first piece commands the line, unless the author wants each piece on its own.
     if (side.index > 0 && !line.apart) mechanism.lead = pieceId(line, 0);
@@ -233,8 +322,8 @@ export function lineEntities(line: ConveyorLine): Entity[] {
       const rising = (side.rise > 0 ? side.way : -side.way) > 0 ? '+' : '-';
       return { ...base, solid: false, shape: 'ramp', slope: `${rising}${side.axis === 0 ? 'x' : 'z'}` } as Entity;
     }
-    // Pieces after a corner sit a few millimetres higher, so that the two belts never flicker.
-    const top = round(a[1] + (k % 2 ? CORNER_STEP : 0));
+    // Pieces after a square corner sit a few millimetres higher, so that the two belts never flicker.
+    const top = round(a[1] + (k % 2 && (squareStart || squareEnd || !line.curve) ? CORNER_STEP : 0));
     if (top - floor < LINE_LOW) {
       size[1] = round(top - floor);
       position[1] = round(floor + size[1] / 2);
@@ -245,6 +334,37 @@ export function lineEntities(line: ConveyorLine): Entity[] {
     }
     return { ...base, solid: true } as Entity;
   });
+  return straight.flatMap((piece, k) => {
+    const radius = radii[k + 1];
+    return radius === undefined ? [piece] : [piece, curveEntity(line, k + 1, radius, sides[k]!, sides[k + 1]!)];
+  });
+}
+
+/** The curved belt at point `index` of a line, between the side that comes to it and the one that leaves it. */
+function curveEntity(line: ConveyorLine, index: number, radius: number, before: LineSide, after: LineSide): Entity {
+  const [px, top, pz] = line.points[index]!;
+  const half = (line.width ?? LINE_DEFAULTS.width) / 2;
+  const floor = line.floor ?? 0;
+  const speed = line.speed ?? LINE_DEFAULTS.speed;
+  const [inner, outer] = [round(radius - half), round(radius + half)];
+  const bank = line.curve?.bank ? round(bankRise(inner, outer, line.curve.bank)) : 0;
+  // From the corner, back along the side that comes, then on along the one that leaves: the centre of the turn.
+  const back = -before.way as 1 | -1;
+  const towards = before.axis === 0 ? [back, after.way] as const : [after.way, back] as const;
+  const middle = (at: number, way: number) => round(at + way * (radius - outer / 2));
+  const low = top - floor < LINE_LOW;
+  const bed = low ? round(top - floor) : LINE_BED;
+  const mechanism: Conveyor = {
+    // Round the centre from x to z when it comes along z: that is a positive speed.
+    type: 'conveyor', axis: 'x', speed: round((before.axis === 0 ? -1 : 1) * speed), acceleration: 2, on: true,
+    ...(line.look ? { look: line.look } : {}), ...(line.tint ? { tint: line.tint } : {}), ...(line.sides ? { sides: line.sides } : {}),
+    ...(line.apart ? {} : { lead: pieceId(line, 0) }), ...(low ? {} : { legs: round(top - bed - floor) }),
+    curve: { centre: [towards[0], towards[1]], inner, ...(bank ? { bank } : {}) },
+  };
+  return {
+    id: curveId(line, index), label: `${lineName(line)} · virage ${index}`, model: 'conveyor', color: line.color ?? LINE_DEFAULTS.color, solid: false, shape: 'curve',
+    position: [middle(px, towards[0]), round(top - bed + (bed + bank) / 2), middle(pz, towards[1])], size: [outer, round(bed + bank), outer], mechanism,
+  } as Entity;
 }
 
 /**
@@ -325,11 +445,13 @@ export function followLinePieces(previous: Room, next: Room): Room {
     const moves = new Map<number, LinePoint>();
     for (const piece of pieces) {
       const old = before.get(piece.id);
-      const side = Number(piece.id.slice(line.id.length + 1)) - 1;
-      if (!old || !line.points[side + 1]) continue;
+      const suffix = piece.id.slice(line.id.length + 1);
+      // A curve takes its own point with it, a side its two ends.
+      const taken = suffix[0] === 'v' ? [Number(suffix.slice(1))] : [Number(suffix) - 1, Number(suffix)];
+      if (!old || taken.some(index => !line.points[index])) continue;
       const by = piece.position.map((value, axis) => value - old.position[axis]!);
       if (by.every(value => Math.abs(value) < EPS)) continue;
-      for (const index of [side, side + 1]) moves.set(index, line.points[index]!.map((value, axis) => round(value + by[axis]!)) as LinePoint);
+      for (const index of taken) moves.set(index, line.points[index]!.map((value, axis) => round(value + by[axis]!)) as LinePoint);
     }
     if (!moves.size) continue;
     const made = withConveyorLine(room, { ...line, points: movedLine(line.points, moves) });

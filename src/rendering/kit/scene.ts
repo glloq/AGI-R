@@ -34,7 +34,7 @@ const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 /** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
-const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : entity.mechanism?.type === 'terminal' && entity.mechanism.table ? `|table:${entity.mechanism.table.kind}` : '');
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.mechanism.curve ? `${entity.mechanism.curve.centre.join()},${entity.mechanism.curve.inner},${entity.mechanism.curve.bank ?? 0}` : ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : entity.mechanism?.type === 'terminal' && entity.mechanism.table ? `|table:${entity.mechanism.table.kind}` : '');
 
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),

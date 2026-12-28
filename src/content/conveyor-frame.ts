@@ -1,5 +1,9 @@
 /** What the conveyor's frame (kit `conveyor`), its moving belt and its collisions agree on (lot TAPIS-2), in metres. */
+import { curveStations, type BeltCurve } from './belt-curve';
 import type { Entity } from './room';
+
+/** Into how many flat pieces a curved belt is drawn: its bed, its rails and its moving surface agree. */
+export const CURVE_SEGMENTS = { bare: 12, dressed: 8 } as const;
 
 /** Width of the side rails, which the belt runs between. */
 export const CONVEYOR_RAIL = (across: number) => Math.min(0.04, 0.1 * across);
@@ -46,6 +50,7 @@ export function conveyorStations(run: number, across: number, open: readonly num
  */
 export function conveyorLegBodies(entity: Entity): Entity[] {
   const { mechanism, size, position, slope, angle } = entity;
+  if (mechanism?.type === 'conveyor' && mechanism.curve) return curveLegBodies(entity, mechanism.curve, mechanism.legs);
   if (mechanism?.type !== 'conveyor' || entity.model !== 'conveyor' || !mechanism.legs || angle || !(entity.solid || slope)) return [];
   const axis = mechanism.axis === 'x' ? 0 : 2;
   const run = size[axis];
@@ -66,4 +71,19 @@ export function conveyorLegBodies(entity: Entity): Entity[] {
       mesh: { ...entity.mesh, camera: false, optics: false },
     } as Entity];
   });
+}
+
+/** The legs of a curved belt (docs/223), a thin box each: R-01 goes under it between them. */
+function curveLegBodies({ id, label, color, position, size, mesh }: Entity, curve: BeltCurve, legs: number | undefined): Entity[] {
+  if (!legs) return [];
+  const { leg, radii, angles } = curveStations(size, curve);
+  const [cx, cz] = curve.centre;
+  const height = legs + size[1] - (curve.bank ?? 0) - 0.1;
+  const bottom = position[1] - size[1] / 2 - legs;
+  if (height < 0.01) return [];
+  return angles.flatMap(angle => radii.map(radius => ({
+    id, label, color, shape: 'box', solid: true, size: [leg, height, leg],
+    position: [position[0] + cx * (size[0] / 2 - radius * Math.cos(angle)), bottom + height / 2, position[2] + cz * (size[2] / 2 - radius * Math.sin(angle))],
+    mesh: { ...mesh, camera: false, optics: false },
+  } as Entity)));
 }

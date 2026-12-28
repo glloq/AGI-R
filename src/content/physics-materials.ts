@@ -150,7 +150,7 @@ export function resolveBlock(physics: PhysicsConfig | undefined): BlockPhysics |
 export type PhysicsEntity = Pick<Entity, 'solid' | 'shape' | 'mechanism'> & { readonly grippable?: Entity['grippable']; readonly physics?: PhysicsConfig | undefined; readonly structure?: Entity['structure'] };
 
 /** Whether the entity is a surface something may rest on or rub against (a solid, a ramp, stairs). */
-export const hasSurface = (entity: Pick<Entity, 'solid' | 'shape'>) => entity.solid || entity.shape === 'ramp' || entity.shape === 'stairs';
+export const hasSurface = (entity: Pick<Entity, 'solid' | 'shape'>) => entity.solid || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve';
 
 /** Room validation of `physics` (called from room.ts): settings the engine would not use are refused. */
 export function physicsIssues(entity: PhysicsEntity): string[] {

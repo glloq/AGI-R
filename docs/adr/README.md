@@ -268,3 +268,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0287](0287-groupes-objets-liste-gardee.md) | Une action donnée à un groupe garde la liste de ses objets |
 | [0288](0288-blocs-une-copie-par-appel.md) | Un bloc à paramètres est copié pour chaque appel différent, à l'ouverture |
 | [0289](0289-robots-detour-hors-du-trajet.md) | Un robot qui contourne quitte son trajet, dont le temps s'arrête, puis le reprend plus loin |
+| [0295](0295-tapis-courbe-quart-d-anneau.md) | Un tapis courbe est un convoyeur en quart d'anneau, relevé en option |
