@@ -17,6 +17,7 @@ export function materialFor(material: AssetMaterial, map?: Texture, grains?: Gra
   // (lot MR-6) carries its own colours: its vertices are white in the game file (`mergedAssetObject`).
   const made = new MeshStandardMaterial({
     color: 0xffffff, vertexColors: !map, roughness: material.roughness, ...(map ? { map } : {}),
+    ...(map && material.picture?.kind === 'image' && material.picture.cutout ? { alphaTest: 0.5 } : {}),
     ...(material.emissive === undefined ? {} : { emissive: material.emissive, emissiveIntensity: 1 }),
     side: material.doubleSided ? DoubleSide : FrontSide, name: material.label,
   });
@@ -112,13 +113,20 @@ export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, onl
   return { object: mesh, missing, triangles: compiled.triangles, drawCalls: compiled.groups.length, dispose: () => { geometry.dispose(); for (const material of materials) material.dispose(); } };
 }
 
+/** Under a picture the vertices are white: glTF multiplies the image by COLOR_0. */
+function whiteUnderPictures(mesh: EditableMesh, materials: readonly AssetMaterial[], maps?: PictureMaps): EditableMesh {
+  const shown = materials.map(material => !!material.picture && !!maps?.(material));
+  if (!shown.includes(true)) return mesh;
+  return { ...mesh, faces: mesh.faces.map(face => (shown[face.material] ? { ...face, color: 0xffffff, corners: undefined } : face)) };
+}
+
 /**
  * The asset as a tree (Blender export): one node per asset node, with its local transform and
  * label; meshes keep their own geometry. Linked meshes share one geometry.
  */
-export function treeAssetObject(asset: MeshAsset) {
+export function treeAssetObject(asset: MeshAsset, maps?: PictureMaps) {
   const owned: { dispose(): void }[] = [];
-  const materials = asset.materials.map(material => { const made = materialFor(material); owned.push(made); return made; });
+  const materials = asset.materials.map(material => { const made = materialFor(material, material.picture ? maps?.(material) : undefined); owned.push(made); return made; });
   const geometries = new Map<EditableMesh, BufferGeometry>();
   const objects = new Map<string, Object3D>();
   const root = new Group();
@@ -128,7 +136,7 @@ export function treeAssetObject(asset: MeshAsset) {
     if (node.kind === 'mesh' && mesh) {
       let geometry = geometries.get(mesh);
       if (!geometry) {
-        geometry = geometryOf(compileFor(mesh, asset.materials)).geometry;
+        geometry = geometryOf(compileFor(whiteUnderPictures(mesh, asset.materials, maps), asset.materials)).geometry;
         owned.push(geometry);
         geometries.set(mesh, geometry);
       }

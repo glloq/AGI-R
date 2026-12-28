@@ -557,7 +557,7 @@ Les quantités de la barre du haut sont gardées par le navigateur (`localStorag
 ## 12. Échanges GLB et Blender
 
 - **Exporter GLB** : un nœud par élément (noms, transformations), la source complète dans les *extras* (propriétés personnalisées dans Blender), libellés gardés (`agirLabel`).
-- **Importer GLB** : si le fichier porte une source Meshs, elle est reprise exactement (en **copie**, nouvel identifiant) ; sinon les meshes sont soudés et retransformés en quads, couleurs et matériaux repris, place conservée (transformation monde décomposée). **Refusés** : squelettes (`SkinnedMesh`) et morph targets — leur topologie ne peut pas changer sans casser poids ou formes : ils restent des modèles importés. **Signalés** : textures (non reprises, lot M08 ; leurs UV le sont), animations ignorées.
+- **Importer GLB** : si le fichier porte une source Meshs, elle est reprise exactement (en **copie**, nouvel identifiant) ; sinon les meshes sont soudés et retransformés en quads, couleurs et matériaux repris, place conservée (transformation monde décomposée). **Refusés** : squelettes (`SkinnedMesh`) et morph targets — leur topologie ne peut pas changer sans casser poids ou formes : ils restent des modèles importés. **Signalés** : images reprises ([docs/225](225-textures-des-modeles-blender.md)) et ce qui est laissé de côté, animations ignorées.
 - Pas d'import `.blend`.
 
 ## 13. Budgets par famille
@@ -670,7 +670,7 @@ Constat annexe : pendant ces mesures, la génération en tâche de fond des vign
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier) ; le travail non enregistré l'est, par le brouillon de secours (§ 15 bis), sans son historique.
-- Textures des GLB importés et ancres : non implémentées (lots M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
+- Ancres : non implémentées (lot M10). Images des GLB importés : couleur seulement, voir [docs/225](225-textures-des-modeles-blender.md). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
 - Pièces mobiles : arrivées des clés de clips au choix entre trois (douce, régulière, sèche), pas de courbe libre ; une animation retouchée dans Blender n'est pas relue (la source embarquée fait foi) ; le pivot se déplace au gizmo en translation seulement (l'orientation de l'axe d'une pièce est celle de l'élément : la tourner, c'est tourner l'élément en Assemblage).
 - Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé (il sortirait des couleurs du niveau).
 - Booléens : arbre BSP sans arithmétique exacte. Un contact par une arête seule (formes tangentes), ou des faces gauches avec des points presque confondus, donnent un résultat non fermé : il est refusé, et il faut décaler un peu l'outil. Le coût croît avec le carré du nombre de faces d'un solide convexe : 0,5 s pour une union de 2 × 1 920 faces sous Node, non mesuré sur un vieux PC. Pas d'aperçu avant de valider (l'annulation y supplée), et pas de booléen sur une sélection de faces.

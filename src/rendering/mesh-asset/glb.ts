@@ -1,19 +1,20 @@
 import type { ParticleJet } from '../../content/particles';
 import { type AnimationClip, Euler, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { readGlbJson, rootNodes } from '../../content/glb-json';
 import { MODEL_LIMITS, modelManifestSchema, nodeRole, type ModelManifest } from '../../content/model-manifest';
 import {
   DEFAULT_MATERIAL, localMatrix, MESH_ASSET_FORMAT, MESH_ASSET_LIMITS, MESH_ASSET_VERSION, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
-import { validateGlb } from '../glb-core';
+import { disposeModel, validateGlb } from '../glb-core';
 import { mergedAssetObject, treeAssetObject, type PictureMaps } from './three-asset';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { bakeLimits, modelledShare, partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
 import { assetAnimations } from './asset-clips';
+import { imageBytes, labUvs, materialPictures, namedImage, type MaterialPictures, type PictureKeeper } from './glb-pictures';
 
 /**
  * GLB exchanges of the Meshs atelier (docs/53 § 12 and § 17):
@@ -130,10 +131,10 @@ export async function compileAssetGlb(source: MeshAsset, resolve?: AssetResolver
   }
 }
 
-export async function blenderAssetGlb(source: MeshAsset, resolve?: AssetResolver) {
+export async function blenderAssetGlb(source: MeshAsset, resolve?: AssetResolver, maps?: PictureMaps) {
   const manifest = assetManifest(source, resolve);
   const asset = bakeLimits(source);
-  const tree = treeAssetObject(asset);
+  const tree = treeAssetObject(asset, maps);
   try {
     const root = rootWith(source, manifest);
     root.add(...tree.root.children);
@@ -174,15 +175,83 @@ function materialOf(material: Material): AssetMaterial {
   };
 }
 
+/** The images of an imported file become the pictures of its zones; what is left out is said. */
+async function keepPictures(gltf: GLTF, materials: AssetMaterial[], pictures: ReadonlyMap<number, MaterialPictures>, beyond: ReadonlySet<number>, keeper?: PictureKeeper) {
+  const warnings: string[] = [];
+  const refused: string[] = [];
+  const dropped = new Set<string>();
+  let kept = 0;
+  for (const [index, zone] of pictures) {
+    const material = { ...materials[index]! };
+    for (const name of zone.dropped) dropped.add(name);
+    // The emission of an image lights parts of a zone; as a plain colour it would light it all.
+    if (zone.emissiveImage) delete material.emissive;
+    if (zone.shine && keeper) {
+      const file = await imageBytes(gltf, zone.shine.info);
+      const mean = file && await keeper.mean(file.bytes).catch(() => undefined);
+      // The factors only scale the image: alone they would say « rough and all metal ».
+      material.roughness = mean ? Math.min(1, zone.shine.roughness * mean[1]) : 0.7;
+      material.metalness = mean ? Math.min(1, zone.shine.metalness * mean[2]) : 0.1;
+    }
+    if (zone.shown) {
+      try {
+        if (!keeper) throw new Error('images non reprises ici');
+        const file = await imageBytes(gltf, zone.shown.info);
+        if (!file) throw new Error('image introuvable dans le fichier');
+        const made = await keeper.keep({ bytes: file.bytes, label: file.name || material.label, tint: zone.shown.tint, alpha: zone.alpha });
+        material.color = made.color;
+        material.picture = {
+          kind: 'image', texture: made.texture, density: 'fine',
+          ...(beyond.has(index) && zone.wrap ? { repeat: zone.wrap } : {}), ...(made.cutout ? { cutout: true as const } : {}),
+        };
+        // Cut out, a leaf or a grille is seen from both sides, as in Blender.
+        if (made.cutout && zone.doubleSided) material.doubleSided = true;
+        kept++;
+      } catch (error) {
+        refused.push(`« ${material.label} » (${error instanceof Error ? error.message.replace(/\.$/, '') : 'image refusée'})`);
+      }
+    }
+    materials[index] = material;
+  }
+  if (kept) warnings.push(`${kept} zone(s) avec leur image : netteté et réglages dans Apparence.`);
+  if (refused.length) warnings.push(`Sans image, en couleur unie : ${refused.join(', ')}.`);
+  if (dropped.size) warnings.push(`Images laissées de côté : ${[...dropped].join(', ')}.`);
+  return warnings;
+}
+
+/** Images of a published model absent from this browser: read back from the model, at its game size. */
+async function restorePictures(bytes: ArrayBuffer, asset: MeshAsset, keeper: PictureKeeper) {
+  const missing: AssetMaterial[] = [];
+  for (const material of asset.materials) {
+    if (material.picture?.kind === 'image' && material.picture.texture.startsWith('tex-') && !await keeper.has(material.picture.texture)) missing.push(material);
+  }
+  if (!missing.length) return [];
+  const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  const back: string[] = [];
+  const lost: string[] = [];
+  for (const material of missing) {
+    const file = await namedImage(gltf, material.label);
+    const texture = material.picture?.kind === 'image' ? material.picture.texture : '';
+    const done = file && await keeper.restore(texture, file.bytes, material.label).then(() => true, () => false);
+    (done ? back : lost).push(material.label);
+  }
+  disposeModel(gltf.scene);
+  return [
+    ...(back.length ? [`Image reprise du modèle, à sa taille en jeu : ${back.join(', ')}.`] : []),
+    ...(lost.length ? [`Image absente de ce navigateur : ${lost.join(', ')}.`] : []),
+  ];
+}
+
 /**
  * An editable asset from a GLB (Blender, an imported model). `id` and `now` come from the caller.
  * Skinned meshes and morph targets are refused: editing their topology would corrupt their
- * weights (docs/53 § 12). Textures are not kept in this version (their UVs are).
+ * weights (docs/53 § 12). `keeper` keeps the images of the file (docs/225); without one, a
+ * textured zone takes its plain colour and keeps its UVs.
  */
-export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: string, now: string): Promise<{ asset: MeshAsset; warnings: string[]; exact: boolean }> {
+export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: string, now: string, keeper?: PictureKeeper): Promise<{ asset: MeshAsset; warnings: string[]; exact: boolean }> {
   validateGlb(bytes);
   const embedded = embeddedAsset(bytes);
-  if (embedded) return { asset: embedded, warnings: [], exact: true };
+  if (embedded) return { asset: embedded, warnings: keeper ? await restorePictures(bytes, embedded, keeper) : [], exact: true };
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const warnings: string[] = [];
   const materials: AssetMaterial[] = [];
@@ -190,7 +259,11 @@ export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: str
   const nodes: AssetNode[] = [];
   const disposables: { dispose(): void }[] = [];
   gltf.scene.updateMatrixWorld(true);
-  let textured = false;
+  const pictures = new Map<number, MaterialPictures>();
+  /** Zones whose UVs leave the image: it goes on beyond its edges there. */
+  const beyond = new Set<number>();
+  let crowded = false;
+  let painted = false;
   gltf.scene.traverse(object => {
     if (object instanceof SkinnedMesh) throw new Error('Modèle à squelette : sa topologie ne peut pas être modifiée sans casser ses poids. Gardez-le comme modèle importé.');
     if (!(object instanceof Mesh)) return;
@@ -199,29 +272,37 @@ export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: str
     if (geometry.morphAttributes.position?.length) throw new Error('Modèle à morph targets : non éditable dans Meshs. Gardez-le comme modèle importé.');
     const list = Array.isArray(object.material) ? object.material : [object.material];
     const slots = list.map((material: Material) => {
-      if ((material as Partial<MeshStandardMaterial>).map) textured = true;
       let index = materialIndex.get(material);
       if (index === undefined) {
-        if (materials.length >= MESH_ASSET_LIMITS.materials) return 0;
+        if (materials.length >= MESH_ASSET_LIMITS.materials) { crowded = true; return 0; }
         index = materials.length;
         materials.push(materialOf(material));
         materialIndex.set(material, index);
+        const found = materialPictures(gltf, material);
+        if (found) pictures.set(index, found);
       }
       return index;
     });
     const position = geometry.getAttribute('position');
     const color = geometry.getAttribute('color');
-    const uv = geometry.getAttribute('uv');
     const index = geometry.getIndex();
     const groups = geometry.groups.length ? geometry.groups : [{ start: 0, count: index ? index.count : position.count, materialIndex: 0 }];
     const soups = groups.map(group => {
       const all = index ? Array.from(index.array as ArrayLike<number>) : Array.from({ length: position.count }, (_, i) => i);
+      const slot = slots[group.materialIndex ?? 0] ?? 0;
+      const zone = pictures.get(slot);
+      const uv = geometry.getAttribute(zone?.shown ? zone.attribute : 'uv');
+      const indices = all.slice(group.start, group.start + group.count);
+      const uvs = uv ? labUvs(uv.array as ArrayLike<number>, zone?.shown?.info) : undefined;
+      if (zone?.shown && uvs && indices.some(v => [uvs[v * 2]!, uvs[v * 2 + 1]!].some(value => value < -0.002 || value > 1.002))) beyond.add(slot);
+      if (zone?.shown && color) painted = true;
       return {
-        positions: position.array as ArrayLike<number>, indices: all.slice(group.start, group.start + group.count),
+        positions: position.array as ArrayLike<number>, indices,
         ...(color ? { colors: color.array as ArrayLike<number>, colorSize: color.itemSize } : {}),
-        ...(uv ? { uvs: uv.array as ArrayLike<number> } : {}),
-        material: slots[group.materialIndex ?? 0] ?? 0,
-        color: materials[slots[group.materialIndex ?? 0] ?? 0]?.color,
+        ...(uvs ? { uvs } : {}),
+        material: slot,
+        // Under an image the faces have no colour of their own: they follow the zone's.
+        ...(zone?.shown ? {} : { color: materials[slot]?.color }),
       };
     });
     const mesh = fromSoups(soups);
@@ -242,9 +323,11 @@ export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: str
   });
   for (const item of disposables) item.dispose();
   if (!nodes.length) throw new Error('Le fichier ne contient aucun mesh.');
-  if (textured) warnings.push('Les textures ne sont pas reprises dans cette version (lot M08) ; leurs UV le sont.');
   if (gltf.animations.length) warnings.push(`${gltf.animations.length} animation(s) ignorée(s) : gardez le modèle importé pour les jouer.`);
   if (nodes.length > MESH_ASSET_LIMITS.nodes) throw new Error(`${nodes.length} meshes : ${MESH_ASSET_LIMITS.nodes} au plus par asset.`);
+  if (crowded) warnings.push(`Plus de ${MESH_ASSET_LIMITS.materials} matériaux : les suivants prennent l’aspect du premier.`);
+  warnings.push(...await keepPictures(gltf, materials, pictures, beyond, keeper));
+  if (painted) warnings.push('Couleurs peintes sous une image : elles ne la teintent pas.');
   const asset = meshAssetSchema.parse({
     format: MESH_ASSET_FORMAT, version: MESH_ASSET_VERSION, id, label: label.slice(0, 40) || 'Modèle', createdAt: now, updatedAt: now,
     origin: { kind: 'glb', ref: label.slice(0, 80) || 'glb' }, materials: materials.length ? materials : [DEFAULT_MATERIAL], nodes,

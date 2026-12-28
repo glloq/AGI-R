@@ -638,7 +638,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       content.push(text, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Encre (fond : couleur de la zone)' }), ink));
     } else {
       content.push(h('div', { className: 'mesh-row' }, h('span', { className: 'mesh-note', textContent: sourceSize(picture.texture) ? `Image ${sourceSize(picture.texture)!.join(' × ')} px` : 'Image du Lab' }),
-        button('Changer…', () => void choosePicture(index), 'Choisir une autre image', { meshPanelChange: String(index) })));
+        button('Changer…', () => void choosePicture(index), 'Choisir une autre image', { meshPanelChange: String(index) })),
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Motif répété' }), check(!!picture.repeat, on => model.setPicture(index, { ...picture, repeat: on ? 'tile' : undefined }), 'L’image recommence là où les UV dépassent ses bords (carrelage, tôle) ; sinon son bord se prolonge')),
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Trous de l’image' }), check(!!picture.cutout, on => model.setPicture(index, { ...picture, cutout: on ? true : undefined }), 'Les parties transparentes de l’image sont des trous (grille, feuille)')));
     }
     const block = h('div', { className: 'mesh-panel-box' },
       h('strong', { textContent: picture.kind === 'text' ? 'Panneau texte' : 'Panneau image' }), ...content,
@@ -652,7 +654,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     const { pickImage } = await import('./picture-picker');
     const picked = await pickImage(document.body);
     const current = model.asset.materials[index]?.picture;
-    if (picked) model.setPicture(index, { kind: 'image', texture: picked.id, density: current?.density ?? DEFAULT_DENSITY });
+    if (picked) model.setPicture(index, { ...(current?.kind === 'image' ? current : {}), kind: 'image', texture: picked.id, density: current?.density ?? DEFAULT_DENSITY });
   }
 
   /**
