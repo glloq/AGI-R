@@ -38,7 +38,7 @@ L'ascenseur à boutons sur plusieurs étages est traité dans un autre fil.
    case « Rampe d'accès dans la pièce » (fiche du bout) n'est pas cochée (`ducts[].rampless`
    [départ, arrivée], facultatif ; pour les nouveaux conduits les deux sont sans rampe).
 5. **« Outil translation » pour la hauteur** : une flèche verte au-dessus de la poignée centrale se
-   glisse vers le haut ou le bas : tout le conduit suit (par 5 cm, 0 à 2 m). Aussi ▲▼ en tête de la
+   glisse vers le haut ou le bas : tout le conduit suit (par 5 cm, 0 à 20 m depuis [docs/212](212-conduits-hauts.md)). Aussi ▲▼ en tête de la
    fiche et Page↑/Page↓ sans point choisi. Un point choisi garde Page↑/Page↓ pour lui seul.
 6. Grilles, trous (chute), ventilateurs, culs-de-sac : déjà posés d'un clic sur le côté ou le bout
    (CONDUITS-3). « Montée/descente droite » = côté en pente continue ; une chute verticale = « Trou ».

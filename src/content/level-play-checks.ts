@@ -1,9 +1,11 @@
 import { planSegments, roomAt, roomRects } from './floor-plan';
-import { ductFootprint, junctionAt } from './floor-plan-ducts';
+import { roomHolding } from './duct-floors';
+import { ductFootprint, ductLevels, junctionAt } from './floor-plan-ducts';
 import { servedStoreys, liftFrom } from './floor-plan-lifts';
 import { stairsShape, storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import { intersection } from './plan-rects';
 import { ports, type Entity, type FloorPlan, type Mechanism, type Room } from './room';
+import { roomCeilingY } from './room-rects';
 
 /**
  * « Can this level be played to its end? » (docs/140, lot LIENS-1): what an author forgets between
@@ -133,7 +135,12 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   // Ducts, their branches and the teleports between them: every room they touch.
   const ductNode = (id: string) => `duct:${id}`;
   for (const duct of plan.ducts) {
-    join(ductNode(duct.id), ...ductFootprint(duct).flatMap(rect => touching(duct.storey ?? 0, rect)));
+    const levels = ductLevels(duct);
+    // Not the rooms it passes over.
+    const over = (id: string, side: number) => { const own = plan.rooms.find(item => item.id === id); return Boolean(own) && Math.min(levels[side]!, levels[side + 1]!) >= roomCeilingY(plan, own); };
+    join(ductNode(duct.id), ...ductFootprint(duct).flatMap((rect, side) => touching(duct.storey ?? 0, rect).filter(id => !over(id, side))),
+      // The rooms upstairs its ends open into (lot CONDUITS-15).
+      ...([0, -1] as const).map(end => roomHolding(plan, duct.storey ?? 0, duct.points.at(end)!, levels.at(end)!)?.id));
     for (const end of [0, 1] as const) {
       const parent = junctionAt(duct, end, plan.ducts.filter(item => (item.storey ?? 0) === (duct.storey ?? 0)))?.duct;
       if (parent) join(ductNode(duct.id), ductNode(parent.id));

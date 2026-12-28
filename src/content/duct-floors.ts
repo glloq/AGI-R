@@ -51,7 +51,7 @@ export function levelOptions(plan: FloorPlan, storey: number, usual: readonly nu
   for (const room of plan.rooms) {
     const floor = floorOver(plan, storey, room);
     if (room.open || Math.abs(floor) < FLOOR_APART || floor > MAX_DUCT_LEVEL) continue;
-    named.set(floor, room.elevation || storeyCount(plan) < 2 ? `sol de « ${room.label} »` : `sol de ${storeyLabel(plan, room.storey ?? 0)}`);
+    named.set(floor, room.elevation || storeyCount(plan) < 2 ? `sol de « ${room.label} »` : `sol « ${storeyLabel(plan, room.storey ?? 0)} »`);
   }
   const values = new Set([...usual, ...named.keys()]);
   for (let level = 3; level <= topLevel(plan, storey) + EPS; level++) values.add(level);

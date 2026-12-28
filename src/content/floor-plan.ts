@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -167,7 +167,7 @@ export function ductThrough(plan: FloorPlan, door: PlanDoor, segments: readonly 
     return pieces.some(item => item.axis !== axis && item.line > Math.min(a, b) + EPS && item.line < Math.max(a, b) - EPS &&
       across > item.from - EPS && across < item.to + EPS &&
       // Well over it (lot CONDUITS-15), it goes through the wall above.
-      levelAlong(duct, index, item.line) < door.height + 1);
+      levelAlong(duct, index, item.line) < door.height + OVERHEAD);
   }));
 }
 
@@ -378,7 +378,10 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
     const problem = ductProblem(duct, around!);
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
     else if (plan.ducts.slice(0, index).some(other => ductsCross(plan, other, duct, around!.raiseAt!))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
-    else if (climbs.some(climb => Math.min(...ductLevels(duct)) < climb.base + 1 && climb.steps.some(step => [...ductFootprint(duct), ...ductRamps(duct, around!.raiseAt, plan.ducts).map(ramp => ramp.rect)].some(rect => overlaps(rect, step.rect))))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
+    else if (climbs.some(climb => climb.steps.some(step => {
+      const ramps = ductRamps(duct, around!.raiseAt, plan.ducts);
+      return ductLowOver(duct, step.rect, part => stepTop(climb, step, part), OVERHEAD) || ramps.some(ramp => overlaps(ramp.rect, step.rect));
+    }))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
   });
   const portalIds = new Set<string>();
   plan.portals.forEach((portal, index) => {
@@ -576,6 +579,15 @@ export interface DoorClimb {
   /** What stands under the opening: from `low` up to `base`, a wall (`wall`) when nobody climbs it. */
   readonly sill?: { readonly rect: Rect; readonly room: PlanRoom; readonly low: number; readonly wall: boolean };
   readonly steps: readonly { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly stairs: boolean; readonly bottom: number; readonly room: PlanRoom; readonly side: 0 | 1 }[];
+}
+
+/** Clear height kept over a door, or the steps to one, by a duct that passes overhead (lot CONDUITS-15, m). */
+const OVERHEAD = 1;
+/** Height of the steps to an opening at the highest of `part`, a rectangle of them. */
+function stepTop({ base }: DoorClimb, { rect, slope, bottom }: DoorClimb['steps'][number], part: Rect): number {
+  const [low, size, from, to] = slope.endsWith('x') ? [rect.x, rect.width, part.x, part.x + part.width] : [rect.z, rect.depth, part.z, part.z + part.depth];
+  const up = slope.startsWith('+') ? (to - low) / size : (low + size - from) / size;
+  return bottom + (base - bottom) * Math.min(1, up);
 }
 
 /**

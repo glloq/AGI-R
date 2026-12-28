@@ -445,6 +445,12 @@ function sideSpan(duct: Levelled & { readonly height?: number }, index: number, 
   return [Math.min(...levels) - DUCT_SLAB, Math.max(...levels) + lead + ductHeight(duct) + DUCT.shell];
 }
 
+/** The parts of `rect` a duct runs over lower than `clear` over what stands there (`topOf` a part of it): elsewhere it passes overhead (lot CONDUITS-15). */
+export const ductLowOver = (duct: PlanDuct, rect: Rect, topOf: (part: Rect) => number, clear: number): boolean => ductFootprint(duct).some((box, index) => {
+  const part = intersection(box, rect);
+  return part !== undefined && part.width > EPS && part.depth > EPS && sideSpan(duct, index, part)[0] < topOf(part) + clear - EPS;
+});
+
 /** Whether two sides, of one duct or two (`offset`: how much higher the second one's storey is), touch somewhere in space. */
 function sidesTouch(a: Levelled & { readonly height?: number }, i: number, boxA: Rect, b: Levelled & { readonly height?: number }, j: number, boxB: Rect, offset = 0): boolean {
   const common = intersection(boxA, boxB);

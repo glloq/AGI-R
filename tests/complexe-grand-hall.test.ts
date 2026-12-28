@@ -36,4 +36,15 @@ describe('Complexe, le grand hall', () => {
     expect(world.player[1]).toBeCloseTo(up, 1);
     expect(world.player[2]).toBeLessThan(7.2);
   });
+
+  it('joué : R-01 replié monte par le conduit du sol du grand hall à l’étage de ZIA (CONDUITS-15)', () => {
+    const room = direct();
+    const up = storeyElevation(room.floorPlan!, 1);
+    const world = new World(room);
+    at(world, 0.9, 7.7);
+    expect(world.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    drive(world, [[0.9, 11], [3.9, 11], [3.9, 5.3]]);
+    expect(world.player[1]).toBeCloseTo(up, 1);
+    expect(world.player[2]).toBeLessThan(5.6);
+  });
 });

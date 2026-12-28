@@ -14,9 +14,9 @@ export const LIFT_SHAFT = { x: 4.3, z: 7, width: 2.04, depth: 2.04 } as const;
 export const RESERVE = { room: 'reserve', door: 'porte-reserve', x: 3.06 } as const;
 
 export function complexeValidesPlan(): FloorPlanInput {
-  // The tall hall (PIECES-23) stands where the shaft and the store are here.
+  // The tall hall (PIECES-23) and its duct (CONDUITS-15) stand where the shaft and the store are here.
   const now = floorPlanSchema.parse(complexePlan());
-  const plan = { ...now, rooms: now.rooms.filter(room => !['grand-hall', 'perche'].includes(room.id)), doors: now.doors.filter(door => !['passage-hall', 'balcon-zia', 'passage-perche'].includes(door.id)) };
+  const plan = { ...now, rooms: now.rooms.filter(room => !['grand-hall', 'perche'].includes(room.id)), doors: now.doors.filter(door => !['passage-hall', 'balcon-zia', 'passage-perche'].includes(door.id)), ducts: now.ducts.filter(duct => duct.id !== 'conduit-etage') };
   const made = addCore(plan, { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: LIFT_SHAFT, link: 'door' });
   if ('reason' in made) throw new Error(made.reason);
   const { floor, ceiling, walls } = ROOM_THEMES.storage;

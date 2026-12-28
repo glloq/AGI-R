@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { gameLevel } from '../src/content/game-export';
+import { roomsOutOfReach } from '../src/content/level-play-checks';
 import { climbTo, levelOptions, topLevel } from '../src/content/duct-floors';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom } from '../src/content/floor-plan';
 import { extendDuct, interpretDuct, setDuctLayout, withDuctStorey } from '../src/content/floor-plan-ops';
@@ -141,7 +143,7 @@ describe('conduits jusqu’aux pièces hautes (CONDUITS-15, docs/212)', () => {
   });
 
   it('propose les sols du bâtiment par leur nom', () => {
-    expect(levelOptions(tower(), 0).find(item => item.level === 3.16)?.name).toBe('sol de Étage 1');
+    expect(levelOptions(tower(), 0).find(item => item.level === 3.16)?.name).toBe('sol « Étage 1 »');
     expect(levelOptions(perched(), 0).find(item => item.level === 3)?.name).toBe('sol de « loge »');
     expect(topLevel(perched(), 0)).toBeCloseTo(6 - 0.34);
     // Sans pièce haute, rien de plus qu'avant au-delà de 2,5 m.
@@ -160,5 +162,26 @@ describe('conduits jusqu’aux pièces hautes (CONDUITS-15, docs/212)', () => {
     const turn = laid(perched(), [[1, 1], [9, 1], [9, 3.2], [2, 3.2], [2, 0.8]], [0, 1.5, 1.8, 3, 3.2]).plan;
     expect(await drive(turn)).toBe(true);
     expect(await drive(turn, true)).toBe(true);
+  });
+
+  it('passe au-dessus des marches d’une porte, pas à travers', () => {
+    const plan = (level: number) => floorPlanSchema.parse({ ...perched(), rooms: [room('salle', 0, 10, { height: 6 }), room('loge', 10, 5, { elevation: 1.5 })], doors: [{ id: 'haut', x: 10, z: 2, kind: 'passage', width: 1, climb: true }],
+      ducts: [{ id: 'conduit-1', points: [[8.5, 0.6], [8.5, 3.4]], levels: [level, level], rampless: [true, true] }] } as never);
+    expect(checkFloorPlan(plan(1))).toEqual(['Le conduit 1 passe sur la rampe ou les marches d’une porte.']);
+    expect(checkFloorPlan(plan(3))).toEqual([]);
+  });
+
+  it('« À vérifier » sait qu’un conduit mène à la pièce d’étage, et pas à celle qu’il survole', () => {
+    const plan = tower();
+    const duct = { id: 'conduit-1', points: [[1, 2], [9.3, 2], [12, 2]], levels: [0, 3.16, 3.16], incline: true };
+    const names = (ducts: unknown[]) => roomsOutOfReach(roomSchema.parse(floorPlanRoom(floorPlanSchema.parse({ ...plan, ducts }), 'tour', 'Tour'))).map(found => typeof found === 'string' ? found : JSON.stringify(found)).join(' ');
+    expect(names([])).toMatch(/chambre/);
+    expect(names([duct])).not.toMatch(/chambre/);
+    expect(names([duct])).toMatch(/reserve/);
+  });
+
+  it('le jeu garde la hauteur d’une pièce posée en l’air', () => {
+    const room = roomSchema.parse(floorPlanRoom(perched(), 'perche', 'Perché'));
+    expect(gameLevel(room).room.floorPlan?.rooms.find(item => item.id === 'loge')?.elevation).toBe(3);
   });
 });

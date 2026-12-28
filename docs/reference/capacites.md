@@ -9,7 +9,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | des pièces, murs, piliers, étages, pièces très hautes ou surélevées | Construire › Outils › Architecture › **Pièces**, en 3D ou sur le plan 2D | [205](../205-pieces-hautes-et-surelevees.md) |
 | un muret | **Murets** | [54](../54-lignes-au-sol.md) |
 | une porte, un passage, une trappe | **Portes et trappes** | [129](../129-portes-en-onglets.md), [engine/28](../engine/28-portes-animees.md) |
-| un conduit : coudes, pentes, tapis dedans, grille piège, cul-de-sac | **Conduits** | [117](../117-conduits-en-pente.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md) |
+| un conduit : coudes, pentes, tapis dedans, grille piège, cul-de-sac, montée jusqu'à 20 m vers une pièce d'étage ou posée en hauteur | **Conduits** | [117](../117-conduits-en-pente.md), [212](../212-conduits-hauts.md), [137](../137-conduits-extruder.md), [122](../122-conduit-a-tapis-virage-releve.md) |
 | un escalier, un ascenseur à plusieurs étages | **Escaliers et ascenseurs** | [74](../74-escaliers-compacts.md), [118](../118-ascenseur-a-etages.md), [130](../130-ascenseur-ferme.md) |
 | changer sol, murs, plafond | la surface choisie, puis l'inspecteur | [78](../78-presets-sol-murs-plafond.md) |
 | éclairer | **Lampes**, **Tracés lumineux** (dans le panneau de Lampes) | [170](../170-lumieres-par-piece.md) |
