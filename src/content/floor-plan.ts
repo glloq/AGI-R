@@ -2189,7 +2189,7 @@ export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: nu
   const shift = (item: Rect) => ({ ...item, x: round(item.x + dx), z: round(item.z + dz) });
   return floorPlanSchema.parse({
     ...plan,
-    rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z), ...(item.parts ? { parts: item.parts.map(shift) } : {}) } : item),
+    rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z), ...(item.parts ? { parts: item.parts.map(shift) } : {}), ...(item.ziaZones ? { ziaZones: item.ziaZones.map(zone => ({ ...zone, ...shift(zone) })) } : {}) } : item),
     doors: plan.doors.map(door => onEdge(door) ? { ...door, x: round(door.x + dx), z: round(door.z + dz) } : door),
     // Its pillars and interior walls go with it.
     pillars: plan.pillars.map(pillar => roomAt(plan, pillar.x, pillar.z) === room ? { ...pillar, x: round(pillar.x + dx), z: round(pillar.z + dz) } : pillar),

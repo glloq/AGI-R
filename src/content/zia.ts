@@ -35,6 +35,11 @@ export type ZiaNetwork = 0 | 1 | 2 | 3;
 export const ZIA_NETWORK_WORDS: Readonly<Record<ZiaNetwork, string>> = { 3: 'bon', 2: 'moyen', 1: 'faible', 0: 'coupé' };
 /** A room without a setting has the good network. */
 export const ZIA_NETWORK_DEFAULT: ZiaNetwork = 3;
+/** How far a speaker carries the words of an AI in its room (m), unless its own `ai.reach` says otherwise (docs/213). */
+export const SPEAKER_REACH = 8;
+export const SPEAKER_REACH_LIMITS = [1, 30] as const;
+/** Network zones in one room at most (docs/213). */
+export const ZIA_ZONES = 12;
 /** From this quality the player may answer her (choices) and see her pictures. */
 export const ZIA_ANSWER_NETWORK: ZiaNetwork = 2;
 

@@ -55,7 +55,7 @@ export interface ZiaState {
 export type PlanRooms = Pick<FloorPlan, 'rooms' | 'height'> & Partial<Pick<FloorPlan, 'storeys'>>;
 
 /** Floor heights of the storeys of a plan, roughly as the plan builds them (enough to tell R-01's storey). */
-function storeyFloors(plan: PlanRooms) {
+export function storeyFloors(plan: PlanRooms) {
   const floors = [0];
   for (let storey = 1; storey <= Math.max(...plan.rooms.map(room => room.storey ?? 0)); storey++) {
     const below = plan.rooms.filter(room => (room.storey ?? 0) === storey - 1);
@@ -67,7 +67,7 @@ function storeyFloors(plan: PlanRooms) {
 /** Whether a level uses ZIA in play: a « ZIA écrit » action, or a room with a network setting. */
 export function levelUsesZia(room: { readonly floorPlan?: PlanRooms | undefined; readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined }) {
   const has = (steps: readonly Step[]) => [...walkSteps(steps)].some(({ step }) => step.do === 'zia' || step.do === 'zia-network' || step.do === 'dialogue');
-  return (room.floorPlan?.rooms.some(item => item.ziaNetwork !== undefined) ?? false) || (room.reactions?.some(reaction => has(reaction.do)) ?? false);
+  return (room.floorPlan?.rooms.some(item => item.ziaNetwork !== undefined || item.ziaZones?.length) ?? false) || (room.reactions?.some(reaction => has(reaction.do)) ?? false);
 }
 
 /**
@@ -96,10 +96,14 @@ export class ZiaMemory {
     return best;
   }
 
-  /** Her network where R-01 stands: the logic's, else the room's, else good. */
+  /** Her network where R-01 stands: the logic's, else the zone's, else the room's, else good. */
   network(robot: Vec3): ZiaNetwork {
     if (this.state.override !== undefined) return this.state.override;
-    return (this.roomAt(robot)?.ziaNetwork ?? ZIA_NETWORK_DEFAULT) as ZiaNetwork;
+    const room = this.roomAt(robot);
+    let network = room?.ziaNetwork ?? ZIA_NETWORK_DEFAULT;
+    // RESEAU-1 (docs/213): a zone drawn in the room wins over it, the last drawn over the others.
+    for (const zone of room?.ziaZones ?? []) if (inRoom(zone, robot[0], robot[2])) network = zone.network;
+    return network as ZiaNetwork;
   }
 
   /** Lot IA-3: the mood of an AI of the cast (ZIA's own for `zia`). */

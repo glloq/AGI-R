@@ -17,7 +17,7 @@ import { clipIds } from './screen-clips';
 import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
-import { ziaRepliesSchema } from './zia';
+import { SPEAKER_REACH_LIMITS, ZIA_ZONES, ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { CYCLE_MACHINES, TABLE_KINDS } from './tables/kinds';
@@ -451,6 +451,15 @@ const mechanisms = z.discriminatedUnion('type', [
      * background: it plays while the input is on (always without a link) and announces nothing.
      */
     music: z.optional(musicSchema),
+    /**
+     * How the AIs speak through it (lot RESEAU-1, docs/213, optional field: no new version). `reach`:
+     * how far it carries their words in its room (m; absent: `SPEAKER_REACH`). `who`: the AIs that
+     * may use it (absent: all; empty: none, it only makes its own announcements).
+     */
+    ai: z.optional(z.strictObject({
+      reach: z.optional(num(...SPEAKER_REACH_LIMITS)),
+      who: z.optional(z.array(z.enum(aiCastIds)).check(z.maxLength(aiCastIds.length))),
+    })),
   }),
   /**
    * `hold`: on once the input has stayed on for `seconds`. v31 (docs/43) — `pulse`: on for
@@ -1123,6 +1132,14 @@ export const floorPlanSchema = z.strictObject({
      * 3 good, 2 medium, 1 weak, 0 none. Absent: good. The logic may set it everywhere for a while.
      */
     ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
+     * Parts of the room with a network of their own (lot RESEAU-1, docs/213, optional field: no new
+     * version): a dead corner, a relay in a cut room. Coordinates of the level, as `parts`; the last
+     * of the list wins where two overlap, and nothing counts outside the room.
+     */
+    ziaZones: z.optional(z.array(z.strictObject({
+      x: coordinate, z: coordinate, width: num(0.25, 100), depth: num(0.25, 100), network: z.int().check(z.gte(0), z.lte(3)),
+    })).check(z.maxLength(ZIA_ZONES))),
     /**
      * Open onto the storey below (lot PIECES-14, optional field: no new version): no floor, the
      * ceiling under it cut too; rooms stacked open make one volume over several storeys.

@@ -54,8 +54,7 @@ describe('Renvois du Lab vers ses onglets et ses outils', () => {
 
   it('aucun texte n’envoie régler quelque chose dans le plan 2D', () => {
     const sends = /(régl|modifi|dessin|crée|ouvr|trac|chang)[^.;]*(?:dans|avec|sur|ou) (?:« )?le plan 2D|dans « Plan 2D »|Voir dans le plan|se modifient dans Plan/i;
-    // The editing page of the first months, still at its own address, talks about its own plan. The
-    // tools of « Architecture » and the inspector are being put right with PIECES-24: take them off then.
-    expect(all.filter(({ at, text }) => !/^apps\/(studio(-test|-editor)?|duct-tool|object-panel|room-tool|route-tool)\.ts/.test(at) && sends.test(text)).map(({ at, text }) => `${at} : ${text.slice(0, 160)}`)).toEqual([]);
+    // The editing page of the first months, still at its own address, talks about its own plan.
+    expect(all.filter(({ at, text }) => !/^apps\/studio(-test|-editor)?\.ts/.test(at) && sends.test(text)).map(({ at, text }) => `${at} : ${text.slice(0, 160)}`)).toEqual([]);
   });
 });

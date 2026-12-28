@@ -1,11 +1,11 @@
 // Lot Z-9 (greg 2026-12-12) : l'atelier ZIA prend toute la largeur (plus de vue 3D par défaut) en
 // trois colonnes — outils à gauche, travail au centre, réglages à droite — et montre ses lieux sur
-// le plan 2D : le réseau de chaque pièce (un clic le change), son terminal, ses haut-parleurs.
+// le plan 2D : le réseau de chaque pièce, son terminal, ses haut-parleurs (docs/213).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
-test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d’une pièce changé d’un clic', async ({ page }) => {
+test('atelier ZIA : pleine largeur, trois colonnes, réseau d’une pièce changé sur le plan', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
@@ -22,18 +22,19 @@ test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d
   const box = (await dock.boundingBox())!;
   expect(box.x).toBeLessThan(40);
   expect(box.width).toBeGreaterThan(1300);
-  // Her places: the rooms of the plan.
-  const places = dock.locator('[data-zia-places]');
-  await expect(places.locator('[data-zia-place-room]').first()).toBeVisible();
-  const first = places.locator('[data-zia-place-room]').first();
+  // Her places (docs/213): a section, the rooms of the plan at the centre.
+  await dock.locator('[data-term-tab="places"]').click();
+  const first = dock.locator('[data-zia-place-room]').first();
   await expect(first).toHaveAttribute('data-network', '3');
-  await first.click();
-  await expect(places.locator('[data-zia-place-room]').first()).toHaveAttribute('data-network', '2');
+  await first.focus();
+  await page.keyboard.press('2');
+  await expect(first).toHaveAttribute('data-network', '2');
+  await expect(first).toBeFocused();
   await expect(page.locator('[data-term-message]')).toContainText('moyen');
   await page.screenshot({ path: test.info().outputPath('zia-atelier.png') });
   // Undone with the room's history.
   await page.keyboard.press('Control+z');
-  await expect(places.locator('[data-zia-place-room]').first()).toHaveAttribute('data-network', '3');
+  await expect(first).toHaveAttribute('data-network', '3');
   // greg 2026-12-18: no « Salle 3D » button; the page keeps the whole width.
   await expect(dock.locator('[data-term-wide]')).toHaveCount(0);
   await expect(shell).toHaveAttribute('data-terminals', 'edit');

@@ -150,6 +150,7 @@ export const mechanismFields: MechanismFields = {
     seconds: seconds('Durée minimale de l’annonce', 1, 30),
     tune: elsewhere('Sons › Mélodie'),
     music: elsewhere('Sons › Musique'),
+    ai: elsewhere('ZIA › Réseau et haut-parleurs'),
   },
   'signal-timer': {
     mode: { kind: 'choice', label: 'Actif', options: [['hold', 'Après la durée, si l’entrée est restée active'], ['pulse', 'Pendant la durée, à chaque déclenchement'], ['repeat', 'Par intermittence : un cycle par durée']] },

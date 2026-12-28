@@ -103,13 +103,15 @@ test('COMPLEXE-5 : ZIA réglée « par le haut-parleur » parle à côté de lui
   await expect(page.locator('[data-zia-phone]')).not.toContainText('Je parle d’ici.');
 });
 
-test('COMPLEXE-5 : la case « Parle par le haut-parleur proche » suit l’IA choisie et survit à « Voix de base »', async ({ page }) => {
+test('« Parle d’abord par les haut-parleurs » suit l’IA choisie et survit à « Voix de base », comme l’ouverture du téléphone', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=terminaux');
+  // RESEAU-1 (docs/213): where she speaks is set with the network and the speakers, no longer in her voice.
+  await page.locator('[data-term-tab="places"]').click();
+  const aloud = page.locator('[data-voice-speaker]');
+  await expect(aloud).toBeChecked();
   const panel = page.locator('[data-voice-panel]');
   await panel.locator(':scope > summary').click();
-  const aloud = panel.locator('[data-voice-speaker]');
-  await expect(aloud).toBeChecked();
   await panel.locator('[data-voice-reset]').click();
   await expect(aloud).toBeChecked();
   // TEL-2: her questions open the phone, unless unticked; the base voice keeps the choice.
@@ -122,4 +124,6 @@ test('COMPLEXE-5 : la case « Parle par le haut-parleur proche » suit l’IA ch
   await page.locator('[data-cast-who="bleu"]').click();
   await expect(aloud).not.toBeChecked();
   await expect(opens).toBeChecked();
+  await aloud.check();
+  await expect(aloud).toBeChecked();
 });
