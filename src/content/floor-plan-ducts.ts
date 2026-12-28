@@ -100,11 +100,24 @@ export interface DuctSurroundings {
   readonly slabs?: readonly { readonly rect: Rect; readonly low: number; readonly high: number; readonly kind: 'floor' | 'ceiling'; readonly room: string }[];
   /** Every duct of the plan (PL-14c): a branch joins another's side. */
   readonly ducts?: readonly PlanDuct[];
+  /** The ducts of the other storeys (lot CONDUITS-19), their heights from the floor of this one: a shaft may lead to them. */
+  readonly others?: readonly StoreyDuct[];
+  /** The whole building seen from this storey, under it too (lot CONDUITS-19): what a shaft goes through; `room`: the room standing at a point. */
+  readonly tower?: Pick<DuctSurroundings, 'walls' | 'obstacles'> & {
+    readonly slabs: NonNullable<DuctSurroundings['slabs']>;
+    readonly room: (x: number, z: number, y: number) => { readonly floor: number; readonly label: string } | undefined;
+  };
+  /** One storey taken out of its building: a shaft to another storey is checked with the whole. */
+  readonly alone?: boolean;
   /** Holes of a duct's roof by duct id (PL-6c): where a duct of the storey above falls into it. */
   readonly roofHoles?: Readonly<Record<string, readonly Rect[]>>;
   /** Whether a room of the storey below lies under a rectangle (PL-21): an opening of the floor falls into it. */
   readonly below?: (rect: Rect) => boolean;
 }
+
+/** A duct seen from another storey: its levels are measured from that one's floor, `base` is its own storey's. */
+export type StoreyDuct = PlanDuct & { readonly base?: number };
+const baseOf = (duct: StoreyDuct) => duct.base ?? 0;
 
 /** How far from a self-opening hatch R-01 opens it (lot CD-3, réponse 385): a metre. */
 export const HATCH_APPROACH = 1;
@@ -807,10 +820,11 @@ export function openingPlaces(duct: Pick<PlanDuct, 'points' | 'elevation' | 'lev
 export interface DuctShaft { readonly place: OpeningPlace; readonly low: number; readonly high: number; readonly target?: PlanDuct; readonly lost?: true }
 
 /** The outside of a shaft: its walls round the opening. */
-const shaftOuter = ({ inside }: OpeningPlace): Rect => ({ x: round(inside.x - DUCT.shell), z: round(inside.z - DUCT.shell), width: round(inside.width + 2 * DUCT.shell), depth: round(inside.depth + 2 * DUCT.shell) });
-/** The height a shaft ends at, up or down, against a duct whose inside floor is at `level` there. */
-export const shaftEnd = (up: boolean, level: number, height: number) => round(up ? Math.max(0, level - DUCT_SLAB) : level + height + DUCT.shell);
+export const shaftOuter = ({ inside }: OpeningPlace): Rect => ({ x: round(inside.x - DUCT.shell), z: round(inside.z - DUCT.shell), width: round(inside.width + 2 * DUCT.shell), depth: round(inside.depth + 2 * DUCT.shell) });
+/** The height a shaft ends at, up or down, against a duct whose inside floor is at `level` there (`base`: its storey's floor, which it does not hang under). */
+export const shaftEnd = (up: boolean, level: number, height: number, base = 0) => round(up ? Math.max(base, level - DUCT_SLAB) : level + height + DUCT.shell);
 
+/** `ducts`: those of its storey, and of the others seen from it (lot CONDUITS-19). */
 export function ductShafts(duct: PlanDuct, ducts: readonly PlanDuct[] = []): DuctShaft[] {
   return openingPlaces(duct).flatMap(place => {
     const { opening } = place;
@@ -819,7 +833,7 @@ export function ductShafts(duct: PlanDuct, ducts: readonly PlanDuct[] = []): Duc
     const from = up ? round(place.level + ductHeight(duct) + DUCT.shell) : place.level;
     const target = opening.to ? ducts.find(item => item.id === opening.to) : undefined;
     const met = target && insideUnder(target, place.inside);
-    const to = target && met ? shaftEnd(up, met.level, ductHeight(target)) : round(from + (up ? opening.shaft : -opening.shaft));
+    const to = target && met ? shaftEnd(up, met.level, ductHeight(target), baseOf(target)) : round(from + (up ? opening.shaft : -opening.shaft));
     return [{ place, low: Math.min(from, to), high: Math.max(from, to), ...(target && met ? { target } : {}), ...(opening.to && !met || (up ? to < from + 0.05 - EPS : to > from - DUCT_SLAB - 0.05 + EPS) ? { lost: true as const } : {}) }];
   });
 }
@@ -855,6 +869,7 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
     const half = (opening.length ?? OPENING_LENGTH) / 2;
     // A shaft (lot CONDUITS-18) may stand against the wall that closes an end.
     const margin = opening.shaft === undefined ? OUTER : DUCT.shell;
+    const reach = opening.shaft === undefined ? around.ducts ?? [] : shaftReach(around);
     if (opening.at - half < margin - EPS || opening.at + half > length - margin + EPS) return `${name} trop près d’un coude ou d’un bout : posez-la au milieu d’un côté.`;
     const climb = sideClimb(duct, opening.side);
     const place = places.find(item => item.opening === opening)!;
@@ -862,7 +877,7 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
     if (climb && along + half > climb.shell[0] - EPS && along - half < climb.shell[1] + EPS) return `${name} sur sa pente : posez-la sur une partie à plat.`;
     if (duct.fans?.includes(opening.side) && Math.abs(opening.at - length / 2) < half + WIDTH) return `${name} sur son ventilateur : éloignez-la.`;
     if (opening.shaft === undefined && opening.face === 'top' && (opening.to || opening.toAt)) return `${name} en haut qui mène ailleurs : seule une ouverture en bas fait tomber R-01.`;
-    if (opening.to && (opening.to === (duct as { id?: string }).id || !(around.ducts ?? []).some(item => item.id === opening.to))) return `${name} qui mène au conduit ${ductName(opening.to)}, qui n’existe pas sur cet étage.`;
+    if (opening.to && (opening.to === (duct as { id?: string }).id || !reach.some(item => item.id === opening.to) && !(around.alone && opening.shaft !== undefined))) return `${name} qui mène au conduit ${ductName(opening.to)}, qui n’existe pas sur cet étage.`;
     if (opening.shaft !== undefined) {
       const problem = shaftProblem(duct as PlanDuct, place, around);
       if (problem) return `${name} ${problem}`;
@@ -873,27 +888,40 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
   return undefined;
 }
 
+/** The ducts a shaft may lead to: those of its storey and of the others (lot CONDUITS-19). */
+const shaftReach = (around: DuctSurroundings): readonly StoreyDuct[] => [...around.ducts ?? [], ...around.others ?? []];
+
 /** Why the shaft of an opening cannot stand (lot CONDUITS-18): what it goes through, or where it ends. */
 function shaftProblem(duct: PlanDuct, place: OpeningPlace, around: DuctSurroundings): string | undefined {
-  const ducts = around.ducts ?? [];
+  const ducts = shaftReach(around);
+  // Its other storeys are not there: checked with the whole building.
+  if (around.alone && place.opening.to && !ducts.some(item => item.id === place.opening.to)) return undefined;
   const shaft = ductShafts(duct, ducts).find(item => item.place.opening === place.opening)!;
   const up = place.opening.face === 'top';
   if (shaft.lost) return `dont la gaine n’arrive plus sur le conduit ${ductName(place.opening.to ?? '')} : il doit passer à plat ${up ? 'au-dessus' : 'au-dessous'} d’elle.`;
   const outer = shaftOuter(place);
-  const slab = around.slabs?.find(item => shaft.low < item.high - EPS && shaft.high > item.low + EPS && overlap(outer, item.rect));
-  if (slab) return `dont la gaine traverse le ${slab.kind === 'floor' ? 'sol' : 'plafond'} de « ${slab.room} » : arrêtez-la avant.`;
-  if (wallSlabs(around, shaft.low, shaft.high).some(item => overlap(item, outer))) return 'dont la gaine passe dans un mur : éloignez-la du mur.';
-  if (around.obstacles.some(item => overlap(item, outer) && (item.low ?? -Infinity) < shaft.high - EPS && (item.high ?? Infinity) > shaft.low + EPS)) return 'dont la gaine touche un pilier ou un mur intérieur.';
+  const tower = around.tower ?? { ...around, slabs: around.slabs ?? [], room: () => undefined };
+  // Through the ceilings and floors on its way (lot CONDUITS-19), cut round it: not out of the building, nor open inside a slab.
+  const end = up ? shaft.high : shaft.low;
+  const crossed = tower.slabs.filter(item => shaft.low < item.high - EPS && shaft.high > item.low + EPS && overlap(outer, item.rect));
+  const beyond = shaft.target || !crossed.length ? undefined : tower.room(place.centre[0], place.centre[1], end + (up ? 0.01 : -0.01));
+  if (!shaft.target && crossed.length && !around.alone) {
+    const inside = crossed.find(item => end > item.low + EPS && end < item.high - EPS);
+    const through = `le ${crossed[0]!.kind === 'floor' ? 'sol' : 'plafond'} de « ${crossed[0]!.room} »`;
+    if (inside || !beyond) return `dont la gaine traverse ${through} sans arriver dans une pièce : arrêtez-la avant, ou menez-la jusqu’à l’étage.`;
+  }
+  if (wallSlabs({ walls: tower.walls, thickness: around.thickness }, shaft.low, shaft.high).some(item => overlap(item, outer))) return 'dont la gaine passe dans un mur : éloignez-la du mur.';
+  if (tower.obstacles.some(item => overlap(item, outer) && (item.low ?? -Infinity) < shaft.high - EPS && (item.high ?? Infinity) > shaft.low + EPS)) return 'dont la gaine touche un pilier ou un mur intérieur.';
   // Through another duct, or another side of its own.
   for (const other of [...ducts.filter(item => item.id !== duct.id), duct]) for (const [index, rect] of ductFootprint(other).entries()) {
     if (other === duct && index === place.index) continue;
     const common = intersection(rect, outer);
     if (!common || common.width < EPS || common.depth < EPS) continue;
     const [low, high] = sideSpan(other, index, common);
-    const over = Math.min(high, shaft.high) - Math.max(low, shaft.low);
+    const over = Math.min(high, shaft.high) - Math.max(baseOf(other), low, shaft.low);
     if (over > EPS) return `dont la gaine traverse ${other === duct ? 'son propre conduit' : `le conduit ${ductName(other.id)}`} : arrêtez-la dessus, ou déplacez-la.`;
   }
-  const floor = around.raiseAt?.(place.centre[0], place.centre[1], shaft.low) ?? 0;
+  const floor = beyond?.floor ?? around.raiseAt?.(place.centre[0], place.centre[1], shaft.low) ?? 0;
   if (!up && !shaft.target && shaft.low < floor + FALL_CLEAR - EPS) return `dont la gaine finit à ${cm(shaft.low - floor)} cm du sol : laissez ${cm(FALL_CLEAR)} cm pour que R-01 en sorte, ou menez-la à un conduit.`;
   return undefined;
 }
@@ -1161,12 +1189,13 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // Openings of its roof and floor (PL-21): a hole in the roof (a grate may close it); in the floor,
   // the slab under it cut through (into the room) or a hole into the dark (its plate opened).
   const places = openingPlaces(duct);
-  const shafts = ductShafts(duct, ducts);
-  const pierced = shaftHoles(duct, ducts);
+  const reach = shaftReach(around);
+  const shafts = ductShafts(duct, reach);
+  const pierced = shaftHoles(duct, reach);
   const topHoles = [...places.filter(place => place.opening.face === 'top').map(place => place.inside), ...pierced.roof];
   const bottoms = places.filter(place => place.opening.face === 'bottom').map(place => ({ place, fall: openingFall(place, around) }));
   const roomFalls = bottoms.filter(item => item.fall === 'room').map(item => item.place.outer).concat(pierced.floor);
-  const floorHoles = [...bottoms.filter(item => item.fall !== 'room').map(item => item.place.inside), ...pierced.floor];
+  const floorHoles = [...bottoms.filter(item => item.fall !== 'room' || item.place.opening.shaft !== undefined).map(item => item.place.inside), ...pierced.floor];
   /**
    * A piece of a side cut where it climbs (PL-14a): out of the climb, at the height of its end of
    * the side; over the climb, from the lower floor to under the higher roof.

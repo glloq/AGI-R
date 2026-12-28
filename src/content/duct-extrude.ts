@@ -3,9 +3,10 @@
 // makes the duct longer; a side face pulled lays a branch joined to it (the hole in its wall is made
 // by the junction, as for any branch).
 import type { FloorPlan } from './room';
-import { DUCT, ductHeight, ductLevels, ductSpan, joinSpots, junctionAt, type PlanDuct } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductSpan, joinSpots, junctionAt, levelAlong, type PlanDuct } from './floor-plan-ducts';
 import { storeyPlan } from './floor-plan-storeys';
 import { ductBase, nearestSpot, snapTo } from './duct-edit';
+import { landingOn, type DuctLanding } from './duct-landing';
 
 type Point = [number, number];
 type Vec3 = readonly [number, number, number];
@@ -25,7 +26,11 @@ export type DuctFace = {
   readonly base: number;
   /** How far along the ray the face was met. */
   readonly distance: number;
+  /** On a slope (lot CONDUITS-19): the landing a branch pulled there leaves from. */
+  readonly landing?: DuctLanding;
 };
+/** On a sloping side, a place this near the pointer takes the branch as it is; further, a landing (m). */
+const LANDING_FROM = 0.3;
 
 const EPS = 1e-6;
 
@@ -57,8 +62,6 @@ function sideHit(plan: FloorPlan, duct: PlanDuct, side: number, sign: 1 | -1, or
   const a = duct.points[side]!;
   const b = duct.points[side + 1]!;
   const levels = ductLevels(duct);
-  const level = levels[side] ?? 0;
-  if (Math.abs((levels[side + 1] ?? level) - level) > EPS) return undefined;
   const alongX = Math.abs(a[1] - b[1]) < EPS;
   const { OUTER } = ductSpan(duct);
   const axis = alongX ? 2 : 0;
@@ -72,6 +75,8 @@ function sideHit(plan: FloorPlan, duct: PlanDuct, side: number, sign: 1 | -1, or
   const value = alongX ? at[0]! : at[2]!;
   const [low, high] = alongX ? [Math.min(a[0], b[0]), Math.max(a[0], b[0])] : [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
   const base = ductBase(plan, duct);
+  // Its height there: a slope's too (lot CONDUITS-19).
+  const level = levels[side] === levels[side + 1] ? levels[side]! : levelAlong(duct, side, value);
   if (value < low - EPS || value > high + EPS || at[1]! < base + level - EPS || at[1]! > base + level + ductHeight(duct) + DUCT.shell + EPS) return undefined;
   const anchor: Point = alongX ? [snapTo(value, grid), a[1]] : [a[0], snapTo(value, grid)];
   return { id: duct.id, kind: 'side', index: side, anchor, normal: alongX ? [0, sign] : [sign, 0], level, base, distance: t };
@@ -80,7 +85,7 @@ function sideHit(plan: FloorPlan, duct: PlanDuct, side: number, sign: 1 | -1, or
 /**
  * The face of a duct a ray points at: an end's opening (of any duct of the plan, not joined to
  * another), else the side wall of `under` (the duct whose shell the ray met at `hit`, `hitDistance`
- * along it). A side that slopes, or a roof or floor, gives nothing: a branch leaves a flat side.
+ * along it). A roof or floor gives nothing. On a side that slopes, the branch leaves a landing (`openFace`, lot CONDUITS-19).
  * The `chosen` duct (its outline drawn over everything) is found through what stands in front.
  */
 export function ductFaceAt(plan: FloorPlan, origin: Vec3, direction: Vec3, under?: { id: string; hit: Vec3; distance: number }, grid = 0.05, chosen?: string): DuctFace | undefined {
@@ -112,8 +117,7 @@ export function ductFaceAt(plan: FloorPlan, origin: Vec3, direction: Vec3, under
     const value = alongX ? at[0] : at[1];
     const across = alongX ? at[1] - a[1] : at[0] - a[0];
     if (value < low - EPS || value > high + EPS || Math.abs(across) > OUTER + 0.02 || Math.abs(across) < HALF - 0.02) continue;
-    const level = levels[side] ?? 0;
-    if (Math.abs((levels[side + 1] ?? level) - level) > EPS) return undefined;
+    const level = levels[side] === levels[side + 1] ? levels[side]! : levelAlong(duct, side, value);
     const base = ductBase(plan, duct);
     // On the wall's height, not its roof or floor.
     if (under.hit[1] < base + level - EPS || under.hit[1] > base + level + ductHeight(duct) + DUCT.shell + EPS) return undefined;
@@ -159,7 +163,11 @@ export function spotsOn(plan: FloorPlan, id: string, side: number, way: 1 | -1):
 export function openFace(plan: FloorPlan, face: DuctFace): DuctFace {
   if (face.kind !== 'side') return face;
   const k = face.normal[0] ? 1 : 0;
+  const duct = plan.ducts.find(item => item.id === face.id);
   const along = nearestSpot(spotsOn(plan, face.id, face.index, (face.normal[1 - k]! > 0 ? 1 : -1)), face.anchor[k]);
+  // On a slope (lot CONDUITS-19): from the landing it will have there.
+  const landing = duct && (along === undefined || Math.abs(along - face.anchor[k]) > LANDING_FROM) ? landingOn(duct, face.index, face.anchor) : undefined;
+  if (landing && 'at' in landing) return { ...face, anchor: landing.at, level: landing.level, landing };
   return along === undefined ? face : { ...face, anchor: k ? [face.anchor[0], along] : [along, face.anchor[1]] };
 }
 
@@ -198,6 +206,7 @@ export function branchPoints(plan: FloorPlan, face: DuctFace, length: number): [
   if (!duct || face.kind !== 'side') return undefined;
   const { OUTER } = ductSpan(duct);
   if (length < OUTER + DUCT.width - EPS) return undefined;
+  if (face.landing) return [pullTarget(face, length), [face.anchor[0], face.anchor[1]]];
   const k = face.normal[0] ? 1 : 0;
   if (!spotsOn(plan, face.id, face.index, face.normal[1 - k]! > 0 ? 1 : -1).length) return undefined;
   const from = openFace(plan, face);

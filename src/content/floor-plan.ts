@@ -5,7 +5,7 @@ import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABE
 import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { crossStoreyProblems, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
@@ -373,7 +373,7 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
     if (problem) problems.push(`Le mur intérieur ${index + 1} ${problem}`);
   });
   const ductIds = new Set<string>();
-  const around = plan.ducts.length ? ductSurroundings(plan, segments, tower) : undefined;
+  const around = plan.ducts.length ? { ...ductSurroundings(plan, segments, tower), ...(alone ? { alone } : {}) } : undefined;
   const climbs = plan.ducts.length ? doorClimbs(plan, segments) : [];
   plan.ducts.forEach((duct, index) => {
     if (ductIds.has(duct.id)) problems.push(`Deux conduits portent l’identifiant « ${duct.id} ».`);
@@ -429,14 +429,14 @@ export interface DuctTower { readonly whole: FloorPlan; readonly storey: number 
 const ALONE_LEVEL = 2;
 
 /** The rooms of a building as they really stand, seen from the floor of a storey: `floor` to `ceiling`. */
-function standingRooms(whole: FloorPlan, storey: number) {
+function standingRooms(whole: FloorPlan, storey: number, under = false) {
   const base = storeyElevation(whole, storey);
   return whole.rooms.map(room => {
     const at = room.storey ?? 0;
     const up = storeyElevation(whole, at) - base;
     // An open room goes on from the ceiling under it: there is no slab between them.
     return { room, at, floor: round(up + (room.open ? -SLAB - 0.01 : roomFloorY(room))), ceiling: round(up + roomCeilingY(whole, room)), slab: round(up + (room.elevation ?? 0) - SLAB) };
-  }).filter(item => item.at === storey || item.ceiling > EPS);
+  }).filter(item => under || item.at === storey || item.ceiling > EPS);
 }
 
 /**
@@ -457,38 +457,60 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
   }) : [])];
   // Where the slabs are open: the rooms without a floor, and the wells.
   const holes = (at: number) => [...whole.rooms.filter(room => room.open && (room.storey ?? 0) === at).flatMap(room => roomRects(room)), ...(whole.wells ?? []).filter(well => well.storey === at).map(wellRect)];
+  const wallsOf = ({ own, segments: runs, up }: (typeof storeys)[number]) => runs.map(item => {
+    const { door } = item;
+    const foot = door ? up + doorBase(door, runs) : 0;
+    return {
+      axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: door?.kind === 'crawl', height: door ? round(foot + door.height) : undefined,
+      // A door rises by its height when it opens.
+      ...(door ? { door: door.kind, doorId: door.id, ...(door.kind === 'arch' ? {} : { clear: round(foot + door.height * (door.kind === 'door' ? 1.95 : 1) + 0.05) }) } : {}),
+      bottom: round(up + segmentBottom(item)), top: round(up + segmentHeight(own, item)),
+    };
+  });
+  const obstaclesOf = ({ own, segments: runs, up }: (typeof storeys)[number]) => {
+    const stand = (room: PlanRoom | undefined) => ({ low: round(up + (room?.elevation ?? 0)), high: round(up + roomCeilingY(own, room)) });
+    // A tall room's pillars and interior walls go up to its own ceiling.
+    const real = (room: PlanRoom | undefined) => (room && whole.rooms.find(item => item.id === room.id)) ?? room;
+    return [
+      ...own.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size, ...stand(real(roomAt(own, pillar.x, pillar.z))) })),
+      ...own.partitions.flatMap(partition => partitionBoxes(own, partition, runs).map(rect => ({ ...rect, ...stand(real(partitionRoom(own, partition))) }))),
+    ];
+  };
+  const slabsOf = (standing: typeof rooms, floors: (item: (typeof rooms)[number]) => boolean) => standing.flatMap(item => {
+    const rects = roomRects(item.room);
+    return [
+      ...subtractAll(rects, holes(item.at + 1)).map(rect => ({ rect, low: item.ceiling, high: round(item.ceiling + SLAB), kind: 'ceiling' as const, room: item.room.label })),
+      ...(floors(item) && !item.room.open ? subtractAll(rects, holes(item.at)).map(rect => ({ rect, low: item.slab, high: item.floor, kind: 'floor' as const, room: item.room.label })) : []),
+    ];
+  });
+  // What a shaft may go through (lot CONDUITS-19): the storeys under this one too.
+  const tall = (): DuctSurroundings['tower'] => {
+    const all = standingRooms(whole, storey, true);
+    const under = built ? Array.from({ length: storey }, (_, at) => {
+      const own = storeyPlan(built, at);
+      return { own, segments: planSegments(own), up: round(storeyElevation(whole, at) - base) };
+    }) : [];
+    return {
+      walls: [...under, ...storeys].flatMap(wallsOf), obstacles: [...under, ...storeys].flatMap(obstaclesOf),
+      slabs: slabsOf(all, item => item.at > 0 || Boolean(item.room.elevation)),
+      room: (x, z, y) => {
+        const found = all.filter(item => !item.room.open && y >= item.floor - 0.01 && y < item.ceiling && inRoom(item.room, x, z)).sort((a, b) => b.floor - a.floor)[0];
+        return found && { floor: found.floor, label: found.room.label };
+      },
+    };
+  };
+  const others = storeyCount(whole) > 1 ? otherDucts(whole, storey) : [];
+  const shaftTower = plan.ducts.some(duct => duct.openings?.some(item => item.shaft !== undefined)) ? tall() : undefined;
   return {
+    ...(others.length ? { others } : {}), ...(shaftTower ? { tower: shaftTower } : {}),
     inRoom: (x, z, y) => y === undefined ? Boolean(roomAt(plan, x, z)) : rooms.some(item => y < item.ceiling - EPS && (item.at === storey || y >= item.floor - 0.01) && inRoom(item.room, x, z)),
     raiseAt: (x, z, y) => (y === undefined ? undefined : upperFloor(x, z, y)) ?? roomFloorY(roomAt(plan, x, z)),
     upperFloor,
-    slabs: rooms.flatMap(item => {
-      const rects = roomRects(item.room);
-      return [
-        ...subtractAll(rects, holes(item.at + 1)).map(rect => ({ rect, low: item.ceiling, high: round(item.ceiling + SLAB), kind: 'ceiling' as const, room: item.room.label })),
-        ...(item.at > storey && !item.room.open ? subtractAll(rects, holes(item.at)).map(rect => ({ rect, low: item.slab, high: item.floor, kind: 'floor' as const, room: item.room.label })) : []),
-      ];
-    }),
+    slabs: slabsOf(rooms, item => item.at > storey),
     ducts: plan.ducts,
-    walls: storeys.flatMap(({ own, segments: runs, up }) => runs.map(item => {
-      const { door } = item;
-      const foot = door ? up + doorBase(door, runs) : 0;
-      return {
-        axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: door?.kind === 'crawl', height: door ? round(foot + door.height) : undefined,
-        // A door rises by its height when it opens.
-        ...(door ? { door: door.kind, doorId: door.id, ...(door.kind === 'arch' ? {} : { clear: round(foot + door.height * (door.kind === 'door' ? 1.95 : 1) + 0.05) }) } : {}),
-        bottom: round(up + segmentBottom(item)), top: round(up + segmentHeight(own, item)),
-      };
-    })),
+    walls: storeys.flatMap(wallsOf),
     thickness: plan.wall,
-    obstacles: storeys.flatMap(({ own, segments: runs, up }) => {
-      const stand = (room: PlanRoom | undefined) => ({ low: round(up + (room?.elevation ?? 0)), high: round(up + roomCeilingY(own, room)) });
-      // A tall room's pillars and interior walls go up to its own ceiling.
-      const real = (room: PlanRoom | undefined) => (room && whole.rooms.find(item => item.id === room.id)) ?? room;
-      return [
-        ...own.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size, ...stand(real(roomAt(own, pillar.x, pillar.z))) })),
-        ...own.partitions.flatMap(partition => partitionBoxes(own, partition, runs).map(rect => ({ ...rect, ...stand(real(partitionRoom(own, partition))) }))),
-      ];
-    }),
+    obstacles: storeys.flatMap(obstaclesOf),
   };
 }
 
@@ -1288,7 +1310,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
   const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey), { whole, storey }));
-  const done = withClearRises(whole, withPiercedBands(whole, withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withStoreyFalls(plan, withStairs(plan, built))))))))), { segments: planSegments, base: doorBase });
+  const done = withClearRises(whole, withPiercedBands(whole, withOnePieceTallWalls(withStoreyVoids(plan, withStoreyLifts(plan, withFloorHatches(plan, withStoreyPortals(plan, withOpeningFalls(plan, withShaftHoles(plan, withStoreyFalls(plan, withStairs(plan, built)))))))))), { segments: planSegments, base: doorBase });
   // The posts of a tall room go up to its ceiling.
   return withTallPosts(whole, done, ({ pillar, partition }) => {
     const own = { rooms: whole.rooms.filter(room => (room.storey ?? 0) === ((pillar ?? partition)!.storey ?? 0)) };

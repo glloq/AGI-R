@@ -720,7 +720,7 @@ export function setDuctOpenings(input: FloorPlanInput, id: string, openings: Non
  * Its slippery sides and belt speeds by side (lots CONDUITS-9, 10) once its sides are laid again:
  * `from` names, for each new side, the old side it continues (undefined: a new side).
  */
-function withSideExtras(plan: FloorPlan, id: string, count: number, from: (side: number) => number | undefined): FloorPlan {
+export function withSideExtras(plan: FloorPlan, id: string, count: number, from: (side: number) => number | undefined): FloorPlan {
   return { ...plan, ducts: plan.ducts.map(duct => {
     if (duct.id !== id || (!duct.slick && !duct.beltSides)) return duct;
     const sides = Array.from({ length: count }, (_, side) => from(side));

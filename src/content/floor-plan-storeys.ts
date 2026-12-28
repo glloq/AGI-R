@@ -1,4 +1,4 @@
-import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductHeight, ductLevels, ductLook, insideUnder, openingFall, openingPlaces, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
+import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductShafts, shaftOuter, type StoreyDuct, ductHeight, ductLevels, ductLook, insideUnder, openingFall, openingPlaces, portalEntities, portalPlacement, type PlanDuct } from './floor-plan-ducts';
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import { flightSides, sideModes, stairTrims } from './floor-plan-stair-trims';
@@ -194,13 +194,44 @@ export function withStorey(plan: FloorPlan, storey: number, edited: FloorPlan): 
   const across = plan.portals.filter(portal => !(mineBefore.has(portal.from) && mineBefore.has(portal.to)));
   const inside = edited.portals.map(portal => ({ ...portal, from: renamed.get(portal.from) ?? portal.from, to: renamed.get(portal.to) ?? portal.to }));
   const ductIds = new Set([...others(plan.ducts).map(duct => duct.id), ...ducts.map(duct => duct.id)]);
+  // A shaft to a duct of another storey (lot CONDUITS-19) follows its new name, and goes with it.
+  const joined = (duct: PlanDuct): PlanDuct => (duct.openings?.some(item => item.shaft !== undefined && item.to && (renamed.has(item.to) || !ductIds.has(item.to)))
+    ? { ...duct, openings: duct.openings.map(item => (item.shaft !== undefined && item.to && mineBefore.has(item.to) && renamed.has(item.to) ? { ...item, to: renamed.get(item.to)! } : item)).filter(item => item.shaft === undefined || !item.to || ductIds.has(item.to)) }
+    : duct);
   return {
     ...plan, height: edited.height, wall: edited.wall, ambience: edited.ambience,
     rooms: [...others(plan.rooms), ...tag(edited.rooms)], pillars: [...others(plan.pillars), ...tag(edited.pillars)],
     lamps: [...others(plan.lamps), ...tag(edited.lamps)], partitions: [...others(plan.partitions), ...tag(edited.partitions)],
-    ducts: [...others(plan.ducts), ...ducts], doors: [...others(plan.doors), ...tag(edited.doors)], stairs: [...others(plan.stairs), ...tag(edited.stairs)],
+    ducts: [...others(plan.ducts), ...ducts].map(joined), doors: [...others(plan.doors), ...tag(edited.doors)], stairs: [...others(plan.stairs), ...tag(edited.stairs)],
     portals: [...across, ...inside].filter(portal => ductIds.has(portal.from) && ductIds.has(portal.to)),
   } as FloorPlan;
+}
+
+/** The ducts of the other storeys, their heights measured from the floor of `storey` (lot CONDUITS-19): a shaft may lead to them. */
+export function otherDucts(plan: FloorPlan, storey: number): StoreyDuct[] {
+  const from = storeyElevation(plan, storey);
+  return plan.ducts.filter(duct => storeyOf(duct) !== storey).map(duct => {
+    const base = round(storeyElevation(plan, storeyOf(duct)) - from);
+    const { storey: _storey, elevation: _elevation, ...rest } = duct;
+    void _storey;
+    void _elevation;
+    return { ...rest, levels: ductLevels(duct).map(level => round(level + base)), base };
+  });
+}
+
+/** The floors and ceilings a shaft goes through, cut round it (lot CONDUITS-19): its walls stand in the hole. */
+export function withShaftHoles(plan: FloorPlan, entities: Entity[]): Entity[] {
+  let all = entities;
+  let count = 0;
+  for (const duct of plan.ducts) {
+    if (!duct.openings?.some(item => item.shaft !== undefined)) continue;
+    const storey = storeyOf(duct);
+    const up = storeyElevation(plan, storey);
+    for (const shaft of ductShafts(duct, [...plan.ducts.filter(item => storeyOf(item) === storey), ...otherDucts(plan, storey)])) {
+      if (!shaft.lost) all = cutSlabs(all, shaftOuter(shaft.place), round(up + shaft.high), round(up + shaft.low), `g${++count}`);
+    }
+  }
+  return all;
 }
 
 /**
@@ -477,13 +508,13 @@ export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => str
 const ofDuct = (entity: Entity) => entity.id.startsWith('plan-duct-');
 
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
-export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number): Entity[] {
+export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number, tag = 'o'): Entity[] {
   const cut: Entity[] = [];
   for (const entity of entities) {
     const y = entity.position[1];
     const h = entity.size[1];
     const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && !ofDuct(entity) && y - h / 2 < top && y + h / 2 > bottom + 0.01;
-    const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-o${index + 1}` : entity.id) : undefined;
+    const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-${tag}${tag === 'o' ? '' : '-'}${index + 1}` : entity.id) : undefined;
     if (!pieces) {
       cut.push(entity);
       continue;
