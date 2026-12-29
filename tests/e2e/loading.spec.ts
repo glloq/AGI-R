@@ -55,7 +55,8 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
     await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
     resumeImport();
     const canvas = page.locator('canvas[data-robot-model]');
-    await expect(canvas).toHaveAttribute('data-loading-mode', 'eco');
+    // Complexe's shaders are compiled before the canvas shows: 7 s with a software GPU, more on a slow runner.
+    await expect(canvas).toHaveAttribute('data-loading-mode', 'eco', { timeout: 30_000 });
     await expect(boot).toBeHidden();
     await expect(page.locator('[data-profile]')).toHaveValue('normal');
     await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
