@@ -1935,7 +1935,8 @@ export function startSession(
     // SONS-1 (note 59): the electric motors of the two tracks, heard before the rub on the floor.
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
-    sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    // A slope or a crate in front of it, and the motors labour (MOTEUR-1).
+    sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost, Math.min(1, Math.max(0, climb) + (rubbing && pace > 0.05 ? 0.5 : 0)));
     sounds.servos(running ? servoAxes : []);
     expose('servos', `${Math.round(sounds.servoTicks[0])},${Math.round(sounds.servoTicks[1])}`);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');

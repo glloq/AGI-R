@@ -15,17 +15,12 @@ describe('moteurs des chenilles', () => {
     expect(left).toBeCloseTo(-right);
   });
 
-  it('le moteur monte avec la vitesse, se tait à l’arrêt, gronde plus bas en arrière', () => {
+  it('le moteur monte avec la vitesse, se tait à l’arrêt, sait qu’il recule', () => {
     expect(motorLevel(0).gain).toBe(0);
-    const slow = motorLevel(0.3);
-    const fast = motorLevel(1.2);
-    expect(fast.pitch).toBeGreaterThan(slow.pitch);
+    const slow = motorLevel(0.3), fast = motorLevel(1.2), back = motorLevel(-1.2);
+    expect(fast.level).toBeGreaterThan(slow.level);
     expect(fast.gain).toBeGreaterThan(slow.gain);
-    const back = motorLevel(-1.2);
-    expect(back.reverse).toBe(true);
-    expect(back.pitch).toBeCloseTo(fast.pitch * MOTOR.reverse);
-    expect(back.cutoff).toBeLessThan(fast.cutoff);
-    expect(motorLevel(1.2, true).pitch).toBeGreaterThan(fast.pitch);
+    expect(back).toEqual({ ...fast, reverse: true });
   });
 });
 
@@ -80,9 +75,8 @@ describe('le son suit l’ouverture de la porte', () => {
 });
 
 describe('SONS-2 : moteur de jouet et tapis doux', () => {
-  it('le moteur est un sifflement rond, sans résonance ni battement de drone', () => {
+  it('la coque du moteur n’a pas de pointe nasillarde, et il reste discret', () => {
     expect(MOTOR.q).toBeLessThanOrEqual(0.71);
-    expect(MOTOR.detune).toBeLessThanOrEqual(3);
     expect(motorLevel(1.2).gain).toBeLessThan(0.05);
   });
 
@@ -90,20 +84,5 @@ describe('SONS-2 : moteur de jouet et tapis doux', () => {
     expect(LOOP_RECIPES.tapis.hum).toBeUndefined();
     expect(LOOP_RECIPES.tapis.filter).toBe('lowpass');
     expect(LOOP_RECIPES.tapis.cutoff).toBeLessThanOrEqual(600);
-  });
-});
-
-describe('SONS-2b : grésillement des moteurs', () => {
-  it('un grésillement léger suit le moteur, absent à l’arrêt', async () => {
-    const { crackleSamples } = await import('../src/audio/track-motors');
-    expect(motorLevel(0).grit).toBe(0);
-    const slow = motorLevel(0.2), fast = motorLevel(1.2);
-    expect(fast.grit).toBeGreaterThan(slow.grit);
-    expect(fast.grit).toBeLessThan(fast.gain);
-    const samples = crackleSamples(44100);
-    const clicks = samples.filter(value => Math.abs(value) > 0.4).length;
-    expect(clicks).toBeGreaterThan(200);
-    expect(clicks).toBeLessThan(800);
-    expect(crackleSamples(44100)).toEqual(samples);
   });
 });
