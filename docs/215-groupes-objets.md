@@ -1,4 +1,4 @@
-# 215 · Groupes d'objets nommés (GROUPES-1, GROUPES-2)
+# 215 · Groupes d'objets nommés (GROUPES-1, GROUPES-2, GROUPES-3)
 
 Demande de greg du 2026-12-28, après la liste de ce qui n'existe pas ([capacités](reference/capacites.md)). Décision : [ADR 0287](adr/0287-groupes-objets-liste-gardee.md).
 
@@ -40,18 +40,35 @@ Demande de greg du 2026-12-28 au soir (point 8 de la liste). Une seule réaction
 
 Pour mêler des objets d'états différents, ou une mémoire, garder « une condition » (`becomes-true`).
 
+## Un groupe dans « Seulement si » (GROUPES-3)
+
+Demande de greg du 2026-12-29 (point 13 de la liste) : écrire « seulement si tous les leviers sont baissés ».
+
+« + seulement si… » › « Groupes d'objets » › le groupe, puis l'état :
+
+| Choix | La condition est vraie |
+|---|---|
+| **tous les objets** (proposé d'abord) | quand chacun est dans cet état : « seulement si chacun des 2 objets de « Leviers » est au cran 2 » |
+| **un des objets** | dès que l'un d'eux y est |
+
+- Le contraire se choisit dans la liste des états. « Aucun n'est allumé » s'écrit : tous les objets, éteint.
+- Les états proposés sont ceux que tous les objets connaissent. La fiche du groupe les cite.
+- Partout où une condition se règle dans Orchestrer : « Seulement si », « Si… sinon », attendre, répéter jusqu'à, choisir un cas, et le déclencheur « une condition ».
+- Sans groupe : « + objet » sur une condition ordinaire, puis « Nommer ce groupe ».
+
 ## Dans le code
 
-`content/object-groups.ts` (changer, supprimer, régler les actions), `content/group-words.ts` (ordres communs, objets possibles), `apps/automation-editor/object-groups-panel.ts` (onglet et fiche). Une action garde `entity` et `also`, et nomme son groupe dans `groupId`. Un déclencheur fait de même, avec `all` pour « tous les objets » (`awaiting`, `triggerObjects`, champs dans `apps/automation-editor/trigger-objects.ts`). Le moteur ne lit pas les groupes ; « Exporter pour le jeu » les retire.
+`content/object-groups.ts` (changer, supprimer, régler les actions), `content/group-words.ts` (ordres communs, objets possibles), `apps/automation-editor/object-groups-panel.ts` (onglet et fiche). Une action garde `entity` et `also`, et nomme son groupe dans `groupId`. Un déclencheur fait de même, avec `all` pour « tous les objets » (`awaiting`, `triggerObjects`, champs dans `apps/automation-editor/trigger-objects.ts`). Une condition aussi (`termObjects`, `termHolds`). Le moteur ne lit pas les groupes ; « Exporter pour le jeu » les retire.
 
 ## Limites
 
-- Un groupe ne se lit pas dans une condition (« Seulement si »).
+- « Au moins 3 des 5 objets » s'écrit condition par condition, avec « au moins N ».
+- Le « Si » d'un dialogue (onglet ZIA) ne propose pas les groupes : passer par une mémoire qu'une réaction règle.
 - La réaction ne sait pas lequel des objets l'a lancée.
 - Seuls les ordres d'entrée passent par un groupe (allumer, ouvrir, basculer, impulsion, régler un nombre), pas les mouvements ni la caméra.
 
 ## Essayer
 
-- Complexe, énigme « Portes » : « Boutons des portes ». Actionner les deux boutons de l'accueil : au second, « Les deux portes sont ouvertes. » En rappuyer un : « Une des deux portes se referme. »
+- Complexe, énigme « Portes » : « Boutons des portes ». Actionner les deux boutons de l'accueil : au second, « Les deux portes sont ouvertes. » En rappuyer un : « Une des deux portes se referme. » Rappuyer l'autre : « Les deux portes sont fermées. » (la condition lit le groupe).
 - Complexe, énigme « Programme » : « Voyants du programme », commandé par quatre actions.
 - Niveau 2 : « Voyants de la combinaison » (cinq lampes, six réactions) et « Portillons de retour » (neuf portillons).

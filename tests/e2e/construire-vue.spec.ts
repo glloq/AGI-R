@@ -1,9 +1,9 @@
 // Lot C2 (onglet Construire) : aides de la vue 3D dans la barre au-dessus de la vue (2026-12-09) — plafonds, murs devant la caméra,
-// pièce seule, caméra libre comme Meshs, éclairage de la vue. Rien de tout cela ne touche le niveau.
+// pièce seule, éclairage de la vue. Rien de tout cela ne touche le niveau.
 import { expect, test } from '@playwright/test';
 import { selectEntity } from './helpers';
 
-test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage de la vue', async ({ page }) => {
+test('vue 3D : plafonds, murs de dos, pièce seule et éclairage de la vue', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   const canvas = page.locator('canvas[data-robot-model]');
@@ -11,11 +11,11 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   const aids = page.getByRole('group', { name: 'Aides de la vue' });
   await expect(aids).toBeVisible();
 
-  // In the bar over the view, from the left (greg, 2026-12-09): pivot, plan 2D (PV-3), camera | light | ceilings,
+  // In the bar over the view, from the left (greg, 2026-12-09): pivot, plan 2D (PV-3) | light | ceilings,
   // near walls, one room | collisions, infos, lines (2026-12-11), halos (2026-12-21) | grid, rotation. Pivot, light, ceilings and near walls on by default.
   const bar = page.locator('.editor-topbar');
   const order = await bar.locator('[data-edit-pivot], [data-aid], [data-edit-snap]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.aid ?? ('editPivot' in (node as HTMLElement).dataset ? 'pivot' : 'grid')));
-  expect(order).toEqual(['pivot', 'plan', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'zones', 'info', 'lines', 'glows', 'grid']);
+  expect(order).toEqual(['pivot', 'plan', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'zones', 'info', 'lines', 'glows', 'grid']);
   await expect(bar.locator('[data-edit-pivot]')).toHaveAttribute('aria-pressed', 'true');
   await expect(aids.getByRole('button', { name: 'Éclairage : travail ou jeu' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -52,22 +52,6 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveAttribute('data-edit-hidden', '1');
-
-  // Free camera (as in Meshs): a right drag up moves the focus in height too; kept after a reload.
-  const camera = aids.getByRole('button', { name: 'Caméra libre' });
-  await camera.click();
-  await expect(camera).toHaveAttribute('aria-pressed', 'true');
-  await selectEntity(page, '');
-  const box = (await canvas.boundingBox())!;
-  const before = (await canvas.getAttribute('data-edit-focus')) ?? '0,0,0';
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3, { steps: 6 });
-  await page.mouse.up({ button: 'right' });
-  const after = (await canvas.getAttribute('data-edit-focus'))!;
-  expect(Number(after.split(',')[1])).not.toBeCloseTo(Number(before.split(',')[1]), 2);
-  await page.reload();
-  await expect(page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Caméra libre' })).toHaveAttribute('aria-pressed', 'true');
 
   // Light of the view: work → every lamp lit → as at the start, then work again.
   const light = page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Éclairage : travail ou jeu' });

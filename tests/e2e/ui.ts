@@ -73,6 +73,7 @@ export const hooks = {
     general: '[data-level-tab="general"]',
     ambiance: '[data-level-tab="ambience"]',
     objectifs: '[data-level-tab="objectives"]',
+    textes: '[data-level-tab="texts"]',
     chargement: '[data-level-tab="loading"]',
     moteur: '[data-level-tab="engine"]',
     statistiques: '[data-level-tab="stats"]',

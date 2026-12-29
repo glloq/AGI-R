@@ -1,3 +1,7 @@
+import { spokenMemories } from '../../content/spoken-values';
+import type { Memory } from '../../content/reactions';
+import { spokenValues } from '../insert-value';
+
 /** Small DOM helpers of the « ZIA » page (no framework: a page drawn only when data change). */
 
 export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: (Node | string)[]) => {
@@ -34,6 +38,12 @@ export const options = (select: HTMLSelectElement, items: readonly Pair[], value
 /** One field of a fiche: a label and a control that applies its change at once. */
 export function field(label: string, control: HTMLElement) {
   return h('label', { className: 'term-field' }, h('span', { textContent: label }), control);
+}
+
+/** VALEURS-2: a text an AI says, with the list that inserts the value of a memory. */
+export function spokenField(label: string, control: HTMLInputElement | HTMLTextAreaElement, memories: readonly Memory[] | undefined): HTMLElement[] {
+  const list = spokenValues(control, spokenMemories(memories));
+  return [field(label, control), list];
 }
 
 /** A stable key on a control: the page gives the focus back to it after a redraw. */

@@ -66,7 +66,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(row.getByRole('button')).toHaveText(['Garniture', 'Industrie', 'Électrique', 'Tuyaux', 'Rambardes et cordons', 'Marquage']);
   // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.
   await families.nth(1).click();
-  await expect(row.getByRole('button')).toHaveText(['Affiches et papiers', 'Écrans', 'Projecteurs', 'Haut-parleurs', 'Caméras', 'Ambiances sonores']);
+  await expect(row.getByRole('button')).toHaveText(['Affiches et papiers', 'Écrans', 'Projecteurs', 'Haut-parleurs', 'Caméras', 'Ambiances sonores', 'Notes d’auteur']);
   await expect(home.locator('.tools-soon')).toHaveCount(0);
   await expect(left.locator('[data-tools-hint]')).toBeVisible();
   // A tool opens its panel below (lots TR-5, TR-11, OUTILS-2): its family lit, the tool lit in the row,

@@ -55,8 +55,8 @@ function filled(block: Reaction, values: readonly unknown[]): Reaction {
     if (Array.isArray(item.also) && item.also.some(id => (objects.get(id as string) ?? id) !== id)) next.also = item.also.map(id => objects.get(id as string) ?? id);
     const memory = typeof item.memory === 'string' ? memories.get(item.memory) : undefined;
     if (memory !== undefined && memory !== item.memory) next.memory = memory;
-    // VALEURS-1: a message shows the value of the memory given.
-    if ((item.do === 'say' || item.do === 'lose') && typeof item.text === 'string') {
+    // VALEURS-1: a message, or an AI, shows the value of the memory given.
+    if ((item.do === 'say' || item.do === 'lose' || item.do === 'zia') && typeof item.text === 'string') {
       const text = item.text.replace(/\{([a-z0-9-]+)\}/g, (whole, id: string) => (memories.has(id) ? `{${memories.get(id)}}` : whole));
       if (text !== item.text) next.text = text;
     }

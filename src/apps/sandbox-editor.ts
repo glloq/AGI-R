@@ -1,5 +1,6 @@
 import { resizeRobot, robotFactor } from '../content/robot-scale';
 import { ROBOT_OBJECT, robotObject, robotObjectId, withRobotObject } from './robot-object';
+import { notesAfter } from '../content/author-notes';
 import { stuckPosition } from '../content/stick-to-surface';
 import { inputName } from '../content/wiring-graph';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
@@ -17,6 +18,7 @@ import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
 import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
+import { withIdentity, type LevelIdentity } from '../content/level-identity';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
@@ -425,6 +427,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
+    look: point => host.session().edit.focus([point[0], point[1], point[2]]),
+    inSight: y => !storeyView || (y >= storeyView.elevation - 0.05 && y < storeyView.top - 0.05),
     viewWhole: (centre, radius) => {
       const session = host.session();
       session.edit.focus([centre[0], centre[1], centre[2]]);
@@ -1674,7 +1678,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // The gate of an opening in a wall stays in it, and goes with it (question 3192).
     const rerouted = withLightShapes(withWallGates(withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data))))), draft), draft);
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
-    const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
+    // An author's note goes along with the object it is on (docs/234).
+    const accepted = notesAfter(draft, rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data);
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
     if (fixed) {
       refuse(message, fixed);
@@ -2750,6 +2755,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get editing() { return editing(); },
     /** « Tester », as its button: resolves once the test's world is there. */
     async test() { if (editing()) await switchMode(); },
+    /**
+     * The sheet an export just wrote (docs/235). A fact, not a change to undo: every step of the
+     * history takes it, and so does the document a test left aside.
+     */
+    keepIdentity(identity: LevelIdentity) {
+      for (const steps of [past, future]) for (const [index, room] of steps.entries()) steps[index] = withIdentity(room, identity);
+      if (draft) {
+        draft = withIdentity(draft, identity);
+        for (const listener of listeners) listener();
+        return;
+      }
+      const world = host.session().world.room as { identity?: LevelIdentity };
+      const same = tested && JSON.stringify(world) === tested.text ? tested : undefined;
+      world.identity = identity;
+      if (same) tested = { ...same, room: withIdentity(same.room, identity), text: JSON.stringify(world) };
+    },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */
@@ -2865,6 +2886,27 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     openOpening(id: string) {
       select(undefined);
       lines.doors.choose(id);
+    },
+    /** An author's note (docs/234), from the scene tree or the plan: set in the inspector; `look`: the view goes to it. */
+    chooseNote(id: string, look = false) {
+      if (!editing()) return;
+      select(undefined);
+      lines.notes.choose(id, look);
+    },
+    get chosenNote() { return lines.notes.chosen; },
+    /**
+     * A note written during the test (docs/234): `write` puts it in the level being tested, and the
+     * document waiting for « Éditer » gets it too, as a step of its own that can be undone.
+     */
+    notedInTest(change: (room: Room) => Room, write: () => void) {
+      const world = () => JSON.stringify(host.session().world.room);
+      const waiting = tested?.text === world() ? tested : undefined;
+      write();
+      if (!waiting) return;
+      past.push(waiting.room);
+      if (past.length > 50) past.shift();
+      future.length = 0;
+      tested = { ...waiting, room: change(waiting.room), text: world() };
     },
     /** What a tool has chosen (a room, a duct, a route) let go: the inspector is asked for something else. */
     releaseTool() { if (toolBox.childElementCount) lines.select(undefined); },

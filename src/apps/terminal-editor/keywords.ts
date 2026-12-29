@@ -7,7 +7,9 @@ import { answerTyped, CAST_FALLBACKS, remember, wordFamilies, type KeywordMemory
 import { talkLabel } from '../../content/talk/base';
 import { ZIA_WORD_FAMILIES } from '../../content/talk/families';
 import { uniqueId } from '../../content/terminal-nodes';
-import { button, choice, field, h, input, lines } from './dom';
+import { spokenMemories, startText } from '../../content/spoken-values';
+import { spokenValues } from '../insert-value';
+import { button, choice, h, input, lines, spokenField } from './dom';
 import { renderKeywordMap } from './keyword-map';
 import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
 import { mendOf, renderTalk, voiceOf } from './talk-panel';
@@ -45,6 +47,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   const current: ZiaKeywords = room.ziaKeywords ?? { entries: [] };
   const mine = current.entries.filter(mineOnly);
   const families = wordFamilies(current);
+  const spoken = spokenMemories(room.memories);
   const save = (next: ZiaKeywords, done?: string) => {
     const now = host.room();
     if (!now) return;
@@ -134,7 +137,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
       setEntry(index, value === 'text' ? { ...rest, text: 'D’accord.' } : { ...rest, say: 'chat' });
     }, `Réponse de ${name}`, `${key}.kind`);
     const all = [...(entry.text !== undefined ? [entry.text] : []), ...(entry.replies ?? [])];
-    let answer: HTMLElement;
+    let answer: HTMLElement, values: HTMLElement | '' = '';
     if (written) {
       const box = h('textarea', { value: all.join('\n'), rows: Math.min(6, Math.max(2, all.length + 1)), placeholder: 'Une réponse par ligne : elle en choisit une. {fois}, {joueur}, {affection} changent.' });
       box.setAttribute('aria-label', `Ce que répond ${name} (une réponse par ligne)`);
@@ -145,6 +148,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
         const rest = omit(entry, 'text', 'replies', 'say');
         setEntry(index, { ...rest, text: list[0]!, ...(list.length > 1 ? { replies: list.slice(1) } : {}) });
       };
+      values = spokenValues(box, spoken);
       answer = box;
     } else {
       answer = choice([...ziaIntents.map(intent => [intent, ZIA_INTENTS[intent]] as const), ...(room.ziaReplies ?? []).map(reply => [reply.id, reply.label] as const)], entry.say,
@@ -194,7 +198,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     const card = h('li', { className: 'zia-keyword' },
       h('div', { className: 'zia-keyword-words' }, h('b', { textContent: 'Le joueur écrit' }), match, words, familyBox),
       h('div', { className: 'zia-keyword-if' }, after, h('small', { textContent: 'seulement' }), cond, ...condExtra),
-      h('div', { className: 'zia-keyword-answer' }, h('b', { textContent: name }), answerKind, answer, vary, mood, affection),
+      h('div', { className: 'zia-keyword-answer' }, h('b', { textContent: name }), answerKind, answer, values, vary, mood, affection),
       h('div', { className: 'zia-keyword-send' }, h('small', { textContent: 'puis envoie' }), send, h('small', { className: 'zia-keyword-id', textContent: `nom : ${entry.id}` })),
       h('span', { className: 'zia-step-tools' }, button('↑', () => move(-1), 'Avant (à précision égale, le premier répond)'), button('↓', () => move(1), 'Après'),
         button('⧉', copy, 'Variante sous condition (affection, humeur, répétition)', { ziaKeywordCopy: entry.id }),
@@ -232,11 +236,12 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   const talks = current.talk?.[who] !== undefined;
   fallback.placeholder = talks ? 'vide : sa base de discussion répond' : who === 'zia' ? 'Je n’ai pas compris… (trois phrases au hasard)' : CAST_FALLBACKS[who];
   fallback.dataset.ziaKeywordFallback = who;
+  const fallbackField = spokenField(`Quand rien ne correspond, ${name} dit`, fallback, room.memories);
   const list = h('ol', { className: 'zia-keywords' }, ...rows);
   list.dataset.ziaKeywords = who;
   panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: `Quand le joueur écrit : ce que ${name} répond` }),
     h('p', { className: 'term-hint', textContent: `Quand le réseau est bon, le joueur écrit à ${name} sur le téléphone. La base répond à tout ; un mot-clé répond à sa place quand le niveau attend quelque chose de précis.` })),
-  renderTalk({ current, who, save, report: text => host.report(text), keyword: (entry, from, done) => addEntry(entry, base(from), done) }),
+  renderTalk({ current, who, memories: spoken, save, report: text => host.report(text), keyword: (entry, from, done) => addEntry(entry, base(from), done) }),
   h('h4', { textContent: 'Mots-clés du niveau (ils passent avant)' }),
   h('details', { className: 'term-hint' }, h('summary', { textContent: 'Comment un mot-clé est choisi' }),
     h('p', { textContent: `Le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par » ; {fois}, {joueur} et {affection} changent dans ses réponses. ⧉ crée une variante sous condition (affection, humeur, répétition). ${ZIA_KEYWORD_LIMITS.entries} au plus pour toutes les IA.` })),
@@ -251,7 +256,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     (id ? target.querySelector<HTMLElement>('[data-zia-keyword-words], select') : target)?.focus({ preventScroll: true });
   }),
   list, mine.length || talks ? '' : h('p', { className: 'term-hint', textContent: `Ni base de discussion ni mot-clé : le téléphone ne propose pas d’écrire à ${name}.` }),
-  field(`Quand rien ne correspond, ${name} dit`, fallback),
+  ...fallbackField,
   renderFamilies(current, save));
 
   renderTrial(room, current, settings, who);
@@ -315,7 +320,7 @@ function renderTrial(room: Room, current: ZiaKeywords, settings: HTMLElement, wh
   };
   const describe = (typed: string) => {
     const answer = answerTyped(current, typed, trial.memory, reader, who, voiceOf(who), mendOf(current));
-    const said = answer.text ?? `(réplique « ${ZIA_INTENTS[answer.say as keyof typeof ZIA_INTENTS] ?? answer.say} »)`;
+    const said = answer.text !== undefined ? startText(answer.text, room.memories) : `(réplique « ${ZIA_INTENTS[answer.say as keyof typeof ZIA_INTENTS] ?? answer.say} »)`;
     const why = answer.entry ? `mot-clé « ${answer.entry.id} »${answer.entry.after ? ` (suite de « ${answer.entry.after} »)` : ''}` : answer.theme ? `base, sujet « ${talkLabel(answer.theme)} »` : 'aucun mot-clé';
     return { answer, said, why: answer.read ? `lu « ${answer.read} », ${why}` : why };
   };

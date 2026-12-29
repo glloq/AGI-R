@@ -16,8 +16,8 @@ export interface RoomRecoveryHost {
   document(): Room | undefined;
   /** Opens a room in the editor (as a room file does). */
   edit(room: Room): Promise<void>;
-  /** Downloads a room as « Exporter le niveau » does (working file of the Lab, resources inside). */
-  export(room: Room): Promise<void>;
+  /** Downloads a room as « Exporter le niveau » does (working file of the Lab, resources inside): the room written, with its sheet. */
+  export(room: Room): Promise<Room>;
 }
 
 /**
@@ -68,6 +68,12 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
   /** A room whose changes were made elsewhere and never exported (back from the 2D plan): never « unchanged ». */
   function unsaved(id: string) {
     sources.set(id, '');
+  }
+
+  /** A room changed outside the editor (a note written during a test): kept like the others. */
+  function noted(room: Room) {
+    if (!sources.has(room.id)) sources.set(room.id, '');
+    keeper.note(room, true);
   }
 
   /** The room went to a file (« Exporter »): it is saved there, its draft goes. */
@@ -146,9 +152,9 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     save.onclick = async () => {
       busy(true);
       try {
-        await lab.export(room);
+        const written = await lab.export(room);
         // In a file now: it leaves the browser (as « Exporter le niveau » does for the room open).
-        sources.set(room.id, JSON.stringify(room));
+        sources.set(room.id, JSON.stringify(written));
         await keeper.discard(room.id);
       } catch (error) {
         status.textContent = describeError(error);
@@ -182,6 +188,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     changed,
     loaded,
     unsaved,
+    noted,
     exported,
     /** Lists the rooms kept again (after a scene is loaded, when « Charger » opens). */
     refresh,

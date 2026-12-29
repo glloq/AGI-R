@@ -1,0 +1,18 @@
+/* Several objects chosen in Construire: a small bar at the foot of the view (docs/233). */
+.arrange-bar { position: absolute; left: 12px; right: 150px; bottom: 56px; z-index: 5; width: fit-content; margin: 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px;
+  border: 1px solid #3c5562; border-radius: 10px; background: rgba(14, 21, 26, .95); color: #e8eef0; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); white-space: nowrap; }
+.arrange-bar[hidden] { display: none; }
+.arrange-bar > strong { margin-right: 4px; }
+.arrange-bar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 10px; }
+.arrange-bar svg { width: 22px; height: 16px; fill: currentColor; }
+.arrange-frame { position: fixed; z-index: 30; border: 1px solid #4cd9ff; background: rgba(76, 217, 255, .14); pointer-events: none; }
+.arrange-frame[hidden] { display: none; }
+.studio-shell:is([data-animate], [data-automate], [data-terminals]) .arrange-bar { display: none; }
+.floating-window[data-window="replace"] { width: 336px; }
+.replace-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-height: 320px; overflow: auto; }
+.replace-list button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; height: auto; min-height: 78px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.2; }
+.replace-list button[aria-pressed="true"] { border-color: #4cd9ff; box-shadow: inset 0 0 0 1px #4cd9ff; }
+.replace-list img { width: 48px; height: 48px; }
+.replace-search { width: 100%; }
+.replace-open { width: 100%; }
+.replace-none { grid-column: 2 / -1; align-self: center; margin: 0; }

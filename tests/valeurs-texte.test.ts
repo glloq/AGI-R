@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fitLine, liveText, shownText, storedText, textMemories, textWidth, unknownValues } from '../src/content/live-text';
+import { cutText, fitLine, liveText, shownText, storedText, textMemories, textWidth, unknownValues } from '../src/content/live-text';
 import type { Memory } from '../src/content/reactions';
 import type { Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -8,6 +8,10 @@ import { reactionWarnings, stepText } from '../src/content/reaction-words';
 import { copiedLogic } from '../src/content/logic-copy';
 import { levelLogic } from '../src/content/level-logic';
 import { atlasPoster, fixedPosters } from '../src/content/static-entity';
+import { playedReactions } from '../src/content/reaction-blocks';
+import { spokenMemories, spokenPlaces, startText } from '../src/content/spoken-values';
+import { answerTyped } from '../src/content/zia-answers';
+import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
 
@@ -81,4 +85,63 @@ test('Orchestrer sait qui lit la mémoire : phrase, avis, liens, copie', () => {
   const copy = copiedLogic(written, written, new Map([['s', 's-2']]));
   const fresh = copy.memories.find(item => item.id !== 'chrono')!;
   expect((copy.reactions[0]!.do[1] as { text: string }).text).toBe(`{${fresh.id}} {Faute}`);
+});
+
+const talking = (more: Record<string, unknown> = {}) => room({
+  floorPlan: undefined,
+  dialogues: [{ id: 'compte', label: 'Compte', nodes: [
+    { kind: 'start', id: 'depart', next: 'dit' },
+    { kind: 'say', id: 'dit', channel: 'notify', text: 'Il te reste {cartons} cartons.', next: 'demande' },
+    { kind: 'choice', id: 'demande', text: 'Étape {phase} ?', choices: [{ label: 'Oui' }], nudge: { after: 20, times: 1, text: 'Alarme : {alarme}' } },
+  ] }],
+  ziaKeywords: { entries: [{ id: 'reste', words: ['reste'], text: '{cartons} cartons, {fois} fois, {joueur}.' }, { id: 'faux', words: ['faux'], text: '{Rien}' }] },
+  ziaReplies: [{ id: 'bilan', label: 'Bilan', lines: ['Chrono {chrono}, {dir}.'] }],
+  reactions: [{ id: 'parler', label: 'Parler', when: [{ on: 'turns-on', entity: 's' }], do: [
+    { do: 'add-memory', memory: 'cartons', value: -1 }, { do: 'dialogue', dialogue: 'compte' }, { do: 'zia', text: 'Phase {phase}' }, { do: 'zia', say: 'bilan' }] }],
+  ...more,
+});
+
+test('une IA dit la valeur du moment : dialogue, message, réplique, réponse écrite ; une sauvegarde la garde', () => {
+  const world = new World(talking());
+  world.zia.setNetwork(3);
+  world.force('s', true);
+  ticks(world, 30);
+  const said = () => world.zia.state.posts.map(post => post.text);
+  expect(said()).toContain('Il te reste 2 cartons.');
+  expect(said()).toContain('Étape rouge ?');
+  expect(said()).toContain('Phase rouge');
+  expect(said().some(text => text?.startsWith('Chrono 12,5'))).toBe(true);
+  const back = World.restore(talking(), worldSnapshotSchema.parse(JSON.parse(JSON.stringify(world.snapshot()))))!;
+  expect(back.zia.state.posts.map(post => post.text)).toEqual(said());
+});
+
+test('les accolades du joueur ne montrent aucune mémoire', () => {
+  const { ziaKeywords } = talking();
+  const answer = answerTyped(ziaKeywords, 'reste {alarme}', { heard: {}, seq: 0 });
+  expect(answer.text).toBe('{cartons} cartons, 1 fois, reste alarme.');
+});
+
+test('le Lab sait ce que disent les IA : lecteurs, avis, aperçu, texte coupé hors des accolades', () => {
+  const written = talking();
+  expect(spokenPlaces(written, 'cartons')).toEqual(['dialogue « Compte »', 'mot-clé « reste »']);
+  expect(spokenPlaces(written, 'alarme')).toEqual(['dialogue « Compte »']);
+  expect(spokenPlaces(written, 'chrono')).toEqual(['réplique « Bilan »']);
+  expect([...reactionMemories(written.reactions![0]!, true)]).toEqual(['phase']);
+  expect(reactionWarnings(written).filter(item => item.memory)).toEqual([]);
+  const logic = levelLogic(written);
+  expect(logic.warnings.filter(item => item.text.includes('accolades')).map(item => item.text)).toEqual(['Mot-clé « faux » : « {Rien} » ne nomme aucune mémoire, le joueur lira ces accolades.']);
+  expect(logic.sections.find(section => section.system === 'memory')!.lines.find(item => item.key === 'cartons')!.detail).toContain('dialogue « Compte », mot-clé « reste »');
+  expect(startText('{cartons} {phase}', written.memories)).toBe('3 rouge');
+  expect(spokenMemories([...memories, { ...memories[0]!, id: 'fois' }] as Memory[])).toHaveLength(memories.length);
+  expect(cutText('abc {cartons}', 8)).toBe('abc ');
+  const copy = copiedLogic(written, written, new Map([['s', 's-2']]));
+  expect(copy.reactions).toHaveLength(1);
+});
+
+test('un bloc à paramètres : l’IA dit la mémoire donnée par l’appel', () => {
+  const written = room({ reactions: [
+    { id: 'annoncer', label: 'Annoncer', when: [], params: [{ id: 'quoi', label: 'Quoi', memory: 'cartons' }], do: [{ do: 'zia', text: 'Reste {cartons}' }] },
+    { id: 'appel', label: 'Appel', when: [{ on: 'turns-on', entity: 's' }], do: [{ do: 'call', reaction: 'annoncer', with: [{ param: 'quoi', memory: 'chrono' }] }] },
+  ] });
+  expect(playedReactions(written.reactions!).copies[0]!.reaction.do[0]).toMatchObject({ text: 'Reste {chrono}' });
 });

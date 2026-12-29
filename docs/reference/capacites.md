@@ -7,6 +7,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | Je veux | Où | Détail |
 |---|---|---|
 | des pièces, murs, piliers, étages, pièces très hautes ou surélevées | Construire › Outils › Architecture › **Pièces**, en 3D ou sur le plan 2D | [205](../205-pieces-hautes-et-surelevees.md) |
+| aligner, répartir ou remplacer des objets sans perdre leurs liens | Construire : Maj + glisser autour d'eux, puis la barre au bas de la vue ; « Remplacer… » dans l'inspecteur pour un seul | [233](../233-ranger-et-remplacer.md) |
 | un muret | **Murets** | [54](../54-lignes-au-sol.md) |
 | un portillon, une fente ou un passage bas dans un muret ou une cloison | le mur choisi, puis « Ouvertures » dans l'inspecteur | [206](../206-objets-des-niveaux-1-et-2.md) |
 | un tapis, une piste, une pelouse sur une partie du sol | **Pièces** › Zone de sol | [206](../206-objets-des-niveaux-1-et-2.md) |
@@ -44,13 +45,16 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 |---|---|---|
 | un bouton, un levier, un code, une plaque, un capteur | Interactions › **Actionneurs** | [mécanismes](../10-mecanismes.md), [93](../93-onglet-actionneurs.md) |
 | « quand ceci, si cela, faire ceci » | **Orchestrer** | [logique](logique.md) |
+| voir l'ordre des pièces et ce qui ouvre chaque porte | Orchestrer › onglet **Parcours du joueur** | [230](../230-parcours-du-joueur.md) |
+| « quand tous les leviers sont baissés », « seulement si l'un d'eux l'est », tout allumer d'un coup | Orchestrer › **Groupes** : un nom pour plusieurs objets | [215](../215-groupes-objets.md) |
 | une énigme déjà câblée | Orchestrer › « + Énigme, autre… » : Simon, course, trois boutons dans l'ordre, deux plaques, alarme, nombre secret… | [200](../200-lab-refaire-les-niveaux.md) |
 | une borne d'arcade | Interactions › **Mini-jeux** : 27 jeux, du plus simple au plus dur | [86](../86-mini-jeux-fenetre-commune.md), [115](../115-fiche-des-mini-jeux.md), [94](../94-borne-arcade-parametrique.md) |
 | une table d'énigme (optique, relais, engrenages, Grafcet, neurones…) | Mini-jeux, Catalogue › Assemblages | [194](../194-tables-d-enigme.md), [164](../164-table-a-composants.md) |
 | des lasers, miroirs, prismes, photos projetées | Catalogue › Lumière, optique | [28](../28-guide-enigmes-optiques.md) |
 | déplacer R-01 sans qu'il le voie | Interactions › **Pièges de téléportation** | [117](../117-conduits-en-pente.md) |
 | un départ, un point de reprise, une fin | Interactions › **Départ et sortie** | [66](../66-capsule-de-depart.md) |
-| un nombre du jeu dans un message ou sur une affiche (« Il reste 3 cartons ») | « + valeur » à côté du texte ; en gros chiffres dans le décor : Catalogue › **Compteur de production** | [214](../214-valeur-dans-un-texte.md) |
+| un nombre du jeu dans un message ou sur une affiche (« Il reste 3 cartons ») | « + valeur » à côté du texte, aussi dans ce que dit une IA (onglet ZIA) ; en gros chiffres dans le décor : Catalogue › **Compteur de production** | [214](../214-valeur-dans-un-texte.md) |
+| relire et corriger tous les textes du niveau, remplacer un mot partout | Réglages du niveau › **Textes** ; ZIA › « Relire tous ses textes › » | [231](../231-textes-du-niveau.md) |
 | des objectifs, un tableau de scores | Réglages du niveau › Objectifs ; action « tableau de scores » | [engine/19](../engine/19-objectifs-de-niveau.md) |
 | un compteur ou un compte à rebours à l'écran | une mémoire d'Orchestrer, montrée au joueur | [logique](logique.md) |
 
@@ -65,6 +69,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Réseau et haut-parleurs | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
 | CLERK, Z-PET, le robot chien, un slime | Interactions › **Personnages** | [197](../197-clerk.md), [199](../199-z-pet.md), [201](../201-robot-chien-anime.md), [slimes](../slime-reactions.md) |
 | un bruitage, une musique, une ambiance | **Sons**, Médias › Ambiances sonores | [148](../148-sons-bibliotheque-et-robot.md), [136](../136-musique-midi.md), [185](../185-musiques-pretes.md) |
+| une remarque pour les auteurs, absente du jeu | Médias › Notes d'auteur, ou **J** pendant un test | [234](../234-notes-d-auteur.md) |
 | une affiche, un papier à lire, un écran, une vidéo projetée | Affichage et médias | [77](../77-textes-et-affiches.md), [135](../135-projecteurs.md) |
 
 ## Limites d'un niveau
@@ -82,9 +87,9 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 À dire à l'auteur plutôt que de le contourner en silence :
 
-- la valeur d'une mémoire dans ce que dit une **IA**, un document ou le verso d'une affiche (elle va dans les messages et les affiches de texte) ;
+- la valeur d'une mémoire dans un document, un bouton de réponse ou le verso d'une affiche (elle va dans les messages, les affiches de texte et ce que dit une IA) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
-- un robot mobile qui **change d'étage** ou choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit ([229](../229-robots-qui-suivent-et-portent.md)) ;
+- un robot mobile qui prend une **rampe ou des marches**, ou choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit, par l'ascenseur s'il le faut ([229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) ;
 - un tapis à angle libre : ses côtés suivent X ou Z, ses virages font un quart de tour ;
 - le dessin des boîtes de collision d'un mur, d'une rampe, d'un petit objet porté à une main ou d'un objet que R-01 actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;

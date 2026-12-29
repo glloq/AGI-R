@@ -25,6 +25,8 @@ import { mountRoomRecovery } from './room-recovery';
 import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
+import { controlKey } from '../core/keyboard';
+import type { mountTestNote } from './test-note';
 import type { OpenedLevel } from '../content/level-loader';
 import { savedResources } from '../content/saved-level';
 import type { ResourceMonitorHandle } from './resource-monitor';
@@ -148,7 +150,7 @@ export function mount(host: HTMLElement) {
     status: editStatus,
     document: () => editing?.editor.document,
     edit: async room => { await (await ensureEditing()).edit(room); },
-    export: room => exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`),
+    export: room => exportWorkingLevel(room, {}),
   });
   host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
   // A new version published while the Lab is open: its ateliers not loaded yet say so (lab-outdated.ts).
@@ -222,7 +224,7 @@ export function mount(host: HTMLElement) {
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
       expectLabLoad(loadKey);
-      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => void reset() });
+      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => (notedRoom && notedRoom === session.world.room.id ? rebuild(session.world.room, false) : void reset()) });
       active = true;
       if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
       const pack = activeKit();
@@ -256,6 +258,8 @@ export function mount(host: HTMLElement) {
   /** `ready`: the level already in some state (a mark of « Contrôles du test »), played on from there; freed with its view. */
   let lent: World | undefined;
   let playedFrom: PlayStart | undefined;
+  /** The scene got a note while it was played: started again from itself, not read again from the site. */
+  let notedRoom: string | undefined;
   function freeSession() {
     if (active) session.dispose();
     active = false;
@@ -276,17 +280,16 @@ export function mount(host: HTMLElement) {
     session = startSession(stage, ready ?? room, roomModel?.model, undefined, undefined, {
       editable, profile: profile.value, robotBoot: !ready && labRobotBoot(), ...(start ? { start } : {}),
       // Game over in play: the same level again, from zero.
-      ...(editable ? {} : { onRestart: () => rebuild(room, false, start) }),
+      ...(editable ? {} : { onRestart: () => rebuild(session.world.room, false, start) }),
     });
     active = true;
     if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
     if (editable) {
       session.edit.lightingView(editLight);
       session.edit.pivot(editPivotShown());
-      // Lot C2: near walls cut away or not, camera on the ground or free (kept in this browser).
+      // Lot C2: near walls cut away or not (kept in this browser).
       const aids = viewAids();
       session.edit.cutawayOn(aids.cutaway);
-      session.edit.cameraStyle = aids.camera;
       session.edit.infoOn(aids.info);
       session.edit.linesOn(aids.lines);
       session.edit.glowsOn(aids.glows);
@@ -442,7 +445,9 @@ export function mount(host: HTMLElement) {
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
-      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${note}.`;
+      const { versionText } = await import('../content/level-identity');
+      const version = room.identity?.versions[0];
+      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${version ? ` · ${versionText(version)}` : ''}${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -458,7 +463,8 @@ export function mount(host: HTMLElement) {
     line.textContent = text;
     line.dataset.kind = failed ? 'error' : 'done';
   }
-  async function exportLevel(room: Room, name: string, done: string, game = false) {
+  /** Resolves to what went wrong (already told), or undefined once the file is written. */
+  async function exportLevel(room: Room, name: string, done: string, game = false): Promise<unknown> {
     try {
       const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
         import('../content/level-container'), import('../content/bundled-models'),
@@ -484,20 +490,52 @@ export function mount(host: HTMLElement) {
       else download(written, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
-      if (!(file.content instanceof Uint8Array) && !game) return exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
+      if (!(file.content instanceof Uint8Array) && !game) return void exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
       const answer = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
       editStatus.textContent = answer;
       exportAnswer(`${answer} « ${written} » est dans vos téléchargements.`);
     } catch (error) {
       editStatus.textContent = describeError(error);
       exportAnswer(describeError(error), true);
+      return error;
     }
+    return undefined;
   }
-  host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
+  /**
+   * « Exporter le niveau » : the working file, with its sheet (docs/235): version, date and what the
+   * author typed. The level open keeps the sheet once the file is written, so the next one follows.
+   */
+  async function exportWorkingLevel(room: Room, words: { readonly by?: string; readonly changes?: string }) {
+    const { exportedIdentity, withIdentity } = await import('../content/level-identity');
+    const identity = exportedIdentity(room, words, new Date());
+    const written = withIdentity(room, identity);
+    const { version } = identity.versions[0]!;
+    const failed = await exportLevel(written, `${room.id}-v${version}.json`, `Niveau « ${room.title} » exporté, version ${version}`);
+    if (failed) throw failed;
+    if ((editing?.editor.document ?? session.world.room).id === room.id) {
+      if (editing) editing.editor.keepIdentity(identity);
+      else (session.world.room as { identity?: typeof identity }).identity = identity;
+    }
+    return written;
+  }
+  const sheet = host.querySelector<HTMLElement>('[data-export-sheet]')!;
+  /** The sheet shown in « Exporter », for the level as it is now. */
+  async function showSheet() {
+    if (!active) return;
+    const { renderLevelSheet } = await import('./level-sheet');
+    renderLevelSheet(sheet, editing?.editor.document ?? session.world.room);
+  }
+  host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = async () => {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
-    void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
-    recovery.exported(room);
+    try {
+      const { sheetWords } = await import('./level-sheet');
+      const written = await exportWorkingLevel(room, sheetWords(sheet));
+      recovery.exported(written);
+      // Written: the words belong to that version, not to the next one.
+      sheet.replaceChildren();
+      await showSheet();
+    } catch { /* already told in the window */ }
   };
   // What « Exporter pour le jeu » leaves out because nobody can reach it, and why (docs/157).
   const reachList = host.querySelector<HTMLElement>('[data-export-reach]')!;
@@ -520,7 +558,7 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   }
-  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void listReach(); });
+  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void showSheet(); void listReach(); });
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no
@@ -750,6 +788,42 @@ export function mount(host: HTMLElement) {
   };
   testButton.onclick = () => void showTest(testButton.getAttribute('aria-pressed') !== 'true').catch(tellMissingChunk);
   if (testPrefs.flag('open', false)) void showTest(true).catch(tellMissingChunk);
+  // A note of the author written without leaving the test (docs/234): J, or « Noter ».
+  let testNote: ReturnType<typeof mountTestNote> | undefined;
+  const noteButton = host.querySelector<HTMLButtonElement>('[data-note-here]')!;
+  const testing = () => (active && host.querySelector<HTMLElement>('[data-studio]')!.dataset.mode === 'play' ? session : undefined);
+  const noteHere = async () => {
+    const { mountTestNote } = await labPart('Notes d’auteur', import('./test-note'));
+    if (!mounted) return;
+    testNote ??= mountTestNote(stage, {
+      session: testing,
+      keep: note => {
+        const { room } = session.world;
+        if ((room.authorNotes?.length ?? 0) >= 200) {
+          editStatus.textContent = 'Au plus 200 notes dans un niveau : supprimez dans Construire celles qui sont faites.';
+          return;
+        }
+        const add = (level: Room): Room => ({ ...level, authorNotes: [...level.authorNotes ?? [], note] });
+        // The game never reads the notes: the level being played takes this one without starting again.
+        const write = () => { room.authorNotes = add(room).authorNotes; };
+        if (editing) editing.editor.notedInTest(add, write);
+        else write();
+        notedRoom = room.id;
+        recovery.noted({ ...room });
+        editStatus.textContent = 'Note gardée ici : vous la retrouverez dans Construire.';
+      },
+    });
+    testNote.open();
+  };
+  noteButton.onclick = () => void noteHere().catch(tellMissingChunk);
+  const noteKey = (event: KeyboardEvent) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || controlKey(event) !== 'j' || !testing()) return;
+    if (event.target !== document.body && event.target !== stage.querySelector('canvas')) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    void noteHere().catch(tellMissingChunk);
+  };
+  window.addEventListener('keydown', noteKey);
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
@@ -772,6 +846,8 @@ export function mount(host: HTMLElement) {
     resources?.dispose();
     editing?.dispose();
     testPanel?.dispose();
+    window.removeEventListener('keydown', noteKey);
+    testNote?.dispose();
     freeSession();
   };
 }

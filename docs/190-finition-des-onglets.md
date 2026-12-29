@@ -116,3 +116,10 @@ Retour de greg le 2026-12-28 : un message disait encore de régler une pièce da
 - **Défaut** : les murs du plan sont numérotés dans l'ordre (`plan-wall-3`). Une pièce tracée derrière donnait ce numéro à un autre mur, et le bouton posé dessus partait avec lui. Un mur allongé ou rehaussé faisait aussi glisser l'objet, qui suivait son centre.
 - **Correction** : `rebuiltByPlan` retrouve le mur par sa place, pas par son numéro. L'objet suit sa pièce déplacée et son mur poussé ; il est libéré, sans bouger, si le mur disparaît. `carryChildren` ne déplace plus les enfants d'un mur numéroté après un changement de plan (`isNumberedWall`).
 - **Tests** : `tests/floor-plan-on-walls.test.ts`.
+
+## FINITION-12 : « À vérifier » connaît les conduits qui ne font que descendre
+
+- **Défaut** : un conduit trop raide affiche « Descente seulement », mais « À vérifier » le comptait comme un chemin pour monter. Une pièce d'étage impossible à atteindre n'était donc pas signalée.
+- **Correction** (`roomsOutOfReach`) : une pente trop raide ne se parcourt que vers le bas, et une sortie à plus de 1,5 m du sol ne se prend qu'en sortant du conduit, sauf si un ascenseur, une plateforme, un tremplin ou une rampe sert la pièce.
+- **Limite voulue** : un conduit relié à d'autres (embranchement, téléporteur, ouverture qui mène à un autre) reste compté dans les deux sens, pour ne jamais donner de fausse alerte.
+- **Tests** : `tests/duct-high.test.ts`.

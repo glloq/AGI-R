@@ -3,7 +3,8 @@ import { consoleFaces } from '../../content/console-faces';
 import { DIALOGUE_CHANNELS, speakerOf, type Dialogue } from '../../content/dialogues';
 import { ZIA_DIRECTIONS, ZIA_MOODS, type ZiaReply } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
-import type { Condition } from '../../content/reactions';
+import type { Condition, Memory } from '../../content/reactions';
+import { startText } from '../../content/spoken-values';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
 import { answerTyped, remember, type KeywordMemory } from '../../content/zia-answers';
@@ -18,7 +19,7 @@ import { playerPreview } from './player-preview';
  * « Passer »), moods, faces and the messages sent to the level's logic. The same runner as the game
  * (runtime/dialogues.ts); nothing of the level changes.
  */
-export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined, replies?: readonly ZiaReply[], describe: (condition: Condition) => string = () => '') {
+export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined, replies?: readonly ZiaReply[], describe: (condition: Condition) => string = () => '', memories?: readonly Memory[]) {
   const log = h('ol', { className: 'dlg-test-log' });
   log.dataset.dlgTestLog = '';
   const answers = h('div', { className: 'dlg-test-answers' });
@@ -72,7 +73,8 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
       seq++;
       const who = step.who ?? 'zia';
       // Lot IA-5: a typical reply in the voice of who speaks, as in the game.
-      const said = step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq, replies, step.direction, who)?.text ?? step.say : '');
+      // VALEURS-2: the logic does not run here, a memory shows the value it starts with.
+      const said = startText(step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq, replies, step.direction, who)?.text ?? step.say : ''), memories);
       line(`${said}${step.image ? ' 🖼' : ''}`, 'say', who);
       log.lastElementChild!.prepend(h('small', { textContent: `${DIALOGUE_CHANNELS[channel]} · ` }));
       asked.set(seq, { who, choices: step.choices });

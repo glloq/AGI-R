@@ -76,6 +76,8 @@ test('robot porteur : sa fiche propose la caisse et l’endroit, Orchestrer lui 
   await expect(page.locator('[data-robot-courier="carry"] select[data-courier="load"]')).toHaveValue('colis');
   await page.locator('select[data-courier="to"]').selectOption('quai');
   await expect(page.locator('select[data-courier="to"]')).toHaveValue('quai');
+  // Without a lift, it says that it stays on its floor (docs/232).
+  await expect(page.locator('[data-courier="storeys"]')).toBeVisible();
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-porteur-fiche.png` });
   await page.locator('[data-courier-task="follow"]').click();
   await expect(page.locator('[data-robot-courier="follow"] input[data-courier="gap"]')).toHaveValue('0.8');

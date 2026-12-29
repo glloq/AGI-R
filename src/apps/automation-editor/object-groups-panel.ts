@@ -1,4 +1,4 @@
-import { groupActions, groupCandidates, groupTriggers } from '../../content/group-words';
+import { groupActions, groupCandidates, groupTerms, groupTriggers } from '../../content/group-words';
 import { groupUsers } from '../../content/object-groups';
 import { REACTION_LIMITS, type ObjectGroup } from '../../content/reactions';
 import type { Room } from '../../content/room';
@@ -12,7 +12,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? '
 export function groupRows(room: Room, current: string | undefined, find: string, open: (id: string) => void): HTMLElement[] {
   const text = find.trim().toLowerCase();
   const groups = room.objectGroups ?? [];
-  if (!groups.length) return [el('p', { class: 'rx-hint', text: 'Un groupe donne un nom à plusieurs objets : une action les commande ensemble, une réaction attend l’un d’eux ou tous, et changer le groupe change toutes ces réactions. « + Groupe » part de l’objet sélectionné ; ou, sur une action ou un déclencheur à plusieurs objets, « Nommer ce groupe ».' })];
+  if (!groups.length) return [el('p', { class: 'rx-hint', text: 'Un groupe donne un nom à plusieurs objets : une action les commande ensemble, une réaction attend l’un d’eux ou tous, « Seulement si » les lit, et changer le groupe change toutes ces réactions. « + Groupe » part de l’objet sélectionné ; ou, sur une action ou un déclencheur à plusieurs objets, « Nommer ce groupe ».' })];
   return groups.filter(group => !text || [group.label, ...group.members.map(id => labelOf(room, id))].some(item => item.toLowerCase().includes(text))).map(group => {
     const users = groupUsers(room, group.id).length;
     const row = button('', { class: 'rx-open', 'data-rx-group': group.id, 'aria-current': String(current === group.id) }, () => open(group.id));
@@ -65,16 +65,17 @@ export function groupCard(room: Room, group: ObjectGroup, host: GroupCardHost): 
       host.pipette('member.add', add));
   }
   members.append(line);
-  const known = groupActions(room, group), told = groupTriggers(room, group);
+  const known = groupActions(room, group), told = groupTriggers(room, group), states = groupTerms(room, group);
   members.append(el('p', { class: 'rx-hint', 'data-rx-group-orders': '', text: known.length ? `On peut lui dire : ${known.map(item => item.label.toLowerCase()).join(', ')}.` : 'Ces objets n’ont aucun ordre en commun : le groupe ne se commande pas.' }));
   members.append(el('p', { class: 'rx-hint', 'data-rx-group-events': '', text: told.length ? `Une réaction peut attendre que l’un d’eux, ou tous : ${told.map(item => item.label.replace(/…$/, '')).join(', ')}.` : 'Ces objets n’ont aucun évènement en commun : le groupe ne déclenche rien.' }));
+  if (states.length) members.append(el('p', { class: 'rx-hint', 'data-rx-group-states': '', text: `« Seulement si » peut lire que tous, ou l’un d’eux : ${states.map(item => item.label.replace(/…$/, '')).join(', ')}.` }));
   fieldset.append(members);
 
   const used = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Utilisé par' }), el('small', { text: users.length ? `${plural(users.length, 'réaction')} — le modifier les change toutes` : 'aucune réaction' })));
   const links = el('div', { class: 'rx-links' });
-  for (const { reaction, steps, triggers } of users) links.append(button(`${reaction.label}${triggers.length ? ' · déclenchée par lui' : ''}${steps.length > 1 ? ` (×${steps.length})` : ''}`, { class: 'rx-link' }, () => host.open(reaction.id)));
+  for (const { reaction, steps, triggers, terms } of users) links.append(button(`${reaction.label}${triggers.length ? ' · déclenchée par lui' : ''}${terms.length ? ' · le lit' : ''}${steps.length > 1 ? ` (×${steps.length})` : ''}`, { class: 'rx-link' }, () => host.open(reaction.id)));
   used.append(links);
-  if (!users.length) used.append(el('p', { class: 'rx-hint', text: 'Dans une fiche : « + quand… » ou « + action », « Groupes d’objets », puis ce groupe.' }));
+  if (!users.length) used.append(el('p', { class: 'rx-hint', text: 'Dans une fiche : « + quand… », « + seulement si… » ou « + action », « Groupes d’objets », puis ce groupe.' }));
   fieldset.append(used);
   box.append(fieldset);
   return box;

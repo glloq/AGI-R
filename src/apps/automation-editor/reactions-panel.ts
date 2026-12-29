@@ -25,7 +25,7 @@ import {
 } from '../../content/reactions';
 import {
   actionKey, calcSigns, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, startsReactions, triggerChoice,
-  motionSummary, laserTargets, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, robotStateWords, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily, triggerText,
+  motionSummary, laserTargets, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, robotStateWords, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily, termText, triggerText,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
@@ -38,15 +38,16 @@ import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
 import { insertValueList } from '../insert-value';
 import { shownText, storedText } from '../../content/live-text';
+import { spokenPlaces } from '../../content/spoken-values';
 import { keepTargets, operandField, targetsField, valueField } from './reaction-values';
 import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups, robotDefault, robotVerbs } from './reaction-step-fields';
 import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
 import { stretchMotion } from '../../content/motion-edit';
 import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine';
 import { ReactionPosing } from './reaction-posing';
-import { groupActions, groupTriggers, newGroup } from '../../content/group-words';
-import { awaitedField, howManyField, sameObjects, sharedEvents } from './trigger-objects';
-import { awaiting, awaitsObjects, canAwaitAll, givenTo, withGroup, withoutGroup, type GroupStep } from '../../content/object-groups';
+import { groupActions, groupTerms, groupTriggers, newGroup } from '../../content/group-words';
+import { awaitedField, howManyField, sameObjects, sameRead, sharedEvents, sharedStates } from './trigger-objects';
+import { awaiting, awaitsObjects, canAwaitAll, readsObjects, givenTo, withGroup, withoutGroup, namedInCondition, type GroupStep, type ObjectTerm } from '../../content/object-groups';
 import { settledCalls } from '../../content/reaction-blocks';
 import { callArgs, paramsBox } from './block-params';
 import { groupCard, groupRows } from './object-groups-panel';
@@ -665,6 +666,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (users.length) return host.report(`« ${memory?.label} » est utilisée par ${users.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces réactions.`);
     const displays = memoryDisplays(room.entities, id);
     if (displays.length) return host.report(`« ${memory?.label} » est affichée par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
+    const spoken = spokenPlaces(room, id);
+    if (spoken.length) return host.report(`« ${memory?.label} » est dite par une IA : ${spoken.join(', ')}. Retirez-la d’abord de ces textes, dans l’onglet ZIA.`);
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);
     if (save({ ...room, memories: memories().filter(item => item.id !== id) }, `Mémoire « ${memory?.label} » supprimée (Ctrl+Z pour revenir).`)) choose(undefined);
   }
@@ -751,6 +754,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const objectOptions = (filter: (entity: Room['entities'][number]) => boolean) => objects().filter(filter).map(item => [`e:${item.id}`, item.label] as const);
   const groupOptions = () => (room?.objectGroups ?? []).filter(group => groupActions(room!, group).length).map(group => [`g:${group.id}`, group.label] as const);
   /** GROUPES-2 (docs/215): the groups whose objects share an event a reaction may wait for. */
+  const readGroups = () => (room?.objectGroups ?? []).filter(group => groupTerms(room!, group).length);
   const awaitedGroups = () => (room?.objectGroups ?? []).filter(group => groupTriggers(room!, group).length);
   const memoryOptions = () => memories().map(item => [`m:${item.id}`, item.label] as const);
   const clipOptions = () => (room?.animations?.clips ?? []).map(clip => [`c:${clip.id}`, clip.label] as const);
@@ -857,7 +861,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       ...heard.map(([id, label]) => [who === 'zia' ? `z:heard:${id}` : `z:heard@${who}:${id}`, `${name} a entendu : ${label}`] as [string, string]),
     ];
   }
-  function termSubject(term: Term) { return 'group' in term ? 'group' : 'a' in term ? 'values' : 'robot' in term ? 'robot' : 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `z:mood:${term.who}` : 'z:mood') : 'ziaAffection' in term ? (term.who && term.who !== 'zia' ? `z:affection:${term.who}` : 'z:affection') : 'ziaHeard' in term ? (term.who && term.who !== 'zia' ? `z:heard@${term.who}:${term.ziaHeard}` : `z:heard:${term.ziaHeard}`) : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'group' in term ? 'group' : 'a' in term ? 'values' : 'robot' in term ? 'robot' : 'entity' in term ? (term.groupId ? `g:${term.groupId}` : `e:${term.entity}`) : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `z:mood:${term.who}` : 'z:mood') : 'ziaAffection' in term ? (term.who && term.who !== 'zia' ? `z:affection:${term.who}` : 'z:affection') : 'ziaHeard' in term ? (term.who && term.who !== 'zia' ? `z:heard@${term.who}:${term.ziaHeard}` : `z:heard:${term.ziaHeard}`) : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
   function termChoices(subject: string, term?: Term): [string, string, () => Term][] {
     if (subject === 'robot') return robotStates.flatMap(robot => [true, false].map(is => [`${is ? '' : 'not-'}${robot}`, robotStateWords[robot][is ? 0 : 1], () => ({ robot, is })] as [string, string, () => Term]));
     if (subject === 'values') {
@@ -870,6 +874,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       return [true, false].map(is => [is ? 'yes' : 'no', is ? 'est vrai' : 'est faux', () => ({ is, group })] as [string, string, () => Term]);
     }
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
+    if (kind === 'g') { const group = room?.objectGroups?.find(item => item.id === id); return group ? groupTerms(room!, group).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'c') return (['running', 'done', 'idle'] as const).map(is => [is, is === 'running' ? 'est en cours' : is === 'done' ? 'est terminée' : 'est au repos', () => ({ clip: id, is })]);
     if (kind === 'h' && id === 'ending') return [true, false].flatMap(is => historyEndings.map(ending => [`${is ? '' : 'not-'}${ending}`, `${is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[ending]}`, () => ({ lastEnding: ending, is })] as [string, string, () => Term]));
@@ -915,6 +920,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       row.append(el('span', { class: 'rx-lead', text: index ? (condition.mode === 'all' ? 'et' : 'ou') : '' }));
       row.append(opensPicker(select(`${termKeyPath}.subject`, [
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
+        { group: 'Groupes d’objets', options: readGroups().map(group => [`g:${group.id}`, group.label] as const) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
         ...aiCastIds.map(who => ({ group: aiCast[who].name, options: castTermOptions(who) })),
@@ -923,15 +929,26 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Combiner', options: [['robot', 'R-01 (forme, lampe, bras)'], ['values', 'deux valeurs comparées'], ...(nested ? [] : [['group', 'un groupe de conditions'] as const])] },
       ], subject, value => { const first = termChoices(value, value === 'group' ? term : undefined)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'), key, index));
       if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
-      const choices = termChoices(subject, term);
+      const choices = room && readsObjects(term) && term.also && !term.groupId ? sharedStates(room, term).map((choice): [string, string, () => Term] => [choice.value, choice.label, choice.make]) : termChoices(subject, term);
+      const many = howManyField(termKeyPath, term, put);
+      if (many) row.append(many);
       if ('a' in term) row.append(...operandField({ room: room!, params: draft?.params, key: `${termKeyPath}.a`, value: term.a, set: a => put({ ...term, a }), label: 'Première valeur' }));
-      row.append(select(`${termKeyPath}.is`, choices.map(([value, text]) => [value, text] as const), termKey(term), value => { const made = choices.find(([item]) => item === value); if (made) put(made[2]()); }, 'État'));
+      row.append(select(`${termKeyPath}.is`, choices.map(([value, text]) => [value, text] as const), termKey(term), value => { const made = choices.find(([item]) => item === value); if (made) put(sameRead(term, made[2]())); }, 'État'));
       if ('a' in term) row.append(...operandField({ room: room!, params: draft?.params, key: `${termKeyPath}.b`, value: term.b, set: b => put({ ...term, b }), label: 'Seconde valeur' }));
       if ('value' in term && 'compare' in term) row.append(numberField(`${termKeyPath}.value`, term.value, value => put({ ...term, value }), { label: 'Valeur' }));
       if ('step' in term) {
         const memory = memories().find(item => item.id === term.memory);
         row.append(select(`${termKeyPath}.step`, (memory?.kind === 'steps' ? memory.values : []).map(name => [name, name] as const), term.step, step => put({ ...term, step }), 'Étape'));
       }
+      const read = room && awaitedField(room, termKeyPath, term, REACTION_LIMITS.also, put, {
+        open: id => choose({ kind: 'group', id }),
+        make: members => {
+          if (!readsObjects(term)) return;
+          // The group and the condition that names it are saved together, whatever list the condition is in.
+          makeGroup(members, (made, id) => ({ ...made, reactions: reactions().map(item => (item.id === draft!.id ? namedInCondition(draft!, term, awaiting(term, members, id)) : item)) }));
+        },
+      });
+      if (read) row.append(read);
       if (optional || condition.terms.length > 1) {
         row.append(el('span', { class: 'rx-tools' }, iconButton('close', 'Retirer cette condition', { class: 'rx-icon-button rx-remove', 'data-key': `${termKeyPath}.remove` }, () => {
           const rest = condition.terms.filter((_, at) => at !== index);
@@ -1182,6 +1199,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const of = (subjects: Subjects, icon: IconName, family: string, hint?: string) => subjectItems(subjects, icon, family, subject => termChoices(subject, subject === 'group' ? current : undefined), put, hint);
     return pickerNode({ title: swap ? 'Changer cette condition' : 'Seulement si…', search: 'Chercher une condition', placeholder: 'Porte ouverte, compteur, humeur…', nothing: 'Aucune condition trouvée.', what: '1 · Que lire ?', which: '2 · Dans quel état ?' }, [
       { id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectTerms(item).length > 0, entity => objectTerms(entity).map(choice => ({ key: choice.value, label: choice.label, act: () => put(choice.make()) }))) },
+      ...(readGroups().length ? [{ id: 'groups', label: 'Groupes d’objets', icon: 'group' as const, items: readGroups().map((group): PickItem => ({ id: `g:${group.id}`, label: group.label, hint: 'tous les objets, ou un seul', icon: 'group', family: 'object',
+        options: () => groupTerms(room!, group).flatMap(choice => {
+          const every = choice.make();
+          const { all: _all, ...one } = every as ObjectTerm;
+          void _all;
+          return [{ key: choice.value, made: every }, ...(group.members.length > 1 ? [{ key: `${choice.value}:one`, made: one as Term }] : [])].map(({ key, made }) => ({ key, label: termText(room!, made), act: () => put(made) }));
+        }) })) }] : []),
       { id: 'memory', label: 'Mémoires', icon: 'memory', items: of(memoryOptions(), 'memory', 'memory') },
       { id: 'combine', label: 'R-01 et calculs', icon: 'robot', items: [...of([['robot', 'R-01']], 'robot', 'robot', 'forme, lampe, bras'), ...of([['values', 'Deux valeurs comparées']], 'sliders', 'memory', 'compteur, statistique, hasard…'), ...(nested ? [] : of([['group', 'Un groupe de conditions']], 'branch', 'control', 'mélanger « et » et « ou »'))] },
       { id: 'ai', label: 'Les IA', icon: 'terminal', items: aiCastIds.flatMap(who => of(castTermOptions(who), 'terminal', 'terminal')) },

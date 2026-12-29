@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { gameLevel } from '../src/content/game-export';
 import { roomsOutOfReach } from '../src/content/level-play-checks';
+import { levelJourney } from '../src/content/level-journey';
+import { junctionAt } from '../src/content/floor-plan-ducts';
 import { climbAlong, climbTo, levelOptions, topLevel } from '../src/content/duct-floors';
 import { checkFloorPlan, floorPlanEntities, floorPlanRoom } from '../src/content/floor-plan';
 import { extendDuct, interpretDuct, setDuctLayout, withDuctStorey } from '../src/content/floor-plan-ops';
-import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
+import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 
 /**
@@ -191,6 +193,53 @@ describe('conduits jusqu’aux pièces hautes (CONDUITS-15, docs/212)', () => {
     expect(names([])).toMatch(/chambre/);
     expect(names([duct])).not.toMatch(/chambre/);
     expect(names([duct])).toMatch(/reserve/);
+  });
+
+  it('« À vérifier » sait qu’un conduit trop raide se descend sans se remonter', () => {
+    const base = tower();
+    const steep = { id: 'conduit-1', points: [[5.6, 2], [9.3, 2], [12, 2]], levels: [0, 3.16, 3.16], incline: true };
+    const names = (spawn?: [number, number, number]) => {
+      const room = roomSchema.parse(floorPlanRoom(floorPlanSchema.parse({ ...base, ducts: [steep] }), 'tour', 'Tour'));
+      return roomsOutOfReach(spawn ? { ...room, spawn } : room).map(found => found.id);
+    };
+    // From the hall, nothing climbs to the bedroom; from the bedroom, R-01 slides down to the hall.
+    expect(names()).toContain('chambre');
+    expect(names([12, 3.16, 3])).toEqual(['reserve']);
+  });
+
+  it('le parcours du joueur ne remonte pas un conduit trop raide ; il le descend', () => {
+    const base = tower();
+    const steep = { id: 'conduit-1', points: [[5.6, 2], [9.3, 2], [12, 2]], levels: [0, 3.16, 3.16], incline: true };
+    const made = (ducts: unknown[] = [steep]) => roomSchema.parse(floorPlanRoom(floorPlanSchema.parse({ ...base, ducts }), 'tour', 'Tour'));
+    const visited = (room: Room) => levelJourney(room)!.rooms.filter(item => item.step !== undefined).map(item => item.id);
+    expect(visited(made())).not.toContain('chambre');
+    const down = { ...made(), spawn: [12, 3.16, 3] as [number, number, number] };
+    expect(visited(down)[0]).toBe('chambre');
+    expect(visited(down)).toHaveLength(2);
+  });
+
+  it('un bout de conduit en hauteur laisse sortir, et n’entre que qui a une rampe', () => {
+    const plan = floorPlanSchema.parse({ version: 1, doors: [], height: 6, rooms: [room('haut', 0, 5), room('bas', 5, 5)],
+      ducts: [{ id: 'conduit-1', points: [[1.5, 2], [4, 2], [7, 2]], levels: [3, 0, 0], incline: true, rampless: [true, true] }] } as never);
+    const base = { ...floorPlanRoom(plan, 'e', 'E'), spawn: [1, 0, 3] as [number, number, number] };
+    const steps = (made: Room) => levelJourney(made)!.rooms.map(item => [item.id, item.step]);
+    const bare = roomSchema.parse(base);
+    const ramp = roomSchema.parse({ ...base, entities: [...base.entities, { id: 'rampe', label: 'Rampe', position: [2.5, 0.25, 1], size: [3, 0.5, 1], color: '#888888', solid: false, shape: 'ramp', slope: '+x' }] });
+    expect(steps(bare)).toEqual([['haut', 1], ['bas', undefined]]);
+    expect(steps(ramp)).toEqual([['haut', 1], ['bas', 1]]);
+    // « À vérifier » stays silent in doubt: the foot of the duct touches the first room.
+    expect(roomsOutOfReach(bare)).toEqual([]);
+  });
+
+  it('un conduit raide relié à un autre reste ouvert dans les deux sens', () => {
+    const base = tower();
+    const steep = { id: 'conduit-1', points: [[5.6, 2], [9.3, 2], [12, 2]], levels: [0, 3.16, 3.16], incline: true };
+    // A branch on its flat part, upstairs.
+    const branch = { id: 'conduit-2', points: [[11, 2], [11, 3.4]], elevation: 3.16 };
+    const plan = floorPlanSchema.parse({ ...base, ducts: [steep, branch] });
+    expect(junctionAt(plan.ducts[1]!, 0, plan.ducts)?.duct.id).toBe('conduit-1');
+    const tour = { ...roomSchema.parse(floorPlanRoom(base, 'tour', 'Tour')), floorPlan: plan };
+    expect(roomsOutOfReach(tour).map(item => item.id)).not.toContain('chambre');
   });
 
   it('le jeu garde la hauteur d’une pièce posée en l’air', () => {

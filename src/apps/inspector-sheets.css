@@ -155,3 +155,4 @@
 /* VALEURS-1: the list that inserts the value of a memory in a text. */
 .insert-value { width: auto; max-width: 8.5rem; justify-self: start; }
 .insert-value[hidden] { display: none; }
+.term-field + .insert-value { display: block; grid-column: 2; }

@@ -1587,6 +1587,13 @@ export const roomDocumentSchema = z.strictObject({
   AI_README: z.optional(z.string().check(z.maxLength(400))),
   /** The scene of the Lab this level was opened from, and the version of AGI-R it was (docs/200, lot 5): what a file sent back is compared with. Never read by the game. */
   origin: z.optional(z.strictObject({ scene: id, commit: z.string().check(z.regex(/^[0-9a-f]{7,40}$/)) })),
+  /** The level's sheet (docs/235): who made it, and its versions, newest first, written by « Exporter le niveau ». Names are typed by the author. Never in the game. */
+  identity: z.optional(z.strictObject({
+    authors: z.optional(list(text(1, 40), 0, 12)),
+    versions: list(z.strictObject({ version: int(1, 99999), date: text(1, 30), by: z.optional(text(1, 40)), changes: z.optional(text(1, 200)) }), 0, 20),
+    /** Fingerprint of the level at its last version: exported again unchanged, it keeps its number. */
+    print: z.optional(text(1, 16)),
+  })),
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
@@ -2133,6 +2140,13 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** Notes the authors leave in the level (docs/234): Lab data, removed from a level exported for the game. */
+  authorNotes: z.optional(list(z.strictObject({
+    id, text: text(1, 600), at: z.tuple([num(-100, 100), num(-100, 100), num(-100, 100)]),
+    /** The object it goes along with. */
+    on: z.optional(id),
+    author: z.optional(text(1, 40)), date: z.optional(z.string().check(z.regex(/^\d{4}-\d\d-\d\d$/))), done: z.optional(z.literal(true)),
+  }), 1, 200)),
   /** Author views, stripped by gameLevel before collecting resources. */
   logicSheets: z.optional(list(logicSheet, 1, 32).check(z.refine(items =>
     new Set(items.map(item => item.id)).size === items.length, 'Identifiant de feuille en double.'))),

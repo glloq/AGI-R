@@ -16,8 +16,9 @@ import { plainNumber, plainSeconds } from './mechanism-summary';
 import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { shownText, unknownValues } from './live-text';
+import { spokenPlaces } from './spoken-values';
 import { numbersRead } from './reaction-blocks';
-import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, eachTrigger, triggerObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, eachTrigger, termObjects, triggerObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -44,7 +45,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   /** RESEAU-2: the rooms of the plan « Réseau de ZIA » may name. */
   readonly floorPlan?: { readonly rooms: readonly { readonly id: string; readonly label: string }[] } | undefined;
   /** Lot DG-1: the dialogues an action may start. */
-  readonly dialogues?: readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly dialogues?: Room['dialogues'];
   readonly ziaKeywords?: ZiaKeywords | undefined;
   readonly settings?: Room['settings'] | undefined;
 };
@@ -262,6 +263,9 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 /** The value of a trigger among its object's choices (`objectTriggers`). */
 export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
+/** The choice of `objectTerms` a state read on objects is. */
+export const termChoice = (term: Extract<Term, { entity: string }>) => ('is' in term ? (term.is ? 'yes' : 'no') : term.compare);
+
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
   const kind = objectSignal(entity);
@@ -314,15 +318,15 @@ const reactionName = (room: ReactionRoom, id: string) => { const item = room.rea
 // ---- Sentences ----------------------------------------------------------------------------------
 
 /** GROUPES-2 (docs/215): « un des 9 objets de « Portillons » », « chacun des 2 objets de « Leviers » », or the only object. */
-function triggerWho(room: ReactionRoom, trigger: Trigger): string {
+function whoText(room: ReactionRoom, trigger: Trigger | Term): string {
   if (!('entity' in trigger)) return '';
-  const one = 'all' in trigger && trigger.all ? 'chacun' : 'un', ids = triggerObjects(trigger);
+  const one = 'all' in trigger && trigger.all ? 'chacun' : 'un', ids = 'on' in trigger ? triggerObjects(trigger) : termObjects(trigger);
   const group = trigger.groupId ? room.objectGroups?.find(item => item.id === trigger.groupId) : undefined;
   if (!trigger.also) return group ? `l’objet de ${quoted(group.label)}` : entityName(room, trigger.entity);
   return group ? `${one} des ${ids.length} objets de ${quoted(group.label)}` : `${one} des objets ${listed(ids.map(id => entityName(room, id)))}`;
 }
 export function triggerText(room: ReactionRoom, trigger: Trigger): string {
-  const who = () => triggerWho(room, trigger);
+  const who = () => whoText(room, trigger);
   // « chacun des 3 objets est ouvert »: what all of them are, not what one does.
   const all = 'all' in trigger && trigger.all === true && trigger.also !== undefined;
   switch (trigger.on) {
@@ -374,7 +378,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('ziaHeard' in term) return `${aiCast[term.who ?? 'zia'].name} a entendu ${heardName(room.ziaKeywords, term.ziaHeard)} ${comparisonWords[term.compare]} ${plainNumber(term.value)} fois`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
-    const name = entityName(room, term.entity);
+    const name = whoText(room, term);
     if ('is' in term) return `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
     return `${name} ${objectCompared(entityOf(room, term.entity), term.compare, term.value)}`;
   }
@@ -486,7 +490,7 @@ export function ziaReplyWords(say: string, replies: readonly ZiaReply[] | undefi
 function ziaStepText(room: ReactionRoom, step: Extract<Step, { do: 'zia' }>) {
   // Lot ORCH-IA (docs/124): the AI of the cast who writes is named (« Rouge écrit … »).
   const who = aiCast[step.who ?? 'zia'].name;
-  const what = step.text ? `${who} écrit ${quoted(step.text)}` : step.say ? `${who} ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : `${who} change d’humeur`;
+  const what = step.text ? `${who} écrit ${quoted(shownText(step.text, room.memories))}` : step.say ? `${who} ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : `${who} change d’humeur`;
   const extras = [
     step.mood ? ZIA_MOODS[step.mood].label : '',
     step.affection ? `affection ${step.affection > 0 ? '+' : '−'}${Math.abs(step.affection)}` : '',
@@ -621,7 +625,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'send') sent.add(step.message);
       if (step.do === 'zia-network' && step.room !== undefined && !room.floorPlan?.rooms.some(item => item.id === step.room)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} règle le réseau de ZIA dans une pièce supprimée : cette action ne fait rien. Choisissez une autre pièce, ou « tout le niveau ».` });
-      if (step.do === 'say' || step.do === 'lose') for (const name of unknownValues(step.text, room.memories)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « {${name}} » ne nomme aucune mémoire, le joueur lira ces accolades.` });
+      if (step.do === 'say' || step.do === 'lose' || step.do === 'zia') for (const name of unknownValues(step.text, room.memories)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « {${name}} » ne nomme aucune mémoire, le joueur lira ces accolades.` });
       if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
         warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « Répéter sans fin » sans attente s’arrêtera aussitôt. Ajoutez « Attendre » dans la boucle.` });
       }
@@ -645,7 +649,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
   }
   for (const message of sent) if (!heard.has(message)) warnings.push({ text: `Le message ${quoted(message)} est envoyé, mais aucune réaction ne l’attend.` });
   for (const memory of room.memories ?? []) {
-    if (!read.has(memory.id) && !memoryDisplays(room.entities, memory.id).length && !(room as Partial<Pick<Room, 'objectives'>>).objectives?.steps.some(step => step.signal === memory.id)) {
+    if (!read.has(memory.id) && !memoryDisplays(room.entities, memory.id).length && !spokenPlaces(room, memory.id).length && !(room as Partial<Pick<Room, 'objectives'>>).objectives?.steps.some(step => step.signal === memory.id)) {
       warnings.push({ memory: memory.id, text: `La mémoire ${quoted(memory.label)} n’est lue par aucune réaction ni aucun objectif.` });
     }
   }

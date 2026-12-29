@@ -7,11 +7,11 @@ import type { Entity } from './room';
  * Pure, tested in Node.
  */
 
-type Box = { min: [number, number, number]; max: [number, number, number] };
+export type Box = { min: [number, number, number]; max: [number, number, number] };
 const REACH = 0.6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-function boxOf(item: Pick<Entity, 'position' | 'size'> & { angle?: number | undefined }): Box {
+export function boxOf(item: Pick<Entity, 'position' | 'size'> & { angle?: number | undefined }): Box {
   const angle = ((item.angle ?? 0) % 180 + 180) % 180;
   let [sx, sz] = [item.size[0], item.size[2]];
   const sy = item.size[1];
@@ -21,7 +21,7 @@ function boxOf(item: Pick<Entity, 'position' | 'size'> & { angle?: number | unde
   return { min: [x - sx / 2, y - sy / 2, z - sz / 2], max: [x + sx / 2, y + sy / 2, z + sz / 2] };
 }
 /** A wall: marked so, or a tall thin solid (old rooms carry no `structure`). */
-const isWall = (other: Entity) =>
+export const isWall = (other: Entity) =>
   other.structure === 'wall' || (other.size[1] >= 1.5 && Math.min(other.size[0], other.size[2]) <= 0.3 && Math.max(other.size[0], other.size[2]) >= 1);
 const overlaps = (a: Box, b: Box, axis: 0 | 2) => a.min[axis] < b.max[axis] - 1e-6 && a.max[axis] > b.min[axis] + 1e-6;
 
