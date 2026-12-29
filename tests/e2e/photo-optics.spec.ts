@@ -225,7 +225,8 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   await page.keyboard.press('e');
   // The state of the view goes with a failure: a photo refused, a capture that failed or a view that
   // is not the robot's all leave the same counter at 0.
-  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/).catch(async (error: Error) => {
+  // A slow runner draws this photo in a little over 10 s: the counter read 1 just after the wait gave up.
+  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/, { timeout: process.env.CI ? 30_000 : 5_000 }).catch(async (error: Error) => {
     const state = await canvas.evaluate(element => JSON.stringify((element as HTMLElement).dataset));
     throw new Error(`${await page.locator('[data-status]').textContent()}\n${state}\n${gpuErrors.join('\n')}\n${error.message}`);
   });

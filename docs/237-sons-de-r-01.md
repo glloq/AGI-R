@@ -50,6 +50,16 @@ Demande de greg (2026-12-29) : harmoniser le son des objets et du sol, et viser 
 - Pour régler une matière : sa ligne de `MATTERS` change les trois sons à la fois ; `ROLL_RECIPES` et `SCRAPE_RECIPES` règlent la force et la clarté.
 - Un son choisi par le niveau dans **Sons › Robot** remplace toujours celui du moteur. Un choc déjà copié dans un niveau garde son ancien son.
 
+## Le moteur (MOTEUR-1)
+
+Demande de greg (2026-12-29) : un moteur plus réaliste, à la hauteur des sols et des chocs. L'ancien était fait de deux notes presque pures. Trois caractères essayés à l'écoute, greg a choisi la petite mécanique fine.
+
+- `src/audio/gear-train.ts` décrit un vrai motoréducteur (`GEARS`) : tours du rotor, coups du collecteur, dents de chaque roue, frottement des balais. Chaque dent a son usure, chaque roue est un peu décentrée.
+- Ce relief est lu à la vitesse de la chenille, puis passe par la **coque** de R-01, dont les résonances ne bougent pas quand le régime change.
+- En montée ou quand R-01 pousse un objet, le moteur force : un peu plus lent et plus fort. Les deux moteurs ne tournent jamais exactement pareil.
+- Le cliquetis des chenilles et le claquement au changement de sens sont gardés.
+- Moins de calcul qu'avant : une source et cinq filtres ou volumes par moteur, au lieu de cinq sources et leurs réglages.
+
 ## Limites
 
 - Flaque, éclats de verre, papiers, flèches et marquages ne changent pas le bruit : on entend le sol dessous, et l'inspecteur le dit.

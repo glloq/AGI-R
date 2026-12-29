@@ -1,47 +1,22 @@
 /**
- * The electric motors of R-01's tracks (SONS-1, note 59 of greg): what is heard first when the robot
- * drives, before the rub of the tracks on the floor. One small voice per track, its pitch and
- * loudness following that track's own speed: turning on the spot makes the two tracks sing apart,
- * a track running backwards sounds a little lower.
- * SONS-2 (greg, 2026-12-18: « moteur de drone bien trop agressif ») : the voice is now a small toy
- * motor, a soft rounded whine (a triangle through a gentle low-pass, no resonance), higher and
- * quieter, the two motors almost in tune so they no longer beat like propellers.
- * A few numbers, nothing downloaded.
+ * How the motors of R-01's tracks follow it (SONS-1, note 59 of greg): what is heard first when the
+ * robot drives, before the rub of the tracks on the floor. One voice per track, its pace and loudness
+ * following that track's own speed: turning on the spot makes the two tracks sing apart. What a motor
+ * sounds like is in `gear-train.ts` (MOTEUR-1).
  */
 
 /** Half the distance between the two tracks (m): a turn speeds one up and slows the other. */
 export const TRACK_HALF_GAUGE = 0.16;
 
 export const MOTOR = {
-  /** Pitch at rest and what full speed adds (Hz): the whine of a small toy motor. */
-  base: 150,
-  span: 230,
   /** Loudness of one motor at full speed (the floor's rub stays under it). */
   gain: 0.045,
   /** Speed of a track (m/s) at which its motor is at its loudest and highest. */
   full: 1.2,
   /** Below this speed (m/s) a motor is silent. */
   quiet: 0.03,
-  /** Backwards: the pitch drops by this factor and the filter closes a little. */
-  reverse: 0.9,
-  /** Filter of the whine: its centre is this many times the pitch, closed further backwards. */
-  bright: 3,
-  brightReverse: 2.3,
-  /** Resonance of the filter: none, so no nasal peak (SONS-2, was 2,2). */
+  /** Resonance of the shell's low-pass: none, so no nasal peak (SONS-2). */
   q: 0.7,
-  /** The two motors a hair apart (cents): alive, without the drone's beating (was 7). */
-  detune: 2,
-  /**
-   * The crackle of the brushes and the rub of the gears (SONS-2b, greg: « un petit bruit de
-   * grésillement/frottement roulement »): a sparse crackle under each motor, its share of the
-   * motor's loudness, and its filter's centre as a multiple of the pitch (and its bounds, Hz).
-   */
-  grit: 0.12,
-  gritBright: 5,
-  gritLow: 800,
-  gritHigh: 2000,
-  /** Clicks of the crackle per second (the rest a faint hiss). */
-  crackles: 900,
 } as const;
 
 /**
@@ -75,40 +50,6 @@ export const RC = {
   clackCentre: 1500,
   clackSeconds: 0.04,
 } as const;
-
-/**
- * SONS-6e (greg, 2026-12-19 1 h 44 : « ça sonne comme un coup de vent… il manque les engrenages et
- * l'effet moteur électrique pour jouet ») : a toy's small brushed motor behind a gearbox, all
- * synthesised, built like the real thing. SONS-6g (greg 1 h 56 : « moteur moins agressif ») : round
- * waves only (triangle and sine), closed filters, a fainter crackle. The rotor turns at `spin` (Hz); its three-pole
- * commutator buzzes at 3 × spin; the pinion (10 teeth) whines at 10 × spin, wobbling once a turn;
- * the reducer's slower stage growls at 2.5 × spin. The brushes' crackle (SONS-2b) stays under it.
- */
-export const TOY = {
-  /** Rotor speed (Hz): creeping, and what full speed adds; boost and backwards factors. */
-  spin: 40,
-  spinSpan: 110,
-  boost: 1.2,
-  reverse: 0.9,
-  /** The commutator's buzz: harmonic of the rotor, loudness, low-pass as a multiple of its pitch. */
-  buzz: 3,
-  buzzGain: 0.011,
-  buzzBright: 1.6,
-  /** The pinion's whine: harmonic, loudness, how much it wobbles once a turn (0 to 1). */
-  pinion: 6,
-  pinionGain: 0.0018,
-  wobble: 0.6,
-  /** The reducer's growl: harmonic, loudness, low-pass (Hz). */
-  reducer: 2.5,
-  reducerGain: 0.008,
-  reducerLow: 600,
-} as const;
-
-/** What the toy motor of one track plays at a motor level: rotor speed and its voices' pitches. */
-export function toyMotor(level: number, reverse: boolean, boost: boolean) {
-  const spin = (TOY.spin + TOY.spinSpan * Math.sqrt(Math.max(0, level))) * (boost ? TOY.boost : 1) * (reverse ? TOY.reverse : 1);
-  return { spin, buzz: spin * TOY.buzz, pinion: spin * TOY.pinion, reducer: spin * TOY.reducer };
-}
 
 /** Links in the shared clatter sample (one second long at rate 1). */
 export const CLATTER_LINKS = 12;
@@ -171,33 +112,11 @@ export function trackSpeeds(wheel: number, turn: number, half = TRACK_HALF_GAUGE
   return [wheel - turn * half, wheel + turn * half];
 }
 
-/** What one motor plays at a track speed: loudness, pitch (Hz), filter centre (Hz), backwards or not. */
-export function motorLevel(speed: number, boost = false) {
+/** What one motor does at a track speed: loudness, how fast it turns (0 to 1), backwards or not. */
+export function motorLevel(speed: number) {
   const pace = Math.abs(speed);
   const reverse = speed < 0;
-  if (pace < MOTOR.quiet) return { gain: 0, pitch: MOTOR.base, cutoff: MOTOR.base * MOTOR.bright, reverse, level: 0, grit: 0, gritCentre: MOTOR.gritLow };
+  if (pace < MOTOR.quiet) return { gain: 0, level: 0, reverse };
   const level = Math.min(1, pace / MOTOR.full);
-  // The boost (Maj) pushes the motors a little further: higher, not much louder.
-  const pitch = (MOTOR.base + MOTOR.span * Math.sqrt(level) * (boost ? 1.25 : 1)) * (reverse ? MOTOR.reverse : 1);
-  const gain = MOTOR.gain * (0.35 + 0.65 * level);
-  const gritCentre = Math.min(MOTOR.gritHigh, Math.max(MOTOR.gritLow, pitch * MOTOR.gritBright));
-  // The crackle grows a little faster than the whine: barely there when creeping, alive at speed.
-  return { gain, pitch, cutoff: pitch * (reverse ? MOTOR.brightReverse : MOTOR.bright), reverse, level, grit: gain * MOTOR.grit * (0.4 + 0.6 * level), gritCentre };
-}
-
-/**
- * The crackle under a motor (SONS-2b): sparse clicks of random height over a faint hiss, `seconds`
- * long at `rate`. Deterministic (a fixed seed), made once and shared by the two motors.
- */
-export function crackleSamples(rate: number, seconds = 0.5, clicks: number = MOTOR.crackles): Float32Array {
-  const frames = Math.ceil(rate * seconds);
-  const data = new Float32Array(frames);
-  const chance = clicks / rate;
-  let seed = 7654321;
-  const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  for (let i = 0; i < frames; i++) {
-    const hiss = (next() * 2 - 1) * 0.12;
-    data[i] = next() < chance ? (next() * 2 - 1) * (0.5 + next() * 0.5) : hiss;
-  }
-  return data;
+  return { gain: MOTOR.gain * (0.35 + 0.65 * level), level, reverse };
 }
