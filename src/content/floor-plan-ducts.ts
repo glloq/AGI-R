@@ -261,6 +261,15 @@ function roofLine(duct: Levelled, index: number, height: number) {
   return { bends, at, over, leads };
 }
 
+/** Height of the underside of a duct's roof at a place along a side, from its storey's floor (CONDUITS-21). */
+export function ductRoofAt(duct: Levelled & { readonly height?: number }, index: number, along: number): number {
+  const climb = sideClimb(duct, index);
+  if (climb?.incline) return roofLine(duct, index, ductHeight(duct)).at(along);
+  // A ramp in the middle of its side stands under a roof at its higher end.
+  const over = climb && along > climb.shell[0] - EPS && along < climb.shell[1] + EPS;
+  return round((over ? climb.high : levelAlong(duct, index, along)) + ductHeight(duct));
+}
+
 export function sideClimb(duct: Levelled, index: number): SideClimb | undefined {
   const { HALF, OUTER } = ductSpan(duct);
   const sides = ductSides(duct);

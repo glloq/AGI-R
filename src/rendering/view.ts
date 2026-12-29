@@ -373,6 +373,8 @@ export class View {
   /** Edit mode: signal links as wires, orange at the source fading to cyan at the destination. */
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
+  /** The see-through faces lit with the guides, shown with them. */
+  private readonly fills = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, transparent: true, opacity: 0.22, side: T.DoubleSide }));
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
   /**
    * Edit mode: the handles of a point editor (ducts, lot CD-6; the conveyors by points may share
@@ -836,6 +838,9 @@ export class View {
     this.guides.visible = false;
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
+    this.fills.renderOrder = 1;
+    this.fills.frustumCulled = false;
+    this.guides.add(this.fills);
     this.handles.visible = false;
     this.handles.count = 0;
     this.handles.renderOrder = 3;
@@ -3060,20 +3065,28 @@ export class View {
    * (`points`: x, y, z of each end, two ends per segment). One draw call, replaced as a whole
    * when the Studio changes them; an empty list hides them.
    */
-  setGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number] }[]) {
-    const positions: number[] = [];
-    const colors: number[] = [];
-    for (const { points, color } of segments) {
-      for (let index = 0; index + 2 < points.length; index += 3) {
-        positions.push(points[index]!, points[index + 1]!, points[index + 2]!);
-        colors.push(color[0], color[1], color[2]);
+  setGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number]; readonly fill?: true }[]) {
+    // `fill` (CONDUITS-21): see-through triangles (three corners each) instead of segments.
+    const lists = [false, true].map(fill => {
+      const positions: number[] = [];
+      const colors: number[] = [];
+      for (const { points, color } of segments.filter(item => Boolean(item.fill) === fill)) {
+        for (let index = 0; index + 2 < points.length; index += 3) {
+          positions.push(points[index]!, points[index + 1]!, points[index + 2]!);
+          colors.push(color[0], color[1], color[2]);
+        }
       }
-    }
-    this.guides.geometry.dispose();
-    this.guides.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    this.guides.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.guides.visible = this.still && this.editLines && positions.length > 0;
-    this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
+      return [positions, colors] as const;
+    });
+    [this.guides, this.fills].forEach(({ geometry }, at) => {
+      geometry.dispose();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(lists[at]![0], 3));
+      geometry.setAttribute('color', new T.Float32BufferAttribute(lists[at]![1], 3));
+    });
+    const count = lists[0]![0].length;
+    this.guides.visible = this.still && this.editLines && count > 0;
+    this.fills.visible = lists[1]![0].length > 0;
+    this.renderer.domElement.dataset.animationGuides = String(count / 6);
     this.changes++;
   }
 
@@ -3880,6 +3893,8 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    this.fills.geometry.dispose();
+    this.fills.material.dispose();
     this.handles.geometry.dispose();
     this.handles.material.dispose();
     this.jumps.geometry.dispose();
