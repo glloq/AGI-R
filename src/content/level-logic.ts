@@ -135,6 +135,7 @@ function collect(value: unknown, refs: Refs): void {
     if (typeof o.clip === 'string') refs.clipsStarted.add(o.clip);
   } else {
     role(refs, o.entity, 'reads');
+    if (typeof o.entity === 'string' && Array.isArray(o.also)) for (const entity of o.also) role(refs, entity, 'reads');
     // A choice of a ZIA step (`{ label, send }`): the player's answer sends that message.
     if (typeof o.send === 'string') refs.sent.add(o.send);
     if (typeof o.memory === 'string') refs.memoriesRead.add(o.memory);

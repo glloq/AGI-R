@@ -18,7 +18,7 @@ import { ports, signalKind, type Entity, type Room } from './room';
 import { shownText, unknownValues } from './live-text';
 import { spokenPlaces } from './spoken-values';
 import { numbersRead } from './reaction-blocks';
-import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, eachTrigger, triggerObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { type ObjectGroup, memoryDisplays, reactionEntities, reactionMemories, readNames, commandedObjects, eachTrigger, termObjects, triggerObjects, type CalcOp, type RobotState, type Value, slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { robotModeLabels, robotModeOpLabels } from './robot-modes';
@@ -263,6 +263,9 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
 /** The value of a trigger among its object's choices (`objectTriggers`). */
 export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
+/** The choice of `objectTerms` a state read on objects is. */
+export const termChoice = (term: Extract<Term, { entity: string }>) => ('is' in term ? (term.is ? 'yes' : 'no') : term.compare);
+
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
   const kind = objectSignal(entity);
@@ -315,15 +318,15 @@ const reactionName = (room: ReactionRoom, id: string) => { const item = room.rea
 // ---- Sentences ----------------------------------------------------------------------------------
 
 /** GROUPES-2 (docs/215): « un des 9 objets de « Portillons » », « chacun des 2 objets de « Leviers » », or the only object. */
-function triggerWho(room: ReactionRoom, trigger: Trigger): string {
+function whoText(room: ReactionRoom, trigger: Trigger | Term): string {
   if (!('entity' in trigger)) return '';
-  const one = 'all' in trigger && trigger.all ? 'chacun' : 'un', ids = triggerObjects(trigger);
+  const one = 'all' in trigger && trigger.all ? 'chacun' : 'un', ids = 'on' in trigger ? triggerObjects(trigger) : termObjects(trigger);
   const group = trigger.groupId ? room.objectGroups?.find(item => item.id === trigger.groupId) : undefined;
   if (!trigger.also) return group ? `l’objet de ${quoted(group.label)}` : entityName(room, trigger.entity);
   return group ? `${one} des ${ids.length} objets de ${quoted(group.label)}` : `${one} des objets ${listed(ids.map(id => entityName(room, id)))}`;
 }
 export function triggerText(room: ReactionRoom, trigger: Trigger): string {
-  const who = () => triggerWho(room, trigger);
+  const who = () => whoText(room, trigger);
   // « chacun des 3 objets est ouvert »: what all of them are, not what one does.
   const all = 'all' in trigger && trigger.all === true && trigger.also !== undefined;
   switch (trigger.on) {
@@ -375,7 +378,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('ziaHeard' in term) return `${aiCast[term.who ?? 'zia'].name} a entendu ${heardName(room.ziaKeywords, term.ziaHeard)} ${comparisonWords[term.compare]} ${plainNumber(term.value)} fois`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
-    const name = entityName(room, term.entity);
+    const name = whoText(room, term);
     if ('is' in term) return `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
     return `${name} ${objectCompared(entityOf(room, term.entity), term.compare, term.value)}`;
   }
