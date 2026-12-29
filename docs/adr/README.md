@@ -274,3 +274,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0299](0299-courbe-dessinee-par-points.md) | Une courbe de mouvement dessinée est une liste de points, sans dépassement entre deux |
 | [0301](0301-robots-conduits-et-caisse-portee.md) | Un robot qui suit ou porte est conduit hors de son trajet ; la caisse reste une caisse |
 | [0303](0303-textes-du-niveau-lus-jamais-recopies.md) | Les textes du niveau sont lus dans le document, jamais recopiés |
+| [0304](0304-robots-et-ascenseurs.md) | Un robot prend l'ascenseur comme R-01, sans réglage |

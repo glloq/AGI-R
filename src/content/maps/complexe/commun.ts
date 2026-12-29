@@ -72,7 +72,8 @@ export function complexePlan(): FloorPlanInput {
       ...MANUAL_DOORS.map(({ door, z }, n) => ({ id: door, x: 9, z, kind: 'door' as const, auto: false, ...(n ? { look: 'fire' as const } : { look: 'industrial' as const, motion: 'slide2' as const, width: 1.1 }) })),
       // The tall hall: in from the ground floor, seen from ZIA's storey over a guard rail, steps up to the room set high.
       { id: 'passage-hall', x: 6.3, z: 7, kind: 'passage' as const, width: 0.8 },
-      { id: 'balcon-zia', storey: 1, x: 1.2, z: 7, kind: 'passage' as const, width: 1.2, rail: true as const },
+      // Its guard rail stops where the robots' platform lift arrives (docs/232, parties/99-robot-porteur.ts).
+      { id: 'balcon-zia', storey: 1, x: 1.775, z: 7, kind: 'passage' as const, width: 2.35 },
       { id: 'passage-perche', x: 7, z: 9.5, kind: 'passage' as const, width: 1, height: 1.2, climb: true },
     ],
     stairs: [CAGE],

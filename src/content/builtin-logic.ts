@@ -2,7 +2,7 @@ import { CLERK_SECONDS } from './clerk';
 import { Z_PET_ALONE, Z_PET_CHAT, Z_PET_PATIENCE } from './z-pet';
 import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
-import { COURIER_GAP, placeWords } from './couriers';
+import { COURIER_GAP, placeWords, storeyWords } from './couriers';
 import { mobileRobot } from './mobile-robots';
 import { PARTICLE_LOOKS, particlesOf, particleWhen } from './particle-looks';
 import type { ParticleJet } from './particles';
@@ -112,7 +112,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       const robot = mobileRobot(entity), pace = n(courier.speed ?? route?.speed ?? robot?.speed ?? 0.6);
       if (courier.start === 'follow') sentences.push(`Dès le début : suit R-01 à ${pace} m/s et s’arrête à ${n(courier.gap ?? COURIER_GAP)} m de lui`);
       if (courier.load) sentences.push(`${courier.start === 'carry' ? 'Dès le début' : 'Quand une réaction lui dit de porter'} : va chercher ${quoted(courier.load)}, à ${pace} m/s, et ${courier.to ? `la dépose ${placeWords(courier.load, courier.to, entities)}` : 'la garde sur lui'}${courier.start === 'carry' && courier.to ? route ? ', puis part sur son trajet' : ', puis revient à sa place' : ''}`);
-      sentences.push(`Tant qu’il suit R-01 : contourne ce qui barre le chemin, repasse où R-01 est passé quand il ne le voit plus${robot?.flies ? '' : ', et recule quand R-01 vient sur lui'} ; il ne change pas d’étage`);
+      sentences.push(`Tant qu’il suit R-01 : contourne ce qui barre le chemin, repasse où R-01 est passé quand il ne le voit plus${robot?.flies ? '' : ', et recule quand R-01 vient sur lui'}`);
+      sentences.push(`Pour suivre R-01, porter une caisse ou revenir : ${storeyWords(entity, entities)}`);
       if (robot?.load) sentences.push('Tant qu’il porte une caisse : R-01 ne peut ni la pousser ni la prendre');
       if (!courier.start) sentences.push(`Au début : ${route ? 'fait son trajet' : 'reste à sa place'} et attend qu’une réaction lui demande de suivre ou de porter`);
     }

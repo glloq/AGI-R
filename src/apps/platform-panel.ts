@@ -4,7 +4,7 @@ import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
 import { routeClipId, routeLeg } from '../content/route-clips';
 import { firstPoints, mobileRobot, travelling } from '../content/mobile-robots';
-import { carriable, carryPlaces, COURIER_GAP, COURIER_GAPS, COURIER_SPEEDS, NEW_COURIER, type Courier } from '../content/couriers';
+import { carriable, carryPlaces, COURIER_GAP, COURIER_GAPS, COURIER_SPEEDS, NEW_COURIER, storeyWords, type Courier } from '../content/couriers';
 import { reactionEntities } from '../content/reactions';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
@@ -582,8 +582,13 @@ function courierFold(entity: Entity, update: Update, room: Room | undefined, red
     pick('Caisse', 'load', [...(task === 'carry' ? [] : [['', 'Aucune'] as const]), ...crates.map(item => [item.id, item.label] as const)]);
     if (courier.load) pick('La dépose', 'to', [['', 'nulle part : la garde sur lui'], ...carryPlaces(entity.id, courier.load, room.entities)]);
   }
+  if (room) {
+    const storeys = el('p', { className: 'hint' }, `Étages : ${storeyWords(entity, room.entities)}.`);
+    storeys.dataset.courier = 'storeys';
+    box.append(storeys);
+  }
   box.append(el('p', { className: 'hint' }, task === 'ask' ? 'Dans Orchestrer, « Faire » › ce robot : suivre R-01, rester, porter une caisse, la poser, revenir.'
-    : 'Il reste à son étage. Dans Orchestrer : lui donner un autre ordre, ou réagir quand il rejoint R-01 ou dépose la caisse.'));
+    : 'Dans Orchestrer : lui donner un autre ordre, ou réagir quand il rejoint R-01 ou dépose la caisse.'));
   return box;
 }
 

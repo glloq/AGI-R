@@ -28,7 +28,7 @@ Un déclencheur est un **instant**. Plusieurs déclencheurs veulent dire « l'un
 | `terminal` | un terminal programmé dit, reçoit ou accepte quelque chose |
 | `capsule` | R-01 commence sa recharge, est rechargé |
 | `slime`, `companion`, `clerk`, `z-pet` | un personnage fait quelque chose |
-| `courier` | un robot mobile rejoint R-01 ou le perd, prend sa caisse, la dépose, est bloqué, est revenu ([229](../229-robots-qui-suivent-et-portent.md)) |
+| `courier` | un robot mobile rejoint R-01 ou le perd, prend sa caisse, la dépose, est bloqué, est revenu, attend un ascenseur, a changé d'étage ([229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) |
 | `shot` | le laser de R-01 touche l'objet |
 | `becomes-true` | une condition entière devient vraie (« les deux plaques **et** R-01 replié ») |
 
