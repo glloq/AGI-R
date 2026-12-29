@@ -3,6 +3,7 @@ import { consoleFaces } from '../../content/console-faces';
 import { comesBack, dialogueStarters, nodeOuts, type NodeOut } from '../../content/dialogue-edit';
 import { DIALOGUE_LIMITS, DIALOGUE_LOOPS, DIALOGUE_WAIT_LOOKS, exitTargets, speakerOf, type Dialogue, type DialogueNode, type DialogueNudge } from '../../content/dialogues';
 import { conditionText, triggerText } from '../../content/reaction-words';
+import { shownText } from '../../content/live-text';
 import type { Room } from '../../content/room';
 import { artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS } from '../../content/zia';
@@ -67,6 +68,7 @@ export function heardWords(room: Pick<Room, 'ziaKeywords'>, out: Extract<Dialogu
 const nudged = (nudge: DialogueNudge | undefined) => (nudge ? [`⏰ relance après ${String(nudge.after).replace('.', ',')} s, ${nudge.times} fois`] : []);
 
 export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, speaker: AiCastId = speakerOf(dialogue, 'who' in node ? node : {})): NodeText {
+  const named = (text: string) => shownText(text, room.memories);
   const said = (text: string, max = 3) => wrap(`« ${text} »`, CHARS, max);
   let lines: string[] = [];
   let full = '';
@@ -83,7 +85,7 @@ export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, spe
     }
     case 'end': set(node.send ? `envoie « ${node.send} »` : 'la conversation s’arrête', 2, node.send ?? 'Fin'); break;
     case 'say': {
-      const text = node.text ?? (node.say ? ziaSays(node.say, node.mood ?? 'neutral', 0, room.ziaReplies, node.direction, speaker)?.text ?? node.say : '');
+      const text = named(node.text ?? (node.say ? ziaSays(node.say, node.mood ?? 'neutral', 0, room.ziaReplies, node.direction, speaker)?.text ?? node.say : ''));
       const extras = [
         node.say !== undefined ? `réplique « ${node.say} »` : '', node.mood ? `☺ ${ZIA_MOODS[node.mood].label}` : '',
         node.direction ? `${ZIA_DIRECTIONS[node.direction].symbol} ${ZIA_DIRECTIONS[node.direction].words}` : '', node.image ? `🖼 ${artworkNames[node.image]}` : '',
@@ -94,13 +96,13 @@ export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, spe
       break;
     }
     case 'choice':
-      full = far = node.text;
-      lines = [...said(node.text, 2), ...nudged(node.nudge)];
+      full = far = named(node.text);
+      lines = [...said(full, 2), ...nudged(node.nudge)];
       break;
     case 'typed':
-      full = node.text ?? 'écoute ce que le joueur écrit';
-      far = `${node.text ?? 'Écoute :'} ${node.outs.map(out => out.label).join(' / ')}`;
-      lines = node.text === undefined ? ['écoute, sans rien demander'] : said(node.text, 2);
+      full = node.text === undefined ? 'écoute ce que le joueur écrit' : named(node.text);
+      far = `${node.text === undefined ? 'Écoute :' : full} ${node.outs.map(out => out.label).join(' / ')}`;
+      lines = node.text === undefined ? ['écoute, sans rien demander'] : said(full, 2);
       lines = [...lines, ...nudged(node.nudge)];
       details.push(...node.outs.map(out => heardWords(room, out)), ...(node.chat ? ['autre chose : elle répond, puis attend encore'] : []));
       if (node.outs.some(out => !out.words.length && !out.families?.length)) warning = 'un groupe n’écoute aucun mot';

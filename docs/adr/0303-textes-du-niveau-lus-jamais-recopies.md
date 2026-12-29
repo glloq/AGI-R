@@ -9,7 +9,7 @@ Les textes d'un niveau vivent dans une quarantaine de champs : nœuds, réaction
 ## Décision
 
 1. Aucune table de textes dans le niveau. La liste est calculée à l'ouverture ; chaque texte connaît son chemin, et une correction s'écrit à ce chemin. Le format du niveau ne change pas.
-2. Une valeur de mémoire garde son identifiant, comme dans l'ADR 0286, y compris dans un champ où le jeu ne la montre pas encore.
+2. Une valeur de mémoire garde son identifiant, comme dans l’ADR 0286, y compris dans un champ où le jeu ne la montre pas.
 3. Un test parcourt le schéma : tout champ de texte est soit dans la liste, soit écarté avec une raison écrite.
 4. L'onglet est dans les Réglages du niveau, car ces textes viennent de tous les ateliers.
 

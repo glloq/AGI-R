@@ -8,6 +8,8 @@ import {
   addAnswer, addQuestion, exchangeOwner, insertStep, moveStep, newExchange, reactionsOn, removeExchange, removeStep, replaceStep, SIMPLE_TRIGGER_WORDS, withReaction, ziaExchanges,
   type SimpleTrigger, type StepPath,
 } from '../../content/zia-exchanges';
+import { startText } from '../../content/spoken-values';
+import { spokenValues } from '../insert-value';
 import { button, check, choice, field, h, input } from './dom';
 import { convertible, exchangeToDialogue } from '../../content/dialogue-convert';
 import { ZIA_TEMPLATES } from '../../content/zia-templates';
@@ -207,7 +209,7 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
       text.dataset.termKey = `text.${key}`;
       text.dataset.ziaText = key;
       text.onchange = () => { const value = text.value.trim(); if (value) set({ ...step, text: value }); };
-      body.push(text);
+      body.push(text, spokenValues(text, room.memories ?? []));
     } else if (step.say) {
       body.push(choice([...ziaIntents.map(intent => [intent, ZIA_INTENTS[intent]] as const), ...(room.ziaReplies ?? []).map(reply => [reply.id, reply.label] as const)], step.say,
         value => set({ ...step, say: value }), 'Réplique type', `say.${key}`));
@@ -342,7 +344,7 @@ function phone(room: Room, reaction: Reaction, owner: AiCastId) {
   for (const step of reaction.do) {
     if (step.do !== 'zia') continue;
     const text = step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq++, room.ziaReplies, step.direction, step.who)?.text : undefined);
-    if (text) screen.append(h('p', { className: 'zia-phone-line', textContent: text }));
+    if (text) screen.append(h('p', { className: 'zia-phone-line', textContent: startText(text, room.memories) }));
     if (step.choices?.length) screen.append(h('div', { className: 'zia-phone-choices' }, ...step.choices.map(answer => h('span', { textContent: answer.label }))));
   }
   if (!screen.childElementCount) screen.append(h('p', { className: 'term-hint', textContent: 'Rien à lire.' }));

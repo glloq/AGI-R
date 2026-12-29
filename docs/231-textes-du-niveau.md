@@ -20,6 +20,7 @@ Demande de greg (2026-12-29) : relire et corriger d'une traite les dialogues, le
 - **Qui parle** ne garde qu'une IA. Dans ZIA, « Relire tous ses textes › » ouvre cette liste pour l'IA choisie.
 - **Ouvrir ›** mène à l'objet, à la réaction ou à la conversation, **Nœud ›** au nœud même. En revenant, la liste est au même endroit.
 - **Une valeur entre accolades** ([214](214-valeur-dans-un-texte.md)) se lit par le nom de sa mémoire et reste la même, où qu'elle soit. « Remplacer » n'y touche jamais. Si une correction en perd une, le bas de la fenêtre le dit.
+  « + valeur » en insère une là où le jeu l'affiche : messages, affiches de texte, et tout ce que dit une IA.
 - Un texte refusé (trop long, vide) reste dans son champ, avec la raison.
 
 ## Dans le code

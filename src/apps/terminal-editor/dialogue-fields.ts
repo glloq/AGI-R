@@ -13,7 +13,7 @@ import { conditionEditor } from './dialogue-condition';
 import { loopLimit, loopModes, nodeText, clip } from './dialogue-node-view';
 import type { DialogueEditorHost } from './dialogue-editor';
 import { calledNode, LOOKS, lookOf } from './dialogue-shapes';
-import { area, button, choice, field, h, input, type Pair } from './dom';
+import { area, button, choice, field, h, input, spokenField, type Pair } from './dom';
 
 /**
  * ZN-1 (docs/166): the settings of the logic nodes of a dialogue in the inspector — words heard,
@@ -75,11 +75,11 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set, who: AiCast
   };
   const mute = node.chat && !listens(room.ziaKeywords, who);
   return [
-    field('Question', area(node.text ?? '', value => {
+    ...spokenField('Question', area(node.text ?? '', value => {
       const { text, ...bare } = node;
       void text;
       set(value.trim() ? { ...bare, text: value.trim().slice(0, 200) } : bare);
-    }, 2, 'Question', 'dlg-text')),
+    }, 2, 'Question', 'dlg-text'), room.memories),
     h('p', { className: 'term-hint', textContent: 'Vide : l’IA ne demande rien, elle attend ce que le joueur écrit.' }),
     h('h4', { textContent: 'Mots attendus (séparés par des virgules)' }), rows,
     ...(node.outs.length < DIALOGUE_LIMITS.outs ? [button('+ Groupe de mots', () => set({ ...node, outs: [...node.outs, { label: `mots ${node.outs.length + 1}`, words: [] }] }), 'Une sortie de plus', { dlgAddOut: '' })] : []),
@@ -94,7 +94,7 @@ export function typedFields(room: Room, node: Of<'typed'>, set: Set, who: AiCast
 }
 
 /** REPLIQUES-3 (docs/192): « Relancer » — what she writes while a question has no answer. */
-export function nudgeFields(node: Of<'choice'> | Of<'typed'>, set: Set): Node[] {
+export function nudgeFields(node: Of<'choice'> | Of<'typed'>, set: Set, memories: Room['memories']): Node[] {
   const { nudge, ...bare } = node;
   const on = h('input', { type: 'checkbox', checked: nudge !== undefined });
   on.dataset.dlgNudge = '';
@@ -105,11 +105,11 @@ export function nudgeFields(node: Of<'choice'> | Of<'typed'>, set: Set): Node[] 
   return [box,
     field('Relancer après (s)', input(nudge.after, value => { const after = Number(value); if (after >= 5 && after <= DIALOGUE_LIMITS.wait) put({ after }); }, 'number', 'Secondes avant de relancer', 'dlg-nudge-after')),
     field('Fois au plus', input(nudge.times, value => { const times = Math.round(Number(value)); if (times >= 1 && times <= DIALOGUE_LIMITS.nudges) put({ times }); }, 'number', 'Nombre de relances', 'dlg-nudge-times')),
-    field('Ce qu’elle écrit', area(nudge.text ?? '', value => {
+    ...spokenField('Ce qu’elle écrit', area(nudge.text ?? '', value => {
       const { text, ...rest } = nudge;
       void text;
       set({ ...node, nudge: value.trim() ? { ...rest, text: value.trim().slice(0, 200) } : rest });
-    }, 2, 'Texte de la relance', 'dlg-nudge-text')),
+    }, 2, 'Texte de la relance', 'dlg-nudge-text'), memories),
     h('p', { className: 'term-hint', textContent: 'Vide : sa réplique type « relancer le joueur », dans sa voix. Sans réseau, elle attend.' })];
 }
 

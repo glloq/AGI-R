@@ -692,8 +692,8 @@ export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>,
   for (const { step } of walkSteps(reaction.do)) {
     if (!read && 'memory' in step) memories.add(step.memory);
     if (step.do === 'call') for (const arg of step.with ?? []) if ('memory' in arg) memories.add(arg.memory);
-    // VALEURS-1: a message shows the memories its text names.
-    if (step.do === 'say' || step.do === 'lose') for (const id of textMemories(step.text)) memories.add(id);
+    // VALEURS-1: a message, or an AI, shows the memories its text names.
+    if (step.do === 'say' || step.do === 'lose' || step.do === 'zia') for (const id of textMemories(step.text)) memories.add(id);
   }
   return memories;
 }

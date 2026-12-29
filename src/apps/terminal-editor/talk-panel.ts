@@ -4,6 +4,8 @@ import { ZIA_KEYWORD_LIMITS, type TalkLines, type ZiaKeyword, type ZiaKeywords, 
 import { ruleOf, TALK_TONES, talkLabel, talkLines, type TalkTheme, type TalkTone, type TalkVoice } from '../../content/talk/base';
 import { ALWAYS, TALK_GROUPS, talkCount } from '../../content/talk/groups';
 import { families } from '../../runtime/families';
+import type { Memory } from '../../content/reactions';
+import { spokenValues } from '../insert-value';
 import { button, h, lines } from './dom';
 import { omit } from './exchanges';
 
@@ -34,13 +36,15 @@ const tones = Object.keys(TALK_TONES) as TalkTone[];
 export interface TalkPanel {
   readonly current: ZiaKeywords;
   readonly who: AiCastId;
+  /** Those her lines may show (VALEURS-2). */
+  readonly memories: readonly Memory[];
   save(next: ZiaKeywords, done?: string): void;
   report(text: string): void;
   /** Adds a keyword of the level for this AI, from one of her subjects. */
   keyword(entry: Omit<ZiaKeyword, 'id'>, base: string, done: string): void;
 }
 
-export function renderTalk({ current, who, save, report, keyword }: TalkPanel) {
+export function renderTalk({ current, who, memories, save, report, keyword }: TalkPanel) {
   const { name } = aiCast[who];
   const talk = current.talk?.[who];
   const voice = voiceOf(who);
@@ -103,7 +107,8 @@ export function renderTalk({ current, who, save, report, keyword }: TalkPanel) {
           // Emptied, or written back as it was: her own lines.
           setLines(theme, tone, list.length && list.join('\n') !== (hers ?? []).join('\n') ? list : undefined);
         };
-        body.append(h('label', { className: 'zia-talk-tone' }, h('span', { textContent: TALK_TONES[tone] }), area));
+        const values = spokenValues(area, memories);
+        body.append(h('label', { className: 'zia-talk-tone' }, h('span', { textContent: TALK_TONES[tone] }), area), values);
       }
       const tools = h('div', { className: 'zia-add-bar' });
       if (rewritten) tools.append(button('Rendre ses phrases', () => set({ ...omit(talk, 'lines'), ...(Object.keys(talk.lines ?? {}).length > 1 ? { lines: omit(talk.lines!, theme) } : {}) }, `${name} reprend ses phrases sur « ${label} ».`), 'Oublier ce que vous avez réécrit ici', { ziaTalkReset: theme }));

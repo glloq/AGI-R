@@ -38,6 +38,7 @@ import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
 import { insertValueList } from '../insert-value';
 import { shownText, storedText } from '../../content/live-text';
+import { spokenPlaces } from '../../content/spoken-values';
 import { keepTargets, operandField, targetsField, valueField } from './reaction-values';
 import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups, robotDefault, robotVerbs } from './reaction-step-fields';
 import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
@@ -665,6 +666,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (users.length) return host.report(`« ${memory?.label} » est utilisée par ${users.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces réactions.`);
     const displays = memoryDisplays(room.entities, id);
     if (displays.length) return host.report(`« ${memory?.label} » est affichée par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
+    const spoken = spokenPlaces(room, id);
+    if (spoken.length) return host.report(`« ${memory?.label} » est dite par une IA : ${spoken.join(', ')}. Retirez-la d’abord de ces textes, dans l’onglet ZIA.`);
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);
     if (save({ ...room, memories: memories().filter(item => item.id !== id) }, `Mémoire « ${memory?.label} » supprimée (Ctrl+Z pour revenir).`)) choose(undefined);
   }

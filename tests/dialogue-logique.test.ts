@@ -160,13 +160,15 @@ test('Complexe ZN : « jeu » lance la devinette, une mauvaise réponse revient,
   const world = new World(room);
   at(world, 4, 3);
   world.zia.setNetwork(3);
-  const asked = () => world.zia.state.posts.filter(post => post.text === 'Quelle est ma couleur préférée ?').length;
+  const asked = () => world.zia.state.posts.filter(post => post.text?.startsWith('Quelle est ma couleur préférée ?')).length;
   expect(world.apply({ type: 'zia-type', text: 'On fait un JEU ?' })).toBe(true);
   settle(world, 1.5);
   expect(asked()).toBe(1);
   world.apply({ type: 'zia-type', text: 'Bleu' });
   settle(world, 3);
   expect(asked()).toBe(2);
+  // VALEURS-2: the tries left, the value of a memory when she asks.
+  expect(world.zia.state.posts.map(post => post.text).filter(text => text?.includes('restants')).map(text => text!.slice(-2))).toEqual(['3.', '2.']);
   const back = World.restore(room, worldSnapshotSchema.parse(JSON.parse(JSON.stringify(world.snapshot()))))!;
   back.apply({ type: 'zia-type', text: 'Émeraude !!' });
   settle(back, 1);

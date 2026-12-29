@@ -20,7 +20,8 @@ import { casesFields, exitsTable, ifFields, launchFields, loopFields, nudgeField
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
 import { renderPicked, searchBar } from './dialogue-search';
 import { badge, calledNode, lookOf, LOOKS, nodeTitle, outline, toolOf, TOOLS } from './dialogue-shapes';
-import { area, button, choice, field, h, input, type Pair } from './dom';
+import { startText } from '../../content/spoken-values';
+import { area, button, choice, field, h, input, spokenField, type Pair } from './dom';
 
 /**
  * « Dialogues » of the ZIA tab (lot DG-2, docs/98, greg 2026-12-17): the logic of an AI drawn as
@@ -893,12 +894,14 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     ? field('Qui', choice(castChoices(dialogue), ('who' in node ? node.who : undefined) ?? '', value => patch('who', value || undefined), 'Qui parle', 'dlg-who'))
     : undefined;
   const speaker = speakerOf(dialogue, 'who' in node ? node : {});
+  const memories = host.room()?.memories;
+  const spoken = (label: string, control: HTMLTextAreaElement) => spokenField(label, control, memories);
   // Lot ZIA-NOEUDS-4: what the player sees of this node, with the face and colour of who speaks.
   if (node.kind === 'say') {
     const text = node.say !== undefined ? ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say : node.text ?? '';
-    box.prepend(playerPreview({ who: speaker, channel: node.channel, text, mood: node.mood, image: node.image, symbol: node.direction ? ZIA_DIRECTIONS[node.direction].symbol : undefined }));
+    box.prepend(playerPreview({ who: speaker, channel: node.channel, text: startText(text, memories), mood: node.mood, image: node.image, symbol: node.direction ? ZIA_DIRECTIONS[node.direction].symbol : undefined }));
   } else if (node.kind === 'choice' || (node.kind === 'typed' && node.text !== undefined)) {
-    box.prepend(playerPreview({ who: speaker, channel: 'phone', text: node.text ?? '', ...(node.kind === 'choice' ? { choices: node.choices.map(item => item.label) } : { typed: true }) }));
+    box.prepend(playerPreview({ who: speaker, channel: 'phone', text: startText(node.text ?? '', memories), ...(node.kind === 'choice' ? { choices: node.choices.map(item => item.label) } : { typed: true }) }));
   }
   switch (node.kind) {
     case 'say': {
@@ -914,9 +917,9 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
           if (value) { copy.say = value; delete copy.text; } else { delete copy.say; copy.text = node.text ?? '…'; }
           set(copy as DialogueNode);
         }, 'Réplique type', 'dlg-say')),
-        node.say !== undefined
-          ? h('p', { className: 'zia-sample', textContent: `ex. « ${ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say} »` })
-          : field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
+        ...node.say !== undefined
+          ? [h('p', { className: 'zia-sample', textContent: `ex. « ${ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say} »` })]
+          : spoken('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
         field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
         h('p', { className: 'term-hint', textContent: node.channel === 'speaker' ? 'Une bulle près du haut-parleur de la pièce de R-01, sans réponse.' : node.channel === 'phone' ? 'Sur le téléphone ; sans réseau, il attend.' : 'En notification ; sans réseau, près d’un haut-parleur proche, sinon elle attend.' }),
         field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur du message', 'dlg-say-mood')),
@@ -924,17 +927,17 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
       break;
     }
     case 'choice': {
-      box.append(field('Question', area(node.text, value => value.trim() && patch('text', value.trim().slice(0, 200)), 2, 'Question', 'dlg-text')));
+      box.append(...spoken('Question', area(node.text, value => value.trim() && patch('text', value.trim().slice(0, 200)), 2, 'Question', 'dlg-text')));
       const rows = h('ol', { className: 'dlg-outs' });
       node.choices.forEach((item, at) => rows.append(h('li', {},
         input(item.label, value => value.trim() && set({ ...node, choices: node.choices.map((other, index) => index === at ? { ...other, label: value.trim().slice(0, 40) } : other) }), 'text', `Réponse ${at + 1}`, `dlg-choice-${at}`),
         node.choices.length > 1 ? button('✕', () => set({ ...node, choices: node.choices.filter((_, index) => index !== at) }), 'Retirer cette réponse') : '')));
       box.append(h('h4', { textContent: 'Réponses (une sortie chacune)' }), rows);
       if (node.choices.length < DIALOGUE_LIMITS.choices) box.append(button('+ Réponse', () => set({ ...node, choices: [...node.choices, { label: `Réponse ${node.choices.length + 1}` }] }), 'Une réponse de plus', { dlgAddChoice: '' }));
-      box.append(...nudgeFields(node, set));
+      box.append(...nudgeFields(node, set, memories));
       break;
     }
-    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set, speaker, next => host.commit(next)), ...nudgeFields(node, set)); break; }
+    case 'typed': { const current = host.room(); if (current) box.append(...typedFields(current, node, set, speaker, next => host.commit(next)), ...nudgeFields(node, set, memories)); break; }
     case 'wait':
       box.append(
         field('Secondes', input(node.seconds, value => { const seconds = Number(value); if (seconds >= 0.1 && seconds <= DIALOGUE_LIMITS.wait) patch('seconds', seconds); }, 'number', 'Secondes', 'dlg-seconds')),
@@ -989,7 +992,7 @@ function testFrom(dialogue: Dialogue, state: DialogueEditorState, host: Dialogue
   const room = host.room();
   const from = state.testFrom && dialogue.nodes.some(node => node.id === state.testFrom) ? state.testFrom : undefined;
   const played: Dialogue = from ? { ...dialogue, nodes: dialogue.nodes.map(node => node.kind === 'start' ? { ...node, next: from } : node) } : dialogue;
-  const test = mountDialogueTest(played, room?.ziaKeywords, room?.ziaReplies, condition => (room ? conditionText(room, condition) : '')).element;
+  const test = mountDialogueTest(played, room?.ziaKeywords, room?.ziaReplies, condition => (room ? conditionText(room, condition) : ''), room?.memories).element;
   if (!from) return [test];
   const note = h('p', { className: 'dlg-test-from' }, `Essai à partir de « ${from} ». `,
     button('Depuis le départ', () => { state.testFrom = undefined; host.refresh(); }, 'Rejouer la conversation depuis son départ', { dlgTestStart: '' }));

@@ -165,7 +165,8 @@ export const LINE_FIELDS = { fois: 'nombre de fois (celle-ci comprise)', joueur:
 export function fillLine(line: string, values: { fois?: number; joueur?: string; affection?: number | undefined }) {
   return line.replace(/\{(fois|joueur|affection)\}/g, (all, name: keyof typeof LINE_FIELDS) => {
     const value = values[name];
-    return value === undefined ? all : String(value).slice(0, 60);
+    // The player's own braces never name a memory (VALEURS-2).
+    return value === undefined ? all : String(value).replace(/[{}]/g, '').slice(0, 60);
   }).slice(0, 200);
 }
 
