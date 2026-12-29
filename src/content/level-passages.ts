@@ -1,7 +1,7 @@
 import { ductName } from './duct-name';
-import { roomHolding } from './duct-floors';
+import { floorOver, roomHolding } from './duct-floors';
 import { planSegments, roomAt, roomAtPoint, roomRects } from './floor-plan';
-import { ductFootprint, ductLevels, junctionAt, openingPlaces } from './floor-plan-ducts';
+import { climbGrade, downOnly, ductFootprint, ductLevels, junctionAt, openingPlaces, sideClimb } from './floor-plan-ducts';
 import { liftFrom, servedStoreys } from './floor-plan-lifts';
 import { stairsShape, storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import { intersection } from './plan-rects';
@@ -21,10 +21,12 @@ export const passageWords: Readonly<Record<PassageKind, string>> = {
 export interface PassageGate { readonly entity: string; readonly on?: string }
 export interface LevelPassage {
   readonly kind: PassageKind;
-  /** Places it joins: rooms of the plan, and ducts (`duct:<id>`). */
+  /** Places it joins: rooms of the plan, and ducts (`duct:<id>`, or `duct:<id>:<point>` for one R-01 only goes down). */
   readonly from: string;
   readonly to: string;
   readonly oneWay?: true;
+  /** One way for sure: down a duct too steep to climb, out of one that opens high up. */
+  readonly noReturn?: true;
   /** Doubt: the plan only shows that they touch. */
   readonly unsure?: true;
   readonly gates: readonly PassageGate[];
@@ -33,8 +35,37 @@ export interface LevelPassage {
 }
 export const ductPlace = (id: string) => `duct:${id}`;
 
+type Duct = FloorPlan['ducts'][number];
+/** Above this (m), R-01 does not reach a duct's end from the floor. */
+const HANGING = 1.5;
+/** What carries R-01 up in a room, placed by hand: platforms, springs, ramps, movers. */
+const carries = (entity: Entity) => !entity.structure && (entity.mechanism?.type === 'elevator' || Boolean(entity.route || entity.spring) || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve');
+const under = (entity: Entity) => ({ x: entity.position[0] - entity.size[0] / 2, z: entity.position[2] - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] });
+
+const steepSides = (duct: Duct) => ductLevels(duct).slice(1).map((_, side) => { const climb = sideClimb(duct, side); return climb !== undefined && downOnly(climbGrade(climb)); });
+const sameStorey = (plan: FloorPlan, duct: Duct) => plan.ducts.filter(item => (item.storey ?? 0) === (duct.storey ?? 0));
+/** The point at the foot of a side. */
+const footOf = (duct: Duct, side: number) => { const levels = ductLevels(duct); return levels[side]! <= levels[side + 1]! ? side : side + 1; };
+
+/** The ducts R-01 only goes down. Those that lead to other ducts are taken as open both ways: no false alarm. */
+function downDucts(plan: FloorPlan): Set<string> {
+  const linked = new Set([
+    ...plan.portals.flatMap(portal => [portal.from, portal.to]),
+    ...plan.ducts.flatMap(duct => {
+      const met = [...([0, 1] as const).map(end => junctionAt(duct, end, sameStorey(plan, duct))?.duct.id), ...(duct.openings ?? []).map(opening => opening.to)].filter((id): id is string => id !== undefined);
+      return met.length ? [duct.id, ...met] : [];
+    }),
+  ]);
+  return new Set(plan.ducts.filter(duct => !linked.has(duct.id) && steepSides(duct).includes(true)).map(duct => duct.id));
+}
+/** The place of an object standing in a side of a duct. */
+export function ductSidePlace(plan: FloorPlan): (duct: Duct, side: number) => string {
+  const down = downDucts(plan);
+  return (duct, side) => (down.has(duct.id) ? `${ductPlace(duct.id)}:${footOf(duct, side)}` : ductPlace(duct.id));
+}
+
 type Rect = { x: number; z: number; width: number; depth: number };
-type Way = Partial<Pick<LevelPassage, 'oneWay' | 'unsure' | 'gates' | 'name'>>;
+type Way = Partial<Pick<LevelPassage, 'oneWay' | 'noReturn' | 'unsure' | 'gates' | 'name'>>;
 
 export interface PlanStoreys {
   readonly storeys: readonly FloorPlan[];
@@ -100,11 +131,27 @@ export function levelPassages(room: Pick<Room, 'entities' | 'floorPlan'>): Level
   for (const hatch of plan.hatches ?? []) holes('hatch', hatch, hatch.on !== undefined && known.has(`plan-hatch-${hatch.id}`) ? [{ entity: `plan-hatch-${hatch.id}`, on: hatch.on }] : []);
   for (const well of plan.wells ?? []) holes('hole', well);
 
+  const down = downDucts(plan);
+  const lifted = down.size ? new Set(room.entities.filter(carries).flatMap(entity => storeys.flatMap((_, storey) => touching(storey, under(entity))))) : new Set<string>();
   for (const duct of plan.ducts) {
     const own = ductPlace(duct.id);
     const name = `conduit ${ductName(duct.id)}`;
     const storey = duct.storey ?? 0;
     const levels = ductLevels(duct);
+    // One place for each point of a duct R-01 only goes down, else a single one.
+    const split = down.has(duct.id);
+    const point = (index: number) => (split ? `${own}:${index}` : own);
+    if (split) steepSides(duct).forEach((steep, side) => {
+      const foot = footOf(duct, side);
+      add('duct', point(foot === side ? side + 1 : side), point(foot), { name, ...(steep ? { oneWay: true, noReturn: true } : {}) });
+    });
+    /** Its opening on a room, at a point: too high to climb in from the floor, it only lets out. */
+    const opens = (id: string | undefined, index: number, way: Way) => {
+      const item = split ? plan.rooms.find(other => other.id === id) : undefined;
+      const hangs = item && levels[index]! - floorOver(plan, storey, item) > HANGING && !lifted.has(item.id);
+      add('duct', point(index), id, { ...way, name, ...(hangs ? { oneWay: true, noReturn: true } : {}) });
+    };
+    const last = levels.length - 1;
     for (const end of [0, 1] as const) {
       if (duct.capped?.[end]) continue;
       const gates = duct.hatch?.[end] ? gate(`plan-duct-${duct.id}-hatch-${end + 1}`) : [];
@@ -116,12 +163,12 @@ export function levelPassages(room: Pick<Room, 'entities' | 'floorPlan'>): Level
       const length = Math.hypot(x - px, z - pz) || 1;
       const reach = [0.02, 0.3].map(more => [x + (x - px) / length * more, z + (z - pz) / length * more] as [number, number]);
       const held = reach.map(point => roomHolding(plan, storey, point, levels.at(-end)!)?.id ?? at(storey, ...point)).find(id => id !== undefined);
-      add('duct', own, held, { gates, name });
+      opens(held, end ? last : 0, { gates });
     }
     // What its line crosses: not the rooms it passes over.
     const over = (id: string, side: number) => { const item = plan.rooms.find(other => other.id === id); return Boolean(item) && Math.min(levels[side]!, levels[side + 1]!) >= roomCeilingY(plan, item!); };
-    ductFootprint(duct).forEach((rect, side) => { for (const id of touching(storey, rect)) if (!over(id, side)) add('duct', own, id, { unsure: true, name }); });
-    for (const end of [0, -1] as const) add('duct', own, roomHolding(plan, storey, duct.points.at(end)!, levels.at(end)!)?.id, { unsure: true, name });
+    ductFootprint(duct).forEach((rect, side) => { for (const id of touching(storey, rect)) if (!over(id, side)) opens(id, footOf(duct, side), { unsure: true }); });
+    for (const index of [0, last]) opens(roomHolding(plan, storey, duct.points.at(index ? -1 : 0)!, levels[index]!)?.id, index, { unsure: true });
     for (const end of [0, 1] as const) {
       const parent = junctionAt(duct, end, plan.ducts.filter(item => (item.storey ?? 0) === storey))?.duct;
       if (parent) add('duct', own, ductPlace(parent.id), { unsure: true, name });
@@ -134,7 +181,7 @@ export function levelPassages(room: Pick<Room, 'entities' | 'floorPlan'>): Level
         else if (opening.shaft !== undefined) add('duct', own, ductPlace(opening.to), { name });
       } else if (falls && opening.shaft === undefined) {
         const under = roomHolding(plan, storey, centre, level)?.id ?? (level < 0.5 && storey ? at(storey - 1, ...centre) : at(storey, ...centre));
-        if (level >= 0.5 || storey) add('duct', own, under, { oneWay: true, name });
+        if (level >= 0.5 || storey) add('duct', point(footOf(duct, opening.side)), under, { oneWay: true, ...(split ? { noReturn: true } : {}), name });
       }
     }
   }
@@ -147,8 +194,8 @@ export function levelPassages(room: Pick<Room, 'entities' | 'floorPlan'>): Level
       const target = entity.mechanism.target;
       add('teleport', roomAtPoint(plan, x, y, z)?.id, roomAtPoint(plan, target[0], target[1], target[2])?.id, { oneWay: true });
       join('teleport', storeys.flatMap((_, storey) => [at(storey, x, z), at(storey, target[0], target[2])]), { unsure: true });
-    } else if (!entity.structure && (entity.mechanism?.type === 'elevator' || entity.route || entity.spring || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve')) {
-      const rect = { x: x - entity.size[0] / 2, z: z - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] };
+    } else if (carries(entity)) {
+      const rect = under(entity);
       const [low, high] = heights(entity);
       const served = storeys.flatMap((_, storey) => touching(storey, rect).filter(id => {
         const item = plan.rooms.find(other => other.id === place(id));

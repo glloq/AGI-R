@@ -2,7 +2,7 @@ import { ductFootprint, ductHeight, ductLevels } from './floor-plan-ducts';
 import { storeyElevation, tallRoomOf } from './floor-plan-storeys';
 import { planRoomGroups } from './room-groups';
 import { counterAsks, doable, levelMeans, startedBy, strings, type LevelMeans } from './level-means';
-import { ductPlace, levelPassages, passageWords, planStoreys, startRoom, type LevelPassage, type PassageGate } from './level-passages';
+import { ductSidePlace, levelPassages, passageWords, planStoreys, startRoom, type LevelPassage, type PassageGate } from './level-passages';
 import { conditionTerms, termNames, triggerObjects, type Reaction, type Step } from './reactions';
 import { triggerText } from './reaction-words';
 import { ports, type Entity, type Room } from './room';
@@ -260,10 +260,11 @@ function placesOf(room: Room): Map<string, string[]> {
   const places = new Map<string, string[]>();
   for (const group of planRoomGroups(room)?.groups ?? []) for (const id of group.members) places.set(id, [group.id]);
   const { storeys, touching } = planStoreys(plan);
+  const inDuct = ductSidePlace(plan);
   const ducts = plan.ducts.flatMap(duct => {
     const levels = ductLevels(duct);
     const base = storeyElevation(plan, duct.storey ?? 0);
-    return ductFootprint(duct).map((rect, side) => ({ id: ductPlace(duct.id), rect, low: base + Math.min(levels[side]!, levels[side + 1]!) - 0.05, high: base + Math.max(levels[side]!, levels[side + 1]!) + ductHeight(duct) + 0.05 }));
+    return ductFootprint(duct).map((rect, side) => ({ id: inDuct(duct, side), rect, low: base + Math.min(levels[side]!, levels[side + 1]!) - 0.05, high: base + Math.max(levels[side]!, levels[side + 1]!) + ductHeight(duct) + 0.05 }));
   });
   for (const entity of room.entities) {
     if (entity.structure || !(entity.mechanism || entity.slime || entity.companion || entity.courier)) continue;

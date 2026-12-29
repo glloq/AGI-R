@@ -34,6 +34,7 @@ Rien n'est enregistré dans le niveau. Le jeu ne charge aucun de ces fichiers : 
 
 ## Limites
 
+- Un conduit « Descente seulement » se prend de haut en bas, jamais dans l'autre sens. S'il est relié à d'autres conduits, il compte dans les deux sens.
 - Le schéma dit ce qui est **possible**, pas ce qui est facile. Il ne regarde ni la taille de R-01, ni un saut, ni une batterie, ni un code à trouver.
 - Dans le doute, une porte est dite ouverte : une alerte est donc sûre, son absence ne prouve pas que le niveau se termine. Le jouer reste nécessaire.
 - Il lui faut un plan de pièces. Un niveau sans plan a un message à la place du schéma.
