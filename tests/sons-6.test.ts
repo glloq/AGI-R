@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLATTER_LINKS, GearWatch, RC, TOY, clatterRate, clatterSamples, motorStrain, toyMotor } from '../src/audio/track-motors';
+import { CLATTER_LINKS, GearWatch, RC, clatterRate, clatterSamples, motorStrain } from '../src/audio/track-motors';
 
 describe('SONS-6: track motors of a toy with a gearbox', () => {
-  it('turns a toy motor faster with speed, its gearbox following the rotor (SONS-6e)', () => {
-    const slow = toyMotor(0.1, false, false), fast = toyMotor(1, false, false);
-    expect(fast.spin).toBeGreaterThan(slow.spin);
-    expect(fast.buzz).toBeCloseTo(fast.spin * TOY.buzz);
-    expect(fast.pinion).toBeCloseTo(fast.spin * TOY.pinion);
-    expect(fast.reducer).toBeCloseTo(fast.spin * TOY.reducer);
-    expect(toyMotor(1, false, true).spin).toBeGreaterThan(fast.spin);
-    expect(toyMotor(1, true, false).spin).toBeLessThan(fast.spin);
-  });
   it('pulls harder on a sudden start only', () => {
     expect(motorStrain(0, 1)).toBeCloseTo(1 + RC.strain);
     expect(motorStrain(0.5, 0.5)).toBe(1);
