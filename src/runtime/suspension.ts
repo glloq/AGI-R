@@ -46,6 +46,8 @@ export interface TrackSamples {
  * radius of a contact test (at R-01's normal size). The slope test (span / 2 + 0.05) reaches less far.
  */
 const SAMPLE_REACH = TRACKS.span / 2 + TRACKS.length / 2 + 0.02;
+/** From the highest point under the robot to the lower contacts, along a ramp (m, a little more than a radius and half a track). */
+const RAMP_REACH = 0.36;
 /** Bodies near the robot, refilled at each sampling (no array made per image). */
 const near: Entity[] = [];
 
@@ -56,9 +58,9 @@ const near: Entity[] = [];
  *
  * One pass over the room keeps the few bodies within reach of the tracks; the five ground tests
  * (the slope, then the four contacts) only read those. A body left out could not have been under
- * any of them, so the heights are the ones five full passes gave.
+ * any of them, so the heights are the ones five full passes gave. `ramp`: the one it stands on.
  */
-export function sampleTracks(entities: readonly Entity[], locate: Locate, position: Vec3, heading: number, scale = 1): TrackSamples {
+export function sampleTracks(entities: readonly Entity[], locate: Locate, position: Vec3, heading: number, scale = 1, ramp?: Entity): TrackSamples {
   const around = SAMPLE_REACH * scale;
   const x = position[0];
   const y = position[1];
@@ -75,7 +77,10 @@ export function sampleTracks(entities: readonly Entity[], locate: Locate, positi
   const rightZ = -Math.sin(heading);
   // On a slope the contacts follow it; elsewhere a track over a drop hangs at full travel.
   const onSlope = rampTop(near, locate, x, z, (TRACKS.span / 2 + 0.05) * scale, y) > -Infinity;
-  const floor = y - (onSlope ? TRACKS.slopeReach : TRACKS.travel) * scale;
+  let reach: number = onSlope ? TRACKS.slopeReach : TRACKS.travel;
+  // A steep ramp (down a duct, CONDUITS-25) falls away further than that under the lower contacts.
+  if (onSlope && ramp?.slope) reach = Math.max(reach, RAMP_REACH * ramp.size[1] / ramp.size[ramp.slope[1] === 'x' ? 0 : 2]);
+  const floor = y - reach * scale;
   const ceiling = y + STEP_HEIGHT;
   const halfSpan = TRACKS.span / 2 * scale;
   const halfLength = TRACKS.length / 2 * scale;
@@ -107,9 +112,10 @@ const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit,
  * The pose the running gear tends to: each track along its own ground; the chassis between the
  * two tracks, turned by a share of the ground's roll and pitch, within its limits. `airborne`
  * (a hop, a fall): the tracks hang at full travel, the chassis keeps its height. `scale`: R-01's size
- * in the level; the pose is that of its model, drawn at that size.
+ * in the level; the pose is that of its model, drawn at that size. `lying`: folded on a ramp, the
+ * hull leans as much as its tracks (CONDUITS-25: kept level, it came out of a sloping duct).
  */
-export function suspensionPose(samples: TrackSamples, y: number, airborne = false, scale = 1): SuspensionPose {
+export function suspensionPose(samples: TrackSamples, y: number, airborne = false, scale = 1, lying = false): SuspensionPose {
   const track = (ground: TrackGround): TrackPose => ({
     lift: ((ground.front + ground.rear) / 2 - y) / scale,
     pitch: Math.atan2(ground.front - ground.rear, TRACKS.length * scale),
@@ -126,7 +132,7 @@ export function suspensionPose(samples: TrackSamples, y: number, airborne = fals
       // The chassis sits on its two tracks; in the air it stays put while the tracks hang down.
       lift: airborne ? 0 : (left.lift + right.lift) / 2,
       roll: clamp(roll * CHASSIS.rollShare, CHASSIS.maxRoll),
-      pitch: clamp(pitch * CHASSIS.pitchShare, CHASSIS.maxPitch),
+      pitch: lying ? pitch : clamp(pitch * CHASSIS.pitchShare, CHASSIS.maxPitch),
     },
   };
 }
