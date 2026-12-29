@@ -48,7 +48,8 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | voir l'ordre des pièces et ce qui ouvre chaque porte | Orchestrer › onglet **Parcours du joueur** | [230](../230-parcours-du-joueur.md) |
 | « quand tous les leviers sont baissés », « seulement si l'un d'eux l'est », tout allumer d'un coup | Orchestrer › **Groupes** : un nom pour plusieurs objets | [215](../215-groupes-objets.md) |
 | une énigme déjà câblée | Orchestrer › « + Énigme, autre… » : Simon, course, trois boutons dans l'ordre, deux plaques, alarme, nombre secret… | [200](../200-lab-refaire-les-niveaux.md) |
-| une borne d'arcade | Interactions › **Mini-jeux** : 27 jeux, du plus simple au plus dur | [86](../86-mini-jeux-fenetre-commune.md), [115](../115-fiche-des-mini-jeux.md), [94](../94-borne-arcade-parametrique.md) |
+| une borne d'arcade | Interactions › **Mini-jeux** : 28 jeux, du plus simple au plus dur | [86](../86-mini-jeux-fenetre-commune.md), [115](../115-fiche-des-mini-jeux.md), [94](../94-borne-arcade-parametrique.md) |
+| un puzzle de plaques captives sur axes fixes, avec interférences réelles et ordre de résolution | Interactions › **Mini-jeux** › génération G2 › INTERLOCK (six difficultés, 8 à 44 rotations optimales) | [86](../86-mini-jeux-fenetre-commune.md) |
 | une table d'énigme (optique, relais, engrenages, Grafcet, neurones…) | Mini-jeux, Catalogue › Assemblages | [194](../194-tables-d-enigme.md), [164](../164-table-a-composants.md) |
 | des lasers, miroirs, prismes, photos projetées | Catalogue › Lumière, optique | [28](../28-guide-enigmes-optiques.md) |
 | déplacer R-01 sans qu'il le voie | Interactions › **Pièges de téléportation** | [117](../117-conduits-en-pente.md) |

@@ -20,3 +20,14 @@ Ouvrir AGI-R-Puzzle-Rotatif.html localement, sans serveur ni réseau. Sélection
 - Les deux scripts JS de la page ont passé la vérification syntaxique Node.
 - Le navigateur local n'a pas démarré (binaire Chromium absent) : interaction et rendu visuel à valider par l'auteur.
 - Pas de mesure matérielle / budget du jeu principal : prototype indépendant, non chargé par le runtime. Aucun merge dans main.
+
+
+## Évolution retenue : INTERLOCK V3
+
+Le jeu de placement libre a servi de première exploration. L’auteur a validé le prototype INTERLOCK à axes fixes : les interférences physiques aux orientations finales imposent un véritable ordre des rotations. Ouvrir [AGI-R-INTERLOCK-V3.html](AGI-R-INTERLOCK-V3.html) en local pour retrouver le prototype validé.
+
+La logique de production est dans `src/apps/mini-games/interlock-core.ts`, indépendante du rendu. Le jeu G2 `interlock` utilise la fenêtre commune via `interlock.ts`, avec six difficultés et des départs certifiés. Les 3 composantes légales représentent 9 037 états, 216 888 tentatives de rotation analysées ; 64 600 rotations autorisées, toutes réversibles. Tous les départs restent dans la composante de la solution unique. Le plateau Maître part de 13408572 pour la graine 0 : 44 coups minimum, et au moins 7 cellules déjà couvertes doivent être libérées temporairement.
+
+Pour tester dans le Lab : Interactions › Mini-jeux, borne G2, sélectionner INTERLOCK, choisir Maître (taille 7), graine 0, « Essayer dans sa fenêtre ». Le panneau s’ouvre aussi en jeu avec E devant la borne. Règles et contrôles sont dans la fiche commune : clic, clic droit, flèches/Espace, R, U, T et H. Aucun réglage de schéma nouveau et aucun moteur de collision 3D supplémentaire.
+
+Voir le compte rendu du lot dans `docs/status/2026-12-29-interlock.md` pour les vérifications et limites.
