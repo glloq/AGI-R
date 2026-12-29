@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#192224;font:15px Arial,sans-serif}main,header{width:min(1420px,93%);margin:auto}header,nav,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:20px 0;border-bottom:2px solid;font-weight:900;letter-spacing:1px}i{font:bold italic 26px Arial;background:#fb5034;color:white;padding:2px 11px;transform:skew(-9deg)}small,em,b,label{font: bold 12px monospace;letter-spacing:.6px;font-style:normal}em{margin-left:auto}h1{font-size:clamp(34px,5vw,70px);letter-spacing:-.06em;margin:28px 0 6px}p{color:#515958;line-height:1.55;margin:6px 0 18px}nav{margin:24px 0 17px}button{font:bold 14px Arial;cursor:pointer;background:transparent;color:inherit;padding:10px 15px;border:1px solid #bec2be;border-radius:6px}button.on,button:hover{background:#192224;color:white}label{margin-left:auto;cursor:pointer}input{accent-color:#f34b29}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:15px;margin-bottom:60px}article{background:white;border:1px solid #cbcfc9;position:relative;border-radius:10px;overflow:hidden}article:hover{border-color:#202a29}.stage{position:relative;background:radial-gradient(#bac3bd88 .8px,transparent 1px) 0 0/16px 16px,#e6ebe7}.stage:before{content:'';position:absolute;bottom:5%;left:25%;width:50%;height:8%;border-radius:100%;background:#21392e30;filter:blur(6px)}canvas{display:block;width:100%;height:360px;position:relative;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}article small{position:absolute;top:13px;left:13px;color:#586561}article button{position:absolute;right:9px;top:9px;background:#fff9;padding:5px 9px;font-size:17px}footer{padding:16px}strong{font-size:19px;letter-spacing:-.6px}b{background:#f0f1eb;padding:5px 7px;border-radius:4px;margin-left:auto}dialog{border:none;padding:0;width:min(860px,96vw);border-radius:12px;color:inherit}dialog::backdrop{background:#10181ad9}dialog canvas{height:51vh}aside{padding:18px}#save{background:#ff633e;color:#171c1b;border:0;margin-left:auto}h2{margin:0} @media(max-width:600px){nav button{padding:8px}label{margin:4px}header em{display:none}}
 </style>
-<header><i>Z</i> ZINDUSTRIES　/　AGI-R <em>LAB　 ·　 SÉRIE 06　 /　 1997 – 2010</em></header>
+<header><i>Z</i> ZINDUSTRIES　/　AGI-R <em>LAB　 ·　 SÉRIE 07　 /　 1997 – 2010</em></header>
 <main><h1>Inventaire rétro<span style="color:#f64d32">.</span></h1>
-<p>Fusible — tête disproportionnée et pivots. Le masque corrigé est accessible pour vérifier le contact métal/bois.</p>
-<nav><button id=work class=on>Fusible</button><button id=checkMask>Contrôle du masque</button><label><input id=wire type=checkbox> Triangles</label></nav><section></section></main>
-<dialog><footer><button id=prev>←</button><button id=next>→</button><h2></h2><button style="margin-left:auto" onclick="D.close()">Fermer ×</button></footer><div class=stage><canvas></canvas></div><aside><div class=row><small id=stats></small><b id=count></b></div><p id=desc></p><div class=row><button id=reset>Vue initiale</button><input id=zoom aria-label=Zoom type=range min=55 max=220 value=100><button id=save>Exporter .glb ↓</button></div><div id=fuse hidden style="margin-top:16px;border-top:1px solid #bac3bd;padding-top:12px"><div class=row><b id=fuseText style="margin:0">VEILLE</b><label style="margin-left:auto"><input type=checkbox id=audio> Bip</label><button id=fuseReset>Réinitialiser</button></div><div class=row style="margin-top:12px"><label style="margin-left:0"><input id=manual type=checkbox> Pilotage des pivots</label></div><div id=joints hidden><div class=row><span>Tête</span><input id=headAngle type=range min=-180 max=180 value=0 style="flex:1"><b id=headVal>0°</b></div><div class=row><span>Oreille G</span><input id=earL type=range min=-180 max=180 value=0 style="flex:1"><b id=leftVal>0°</b></div><div class=row><span>Oreille D</span><input id=earR type=range min=-180 max=180 value=0 style="flex:1"><b id=rightVal>0°</b></div></div><div id=autoControls><div class=row style="margin-top:12px"><span>Distance joueur</span><input id=range type=range min=.5 max=10 step=.1 value=8 style="flex:1"><b id=distText>8.0 m</b></div><div class=row><span>Direction joueur</span><input id=bearing type=range min=-180 max=180 step=1 value=0 style="flex:1"><b id=bearingText>0°</b></div></div><p style="font-size:12px;margin:6px 0">Approche à moins de 6 m puis armement à 1,4 m (3 s). Le suivi en salle utilisera le contrôleur Slime.</p></div></aside></dialog>
+<p>Fusible — oreilles latérales et pivots horizontaux. Le masque affiné est accessible pour vérifier sa silhouette.</p>
+<nav><button id=work class=on>Fusible</button><button id=checkMask>Contrôle du masque affiné</button><label><input id=wire type=checkbox> Triangles</label></nav><section></section></main>
+<dialog><footer><button id=prev>←</button><button id=next>→</button><h2></h2><button style="margin-left:auto" onclick="D.close()">Fermer ×</button></footer><div class=stage><canvas></canvas></div><aside><div class=row><small id=stats></small><b id=count></b></div><p id=desc></p><div class=row><button id=reset>Vue initiale</button><input id=zoom aria-label=Zoom type=range min=55 max=220 value=100><button id=save>Exporter .glb ↓</button></div><div id=fuse hidden style="margin-top:16px;border-top:1px solid #bac3bd;padding-top:12px"><div class=row><b id=fuseText style="margin:0">VEILLE</b><label style="margin-left:auto"><input type=checkbox id=audio> Bip</label><button id=fuseReset>Réinitialiser</button></div><div class=row style="margin-top:12px"><label style="margin-left:0"><input id=manual type=checkbox> Pilotage des pivots</label></div><div id=joints hidden><div class=row><span>Tête · Y</span><input id=headAngle type=range min=-180 max=180 value=0 style="flex:1"><b id=headVal>0°</b></div><div class=row><span>Oreille G · X</span><input id=earL type=range min=-180 max=180 value=0 style="flex:1"><b id=leftVal>0°</b></div><div class=row><span>Oreille D · X</span><input id=earR type=range min=-180 max=180 value=0 style="flex:1"><b id=rightVal>0°</b></div></div><div id=autoControls><div class=row style="margin-top:12px"><span>Distance joueur</span><input id=range type=range min=.5 max=10 step=.1 value=8 style="flex:1"><b id=distText>8.0 m</b></div><div class=row><span>Direction joueur</span><input id=bearing type=range min=-180 max=180 step=1 value=0 style="flex:1"><b id=bearingText>0°</b></div></div><p style="font-size:12px;margin:6px 0">Approche à moins de 6 m puis armement à 1,4 m (3 s). Le suivi en salle utilisera le contrôleur Slime.</p></div></aside></dialog>
 <script>
 const K='192032',W='fff8e4',R='f34533',Y='ffbf1b',O='fb7028',A='91a3ae',B='2962bb',T='24c6be',G='9dd833',P='f67699',V='7752a5',C='4c5a6a',L='bff9ff',pi=Math.PI,{sin,cos}=Math,all=[];
 let F=[]
@@ -44,8 +44,8 @@ let raw=[];for(let y=0;y<WOOD_SIZE;y++){raw.push(0);for(let x=0;x<WOOD_SIZE;x+=2
 let a=1,b=0;for(let c of raw){a=(a+c)%65521;b=(b+a)%65521}let len=raw.length,zlib=[0x78,0x01,0x01,len&255,len>>8,~len&255,(~len>>8)&255,...raw,...be((b<<16)|a)]
 return new Uint8Array([137,80,78,71,13,10,26,10,...chunk('IHDR',[...be(WOOD_SIZE),...be(WOOD_SIZE),4,3,0,0,0]),...chunk('PLTE',WOOD_PAL.flatMap(k=>k.match(/../g).map(s=>parseInt(s,16)))),...chunk('IDAT',zlib),...chunk('IEND',[])])
 }
-model('Masque ancien',1,'Masque de bois sculpté',23,'Maillage optimisé et bande métallique ajustée directement sur le relief du bois. Texture procédurale 64 × 64 px conservée.',()=>{
-const rows=[[-1.10,.33,.2],[-.93,.55,.31],[-.67,.70,.42],[-.48,.78,.47],[-.25,.82,.52],[.04,.85,.55],[.18,.84,.54],[.32,.83,.57],[.49,.81,.62],[.78,.81,.53],[1.08,.76,.39]],N=12
+model('Masque ancien',1,'Masque de bois sculpté',23,'Face affinée : joues resserrées dès les yeux, menton moins rond, haut du front plus droit. La bande métallique épouse toujours le bois.',()=>{
+const rows=[[-1.10,.265,.2],[-.93,.40,.31],[-.67,.57,.42],[-.48,.66,.47],[-.25,.745,.52],[.04,.805,.55],[.18,.83,.54],[.32,.83,.57],[.49,.825,.62],[.78,.82,.53],[1.08,.79,.39]],N=12
 const hole=(j,i)=>((j===5||j===6)&&((i>=2&&i<5)||(i>=7&&i<10)))||(j===2&&i>=4&&i<8)
 let grid=rows.map(([yy,w,zz],j)=>Array.from({length:N+1},(_,i)=>{
 let x=i/N*2-1,y=yy,z=zz
@@ -117,28 +117,28 @@ let insetPoints=loop.map(([t,h])=>[x+side*(width/2+.006),y+h*.69,z+t*.87])
 for(let j=1;j<loop.length-1;j++)tri(insetPoints[0],insetPoints[j],insetPoints[j+1],'54616a')
 for(let j of [-1,1]){let p=Array.from({length:8},(_,i)=>[x+side*(width/2+.009),y+.119*cos(i*pi/4),z+j*.44+.119*sin(i*pi/4)]);for(let i=1;i<7;i++)tri(p[0],p[i],p[i+1],'8c979b')}
 }
-model('Fusible',3,'Ennemi mobile — grosse tête cubique',70,'Grosse tête cubique, petit châssis et cou court. Les axes et bagues de rotation des deux oreilles sont volontairement apparents. Nez carré et pilotage des trois pivots conservés.',()=>{
+model('Fusible',3,'Ennemi mobile — oreilles latérales',70,'Grosse tête cubique et oreilles agrandies, fixées de part et d’autre sur des axes traversants. La tête tourne autour de Y. Chaque oreille bascule vers l’avant et l’arrière autour de X.',()=>{
 const white='e9e7da',red='d93b2b',metal='aebcc1',dark='333942',headP=[0,-.335,0]
 box(0,-.72,0,.96,.58,1.09,red,0,0,.085);faceRect(0,-.61,.553,.38,.07,W);faceRect(0,-.85,.553,.38,.07,W);quad([-.19,-.85,.554],[-.10,-.85,.554],[.19,-.61,.554],[.10,-.61,.554],W)
 pair(i=>mark(i<0?'track_L':'track_R',null,()=>trackBelt(i*.64,-.89,0,.35)))
 bearingStack(0,0,[[-.43,.22,dark],[-.395,.22,dark],[-.395,.116,metal],[-.335,.116,metal]],6)
 mark('head',headP,()=>{
 bearingStack(0,0,[[-.345,.19,dark],[-.315,.19,dark]],6)
-// Exaggerated cube, almost twice the width of the central chassis.
 box(0,.29,0,1.91,1.22,1.30,white,0,0,.085)
 box(0,.315,.663,1.60,.55,.045,K,0,0,.105)
 pair(i=>{let cx=i*.387,cy=.35,z=.69,r=.137,pts=[[-r+.035,-r],[r-.035,-r],[r,-r+.035],[r,r-.035],[r-.035,r],[-r+.035,r],[-r,r-.035],[-r,-r+.035]].map(([x,y])=>[cx+x,cy+y,z]);for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],Y);faceRect(cx-.039,cy+.045,z+.003,.049,.051,'ffe8a6')})
-// The fixed pivot housings and continuous exposed shafts are part of the head.
-pair(i=>{let px=i*.575,py=.90;bearingStack(px,0,[[py-.015,.195,dark],[py+.065,.195,dark],[py+.065,.087,metal],[py+.265,.087,metal]],8)})
+// Fixed cylindrical side bearings, with the bare horizontal metal axle.
+pair(i=>{cyl(i*.974,.565,0,.226,.226,.100,dark,8,0,pi/2);cyl(i*1.058,.565,0,.111,.111,.144,metal,8,0,pi/2)})
 })
 mark('nose',headP,()=>box(0,-.061,.675,.225,.205,.135,'df372c'))
-pair(i=>{let px=i*.575,py=1.145
+pair(i=>{let px=i*1.175,py=.565
 mark(i<0?'ear_L':'ear_R',[px,py,0],()=>{
-// Upper rotating collar. The long silver shaft below it stays visible.
-bearingStack(px,0,[[py-.005,.144,'46505b'],[py+.079,.144,'46505b'],[py+.079,.103,T],[py+.117,.103,T]],8)
-let [cx,cy]=[px+i*.025,py+.405],r=i*-.07
-prism(cx,cy,0,[[-.106,-.31],[.106,-.31],[.178,.10],[.160,.258],[.070,.347],[-.070,.347],[-.160,.258],[-.178,.10]],.225,white,r)
-let f=rot(cx,cy,.117,r),pts=[[-.048,-.232],[.048,-.232],[.104,.097],[.083,.211],[0,.281],[-.083,.211],[-.104,.097]].map(([a,b])=>f([a,b,0]));for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],T)
+// Rotating collar and offset witness on outer end of the X shaft.
+cyl(px,py,0,.178,.178,.13,'46505b',8,0,pi/2);cyl(px+i*.072,py,0,.118,.118,.033,T,8,0,pi/2);
+let d=px+i*.094;quad([d,py+.017,-.082],[d,py+.064,-.054],[d,py+.064,.054],[d,py+.017,.082],metal)
+let cx=px+i*.043,cy=py+.565,r=i*-.088
+prism(cx,cy,0,[[-.128,-.56],[.128,-.56],[.191,.12],[.166,.401],[.076,.496],[-.076,.496],[-.166,.401],[-.191,.12]],.245,white,r)
+let f=rot(cx,cy,.127,r),pts=[[-.055,-.461],[.055,-.461],[.117,.106],[.083,.341],[0,.414],[-.083,.341],[-.117,.106]].map(([a,b])=>f([a,b,0]));for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],T)
 })
 })
 },-.43,.22)
@@ -151,7 +151,8 @@ let ctx=el.getContext('2d'),img=ctx.createImageData(w,h),buf=img.data,Z=new Floa
 function proj([a,b,c]){let z=c*cos(y)-a*sin(y);return [a*cos(y)+c*sin(y),z*sin(p)-b*cos(p),z*cos(p)+b*sin(p)]}
 const headPivot=m.F.find(f=>f.part==='head')?.pivot;
 function turn(v,pivot,a){let [x,y,z]=pivot,dx=v[0]-x,dz=v[2]-z;return [x+dx*cos(a)+dz*sin(a),v[1],z-dx*sin(a)+dz*cos(a)]}
-function pose(v,f){let d=el.view.demo;if(!d||!headPivot)return v;let ear=f.part?.startsWith('ear_');if(ear)v=turn(v,f.pivot,f.part==='ear_L'?d.earL:d.earR);return (ear||f.part==='head'||f.part==='nose')?turn(v,headPivot,d.head):v}
+function turnX(v,pivot,a){let [x,y,z]=pivot,dy=v[1]-y,dz=v[2]-z;return [v[0],y+dy*cos(a)-dz*sin(a),z+dy*sin(a)+dz*cos(a)]}
+function pose(v,f){let d=el.view.demo;if(!d||!headPivot)return v;let ear=f.part?.startsWith('ear_');if(ear)v=turnX(v,f.pivot,f.part==='ear_L'?d.earL:d.earR);return (ear||f.part==='head'||f.part==='nose')?turn(v,headPivot,d.head):v}
 let faces=m.F.map(f=>{let [a,b,c,k]=f,dd=el.view.demo;if(dd&&f.part==='nose')k=dd.nose?'ff0000':'702c29';if(dd?.state==='spent')k='3b3b40';return [proj(pose(a,f)),proj(pose(b,f)),proj(pose(c,f)),k,f.part==='wood'?[a,b,c].map(v=>woodUV(v,m)):null]}),v=faces.flatMap(f=>f.slice(0,3)),M=i=>Math.max(...v.map(q=>Math.abs(q[i]))),scale=Math.min(w*.42/M(0),h*.415/M(1))*s
 const palette=WOOD_PAL.map(rgb);for(let [a,b,c,k,uv] of faces){
 let n=normal(a,b,c),l=.82+Math.sign(n[2])*(-.18*n[0]-.29*n[1]+.17*n[2]),col=rgb(k).map(q=>q*l)
@@ -192,10 +193,10 @@ if(isScreen||isWood)attributes.TEXCOORD_0=attach(new Float32Array(uv),5126,'VEC2
 let prim={attributes,indices:attach(new Uint16Array(indices),5123,'SCALAR',34963),material:isWood?3:isScreen?2:isNose?1:0}
 let isPivot=name==='head'||name.startsWith('ear_'),child=!!headPivot&&(name.startsWith('ear_')||isNose),headIndex=nodes.findIndex(n=>n.name==='PIVOT_head');
 let parent=child?headIndex:0;if(parent<0)throw Error('parent manquant');
-(nodes[parent].children??=[]).push(nodes.length);nodes.push({name:isPivot?'PIVOT_'+name:name,mesh:meshes.length,translation:pivot.map((x,i)=>(child?x-headPivot[i]:x+(i===1?.5:0))*scale),...(isPivot?{extras:{agirRole:'pivot',agirAxis:'y',agirTravel:360}}:isNose?{extras:{agirIndicator:true}}:{})});meshes.push({name,primitives:[prim]})
+(nodes[parent].children??=[]).push(nodes.length);nodes.push({name:isPivot?'PIVOT_'+name:name,mesh:meshes.length,translation:pivot.map((x,i)=>(child?x-headPivot[i]:x+(i===1?.5:0))*scale),...(isPivot?{extras:{agirRole:'pivot',agirAxis:name==='head'?'y':'x',agirTravel:360}}:isNose?{extras:{agirIndicator:true}}:{})});meshes.push({name,primitives:[prim]})
 }
 let textureFields={};if(groups.has('wood')){let png=woodPNG(),view=views.length;views.push({buffer:0,byteOffset:offset,byteLength:png.length});bytes.push(png);offset+=png.length;let pad=(4-offset%4)%4;if(pad){bytes.push(new Uint8Array(pad));offset+=pad}materials.push({name:'Bois patiné 64x64',doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1}});textureFields={images:[{bufferView:view,mimeType:'image/png'}],samplers:[{magFilter:9729,minFilter:9987,wrapS:33071,wrapT:33071}],textures:[{source:0,sampler:0}]}}
-let doc={...textureFields,asset:{version:'2.0',generator:'AGI-R Retro V6'},scene:0,scenes:[{nodes:[0]}],nodes,meshes,materials,buffers:[{byteLength:offset}],bufferViews:views,accessors}
+let doc={...textureFields,asset:{version:'2.0',generator:'AGI-R Retro V7'},scene:0,scenes:[{nodes:[0]}],nodes,meshes,materials,buffers:[{byteLength:offset}],bufferViews:views,accessors}
 let j=new TextEncoder().encode(JSON.stringify(doc)),l=(j.length+3)&~3,out=new Uint8Array(28+l+offset);out.fill(32,0,20+l);out.set(new Uint8Array(new Uint32Array([0x46546c67,2,out.length,l,0x4e4f534a]).buffer));out.set(j,20);out.set(new Uint8Array(new Uint32Array([offset,0x004e4942]).buffer),20+l);let at=28+l;for(let b of bytes){out.set(b,at);at+=b.length}return out
 }
 $('#save').onclick=()=>{let m=all[current],a=document.createElement('a');a.href=URL.createObjectURL(new Blob([glb(m)],{type:'model/gltf-binary'}));a.download='AGIR-'+m.name.replaceAll(' ','-')+'.glb';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
@@ -219,7 +220,7 @@ demo.t=t/1000;let left=demo.state==='armed'?Math.max(0,armedLength-(t-demo.armed
 if(demo.state==='armed'){if(left===0){demo.state='spent';demo.nose=false}else{let interval=650-530*progress;if(t-demo.lastPulse>=interval){demo.lastPulse=t;beep(progress)}demo.nose=t-demo.lastPulse<Math.min(110,interval*.52)}}else demo.nose=false
 let approach=(v,target,speed)=>v+Math.max(-speed*dt,Math.min(speed*dt,Math.atan2(sin(target-v),cos(target-v))))
 if(demo.state==='idle'){demo.head=approach(demo.head,.34*sin(t*.00075),2);demo.earL=approach(demo.earL,1.04*sin(t*.0019),3.7);demo.earR=approach(demo.earR,-1.04*sin(t*.0019+.45),3.7)}
-if(demo.state==='follow'){demo.head=approach(demo.head,b,2.6);let relative=Math.atan2(sin(b-demo.head),cos(b-demo.head));demo.earL=approach(demo.earL,relative+.16,3.7);demo.earR=approach(demo.earR,relative-.16,3.7)}
+if(demo.state==='follow'){demo.head=approach(demo.head,b,2.6);let tilt=.22+.48*(1-Math.min(1,d/6));demo.earL=approach(demo.earL,tilt+.10,3.7);demo.earR=approach(demo.earR,tilt-.10,3.7)}
 $('#fuseText').textContent=({idle:'VEILLE · balayage',follow:'DÉTECTÉ · poursuite',armed:'ALERTE · '+(left/1000).toFixed(1)+' s',spent:'EXPLOSÉ · réinitialiser'})[demo.state]
 $('#distText').textContent=d.toFixed(1)+' m';$('#bearingText').textContent=bearing.value+'°'
 big.view.demo=demo;draw(big)
