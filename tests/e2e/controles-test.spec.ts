@@ -51,11 +51,16 @@ test('contrôles du test : vitesse, pause, volumes et luminosité, gardés et ac
   await sound.locator('summary').click();
   await panel.locator('[data-test-section="picture"] summary').click();
   await panel.locator('[data-music-volume]').fill('30');
+  // Motors, rolling and shocks each have their own volume.
+  await panel.locator('[data-robot-volume]').fill('0');
+  await expect(panel.locator('[data-rolling-volume]')).toHaveValue('100');
+  await panel.locator('[data-shocks-volume]').fill('40');
   await panel.locator('[data-test="brightness"]').fill('1.4');
   expect(await page.evaluate(() => [localStorage.getItem('agi-r-volume-music'), localStorage.getItem('agi-r-volume')])).toEqual(['0.3', null]);
   await panel.locator('[data-test="settings"]').click();
   const settings = page.locator(hooks.dialog.reglagesLab);
   await expect(settings.locator('[data-music-volume]')).toHaveValue('30');
+  await expect(settings.locator('[data-shocks-volume]')).toHaveValue('40');
   await expect(settings.locator('[data-brightness-pref]')).toHaveValue('1.4');
   await settings.locator('[data-effects-volume]').fill('50');
   await settings.locator(hooks.fermer).click();

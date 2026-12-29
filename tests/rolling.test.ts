@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { surfaceFamily } from '../src/content/material-sounds';
-import { ROLL_FULL_SPEED, ROLL_RECIPES, rollLevel } from '../src/audio/rolling';
+import { MATTERS } from '../src/audio/matter';
+import { FLOOR_RING, ROLL_FULL_SPEED, ROLL_RECIPES, rollLevel } from '../src/audio/rolling';
 import { SoundPlayer } from '../src/audio/sound-player';
 import { FLOOR_PRESETS, ROLL_SOUNDS } from '../src/content/surface-presets';
 
@@ -20,6 +21,7 @@ class Node {
   gain = new Param();
   frequency = new Param();
   Q = new Param();
+  playbackRate = new Param();
   connect(node: Node | Param) { return node; }
   disconnect = vi.fn();
   start = vi.fn();
@@ -69,8 +71,9 @@ describe('roulement de R-01 selon le sol (MS-4)', () => {
     expect(fast.gain).toBeCloseTo(ROLL_RECIPES.tile.gain);
     expect(slow.gain).toBeLessThan(fast.gain);
     expect(slow.cutoff).toBeLessThan(fast.cutoff);
-    expect(fast.pulses).toBeCloseTo(ROLL_RECIPES.tile.joints * ROLL_FULL_SPEED);
-    expect(rollLevel('concrete', 1).pulses).toBe(0);
+    // The relief of the floor is read as fast as the robot goes.
+    expect(fast.rate).toBeCloseTo(1);
+    expect(slow.rate).toBeCloseTo(0.3 / ROLL_FULL_SPEED);
     // Backwards sounds the same.
     expect(rollLevel('grate', -0.8)).toEqual(rollLevel('grate', 0.8));
   });
@@ -84,20 +87,24 @@ describe('roulement de R-01 selon le sol (MS-4)', () => {
     const count = made.length;
     // The master gain of the player and the volume of R-01, then the six nodes of the voice.
     expect(count).toBe(8);
+    const sources = () => made.filter(node => node.start.mock.calls.length > 0);
+    expect(sources()).toHaveLength(1);
     expect(player.rollingKind).toBe('grate');
-    const filter = made.find(node => node.type === 'bandpass')!;
-    expect(filter.Q.value).toBe(ROLL_RECIPES.grate.q);
+    const rings = made.filter(node => node.type === 'peaking');
+    expect(rings.map(node => node.frequency.value)).toEqual(MATTERS.grate.ring.slice(0, 3).map(([hz]) => hz * FLOOR_RING));
     player.roll('wood', 1);
     player.roll('wood', 0.5);
-    expect(made).toHaveLength(count);
-    expect(filter.type).toBe('lowpass');
+    // Another floor: only the source of its relief is new, the other one is given back.
+    expect(made).toHaveLength(count + 1);
+    expect(sources()[0]!.stop).toHaveBeenCalled();
+    expect(rings[0]!.frequency.value).toBe(MATTERS.wood.ring[0]![0] * FLOOR_RING);
     expect(player.rollingKind).toBe('wood');
     player.roll(undefined, 1);
     expect(player.rollingKind).toBeUndefined();
     expect(player.rollingGain).toBe(0);
     player.stop();
     // Both volumes stay for the next sounds, every node of the voice is released.
-    expect(made.filter(node => node.disconnect.mock.calls.length > 0)).toHaveLength(6);
+    expect(made.filter(node => node.disconnect.mock.calls.length > 0)).toHaveLength(7);
     player.dispose();
   });
 

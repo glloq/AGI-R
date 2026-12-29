@@ -69,7 +69,10 @@ const apply = (m, [x, y, z], w = 1) => [m[0] * x + m[4] * y + m[8] * z + m[12] *
 const det3 = m => m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
 function normalMatrix(m) {
   const [a, b, c, , d, e, f, , g, h, i] = m;
-  return [e * i - f * h, f * g - d * i, d * h - e * g, 0, c * h - b * i, a * i - c * g, b * g - a * h, 0, b * f - c * e, c * d - a * f, a * e - b * d, 0, 0, 0, 0, 1];
+  // Une pièce en miroir (déterminant négatif) garde ses normales vers l'extérieur : sans ce signe,
+  // tout le côté droit de R-01 était éclairé à l'envers.
+  const sign = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) < 0 ? -1 : 1;
+  return [e * i - f * h, f * g - d * i, d * h - e * g, 0, c * h - b * i, a * i - c * g, b * g - a * h, 0, b * f - c * e, c * d - a * f, a * e - b * d, 0, 0, 0, 0, 1].map((value, index) => (index < 12 ? value * sign : value));
 }
 
 // --- Le repère du robot, mesuré sur ses chenilles comme dans convert.mjs ------------------------
