@@ -61,3 +61,16 @@ test('remplacer une table : elle reste au sol et porte toujours ce qui est dessu
   expect(bench.position[1] - bench.size[1] / 2).toBeCloseTo(0, 3);
   expect(at(next, cell).position[1] - at(next, cell).size[1] / 2).toBeCloseTo(bench.position[1] + bench.size[1] / 2, 2);
 });
+
+test('la liste des remplaçants ne cherche de place à aucun objet (docs/233 : la fenêtre s’ouvre tout de suite)', () => {
+  let room = add(base(), 'kit:chair', 0, 0);
+  room = add(room, 'kit:wall-button', 1, 0);
+  // A place is looked for among the objects of the level: the list must never read them.
+  const blind = { ...room, get entities(): Room['entities'] { throw new Error('la liste lit les objets du niveau'); } };
+  for (const entity of room.entities.filter(item => /chair|button/.test(item.id))) {
+    const choices = replaceChoices(blind, [entity]);
+    expect(choices.length).toBeGreaterThan(5);
+    // Every choice does take the place once clicked.
+    for (const { value } of choices.slice(0, 40)) expect(withReplaced(room, [entity.id], value).done).toEqual([entity.id]);
+  }
+});

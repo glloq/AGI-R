@@ -82,15 +82,14 @@ import { WorldEars } from './world-ears';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
-import { rollOf } from '../audio/rolling';
 import { FALL_GAG_SPEED, KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
-import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
+import { entityFamily, floorFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
-import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
+import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
@@ -440,7 +439,7 @@ export function startSession(
     if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
-  let gestureHeard: { start: number; at: number } | undefined;
+  let gestureHeard: HeardGesture | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
@@ -1835,16 +1834,12 @@ export function startSession(
     }
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
-    const playing = mood.gesture;
-    if (playing?.play.sounds) {
-      if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
-      const at = Math.min(now - playing.start, playing.play.seconds);
-      for (const { cue, volume } of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue, performance.now(), volume)) {
-        expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
-        expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
-      }
-      gestureHeard.at = at;
-    } else gestureHeard = undefined;
+    const { due, heard } = gestureSoundsDue(gestureHeard, mood.gesture, now);
+    gestureHeard = heard;
+    for (const { cue, volume } of due) if (sounds.play(cue, performance.now(), volume)) {
+      expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
+    }
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
     // Losing its balance at an edge, or its grip in a skid: the existing expressions say it, once each time.
     const teetering = world.motion.teeter > 0.25;
@@ -1914,7 +1909,7 @@ export function startSession(
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
-    const rollKind = rolling ? rollOf((coverAt(covers, ...world.player) ?? rolling).surface?.material) : undefined;
+    const rollKind = rolling ? floorFamily(coverAt(covers, ...world.player) ?? rolling) : undefined;
     const pace = Math.hypot(world.motion.forward, world.motion.lateral);
     // A9: up a slope the noise goes lower, down it higher (the height gained per metre driven).
     const travelled = Math.hypot(world.player[0] - rollFrom[0], world.player[2] - rollFrom[2]);
@@ -1926,7 +1921,7 @@ export function startSession(
     // A crate pushed, dragged or gliding rubs on the floor under it (docs/228), heard from where it is.
     const rubbing = running ? world.rubbing : undefined;
     const rubbedAt = rubbing && world.position(rubbing.block);
-    const rubbed = rubbedAt && entityFamily(coverAt(covers, rubbedAt[0], rubbedAt[1] - rubbing.block.size[1] / 2, rubbedAt[2]) ?? rubbing.floor);
+    const rubbed = rubbedAt && floorFamily(coverAt(covers, rubbedAt[0], rubbedAt[1] - rubbing.block.size[1] / 2, rubbedAt[2]) ?? rubbing.floor);
     const rub = rubbed && familySound(world.room, rubbed, 'push');
     if (!rubbing || rub === 'silent') sounds.scrape(undefined);
     else {
@@ -1949,7 +1944,7 @@ export function startSession(
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
     // Real falls and fierce shocks only (greg, 2026-12-28): R-01's tin body adds a cartoon effect, a new one each time.
     const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing', fierce: boolean) => {
-      const family = entityFamily(entity);
+      const family = label === 'landing' ? floorFamily(coverAt(covers, ...world.player) ?? entity) : entityFamily(entity);
       // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
       const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
       if (assigned === 'silent') return;
