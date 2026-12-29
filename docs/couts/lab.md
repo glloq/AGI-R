@@ -16,6 +16,7 @@
 - **NL-2** (2026-12-13) : images des portes et lampes du plan rendues en un lot (un contexte WebGL, un programme) au lieu d'un contexte par image ; matières des formes libérées en fin de lot. 1re ouverture : 40 → 29 programmes, 18 → 8 tâches longues.
 - **Ne pas refaire (mesuré, gain trop faible)** : charger les familles de décor à la demande dans le Lab (≈ 130 ko gz de 1re visite seulement, < 10 ms d'exécution) ; regrouper les petites fonctions utilitaires en double (53 cas, quasi rien après gzip).
 - **NL-3** (2026-12-13) : recensement des 28 programmes de la 2e visite (`docs/status/2026-12-13-nl-3.md`) : 12 matières éclairées, toutes d'un rendu voulu ; 13 aides de l'éditeur, peu coûteuses. Rien d'évitable sans changer le rendu ; compilation déjà en tâche de fond.
+- **OPTIM-9** (2026-12-29, docs/236) : vignettes du catalogue dessinées à l'ouverture de leur section (849 → 19 au premier affichage, 4,5 → 0,06 s de script) ; arborescence refaite seulement si son contenu change ; tracés au sol gardés si leur sol n'a pas bougé ; un plan validé une fois. Usine, arborescence dépliée : sélection 91 → 59 ms, déplacement 269 → 196 ms. **Ne pas refaire** : compresser les vignettes en tâche de fond, les garder d'une version à l'autre.
 - **Pistes restantes** : aucune mesurée au-dessus du bruit.
 - **À surveiller** : les ateliers ajoutés par d'autres fils (MS-3 lampes de plafond : +10 shaders à l'ouverture). Recompter les shaders de l'ouverture après chaque changement de rendu.
 - **Revu le** : 2026-12-13.

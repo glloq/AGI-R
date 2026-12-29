@@ -566,6 +566,11 @@ export function rendererLightOrder(scene: T.Object3D, camera: T.Camera) {
   scene.traverseVisible(object => {
     if ((object as T.Light).isLight && object.layers.test(camera.layers)) lights.push(object as T.Light);
   });
+  return shadowsFirst(lights);
+}
+
+/** Lights found in the order of the scene, put in the order of the renderer. */
+function shadowsFirst(lights: T.Light[]) {
   const weight = (light: T.Light) => (light.castShadow ? 2 : 0) + ((light as T.SpotLight).map ? 1 : 0);
   return lights.sort((a, b) => weight(b) - weight(a));
 }
@@ -1069,7 +1074,7 @@ export class RoomLightMask {
    * `led`: where the LED of R-01 is, in the world, and where the head looks (a unit vector), or
    * nothing (no robot drawn).
    */
-  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light, led?: { readonly at: T.Vector3; readonly aim: T.Vector3 }) {
+  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light, led?: { readonly at: T.Vector3; readonly aim: T.Vector3 }, also?: (material: T.Material) => void) {
     const uniform = roomMaskUniforms.agiLed.value;
     if (led) {
       this.position.copy(led.at).applyMatrix4(camera.matrixWorldInverse);
@@ -1079,11 +1084,24 @@ export class RoomLightMask {
     // Every room patches its materials (the halo lives in the same chunk); the room test is
     // compiled only where there is a plan.
     const rooms = Boolean(this.grid);
-    scene.traverse(object => {
+    const patch = (material: T.Material) => {
+      if (patchMaterial(material, rooms, this.dark.length / 4, this.exact, this.spills.length, this.ducts.length, this.ductSpills.length)) this.patched++;
+      also?.(material);
+    };
+    // One walk for the materials (hidden objects too) and the lights in the picture.
+    const lights: T.Light[] = [];
+    const walk = (object: T.Object3D, visible: boolean) => {
+      visible &&= object.visible;
       const material = (object as T.Mesh).material;
-      if (!material) return;
-      for (const item of Array.isArray(material) ? material : [material]) if (patchMaterial(item, rooms, this.dark.length / 4, this.exact, this.spills.length, this.ducts.length, this.ductSpills.length)) this.patched++;
-    });
+      if (material) {
+        if (Array.isArray(material)) material.forEach(patch);
+        else patch(material);
+      }
+      if (visible && (object as T.Light).isLight && object.layers.test(camera.layers)) lights.push(object as T.Light);
+      const { children } = object;
+      for (let index = 0; index < children.length; index++) walk(children[index]!, visible);
+    };
+    walk(scene, true);
     if (this.grid) {
       roomMaskUniforms.agiRoomMap.value = this.texture!;
       roomMaskUniforms.agiRoomBox.value.set(this.grid.x, this.grid.z, this.grid.columns * this.grid.cell, this.grid.rows * this.grid.cell);
@@ -1102,7 +1120,7 @@ export class RoomLightMask {
     // The light arrays always match the lights of this render (their sizes are in the shaders).
     const points: number[] = [];
     const spots: number[] = [];
-    for (const light of rendererLightOrder(scene, camera)) {
+    for (const light of shadowsFirst(lights)) {
       if (!(light as T.PointLight).isPointLight && !(light as T.SpotLight).isSpotLight) continue;
       light.getWorldPosition(this.position);
       // The head lamp with its shadow map is kept by the walls themselves: it is not cut at the

@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { INPUT_NAMES, emptyWiring, lampPin, logicTable, solutionWiring, type Wiring } from '../../src/content/logic-table';
-import { face, fixtureRoom, goTo, openTestRoom, openTool, untilPlayable } from './helpers';
+import { face, untilDrawn, fixtureRoom, goTo, openTestRoom, openTool, untilPlayable } from './helpers';
 import { hooks } from './ui';
 
 // Lot LOGIQUE-1 (docs/164): the components table, played with the mouse in the Lab and with the
@@ -124,6 +124,7 @@ test('en jeu : la table s’ouvre avec E, garde son circuit, se câble au clavie
   await view.focus();
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
+  await untilDrawn(page);
   await page.keyboard.press('e');
   const window = page.getByRole('dialog', { name: 'Terminal de la salle' });
   const board = window.locator('canvas[data-mini-game="circuit"]');

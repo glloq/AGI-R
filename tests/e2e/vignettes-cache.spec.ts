@@ -26,7 +26,7 @@ test('vignettes du catalogue : gardées pour la visite suivante, montrées sans 
   await expect(picture).toBeVisible({ timeout: 60_000 });
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-thumbnails-kept', '0');
-  // Written a moment after the last picture drawn: wait for the whole catalogue (the count settles).
+  // Written a moment after the last picture drawn: wait for the count to settle.
   let last = -1;
   await expect.poll(async () => {
     const now = await page.evaluate(storedCount);
@@ -35,6 +35,15 @@ test('vignettes du catalogue : gardées pour la visite suivante, montrées sans 
     return settled;
   }, { timeout: 120_000, intervals: [2500] }).toBe(true);
   const kept = last;
+  // Only what is shown is drawn (docs/236), not the 800 pictures of the kit; a section opened draws its own.
+  const drawn = async () => Number(await html.getAttribute('data-thumbnails-drawn'));
+  const before = await drawn();
+  expect(before).toBeLessThan(100);
+  const other = left.locator('details[data-catalog-section]:not([open]):not([hidden])').filter({ visible: true }).first();
+  const key = await other.getAttribute('data-catalog-section');
+  await other.locator('summary').click();
+  await expect(left.locator(`[data-catalog-section="${key}"] [data-catalog-item] img:not([src])`)).toHaveCount(0, { timeout: 60_000 });
+  expect(await drawn()).toBeGreaterThan(before);
 
   await page.goto('about:blank');
   await page.goto(lab);

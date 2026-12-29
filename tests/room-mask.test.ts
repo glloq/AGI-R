@@ -50,6 +50,21 @@ describe('lampes gardées dans leur pièce', () => {
     expect(rendererLightOrder(scene, camera)).toEqual([c, a, b]);
   });
 
+  it('un seul parcours : chaque matériau est vu, caché ou non ; seules les lampes visibles comptent (docs/236)', () => {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera();
+    const [shown, veiled, second] = [new T.MeshStandardMaterial(), new T.MeshStandardMaterial(), new T.MeshStandardMaterial()];
+    const off = new T.Group();
+    off.visible = false;
+    off.add(new T.Mesh(new T.BoxGeometry(), [veiled, second]), new T.PointLight());
+    scene.add(new T.Mesh(new T.BoxGeometry(), shown), off, new T.PointLight());
+    const plan = officeFloorPlan();
+    const mask = new RoomLightMask(plan);
+    const seen: T.Material[] = [];
+    mask.prepare(scene, camera, undefined, undefined, material => seen.push(material));
+    expect(seen).toEqual([shown, veiled, second]);
+    expect(roomMaskUniforms.agiPointRooms.value).toHaveLength(1);
+  });
+
   it('un matériau déjà corrigé pour le même plan n’est plus touché ; un autre plan, ou sa copie, le sont (OPTIM-IMAGE)', () => {
     const material = new T.MeshStandardMaterial();
     expect(patchMaterial(material, true, 2, false, 1)).toBe(true);
