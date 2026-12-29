@@ -54,8 +54,8 @@ async function levelAt(commit, key) {
 
 try {
   await modulesOf(root, async load => {
-    const [{ openLevel }, { readRoom, roomSchema }, { labCatalog }, { levelChanges, levelOnly, levelText, mergeLevel }, { levelFile }] = await Promise.all(
-      ['level-loader', 'room-migrations', 'lab-catalog', 'level-merge', 'level-container'].map(name => load(`content/${name}.ts`)));
+    const [{ openLevel }, { readRoom, roomSchema }, { labCatalog }, { levelChanges, levelOnly, levelText, mergeLevel }, { levelFile }, { versionText }] = await Promise.all(
+      ['level-loader', 'room-migrations', 'lab-catalog', 'level-merge', 'level-container', 'level-identity'].map(name => load(`content/${name}.ts`)));
     const { bundledModel } = await load('content/bundled-models.ts');
     const opened = openLevel(new Uint8Array(readFileSync(path)), readRoom);
     const { room } = opened;
@@ -69,6 +69,10 @@ try {
     // As the Lab opened it: with the links between what rests on what, which it adds to a level that has none.
     const { withAssemblyTree } = await load('content/hierarchy.ts');
     const now = withAssemblyTree(roomSchema.parse(await scene.load()));
+    const last = room.identity?.versions[0];
+    if (last) console.log(`Le fichier : ${versionText(last)}.`);
+    const names = [...new Set([...room.identity?.authors ?? [], ...room.identity?.versions.flatMap(item => item.by ?? []) ?? []])];
+    if (names.length) console.log(`Noms écrits dans le fichier, publics une fois dans le dépôt : ${names.join(', ')}.`);
     const from = room.origin?.scene === scene.key ? room.origin.commit : undefined;
     const base = from && await levelAt(from, scene.key);
     let result = levelOnly(room);

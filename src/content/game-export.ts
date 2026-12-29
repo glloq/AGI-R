@@ -73,6 +73,7 @@ function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   delete copy.logicSheets;
   delete copy.origin;
+  delete copy.identity;
   // The points of conveyor lines: the game reads only the pieces they made (docs/132).
   delete copy.conveyorLines;
   if (copy.settings?.exportKeep) {

@@ -1,5 +1,6 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
+import { versionText, withAuthors } from '../content/level-identity';
 import type { LevelIssue } from '../content/level-checks';
 import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
@@ -260,6 +261,20 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   }
 
   // ---- Général ----
+  /** The level's sheet (docs/235): its authors, and what « Exporter le niveau » wrote at each version. */
+  function sheet(room: Room): Node[] {
+    const authors = el('input', { value: room.identity?.authors?.join(', ') ?? '', placeholder: 'facultatif, séparés par des virgules', autocomplete: 'off' });
+    authors.dataset.levelAuthors = '';
+    authors.onchange = () => { commit(withAuthors(editor.document!, authors.value.split(','))); };
+    const versions = room.identity?.versions ?? [];
+    const list = el('ul', { className: 'level-summary' }, ...versions.map(item => {
+      const text = versionText(item);
+      return el('li', {}, `${text[0]!.toUpperCase()}${text.slice(1)}`);
+    }));
+    list.dataset.levelVersions = String(versions.length);
+    return [field('Auteurs', authors), ...(versions.length ? [list] : []),
+      hint(`${versions.length ? '' : 'Pas encore de version. '}« Exporter le niveau » écrit dans le fichier la version, la date et ce qui a changé. Le jeu ne contient ni les noms ni les versions.`)];
+  }
   function general(room: Room): Node[] {
     const title = el('input', { maxLength: 80, value: room.title, required: true });
     title.onchange = () => {
@@ -272,6 +287,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       el('h3', {}, 'Identité'),
       field('Titre du niveau', title),
       el('div', { className: 'level-inline' }, field('Identifiant (stable)', identifier), copy),
+      ...sheet(room),
     ];
     const size = roomSize(room);
     if (size) {

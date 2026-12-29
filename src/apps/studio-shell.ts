@@ -84,6 +84,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="resource-export" data-resource-export></div>
         <div class="export-reach" data-export-review></div>
         <div class="export-reach" data-export-reach></div>
+        <div class="export-reach" data-export-sheet></div>
         <ul class="export-choices">
           <li><button type="button" data-room-export>Exporter le niveau</button> <span>Pour le garder ou le continuer plus tard, dans le Lab.</span></li>
           <li><button type="button" data-room-game-export title="Le niveau sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button> <span>Plus léger, sans ce qui ne sert qu’à l’édition.</span></li>

@@ -1587,6 +1587,13 @@ export const roomDocumentSchema = z.strictObject({
   AI_README: z.optional(z.string().check(z.maxLength(400))),
   /** The scene of the Lab this level was opened from, and the version of AGI-R it was (docs/200, lot 5): what a file sent back is compared with. Never read by the game. */
   origin: z.optional(z.strictObject({ scene: id, commit: z.string().check(z.regex(/^[0-9a-f]{7,40}$/)) })),
+  /** The level's sheet (docs/235): who made it, and its versions, newest first, written by « Exporter le niveau ». Names are typed by the author. Never in the game. */
+  identity: z.optional(z.strictObject({
+    authors: z.optional(list(text(1, 40), 0, 12)),
+    versions: list(z.strictObject({ version: int(1, 99999), date: text(1, 30), by: z.optional(text(1, 40)), changes: z.optional(text(1, 200)) }), 0, 20),
+    /** Fingerprint of the level at its last version: exported again unchanged, it keeps its number. */
+    print: z.optional(text(1, 16)),
+  })),
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),

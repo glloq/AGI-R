@@ -1,4 +1,5 @@
 import { applyFloorPlan } from './floor-plan';
+import { withIdentity } from './level-identity';
 import type { Room } from './room';
 import { roomSchema } from './room-migrations';
 
@@ -64,13 +65,14 @@ export function levelOnly(room: Room): Room {
 
 export function mergeLevel(base: Room, repo: Room, file: Room): LevelMerge {
   const conflicts: string[] = [];
-  const keyed = (room: Room) => ({ ...levelOnly(room), links: room.links.map(link => ({ id: wire(link), link })) });
+  // The sheet is the author's (docs/235): its versions follow each other, they are never mixed.
+  const keyed = (room: Room) => ({ ...withIdentity(levelOnly(room), undefined), links: room.links.map(link => ({ id: wire(link), link })) });
   const merged = merge(keyed(base), keyed(repo), keyed(file), file.title, conflicts) as ReturnType<typeof keyed>;
   let room = { ...merged, links: merged.links.map(item => item.link) } as Room;
   // Both sides redrew the plan: its walls, doors and floors are made again from the plan they share.
   const changed = (side: Room) => !sameValue(base.floorPlan, side.floorPlan);
   if (room.floorPlan && changed(repo) && changed(file) && !sameValue(repo.floorPlan, file.floorPlan)) room = applyFloorPlan(room, room.floorPlan);
-  return { room: roomSchema.parse(room), conflicts };
+  return { room: roomSchema.parse(withIdentity(room, file.identity ?? repo.identity)), conflicts };
 }
 
 const PARTS: Readonly<Record<string, string>> = {
@@ -95,7 +97,7 @@ export function levelChanges(before: Room, after: Room): string[] {
     if (removed.length) lines.push(`${label} en moins (${removed.length}) : ${names(removed)}`);
     if (changed.length) lines.push(`${label} avec un changement (${changed.length}) : ${names(changed)}`);
   }
-  const [old, next] = [levelOnly(before) as unknown as Dict, levelOnly(after) as unknown as Dict];
+  const [old, next] = [withIdentity(levelOnly(before), undefined) as unknown as Dict, withIdentity(levelOnly(after), undefined) as unknown as Dict];
   const rest = [...new Set([...Object.keys(old), ...Object.keys(next)])].filter(key => !(key in PARTS) && !sameValue(old[key], next[key]));
   if (rest.length) lines.push(`réglages du niveau changés : ${rest.join(', ')}`);
   return lines;

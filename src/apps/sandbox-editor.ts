@@ -17,6 +17,7 @@ import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
 import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
+import { withIdentity, type LevelIdentity } from '../content/level-identity';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
@@ -2750,6 +2751,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get editing() { return editing(); },
     /** « Tester », as its button: resolves once the test's world is there. */
     async test() { if (editing()) await switchMode(); },
+    /**
+     * The sheet an export just wrote (docs/235). A fact, not a change to undo: every step of the
+     * history takes it, and so does the document a test left aside.
+     */
+    keepIdentity(identity: LevelIdentity) {
+      for (const steps of [past, future]) for (const [index, room] of steps.entries()) steps[index] = withIdentity(room, identity);
+      if (draft) {
+        draft = withIdentity(draft, identity);
+        for (const listener of listeners) listener();
+        return;
+      }
+      const world = host.session().world.room as { identity?: LevelIdentity };
+      const same = tested && JSON.stringify(world) === tested.text ? tested : undefined;
+      world.identity = identity;
+      if (same) tested = { ...same, room: withIdentity(same.room, identity), text: JSON.stringify(world) };
+    },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */
