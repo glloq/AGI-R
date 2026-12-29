@@ -1,6 +1,7 @@
 import { roomRects } from '../../content/floor-plan';
 import type { FloorPlan, Room } from '../../content/room';
-import { entityFamily, SOUND_FAMILIES, SOUND_FAMILY_LABELS, surfaceFamily, type SoundFamily } from '../../content/material-sounds';
+import { entityFamily, floorFamily, SOUND_FAMILIES, SOUND_FAMILY_LABELS, surfaceFamily, type SoundFamily } from '../../content/material-sounds';
+import { floorCovers } from '../../content/floor-cover';
 import { toScreen, type CanvasSize, type PlanView } from '../plan/view';
 
 /**
@@ -18,24 +19,30 @@ export interface GroundObject {
   readonly x: number; readonly z: number; readonly width: number; readonly depth: number; readonly angle: number;
   readonly family: SoundFamily;
   /** belt: a conveyor (its motor is heard too); ramp: a slope (the noise changes pitch); knock: an object pushed or carried. */
-  readonly role: 'belt' | 'ramp' | 'knock' | 'solid';
+  /** cover: a zone, a rug, a grating or a plate laid on the floor. */
+  readonly role: 'belt' | 'ramp' | 'cover' | 'knock' | 'solid';
 }
 
 /** The solids of one storey (between `floor` and `ceiling`), with their family and their role. */
 export function groundObjects(room: Room, floor: number, ceiling = Infinity): GroundObject[] {
-  return room.entities.flatMap(entity => {
+  const covers = new Set(floorCovers(room.entities));
+  const shown = room.entities.flatMap(entity => {
     const type = entity.mechanism?.type;
     const moving = type === 'conveyor' || entity.shape === 'ramp' || entity.shape === 'stairs';
-    // Belts and ramps are ground (not solid, part of the building): they are what this layer is for.
-    if (!moving && (!entity.solid || entity.structure !== undefined)) return [];
+    // What the tracks are heard on (docs/237): not a puddle nor a painted arrow, the floor is heard through them.
+    const cover = !moving && covers.has(entity);
+    // Belts, ramps and covers are ground (not solid, part of the building): they are what this layer is for.
+    if (!moving && !cover && (!entity.solid || entity.structure !== undefined)) return [];
     const [x, y, z] = entity.position;
     const [width, height, depth] = entity.size;
     const bottom = y - height / 2;
     if (bottom < floor - 0.3 || bottom >= ceiling - 0.3) return [];
-    const role = type === 'conveyor' ? 'belt' : entity.shape === 'ramp' || entity.shape === 'stairs' ? 'ramp'
+    const role = type === 'conveyor' ? 'belt' : entity.shape === 'ramp' || entity.shape === 'stairs' ? 'ramp' : cover ? 'cover'
       : type === 'push-block' || type === 'item' || entity.grippable ? 'knock' : 'solid';
-    return [{ x, z, width, depth, angle: entity.angle ?? 0, family: entityFamily(entity), role }];
+    return [{ x, z, width, depth, angle: entity.angle ?? 0, family: moving || cover ? floorFamily(entity) : entityFamily(entity), role }] as const;
   });
+  // What lies on the floor first, the objects over it.
+  return [...shown.filter(item => item.role === 'cover'), ...shown.filter(item => item.role !== 'cover')];
 }
 
 /** The families present on the storey drawn: its rooms' floors and its objects (the legend). */

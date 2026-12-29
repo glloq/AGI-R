@@ -104,7 +104,12 @@ test('Plan des sons : les meubles et objets d’un étage en rectangles, les hau
   const solids = room.entities.filter(entity => entity.solid && entity.structure === undefined);
   expect(ground.length).toBeGreaterThan(10);
   expect(storey.length).toBeGreaterThan(2);
-  expect(ground.length + storey.length).toBe(solids.length);
+  // Every solid thing, and what lies on the floors, drawn under them (docs/237).
+  const all = [...ground, ...storey];
+  const laid = all.filter(item => item.flat);
+  expect(all.length - laid.filter(item => !solids.some(({ position }) => position[0] === item.x && position[2] === item.z)).length).toBe(solids.length);
+  expect(laid.length).toBeGreaterThan(5);
+  expect(ground.slice(0, ground.filter(item => item.flat).length).every(item => item.flat)).toBe(true);
   expect(ground.some(item => item.tall)).toBe(true);
   expect(ground.some(item => !item.tall)).toBe(true);
   const crate = room.entities.find(entity => entity.id === 'sombre-cartons')!;

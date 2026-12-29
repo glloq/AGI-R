@@ -6,7 +6,8 @@ import { soundGainAt } from '../../audio/reach';
 import { DEFAULT_SOUND_TRANSMISSION, soundBarriers, soundPath, spatialSoundGain } from '../../audio/occlusion';
 import { soundBudgetLine } from './budget-line';
 import { planCorner, storeyChip } from './plan-corner';
-import { planObjects } from './plan-objects';
+import { contactPanel, contactSlots } from './contact-panel';
+import { pickOnPlan, planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
 import { isZPet } from '../../content/z-pet';
@@ -44,6 +45,7 @@ import { isPlanDoorLeaf, planBounds, singleRoomPlan } from '../../content/floor-
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan } from '../../content/floor-plan-storeys';
 import { createPiece } from '../../content/pieces';
 import type { Entity, FloorPlan, Room } from '../../content/room';
+import { routesOf } from '../../content/route-schema';
 import { button, el, field, tabStep } from '../dom';
 import { roomBounds } from '../editor-camera-bar';
 import { KeptPrefs, SOUND_PREFS_KEY } from '../kept-prefs';
@@ -57,12 +59,17 @@ import { planLayers } from '../plan/plan-layers';
 import { drawGroundNoise, FAMILY_COLOURS, groundFamilies, groundObjects } from './ground-noise';
 import { SCRAPE_FULL_SPEED } from '../../audio/scrape';
 import { bumpSettings, knockSettings } from '../../audio/impacts';
-import { SOUND_FAMILY_LABELS, type SoundFamily } from '../../content/material-sounds';
+import { entityFamily, floorFamily, SOUND_FAMILY_LABELS, type SoundFamily } from '../../content/material-sounds';
 import { soundEnabled } from '../layout';
 import { drawPlan, type PlanObject } from '../plan/render';
 import { icon, type IconName } from '../icons';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from '../plan/view';
 import './sound-editor.css';
+
+/** One notch of the wheel. */
+const ZOOM_STEP = 1.15;
+/** How far the pointer may slip during a press that chooses (px). */
+const CLICK_SLACK = 5;
 
 interface SoundEditorHost {
   /** The line of another atelier that plays or starts a sound (docs/140, LIENS-10). */
@@ -207,6 +214,10 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   const reachPreview = el('div', { className: 'sound-zone sound-zone-draft', ariaHidden: 'true', hidden: true });
   const reachReadout = el('output', { className: 'sound-reach-readout', hidden: true });
   const triggerArea = el('div', { className: 'sound-trigger-area', ariaHidden: 'true', hidden: true });
+  // What is chosen on the plan, and what lies under the pointer (docs/237).
+  const pickedArea = el('div', { className: 'sound-picked-area', ariaHidden: 'true', hidden: true });
+  const PLAN_HELP = 'Clic : choisir · Glisser ou clic droit : déplacer · Molette : zoom';
+  const under = el('output', { className: 'sound-plan-under', ariaLive: 'off' }, PLAN_HELP);
   // Where each source is heard (lot SO-U9): zones drawn from the game's own rule, not circles.
   const reach = reachLayer();
   const zones = el('div', { className: 'sound-zones', ariaHidden: 'true' });
@@ -388,6 +399,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   let paintedView: PlanView | undefined;
   let paintedPlan: FloorPlan | undefined;
   let paintedObjects: PlanObject[] | undefined;
+  /** The routes of the level as last drawn: a change of anything else gives them again, equal. */
+  let routesRoom: Room | undefined, routesKey = '', paintedRoutes = '';
   let painted = '';
   let storey = 0;
   let previous: Room | undefined;
@@ -404,7 +417,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   const isPreviewDoorOpen = () => doorsOpen;
   let on = false;
   let listedSelection: string | undefined;
-  let drag: { pointer: number; x: number; y: number } | undefined;
+  /** The plan held: `click` until the pointer leaves its place, what a short press chooses. */
+  let drag: { pointer: number; x: number; y: number; click: boolean } | undefined;
   let redraw: number | undefined;
   function gainFromListener(source: Entity) {
     const gain = source.soundGain ?? 1;
@@ -1340,7 +1354,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     closePops();
   });
   host.ownerDocument.addEventListener('keydown', event => { if (event.key === 'Escape' && pops.some(({ pop }) => !pop.hidden)) closePops(); });
-  map.append(canvas, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, groundLayer.element, groundLegend), corner.element);
+  map.append(canvas, pickedArea, triggerArea, zones, reachPreview, speakerZone, listenerPin, origins, pins, speakerPreview, reachReadout, speakerReadout, el('div', { className: 'ground-layer' }, groundLayer.element, groundLegend), under, corner.element);
   // Centre: one row above the plan (types of points on the left, tools on the right), then the plan.
   dock.replaceChildren(
     el('div', { className: 'sound-bar' }, kindBar,
@@ -1391,11 +1405,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     el('div', { className: 'studio-left-tabs', role: 'tablist', ariaLabel: 'Sources, bibliothèque, création et sons du robot' }, ...tabs.map(tab => tab.button)),
     ...tabs.map(tab => tab.pane));
   // Right panel of the Lab: the inspector of the selected source, over the whole height.
+  const contact = contactPanel({ value: slotText, play: listenSlot, select: selectSlot });
   const rightPane = el('section', { className: 'sound-right sound-inspector', ariaLabel: 'Réglages de la source', hidden: true },
     el('header', {}, sourceName, sourceType),
     // One column, top to bottom: the sounds of the source by usage, what the listening point hears
     // of it, its volume and reach, what it is as a speaker, then its tools (lot SO-U3).
-    el('div', { className: 'sound-source-scroll' }, eventActions, listenerTools, chooser.element, inspector, sourceTools),
+    el('div', { className: 'sound-source-scroll' }, eventActions, listenerTools, chooser.element, inspector, contact.element, sourceTools),
     el('footer', { className: 'sound-playback' }, field('Volume d’écoute', level), volumeValue, stop, status));
   /** Edits the reach on the plan, on the storey of the source. */
   function reachOnPlan(source: Entity) {
@@ -1563,6 +1578,14 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       sourceType.textContent = robot ? (scripted ? 'Sons joués par les animations, les réactions, le terminal et les gestes de R-01, là où est le robot' : slot!.at === 'object' ? 'Robot · choc de cet objet seulement' : 'Robot · pour tout le niveau') : active
         ? `${activeKind?.label ?? ''} · ${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
         : '';
+      // Anything else chosen on the plan: what R-01 makes heard with it (docs/237).
+      const other = !robot && !active ? selected : undefined;
+      if (other) {
+        sourceName.textContent = other.label ?? other.id;
+        sourceType.hidden = false;
+        sourceType.textContent = `${other.structure ? 'Bâtiment' : 'Objet'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, other))}`}`;
+      }
+      contact.refresh(room, robot || place ? undefined : active ?? other, !!active);
       locate.hidden = !active;
       sourceTools.hidden = !active;
       settingsActions.hidden = !active;
@@ -1638,8 +1661,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
         }));
       if (activeKind) eventActions.dataset.kind = activeKind.id;
       else delete eventActions.dataset.kind;
-      eventActions.hidden = robot;
-      if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre pour régler ses sons.';
+      eventActions.hidden = robot || !!other;
+      if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre, ou un objet sur le plan, pour régler ses sons.';
       // A conveyor or a machine with no sound on its signal (SONS-CACHES): it only hums while it runs.
       else if (!cues.length) eventActions.append(el('h3', {}, 'Son de la source'), el('p', { className: 'sound-source-type' },
         active.mechanism?.type === 'conveyor' ? 'Aucun son de manœuvre : le tapis fait son bruit tant qu’il défile (bruit de fond ci-dessous, son de machine pour le remplacer).'
@@ -1649,7 +1672,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       inspector.hidden = !!place;
       sourceTools.hidden = !active || !!place;
       // Nothing chosen: the column says what the level's sounds cost (SONS-5, docs/103).
-      if (!active && !robot) inspector.append(budgetSummary(room));
+      if (!active && !robot && !other) inspector.append(budgetSummary(room));
       if (robot && scripted) {
         const found = scriptedSounds(room);
         if (!found.length) inspector.append(el('p', { className: 'sound-source-type' }, 'Aucune animation, réaction ou geste ne joue de son dans ce niveau.'));
@@ -1919,17 +1942,18 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     // The furniture of the storey: the same list is kept while no rectangle of it changed.
     let objects = objectsByStorey.get(storey);
     if (objects?.room !== room) {
-      const list = planObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+      const list = planObjects(room, floorLevel(room), ceilingLevel(room));
       const kept = objects && objects.list.length === list.length && objects.list.every((shown, index) => {
         const next = list[index]!;
-        return shown.x === next.x && shown.z === next.z && shown.width === next.width && shown.depth === next.depth && shown.angle === next.angle && shown.color === next.color && shown.tall === next.tall;
+        return shown.x === next.x && shown.z === next.z && shown.width === next.width && shown.depth === next.depth && shown.angle === next.angle && shown.color === next.color && shown.tall === next.tall && shown.flat === next.flat;
       });
       objects = { room, list: kept ? objects!.list : list };
       objectsByStorey.set(storey, objects);
     }
+    if (routesRoom !== room) { routesRoom = room; routesKey = JSON.stringify(room.routes ?? []); }
     view ??= fitView(viewport, planBounds(geometry));
     // The plan is painted again only when what it shows changed: not for a volume, a sound or a selection.
-    if (painted !== frame || view !== paintedView || geometry !== paintedPlan || objects.list !== paintedObjects) {
+    if (painted !== frame || view !== paintedView || geometry !== paintedPlan || objects.list !== paintedObjects || routesKey !== paintedRoutes) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const pixelWidth = Math.round(viewport.width * ratio);
@@ -1938,10 +1962,10 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.save();
-      drawPlan(ctx, viewport, view, geometry, { step: 1, objects: objects.list });
+      drawPlan(ctx, viewport, view, geometry, { step: 1, objects: objects.list, routes: storeyRoutes(room) });
       ctx.restore();
       if (groundNoise) {
-        const ground = groundObjects(room, floorLevel(room), room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined);
+        const ground = groundObjects(room, floorLevel(room), ceilingLevel(room));
         drawGroundNoise(ctx, viewport, view, room.floorPlan ? geometry : undefined, ground);
         groundLegend.replaceChildren(...groundFamilies(room.floorPlan ? geometry : undefined, ground).map(family => {
           const chip = el('span', { className: 'ground-chip' }, SOUND_FAMILY_LABELS[family]);
@@ -1954,6 +1978,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       paintedView = view;
       paintedPlan = geometry;
       paintedObjects = objects.list;
+      paintedRoutes = routesKey;
       // Read by the tests: how many times the plan was painted.
       map.dataset.planPaints = String(++planPaints);
     }
@@ -1965,6 +1990,14 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     if (listener && !listenerPin.hidden) {
       const [x, y] = toScreen(projection, viewport, listener.position[0], listener.position[2]);
       Object.assign(listenerPin.style, { left: `${x}px`, top: `${y}px` });
+    }
+    pickedArea.hidden = !selected || robot || floorOf(room, selected) !== storey;
+    if (selected && !pickedArea.hidden) {
+      const [x, y] = toScreen(projection, viewport, selected.position[0], selected.position[2]);
+      Object.assign(pickedArea.style, {
+        left: `${x}px`, top: `${y}px`, width: `${selected.size[0] * projection.scale}px`, height: `${selected.size[2] * projection.scale}px`,
+        rotate: `${-(selected.angle ?? 0)}deg`,
+      });
     }
     const trigger = selected && !robot && entries.includes(selected) ? ambienceZone(room, selected.id) : undefined;
     triggerArea.hidden = !trigger || floorOf(room, trigger) !== storey;
@@ -2088,6 +2121,22 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   }
 
   /** The floor the robot stands on, on the storey shown (its starting height in a level without a plan). */
+  /** The top of what the storey shown holds: the floor of the next one. */
+  function ceilingLevel(room: Room) {
+    return room.floorPlan && storey + 1 < storeyTotal ? storeyElevation(room.floorPlan, storey + 1) : undefined;
+  }
+  /** The lines painted on the floor, the pipes and the cables of the storey shown (a floor line lies on the ground floor). */
+  function storeyRoutes(room: Room) {
+    const floor = floorLevel(room), ceiling = ceilingLevel(room) ?? Infinity;
+    return routesOf(room.routes).filter(route => {
+      if (route.profile === 'floor-line') return storey === 0;
+      const points = route.points as readonly (readonly number[])[];
+      const y = points.reduce((sum, point) => sum + (point[1] ?? 0), 0) / points.length;
+      return y >= floor - 0.3 && y < ceiling - 0.3;
+    });
+  }
+  /** What a click at this point of the ground chooses. */
+  const pickAt = (room: Room, x: number, z: number) => pickOnPlan(room, x, z, floorLevel(room), ceilingLevel(room));
   function floorLevel(room: Room) {
     return room.floorPlan ? storeyElevation(room.floorPlan, storey) : room.spawn[1];
   }
@@ -2247,8 +2296,10 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     draw(true);
   };
   map.onpointerdown = event => {
-    if (!view || drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, .sound-map-corner'))) return;
-    if (placing) {
+    if (!view || drag || event.button > 2 || (event.target instanceof Element && event.target.closest(event.button ? '.sound-map-corner' : 'button, .sound-map-corner'))) return;
+    // The right button (or the wheel's) moves the plan from anywhere, even from a source or while placing one.
+    if (event.button) event.preventDefault();
+    else if (placing) {
       const room = editor.document;
       if (!room) return;
       const [x, z] = groundAtPointer(event, view);
@@ -2262,12 +2313,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       placeSpeaker(x, z);
       return;
     }
-    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, click: event.button === 0 };
     map.setPointerCapture(event.pointerId);
-    map.dataset.dragging = '';
     map.focus({ preventScroll: true });
   };
   map.onpointermove = event => {
+    if (view && drag?.pointer === event.pointerId) { movePlan(event, view, drag); return; }
     if (view && speakerPoint) {
       speakerPoint = groundAtPointer(event, view);
       redraw ??= requestAnimationFrame(() => { redraw = undefined; drawSpeakerPreview(); });
@@ -2279,18 +2330,59 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       proposeReach(Math.hypot(x - source.position[0], z - source.position[2]));
       return;
     }
-    if (!view || drag?.pointer !== event.pointerId) return;
-    view = panBy(view, event.clientX - drag.x, event.clientY - drag.y);
-    drag.x = event.clientX;
-    drag.y = event.clientY;
+    const room = editor.document;
+    if (!view || !room || placing) return;
+    const found = event.target instanceof Element && event.target.closest('button, .sound-map-corner') ? undefined : pickAt(room, ...groundAtPointer(event, view));
+    const text = found ? `${found.label ?? found.id} · ${contactText(found)}` : PLAN_HELP;
+    if (under.textContent !== text) under.textContent = text;
+  };
+  /** What R-01 makes heard there, in a word: the noise of its tracks on it, else its knock. */
+  function contactText(entity: Entity) {
+    const uses = contactSlots(entity), roll = uses.some(item => item.use === 'roll');
+    if (!uses.length) return 'bruit du sol dessous';
+    return `${roll ? 'roulement' : 'choc'} ${SOUND_FAMILY_LABELS[roll ? floorFamily(entity) : entityFamily(entity)].toLowerCase()}`;
+  }
+  map.onpointerleave = () => { under.textContent = PLAN_HELP; };
+  function movePlan(event: PointerEvent, from: PlanView, held: NonNullable<typeof drag>) {
+    // A hand that shakes a little still chooses the object it pressed.
+    if (held.click && Math.hypot(event.clientX - held.x, event.clientY - held.y) < CLICK_SLACK) return;
+    held.click = false;
+    map.dataset.dragging = '';
+    view = panBy(from, event.clientX - held.x, event.clientY - held.y);
+    held.x = event.clientX;
+    held.y = event.clientY;
+    redraw ??= requestAnimationFrame(() => { redraw = undefined; draw(true); });
+  }
+  map.oncontextmenu = event => event.preventDefault();
+  map.onwheel = event => {
+    if (!view || (event.target instanceof Element && event.target.closest('.sound-map-corner'))) return;
+    event.preventDefault();
+    const rect = map.getBoundingClientRect();
+    view = zoomAt(view, size(), event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, event.clientX - rect.left - map.clientLeft, event.clientY - rect.top - map.clientTop);
     redraw ??= requestAnimationFrame(() => { redraw = undefined; draw(true); });
   };
+  /** A short press on the plan chooses what is drawn there: the inspector shows it. */
+  function choose(event: PointerEvent) {
+    const room = editor.document;
+    const found = room && view && pickAt(room, ...groundAtPointer(event, view));
+    if (!found) return;
+    const kind = kinds.get(found.id);
+    if (kind) reveal(kind);
+    const same = !kind && !robot && editor.selection?.id === found.id;
+    robot = false;
+    if (editor.selection?.id !== found.id) editor.select(found.id);
+    if (!same) draw();
+  }
   const endDrag = (event: PointerEvent) => {
     if (drag?.pointer !== event.pointerId) return;
     drag = undefined;
     delete map.dataset.dragging;
   };
-  map.onpointerup = endDrag;
+  map.onpointerup = event => {
+    const chosen = drag?.pointer === event.pointerId && drag.click;
+    endDrag(event);
+    if (chosen) choose(event);
+  };
   map.onpointercancel = endDrag;
   map.onlostpointercapture = endDrag;
   search.oninput = () => draw();

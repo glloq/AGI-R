@@ -82,9 +82,8 @@ import { WorldEars } from './world-ears';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
-import { rollOf } from '../audio/rolling';
 import { FALL_GAG_SPEED, KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
-import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
+import { entityFamily, floorFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -1914,7 +1913,7 @@ export function startSession(
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
     // paused, in the air, or walking on legs (the humanoid has no tracks).
     const rolling = running && world.body.mode !== 'humanoid' ? world.groundEntity : undefined;
-    const rollKind = rolling ? rollOf((coverAt(covers, ...world.player) ?? rolling).surface?.material) : undefined;
+    const rollKind = rolling ? floorFamily(coverAt(covers, ...world.player) ?? rolling) : undefined;
     const pace = Math.hypot(world.motion.forward, world.motion.lateral);
     // A9: up a slope the noise goes lower, down it higher (the height gained per metre driven).
     const travelled = Math.hypot(world.player[0] - rollFrom[0], world.player[2] - rollFrom[2]);
@@ -1926,7 +1925,7 @@ export function startSession(
     // A crate pushed, dragged or gliding rubs on the floor under it (docs/228), heard from where it is.
     const rubbing = running ? world.rubbing : undefined;
     const rubbedAt = rubbing && world.position(rubbing.block);
-    const rubbed = rubbedAt && entityFamily(coverAt(covers, rubbedAt[0], rubbedAt[1] - rubbing.block.size[1] / 2, rubbedAt[2]) ?? rubbing.floor);
+    const rubbed = rubbedAt && floorFamily(coverAt(covers, rubbedAt[0], rubbedAt[1] - rubbing.block.size[1] / 2, rubbedAt[2]) ?? rubbing.floor);
     const rub = rubbed && familySound(world.room, rubbed, 'push');
     if (!rubbing || rub === 'silent') sounds.scrape(undefined);
     else {
@@ -1949,7 +1948,7 @@ export function startSession(
     // A9: a shock knocks like what it met (its family, or the level's sound for that family).
     // Real falls and fierce shocks only (greg, 2026-12-28): R-01's tin body adds a cartoon effect, a new one each time.
     const shock = (entity: Entity | undefined, strength: number, label: 'knock' | 'landing', fierce: boolean) => {
-      const family = entityFamily(entity);
+      const family = label === 'landing' ? floorFamily(coverAt(covers, ...world.player) ?? entity) : entityFamily(entity);
       // The robot's own sound in Sons (2026-12-17) first, then the level's sound for the family met.
       const assigned = world.room.settings?.actionSounds?.[label === 'knock' ? 'bump' : 'landing'];
       if (assigned === 'silent') return;
