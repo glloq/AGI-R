@@ -6,7 +6,7 @@
  * `at` is always the note's place in the level. `on` names the object it was put on, only to move
  * with it (`notesAfter`): a level whose object is gone still shows the note where it stood.
  */
-import type { Room } from './room';
+import type { Entity, Room } from './room';
 
 export type AuthorNote = NonNullable<Room['authorNotes']>[number];
 type Noted = Pick<Room, 'entities' | 'authorNotes'>;
@@ -90,3 +90,6 @@ export function noteColour(author: string | undefined) {
 
 /** Today, as a note keeps it. */
 export const noteDate = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+
+/** What a note put on it goes along with: an object, not a wall, a floor or a large bare block. */
+export const carriesNote = (entity: Entity) => !entity.structure && Boolean(entity.model || entity.importedModel || entity.mechanism || Math.max(...entity.size) < 2.4);

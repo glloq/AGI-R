@@ -69,6 +69,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 - **Sources** (les haut-parleurs et objets du niveau, sur le plan), **Bibliothèque**, **Création**, **Robot**.
 - **Robot** règle aussi, sol par sol, le roulement de R-01 et le bruit d'un objet poussé ([docs/228](../228-bruit-des-objets-pousses.md)).
+- Sur le plan : clic pour choisir n'importe quel objet, glisser ou clic droit pour déplacer, molette pour zoomer ; l'inspecteur dit ce que R-01 y fait entendre. La carte « Sons de R-01 » les réunit tous ([docs/237](../237-sons-de-r-01.md)).
 - Bruitages de synthèse (ZzFX), partitions MIDI, sons importés compressés. Le jeu n'emporte que ce qu'il joue.
 - Détail : [docs/148](../148-sons-bibliotheque-et-robot.md), [docs/89](../89-audio-v2.md).
 
@@ -80,7 +81,7 @@ Général, Ambiance, Objectifs, Textes, Chargement, Ghost Protocol, Browser Prot
 
 ## Tester et exporter
 
-- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)). **J** ou « Noter » y écrit une note d’auteur, retrouvée dans Construire ([docs/234](../234-notes-d-auteur.md)).
+- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)). **J** y écrit une note d’auteur sous le pointeur de la souris, retrouvée dans Construire ([docs/234](../234-notes-d-auteur.md)).
 - **Analyser et optimiser** dit ce que coûte le niveau et la pièce la plus chargée ([docs/51](../51-resource-monitor.md)).
 - **Fiche du niveau** (Exporter, et Réglages du niveau › Général) : version, date, auteurs et ce qui a changé, écrits dans le fichier, jamais dans le jeu ([docs/235](../235-fiche-d-identite-du-niveau.md)).
 - **Exporter** : le niveau à garder, le niveau pour le jeu, ou le jeu complet en `.zip` ([docs/184](../184-jeu-pret-a-heberger.md)).

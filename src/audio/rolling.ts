@@ -1,5 +1,4 @@
 import type { RollSound } from '../content/surface-presets';
-import { surfaceFamily } from '../content/material-sounds';
 
 /**
  * The rolling noise of R-01's tracks on each kind of floor (lot MS-4, docs/78): one filtered noise,
@@ -39,9 +38,6 @@ export const ROLL_RECIPES: Record<RollSound, RollRecipe> = {
 export const ROLL_FULL_SPEED = 1.2;
 /** Below this speed (m/s) the tracks make no sound. */
 export const ROLL_QUIET_SPEED = 0.04;
-
-/** The noise of the floor whose material this is: its family (A9, `content/material-sounds.ts`). */
-export const rollOf = (material: string | undefined): RollSound => surfaceFamily(material);
 
 /** How much a full climb (1: straight up the slope) lowers the noise, in octaves (A9, answer 623). */
 export const ROLL_CLIMB_OCTAVES = 0.5;

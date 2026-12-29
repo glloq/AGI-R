@@ -33,6 +33,8 @@ const scenes: readonly LabScene[] = [
   // A scene kept for a level between 3 and 5 (docs/189): R-01 loses its straitjacket.
   { key: 'camisole', label: 'Retrait de la camisole', roomId: 'retrait-camisole', guide: 'La scène à regarder : avancez tout droit sur le plateau. Des cales bloquent les chenilles, le plateau lève et tourne R-01, le bras tire la camisole, la lâche une fois, la reprend, l’étire à fond jusqu’à ce qu’elle cède, la montre et la lance dans la poubelle comme au basket. « Recommencer » la rejoue. Elle servira entre les niveaux 3 et 5.',
     load: () => import('./maps/camisole').then(module => module.camisoleRoom()) },
+  { key: 'sons-r01', label: 'Sons de R-01', roomId: 'sons-r01', guide: 'Pour écouter R-01. Pièce « Roulement » : une rangée avec les treize sols, une avec tout ce qui se pose par terre (tapis, grilles, plaques), une avec les tapis roulants, l’ascenseur, la rampe et les marches. Pièce « Chocs », par le passage ou le conduit : un panneau par matière, des objets à heurter, une caisse à pousser sur sept sols, une vraie chute et un élan au boost.',
+    load: () => import('./maps/sons-r01').then(module => module.sonsR01Room()) },
   // The bench of the sound engine (audio v2), last of the example maps.
   { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
     load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
@@ -85,7 +87,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'sons-r01', 'acoustic-lab', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

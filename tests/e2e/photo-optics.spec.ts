@@ -223,7 +223,12 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-transition', 'done');
   await page.keyboard.press('e');
-  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/);
+  // The state of the view goes with a failure: a photo refused, a capture that failed or a view that
+  // is not the robot's all leave the same counter at 0.
+  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/).catch(async (error: Error) => {
+    const state = await canvas.evaluate(element => JSON.stringify((element as HTMLElement).dataset));
+    throw new Error(`${await page.locator('[data-status]').textContent()}\n${state}\n${gpuErrors.join('\n')}\n${error.message}`);
+  });
   await page.keyboard.press('KeyQ');
   await aim(page, 0, 0.03);
   await page.keyboard.press('p');

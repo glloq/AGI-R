@@ -85,6 +85,8 @@ export interface PlanObject {
   readonly color: string;
   /** As tall as a wall (atelier Sons, lot SO-U10): filled fuller than a low object. */
   readonly tall?: boolean;
+  /** Lying on the floor (a zone, a rug, a belt: docs/237): in its own colour, under the objects. */
+  readonly flat?: boolean;
 }
 
 /** The objects' footprints: a pale fill in their colour, a thin outline. Writes `data-plan-objects`. */
@@ -97,10 +99,10 @@ function drawObjects(ctx: CanvasRenderingContext2D, view: PlanView, objects: rea
     ctx.save();
     ctx.translate(x, z);
     if (item.angle) ctx.rotate(-item.angle * Math.PI / 180);
-    ctx.globalAlpha = item.tall ? 0.5 : 0.28;
+    ctx.globalAlpha = item.flat ? 0.65 : item.tall ? 0.5 : 0.28;
     ctx.fillStyle = item.color;
     ctx.fillRect(-w / 2, -d / 2, w, d);
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = item.flat ? 0.4 : 0.85;
     ctx.strokeStyle = '#c9d4da';
     ctx.strokeRect(-w / 2, -d / 2, w, d);
     ctx.restore();

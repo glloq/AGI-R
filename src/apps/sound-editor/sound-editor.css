@@ -86,7 +86,7 @@
 
 .sound-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
 .sound-list button { text-align: left; padding: 4px 8px; }
-.sound-map { grid-row: 3; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
+.sound-map { grid-row: 3; position: relative; overflow: hidden; touch-action: none; }
 .sound-map canvas, .sound-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sound-pins { pointer-events: none; }
 .sound-pins button {
@@ -111,6 +111,13 @@
 .sound-dock .sound-pins button[aria-pressed="true"] { z-index: 1; width: 28px; height: 28px; border-color: var(--kind); background: var(--kind); color: #132129; outline: 2px solid #fff; outline-offset: 2px; }
 .sound-map[data-dragging] { cursor: grabbing; }
 .sound-map[data-placement] { cursor: crosshair; }
+/* What is chosen on the plan, and in a corner what lies under the pointer (docs/237). */
+.sound-picked-area { position: absolute; transform: translate(-50%, -50%); min-width: 8px; min-height: 8px; border: 2px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px #132129; pointer-events: none; }
+.sound-picked-area[hidden] { display: none; }
+.sound-dock .sound-plan-under { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 220px); overflow: hidden; padding: 2px 8px; border-radius: 9px; background: #101418cc; color: #c5d2d9; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.sound-contact[hidden] { display: none; }
+.sound-contact-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+.sound-contact-line small { display: block; color: var(--muted); }
 .sound-map:focus-visible { outline: 2px solid #e7ca78; outline-offset: -2px; }
 /* Storey chips (RDC, +1, +2) and zoom, bottom right of the plan. */
 .sound-map-corner { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 6px; cursor: default; }

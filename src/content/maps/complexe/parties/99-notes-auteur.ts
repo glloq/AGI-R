@@ -10,6 +10,6 @@ export const NOTES_TEST = { pet: 'note-exemple-jouet', hall: 'note-exemple-accue
 export default {
   finish: room => ({ ...room, authorNotes: [
     { id: NOTES_TEST.pet, text: 'Exemple de note posée sur un objet : déplacez le jouet, elle le suit.', at: [Z_PET_AT[0], 0.5, Z_PET_AT[1]], on: Z_PET_TEST.pet, author: 'Exemple' },
-    { id: NOTES_TEST.hall, text: 'Exemple de note posée au sol. Pendant un test, J en écrit une là où se trouve R-01.', at: [1.2, 0.05, 3] },
+    { id: NOTES_TEST.hall, text: 'Exemple de note posée au sol. Pendant un test, J en écrit une sous le pointeur de la souris.', at: [1.2, 0.05, 3] },
   ] }),
 } satisfies ComplexePart;
