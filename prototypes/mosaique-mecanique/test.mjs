@@ -1,9 +1,7 @@
-'use strict';
-// Run with Node: node prototypes/mosaique-mecanique/test.cjs
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const html = fs.readFileSync(path.join(__dirname, 'AGI-R-Puzzle-Rotatif.html'), 'utf8');
+// Run with Node: node prototypes/mosaique-mecanique/test.mjs
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html = fs.readFileSync(new URL('./AGI-R-Puzzle-Rotatif.html', import.meta.url), 'utf8');
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 scripts.forEach(s => new vm.Script(s));
 const sandbox = vm.createContext({});
