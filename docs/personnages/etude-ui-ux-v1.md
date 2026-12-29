@@ -1,15 +1,15 @@
 # AGI-R Lab — Étude UI/UX de l'atelier Personnages V1
 
-**29 décembre 2026 — proposition de conception à examiner avant implémentation.**
+**29 décembre 2026 — révision de cadrage UX 1.1, proposition de conception à examiner avant implémentation.**
 Base auditée : `main@09edf36286b168123fde6f3bfc382e6d60a6a7ab`.
-Document contractuel : [cahier des charges V1](cahier-des-charges-v1.md).
+Document contractuel : [cahier des charges V1](cahier-des-charges-v1.md). Trace des décisions et des travaux : [plan de travail](plan-de-travail.md).
 Ce document le précise côté ergonomie ; il ne remplace ni ses limites techniques ni ses huit décisions validées. La [maquette HTML associée](maquette-ui-v1.html) illustre l'interface et contient des données de démonstration ; elle ne simule pas le moteur de jeu.
 
 ## 1. Objectif et besoin
 
 L'auteur doit pouvoir répondre à cinq questions depuis une fiche : **qui est ce personnage ? que perçoit-il ? comment bouge-t-il ? que décide-t-il ? pourquoi a-t-il réagi ainsi ?** Et faire le lien vers la salle, le modèle, le geste, le son, le dialogue ou la réaction sans perdre son contexte.
 
-La spécificité d'AGI-R est que les personnages ne sont pas tous humanoïdes : R-01 (joueur), guichets stationnaires, animaux robotiques, AGV, drones, créatures et futurs modèles mécaniques. Une interface centrée exclusivement sur le squelette humanoïde, la cinématique ou un arbre d'intelligence artificielle serait mal adaptée.
+La spécificité d'AGI-R est que les personnages ne sont pas tous humanoïdes : R-01 (joueur), guichets stationnaires, animaux robotiques, aspirateurs, AGV, AGV porte-palette, transpalettes, drones, créatures et futurs modèles mécaniques. Une interface centrée exclusivement sur le squelette humanoïde, la cinématique ou un arbre d'intelligence artificielle serait mal adaptée.
 
 | Besoin | Parcours par défaut | Parcours expert |
 |---|---|---|
@@ -97,7 +97,10 @@ Afficher les capacités détectées par les modèles et les systèmes **réels**
 | Chien robot | Route, compagnon, regard/tête, pattes, suivi et détour si configurés | Proximité, perte de vue, attente, suivi/retour, geste |
 | CLERK | Pièces mobiles, tête/bras et gestes existants | Moments, dossier/contrôle, portes, réponses |
 | Z-PET | Regard, paupières, oreilles, micro-mouvements et gestes du rig | Réveil, proximité, interaction, moments, sons/voix |
-| AGV / robots mobiles | Route, vitesse, attente, suivi, détour, caisse/livraison selon modèle | Événements et ordres courier compatibles |
+| Aspirateur | Route, vitesse, attente, détour, suivi/retour, tourelle et brosse visuelles | Ordres Courier compatibles hors transport; pas de nettoyage de jeu |
+| AGV | Route, vitesse, attente, détour, R-01 dessus, suivi et charge/livraison si activés | Signal et événements/ordres Courier compatibles |
+| AGV porte-palette | Même interface, limite de charge et dimensions propres, R-01 dessus | Événements/ordres selon capacité |
+| Transpalette | Même interface, transport; pas de nouveau mode R-01 dessus | Événements/ordres selon capacité |
 | Drone | Route ou vol existant, étages et contraintes applicables | Signaux propres à sa famille |
 | Slime | Patrouille, saut, curiosité/chasse, suivi propre au moteur | Détection/perte, état et contact déjà supportés |
 | Autres | Uniquement capacités déclarées par une famille/ressource reconnue | Pas de fonction inventée depuis un nom de modèle |
@@ -120,9 +123,53 @@ La fiche devient un catalogue de modules **déjà implémentés**. Les sections 
 ### 5.2 Déplacement
 
 - Cartes de mouvements disponibles : fixe / trajet / suivi / retour / transport / autres selon famille ; n'afficher que les modes et ordres actuels.
-- En centre : vue 3D ou plan, points numérotés et prochain point, sens et position dans la pièce ; réutiliser l'outil de route existant (`route-tool.ts`) et ses sélecteurs, pas un nouveau format. Si l'outil doit vivre dans Construire, ouverture ciblée et retour contextuel.
+- En centre : vue 3D ou plan, points numérotés et prochain point, sens et position dans la pièce ; réutiliser l'outil de trajectoire d'objet existant (`way-tool.ts` / `wayTracing` depuis `movementSection`, et non le traceur décor `route-tool.ts`) et ses sélecteurs, pas un nouveau format. Si l'outil doit vivre dans Construire, ouverture ciblée et retour contextuel.
 - Inspecteur : vitesse, attente, sens, contournement, destination, distance de suivi, arrêt et retour selon champs réels.
 - En test : vitesse réellement parcourue, objectif réel, action refusée et raison si disponible ; aucun moteur de cheminement/universel nouveau.
+
+### 5.2.1 Vue spécialisée robots mobiles (révision 1.1)
+
+L'aspirateur et l'AGV sont les deux premiers cas de recette UI. Lorsqu'un robot sans squelette complexe est choisi, la page **Mouvements** donne la priorité au trajet et à la tâche, plutôt qu'à un éditeur d'articulations. Le chien et R-01 suivent pour la coordination de canaux et la physique. Un modèle immobile garde sa fiche sans faux déplacement.
+
+```text
+Personnages / Aspirateur 01
+┌────────────────────┬───────────────────────────────────┬─────────────────────┐
+│ Recherche          │ Mouvements                        │ Inspecteur          │
+│ Filtre: Mobiles    │ Déplacement | Suivre et porter    │ Trajet              │
+│                    │ Mouvements du modèle | Interactions│                    │
+│ Hall               │ [À l'arrêt] [Tout seul] [Signal]  │ Vitesse   0,3 m/s   │
+│  Aspirateur 01     │                       P3←──P2     │ Attente / circuit   │
+│  Chien 02          │                       │     ↑     │ Détour au plus 4 m  │
+│  Drone 01          │                       P4  D→P1    │                     │
+│ Logistique        │ Plan nominal · départ D           │ Point: X / Y / Z    │
+│  AGV 01            │ [Ajouter] [Tracer un point]       │ Vitesse du segment  │
+│  AGV palette 01    │ P1  X Y Z  vitesse / attente      │ Attente / signal    │
+│  Transpalette 01   │ P2  X Y Z  vitesse / attente      │ Liens ateliers ›    │
+└────────────────────┴───────────────────────────────────┴─────────────────────┘
+```
+
+Le plan affiche les points relatifs à la position de départ; le départ implicite D n'est pas compté dans les 12 points. Un clic sur un point ouvre ses coordonnées et paramètres du segment dans l'inspecteur. Ajouter/retirer, tracer (ou renvoi vers l'existant), hériter de la vitesse ou de l'attente commune, circuit et source du signal : aucun nouveau format et aucun moteur de trajectoire supplémentaire. Ne pas détruire une configuration lors d'un changement d'onglet. Distinguer tracé nominal et déplacement réellement mesuré. Les maquettes affichent des silhouettes illustratives, non les assets 3D ni une simulation de collision. Dans le Lab, une seule vue centrale, 3D/plan selon APIs et outils disponibles.
+
+Les champs ci-dessous proviennent du code existant; toutes les valeurs normatives et limites sont détaillées dans [cahier des charges §5.1](cahier-des-charges-v1.md#51-robots-mobiles--profil-spécialisé-obligatoire-motricité-mutualisée).
+
+| Bloc UI | Aspirateur | AGV et porte-palette | Transpalette |
+|---|---|---|---|
+| Déplacement | Arrêt, cycle, signal, points, vitesse, attentes, circuit, détour | Idem + R-01 dessus si rides | Idem aspirateur |
+| Suivre et porter | Rien, suit R-01, sur demande; distance et vitesse hors trajet | Idem + porte caisse, caisse compatible, lieu de dépose | Idem AGV, sans R-01 dessus |
+| Mouvements du modèle | Corps, tourelle et brosse du rig existant | Corps, roues; charge contrôlée par gameplay | Corps / locomotion selon rig; charge gameplay |
+| Réactions | Automatismes de route et tâches; ordres follow/stay/return et événements Courier compatibles si activés | Idem, plus carry/drop et événements de charge si actives | Idem selon capacité réelle |
+| Diagnostic | Trajet / blocage / détour, route ou Courier propriétaire | Idem + statut et refus caisse, attente ascenseur | Idem selon capacité réelle |
+
+L'aspirateur dispose d'une brosse/tourelle animées, non d'une fonction nettoyage ou cartographie de jeu. Aucun faux capteur de détection ou réglage d'œil libre. Le panneau ne transforme pas les 120°/s du modèle en champ physique modifiable. L'AGV utilise `mobileRobot.load` et les filtres existants : 80 kg et 0,8 m pour l'AGV, 300 kg et 1,3 m pour AGV porte-palette/transpalette. Le plan ne déduit pas la navigabilité d'un trajet dessiné. Les chaînes de production et le passage dans les ascenseurs restent soumis aux contraintes déjà implémentées.
+
+**Trois parcours à privilégier ; sans graphe obligatoire :**
+1. Aspirateur décoratif mobile : sélectionner, choisir cycle → tracer points → définir vitesse/attentes → choisir arrêt ou détour → tester. Pas de FSM ni Courier requis.
+2. Aspirateur companion non articulé : garder trajet ou aucun, activer explicitement Suivre R-01 / Sur demande, créer une règle existante follow/stay/return ; le diagnostic distingue Courier et trajet. Une perte de chemin Courier n'est pas un événement « obstacle vu » du trajet.
+3. AGV logistique : trajet ou attente, activer Courier sur demande, choisir caisse/dépose, lier un signal, tester prise/dépose/retour; une FSM est optionnelle pour décider quand envoyer ces ordres. Aucune duplication des actions de transport dans Personnages.
+
+Le modèle de liste à gauche filtre par famille (mobiles/articulés/joueur), relation et pièce; le groupe logistique évite de mélanger les variantes. Dans la vraie UI, les pièces proviennent du niveau (pas de groupe fixe artificiel). Le profil du modèle est toujours déterminé par le registre et non par un filtre ou un nom affiché.
+
+**Maquette V1.1 :** les 10 acteurs exemples sont sélectionnables; plan nominal cliquable, ajout et retrait de points, surcharges de vitesse/attente, modes de trajet et de tâche illustrés, filtres famille, silhouettes distinctes, inspecteur adapté, bibliothèque et liens contextualisés. Les changements sont locaux et ne peuvent pas lancer de test réel ni écrire Room. Les modèles et parcours sont des exemples de conception et non des résultats de validation moteur.
 
 ### 5.3 Gestes, articulations et « mix » des mouvements
 
@@ -231,7 +278,7 @@ Informations utiles : état courant/temps, dernier événement, condition vraie/
 | `src/apps/mesh-editor/index.ts` | Conventions de page, rendu partagé, cycle de vie (pas son historique asset) |
 | `src/apps/sound-editor/index.ts` | Page dédiée et plan/sélection réutilisables, liens `openLogic` et Room commun |
 | `sandbox-editor.ts`, `robotSelected`, `selectRobot` | Source unique, sélection identique, transactions et undo |
-| `robot-settings`, sections mobile/companion/slime, `route-tool` | Extraire les contrôles réellement utiles ; mêmes validateurs et écritures |
+| `robot-settings`, sections mobile/companion/slime, `platform-panel.ts` et `way-tool.ts` | Extraire les contrôles réellement utiles ; mêmes validateurs et écritures |
 | `puppets.ts`, `momentChoice` / `setMoment`, Animer | Gestes et moments compatibles, création ou édition du fichier exact, vrais clips |
 | `content/level-logic.ts`, `builtinBehaviours`, `levelReview`, `openLogic` | Même logique visible, mêmes diagnostics, navigation par IDs |
 | `runtime/families.ts`, `Reactions`, moteurs spécialisés | FSM bornée qui décide et appelle des blocs existants ; familles optionnelles, aucune simulation dupliquée |
@@ -270,7 +317,10 @@ Les valeurs ci-dessous sont des objectifs de conception mesurables, non des rés
 
 | Parcours | Critère d'acceptation |
 |---|---|
-| Sélection chien depuis Construire | Une action de renvoi ; même instance et caméra cadrable ; retour sans perte de sélection |
+| Sélection aspirateur/AGV/chien depuis Construire | Une action de renvoi ; même instance et caméra cadrable ; retour sans perte de sélection |
+| Tracer un aspirateur simple | Dans Mouvements, sélectionner trajet, ajouter/retirer point et régler segment/attente ; même route dans Construire et Animer ; aucune FSM obligatoire |
+| Suivre / porter | Aspirateur : suivre, arrêt/retour sans caisse ; AGV : signal et charge compatible, refus explicite d'une caisse invalide ; même règle Orchestrer |
+| Variantes logistiques | AGV porte-palette/transpalette : différences de charge et R-01 dessus correctes ; aucun champ de transport sur aspirateur |
 | Régler regard et portée | À partir de la fiche en ≤ 2 changements de sous-vue ; moteur réellement modifié, unité et valeur visible, undo global |
 | Choisir / ouvrir un geste | Geste compatible depuis Mouvements, clip exact Animer en un renvoi ; revenir au chien |
 | Faire réagir au joueur | Créer/associer un moment simple sans graphe ni code, même réaction visible Orchestrer |
@@ -285,10 +335,10 @@ En complément : tests de focus et de libellés, erreur/règle liée accessible 
 
 ## 11. Ordre de réalisation et arbitrages UX à valider
 
-Respecter les lots PERS-A à PERS-F ; commencer par une tranche interactive chien + R-01, puis étendre via le registre. Aucun déploiement moteur de cette étude seule.
+Respecter les lots PERS-A à PERS-F ; commencer par une tranche interactive aspirateur + AGV (trajets et tâches, simples à valider), accès R-01, puis chien et les autres variantes via le registre. Aucun déploiement moteur de cette étude seule.
 
-1. Socle page, listes, modes adaptés, sélection et renvois.
-2. Déplacement / perception / gestes / interactions : composants mutualisés et matrice des canaux, tests croisés.
+1. Socle page, listes et filtres, modes adaptés, sélection aspirateur/AGV/R-01/chien et renvois.
+2. Robots mobiles d'abord : route, tâche, source, points/segments, matrice des variantes ; puis perception et gestes des personnages articulés. Tests croisés de tous les composants.
 3. Éditer moments puis FSM en Liste, Schéma en projection ; événements/conditions/actions Orchestrer, réutilisation et références.
 4. Physique R-01 et héritage. Lots 3 et 4 sont obligatoires en V1.
 5. Diagnostic réel, instrumentation et conflits ; test de coexistence par famille.
@@ -301,7 +351,7 @@ Décisions UI proposées à revoir avec l'auteur :
 - catégorie Modèles à gauche donnant accès au catalogue et au placement existant ;
 - diagnostic contextuel dans le vrai test, pas de seconde simulation.
 
-La maquette sert à vérifier ces choix de parcours et la lisibilité. Les aspects non testés sur le Lab réel (dimensions définitives, réutilisation de preview/ciblage, overlays live en Tester et saisie par famille) devront être vérifiés au lot PERS-A/B/E. La maquette n'engage pas de nouveaux champs gameplay, ne mesure pas de FPS et n'implémente aucune fonctionnalité du jeu.
+La maquette V1.1 sert à vérifier ces choix de parcours et la lisibilité; vérification JS hors moteur uniquement. Aucun test visuel en navigateur n'a été exécuté si le navigateur de l'environnement n'est pas disponible. Les aspects non testés sur le Lab réel (dimensions définitives, réutilisation de preview/ciblage, overlays live en Tester et saisie par famille) devront être vérifiés au lot PERS-A/B/E. La maquette n'engage pas de nouveaux champs gameplay, ne mesure pas de FPS et n'implémente aucune fonctionnalité du jeu.
 
 ## Sources
 
