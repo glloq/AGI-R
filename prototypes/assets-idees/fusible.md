@@ -1,6 +1,6 @@
 # Fusible — proposition d'ennemi mobile
 
-Le prototype reprend le lapin mis de côté pour exploration, sur deux chenilles continues inspirées de R-01 et un châssis central. Aucun bras. Taille nominale 0,70 m du sol aux antennes. Le GLB de prévisualisation a 482 triangles et 7 maillages. Nœuds statiques : body, track_L, track_R. Trois pivots Y avec extras agirRole/agirAxis/agirTravel selon docs/37 : PIVOT_head (cou), PIVOT_ear_L et PIVOT_ear_R (sur la tête). Le nez carré (nose, indicateur rouge isolé) et les deux oreilles sont des enfants du pivot de tête : ils suivent sa rotation, puis les oreilles pivotent indépendamment sur leur embase. Indices de détection visibles même hors mode audio.
+Le prototype reprend le lapin mis de côté pour exploration, sur deux chenilles continues inspirées de R-01 et un châssis central. Aucun bras. Taille nominale 0,70 m du sol aux antennes. Le GLB de prévisualisation a 540 triangles et 7 maillages. Nœuds statiques : body, track_L, track_R. Trois pivots Y avec extras agirRole/agirAxis/agirTravel selon docs/37 : PIVOT_head (cou), PIVOT_ear_L et PIVOT_ear_R (sur la tête). V5 : tête cubique avec angles légèrement adoucis, grands yeux jaunes, cou plus court et axes métalliques des oreilles apparents. Le nez carré (nose, indicateur rouge isolé) et les deux oreilles sont des enfants du pivot de tête : ils suivent sa rotation, puis les oreilles pivotent indépendamment sur leur embase. Indices de détection visibles même hors mode audio.
 
 ## États proposés, valeurs initiales à régler
 

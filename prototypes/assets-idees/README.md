@@ -21,11 +21,11 @@ Tous : GLB 2.0 autonome, axe Y haut, Z avant, origine au sol et centre XZ, unit�
 ## En attente de validation
 
 La galerie autonome preview.html rassemble seulement les deux prototypes à revoir, exportables individuellement :
-- Masque ancien (897 triangles) : front large, menton resserré, bois verdâtre veiné, ouvertures ovales, bande d'acier patinée et rivetée. Inspiration visuelle : accessoire du film The Mask, adaptation avec sceau Z.
-- Fusible (482 triangles) : chenilles continues type R-01, cou apparent, nez carré, trois pivots Y hiérarchisés, pilotage manuel et démo d'alerte. Voir [fusible.md](fusible.md).
+- Masque ancien (428 triangles, contre 897 en V4) : front large, menton resserré, ouvertures ovales et bande d'acier patinée rivetée. Le veinage est transféré vers une texture procédurale PNG indexée 64 × 64 px de 2 240 octets, intégrée au GLB (deux maillages, bois et métal). Inspiration visuelle : accessoire du film The Mask, adaptation avec sceau Z.
+- Fusible (540 triangles) : chenilles continues type R-01, tête cubique adoucie, yeux agrandis, cou court, axes métalliques visibles, nez carré et trois pivots Y hiérarchisés, pilotage manuel et démo d'alerte. Voir [fusible.md](fusible.md).
 
 Les GLB des prototypes ne sont pas inclus dans validated/. Ils sont générés à la demande dans la galerie. Aucun modèle rejeté n'est livré.
 
 ## Vérification
 
-TV : export de la source V3 conservée. Trois GLB vérifiés (entêtes, offsets et tailles de buffers, indices, normales finies unitaires, UV écran, hiérarchie des pivots), rendus CPU sous quatre angles dont pose articulée. Les transitions du prototype et les trois contrôles manuels ont été testés en JS. Navigateur complet et Lab non testés, aucun benchmark sur PC modeste.
+Deux GLB prototypes vérifiés (entêtes, offsets et tailles de buffers, indices, normales finies unitaires, UV du bois, PNG embarqué 64 × 64 et hiérarchie des pivots), rendus CPU sous quatre angles dont pose articulée. Les cinq GLB validés restent inchangés. Les transitions du prototype et les trois contrôles manuels ont été testés en JS. Navigateur complet et Lab non testés, aucun benchmark sur PC modeste.
