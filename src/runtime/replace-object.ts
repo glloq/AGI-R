@@ -31,8 +31,34 @@ export function replaceRefusal(entity: Entity): string | undefined {
   return undefined;
 }
 
+/** What a catalogue value makes, as far as the choice goes: always the same, so worked out once per visit. */
+interface Made { readonly mount: ReturnType<typeof pieceMount>; readonly mechanism: Entity['mechanism']; /** Posters, sockets, the capsule and the plan's own parts never take a place. */ readonly never: boolean }
+const made = new Map<string, Made>();
+function madeBy(value: string): Made {
+  let facts = made.get(value);
+  if (!facts) {
+    const piece = createPiece({ entities: [] }, value);
+    const type = piece.mechanism?.type;
+    facts = { mount: pieceMount(value), mechanism: piece.mechanism, never: Boolean(piece.structure) || type === 'decal' || type === 'socket' || type === 'capsule' };
+    // An imported model can change while the Lab is open.
+    if (!value.startsWith('model:')) made.set(value, facts);
+  }
+  return facts;
+}
+
+/**
+ * Whether `value` can take the place of `old`, without working out where: asked of the whole
+ * catalogue when the window opens, while finding a free place tests every object of the level.
+ */
+function fits(room: Pick<Room, 'links'>, old: Entity, value: string): boolean {
+  if (replaceRefusal(old)) return false;
+  const facts = madeBy(value);
+  if (facts.never || (facts.mount !== 'any' && pieceMount(valueOf(old)) !== facts.mount)) return false;
+  return keepsWires(room, old, facts);
+}
+
 /** Whether the wires of `old` still have their plugs on a mechanism of this type. */
-function keepsWires(room: Pick<Room, 'links'>, old: Entity, next: Entity): boolean {
+function keepsWires(room: Pick<Room, 'links'>, old: Entity, next: Pick<Entity, 'mechanism'>): boolean {
   const mine = room.links.filter(link => link.from === old.id || link.to === old.id);
   if (next.mechanism?.type === old.mechanism?.type) return true;
   const had = old.mechanism && ports[old.mechanism.type];
@@ -44,12 +70,9 @@ function keepsWires(room: Pick<Room, 'links'>, old: Entity, next: Entity): boole
 
 /** The new object for `value` in the place of `old`; undefined when the value cannot take it. */
 export function replacement(room: Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'robotScale'>>, old: Entity, value: string): Entity | undefined {
-  if (replaceRefusal(old)) return undefined;
+  if (!fits(room, old, value)) return undefined;
   const mount = pieceMount(value);
-  if (mount !== 'any' && pieceMount(valueOf(old)) !== mount) return undefined;
   let piece = createPiece({ ...room, entities: [] } as unknown as Room, value);
-  if (piece.structure || piece.mechanism?.type === 'decal' || piece.mechanism?.type === 'socket' || piece.mechanism?.type === 'capsule') return undefined;
-  if (!keepsWires(room, old, piece)) return undefined;
   // The same way round.
   piece = rotateEntity(piece, old.yaw ?? 0);
   if (old.angle && freelyTurnable(piece)) piece = turnEntity(piece, old.angle);
@@ -123,6 +146,6 @@ export function replaceChoices(room: Room, olds: readonly Entity[]): ReplaceChoi
   const sorted = [...new Set([...shelf, ...sections.flat()])].filter(item => labels.has(item) && item !== value);
   const work = first.mechanism?.type;
   const near = (item: string) => shelf.has(item) || (work !== undefined && item.startsWith('kit:') && functionalDefault(item.slice(4) as Parameters<typeof functionalDefault>[0])?.type === work);
-  return sorted.filter(item => olds.every(old => replacement(room, old, item) !== undefined))
+  return sorted.filter(item => olds.every(old => fits(room, old, item)))
     .map(item => ({ value: item, label: labels.get(item)!, near: near(item) })).sort((a, b) => Number(b.near) - Number(a.near));
 }
