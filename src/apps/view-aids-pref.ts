@@ -46,14 +46,16 @@ export interface ViewAids {
   readonly storey: boolean;
   /** Detection zones drawn in the view (greg, 2026-12-23): shown by default. */
   readonly zones: boolean;
+  /** Notes of the authors pinned in the view (docs/234): shown by default. */
+  readonly notes: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false, zones: true };
+const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false, zones: true, notes: true };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true, zones: saved.zones !== false };
+    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true, zones: saved.zones !== false, notes: saved.notes !== false };
   } catch {
     return DEFAULTS;
   }

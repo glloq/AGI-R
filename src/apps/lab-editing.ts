@@ -209,6 +209,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       openTool('rooms');
     },
     selectRoute: id => editor.selectRoute(id),
+    chooseNote: id => {
+      levelDialog?.close();
+      editor.chooseNote(id, true);
+    },
     // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
     openOpening: id => {
       openTool('doors');

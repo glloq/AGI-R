@@ -20,6 +20,7 @@ import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
 import { mountDoorTool } from './door-tool';
 import { mountRoomTool } from './room-tool';
 import { mountTeleportTool } from './teleport-tool';
+import { mountNoteTool } from './note-tool';
 import { mountConveyorTool } from './conveyor-tool';
 import './route-window.css';
 
@@ -45,6 +46,10 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   inspectTool?(settings: HTMLElement | undefined): void;
   /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
   viewHeight?(y: number): void;
+  /** Brings the camera's pivot to a place (a note chosen in the list). */
+  look?(point: Vec3): void;
+  /** Whether the storey at that height is shown (« Étage seul »). */
+  inSight?(y: number): boolean;
   viewWhole?(centre: readonly [number, number, number], radius: number): void;
 }
 
@@ -131,6 +136,7 @@ export type ToolEntry = (
   | { readonly kind: 'duct'; readonly key: 'ducts'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'doors'; readonly key: 'doors'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'rooms'; readonly key: 'rooms'; readonly name: string; readonly help: string; readonly picture: string }
+  | { readonly kind: 'notes'; readonly key: 'notes'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'teleport'; readonly key: 'teleport'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'soon'; readonly key: string; readonly name: string; readonly help: string; readonly picture: string }
 ) & {
@@ -172,7 +178,10 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue, à tous les étages, puis glissés où l’on veut',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     family('stairs')] },
-  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
+  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience'),
+    // NOTES-1 (docs/234): what the authors write to each other in the level, never in play.
+    { kind: 'notes', key: 'notes', name: 'Notes d’auteur', help: 'un mot posé dans le niveau pour vous ou un autre auteur (à finir, à changer) ; jamais dans le jeu',
+      picture: g('<path d="M16 6 H56 V28 L46 38 H16 Z"/><path d="M56 28 H46 V38"/><path d="M23 15 H49 M23 23 H41" stroke-width="2"/>') }] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
   { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('level'), family('actuator'), family('platform'), family('minigame'), family('enemy'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
@@ -182,7 +191,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */
-export const railSelector = (tool: ToolEntry) => tool.kind === 'route' ? `[data-route-tool="${tool.key}"]` : tool.kind === 'duct' ? '[data-route-duct]' : tool.kind === 'doors' ? '[data-route-doors]' : tool.kind === 'rooms' ? '[data-route-rooms]' : tool.kind === 'teleport' ? '[data-route-teleport]' : tool.kind === 'equipment' ? `[data-route-equipment="${tool.key}"]` : `[data-route-soon="${tool.key}"]`;
+export const railSelector = (tool: ToolEntry) => tool.kind === 'route' ? `[data-route-tool="${tool.key}"]` : tool.kind === 'duct' ? '[data-route-duct]' : tool.kind === 'doors' ? '[data-route-doors]' : tool.kind === 'rooms' ? '[data-route-rooms]' : tool.kind === 'teleport' ? '[data-route-teleport]' : tool.kind === 'notes' ? '[data-route-notes]' : tool.kind === 'equipment' ? `[data-route-equipment="${tool.key}"]` : `[data-route-soon="${tool.key}"]`;
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
   : rule.kind === 'top' ? 'du dessus de l’un au dessus de l’autre'
@@ -334,6 +343,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         ? `<button type="button" class="route-rail-button" data-route-duct aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
       : tool.kind === 'teleport'
         ? `<button type="button" class="route-rail-button" data-route-teleport aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
+      : tool.kind === 'notes'
+        ? `<button type="button" class="route-rail-button" data-route-notes aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
       : tool.kind === 'rooms'
         ? `<button type="button" class="route-rail-button" data-route-rooms aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
       : tool.kind === 'doors'
@@ -368,6 +379,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (settings && lines.selected !== undefined) lines.select(undefined);
     if (settings && tubes.selected !== undefined) tubes.select(undefined);
     placePanel();
+    if (settings) noteTool.unchoose();
     host.inspectTool?.(settings);
   };
   /** The route whose settings are in the inspector. */
@@ -384,6 +396,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     }
     roomTool.unchoose();
     ductTool.unchoose();
+    noteTool.unchoose();
     host.inspectTool(panel);
   }
   /** The model last used of each tool, or its first. */
@@ -452,7 +465,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ductsOpen = false;
     doorsOpen = false;
     roomsOpen = false;
-    trapsOpen = false;
+    trapsOpen = notesOpen = false;
     if (active) host.leave();
     renderSide();
   };
@@ -496,6 +509,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   // « Pièces » (lot PIECES-1): rooms, walls and pillars of the floor plan shaped in the view.
   let roomsOpen = false;
   let trapsOpen = false;
+  let notesOpen = false;
   const roomTool = mountRoomTool(stage, {
     refused,
     room: host.room,
@@ -537,11 +551,53 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       renderSide();
     }
   }).observe(teleportTool.element);
+  // « Notes d'auteur » (docs/234): pinned over the view whatever tool is open, written in the inspector.
+  const noteTool = mountNoteTool(stage, {
+    refused,
+    room: host.room,
+    commit: room => host.commit(room),
+    ray: host.ray,
+    project: host.project,
+    surfaces: host.surfaces,
+    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => {
+      // One choice at a time: the route, the room or the duct chosen lets go first.
+      if (settings) {
+        if (lines.selected !== undefined) lines.select(undefined);
+        if (tubes.selected !== undefined) tubes.select(undefined);
+        placePanel();
+        roomTool.unchoose();
+        ductTool.unchoose();
+      }
+      host.inspectTool!(settings);
+    } } : {}),
+    show3d: () => host.show3d?.(),
+    look: point => host.look?.(point),
+    inSight: y => host.inSight?.(y) !== false,
+  });
+  sq<HTMLElement>('.route-side-main').append(noteTool.element);
+  // Another tab of the left column: the next click is not for a note any more.
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
+    if (notesOpen && !noteTool.element.getClientRects().length) {
+      notesOpen = false;
+      renderSide();
+    }
+  }).observe(noteTool.element);
+  sq<HTMLButtonElement>('[data-route-notes]').onclick = () => {
+    equipment = undefined;
+    ductsOpen = false;
+    doorsOpen = false;
+    roomsOpen = false;
+    trapsOpen = false;
+    notesOpen = true;
+    if (active) host.leave();
+    renderSide();
+  };
   sq<HTMLButtonElement>('[data-route-teleport]').onclick = () => {
     equipment = undefined;
     ductsOpen = false;
     doorsOpen = false;
     roomsOpen = false;
+    notesOpen = false;
     trapsOpen = true;
     if (active) host.leave();
     renderSide();
@@ -550,7 +606,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     equipment = undefined;
     ductsOpen = false;
     doorsOpen = false;
-    trapsOpen = false;
+    trapsOpen = notesOpen = false;
     roomsOpen = true;
     if (active) host.leave();
     renderSide();
@@ -559,7 +615,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     equipment = undefined;
     ductsOpen = false;
     roomsOpen = false;
-    trapsOpen = false;
+    trapsOpen = notesOpen = false;
     doorsOpen = true;
     if (active) host.leave();
     renderSide();
@@ -579,7 +635,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     equipment = undefined;
     doorsOpen = false;
     roomsOpen = false;
-    trapsOpen = false;
+    trapsOpen = notesOpen = false;
     ductsOpen = true;
     if (active) host.leave();
     renderSide();
@@ -590,7 +646,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ductsOpen = false;
     doorsOpen = false;
     roomsOpen = false;
-    trapsOpen = false;
+    trapsOpen = notesOpen = false;
     const chosen = button.dataset.routeTool as RouteFamily;
     if (!active) return draw(assetOfFamily(chosen), modelOf(chosen).id);
     // Railings and low walls share their settings: each tool comes back with a model of its own.
@@ -777,8 +833,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       ductsOpen = false;
       doorsOpen = false;
       roomsOpen = false;
-      trapsOpen = false;
-    trapsOpen = false;
+      trapsOpen = notesOpen = false;
     }
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
     // The glowing lines belong to « Lampes » (LAMPES-1): its button stays pressed while they are drawn.
@@ -787,7 +842,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     sq<HTMLButtonElement>('[data-route-doors]').setAttribute('aria-pressed', String(doorsOpen));
     sq<HTMLButtonElement>('[data-route-rooms]').setAttribute('aria-pressed', String(roomsOpen));
     sq<HTMLButtonElement>('[data-route-teleport]').setAttribute('aria-pressed', String(trapsOpen));
-    for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen;
+    sq<HTMLButtonElement>('[data-route-notes]').setAttribute('aria-pressed', String(notesOpen));
+    for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen || notesOpen;
     equipmentSide.element.hidden = equipment === undefined;
     platformTabs.hidden = !isPlatformTab(equipment);
     for (const tab of platformTabs.querySelectorAll<HTMLButtonElement>('[data-platform-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.platformTab === equipment));
@@ -805,6 +861,12 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     roomTool.setOpen(roomsOpen || climb);
     if (climb) host.show3d?.();
     teleportTool.setOpen(trapsOpen);
+    noteTool.setOpen(notesOpen);
+    if (notesOpen) {
+      host.show3d?.();
+      familyTitle.textContent = 'Notes d’auteur';
+      return;
+    }
     if (trapsOpen) {
       host.show3d?.();
       familyTitle.textContent = 'Pièges de téléportation';
@@ -898,7 +960,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     renderSide();
     const chosenId = lines.selected ?? tubes.selected;
     // The next route's settings are not for speakers, cameras or ducts: their own part of the panel.
-    const elsewhere = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen;
+    const elsewhere = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen || notesOpen;
     panel.hidden = chosenId === undefined && (!active || elsewhere);
     leaveButton.hidden = !active;
     sq<HTMLElement>('[data-route-chosen-hint]').hidden = !host.inspectTool || chosenId === undefined || elsewhere;
@@ -1022,6 +1084,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       if (id === undefined) {
         roomTool.unchoose();
         ductTool.unchoose();
+        noteTool.unchoose();
       }
     },
     roomChanged() {
@@ -1032,10 +1095,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       doorTool.roomChanged();
       roomTool.roomChanged();
       teleportTool.roomChanged();
+      noteTool.roomChanged();
       render();
     },
     pointerDown(event: PointerEvent, toolName: string) {
-      if (conveyorTool.pointerDown(event) || ductTool.pointerDown(event) || doorTool.pointerDown(event) || roomTool.pointerDown(event) || teleportTool.pointerDown(event)) return true;
+      if (noteTool.pointerDown(event) || conveyorTool.pointerDown(event) || ductTool.pointerDown(event) || doorTool.pointerDown(event) || roomTool.pointerDown(event) || teleportTool.pointerDown(event)) return true;
       if (active && method === 'connect' && event.button === 0 && event.target instanceof HTMLCanvasElement && !event.altKey) {
         // A chosen route's crosses still move its points.
         const owner = profile === 'floor-line' ? lines : tubes;
@@ -1086,7 +1150,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return parts.some(item => item.pointerUp(event, keep));
     },
     keyDown(event: KeyboardEvent) {
-      if (conveyorTool.keyDown(event) || ductTool.keyDown(event) || roomTool.keyDown(event) || teleportTool.keyDown(event)) return true;
+      if (noteTool.keyDown(event) || conveyorTool.keyDown(event) || ductTool.keyDown(event) || roomTool.keyDown(event) || teleportTool.keyDown(event)) return true;
       if (active && method === 'connect' && first && event.key === 'Escape') {
         first = undefined;
         render();
@@ -1104,6 +1168,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       lines.probe();
       tubes.probe();
     },
+    /** The « Notes d'auteur » tool of the side, and its pins. */
+    notes: noteTool,
     /** The « Portes » tool of the side. */
     doors: doorTool,
     /** The « Conduits » tool of the side (lot CD-1). */
@@ -1121,13 +1187,13 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       ductsOpen = false;
       doorsOpen = false;
       roomsOpen = false;
-      trapsOpen = false;
-    trapsOpen = false;
+      trapsOpen = notesOpen = false;
       ductTool.setOpen(false);
       conveyorTool.setOpen(false);
       doorTool.setOpen(false);
       roomTool.setOpen(false);
       teleportTool.setOpen(false);
+      noteTool.hide();
       first = hovered = undefined;
       lineRoutes = tubeRoutes = undefined;
       lines.hide();

@@ -70,6 +70,12 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     sources.set(id, '');
   }
 
+  /** A room changed outside the editor (a note written during a test): kept like the others. */
+  function noted(room: Room) {
+    if (!sources.has(room.id)) sources.set(room.id, '');
+    keeper.note(room, true);
+  }
+
   /** The room went to a file (« Exporter »): it is saved there, its draft goes. */
   function exported(room: Room) {
     sources.set(room.id, JSON.stringify(room));
@@ -182,6 +188,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     changed,
     loaded,
     unsaved,
+    noted,
     exported,
     /** Lists the rooms kept again (after a scene is loaded, when « Charger » opens). */
     refresh,
