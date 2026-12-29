@@ -232,8 +232,8 @@ type Route = NonNullable<Entity['route']>;
 
 /** Drops the settings of points left empty (the defaults then apply), and the list when none is left. */
 function withoutLegs(route: Route): Route {
-  const legs = route.legs?.slice(0, route.points.length).map(leg => ({ ...(leg.speed !== undefined ? { speed: leg.speed } : {}), ...(leg.wait !== undefined ? { wait: leg.wait } : {}), ...(leg.on !== undefined ? { on: leg.on } : {}) }));
-  const bare = (leg: NonNullable<Route['legs']>[number]) => leg.speed === undefined && leg.wait === undefined && leg.on === undefined;
+  const legs = route.legs?.slice(0, route.points.length).map(leg => ({ ...(leg.speed !== undefined ? { speed: leg.speed } : {}), ...(leg.wait !== undefined ? { wait: leg.wait } : {}), ...(leg.on !== undefined ? { on: leg.on } : {}), ...(leg.play !== undefined ? { play: leg.play } : {}) }));
+  const bare = (leg: NonNullable<Route['legs']>[number]) => leg.speed === undefined && leg.wait === undefined && leg.on === undefined && leg.play === undefined;
   const { legs: _legs, ...rest } = route;
   void _legs;
   if (!legs?.some(leg => !bare(leg))) return rest;
@@ -299,6 +299,8 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
       points: current?.points ?? (robot ? firstPoints(entity, robot) : [[2, 0, 0]]), speed: current?.speed ?? robot?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
       ...(current?.legs ? { legs: current.legs } : {}),
       ...(current?.around ? { around: current.around } : {}),
+      ...(current?.play ? { play: current.play } : {}),
+      ...(current?.move ? { move: current.move } : {}),
       ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
       ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
     });

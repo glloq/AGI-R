@@ -28,6 +28,8 @@ import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { mountCameraTool } from './camera-tool';
 import { keyCamera, shotAt, viewAt } from '../../content/animation/camera-edit';
+import { frontYaw } from '../../runtime/facing';
+import { EDITOR_LIMITS } from '../../runtime/orbit-camera';
 import type { CameraPose } from '../../runtime/animation/engine';
 import type { EditLight } from '../../rendering/view';
 import { button, el, hint } from '../dom';
@@ -52,7 +54,12 @@ import type { Aid, Editor, Session, Workbench } from './workbench';
 import { trackConflicts } from './conflicts';
 import { mountBudget } from './budget';
 import { itemText } from './item-text';
+import { movesCharacter } from '../../content/characters';
+import { robotObject, robotObjectId } from '../robot-object';
 import { mountViewPlace, type ViewPlace } from './view-place';
+
+/** The character « Personnages » animates (undefined: R-01). */
+export interface AnimationVisit { readonly subject: string | undefined }
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -203,12 +210,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const heads = q('[data-anim-heads]');
   const addSelect = q<HTMLSelectElement>('[data-anim-add]');
   const lifetime = new AbortController();
-  const prefs = loadPrefs();
+  const ownPrefs = loadPrefs();
+  let prefs = ownPrefs;
+  /**
+   * « Personnages », (docs/238 § 6): the same editor, opened on one character
+   * shown alone, inside that atelier: its header button stays off, its layout is its own.
+   */
+  let visit: AnimationVisit | undefined;
   // While the level plays the game comes first: the dock starts folded (its bar stays, to unfold
   // the test tools on demand). While editing, it is never folded: the 3D view gives way instead.
   let testOpen = false;
   const dockFolded = () => !editor.editing && !testOpen;
-  const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Private browsing: the panel still works, with its default layout next time. */ } };
+  const savePrefs = () => { if (visit) return; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Private browsing: the panel still works, with its default layout next time. */ } };
 
   // Over the view, bottom left: where the preview looks (docs/39 § 10.2). Its own element of the stage, shown with the mode.
   const stage = host.querySelector<HTMLElement>('.stage')!;
@@ -250,6 +263,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let looking: string | undefined;
   let cameraView = false;
   let speed = 1;
+  /** A gesture tried on the character: the animation open comes back after it. */
+  let demoing = false;
   let testSpeed = 1;
   let ticks = 0;
   let wasRunning = false;
@@ -416,6 +431,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current) return;
     preview = new AnimationPreview(workingRoom(current), robotStart());
     preview.speed = speed;
+    demoing = false;
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
     const session = lab.session();
@@ -589,6 +605,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const open = clip();
     const robot = preview?.robot.position;
     const top = prefs.view === 'top';
+    const start = visit && visit.subject === undefined ? robotObject(current) ?? entityOf(robotObjectId(current)) : undefined;
+    if (start && prefs.view === 'robot') {
+      // « Personnages »: R-01 where the view draws it, seen from its front.
+      const placed = frame(boundsOf([{ position: start.position, size: [0.45, 0.5, 0.45] }])!, false, stage.clientWidth / Math.max(1, stage.clientHeight));
+      session.edit.focus(placed.focus);
+      session.orbit = { yaw: session.orbit.yaw, pitch: 0.35, distance: placed.distance * 0.75, tilt: 0 };
+      return;
+    }
     if (prefs.view === 'robot' && robot) {
       session.edit.focus([robot[0], robot[1] + 0.3, robot[2]]);
       session.orbit = { yaw: session.orbit.yaw, pitch: 0.55, distance: 2.4, tilt: 0 };
@@ -604,7 +628,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     const placed = frame(bounds, top, stage.clientWidth / Math.max(1, stage.clientHeight));
     session.edit.focus(placed.focus);
-    session.orbit = { yaw: top ? 0 : session.orbit.yaw, pitch: placed.pitch, distance: placed.distance, tilt: 0 };
+    // Alone, it fills the view.
+    session.orbit = { yaw: top ? 0 : session.orbit.yaw, pitch: visit ? 0.35 : placed.pitch, distance: visit ? Math.max(EDITOR_LIMITS.minDistance, (placed.distance - 0.9) * 1.15 + 0.35) : placed.distance, tilt: 0 };
   }
   /** The view asked for in the list over the preview: a framing, the animation's camera, or a virtual camera. */
   function setView(choice: string) {
@@ -671,6 +696,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     if (!running) renderBar();
     wasRunning = running;
+    if (!running && demoing) { rebuildPreview(); renderBar(); }
   }
 
   /** The camera is set at the play head: its chosen key leaves with it, the one under the head is taken. */
@@ -684,6 +710,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function seek(next: number, light = false) {
     setLive(false);
+    if (demoing) rebuildPreview();
     const current = clip();
     if (!current) return;
     time = round3(Math.max(0, Math.min(current.duration, next)));
@@ -711,6 +738,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function play() {
     setLive(false);
+    if (demoing) rebuildPreview();
     const current = clip();
     if (!current || !preview) return;
     if (preview.running) {
@@ -727,6 +755,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
   function stop() {
     setLive(false);
+    if (demoing) rebuildPreview();
     if (!preview) return;
     preview.stop();
     time = 0;
@@ -1174,6 +1203,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     time = 0;
     cameraView = false;
     if (editor.editing) rebuildPreview();
+    if (visit) { applyLayout(); tell(''); }
     applyView();
     render();
   }
@@ -1472,10 +1502,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     return counted.count;
   }
 
+  /** The animations of the character visited; the one just made, still empty, among them. */
+  const visitClips = () => animations().clips.filter(item => item.id === clipId || (visit && movesCharacter(item, visit.subject)));
+
   function renderBar() {
     const editing = editor.editing;
     const current = clip();
-    const clips = animations().clips;
+    const clips = visit ? visitClips() : animations().clips;
     clipSelect.replaceChildren(...(clips.length ? clips.map(item => new Option(item.label, item.id, false, item.id === clipId)) : [new Option(editing ? 'Aucune animation' : 'Test du niveau', '')]));
     // Its name is cut in a narrow bar: the whole name on hover (ANIMER-6).
     clipSelect.title = `Animation ouverte : ${clips.find(item => item.id === clipId)?.label ?? 'aucune'}`;
@@ -1659,7 +1692,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shownRoom = current;
       wasEditing = editing;
       if (editing && current) {
-        if (!findClip(current.animations, clipId)) { clipId = current.animations?.clips[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
+        if (!findClip(current.animations, clipId)) { clipId = (visit ? visitClips() : current.animations?.clips ?? [])[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
         const open = clip();
         if (!findTrack(open, activeTrack)) activeTrack = undefined;
         time = Math.min(time, open?.duration ?? 0);
@@ -1715,7 +1748,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const current = room();
     if (!current) return;
     if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Un niveau a au plus ${ANIMATION_LIMITS.clips} animations.`);
-    const made = newClip(current.animations, `Animation ${animations().clips.length + 1}`);
+    const made = newClip(current.animations, visit ? `Mouvement ${visitClips().length + 1} · ${visit.subject === undefined ? 'R-01' : entityOf(visit.subject)?.label ?? visit.subject}`.slice(0, 60) : `Animation ${animations().clips.length + 1}`);
     // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
     const picked = bench.selected();
     const next = picked.length
@@ -1811,7 +1844,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // 22: the page’s foot and the Lab’s own bar, which covered the last line (LIENS-13).
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 22);
     // While the level plays the view comes first: the dock only carries the test tools.
-    const share = editor.editing ? prefs.share : Math.min(prefs.share, 0.34);
+    // « Personnages », no movement open: the character has nearly all the room.
+    const share = visit?.subject !== undefined && !clip() ? SHARE.min : editor.editing ? prefs.share : Math.min(prefs.share, 0.34);
     // While editing, the view stands in the inspector unless the author wants it over the timeline.
     // A window of one column has no inspector beside the timeline: the view keeps its place there.
     const stacked = window.innerWidth <= ONE_COLUMN;
@@ -1833,7 +1867,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     wide.hidden = side;
     grip.hidden = side;
     const placeButton = q<HTMLButtonElement>('[data-anim-place]');
-    placeButton.hidden = !editor.editing || stacked;
+    placeButton.hidden = !editor.editing || stacked || visit !== undefined;
     placeButton.setAttribute('aria-pressed', String(!side));
     placeButton.setAttribute('aria-label', 'Vue 3D au centre');
     placeButton.title = side ? 'Montrer la vue 3D au centre, au-dessus des animations' : 'Remettre la vue 3D dans l’inspecteur : les animations prennent tout le centre';
@@ -1914,37 +1948,49 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const leftTab = host.querySelector<HTMLButtonElement>('[data-left-tab="animations"]')!;
 
   let foldedLibrary = false;
+  /** Height of the panel in « Personnages »: the character comes first. */
+  let visitShare = 0.5;
   const foldLibrary = (hidden: boolean) => {
     shell.toggleAttribute('data-hide-left', hidden);
     host.querySelector<HTMLButtonElement>('[data-toggle-panel="left"]')?.setAttribute('aria-pressed', String(!hidden));
   };
 
-  async function setOn(value: boolean) {
+  async function setOn(value: boolean, as?: AnimationVisit) {
     if (value === on) return;
     if (value) {
+      visit = as;
+      prefs = as ? { ...defaults(), place: 'centre', share: visitShare, snap: ownPrefs.snap, sounds: ownPrefs.sounds, tab: as.subject === undefined ? 'robot' : 'timeline', view: as.subject === undefined ? 'robot' : 'selection', aids: { paths: true, pivots: false, ghosts: false, cameras: false } } : ownPrefs;
+      if (as) clipId = undefined;
       // The mode edits the room: it opens the editor when the level was playing.
       if (!editor.editing) await editor.edit();
       on = true;
-      toggle.setAttribute('aria-pressed', 'true');
+      if (as) dock.dataset.animVisit = as.subject === undefined ? 'robot' : 'npc';
+      else toggle.setAttribute('aria-pressed', 'true');
       dock.hidden = false;
       inspectorRoot.hidden = false;
       const session = lab.session();
       cameraBefore = { focus: session.edit.focusPoint ? [...session.edit.focusPoint] : undefined, orbit: { ...session.orbit } };
       // A room without any animation opens on the ready-made behaviours: the shortest way to a first one.
       const opening = room();
+      if (as && opening) {
+        // A character shows its face, three-quarter.
+        const front = as.subject === undefined ? robotObject(opening) ?? entityOf(robotObjectId(opening)) : entityOf(as.subject);
+        if (front) session.orbit = { ...session.orbit, yaw: frontYaw(front) + 0.6 };
+      }
       // … or on the cycles, when machines or vehicles already move by themselves (LOGIQUE-1).
-      if (!opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
+      if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
       shownRoom = undefined;
       wasEditing = undefined;
-      leftTab.click();
+      if (!as) leftTab.click();
       // Very narrow window: the library folds so the view keeps some width. Its edge button
       // brings it back; the user's own choice of panels is not rewritten.
-      foldedLibrary = window.innerWidth < 1100 && !shell.hasAttribute('data-hide-left');
+      foldedLibrary = !as && window.innerWidth < 1100 && !shell.hasAttribute('data-hide-left');
       if (foldedLibrary) foldLibrary(true);
       sync();
       applyLayout();
       applyView();
       fitTimeline();
+      if (as) return tell(clip() ? '' : as.subject === undefined ? 'Composez un geste de R-01 plus bas, ou créez une animation (+).' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
       return;
@@ -1989,6 +2035,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     viewBar.hidden = true;
     viewPlace.set('centre');
     delete shell.dataset.animate;
+    delete dock.dataset.animVisit;
+    if (visit) visitShare = prefs.share;
+    visit = undefined;
+    prefs = ownPrefs;
     editor.refreshAids();
     shell.removeAttribute('data-anim-posing');
     shell.removeAttribute('data-anim-wide');
@@ -2002,7 +2052,31 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     get on() { return on; },
     /** Turns the mode on or off (the header button « Animer »). */
     toggle: () => setOn(!on),
-    setOn,
+    setOn: (value: boolean) => setOn(value),
+    /** « Personnages »: opens on one character (undefined: R-01) and its first animation; again for another one. */
+    async visit(as: AnimationVisit, clipOf?: string) {
+      if (on && (!visit || visit.subject !== as.subject)) await setOn(false);
+      if (!on) await setOn(true, as);
+      const first = clipOf ?? clipId ?? visitClips()[0]?.id;
+      openClip(first);
+    },
+    /** A new empty animation, opened. */
+    create: () => q<HTMLButtonElement>('[data-anim-new]').click(),
+    /** Lire ou mettre en pause. */
+    play,
+    /** Plays a clip of `shown`, once, over what is open: nothing is written (« Personnages », a gesture tried). */
+    demo(shown: Room, id: string) {
+      if (!on || !editor.editing) return;
+      preview?.pause();
+      preview = new AnimationPreview(shown, robotStart());
+      preview.speed = speed;
+      lab.session().edit.animation(preview.engine, onTick);
+      preview.play(id, 'isolated');
+      wasRunning = demoing = true;
+    },
+    get visiting() { return visit !== undefined; },
+    /** The animation open. */
+    get clip() { return clipId; },
     /** Opens a clip of the room (deep links from the inspector of a controller, tests). */
     open(id: string) {
       if (!on) return;

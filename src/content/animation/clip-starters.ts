@@ -7,8 +7,9 @@
  */
 
 export interface ClipStarter {
-  readonly kind: 'reaction' | 'terminal';
-  /** Id of the reaction, or of the terminal program. */
+  /** `route`: a character plays it on its way (docs/238). */
+  readonly kind: 'reaction' | 'terminal' | 'route';
+  /** Id of the reaction, of the terminal program, or of the character. */
   readonly id: string;
   readonly label: string;
   /** The first object its trigger listens to (a zone, a button): where « Orchestrer » opens on it. */
@@ -17,7 +18,12 @@ export interface ClipStarter {
   readonly off?: boolean;
 }
 
+interface RouteMoves { readonly play?: string | undefined; readonly move?: string | undefined; readonly legs?: readonly { readonly play?: string | undefined }[] | undefined }
+/** The animations a character plays along its route, each once. */
+export const routeMoves = (route: RouteMoves | undefined): string[] => [...new Set([route?.move, route?.play, ...route?.legs?.map(leg => leg.play) ?? []].filter(clip => clip !== undefined))];
+
 interface StarterRoom {
+  readonly entities?: readonly { readonly id: string; readonly label: string; readonly route?: RouteMoves | undefined }[] | undefined;
   readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined; readonly when?: readonly unknown[] }[] | undefined;
   readonly terminals?: readonly { readonly id?: string; readonly label?: string }[] | undefined;
 }
@@ -50,5 +56,6 @@ export function clipStarters(room: StarterRoom): Map<string, ClipStarter[]> {
     walk(program, found);
     for (const clip of found) add(clip, { kind: 'terminal', id: program.id ?? '', label: program.label ?? program.id ?? '' });
   }
+  for (const { id, label, route } of room.entities ?? []) for (const clip of routeMoves(route)) add(clip, { kind: 'route', id, label, entity: id });
   return out;
 }

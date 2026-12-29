@@ -40,7 +40,7 @@ export type LogicOpen =
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
   | { readonly at: 'object'; readonly entity: string }
   /** A character of the level, R-01 without `entity`: its sheet in « Personnages » (docs/238). */
-  | { readonly at: 'character'; readonly entity?: string };
+  | { readonly at: 'character'; readonly entity?: string; /** One of its animations, open on its keys. */ readonly clip?: string };
 
 /** What a line does with an object it names. */
 export type LogicRole = 'commands' | 'listens' | 'reads';
@@ -163,7 +163,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   const programs = room.terminals ?? [];
   const steps = room.objectives?.steps ?? [];
   const memoryIds = new Set(memories.map(memory => memory.id));
-  const builtins = builtinBehaviours(room.entities, name);
+  const builtins = builtinBehaviours(room.entities, name, id => room.animations?.clips.find(clip => clip.id === id)?.label ?? id);
 
   const refsOf = new Map<Reaction, Refs>();
   const reactionLines: LogicLine[] = reactions.map(reaction => {

@@ -208,7 +208,7 @@ export class QuadrupedBody {
   private readonly look = [0, 0];
 
   /** `has`: the joints a copy made in Meshs still has; its feet stay on the ground without the others. */
-  constructor(private readonly has?: ReadonlySet<string>) { this.solve(REST, undefined, 0, this.values); }
+  constructor(private readonly has?: ReadonlySet<string>, private readonly limits: Readonly<Record<string, readonly [number, number]>> = {}) { this.solve(REST, undefined, 0, this.values); }
 
   /** An animation puts a joint at a share of its travel, or leaves it. */
   drive(id: string, share?: number) {
@@ -240,6 +240,8 @@ export class QuadrupedBody {
     if (this.has) for (let k = 0; k < HEAD; k++) if (!this.has.has(QUADRUPED_JOINTS[k]!.id)) out[k] = 0;
     stand(motion, out);
     lay(true);
+    // Whatever moves it, a joint stays within the travel its author gave it (docs/238).
+    for (const id in this.limits) { const k = INDEX.get(id); if (k !== undefined) out[k] = clamp(out[k]!, ...this.limits[id]!); }
   }
 
   /**

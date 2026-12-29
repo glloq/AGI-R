@@ -1,3 +1,5 @@
+import type { ClipStarter } from './animation/clip-starters';
+import type { AnimationClip } from './animation/schema';
 import { mobileRobot } from './mobile-robots';
 import { puppetOf } from './puppets';
 import type { Entity, Room } from './room';
@@ -55,4 +57,27 @@ export function charactersByRoom(room: Pick<Room, 'entities' | 'floorPlan'>): Ch
   const rest = found.filter(({ entity }) => !placed.has(entity.id));
   if (rest.length) groups.push({ label: groups.length ? 'Hors des pièces' : 'Dans le niveau', characters: rest });
   return groups;
+}
+
+/** Whether an animation moves this character (undefined: R-01); an empty one waits for any of them. */
+export function movesCharacter(clip: AnimationClip, subject: string | undefined): boolean {
+  return !clip.tracks.length || clip.tracks.some(track => (subject === undefined ? track.type === 'robot' : (track.type === 'keys' || track.type === 'behaviour') && track.targets.includes(subject)));
+}
+
+export type MoveRole = NonNullable<AnimationClip['role']>;
+export const moveRoles: Readonly<Record<MoveRole, readonly [label: string, description: string]>> = {
+  move: ['Déplacement', 'Quand il part, avance, ou arrive à un point de son trajet'],
+  action: ['Action', 'Ce qu’il fait quand le niveau le lui demande'],
+  reaction: ['Réaction', 'Ce que R-01 ou un autre objet provoque chez lui'],
+  behaviour: ['Comportement', 'Ce qu’il fait de lui-même : attendre, patrouiller, porter'],
+};
+/** The role of a movement of a character: its author's choice, else what starts it. */
+export function moveRole(clip: AnimationClip, starters: readonly ClipStarter[] = []): MoveRole {
+  return clip.role ?? (starters.some(({ kind }) => kind === 'route') ? 'move' : clip.autoplay ? 'behaviour' : starters.some(({ kind }) => kind === 'reaction') ? 'reaction' : 'action');
+}
+
+/** What « Personnages » leaves out of the view: everything but the character and what it carries, R-01 (`@robot`) among the rest. */
+export function aroundCharacter({ entities, routes }: Pick<Room, 'entities' | 'routes'>, subject: string | undefined): Set<string> {
+  const others = entities.filter(({ id, parent }) => subject === undefined || (id !== subject && parent !== subject));
+  return new Set([...others, ...(routes ?? []), ...(subject === undefined ? [] : [{ id: '@robot' }])].map(({ id }) => id));
 }

@@ -2002,7 +2002,12 @@ export const roomDocumentSchema = z.strictObject({
        */
       legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)),
         /** Lot USINE-1: once the wait is over, it goes on only when this object says yes (`cycle` only). */
-        on: z.optional(id) }), 1, ROUTE_POINTS)),
+        on: z.optional(id),
+        /** PERS-A (docs/238): the animation of the level a mobile robot plays once there (`cycle` only). */
+        play: z.optional(id) }), 1, ROUTE_POINTS)),
+      /** PERS-A: the same at its own place, and the one it plays while it rolls. */
+      play: z.optional(id),
+      move: z.optional(id),
     })),
     /**
      * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
@@ -2016,6 +2021,8 @@ export const roomDocumentSchema = z.strictObject({
       // SLIME-4: laser cannons on its sides, and what a hit does to R-01; absent: none.
       laser: z.optional(z.enum(['stun', 'deadly'])),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
+    /** How far its joints may go, in their own unit (docs/238, the robot dog of the kit); absent: as far as they are made for. */
+    limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
     /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */

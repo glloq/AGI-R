@@ -13,21 +13,24 @@ import type { Entity, Room } from './room';
 /** A gesture (`g:wave`) or an animation of the level (`c:clip-id`); undefined: its own way. */
 export type MomentChoice = `g:${string}` | `c:${string}`;
 
+/** Who has moments: a character of the kit, or a slime or a robot that carries, without ready-made gestures. */
+export type MomentActor = Pick<Puppet, 'name' | 'gestures' | 'moments' | 'voiced'> & { readonly id: Puppet['id'] | 'slime' | 'courier' };
+
 /** The reaction the sheet writes for a moment: this event alone, one gesture, or one animation (with the voice of a gesture). */
-const momentReaction = (room: Pick<Room, 'reactions'>, entity: string, event: string, puppet: Puppet): Reaction | undefined => room.reactions?.find(({ when, if: only, do: steps }) => {
+const momentReaction = (room: Pick<Room, 'reactions'>, entity: string, event: string, puppet: MomentActor): Reaction | undefined => room.reactions?.find(({ when, if: only, do: steps }) => {
   const [first] = when, [step, second] = steps;
   if (when.length !== 1 || only || first!.on !== puppet.id || !('entity' in first!) || first.entity !== entity || !('event' in first) || first.event !== event) return false;
   if (steps.length === 2) return puppet.voiced && step!.do === 'play' && stepGesture(puppet, entity, second!) !== undefined;
   return steps.length === 1 && (step!.do === 'play' || stepGesture(puppet, entity, step!) !== undefined);
 });
 
-export function momentChoice(room: Pick<Room, 'reactions'>, entity: string, event: string, puppet: Puppet = PUPPETS.clerk): MomentChoice | undefined {
+export function momentChoice(room: Pick<Room, 'reactions'>, entity: string, event: string, puppet: MomentActor = PUPPETS.clerk): MomentChoice | undefined {
   const step = momentReaction(room, entity, event, puppet)?.do[0];
   if (!step) return undefined;
   return step.do === 'play' ? `c:${step.clip}` : `g:${stepGesture(puppet, entity, step)!}`;
 }
 
-export function setMoment(room: Room, entity: string, event: string, choice: MomentChoice | undefined, puppet: Puppet = PUPPETS.clerk): Room {
+export function setMoment(room: Room, entity: string, event: string, choice: MomentChoice | undefined, puppet: MomentActor = PUPPETS.clerk): Room {
   const old = momentReaction(room, entity, event, puppet);
   const others = room.reactions ?? [];
   if (!choice) {

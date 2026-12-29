@@ -18,7 +18,10 @@ export interface Route {
   /** ROBOTS-2 (docs/217): a mobile robot goes round what bars its way, over this many metres at most; absent: it waits. */
   readonly around?: number | undefined;
   /** For each point, the speed to reach it and the wait there (v94, lot P-2b). */
-  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined }[] | undefined;
+  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined; readonly play?: string | undefined }[] | undefined;
+  /** Animations of the level (PERS-A, docs/238): at its place, and while it rolls. */
+  readonly play?: string | undefined;
+  readonly move?: string | undefined;
 }
 
 /** Speed to reach point `index` (0 = first point after its place) and the wait there. */
@@ -110,9 +113,9 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
   const commanded = route.mode !== 'cycle';
   const out = routeStops(route);
   // Each leg: where it ends, how fast, and the wait there.
-  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : { ...routeLeg(route, index), on: route.legs?.[index]?.on }) } as { to: [number, number, number]; speed: number; wait: number; on?: string | undefined }));
+  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : { ...routeLeg(route, index), on: route.legs?.[index]?.on, play: route.legs?.[index]?.play }) } as { to: [number, number, number]; speed: number; wait: number; on?: string | undefined; play?: string | undefined }));
   if (!commanded && !route.closed) {
-    for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0 });
+    for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0, play: route.legs?.[index - 1]?.play });
   }
   const gates: { t: number; signal: string }[] = [];
   const offsets: { t: number; v: number[]; ease?: 'ease-in' | 'ease-out' }[] = [];
@@ -139,13 +142,19 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     hold(Math.max(0.15, Math.abs(by) / robot.turn));
     turns.push({ t: round(time), v: [0, round(heading), 0], ease: 'smoothstep' });
   };
+  // What it plays on its way (PERS-A): at a point, and from one stop to the next.
+  const cues: { t: number; do: 'play' | 'stop'; clip: string }[] = [];
+  const cue = (what: 'play' | 'stop', clip: string | undefined) => { if (clip && !commanded) cues.push({ t: round(time), do: what, clip }); };
+  cue('play', route.play);
   offsets.push({ t: 0, v: [0, 0, 0] });
   turns.push({ t: 0, v: [0, round(start), 0] });
   if (!commanded) hold(route.dwell);
+  let still = true;
   legs.forEach((leg, index) => {
     const from = at;
     const length = Math.hypot(...leg.to.map((value, axis) => value - from[axis]!) as [number, number, number]);
     if (length < 1e-6) return;
+    if (still) cue('play', route.move);
     if (flat(from, leg.to)) face(way(from, leg.to));
     // A cubic ease leaves at 3 d / t: over a third of speed × time, it meets the cruise without a jolt.
     const share = Math.min(1 / 3, leg.speed * RAMP / 3 / length);
@@ -156,8 +165,11 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     move(ramp, leg.to, 'ease-out');
     at = leg.to;
     const arrival = time;
+    still = leg.wait > 0 || leg.on !== undefined || leg.play !== undefined || index === legs.length - 1;
+    if (still) cue('stop', route.move);
+    cue('play', leg.play);
     if (!(commanded && index === legs.length - 1)) hold(leg.wait);
-    if (time > arrival || leg.on || index === legs.length - 1) rests.push([round(arrival), round(time)]);
+    if (time > arrival || leg.on || leg.play || index === legs.length - 1) rests.push([round(arrival), round(time)]);
     if (leg.on && !commanded) gates.push({ t: round(time), signal: leg.on });
   });
   // Round again: facing as it started, so that the loop closes without a jump.
@@ -171,6 +183,7 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
       { id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: offsets },
       { id: 'cap', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys },
       ...greenLights(gates),
+      ...(cues.length ? [{ id: 'gestes', type: 'events' as const, enabled: true, events: cues }] : []),
     ],
   } };
 }

@@ -1,6 +1,11 @@
 /* Atelier « Personnages » (docs/238): its list and its sheet take the place of the side panels' own content; the view stays. */
 .studio-shell[data-characters] .studio-left > :not(.char-left),
-.studio-shell[data-characters] .studio-right > :not(.char-right) { display: none !important; }
+.studio-shell[data-characters="sheet"] .studio-right > :not(.char-right, .char-tabs) { display: none !important; }
+/* « Animer », lent, hides what is not its own on the right. */
+.studio-shell[data-characters="sheet"][data-animate] .studio-right > .char-right,
+.studio-shell[data-characters][data-animate] .studio-right > .char-tabs { display: grid; }
+.studio-shell[data-characters] .editor-topbar { display: none !important; }
+.studio-shell[data-characters][data-animate] .editor-tools { top: 8px; }
 .char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .char-list { display: grid; gap: 4px; }
@@ -9,8 +14,30 @@
 .char-row small { flex: none; color: var(--muted); }
 .char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
 .char-row[aria-pressed="true"] small { color: inherit; }
-.studio-right .char-right { margin: 0; padding: 0; border: 0; }
+.studio-shell[data-characters] .studio-right .char-right { margin: 0; padding: 0; border: 0; }
 .char-right > section { border-top: 1px solid #3d535e; padding-top: 8px; }
 .char-right h3 { margin: 0 0 6px; font-size: .95rem; }
-.char-logic ul { margin: 0 0 8px; padding-left: 18px; font-size: .85rem; }
+.char-joint { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 1.4em auto; gap: 4px; align-items: center; margin: 2px 0; font-size: .85rem; }
+.char-joint > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-right .char-joint input[type="number"] { width: 58px; min-width: 0; padding: 3px 4px; }
+.char-joint button { padding: 3px 7px; }
+.char-joint[data-limited] > span { color: #d7a464; }
+.char-joint small { color: var(--muted); grid-column: auto; }
+.char-left .char-role { display: flex; justify-content: space-between; align-items: center; }
+.char-role button { padding: 0 8px; }
+.char-open { display: grid; gap: 4px; margin-top: 6px; }
+.char-open .hint { margin: 0; }
 .char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }
+.char-tabs:not([hidden]) { display: grid; margin-bottom: 8px; position: sticky; top: -8px; z-index: 6; background: #141f29; grid-template-columns: 1fr 1fr; border: 1px solid #49616d; border-radius: 7px; overflow: hidden; }
+.char-tabs button { min-width: 0; padding: 6px 4px; border: 0; border-radius: 0; background: transparent; font-size: .85rem; }
+.char-tabs button + button { border-left: 1px solid #49616d; }
+.char-tabs button[aria-selected="true"] { background: #d7a464; color: #132129; font-weight: 700; }
+.char-moves { display: grid; gap: 4px; border-top: 1px solid #3d535e; }
+.char-make { display: grid; gap: 4px; margin-top: 4px; }
+.char-left .char-scenery input { width: auto; flex: none; margin: 0; }
+.char-left .char-scenery { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .85rem; }
+/* Of the panel of « Animer », what serves one character. */
+.anim-dock[data-anim-visit] :is([data-anim-tab="behaviours"], [data-anim-tab="cycle"], [data-anim-tab="diagnostic"]), .anim-dock[data-anim-visit="npc"] [data-anim-tab="robot"] { display: none; }
+.char-moves h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-left > button, .char-make button, .char-left select { padding: 5px 8px; font-size: .88rem; }
+.char-row { padding: 5px 9px; }

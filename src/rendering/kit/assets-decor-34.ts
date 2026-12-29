@@ -183,7 +183,7 @@ class Rig implements KitRig {
     this.copied = spec.model && (kitPartsIn(QUADRUPED_PARTS, spec.model.parts) ?? []);
     const parts = model.build(spec.color);
     this.frames = parts.map(() => new Matrix4());
-    this.joints = model === quadruped ? new QuadrupedBody(this.copied && new Set(this.copied.map(({ part }) => part.id))) : undefined;
+    this.joints = model === quadruped ? new QuadrupedBody(this.copied && new Set(this.copied.map(({ part }) => part.id)), spec.limits) : undefined;
     this.motion = { ...REST, air: spec.takesOff ? 0 : 1 };
     this.scale = scaleOf(model, spec.size);
     this.fit.makeScale(this.scale, this.scale, this.scale).setPosition(0, -spec.size[1] / 2, 0);

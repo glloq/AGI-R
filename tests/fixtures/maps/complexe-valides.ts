@@ -62,7 +62,7 @@ import store from './complexe-valides/99-reserve';
  */
 const withoutPropsToJudge = (room: Room): Room => ({ ...room,
   ...(room.reactions ? { reactions: room.reactions.filter(({ id, when: [first] }) => first?.on !== 'companion' && !id.startsWith('porteur-') && id !== 'bras-orange-lance') } : {}),
-  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== ORANGE_ARM.clip) } } : {}),
+  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== ORANGE_ARM.clip && clip.id !== DETOUR_TEST.shake && clip.id !== DOG_TEST.turn) } } : {}),
   conveyorLines: room.conveyorLines?.filter(line => line.id !== 'convoyeur-1'),
   links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH),
   entities: room.entities.filter(entity => !([DOG_TEST.dog, ORANGE_ARM.arm, ORANGE_ARM.pedal, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), PROGRAMME.sign, DETOUR_TEST.vacuum, ...Object.values(CARRIER_TEST), 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-') && !entity.id.startsWith('guirlande-') && !entity.id.startsWith('convoyeur-1-')) });

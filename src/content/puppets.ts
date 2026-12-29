@@ -73,6 +73,6 @@ export function puppetIn<T extends Travel>(parts: readonly T[]) {
 }
 
 /** The action that asks it for a gesture. */
-export const gestureStep = (puppet: Puppet, entity: string, gesture: string) => ({ do: puppet.id, entity, gesture }) as Step;
+export const gestureStep = (puppet: { readonly id: string }, entity: string, gesture: string) => ({ do: puppet.id, entity, gesture }) as Step;
 /** The gesture an action asks of it. */
-export const stepGesture = (puppet: Puppet, entity: string, step: Step): string | undefined => ((step.do === 'clerk' || step.do === 'z-pet' || step.do === 'companion') && step.do === puppet.id && step.entity === entity ? step.gesture : undefined);
+export const stepGesture = (puppet: { readonly id: string }, entity: string, step: Step): string | undefined => ((step.do === 'clerk' || step.do === 'z-pet' || step.do === 'companion') && step.do === puppet.id && step.entity === entity ? step.gesture : undefined);

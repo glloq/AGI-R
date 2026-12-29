@@ -157,7 +157,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const fine = range.unit === 'm' ? 1000 : 1;
       const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
       const show = (share: number) => `${String(at(share)).replace('.', ',')} ${range.unit}`;
-      const slider = el('input', { type: 'range', min: '0', max: '1', step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
+      // Its travel for this character (docs/238), inside that of its model.
+      const [low, high] = (entity.limits?.[joint.id] ?? [range.from, range.to]).map(value => (value - range.from) / (range.to - range.from)) as [number, number];
+      const slider = el('input', { type: 'range', min: String(low), max: String(high), step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
       slider.disabled = !clip;
       slider.setAttribute('aria-label', `${joint.name ? `${joint.group}, ${joint.name}` : joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
       slider.dataset.animJoint = joint.id;

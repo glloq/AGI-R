@@ -799,7 +799,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
     const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
-    const top = !boxTool.active && !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
+    const top = !boxTool.active && !savedTool && editing() && draft && main && alone && !stage.closest('[data-characters]') ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
       wayPoints.show(undefined);
@@ -1509,7 +1509,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // through the blocks set backstage, so that a lever still shows what it commands).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
-      host.session().edit.links(shownWires(draft, off).flatMap(([from, to]) => {
+      host.session().edit.links(shownWires(draft, id => off(id) || (stage.closest('[data-characters]') !== null && previewMask?.has(id) === true)).flatMap(([from, to]) => {
         const [a, b] = [at.get(from), at.get(to)];
         return a && b ? [[a, b] as const] : [];
       }));
@@ -2937,7 +2937,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       // should not rebuild them.
       if (previewMask === mask || (mask && previewMask?.size === mask.size && [...mask].every(id => previewMask!.has(id)))) return;
       previewMask = mask;
-      if (editing()) applyVisibility();
+      if (!editing()) return;
+      applyVisibility();
+      // « Personnages »: alone, without the wires and the route of the level.
+      if (stage.closest('[data-characters]')) showSelection();
     },
     previewMasked(id: string) { return !!previewMask?.has(id); },
     /** Temporarily constrain the scene to selection and camera navigation. */

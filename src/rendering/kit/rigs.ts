@@ -71,6 +71,8 @@ export interface KitRigSpec {
   readonly shape?: PartShape;
   /** Its cabinet and its points to plug cables and pipes in (docs/172). */
   readonly fittings?: readonly Fitting[] | undefined;
+  /** How far its joints may go (docs/238). */
+  readonly limits?: Readonly<Record<string, readonly [number, number]>> | undefined;
   /** What it moves instead of drawing its own body; its geometry is then what the game adds to it. */
   readonly model?: KitModel | undefined;
 }

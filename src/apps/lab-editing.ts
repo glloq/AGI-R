@@ -250,7 +250,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     const request = ++asked;
     if (keep !== 'sounds') sounds?.setOn(false);
     const open = { animation, automation, terminals, meshes, characters };
-    for (const [name, atelier] of Object.entries(open)) if (name !== keep && atelier?.on) await atelier.setOn(false);
+    for (const [name, atelier] of Object.entries(open)) if (name !== keep && atelier?.on && !(keep === 'characters' && name === 'animation' && animation?.visiting)) await atelier.setOn(false);
     return () => request === asked;
   }
   /** « Animer », loaded; one atelier at a time: asking for this one closes « Orchestrer ». */
@@ -296,9 +296,12 @@ export function mountLabEditing(lab: LabEditingHost) {
     void (async () => {
       if (target.at === 'object') {
         editor.select(target.entity);
+        // The view takes its own place back first.
+        await leaveAteliers();
         host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+        editor.select(target.entity);
         editor.frame();
-      } else if (target.at === 'character') await (await charactersMode())?.open(target.entity);
+      } else if (target.at === 'character') await (await charactersMode())?.open(target.entity, target.clip);
       else if (target.at === 'animation') {
         const mode = await animationMode();
         if (!mode) return;
@@ -387,6 +390,12 @@ export function mountLabEditing(lab: LabEditingHost) {
   })();
   const charactersLoading = lazyPart('Atelier Personnages', () => import('./character-editor').then(({ mountCharacterEditor }) => mountCharacterEditor({
     host, editor, openLogic, animate: animateFrom,
+    // The very editor of « Animer », lent; « Personnages » stays the open atelier.
+    animation: async () => {
+      const loaded = await animationLoading();
+      if (loaded) animation = loaded;
+      return disposed ? undefined : loaded;
+    },
     addCharacter: () => void leaveAteliers().then(() => openTool('enemy')),
     addStation: () => catalogAdd('capsule-station'),
   })));

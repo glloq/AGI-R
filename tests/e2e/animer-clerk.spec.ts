@@ -6,7 +6,7 @@ import { openTestRoom, fixtureRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
-test('CLERK : un geste choisi dans sa fiche, puis changé articulation par articulation dans Animer', async ({ page }) => {
+test('CLERK : un geste choisi dans sa fiche, puis changé articulation par articulation dans Personnages', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const room = fixtureRoom('salles/switch');
   const clerk = { id: 'clerk', label: 'CLERK', position: [0, 1.115, -1.5], size: [2.66, 2.23, 1.82], color: '#e9ad20', solid: true, model: 'clerk-station', mechanism: { type: 'clerk', range: 1.6 } };
@@ -19,9 +19,9 @@ test('CLERK : un geste choisi dans sa fiche, puis changé articulation par artic
   await denied.selectOption('g:shrug');
   await expect(denied).toHaveValue('g:shrug');
 
-  // ✎ : the gesture becomes an animation of the level, opened in « Animer ».
+  // ✎ : the gesture becomes an animation of the level, opened in « Personnages » (docs/238).
   await gestures.locator('[data-puppet-animate="denied"]').click();
-  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await expect(page.locator('[data-characters-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="clerk"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(22);
   const canvas = page.locator('canvas[data-robot-model]');

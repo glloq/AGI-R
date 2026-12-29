@@ -75,9 +75,9 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     pick.onchange = () => edit(current => setMoment(current, id, event, (pick.value || undefined) as MomentChoice | undefined, puppet));
     const row = el('div', { className: 'clerk-gesture' }, el('span', {}, words), pick);
     if (animate && (chosen ?? usual)) {
-      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Animer' : 'En faire une animation à vous, modifiable dans Animer' }, '✎');
+      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Personnages' : 'En faire une animation à vous, modifiable dans Personnages' }, '✎');
       open.dataset.puppetAnimate = event;
-      open.setAttribute('aria-label', `${words} : modifier dans Animer`);
+      open.setAttribute('aria-label', `${words} : modifier dans Personnages`);
       open.onclick = () => void (async () => {
         if (chosen?.startsWith('c:')) { animate(chosen.slice(2)); return; }
         const gesture = chosen ? chosen.slice(2) : usual!;
@@ -95,6 +95,6 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     }
     section.append(row);
   }
-  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
+  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Personnages : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
   return section;
 }

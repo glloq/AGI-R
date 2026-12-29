@@ -1599,9 +1599,10 @@ export class View {
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
     // Without sun, the closest lit lamp does it: R-01's soft shadow stretches away from the bulb.
     const { scale: size } = world.size;
-    this.contact.follow(world.player, world.heading, this.sunOn
+    const away = this.hiddenIds.has('@robot');
+    this.contact.follow(world.player, world.heading, away ? undefined : this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player), size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
+      : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -1736,7 +1737,7 @@ export class View {
     this.wasShot = Boolean(look.cinematic);
     const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
-    const hideRobot = look.firstPerson && progress > 0.8;
+    const hideRobot = (look.firstPerson && progress > 0.8) || this.hiddenIds.has('@robot');
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
     this.expose('viewMode', look.cinematic ? 'cinematic' : look.firstPerson ? 'robot' : 'orbit');
@@ -2606,7 +2607,7 @@ export class View {
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
     const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || entity.courier || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, limits: entity.limits });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
