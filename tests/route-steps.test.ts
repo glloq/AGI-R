@@ -71,12 +71,12 @@ describe('ce qu’un personnage joue pendant son trajet (docs/238)', () => {
   });
 
   it('un degré de liberté borne la pièce quoi qui la bouge : animation, geste, repos', () => {
-    const free = new QuadrupedBody(), held = new QuadrupedBody(undefined, { 'tete-penche': [-5, 12], 'corps-monte': [0, 0.05] });
+    const free = new QuadrupedBody(), held = new QuadrupedBody(undefined, () => ({ 'tete-penche': [-5, 12], 'corps-monte': [0, 0.05] }));
     for (const body of [free, held]) { body.drive('tete-penche', 1); body.drive('corps-monte', 0); body.update(REST, 0, undefined, undefined); }
     expect([free.value('tete-penche'), held.value('tete-penche')]).toEqual([30, 12]);
     expect([free.value('corps-monte'), held.value('corps-monte')]).toEqual([-0.2, 0]);
     for (const body of [free, held]) { body.drive('tete-penche'); body.drive('corps-monte'); }
     const most = (body: QuadrupedBody) => Math.max(...Array.from({ length: 40 }, (_, k) => Math.abs(body.at('shake', k / 20)[1]!)));
-    expect(most(new QuadrupedBody(undefined, { 'corps-cabre': [-1, 1] }))).toBeLessThanOrEqual(1);
+    expect(most(new QuadrupedBody(undefined, () => ({ 'corps-cabre': [-1, 1] })))).toBeLessThanOrEqual(1);
   });
 });

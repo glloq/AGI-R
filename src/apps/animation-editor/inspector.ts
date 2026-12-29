@@ -18,6 +18,7 @@ import { DRAWN_OPTION, easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { shotView } from '../../content/animation/camera-edit';
 import { cameraViewFields } from './camera-fields';
+import { limitsIn } from '../../content/joint-limits';
 import { paramField } from './params';
 import { MOODS, actionFields, otherwiseField } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
@@ -25,6 +26,8 @@ import type { Panel, Workbench } from './workbench';
 const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
   keys: 'Clés', behaviour: 'Comportement', signal: 'Signal', events: 'Événements', camera: 'Caméra', robot: 'Robot R-01', sub: 'Sous-séquence',
 };
+const SLIME_MOVES: ReadonlySet<string> = new Set(['motion.offset', 'transform.scale', 'visible']);
+
 export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
   sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
   reset: 'Remettre une animation au début', react: 'Réaction du robot', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
@@ -96,7 +99,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const property = properties[id];
       // A model part needs the name of the part: it is set from its own track.
       if (id === 'model.part') continue;
-      const refusals = entities.map(entity => property.unavailable(entity, linked.has(entity.id)));
+      const refusals = entities.map(entity => property.unavailable(entity, linked.has(entity.id)) ?? (entity.slime && !SLIME_MOVES.has(id) ? 'Un slime est dessiné par le jeu : son animation le déplace, change sa taille ou le cache.' : undefined));
       const accepted = entities.filter((_, index) => refusals[index] === undefined);
       const line = el('div', { className: 'anim-prop' });
       line.dataset.animProperty = id;
@@ -158,7 +161,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
       const show = (share: number) => `${String(at(share)).replace('.', ',')} ${range.unit}`;
       // Its travel for this character (docs/238), inside that of its model.
-      const [low, high] = (entity.limits?.[joint.id] ?? [range.from, range.to]).map(value => (value - range.from) / (range.to - range.from)) as [number, number];
+      const [low, high] = (limitsIn(entity, clip?.mode)?.[joint.id] ?? [range.from, range.to]).map(value => (value - range.from) / (range.to - range.from)) as [number, number];
       const slider = el('input', { type: 'range', min: String(low), max: String(high), step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
       slider.disabled = !clip;
       slider.setAttribute('aria-label', `${joint.name ? `${joint.group}, ${joint.name}` : joint.id} : de ${range.from} à ${range.to} ${range.unit}`);

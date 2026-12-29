@@ -151,7 +151,7 @@ export class Machine implements KitRig {
   /** The joints an animation holds, once one does (lot JOINTS-1). */
   private held: JointDrive | undefined;
 
-  constructor(private readonly model: Model, private readonly joints: readonly MachineJoint[], spec: KitRigSpec) {
+  constructor(private readonly model: Model, private readonly joints: readonly MachineJoint[], private readonly spec: KitRigSpec) {
     const parts = model.build(spec.color, spec.shape);
     // Faces shut inside another volume of the same part are never seen.
     for (const part of parts) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
@@ -176,7 +176,7 @@ export class Machine implements KitRig {
       this.model.pose(REST, rest);
       this.held = new JointDrive(this.joints, rest);
     }
-    this.held?.drive(id, share);
+    this.held?.drive(id, share, this.spec.limits);
   }
 
   release(id: string) {

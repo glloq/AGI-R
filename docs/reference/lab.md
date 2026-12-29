@@ -40,9 +40,9 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Personnages
 
-- À gauche, R-01 puis les personnages du niveau par pièce : robots mobiles, CLERK, Z-PET, robot chien, slimes.
-- Au centre, la vue 3D de Construire. À droite, la fiche : déplacement, suivre et porter, réactions à R-01, gestes, réglages de R-01, et ce que la logique du niveau fait de lui.
-- Ce sont les mêmes réglages que dans Construire, réunis : les changer ici les change partout.
+- Le personnage seul, sans le niveau : R-01, robots mobiles, CLERK, Z-PET, robot chien, slimes.
+- À gauche, la liste, ses **modes** (calme, en colère, phases d'un boss) et ses animations par type : déplacement, action, réaction, comportement. À droite, le mode choisi, ses degrés de liberté, et un curseur par pièce pour l'animer.
+- Ce qui déclenche ses animations et le fait changer de mode se règle dans l'inspecteur de **Construire**, avec ses points de déplacement. **Orchestrer** montre tout.
 - Détail : [docs/238](../238-atelier-personnages.md).
 
 ## Orchestrer

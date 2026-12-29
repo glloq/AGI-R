@@ -150,6 +150,7 @@ import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { surfacePreviewOptions } from './surfaces/surface-preview';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
+import { limitsIn } from '../content/joint-limits';
 import type { Entity } from '../content/room';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
 import { ZIA_MOODS } from '../content/zia';
@@ -2607,7 +2608,9 @@ export class View {
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
     const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || entity.courier || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, limits: entity.limits });
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const view = this;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, get limits() { return view.limitsNow(entity); } });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
@@ -3181,6 +3184,15 @@ export class View {
       this.renderer.domElement.dataset.robotGhosts = '0';
     }
     this.changes++;
+  }
+
+  /** Edit mode: the mode « Personnages » shows of a character, in place of the one it starts in (docs/238 § 4). */
+  shownMode: { readonly entity: string; readonly mode?: string | undefined } | undefined;
+  /** How far its joints go in the mode it is in. */
+  private limitsNow(entity: Entity) {
+    if (!entity.modeLimits) return entity.limits;
+    const memory = this.world?.room.memories?.find(item => item.id === entity.modes);
+    return limitsIn(entity, this.shownMode?.entity === entity.id ? this.shownMode.mode : memory?.kind === 'steps' ? memory.values[Number(this.world!.signalValue(memory.id)) - 1] : undefined);
   }
 
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */

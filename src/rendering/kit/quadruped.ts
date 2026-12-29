@@ -5,7 +5,8 @@ import type { PartKeys } from '../../content/animation/edit';
 import { Mesher, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin } from './parts';
 import { cyan, place, REST, rubber, visor, type Model, type Motion } from './mobile-robot';
-import type { AskedGesture } from './rigs';
+import { within } from './joint-drive';
+import type { AskedGesture, KitRigSpec } from './rigs';
 
 /*
  * The quadruped of the kit (lot 34, docs/133) and its joints (lot CHIEN-1, docs/201). Its feet stay
@@ -208,7 +209,7 @@ export class QuadrupedBody {
   private readonly look = [0, 0];
 
   /** `has`: the joints a copy made in Meshs still has; its feet stay on the ground without the others. */
-  constructor(private readonly has?: ReadonlySet<string>, private readonly limits: Readonly<Record<string, readonly [number, number]>> = {}) { this.solve(REST, undefined, 0, this.values); }
+  constructor(private readonly has?: ReadonlySet<string>, private readonly limits: () => KitRigSpec['limits'] = () => undefined) { this.solve(REST, undefined, 0, this.values); }
 
   /** An animation puts a joint at a share of its travel, or leaves it. */
   drive(id: string, share?: number) {
@@ -241,7 +242,8 @@ export class QuadrupedBody {
     stand(motion, out);
     lay(true);
     // Whatever moves it, a joint stays within the travel its author gave it (docs/238).
-    for (const id in this.limits) { const k = INDEX.get(id); if (k !== undefined) out[k] = clamp(out[k]!, ...this.limits[id]!); }
+    const limits = this.limits();
+    for (const id in limits) { const k = INDEX.get(id); if (k !== undefined) out[k] = within(limits, id, out[k]!); }
   }
 
   /**

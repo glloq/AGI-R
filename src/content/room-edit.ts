@@ -296,6 +296,9 @@ export function copyEntities(sources: readonly Entity[], taken: ReadonlySet<stri
     const [x, y, z] = source.position;
     const copy: Entity = { ...structuredClone(source), id: ids.get(source.id)!, position: [Number((x + offset).toFixed(3)), y, Number((z + offset).toFixed(3))] };
     delete copy.structure;
+    // The reactions that change its modes are about the original: the copy starts without any.
+    delete copy.modes;
+    delete copy.modeLimits;
     // Its movements on the way are keys of the original: the copy starts without any.
     if (copy.route) {
       delete copy.route.play;

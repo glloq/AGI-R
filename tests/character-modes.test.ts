@@ -1,0 +1,100 @@
+// Docs/238 § 4: the modes of a character, their passages and what each plays, as ordinary memories and reactions.
+import { describe, expect, it } from 'vitest';
+import { addMode, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode } from '../src/content/character-modes';
+import { momentChoice, setMoment } from '../src/content/clerk-moments';
+import { limitsIn } from '../src/content/joint-limits';
+import { complexeRoom } from '../src/content/maps/complexe';
+import { DOG_TEST } from '../src/content/maps/complexe/parties/99-chien';
+import { createPiece } from '../src/content/pieces';
+import { PUPPETS } from '../src/content/puppets';
+import { copyEntities } from '../src/content/room-edit';
+import { roomSchema } from '../src/content/room-migrations';
+import type { Room } from '../src/content/room';
+import { QuadrupedBody } from '../src/rendering/kit/quadruped';
+import { World } from '../src/runtime/world';
+
+const clip = (id: string, duration: number, more = {}) => ({ id, label: id, duration, tracks: [{ type: 'keys', id: 'k', targets: ['chien'], property: 'transform.scale', keys: [{ t: 0, v: [1, 1, 1] }, { t: duration, v: [1, 1.2, 1] }] }], ...more });
+const kennel = (): Room => roomSchema.parse({
+  schemaVersion: complexeRoom().schemaVersion, id: 'niche', title: 'Niche', spawn: [0, 0, 2.5], links: [],
+  entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [12, 0.2, 8] },
+    { ...createPiece({ entities: [] }, 'kit:quadruped', 0, -2), id: 'chien', label: 'Chien', companion: { range: 1.5 } }],
+  animations: { clips: [clip('rage', 0.5), clip('gronde', 0.4), clip('fait-le-beau', 0.5)] },
+});
+const dog = (room: Room) => room.entities.find(({ id }) => id === 'chien')!;
+const angry = () => { const made = addMode(kennel(), 'chien', 'Furieux')!; return made.room; };
+const valid = (room: Room) => { const read = roomSchema.safeParse(room); expect(read.error?.issues ?? []).toEqual([]); return room; };
+
+describe('les modes d’un personnage (docs/238 § 4)', () => {
+  it('le premier en crée deux : celui d’avant et le nouveau, dans une mémoire d’étapes du niveau', () => {
+    const room = valid(angry());
+    expect(modesOf(room, dog(room))).toEqual({ memory: 'chien-modes', names: ['Normal', 'Furieux'], start: 'Normal' });
+    expect(modesOf(kennel(), dog(kennel()))).toBeUndefined();
+    expect(addMode(room, 'chien')!.mode).toBe('Mode 3');
+    expect(copyEntities([dog(room)], new Set(['chien']), 1).copies[0]!.modes).toBeUndefined();
+  });
+
+  it('en y passant il joue une animation, puis une autre en boucle tant qu’il y reste ; un délai le calme', () => {
+    let room = setModePlay(angry(), 'chien', 'Furieux', { enter: 'rage', stay: 'gronde' });
+    room = setPassage(room, 'chien', { from: 'Normal', to: 'Furieux', when: { on: 'companion', entity: 'chien', event: 'arrives' } });
+    room = valid(setPassage(room, 'chien', { from: 'Furieux', to: 'Normal', when: { after: 2 } }));
+    expect(modePlay(room, 'chien-modes', 'Furieux')).toEqual({ enter: 'rage', stay: 'gronde' });
+    expect(modePassages(room, 'chien-modes').passages.map(({ from, to, when }) => [from, to, 'after' in when ? when.after : when.on])).toEqual([['Normal', 'Furieux', 'companion'], ['Furieux', 'Normal', 2]]);
+    expect(room.animations!.clips.find(({ id }) => id === 'gronde')!.loop).toBe('loop');
+    const world = new World(room), seen: string[] = [];
+    const playing = (id: string) => world.animation?.snapshot()?.clips[id]?.s === 'playing';
+    const go = (z: number, seconds: number) => { world.player[2] = z; for (let t = 0; t < seconds * 30; t++) {
+      world.step(0, 0, 1 / 30);
+      const now = `${world.signalValue('chien-modes')}${['rage', 'gronde'].filter(playing).map(id => ` ${id}`).join('')}`;
+      if (now !== seen.at(-1)) seen.push(now);
+    } };
+    go(2.5, 0.5);
+    go(-1, 4);
+    expect(seen.filter(now => now.includes(' ') || now === '1')).toEqual(['1', '2 rage', '2 gronde', '1 gronde', '1']);
+  });
+
+  it('un geste choisi pour un mode y remplace celui des autres, et l’un et l’autre le disent', () => {
+    const mode = { memory: 'chien-modes', name: 'Furieux' }, puppet = PUPPETS.companion;
+    let room = setMoment(angry(), 'chien', 'arrives', 'g:paw', puppet);
+    room = valid(setMoment(room, 'chien', 'arrives', 'g:refuse', puppet, mode));
+    expect([momentChoice(room, 'chien', 'arrives', puppet), momentChoice(room, 'chien', 'arrives', puppet, mode)]).toEqual(['g:paw', 'g:refuse']);
+    expect(room.reactions!.map(reaction => reaction.if?.terms)).toEqual([[{ is: false, group: { mode: 'any', terms: [{ memory: 'chien-modes', step: 'Furieux' }] } }], [{ memory: 'chien-modes', step: 'Furieux' }]]);
+    const both = (start: string) => { const world = new World(startMode(room, 'chien', start)); world.player[2] = -1; for (let t = 0; t < 10; t++) world.step(0, 0, 1 / 30); return world.companions!.show('chien')!.gesture?.id; };
+    expect([both('Normal'), both('Furieux')]).toEqual(['paw', 'refuse']);
+    room = setMoment(room, 'chien', 'arrives', undefined, puppet, mode);
+    expect(room.reactions!.map(reaction => reaction.if)).toEqual([undefined]);
+  });
+
+  it('renommé partout, ou supprimé avec ce que les ateliers ont écrit ; une réaction faite à la main le retient', () => {
+    let room = setPassage(setModePlay(angry(), 'chien', 'Furieux', { enter: 'rage' }), 'chien', { to: 'Furieux', when: { on: 'companion', entity: 'chien', event: 'blocked' } });
+    room = { ...room, entities: room.entities.map(item => (item.id === 'chien' ? { ...item, limits: { antenne: [-30, 30] }, modeLimits: { Furieux: { 'tete-tourne': [-5, 5] } } } : item)) };
+    room = valid(renameMode(room, 'chien', 'Furieux', 'Enragé'));
+    expect(JSON.stringify(room)).not.toContain('"Furieux"');
+    expect(modePlay(room, 'chien-modes', 'Enragé')).toEqual({ enter: 'rage' });
+    expect(limitsIn(dog(room), 'Enragé')).toEqual({ antenne: [-30, 30], 'tete-tourne': [-5, 5] });
+    expect(limitsIn(dog(room), 'Normal')).toEqual({ antenne: [-30, 30] });
+    const gone = removeMode(room, 'chien', 'Enragé');
+    expect('room' in gone && [modesOf(gone.room, dog(gone.room)), gone.room.memories, gone.room.reactions, dog(gone.room).modeLimits]).toEqual([undefined, undefined, undefined, undefined]);
+    const held = { ...room, reactions: [...room.reactions!, { id: 'main', label: 'À la main', when: [{ on: 'level-starts' as const }], do: [{ do: 'set-memory' as const, memory: 'chien-modes', value: 'Enragé' }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const }] };
+    expect(removeMode(held, 'chien', 'Enragé')).toEqual({ uses: ['À la main'] });
+    const three = removeMode(valid(addMode(room, 'chien')!.room), 'chien', 'Enragé');
+    expect('room' in three && modesOf(valid(three.room), dog(three.room))!.names).toEqual(['Normal', 'Mode 3']);
+  });
+
+  it('un degré de liberté d’un mode suit le mode pendant le jeu', () => {
+    const now: { limits?: Record<string, [number, number]> } = {};
+    const body = new QuadrupedBody(undefined, () => now.limits);
+    const turn = () => { body.drive('tete-tourne', 1); body.update({ forward: 0, turned: 0, going: 0, air: 1, speed: 0, seconds: 0 }, 0, undefined, undefined); return body.value('tete-tourne'); };
+    expect(turn()).toBe(80);
+    now.limits = { 'tete-tourne': [-15, 15] };
+    expect(turn()).toBe(15);
+  });
+
+  it('Complexe : le robot chien, gêné par R-01, se vexe puis pardonne', () => {
+    const room = complexeRoom(), entity = room.entities.find(({ id }) => id === DOG_TEST.dog)!;
+    expect(modesOf(room, entity)?.names).toEqual(['Content', 'Vexé']);
+    expect(modePlay(room, DOG_TEST.modes, DOG_TEST.cross)).toEqual({ stay: DOG_TEST.sulks });
+    const { passages, others } = modePassages(room, DOG_TEST.modes);
+    expect([passages.map(({ from, to }) => [from, to]), others]).toEqual([[['Content', 'Vexé'], ['Vexé', 'Content']], []]);
+    expect([momentChoice(room, DOG_TEST.dog, 'arrives', PUPPETS.companion), momentChoice(room, DOG_TEST.dog, 'arrives', PUPPETS.companion, { memory: DOG_TEST.modes, name: 'Vexé' })]).toEqual(['g:paw', 'g:refuse']);
+  });
+});

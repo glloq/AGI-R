@@ -2942,6 +2942,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       // « Personnages »: alone, without the wires and the route of the level.
       if (stage.closest('[data-characters]')) showSelection();
     },
+    /** The mode « Personnages » shows of a character (docs/238 § 4). */
+    previewMode(shown: { readonly entity: string; readonly mode?: string | undefined } | undefined) { host.session().edit.mode(shown); },
     previewMasked(id: string) { return !!previewMask?.has(id); },
     /** Temporarily constrain the scene to selection and camera navigation. */
     previewOnly(enabled: boolean) {

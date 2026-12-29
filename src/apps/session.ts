@@ -2721,6 +2721,7 @@ export function startSession(
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>, floors?: ReadonlySet<string>) => view.setHidden(ids, floors),
+      mode: (shown: View['shownMode']) => { view.shownMode = shown; },
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
       /** Jump aid of the selection (lot P-1): coloured lines, and their labels placed at each drawn frame. */
       jumps(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {

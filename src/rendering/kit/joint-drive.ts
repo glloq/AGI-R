@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { MachineJoint } from '../../content/machine-joints';
+import type { KitRigSpec } from './rigs';
 
 /*
  * The joints of a machine, an arm or a robot that an animation holds (lot JOINTS-1, docs/201 § 7).
@@ -19,6 +20,12 @@ const local = (): Local => ({ position: new Vector3(), turn: new Quaternion(), s
 const now = local(), aim = local();
 const spin = new Quaternion(), matrix = new Matrix4();
 
+/** A joint stays within the travel its author gave it (docs/238), whatever moves it. */
+export function within(limits: KitRigSpec['limits'], id: string, value: number) {
+  const own = limits?.[id];
+  return own ? Math.max(own[0], Math.min(own[1], value)) : value;
+}
+
 export class JointDrive {
   private readonly holds = new Map<string, Held>();
   private readonly before: Matrix4[];
@@ -37,14 +44,14 @@ export class JointDrive {
   }
 
   /** Puts a joint at a share of its travel, or leaves it. */
-  drive(id: string, share?: number) {
+  drive(id: string, share?: number, limits?: KitRigSpec['limits']) {
     const joint = this.joints.find(item => item.id === id), hold = this.holds.get(id);
     if (!joint) return;
     if (share === undefined) {
       if (hold) hold.held = false;
       return;
     }
-    const value = joint.from + (joint.to - joint.from) * share;
+    const value = within(limits, id, joint.from + (joint.to - joint.from) * share);
     if (!hold) this.holds.set(id, { value, weight: 0, held: true });
     else {
       if (hold.value !== value) this.changed = true;

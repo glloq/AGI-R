@@ -1,7 +1,7 @@
 import { addClip, newClip } from '../content/animation/edit';
 import { clipStarters } from '../content/animation/clip-starters';
 import { movesCharacter, moveRole, moveRoles, type MoveRole } from '../content/characters';
-import { momentChoice, setMoment, type MomentActor } from '../content/clerk-moments';
+import { momentChoice, setMoment, type MomentActor, type MomentMode } from '../content/clerk-moments';
 import { courierEvents, courierEventWords } from '../content/couriers';
 import { mobileRobot } from '../content/mobile-robots';
 import { slimeEventsOf, slimeEventWords } from '../content/reactions';
@@ -20,10 +20,10 @@ export interface MomentsHost {
   open(clip: string): void;
 }
 
-function row(entity: Entity, room: Room, key: string, words: string, role: MoveRole, chosen: string | undefined, set: (room: Room, clip: string | undefined) => Room, host: MomentsHost) {
+function row(entity: Entity, room: Room, key: string, words: string, role: MoveRole, chosen: string | undefined, set: (room: Room, clip: string | undefined) => Room, host: MomentsHost, mode?: MomentMode) {
   const clips = (room.animations?.clips ?? []).filter(clip => clip.id === chosen || (clip.tracks.length > 0 && movesCharacter(clip, entity.id)));
   const starters = clipStarters(room);
-  const pick = el('select', {}, new Option('Rien', ''));
+  const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : 'Rien', ''));
   for (const [id, [label]] of Object.entries(moveRoles)) {
     const own = clips.filter(clip => moveRole(clip, starters.get(clip.id)) === id);
     if (own.length) pick.append(el('optgroup', { label }, ...own.map(clip => new Option(clip.label, clip.id))));
@@ -35,7 +35,7 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
   pick.setAttribute('aria-label', words);
   pick.onchange = () => {
     if (pick.value !== '+') return host.edit(current => set(current, pick.value || undefined));
-    const made = newClip(room.animations, words, { end: 'reset', role });
+    const made = newClip(room.animations, words, { end: 'reset', role, ...(mode ? { mode: mode.name } : {}) });
     host.edit(current => set({ ...current, animations: addClip(current.animations, made) }, made.id));
     host.open(made.id);
   };
@@ -66,14 +66,14 @@ export function routeMomentsSection(entity: Entity, room: Room, host: MomentsHos
 }
 
 /** « Quand il… » of a robot that follows or carries, and of a slime: reactions of the level, seen in Orchestrer. */
-export function behaviourMomentsSection(entity: Entity, room: Room, host: MomentsHost): HTMLElement | undefined {
+export function behaviourMomentsSection(entity: Entity, room: Room, host: MomentsHost, mode?: MomentMode): HTMLElement | undefined {
   const { slime, courier, id } = entity;
   const events: readonly (readonly [string, string])[] = slime ? slimeEventsOf(slime).map(event => [event, slimeEventWords[event]]) : courier ? courierEvents.map(event => [event, courierEventWords[event]]) : [];
   if (!events.length) return undefined;
   const actor: MomentActor = { id: slime ? 'slime' : 'courier', name: entity.label, gestures: {}, moments: [], voiced: false };
   const section = el('section', {}, el('h3', {}, 'Animations selon ce qu’il fait'));
   section.dataset.characterBehaviour = actor.id;
-  section.append(...events.map(([event, words]) => row(entity, room, event, `Quand il ${words}`, 'behaviour', momentChoice(room, id, event, actor)?.slice(2), (current, clip) => setMoment(current, id, event, clip ? `c:${clip}` : undefined, actor), host)),
+  section.append(...events.map(([event, words]) => row(entity, room, event, `Quand il ${words}`, 'behaviour', momentChoice(room, id, event, actor, mode)?.slice(2), (current, clip) => setMoment(current, id, event, clip ? `c:${clip}` : undefined, actor, mode), host, mode)),
     hint('Chaque choix est une réaction visible dans Orchestrer.'));
   return section;
 }

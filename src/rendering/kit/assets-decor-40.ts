@@ -7,6 +7,7 @@ import { HIDDEN, place, smooth, X } from './machine-rig';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { shades, skin, type Builder } from './parts';
 import { bake, PosedParts } from './posed';
+import { within } from './joint-drive';
 import type { KitModel, KitRig, KitRigSpec, RigWork } from './rigs';
 import { hiddenTriangles } from './solids';
 
@@ -731,7 +732,7 @@ class ClerkRig implements KitRig {
   private touched = false;
   private readonly back = new Quaternion();
 
-  constructor(spec: KitRigSpec) {
+  constructor(private readonly spec: KitRigSpec) {
     const parts = build(spec.color);
     for (const part of parts.slice(0, 3)) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
     this.frames = parts.map(() => new Matrix4());
@@ -803,6 +804,14 @@ class ClerkRig implements KitRig {
     if (this.pass && !this.pass.over) joints.blend(this.pass.from, smooth(share));
     if (driven.size) joints.drive(driven);
     if (this.pass?.over) joints.blend(this.pass.from, smooth(share));
+    const { limits } = this.spec;
+    if (limits) {
+      const now = joints.values();
+      joints.drive(new Map(Object.keys(limits).flatMap(id => {
+        const value = now.get(id), kept = value === undefined ? value : within(limits, id, value);
+        return kept === value ? [] : [[id, kept!] as const];
+      })));
+    }
     this.copy?.follow(joints.values(), this.held);
     this.place(text);
     this.body.draw();

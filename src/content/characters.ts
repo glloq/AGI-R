@@ -71,6 +71,20 @@ export const moveRoles: Readonly<Record<MoveRole, readonly [label: string, descr
   reaction: ['Réaction', 'Ce que R-01 ou un autre objet provoque chez lui'],
   behaviour: ['Comportement', 'Ce qu’il fait de lui-même : attendre, patrouiller, porter'],
 };
+/** What a character can do, read from its model and its settings: « Personnages » shows only what concerns it. */
+export function abilitiesOf(entity: Entity, joints: number): string[] {
+  const { companion, courier, route, slime } = entity, puppet = puppetOf(entity);
+  return [
+    joints ? `${joints} pièces mobiles` : 'bouge d’un bloc',
+    ...(slime ? ['se déplace en rampant', ...(slime.laser ? ['tire au laser'] : [])] : mobileRobot(entity) ? [route ? 'suit son trajet' : 'peut suivre un trajet'] : ['reste à sa place']),
+    ...(puppet ? [`${Object.keys(puppet.gestures).length} gestes tout faits`] : []),
+    ...(puppet?.voiced ? ['parle'] : []),
+    ...(companion || slime || (puppet && puppet.id !== 'companion') ? ['réagit à R-01'] : []),
+    ...(courier ? ['porte des caisses'] : []),
+  ];
+}
+/** The kinds of animations a character may have: one that stays at its place has no « Déplacement ». */
+export const rolesOf = (entity: Entity | undefined): readonly MoveRole[] => (Object.keys(moveRoles) as MoveRole[]).filter(role => role !== 'move' || !entity || entity.slime || mobileRobot(entity));
 /** The role of a movement of a character: its author's choice, else what starts it. */
 export function moveRole(clip: AnimationClip, starters: readonly ClipStarter[] = []): MoveRole {
   return clip.role ?? (starters.some(({ kind }) => kind === 'route') ? 'move' : clip.autoplay ? 'behaviour' : starters.some(({ kind }) => kind === 'reaction') ? 'reaction' : 'action');

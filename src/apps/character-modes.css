@@ -1,0 +1,16 @@
+/* Modes: here and in the inspector of « Construire ». */
+.char-modes { display: flex; flex-wrap: wrap; gap: 4px; }
+.char-modes button { padding: 3px 10px; border-radius: 999px; font-size: .82rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-modes [aria-pressed="true"] { background: #5f8fa8; border-color: #5f8fa8; color: #0d1418; font-weight: 700; }
+.char-mode { display: grid; gap: 6px; }
+.char-field { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 6px; align-items: center; font-size: .85rem; }
+.char-field :is(input, select) { width: 100%; min-width: 0; }
+.char-ways p { margin: 2px 0; font-size: .85rem; }
+.char-passage { display: grid; gap: 4px; padding: 6px; margin: 6px 0; border: 1px solid #3d535e; border-radius: 7px; }
+.char-passage-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.char-passage-line { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 6px; align-items: center; margin: 0; font-size: .85rem; }
+.char-passage-line :is(select, input) { width: 100%; min-width: 0; }
+.char-passage :is(select, input, button), .char-field :is(select, input) { padding: 4px 6px; margin: 0; }
+.char-passage-figure { display: flex; gap: 6px; align-items: center; }
+.char-passage-figure input { width: 80px; }
+.char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }

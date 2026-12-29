@@ -37,7 +37,8 @@ export class SlimeLot {
     let state = this.poses.get(entity.id);
     if (!state) this.poses.set(entity.id, state = createSlimePose(entity.id));
     const { x, y, z } = object.position;
-    const radius = entity.size[0] / 2;
+    // An animation makes it grow or shrink (docs/238), on the ground all the same.
+    const radius = entity.size[0] / 2 * object.scale.y;
     const yaw = actor?.yaw ?? ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180;
     // Its eyes lead its body: they turn first towards R-01 while it is awake.
     const awake = actor !== undefined && actor.steering.mode !== 'sleep';
@@ -46,7 +47,7 @@ export class SlimeLot {
     const side = Math.atan2(player[0] - x, player[2] - z) - yaw;
     const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
     updateSlimePose(state, {
-      x, y: y + radius * 0.038, z, yaw, visible: object.visible,
+      x, y: y + radius * 1.038 - entity.size[0] / 2, z, yaw, visible: object.visible,
       diameter: projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180),
       travel: actor?.travel ?? 0,
       ...(actor?.hop ? { jump: actor.hop.kind, jumpElapsed: jumpClock(actor.hop) } : {}),

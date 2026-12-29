@@ -2023,6 +2023,10 @@ export const roomDocumentSchema = z.strictObject({
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /** How far its joints may go, in their own unit (docs/238, the robot dog of the kit); absent: as far as they are made for. */
     limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
+    /** Its modes (docs/238 § 4): the memory of steps that says which one it is in (`character-modes.ts`). */
+    modes: z.optional(id),
+    /** How far its joints may go in one of its modes, by the name of the mode; the others as in `limits`. */
+    modeLimits: z.optional(z.record(text(1, 30), z.record(id, z.tuple([num(-360, 360), num(-360, 360)])))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
     /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */

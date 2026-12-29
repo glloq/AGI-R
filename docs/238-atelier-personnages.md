@@ -1,28 +1,57 @@
 # 238 · L'atelier Personnages
 
-Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les réactions des personnages, ennemis ou non, et de R-01, afin que leurs réglages puissent grandir. Le cadrage complet (cahier des charges, étude, maquette, plan) est dans [docs/personnages](personnages/plan-de-travail.md). Ce document dit ce qui existe.
+Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les réactions des personnages, ennemis ou non, et de R-01, qui puisse grandir : plusieurs modes comme R-01, l'évolution d'un boss. Le cadrage complet (cahier des charges, étude, maquette, plan) est dans [docs/personnages](personnages/plan-de-travail.md). Ce document dit ce qui existe.
 
-## Étape 1 (PERS-A) : l'atelier
+## 1. Qui fait quoi
+
+| Atelier | Ce qui s'y règle |
+| --- | --- |
+| **Personnages** | Le personnage seul : ses modes, jusqu'où va chaque pièce, ses animations |
+| **Construire** (inspecteur) | Ses points de déplacement, ce qui déclenche chaque animation, ce qui le fait changer de mode |
+| **Orchestrer** | Les mêmes déclenchements, écrits comme des réactions du niveau : rien n'est caché |
+| **Animer** | Les mêmes animations, au milieu de celles du niveau. Jamais un passage obligé |
+| **Meshs** | La forme, et les limites des pièces d'un modèle qu'on a fait soi-même |
+
+## 2. L'écran
 
 - Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse.
-- **À gauche** : R-01, puis les personnages du niveau rangés par pièce, avec recherche et famille (robots mobiles, personnages animés, slimes). « + Personnage… » ouvre l'outil Personnages de Construire.
-- **Au centre** : la vue 3D de Construire, ses outils et sa sélection. Rien n'est dessiné en plus.
-- **À droite** : la fiche du personnage choisi. Déplacement, suivre et porter, réaction à R-01, gestes à chaque moment, sorties de CLERK, comportement du slime, ou tous les réglages de R-01.
-- Sous les réglages, **Dans la logique du niveau** : ce qu'il fait de lui-même, ce qui part de lui, ce qui le commande. Chaque ligne s'ouvre là où elle se règle.
-- Construire garde ses réglages et gagne « Régler dans Personnages › ».
+- **À gauche** : R-01, puis les personnages du niveau par pièce (recherche et famille à partir de neuf). Dessous, les modes du personnage choisi et ses animations par type.
+- **Au centre** : le personnage seul, sur la timeline d'Animer. « Montrer le décor » remet le niveau autour.
+- **À droite**, « Réglages » (ce qu'il sait faire, le mode choisi, ses degrés de liberté, ou tous les réglages de R-01) et « Animer ses pièces » (un curseur par pièce).
 
-## Règles
+La fiche s'adapte au personnage : `abilitiesOf` et `rolesOf` (`src/content/characters.ts`) lisent son modèle et ses réglages. Un guichet qui ne bouge pas n'a pas d'animation de déplacement ; un modèle sans pièce mobile s'anime d'un bloc.
 
-- **Rien n'est copié.** La fiche montre les sections mêmes de Construire (`robotSection`, `companionSection`, `puppetGesturesSection`, `slimeSection`, `robotSettings`), sur le même document et le même historique.
-- **Un personnage se reconnaît à ce que le moteur sait jouer** (`src/content/characters.ts`), jamais à son nom. Un décor n'a pas de fiche.
+## 3. Animations et degrés de liberté
+
+- **Quatre types** : déplacement, action, réaction, comportement (`clip.role`, facultatif). Sans choix, le type se lit dans ce qui lance l'animation.
+- **À chaque étape d'un trajet** (en avançant, au départ, à chaque point) : `route.move`, `route.play`, `route.legs[].play`. Le robot s'arrête à un point au moins le temps de l'animation. Pour un trajet « Tout seul ».
+- **Selon ce qu'il fait** : gestes de CLERK, du Z-PET et du chien ; événements d'un robot qui porte ou d'un slime. Ce sont des réactions.
+- **Degrés de liberté** : `entity.limits`, par pièce, dans son unité. Animations et gestes s'y arrêtent. ▶ montre la course. Une roue ou une brosse n'est bornée que dans ses animations. Un modèle fait dans Meshs garde ses limites là-bas.
+
+## 4. Les modes
+
+Un personnage peut avoir de deux à douze modes : calme puis en colère, plié puis debout, phases d'un boss.
+
+- **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
+- **Dans Personnages** : « + Mode », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ses propres degrés de liberté (`entity.modeLimits`). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
+- **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
+- **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
+- **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
+- **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
+- Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
+
+## 5. Essayer dans Complexe
+
+Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 lui barre la route, il se vexe : il boude, tourne à peine la tête, et refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
+
+## 6. Règles
+
+- **Rien n'est copié** : un seul document, un seul historique.
+- **Un personnage se reconnaît à ce que le moteur sait jouer**, jamais à son nom.
 - **R-01 n'est pas un objet du niveau** : il se choisit par `selectRobot()`.
-- L'atelier est du code du Lab : le jeu ne le charge pas.
-- **Un seul atelier ouvert** : `leaveAteliers` (`lab-editing.ts`) ferme les autres. Si l'auteur en demande un second pendant qu'un premier se charge, le dernier demandé gagne.
+- **Un seul atelier ouvert** : le dernier demandé gagne (`leaveAteliers`, `lab-editing.ts`).
+- Champs facultatifs seulement : pas de montée de schéma.
 
-## Écart avec la maquette
+## 7. Pas encore fait
 
-La maquette empile trois rangées de boutons au-dessus d'un plan. Ici les réglages sont dans l'inspecteur et la vue 3D garde toute la place : les points d'un trajet s'y tracent et s'y déplacent déjà.
-
-## Pas encore fait
-
-Réactions simples regroupées par personnage, comportements à états (PERS-C), conduite de R-01 (PERS-D), diagnostic pendant un test (PERS-E). Les phrases « Intégré aux objets » d'Orchestrer ouvrent encore Construire.
+Trajet et vitesse propres à un mode, conduite de R-01 (PERS-D), diagnostic pendant un test (PERS-E).

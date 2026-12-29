@@ -205,6 +205,8 @@ export const clipSchema = z.strictObject({
   folder: z.optional(text(1, 40)),
   /** What a character uses it for (docs/238), as « Personnages » and its sheet sort them; absent: read from what starts it. */
   role: z.optional(z.enum(['move', 'action', 'reaction', 'behaviour'])),
+  /** The mode of the character it is made for (docs/238 § 4), as « Personnages » sorts them; absent: any. */
+  mode: z.optional(text(1, 30)),
   duration: num(0.05, ANIMATION_LIMITS.duration),
   /** Seconds before the first play starts. */
   delay: z._default(time, 0),
