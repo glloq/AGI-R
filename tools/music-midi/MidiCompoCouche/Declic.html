@@ -1,0 +1,82 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AGI-R • Declic</title>
+<style>body{background:#12171c;color:#f5f2e7;font:16px system-ui;max-width:900px;margin:6vh auto;padding:16px}h1{font-size:clamp(30px,8vw,52px);margin:8px 0}small,output{color:#b7ed77;font:14px monospace}section,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}section{margin:22px 0}.row{background:#20272f;padding:10px;border-radius:9px}button{background:#303a45;color:white;padding:12px;border:0;border-radius:6px;cursor:pointer;font-weight:bold}button[aria-pressed=true],#play{background:var(--c,#b7ed77);color:#12171c}button:hover{outline:1px solid white}.row button:first-child{width:142px;text-align:left}input{accent-color:var(--c,#b7ed77);width:100px}#seek,.score{flex:1}.score{position:relative;background:#14191e}.score:after{content:'';position:absolute;left:var(--x);top:0;bottom:0;border-left:1px solid white}canvas{width:100%;height:50px;display:block}p{color:#bbc6cd}@media(max-width:620px){.score{flex-basis:100%}.row input{flex:1;min-width:50px}}</style>
+<small>AGI-R　 /　 ÉTUDE 6/8　 •　 90 BPM　 /　 01:04</small><h1>Declic</h1>
+<p>Deux notes brèves, un saut et une réponse en écho.</p>
+<section><button id=play>▶ Lecture</button><button id=reset>↤ Début</button><input id=seek type=range min=0 max=63.99 step=.01 value=0 aria-label=Position><output id=clock>00:00</output></section>
+<button onclick="pos=duration-5;start()">↻ Tester les 5 dernières secondes</button><section id=sets></section><main id=mixer></main><p>Clique sur le nom pour couper une piste. Solo permet de l’isoler, puis de revenir au mix.</p><button id=save>↓ MIDI du mélange</button>　<small id=count></small><script>const names=['Violoncelle','Clarinette','Contrebasse','Piano droit'],colors=['#ffc07c','#8ed8cc','#beb1fb','#f39393'],tracks=names.map(()=>[]),vol=[87,78,78,62],on=names.map(()=>true);
+let solo=-1;
+const active=i=>solo<0?on[i]:solo===i;
+const chords={d:[38,45,57,65],b:[34,41,58,62],g:[31,38,58,62],a:[33,40,55,61],f:[41,36,57,60],c:[36,43,55,64],e:[40,34,55,62],h:[43,38,59,62]};
+// Six croches par mesure. Tiret = liaison, point = respiration.
+const A=[
+'d 57 . 57 62 - 60','g 58 - 55 50 - .',
+'a . 52 55 57 . 61','d 62 - - 57 . .',
+'f 60 . 60 65 - 64','c 62 - 60 55 - .',
+'g 55 . 58 . 62 .','a 61 - 57 . 52 55'];
+const B=[
+'b 58 - - 53 50 53','f 57 - 60 65 - .',
+'h 59 - - 55 50 55','c 60 - 64 67 - .',
+'g 62 - 58 55 . 53','d 57 - 53 50 . .',
+'e 52 55 58 62 . 58','a 57 - - . 52 55'];
+const C=[
+'d . 50 53 57 . 53','a . 49 52 55 . 52',
+'b . 46 50 53 . 50','h 47 - 50 55 - .',
+'g 50 . 55 58 . 62','d 57 . 53 50 . 45',
+'a 49 52 55 57 . 61','d 62 - - . 57 60'];
+const score=[...A,...B,...A,...C,...B,...A];
+score[47]='a 61 - 57 52 55 61';
+score.forEach((bar,m)=>{
+let [ch,...line]=bar.split(' '),j=m%8,k=m>>3,[r,f,u,w]=chords[ch];
+let add=(i,t,n,d,v)=>tracks[i].push([m*3+t/2,n,d/2,v]);
+let lead=+['01011001','11001010','10100110','01010011','00110101','01011010'][k][j];
+line.forEach((s,t)=>{if(!+s)return;let l=1;while(line[t+l]==='-')l++;
+add(lead,t,+s+lead*12,l-(line[t+l]==='.'?.43:.1),t===0?89:t===3?91:70)});
+add(2,0,r,1.42,88);
+if(j===6){add(2,2,f,.83,70);add(2,4,r+12,.86,75)}
+else {add(2,3,f,1.1,68);if(j%2&&j!==7)add(2,5,r+12,.78,56)}
+if(k===3&&j<3)return;
+for(let t of j===6?[0,2,4]:j%2?[1,4.5]:[1.5,4]){
+add(3,t,u,.67,51);add(3,t,w,.66,56)}
+});
+function midi(){
+const s=t=>[...new TextEncoder().encode(t)],vl=n=>{let a=[n&127];while(n>>=7)a.unshift(128|(n&127));return a},chunk=a=>[...s('MTrk'),0,0,a.length>>8,a.length&255,...a],end=[255,47,0];
+let parts=[chunk([0,255,81,3,6,200,28,0,255,88,4,6,3,36,8,0,255,89,2,255,1,...vl(score.length*3*480),...end])];
+tracks.forEach((notes,i)=>{
+if(!active(i))return;
+let c=[0,1,2,3,9,4][i],name=s(names[i]),a=[0,255,3,name.length,...name,0,192+c,[42,71,32,0][i],0,176+c,7,vol[i]],prev=0;
+notes.flatMap(([t,n,d,v])=>[[Math.round(t*480),144+c,n,v],[Math.round((t+d)*480),128+c,n,0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([t,...msg])=>{a.push(...vl(t-prev),...msg);prev=t});
+parts.push(chunk([...a,...vl(score.length*3*480-prev),...end]))
+});return new Uint8Array([...s('MThd'),0,0,0,6,0,1,0,parts.length,1,224,...parts.flat()])}
+let ctx,buses,base,pos=0,playing=false,master;
+const rate=24000, duration=score.length*3*4/9;
+function voice(i,n,d,v){
+let f=440*2**((n-69)/12),len=d*4/9,tail=[.15,.15,.23,.33][i],a=Math.min(len*.43,[.047,.051,.016,.006][i]),data=new Float32Array(Math.ceil((len+tail)*rate));
+let p=0,amp=v/127*[.39,.38,.46,.48][i],sin=Math.sin;
+for(let k=0;k<data.length;k++){
+let t=k/rate,b=Math.min(1,t/.42),q=t*6.2831853;
+p+=6.2831853*f/rate*(1+[.0028,.0012,.0014,0][i]*b*sin(q*(4.8+n*.004)));
+let e=amp*Math.min(1,t/a)*Math.exp(-Math.max(0,t-len)*6/tail)*(i>=2?Math.exp(-t*(i===2?3:5)):.88+.12*sin(3.14*Math.min(1,t/len)));
+data[k]=e*[
+sin(p)+.46*sin(2*p)+.31*sin(3*p)+.15*sin(4*p)+.092*sin(5*p)+.07*sin(6*p),
+sin(p)+.065*sin(2*p)+.36*sin(3*p)+.085*sin(5*p),
+sin(p)+.45*sin(2*p)+.28*sin(3*p)+.13*sin(4*p),
+sin(p)+.29*sin(2.001*p)+.13*sin(3.003*p)*Math.exp(-t*3)
+][i]
+}
+return data}
+const mix=tracks.map((tr,i)=>{let buf=new Float32Array(Math.round(rate*duration));for(let [s,n,d,v] of tr){let data=voice(i,n,d,v);for(let k=0;k<data.length;k++)buf[(Math.round(s*rate*4/9)+k)%buf.length]+=data[k]}
+for(let delay of [1199,2039,3343])for(let k=delay;k<buf.length;k++)buf[k]+=.14*buf[k-delay];return buf});
+let sources=[];
+function start(){if(!ctx){ctx=new AudioContext();master=ctx.createDynamicsCompressor();master.connect(ctx.destination);buses=mix.map(()=>{let b=ctx.createGain();b.gain.value=0;b.connect(master);return b})}
+ctx.resume();sources.forEach(s=>s.stop());let at=ctx.currentTime+.04;base=at-pos;
+sources=mix.map((data,i)=>{let b=ctx.createBuffer(1,data.length,rate);b.copyToChannel(data,0);let s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(buses[i]);s.start(at,pos);return s});playing=true;play.textContent='Ⅱ Pause';refresh()}
+function display(){seek.value=pos;clock.value=[Math.floor(pos/60),Math.floor(pos%60)].map(n=>String(n).padStart(2,'0')).join(':');mixer.style.setProperty('--x',pos/duration*100+'%')}
+function tick(){if(playing){pos=Math.max(0,ctx.currentTime-base)%duration;display()}}
+function pause(){playing=false;buses?.forEach(b=>b.gain.setTargetAtTime(0,ctx.currentTime,.012));play.textContent='▶ Lecture'}
+play.onclick=()=>playing?pause():start();reset.onclick=()=>{pos=0;if(playing)start();display()};seek.oninput=()=>{pos=+seek.value;if(playing)start();display()};seek.max=duration-.01;setInterval(tick,50);
+function refresh(){let total=0;[...mixer.children].forEach((row,i)=>{let yes=active(i);total+=+yes;row.children[0].setAttribute('aria-pressed',yes);row.children[1].setAttribute('aria-pressed',solo===i);row.lastChild.style.opacity=yes?1:.22;if(buses&&playing)buses[i].gain.setTargetAtTime(yes?vol[i]/100:0,ctx.currentTime,.22)});for(let b of sets.children)b.setAttribute('aria-pressed',b.dataset.ids===names.map((_,i)=>active(i)?i:'').join(''));count.textContent=total+' / 4 PISTES';save.disabled=!total}
+names.forEach((name,i)=>{let row=document.createElement('div');row.className='row';row.style.setProperty('--c',colors[i]);row.innerHTML='<button>'+name+'</button><button>Solo</button><input type=range max=100 value='+vol[i]+' aria-label="Volume '+name+'"><div class=score><canvas width=960 height=88></canvas></div>';mixer.append(row);
+row.children[0].onclick=()=>{solo=-1;on[i]=!on[i];refresh()};row.children[1].onclick=()=>{solo=solo===i?-1:i;refresh()};row.children[2].oninput=e=>{vol[i]=+e.target.value;refresh()};
+let c=row.querySelector('canvas').getContext('2d');c.fillStyle='#283638';for(let j=0;j<48;j++)c.fillRect(j*20,0,j%8?1:4,88);c.fillStyle=colors[i];let pitches=tracks[i].map(e=>e[1]),min=Math.min(...pitches),span=Math.max(...pitches)-min;tracks[i].forEach(([t,n,d])=>c.fillRect(t*960/144,76-(n-min)*70/span,Math.max(3,d*960/144-1),6))});
+Object.entries({'Dialogue':'01','Avec basse':'012','Rythmique':'23','Ensemble':'0123'}).forEach(([label,ids])=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>{solo=-1;names.forEach((_,i)=>on[i]=ids.includes(i));refresh()};b.dataset.ids=ids;sets.append(b)});
+save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([midi()],{type:'audio/midi'}));a.download='AGI-R-Declic-mix.mid';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};display();refresh()</script></html>
