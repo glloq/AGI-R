@@ -1,4 +1,5 @@
 import { shownMemories, textMemories, unknownValues } from './live-text';
+import { spokenTexts, unknownSpoken } from './spoken-values';
 import { isSecondLeaf } from './approach-door';
 import type { Room } from './room';
 import type { Reaction } from './reactions';
@@ -68,7 +69,7 @@ export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
   memory: 'Mémoires', message: 'Messages', objective: 'Objectifs',
 };
 
-export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives' | 'ziaKeywords' | 'dialogues'>>;
+export type LogicRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'memories' | 'animations' | 'terminals' | 'objectives' | 'ziaKeywords' | 'ziaReplies' | 'dialogues'>>;
 
 // ---- What a piece of data names ----------------------------------------------------------------
 
@@ -113,7 +114,7 @@ function collect(value: unknown, refs: Refs): void {
       if (typeof arg.memory === 'string') { refs.memoriesRead.add(arg.memory); refs.memoriesWritten.add(arg.memory); }
     }
     if (typeof o.memory === 'string') (memoryWrites.has(action) ? refs.memoriesWritten : refs.memoriesRead).add(o.memory);
-    if ((action === 'say' || action === 'lose') && typeof o.text === 'string') for (const id of textMemories(o.text)) refs.memoriesRead.add(id);
+    if ((action === 'say' || action === 'lose' || action === 'zia') && typeof o.text === 'string') for (const id of textMemories(o.text)) refs.memoriesRead.add(id);
     if (action === 'send' && typeof o.message === 'string') refs.sent.add(o.message);
     if (action === 'dialogue' && typeof o.dialogue === 'string') refs.dialogues.add(o.dialogue);
     if (typeof o.clip === 'string') (clipStarts.has(action) ? refs.clipsStarted : refs.clipsRead).add(o.clip);
@@ -265,6 +266,9 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     collect(dialogue.nodes, refs);
     for (const id of refs.memoriesRead) add(readers, id, `dialogue ${quoted(dialogue.label)}`);
   }
+  // VALEURS-2: what the AIs say shows the memories it names.
+  const spokenLines = spokenTexts(room);
+  for (const item of spokenLines) for (const id of textMemories(item.text)) add(readers, id, item.where);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
   for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (affichée)`);
@@ -335,6 +339,9 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     if (entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text') for (const value of unknownValues(entity.mechanism.text, memories)) {
       warnings.push({ text: `${quoted(entity.label)} : « {${value}} » ne nomme aucune mémoire, le joueur lira ces accolades.`, open: { at: 'object', entity: entity.id } });
     }
+  }
+  for (const item of spokenLines) for (const value of unknownSpoken(item, memories)) {
+    warnings.push({ text: `${item.where.replace(/^./u, first => first.toUpperCase())} : « {${value}} » ne nomme aucune mémoire, le joueur lira ces accolades.`, open: item.open });
   }
   for (const clip of clips) {
     const usage = usages.get(clip.id);

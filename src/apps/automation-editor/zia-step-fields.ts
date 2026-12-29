@@ -3,6 +3,7 @@ import { artworkIds } from '../../content/surface-materials';
 import { ziaNetworkChoices } from '../../content/reaction-words';
 import type { Step } from '../../content/reactions';
 import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
+import { spokenValues } from '../insert-value';
 import { button, el, numberField, select, textArea, textField } from './reaction-dom';
 import type { FieldsContext } from './reaction-step-fields';
 
@@ -54,7 +55,10 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
     put(value === 'text' ? { ...rest, text: 'Bonjour R-01 !' } : value === 'say' ? { ...rest, say: 'hello' } : rest);
   }, `Ce que dit ${name}`));
   // Her words take the whole line, and as many as they need (docs/200): most are longer than a field.
-  if (words === 'text') below.push(textArea(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: `Message de ${name}`, max: 200 }));
+  if (words === 'text') {
+    const field = textArea(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: `Message de ${name}`, max: 200 });
+    below.push(field, spokenValues(field, context.room.memories ?? []));
+  }
   if (words === 'say') {
     inline.push(select(`${key}.say`, ziaReplyChoices(context.room.ziaReplies), step.say ?? 'hello', value => put(value === 'direction' ? { ...step, say: value, direction: step.direction ?? 'ahead' } : without({ ...step, say: value }, 'direction')), 'Réplique type'));
     if (step.say === 'direction') inline.push(select(`${key}.direction`, ziaDirections.map(way => [way, `${ZIA_DIRECTIONS[way].symbol} ${ZIA_DIRECTIONS[way].words}`] as const), step.direction ?? 'ahead', value => put({ ...step, direction: value as ZiaStep['direction'] }), 'Direction montrée'));

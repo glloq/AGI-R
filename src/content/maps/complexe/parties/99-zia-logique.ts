@@ -2,7 +2,7 @@
 // a half into the level ZIA offers a game, by the channel the network allows (« Selon le réseau »).
 // Written « jeu » on the phone (C), she lets the player guess her colour: a loop of three tries, the
 // words recognised without capitals nor accents, wrong guesses answered at random, then cases read
-// from her affection. Lab: ZIA tab, « Devine ma couleur ».
+// from her affection. Her question says the tries left, a memory (VALEURS-2, docs/214). Lab: ZIA tab, « Devine ma couleur ».
 import type { Dialogue } from '../../../dialogues';
 import type { ComplexePart } from '../commun';
 
@@ -23,11 +23,11 @@ const JEU: Dialogue = {
   nodes: [
     { kind: 'start', id: 'depart', next: 'essais' },
     { kind: 'loop', id: 'essais', mode: 'times', times: 3, body: { next: 'question' }, done: { next: 'perdu' } },
-    { kind: 'typed', id: 'question', text: 'Quelle est ma couleur préférée ?', outs: [
+    { kind: 'typed', id: 'question', text: 'Quelle est ma couleur préférée ? Essais restants : {zia-essais}.', outs: [
       { label: 'la bonne', words: ['vert', 'emeraude'], next: 'gagne' },
-      { label: 'une rivale', words: ['rouge', 'bleu', 'gris', 'roux'], next: 'rivale' },
+      { label: 'une rivale', words: ['rouge', 'bleu', 'gris', 'roux'], next: 'rivale', send: 'zia-rate' },
       { label: 'abandon', words: ['stop'], families: ['non', 'aide'], next: 'perdu' },
-    ], other: { next: 'froid', also: ['tiede', 'souffle'] } },
+    ], other: { next: 'froid', also: ['tiede', 'souffle'], send: 'zia-rate' } },
     { kind: 'say', id: 'rivale', channel: 'phone', text: 'Ça, c’est la couleur d’une collègue. Pas la mienne.', mood: 'sulky', next: 'essais' },
     { kind: 'say', id: 'froid', channel: 'phone', text: 'Froid. Très froid.', next: 'essais' },
     { kind: 'say', id: 'tiede', channel: 'phone', text: 'Hmm, non. Regarde mon écran.', next: 'essais' },
@@ -47,12 +47,14 @@ const JEU: Dialogue = {
 };
 
 export default {
+  memories: [{ id: 'zia-essais', label: 'Essais de la devinette', kind: 'counter', min: 0, max: 3, initial: 3 }],
   dialogues: [INVITE, JEU],
   ziaKeywords: { entries: [{ id: 'zia-jeu', words: ['jeu', 'jouer', 'devinette'], text: 'Un jeu ? Tu as trois essais.', mood: 'mischief', send: 'zia-jeu' }] },
   reactions: [
     { id: 'zn-invite', label: 'ZIA propose un jeu', group: 'ZIA', once: true, when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 90 }, { do: 'dialogue', dialogue: 'zia-invite-jeu' }] },
     { id: 'zn-jeu', label: 'Devine ma couleur', group: 'ZIA', when: [{ on: 'message', message: 'zia-jeu' }],
-      do: [{ do: 'wait', seconds: 1 }, { do: 'dialogue', dialogue: 'zia-devinette' }] },
+      do: [{ do: 'set-memory', memory: 'zia-essais', value: 3 }, { do: 'wait', seconds: 1 }, { do: 'dialogue', dialogue: 'zia-devinette' }] },
+    { id: 'zn-rate', label: 'Un essai de moins', group: 'ZIA', when: [{ on: 'message', message: 'zia-rate' }], do: [{ do: 'add-memory', memory: 'zia-essais', value: -1 }] },
   ],
 } satisfies ComplexePart;

@@ -29,7 +29,9 @@ export class Zia extends ZiaMemory {
   private readonly speakers: readonly { readonly id: string; readonly position: Vec3; readonly ai?: SpeakerAi | undefined }[];
 
   constructor(plan: PlanRooms | undefined, entities: readonly Entity[], private readonly replies?: readonly ZiaReply[],
-    private readonly voices?: Partial<Record<AiCastId, { readonly speaker?: boolean | undefined }>>) {
+    private readonly voices?: Partial<Record<AiCastId, { readonly speaker?: boolean | undefined }>>,
+    /** VALEURS-2: her words with the values the memories they name have now. */
+    private readonly values: (text: string) => string = text => text) {
     super(plan);
     this.speakers = entities.flatMap(({ id, position, mechanism, soundDecor }) => mechanism?.type === 'speaker' && !soundDecor ? [{ id, position, ai: mechanism.ai }] : []);
   }
@@ -75,7 +77,9 @@ export class Zia extends ZiaMemory {
     const mood = step.mood ?? said?.mood;
     if (mood && who) this.state.moods = { ...this.state.moods, [who]: mood };
     else if (mood) this.state.mood = mood;
-    const words = step.text ?? said?.text;
+    const line = step.text ?? said?.text;
+    // A long value never makes a message a save would refuse.
+    const words = line && this.values(line).slice(0, 200);
     if (!words) return false;
     this.state.seq = seq;
     const message = {
