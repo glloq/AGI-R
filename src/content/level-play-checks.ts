@@ -1,6 +1,6 @@
 import { planSegments, roomAt, roomRects } from './floor-plan';
-import { roomHolding } from './duct-floors';
-import { ductFootprint, ductLevels, junctionAt } from './floor-plan-ducts';
+import { floorOver, roomHolding } from './duct-floors';
+import { climbGrade, downOnly, ductFootprint, ductLevels, junctionAt, sideClimb } from './floor-plan-ducts';
 import { servedStoreys, liftFrom } from './floor-plan-lifts';
 import { stairsShape, storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import { intersection } from './plan-rects';
@@ -104,6 +104,12 @@ export function shortTimers(room: Pick<Room, 'entities' | 'links' | 'robotScale'
   });
 }
 
+/** Above this (m), R-01 does not reach a duct's end from the floor. */
+const HANGING = 1.5;
+/** What carries R-01 up in a room, placed by hand: platforms, springs, ramps, movers. */
+const carries = (entity: Entity) => !entity.structure && (entity.mechanism?.type === 'elevator' || Boolean(entity.route || entity.spring) || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve');
+const under = (entity: Entity) => ({ x: entity.position[0] - entity.size[0] / 2, z: entity.position[2] - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] });
+
 /** The rooms of the plan that no opening, stairs, lift, duct, hatch or teleport joins to the start's room. */
 export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPlan'>): FloorPlan['rooms'] {
   const plan = room.floorPlan;
@@ -116,6 +122,8 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
     if (first === undefined) return;
     for (const other of others) { const [a, b] = [root(first), root(other)]; if (a !== b) above.set(b, a); }
   };
+  // Ways R-01 only goes one way: down a slope too steep to climb, out of a duct that opens high up.
+  const oneWay: (readonly [string, string])[] = [];
   const storeys = Array.from({ length: storeyCount(plan) }, (_, storey) => ({ ...plan, rooms: storeyPlan(plan, storey).rooms }));
   const at = (storey: number, x: number, z: number) => storeys[storey] && roomAt(storeys[storey], x, z)?.id;
   const touching = (storey: number, rect: { x: number; z: number; width: number; depth: number }) =>
@@ -134,10 +142,38 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   }
   // Ducts, their branches and the teleports between them: every room they touch.
   const ductNode = (id: string) => `duct:${id}`;
+  // Ducts that lead to other ducts are taken as open both ways: no false alarm.
+  const linked = new Set([
+    ...plan.portals.flatMap(portal => [portal.from, portal.to]),
+    ...plan.ducts.flatMap(duct => {
+      const met = [...([0, 1] as const).map(end => junctionAt(duct, end, plan.ducts.filter(item => (item.storey ?? 0) === (duct.storey ?? 0)))?.duct.id), ...(duct.openings ?? []).map(opening => opening.to)].filter((id): id is string => id !== undefined);
+      return met.length ? [duct.id, ...met] : [];
+    }),
+  ]);
+  const lifted = new Set(room.entities.filter(carries).flatMap(entity => storeys.flatMap((_, storey) => touching(storey, under(entity)))));
   for (const duct of plan.ducts) {
     const levels = ductLevels(duct);
+    const steep = levels.slice(1).map((_, side) => { const climb = sideClimb(duct, side); return climb !== undefined && downOnly(climbGrade(climb)); });
     // Not the rooms it passes over.
     const over = (id: string, side: number) => { const own = plan.rooms.find(item => item.id === id); return Boolean(own) && Math.min(levels[side]!, levels[side + 1]!) >= roomCeilingY(plan, own); };
+    if (steep.includes(true) && !linked.has(duct.id)) {
+      const storey = duct.storey ?? 0;
+      const point = (index: number) => `${ductNode(duct.id)}:${index}`;
+      const opens = (id: string | undefined, index: number) => {
+        const own = plan.rooms.find(item => item.id === id);
+        if (!own) return;
+        if (levels[index]! - floorOver(plan, storey, own) > HANGING && !lifted.has(own.id)) oneWay.push([point(index), own.id]);
+        else join(point(index), own.id);
+      };
+      ductFootprint(duct).forEach((rect, side) => {
+        const low = levels[side]! <= levels[side + 1]! ? side : side + 1;
+        if (steep[side]) oneWay.push([point(low === side ? side + 1 : side), point(low)]);
+        else join(point(side), point(side + 1));
+        for (const id of touching(storey, rect)) if (!over(id, side)) opens(id, low);
+      });
+      for (const index of [0, levels.length - 1]) opens(roomHolding(plan, storey, duct.points[index]!, levels[index]!)?.id, index);
+      continue;
+    }
     join(ductNode(duct.id), ...ductFootprint(duct).flatMap((rect, side) => touching(duct.storey ?? 0, rect).filter(id => !over(id, side))),
       // The rooms upstairs its ends open into (lot CONDUITS-15).
       ...([0, -1] as const).map(end => roomHolding(plan, duct.storey ?? 0, duct.points.at(end)!, levels.at(end)!)?.id));
@@ -149,20 +185,22 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   }
   for (const portal of plan.portals) join(ductNode(portal.from), ductNode(portal.to));
   // Placed by hand: teleports, and whatever carries R-01 (platforms, springs, ramps, movers).
-  const under = (entity: Entity) => [entity.position[0], entity.position[2]] as const;
+  const spot = (entity: Entity) => [entity.position[0], entity.position[2]] as const;
   for (const entity of room.entities) {
     if (entity.mechanism?.type === 'teleport' && !entity.mechanism.lost) {
       const target = entity.mechanism.target;
-      const ends = storeys.flatMap((_, storey) => [at(storey, ...under(entity)), at(storey, target[0], target[2])]);
+      const ends = storeys.flatMap((_, storey) => [at(storey, ...spot(entity)), at(storey, target[0], target[2])]);
       join(...ends);
-    } else if (!entity.structure && (entity.mechanism?.type === 'elevator' || entity.route || entity.spring || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve')) {
-      const rect = { x: entity.position[0] - entity.size[0] / 2, z: entity.position[2] - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] };
-      join(...storeys.flatMap((_, storey) => touching(storey, rect)));
-    }
+    } else if (carries(entity)) join(...storeys.flatMap((_, storey) => touching(storey, under(entity))));
   }
   const start = room.entities.length ? startRoom(plan, storeys, room.spawn) : undefined;
   if (start === undefined) return [];
-  return plan.rooms.filter(item => root(item.id) !== root(start));
+  const reached = new Set([root(start)]);
+  for (let before = 0; before < reached.size;) {
+    before = reached.size;
+    for (const [from, to] of oneWay) if (reached.has(root(from))) reached.add(root(to));
+  }
+  return plan.rooms.filter(item => !reached.has(root(item.id)));
 }
 
 /**

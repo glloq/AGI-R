@@ -193,6 +193,18 @@ describe('conduits jusqu’aux pièces hautes (CONDUITS-15, docs/212)', () => {
     expect(names([duct])).toMatch(/reserve/);
   });
 
+  it('« À vérifier » sait qu’un conduit trop raide se descend sans se remonter', () => {
+    const base = tower();
+    const steep = { id: 'conduit-1', points: [[5.6, 2], [9.3, 2], [12, 2]], levels: [0, 3.16, 3.16], incline: true };
+    const names = (spawn?: [number, number, number]) => {
+      const room = roomSchema.parse(floorPlanRoom(floorPlanSchema.parse({ ...base, ducts: [steep] }), 'tour', 'Tour'));
+      return roomsOutOfReach(spawn ? { ...room, spawn } : room).map(found => found.id);
+    };
+    // From the hall, nothing climbs to the bedroom; from the bedroom, R-01 slides down to the hall.
+    expect(names()).toContain('chambre');
+    expect(names([12, 3.16, 3])).toEqual(['reserve']);
+  });
+
   it('le jeu garde la hauteur d’une pièce posée en l’air', () => {
     const room = roomSchema.parse(floorPlanRoom(perched(), 'perche', 'Perché'));
     expect(gameLevel(room).room.floorPlan?.rooms.find(item => item.id === 'loge')?.elevation).toBe(3);
