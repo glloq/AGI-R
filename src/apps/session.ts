@@ -231,7 +231,7 @@ export function startSession(
   if (!options.editable) orbit = { ...orbit, distance: orbit.distance * world.size.scale };
   let zoom = 28;
   let binoculars = false;
-  let drag: { id: number; x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { id: number; x: number; y: number; pan?: boolean; free?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -1255,9 +1255,7 @@ export function startSession(
     view.setFocus(focus);
     pivotMoved();
   }
-  /** How the editor camera slides (lot C2): on the ground plane, or in the plane of the screen. */
-  let cameraStyle: 'ground' | 'free' = 'ground';
-  /** Editor, « Caméra libre »: moves the focus in the plane of the screen (right, up). */
+  /** Editor, free camera (Ctrl held): moves the focus in the plane of the screen (right, up). */
   function slideFocus(right: number, up: number) {
     if (!focus) return;
     const { yaw, pitch } = orbit;
@@ -2536,9 +2534,9 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
-    // plane (see `swap` below). The middle button held
-    // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
+    // Editor: right button (or Shift+left on empty space) slides the view at the same height; Ctrl + right
+    // is the free camera, in height too (greg, 2026-12-29). The middle button held
+    // turns the view around its pivot, whatever the tool (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
     // Play: the right button is the lamp, as F (a click switches it, held: the boost, HJ-3).
@@ -2549,14 +2547,10 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    // Maj held when the right button goes down: for the whole drag the slide takes the other mode
-    // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
-    // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
-    // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
-    const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
+    const free = pan && event.button === 2 && event.ctrlKey;
     // One finger turns the view: another one on the canvas pinches it (`touch-controls.ts`).
     if (drag && event.pointerType === 'touch') return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pan, free, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -2571,10 +2565,9 @@ export function startSession(
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (drag.pan) {
-      // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
-      // the view slides in the plane of the screen, up and down too.
+      // Grab the floor: the room follows the pointer. Free camera: in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if ((cameraStyle === 'free') !== Boolean(drag.swap)) slideFocus(-dx * scale, dy * scale);
+      if (drag.free) slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
@@ -2907,9 +2900,6 @@ export function startSession(
       glowsOn: (on: boolean) => view.setGlows(on),
       /** The lamp or indicator whose shown glow a picking ray goes through, with its distance (a click on a halo chooses its lamp). */
       glowAt: (origin: readonly number[], direction: readonly number[]) => view.glowAt(origin, direction),
-      /** Lot C2: the editor camera slides on the ground (default) or in the plane of the screen. */
-      get cameraStyle() { return cameraStyle; },
-      set cameraStyle(style: 'ground' | 'free') { cameraStyle = style; },
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

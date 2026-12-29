@@ -23,7 +23,6 @@ const AID_ICONS = {
   glows: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/>',
   // The translucent blue box a zone is in the view (its colour there), crossed out while hidden (greg, 2026-12-27).
   zones: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="#4cd9ff" fill-opacity=".3" stroke="#4cd9ff"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" stroke="#4cd9ff"/><path data-off d="M3 3l18 18" stroke-width="2.4"/>',
-  orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -39,12 +38,12 @@ const LIGHTS: readonly { mode: EditLight; label: string }[] = [
 
 /**
  * View aids of « Construire » (lot C2, docs/58): buttons at the right of the bar over the 3D view.
- * Ceilings hidden, near walls cut away or not, one room alone, the camera of Meshs, the light of
+ * Ceilings hidden, near walls cut away or not, one room alone, the light of
  * the view. Editor only: the game never sees any of it.
  */
 export function mountViewAids(stage: HTMLElement, editor: Editor, session: () => Session, light: { get(): EditLight; set(mode: EditLight): void }, collisions: { shown(): boolean; set(on: boolean): void }) {
   // In the bar over the view (greg, 2026-12-09), from the left: the camera pivot (already there),
-  // the camera | the work light | ceilings, near walls, one room | then grid, rotation and the rest.
+  // the work light | ceilings, near walls, one room | then grid, rotation and the rest.
   const pivot = stage.querySelector<HTMLElement>('[data-edit-pivot]')!;
   const group = document.createElement('div');
   group.className = 'editor-view-aids';
@@ -54,7 +53,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const sep = '<span class="editor-topbar-sep" aria-hidden="true"></span>';
   group.innerHTML = `
     <button class="has-icon" type="button" data-aid="plan" aria-label="Plan 2D à la place de la vue 3D" aria-pressed="false">${iconSvg(iconPaths('plan'))}</button>${sep}
-    <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>${sep}
     <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
@@ -73,7 +71,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const roomButton = button('room');
   const storeyButton = button('storey');
   const storeyPick = group.querySelector<HTMLSelectElement>('[data-aid-storey]')!;
-  const camera = button('camera');
   const lightButton = button('light');
   const collisionButton = button('collisions');
   const zonesButton = button('zones');
@@ -95,38 +92,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   let alone: { id: string; hidden: string[] } | undefined;
   /** The storey shown alone (« Étage seul »), and the document it was worked out for. */
   let floor: { storey: number; room: Room } | undefined;
-
-  /**
-   * Maj held over the Lab, or a right drag begun with it (its mode stays until the release): the
-   * « Caméra libre » button shows the other mode while it lasts (greg, 2026-12-13).
-   */
-  const shift = { key: false, drag: false, get on() { return this.key || this.drag; } };
-  const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-  const setShift = (key: boolean, drag = shift.drag) => {
-    if (key === shift.key && drag === shift.drag) return;
-    const was = shift.on;
-    shift.key = key;
-    shift.drag = drag;
-    if (shift.on !== was) drawCamera();
-  };
-  // Ctrl alone does the same (q. 760, Firefox); a shortcut (Ctrl+Z…) puts the button back at once.
-  const swapKey = (event: KeyboardEvent) => event.key === 'Shift' || event.key === 'Control';
-  window.addEventListener('keydown', event => {
-    if (swapKey(event) && !typing(event.target)) setShift(true);
-    else if (!swapKey(event)) setShift(false);
-  });
-  window.addEventListener('keyup', event => { if (swapKey(event)) setShift(false); });
-  window.addEventListener('blur', () => setShift(false, false));
-  stage.addEventListener('pointerdown', event => {
-    if (event.button === 2 && (event.shiftKey || event.ctrlKey) && event.target instanceof HTMLCanvasElement) setShift(shift.key, true);
-  }, { capture: true });
-  window.addEventListener('pointerup', event => { if (event.button === 2) setShift((event.shiftKey || event.ctrlKey) && shift.key, false); }, { capture: true });
-
-  /** Only the camera button: Maj and Ctrl redraw it alone, nothing else of the bar. */
-  function drawCamera() {
-    camera.setAttribute('aria-pressed', String((viewAids().camera === 'free') !== shift.on));
-    camera.toggleAttribute('data-shift', shift.on);
-  }
 
   /** The ceilings of the view: the floor of the storey shown alone is none of them, nor what stands on it. */
   function ceilingsShown(room: Room, storey: number | undefined) {
@@ -173,11 +138,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
       }
       storeyPick.value = String(floor.storey);
     }
-    // Maj held (or a right drag begun with it): the button shows the mode the drag takes.
-    drawCamera();
-    camera.title = aids.camera === 'free'
-      ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
-      : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
     const zones = room?.entities.filter(isDetectionZone).length ?? 0;
     zonesButton.disabled = !zones;
     zonesButton.setAttribute('aria-pressed', String(aids.zones));
@@ -234,13 +194,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const on = !viewAids().cutaway;
     setViewAids({ cutaway: on });
     session().edit.cutawayOn(on);
-    draw();
-  };
-  camera.onclick = () => {
-    const style = viewAids().camera === 'free' ? 'ground' : 'free';
-    setViewAids({ camera: style });
-    session().edit.cameraStyle = style;
-    editor.report(style === 'free' ? 'Caméra libre (comme Meshs) : clic molette pour tourner, clic droit pour glisser la vue, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée.' : 'Caméra au sol : clic molette pour tourner, clic droit pour glisser la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi.');
     draw();
   };
   collisionButton.onclick = () => {

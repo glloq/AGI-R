@@ -84,7 +84,7 @@
  "construire-niveau.spec.ts › arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et choisit un tracé": 6.4,
  "construire-traces.spec.ts › tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches ; « + » glissé ajoute un point": 19,
  "construire-traces.spec.ts › tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccordé en té sur un autre": 14.3,
- "construire-vue.spec.ts › vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage de la vue": 12.6,
+ "construire-vue.spec.ts › vue 3D : plafonds, murs de dos, pièce seule et éclairage de la vue": 12.6,
  "contact-push.spec.ts › poussee : la caisse avance devant R-01 jusqu’à la plaque, ombres à 5 images/s au plus": 20.8,
  "engine-settings.spec.ts › Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous les profils": 9.4,
  "engine-settings.spec.ts › Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq": 19,

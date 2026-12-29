@@ -2,13 +2,14 @@ import './arrange-bar.css';
 import type { Entity } from '../content/room';
 import { replaceChoices, replaceRefusal, valueOf, withReplaced, type ReplaceChoice } from '../runtime/replace-object';
 import { overlapping } from '../runtime/placement';
-import { tidy, tidyUnits, withPlaces, type TidyMode } from '../runtime/tidy-objects';
+import { isShell, tidy, tidyUnits, withPlaces, type TidyMode } from '../runtime/tidy-objects';
 import { createFloatingWindow } from './floating-window';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
+type Vec3 = [number, number, number];
 
 const PICTURES: Record<TidyMode, string> = {
   spread: '<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M0 4h4v8H0zM9 4h4v8H9zM18 4h4v8h-4z"/></svg>',
@@ -18,11 +19,13 @@ const PICTURES: Record<TidyMode, string> = {
 const SHOWN = 80;
 
 /**
- * Trial (docs/233, greg 2026-12-29: « une ui et ux très simple d'utilisation »): « À égale
+ * docs/233 (greg, 2026-12-29: « une ui et ux très simple d'utilisation »): « À égale
  * distance », « Côte à côte » and « Remplacer… » appear under the view once several objects are
- * chosen; « Remplacer… » alone, in the inspector, for one.
+ * chosen; « Remplacer… » alone, in the inspector, for one. Maj + drag chooses with a frame.
  */
 export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, editor: Editor, session: () => Session) {
+  const controller = new AbortController();
+  const { signal } = controller;
   const bar = document.createElement('div');
   bar.className = 'arrange-bar';
   bar.dataset.arrangeBar = '';
@@ -182,6 +185,76 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
   swap.onclick = open;
   single.onclick = open;
 
+  // ---- A frame drawn with Maj ----------------------------------------------------------------
+  const frame = document.createElement('div');
+  frame.className = 'arrange-frame';
+  frame.hidden = true;
+  document.body.append(frame);
+  let framing: { pointer: number; x: number; y: number; moved: boolean; down: PointerEvent } | undefined;
+  let replaying = false;
+  const host = stage.parentElement ?? stage;
+  host.addEventListener('pointerdown', event => {
+    if (replaying || framing || !editor.editing || !event.shiftKey || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    if (event.target.dataset.editTool && event.target.dataset.editTool !== 'select') return;
+    if (stage.closest('.studio-shell')?.matches('[data-animate], [data-automate], [data-terminals]')) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    event.target.focus();
+    event.target.setPointerCapture(event.pointerId);
+    framing = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, down: event };
+  }, { capture: true, signal });
+  host.addEventListener('pointermove', event => {
+    if (!framing || event.pointerId !== framing.pointer) return;
+    event.stopImmediatePropagation();
+    if (!framing.moved && Math.hypot(event.clientX - framing.x, event.clientY - framing.y) < 6) return;
+    framing.moved = true;
+    frame.hidden = false;
+    frame.style.left = `${Math.min(framing.x, event.clientX)}px`;
+    frame.style.top = `${Math.min(framing.y, event.clientY)}px`;
+    frame.style.width = `${Math.abs(event.clientX - framing.x)}px`;
+    frame.style.height = `${Math.abs(event.clientY - framing.y)}px`;
+  }, { capture: true, signal });
+  const end = (event: PointerEvent) => {
+    if (!framing || event.pointerId !== framing.pointer) return;
+    event.stopImmediatePropagation();
+    const { x, y, moved, down } = framing;
+    framing = undefined;
+    frame.hidden = true;
+    const canvas = event.target as HTMLCanvasElement;
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (event.type === 'pointercancel') return;
+    if (!moved) {
+      // A plain Maj + click: the editor adds or removes the object, as before.
+      replaying = true;
+      for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: down.pointerId, clientX: x, clientY: y, button: 0, shiftKey: true }));
+      replaying = false;
+      return;
+    }
+    const room = editor.document;
+    if (!room) return;
+    const left = Math.min(x, event.clientX), right = Math.max(x, event.clientX), top = Math.min(y, event.clientY), bottom = Math.max(y, event.clientY);
+    const edit = session().edit;
+    const { origin, direction } = edit.ray((left + right) / 2, (top + bottom) / 2);
+    const cut = edit.cutaway;
+    const byId = new Map(room.entities.map(entity => [entity.id, entity]));
+    const inside = room.entities.filter(entity => {
+      // What stands on a piece of furniture goes with it.
+      const under = entity.parent === undefined ? undefined : byId.get(entity.parent);
+      if (under && !isShell(under)) return false;
+      if (isShell(entity) || entity.mechanism?.type === 'zone' || editor.isHidden(entity.id) || editor.isZoneAway(entity.id) || cut.has(entity.id)) return false;
+      if (entity.position.reduce((sum, value, k) => sum + (value - origin[k]!) * direction[k]!, 0) <= 0) return false;
+      // Wholly in the frame: what it only cuts through stays out.
+      return [-1, 1].every(i => [-1, 1].every(j => [-1, 1].every(k => {
+        const [px, py] = edit.project([i, j, k].map((side, axis) => entity.position[axis]! + side * entity.size[axis]! / 2) as Vec3);
+        return px >= left && px <= right && py >= top && py <= bottom;
+      })));
+    });
+    const ids = [...new Set([...editor.selectedIds, ...inside.map(entity => entity.id)])];
+    if (ids.length) editor.selectGroup(ids);
+  };
+  host.addEventListener('pointerup', end, { capture: true, signal });
+  host.addEventListener('pointercancel', end, { capture: true, signal });
+
   function sync() {
     const items = chosen();
     const units = items.length > 1 ? loose() : [];
@@ -193,5 +266,5 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
   }
   const stop = editor.onChange(sync);
   sync();
-  return { dispose() { stop(); pictures?.abort(); bar.remove(); single.remove(); window_.root.remove(); } };
+  return { dispose() { controller.abort(); stop(); pictures?.abort(); bar.remove(); single.remove(); frame.remove(); window_.root.remove(); } };
 }

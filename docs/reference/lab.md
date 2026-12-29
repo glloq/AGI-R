@@ -24,6 +24,8 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
 
+Maj + glisser choisit des objets au cadre, Maj + clic un par un ; une barre au bas de la vue les met à égale distance, côte à côte, ou les remplace ([docs/233](../233-ranger-et-remplacer.md)). Le clic droit glisse la vue à la même hauteur, Ctrl + clic droit la monte et la descend aussi.
+
 Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Les boîtes de collision d'un objet, fixe ou que R-01 pousse, traîne ou porte à deux bras, se dessinent sur lui, dans la vue 3D ([docs/208](../208-dessiner-les-boites-de-collision.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
 
 ## Animer
