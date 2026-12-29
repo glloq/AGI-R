@@ -25,6 +25,8 @@ import { mountRoomRecovery } from './room-recovery';
 import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
+import { controlKey } from '../core/keyboard';
+import type { mountTestNote } from './test-note';
 import type { OpenedLevel } from '../content/level-loader';
 import { savedResources } from '../content/saved-level';
 import type { ResourceMonitorHandle } from './resource-monitor';
@@ -222,7 +224,7 @@ export function mount(host: HTMLElement) {
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
       expectLabLoad(loadKey);
-      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => void reset() });
+      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => (notedRoom && notedRoom === session.world.room.id ? rebuild(session.world.room, false) : void reset()) });
       active = true;
       if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
       const pack = activeKit();
@@ -256,6 +258,8 @@ export function mount(host: HTMLElement) {
   /** `ready`: the level already in some state (a mark of « Contrôles du test »), played on from there; freed with its view. */
   let lent: World | undefined;
   let playedFrom: PlayStart | undefined;
+  /** The scene got a note while it was played: started again from itself, not read again from the site. */
+  let notedRoom: string | undefined;
   function freeSession() {
     if (active) session.dispose();
     active = false;
@@ -276,7 +280,7 @@ export function mount(host: HTMLElement) {
     session = startSession(stage, ready ?? room, roomModel?.model, undefined, undefined, {
       editable, profile: profile.value, robotBoot: !ready && labRobotBoot(), ...(start ? { start } : {}),
       // Game over in play: the same level again, from zero.
-      ...(editable ? {} : { onRestart: () => rebuild(room, false, start) }),
+      ...(editable ? {} : { onRestart: () => rebuild(session.world.room, false, start) }),
     });
     active = true;
     if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
@@ -750,6 +754,42 @@ export function mount(host: HTMLElement) {
   };
   testButton.onclick = () => void showTest(testButton.getAttribute('aria-pressed') !== 'true').catch(tellMissingChunk);
   if (testPrefs.flag('open', false)) void showTest(true).catch(tellMissingChunk);
+  // A note of the author written without leaving the test (docs/234): J, or « Noter ».
+  let testNote: ReturnType<typeof mountTestNote> | undefined;
+  const noteButton = host.querySelector<HTMLButtonElement>('[data-note-here]')!;
+  const testing = () => (active && host.querySelector<HTMLElement>('[data-studio]')!.dataset.mode === 'play' ? session : undefined);
+  const noteHere = async () => {
+    const { mountTestNote } = await labPart('Notes d’auteur', import('./test-note'));
+    if (!mounted) return;
+    testNote ??= mountTestNote(stage, {
+      session: testing,
+      keep: note => {
+        const { room } = session.world;
+        if ((room.authorNotes?.length ?? 0) >= 200) {
+          editStatus.textContent = 'Au plus 200 notes dans un niveau : supprimez dans Construire celles qui sont faites.';
+          return;
+        }
+        const add = (level: Room): Room => ({ ...level, authorNotes: [...level.authorNotes ?? [], note] });
+        // The game never reads the notes: the level being played takes this one without starting again.
+        const write = () => { room.authorNotes = add(room).authorNotes; };
+        if (editing) editing.editor.notedInTest(add, write);
+        else write();
+        notedRoom = room.id;
+        recovery.noted({ ...room });
+        editStatus.textContent = 'Note gardée ici : vous la retrouverez dans Construire.';
+      },
+    });
+    testNote.open();
+  };
+  noteButton.onclick = () => void noteHere().catch(tellMissingChunk);
+  const noteKey = (event: KeyboardEvent) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || controlKey(event) !== 'j' || !testing()) return;
+    if (event.target !== document.body && event.target !== stage.querySelector('canvas')) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    void noteHere().catch(tellMissingChunk);
+  };
+  window.addEventListener('keydown', noteKey);
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
@@ -772,6 +812,8 @@ export function mount(host: HTMLElement) {
     resources?.dispose();
     editing?.dispose();
     testPanel?.dispose();
+    window.removeEventListener('keydown', noteKey);
+    testNote?.dispose();
     freeSession();
   };
 }

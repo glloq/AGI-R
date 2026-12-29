@@ -65,6 +65,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | qu'une IA s'affiche sur un écran, parle par un haut-parleur | Médias › **Écrans**, **Haut-parleurs** ; ZIA › Réseau et haut-parleurs | [108](../108-onglet-zia-en-noeuds-par-ia.md), [engine/30](../engine/30-haut-parleurs.md) |
 | CLERK, Z-PET, le robot chien, un slime | Interactions › **Personnages** | [197](../197-clerk.md), [199](../199-z-pet.md), [201](../201-robot-chien-anime.md), [slimes](../slime-reactions.md) |
 | un bruitage, une musique, une ambiance | **Sons**, Médias › Ambiances sonores | [148](../148-sons-bibliotheque-et-robot.md), [136](../136-musique-midi.md), [185](../185-musiques-pretes.md) |
+| une remarque pour les auteurs, absente du jeu | Médias › Notes d'auteur, ou **J** pendant un test | [234](../234-notes-d-auteur.md) |
 | une affiche, un papier à lire, un écran, une vidéo projetée | Affichage et médias | [77](../77-textes-et-affiches.md), [135](../135-projecteurs.md) |
 
 ## Limites d'un niveau

@@ -20,7 +20,7 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 | Famille | Outils |
 |---|---|
 | Architecture | Pièces, Murets, Lampes, Tracés lumineux, Conduits, Portes et trappes, Escaliers et ascenseurs |
-| Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores |
+| Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores, Notes d’auteur |
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
 
@@ -75,6 +75,6 @@ Général, Ambiance, Objectifs, Chargement, Ghost Protocol, Browser Protocol, Mo
 
 ## Tester et exporter
 
-- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)).
+- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)). **J** ou « Noter » y écrit une note d’auteur, retrouvée dans Construire ([docs/234](../234-notes-d-auteur.md)).
 - **Analyser et optimiser** dit ce que coûte le niveau et la pièce la plus chargée ([docs/51](../51-resource-monitor.md)).
 - **Exporter** : le niveau à garder, le niveau pour le jeu, ou le jeu complet en `.zip` ([docs/184](../184-jeu-pret-a-heberger.md)).

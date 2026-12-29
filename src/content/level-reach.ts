@@ -317,8 +317,8 @@ function leftOut(room: Room, { air, touched, live, commanded, forced, firing, pl
     before = shut.size;
     for (const id of shut) if (room.links.some(link => link.from === id && !shut.has(link.to))) shut.delete(id);
   }
-  const { entities: _entities, links: _links, reactions: _reactions, terminals: _terminals, floorPlan: _plan, routes: _routes, conveyorLines: _lines, logicSheets: _sheets, animations: _animations, settings, ...rest } = room;
-  void [_entities, _links, _reactions, _terminals, _plan, _routes, _lines, _sheets, _animations];
+  const { entities: _entities, links: _links, reactions: _reactions, terminals: _terminals, floorPlan: _plan, routes: _routes, conveyorLines: _lines, logicSheets: _sheets, authorNotes: _notes, animations: _animations, settings, ...rest } = room;
+  void [_entities, _links, _reactions, _terminals, _plan, _routes, _lines, _sheets, _notes, _animations];
   const base = strings([rest, { ...settings, exportKeep: undefined }]);
   const programs = room.terminals ?? [];
   const keptPrograms = new Set<(typeof programs)[number]>();

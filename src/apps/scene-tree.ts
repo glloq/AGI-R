@@ -1,3 +1,4 @@
+import { notesOf, noteTitle, sortedNotes } from '../content/author-notes';
 import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
 import { OPENING_DEFAULTS, ROOM_LIGHT_MODES } from '../content/floor-plan-data';
 import { bareOpenings } from '../content/plan-openings';
@@ -52,6 +53,8 @@ export interface LevelLinks {
   openTab(tab: LevelSettingTab): void;
   openPlan(): void;
   selectRoute(id: string): void;
+  /** An author's note (docs/234): in the inspector, the view brought to it. */
+  chooseNote(id: string): void;
   /** An opening of the plan with no part in the view (an arch): the « Portes » tool, on it (INSPECTEUR-8). */
   openOpening?(id: string): void;
   /** Whether the inspector shows the robot's settings (its row is then the chosen one). */
@@ -377,10 +380,19 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         onClick: () => level?.openOpening?.(door.id),
       })),
     })] : [];
+    const notes = level ? sortedNotes(notesOf(room)) : [];
+    const noteRows = notes.length ? [branch('level:notes', 'Notes d’auteur', `${notes.length}`, {
+      mark: iconMark('edit', 'Notes d’auteur'),
+      title: 'Ce que les auteurs ont noté dans le niveau ; jamais dans le jeu (Outils › Affichage et médias › Notes d’auteur)',
+      children: () => notes.map(note => branch(`note:${note.id}`, noteTitle(note, 60), note.done ? 'Faite' : note.author ?? '', {
+        title: `${note.text}\nCliquer pour l’ouvrir et y amener la vue`,
+        onClick: () => level?.chooseNote(note.id),
+      })),
+    })] : [];
     const root = branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
       mark: iconMark('level', 'Niveau'),
       openByDefault: true,
-      children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...openingRows, ...content],
+      children: () => [...(level ? [planRow, settings] : []), ...noteRows, ...routeRows, ...openingRows, ...content],
     });
     // Right click on the root: the level's name (CONSTRUIRE-3).
     const rootRow = root.querySelector<HTMLElement>(':scope > .scene-tree-row')!;
@@ -432,7 +444,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   }
 
   /** An icon left of a name (the « Niveau » rows). */
-  function iconMark(name: 'plan' | 'sliders' | 'branch' | 'level', text: string) {
+  function iconMark(name: 'plan' | 'edit' | 'sliders' | 'branch' | 'level', text: string) {
     const mark = document.createElement('span');
     mark.className = 'tree-mark';
     mark.setAttribute('role', 'img');
@@ -530,7 +542,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${bareOpenings(room).map(door => `${door.id}:${door.kind}`).join(',')}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${bareOpenings(room).map(door => `${door.id}:${door.kind}`).join(',')}|${JSON.stringify(notesOf(room))}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();

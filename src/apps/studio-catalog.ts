@@ -12,7 +12,7 @@ const toolWords: Readonly<Record<string, string>> = {
   rooms: 'mur sol plafond plinthe pilier cloison étage', 'low-wall': 'mur bas brique', light: 'lumière veilleuse bandeau LED', ducts: 'tunnel passage aération', doors: 'ouverture sas',
   stairs: 'rampe marche', display: 'poster texte panneau document', machine: 'télévision moniteur', projector: 'image diaporama', speaker: 'enceinte voix', camera: 'surveillance', ambience: 'bruit musique',
   level: 'capsule fin arrivée recharge reprise', actuator: 'bouton levier interrupteur digicode plaque zone détection', platform: 'tapis robot trou tremplin', minigame: 'arcade borne jeu', enemy: 'compagnon ennemi CLERK slime jouet chien robot',
-  teleport: 'piège', furnishing: 'meuble étagère bureau', industry: 'machine bras palette', cable: 'câble prise fil gaine', pipe: 'tube conduite', barrier: 'barrière garde-corps cordon main', marking: 'ligne flèche peinture usure trace',
+  notes: 'commentaire remarque mémo post-it à faire annotation', teleport: 'piège', furnishing: 'meuble étagère bureau', industry: 'machine bras palette', cable: 'câble prise fil gaine', pipe: 'tube conduite', barrier: 'barrière garde-corps cordon main', marking: 'ligne flèche peinture usure trace',
 };
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */

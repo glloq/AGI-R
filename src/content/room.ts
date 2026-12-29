@@ -2133,6 +2133,13 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** Notes the authors leave in the level (docs/234): Lab data, removed from a level exported for the game. */
+  authorNotes: z.optional(list(z.strictObject({
+    id, text: text(1, 600), at: z.tuple([num(-100, 100), num(-100, 100), num(-100, 100)]),
+    /** The object it goes along with. */
+    on: z.optional(id),
+    author: z.optional(text(1, 40)), date: z.optional(z.string().check(z.regex(/^\d{4}-\d\d-\d\d$/))), done: z.optional(z.literal(true)),
+  }), 1, 200)),
   /** Author views, stripped by gameLevel before collecting resources. */
   logicSheets: z.optional(list(logicSheet, 1, 32).check(z.refine(items =>
     new Set(items.map(item => item.id)).size === items.length, 'Identifiant de feuille en double.'))),

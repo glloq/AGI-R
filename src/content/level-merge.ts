@@ -74,7 +74,7 @@ export function mergeLevel(base: Room, repo: Room, file: Room): LevelMerge {
 }
 
 const PARTS: Readonly<Record<string, string>> = {
-  entities: 'objets', reactions: 'réactions', memories: 'mémoires', dialogues: 'dialogues', terminals: 'écrans', routes: 'tracés', links: 'fils',
+  entities: 'objets', reactions: 'réactions', memories: 'mémoires', dialogues: 'dialogues', terminals: 'écrans', routes: 'tracés', links: 'fils', authorNotes: 'notes d’auteur',
 };
 
 /** What `after` adds, removes and changes, in lines to read. */
@@ -83,7 +83,7 @@ export function levelChanges(before: Room, after: Room): string[] {
   const listed = (room: Room, key: string): Map<string, Json> => new Map<string, Json>(key === 'links' ? room.links.map(link => [wire(link), link] as const)
     : ((room[key as keyof Room] ?? []) as { id: string }[]).map(item => [item.id, item] as const));
   const names = (items: readonly Json[]) => {
-    const all = items.map(item => (isDict(item) && typeof item.label === 'string' ? item.label : isDict(item) ? String(item.id ?? `${String(item.from)} → ${String(item.to)}`) : ''));
+    const all = items.map(item => (isDict(item) ? typeof item.label === 'string' ? item.label : typeof item.text === 'string' ? `« ${item.text.slice(0, 30)} »` : String(item.id ?? `${String(item.from)} → ${String(item.to)}`) : ''));
     return `${all.slice(0, 8).join(', ')}${all.length > 8 ? '…' : ''}`;
   };
   for (const [key, label] of Object.entries(PARTS)) {
