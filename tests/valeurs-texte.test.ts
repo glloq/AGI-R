@@ -8,6 +8,7 @@ import { reactionWarnings, stepText } from '../src/content/reaction-words';
 import { copiedLogic } from '../src/content/logic-copy';
 import { levelLogic } from '../src/content/level-logic';
 import { atlasPoster, fixedPosters } from '../src/content/static-entity';
+import { playedReactions } from '../src/content/reaction-blocks';
 import { spokenMemories, spokenPlaces, startText } from '../src/content/spoken-values';
 import { answerTyped } from '../src/content/zia-answers';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
@@ -135,4 +136,12 @@ test('le Lab sait ce que disent les IA : lecteurs, avis, aperçu, texte coupé h
   expect(cutText('abc {cartons}', 8)).toBe('abc ');
   const copy = copiedLogic(written, written, new Map([['s', 's-2']]));
   expect(copy.reactions).toHaveLength(1);
+});
+
+test('un bloc à paramètres : l’IA dit la mémoire donnée par l’appel', () => {
+  const written = room({ reactions: [
+    { id: 'annoncer', label: 'Annoncer', when: [], params: [{ id: 'quoi', label: 'Quoi', memory: 'cartons' }], do: [{ do: 'zia', text: 'Reste {cartons}' }] },
+    { id: 'appel', label: 'Appel', when: [{ on: 'turns-on', entity: 's' }], do: [{ do: 'call', reaction: 'annoncer', with: [{ param: 'quoi', memory: 'chrono' }] }] },
+  ] });
+  expect(playedReactions(written.reactions!).copies[0]!.reaction.do[0]).toMatchObject({ text: 'Reste {chrono}' });
 });
