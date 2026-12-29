@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ROLL_FULL_SPEED, ROLL_RECIPES, rollLevel, rollOf } from '../src/audio/rolling';
+import { surfaceFamily } from '../src/content/material-sounds';
+import { ROLL_FULL_SPEED, ROLL_RECIPES, rollLevel } from '../src/audio/rolling';
 import { SoundPlayer } from '../src/audio/sound-player';
 import { FLOOR_PRESETS, ROLL_SOUNDS } from '../src/content/surface-presets';
 
@@ -51,13 +52,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('roulement de R-01 selon le sol (MS-4)', () => {
   it('chaque sol de la liste a son bruit ; un autre matériau prend celui de son preset le plus proche', () => {
-    for (const preset of FLOOR_PRESETS) expect(rollOf(preset.material)).toBe(preset.roll);
+    for (const preset of FLOOR_PRESETS) expect(surfaceFamily(preset.material)).toBe(preset.roll);
     expect(Object.keys(ROLL_RECIPES).sort()).toEqual(Object.keys(ROLL_SOUNDS).sort());
-    expect(rollOf('linoleum')).toBe('rubber');
-    expect(rollOf('brushed-metal')).toBe('metal');
-    expect(rollOf(undefined)).toBe('concrete');
+    expect(surfaceFamily('linoleum')).toBe('rubber');
+    expect(surfaceFamily('brushed-metal')).toBe('metal');
+    expect(surfaceFamily(undefined)).toBe('concrete');
     // An imported picture keeps its look; the tracks hear concrete under it.
-    expect(rollOf('tex-1234')).toBe('concrete');
+    expect(surfaceFamily('tex-1234')).toBe('concrete');
   });
 
   it('silencieux à l’arrêt, plus fort et plus aigu avec la vitesse, les joints au rythme du robot', () => {
