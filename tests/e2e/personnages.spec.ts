@@ -21,6 +21,13 @@ test('Personnages : choisir le chien, régler sa portée, annuler, le retrouver 
   const sheet = page.locator('[data-character-sheet]');
   await list.locator('[data-character="@robot"]').click();
   await expect(sheet.locator('[data-robot-settings]')).toBeVisible();
+  // The sheet holds in its panel, and the header on one line in narrower windows too.
+  expect(await sheet.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect.poll(async () => (await page.locator('.studio-top').boundingBox())!.height, { message: `${width} px` }).toBeLessThan(60);
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
 
   await list.locator(`[data-character="${DOG}"]`).click();
   await expect(list.locator(`[data-character="${DOG}"]`)).toHaveAttribute('aria-pressed', 'true');
