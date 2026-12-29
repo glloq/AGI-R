@@ -326,7 +326,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* Every atelier keeps its name (docs/41 § 2, « les mots pour les lieux ») down to 1100 px; under it,
    only the open atelier keeps its name, the others stay as icons (names remain for assistive tech
    and tooltips) so that the header holds on one line. Between the two, the words stay and their icons go. */
-@media (min-width: 1101px) and (max-width: 1340px) { .studio-ateliers button svg { display: none; } }
+/* Whatever the font of the machine, the scene name gives the missing room (cut with « … »), never a second line. */
+@media (min-width: 901px) { .studio-top:has(.studio-ateliers), .studio-top:has(.studio-ateliers) :is(.studio-file, .studio-actions) { flex-wrap: nowrap; } .studio-title h1 { min-width: 3em; } }
+@media (min-width: 1101px) and (max-width: 1440px) { .studio-ateliers button svg { display: none; } }
 @media (min-width: 1101px) and (max-width: 1199px) { .studio-ateliers button { padding: 6px 6px !important; } }
 @media (max-width: 1100px) {
   .studio-ateliers button[aria-pressed="false"] { padding: 6px 9px; gap: 0; }

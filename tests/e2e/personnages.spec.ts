@@ -21,7 +21,8 @@ test('Personnages : choisir le chien, régler sa portée, annuler, le retrouver 
   const sheet = page.locator('[data-character-sheet]');
   await list.locator('[data-character="@robot"]').click();
   await expect(sheet.locator('[data-robot-settings]')).toBeVisible();
-  // The sheet holds in its panel, and the header on one line in narrower windows too.
+  // The sheet holds in its panel, and the header on one line in narrower windows too,
+  // whatever the font of the machine (the CI has a wider one than most).
   expect(await sheet.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 768 });
