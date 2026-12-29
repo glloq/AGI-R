@@ -29,6 +29,8 @@ export type LogicOpen =
   | { readonly at: 'animation'; readonly clip: string }
   | { readonly at: 'terminal'; readonly entity: string }
   | { readonly at: 'objectives' }
+  /** The player's way through the rooms (docs/230), in « Orchestrer ». */
+  | { readonly at: 'journey' }
   /** A dialogue of ZIA's tab (DG-1): drawn there, started from a reaction. */
   | { readonly at: 'dialogue'; readonly id: string; readonly node?: string }
   /** The words ZIA, or another AI, listens to (her tab, « Quand le joueur écrit »). */

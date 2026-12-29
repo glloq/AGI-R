@@ -42,6 +42,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
 - Famille **Pièces** du déclencheur : R-01 entre dans une pièce, ou en sort. La zone est posée en même temps, sur toute la pièce, même en L ([docs/219](../219-niveau-d-essai-complet.md)).
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.
+- **Parcours du joueur** : les pièces dans l'ordre où R-01 peut les visiter, ce qui ouvre chaque passage, et celles qu'il n'atteint jamais ([docs/230](../230-parcours-du-joueur.md)).
 - **Rien n'est caché** : tout ce qu'un objet fait de lui-même doit s'y voir.
 - Détail : [logique](logique.md), [docs/174](../174-orchestrer-clair.md), [docs/131](../131-orchestrer-graphe.md).
 

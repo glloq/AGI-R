@@ -276,3 +276,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0303](0303-textes-du-niveau-lus-jamais-recopies.md) | Les textes du niveau sont lus dans le document, jamais recopiés |
 | [0304](0304-robots-et-ascenseurs.md) | Un robot prend l'ascenseur comme R-01, sans réglage |
 | [0307](0307-fiche-du-niveau-dans-le-fichier.md) | La fiche du niveau (auteurs, version, date, changement) est écrite à l'export, dans le fichier |
+| [0302](0302-parcours-lu-par-etapes.md) | Le parcours du joueur se lit par étapes, avec les calculs de l'export et d'« À vérifier » |
