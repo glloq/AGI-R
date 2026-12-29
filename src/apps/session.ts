@@ -85,7 +85,7 @@ import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } 
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { FALL_GAG_SPEED, KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
-import { entityFamily, floorFamily, familySound, objectImpact } from '../content/material-sounds';
+import { entityFamily, floorFamily, familySound, knockable, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
@@ -1928,7 +1928,7 @@ export function startSession(
     if (!rubbing || rub === 'silent') sounds.scrape(undefined);
     else {
       const { gain, muffled } = soundPath(rubbing.block.soundReach === undefined ? { ...rubbing.block, soundReach: KNOCK_REACH } : rubbing.block, world.player, audioBarriers, openForAudio, rubbedAt);
-      sounds.scrape(muffled ? undefined : rubbed, rubbing.speed, gain, rub);
+      sounds.scrape(muffled ? undefined : rubbed, rubbing.speed, gain, rub, entityFamily(rubbing.block));
     }
     expose('scraping', sounds.scrapingKind ?? 'none');
     expose('scrapingSound', sounds.scrapingSound ?? 'none');
@@ -1958,7 +1958,7 @@ export function startSession(
       const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag', layer: 'shocks' });
       const played = own ? sounds.play(own, now, strength, undefined, false, SHOCK) && (gag(), true)
         : object === 'silent' ? gag()
-        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength), false, SHOCK);
+        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength, { size: label === 'knock' && entity && knockable(entity) ? entity.size : undefined }), false, SHOCK);
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
     // RIG-16: very dizzy, birds sing round its head, unless the author silenced its shocks.
@@ -1992,7 +1992,7 @@ export function startSession(
     }
     // A9: crates that landed or hit a wall knock with their own material, where they are.
     if (world.blockKnocks.length) {
-      for (const { block, speed } of world.blockKnocks) {
+      for (const { block, speed, landed } of world.blockKnocks) {
         if (!running || options.editable || options.autopilot) break;
         const family = entityFamily(block);
         const object = objectImpact(block);
@@ -2002,8 +2002,11 @@ export function startSession(
         const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
         const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
         const loud = gain * strength;
+        // What it falls on softens it: a crate on a carpet does not clack.
+        const [x, y, z] = world.position(block);
+        const on = landed ? floorFamily(coverAt(covers, x, y - block.size[1] / 2, z) ?? world.floorUnder(block)) : undefined;
         const origin = { source: block.id, layer: 'shocks' } as const;
-        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, origin) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud), muffled, origin))) {
+        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, origin) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud, { size: block.size, on }), muffled, origin))) {
           blockKnocksHeard++;
           expose('blockKnock', `${blockKnocksHeard}:${block.id}:${family}`);
         }

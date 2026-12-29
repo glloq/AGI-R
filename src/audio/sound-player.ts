@@ -6,7 +6,8 @@ import { LOOP_RECIPES, loopVariation } from './loops';
 import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
-import { climbPitch, ROLL_RECIPES, rollLevel, type RollRecipe } from './rolling';
+import { floorGrain } from './floor-grain';
+import { climbPitch, FLOOR_RING, RINGS, ROLL_FULL_SPEED, ROLL_RECIPES, rollLevel, rubRing } from './rolling';
 import { SCRAPE_RECIPES, scrapeLevel } from './scrape';
 import type { RobotMechanicalSound } from './robot-mechanics';
 import { SERVO, servoKnocks, type servoVoice } from './head-servo';
@@ -25,6 +26,8 @@ const ROLL_SOUND_GAIN = 0.5;
 const SCRAPE_SOUND_GAIN = 0.3;
 /** The rub of the tracks under the motors (SONS-1, note 59): the motors are heard first. */
 export const ROLL_UNDER_MOTORS = 0.6;
+/** Samples a second of a floor's relief at full speed: nothing above 5 kHz is kept of it. */
+const GRAIN_RATE = 16_000;
 /** The ZzFX generator (A3), loaded with the first level that has a ZzFX sound (A6: optional module). */
 type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
@@ -177,15 +180,14 @@ interface Instance {
  */
 export const MUFFLE_HZ = 700;
 
-/** The one rolling voice (MS-4): looping noise → floor filter → joint pulses → loudness. */
+/** A floor voice (MS-4): the relief of the floor, looping → low-pass → rings of the matter → loudness. */
 interface RollingVoice {
-  readonly source: AudioBufferSourceNode;
+  source: AudioBufferSourceNode | undefined;
   readonly filter: BiquadFilterNode;
-  readonly pulse: GainNode;
-  readonly pulser: OscillatorNode;
-  readonly depth: GainNode;
+  readonly rings: readonly BiquadFilterNode[];
   readonly out: GainNode;
-  kind: RollSound | undefined;
+  floor: RollSound | undefined;
+  body: RollSound | undefined;
 }
 
 /** One continuous sound of an object (SO-U6): looped noise → filter → swell → loudness → output. */
@@ -331,6 +333,7 @@ export class SoundPlayer {
   /** The pending steps of the long tunes being played (SO-M5). */
   private readonly tuneTimers = new Set<ReturnType<typeof setTimeout>>();
   private noiseSample: AudioBuffer | undefined;
+  private readonly grains = new Map<RollSound, AudioBuffer>();
   private readonly effects = new Set<Voice>();
   private readonly announcements = new Set<Voice>();
   /** Last play of a sound by source (`key@source`), and of a sound from any source with its burst. */
@@ -1023,45 +1026,69 @@ export class SoundPlayer {
    * on the first move, and only its loudness, filter and pulses follow the robot.
    */
   roll(kind: RollSound | undefined, speed: number, climb = 0, sound?: VariantId) {
-    const rolling = kind && this.enabled() ? rollLevel(kind, speed, climb) : { gain: 0, cutoff: 0, pulses: 0, level: 0 };
+    const rolling = kind && this.enabled() ? rollLevel(kind, speed, climb) : { gain: 0, cutoff: 0, rate: 0, level: 0 };
     // A family's own rolling sound (A9): a bank sound looped, as loud and as high as the robot is fast.
     const own = sound && rolling.gain > 0 ? this.floorSound('roll', sound, ROLL_SOUND_GAIN * ROLL_UNDER_MOTORS * rolling.level, (0.8 + 0.4 * rolling.level) * climbPitch(climb)) : false;
     if (!own) this.dropFloorSound('roll');
     const gain = own ? 0 : rolling.gain;
-    const { cutoff, pulses } = rolling;
     this.rollingKind = rolling.gain > 0 ? kind : undefined;
     this.rollingGain = rolling.gain;
     this.rollingSound = own ? sound : undefined;
     if (gain === 0 && !this.rolling) return;
     const context = gain > 0 ? this.ensure() : this.context;
     if (!context || !this.master) return;
-    this.rub(this.rolling ??= this.rollingVoice(context), kind, kind && ROLL_RECIPES[kind], gain * ROLL_UNDER_MOTORS, cutoff, pulses, context.currentTime);
+    this.rub(context, this.rolling ??= this.rollingVoice(context), kind, kind, kind ? ROLL_RECIPES[kind].ring : 0, gain * ROLL_UNDER_MOTORS, rolling);
   }
 
-  /** Sets a floor voice (the tracks', a crate's) to its floor, loudness, filter and pulses. */
-  private rub(voice: RollingVoice, kind: RollSound | undefined, recipe: RollRecipe | undefined, gain: number, cutoff: number, pulses: number, now: number) {
+  /** Sets a floor voice (the tracks', a crate's) to its floor, the body that rings (`ring` dB), its loudness, brightness and pace. */
+  private rub(context: AudioContext, voice: RollingVoice, floor: RollSound | undefined, body: RollSound | undefined, ring: number, gain: number, heard: { readonly cutoff: number; readonly rate: number }) {
+    const now = context.currentTime;
     voice.out.gain.setTargetAtTime(gain, now, 0.06);
-    if (!recipe || gain === 0) return;
-    if (voice.kind !== kind) {
-      voice.kind = kind;
-      voice.filter.type = recipe.filter;
-      voice.filter.Q.setValueAtTime(recipe.q, now);
+    if (!floor || !body || gain === 0) return;
+    if (voice.floor !== floor) {
+      // A source plays one relief for good: another floor, another source at the same place.
+      voice.source?.stop();
+      voice.source?.disconnect();
+      const source = voice.source = context.createBufferSource();
+      source.buffer = this.grainBuffer(context, floor);
+      source.loop = true;
+      source.playbackRate.value = heard.rate;
+      source.connect(voice.filter);
+      source.start(now, this.random() * source.buffer.duration);
     }
-    voice.filter.frequency.setTargetAtTime(cutoff, now, 0.05);
-    // The pulses swing the noise between 1 − depth and 1 (joints crossed); none on a smooth floor.
-    const depth = pulses > 0 ? recipe.depth / 2 : 0;
-    voice.pulse.gain.setTargetAtTime(1 - depth, now, 0.05);
-    voice.depth.gain.setTargetAtTime(depth, now, 0.05);
-    voice.pulser.frequency.setTargetAtTime(Math.max(0.1, pulses), now, 0.05);
+    if (voice.floor !== floor || voice.body !== body) {
+      const pitch = voice === this.rolling ? FLOOR_RING : 1;
+      voice.rings.forEach((filter, index) => {
+        const tuned = rubRing(body, index, pitch);
+        if (tuned) { filter.frequency.setTargetAtTime(tuned.hz, now, 0.03); filter.Q.setTargetAtTime(tuned.q, now, 0.03); }
+        filter.gain.setTargetAtTime(tuned ? ring : 0, now, 0.03);
+      });
+      voice.floor = floor;
+      voice.body = body;
+    }
+    voice.filter.frequency.setTargetAtTime(heard.cutoff, now, 0.05);
+    voice.source!.playbackRate.setTargetAtTime(heard.rate, now, 0.05);
+  }
+
+  /** The relief of a floor, made the first time something moves on it. */
+  private grainBuffer(context: AudioContext, floor: RollSound) {
+    let buffer = this.grains.get(floor);
+    if (!buffer) {
+      const samples = floorGrain(floor, GRAIN_RATE, ROLL_FULL_SPEED);
+      buffer = context.createBuffer(1, samples.length, GRAIN_RATE);
+      buffer.getChannelData(0).set(samples);
+      this.grains.set(floor, buffer);
+    }
+    return buffer;
   }
 
   /**
    * The rub of a crate pushed, dragged or gliding over a floor (docs/228): `floor` its family
-   * (undefined: none moves), `speed` the crate's (m/s), `near` how much of it reaches R-01. One
-   * voice, built at the first push; a sound of the level for that floor is looped in its place.
+   * (undefined: none moves), `speed` the crate's (m/s), `near` how much of it reaches R-01, `body`
+   * the crate's own matter, which rings. One voice, built at the first push; a sound of the level for that floor is looped in its place.
    */
-  scrape(floor: RollSound | undefined, speed = 0, near = 1, sound?: VariantId) {
-    const heard = floor && this.enabled() ? scrapeLevel(floor, speed, near) : { gain: 0, cutoff: 0, pulses: 0, level: 0 };
+  scrape(floor: RollSound | undefined, speed = 0, near = 1, sound?: VariantId, body = floor) {
+    const heard = floor && this.enabled() ? scrapeLevel(floor, speed, near, body) : { gain: 0, cutoff: 0, rate: 0, level: 0 };
     const own = sound && heard.gain > 0 ? this.floorSound('scrape', sound, SCRAPE_SOUND_GAIN * heard.level, 0.9 + 0.1 * heard.level) : false;
     if (!own) this.dropFloorSound('scrape');
     this.scrapingKind = heard.gain > 0 ? floor : undefined;
@@ -1070,7 +1097,7 @@ export class SoundPlayer {
     if (gain === 0 && !this.scraping) return;
     const context = gain > 0 ? this.ensure() : this.context;
     if (!context || !this.master) return;
-    this.rub(this.scraping ??= this.rollingVoice(context, 'triangle'), floor, floor && SCRAPE_RECIPES[floor], gain, heard.cutoff, heard.pulses, context.currentTime);
+    this.rub(context, this.scraping ??= this.rollingVoice(context), floor, body, floor ? SCRAPE_RECIPES[floor].ring : 0, gain, heard);
   }
 
   get robotMechanicsReady() { return Boolean(this.robotRecording); }
@@ -1341,23 +1368,18 @@ export class SoundPlayer {
     this.floorLoops[use] = undefined;
   }
 
-  private rollingVoice(context: AudioContext, joints: OscillatorType = 'square'): RollingVoice {
-    const source = context.createBufferSource();
-    source.buffer = this.noiseBuffer(context);
-    source.loop = true;
+  private rollingVoice(context: AudioContext): RollingVoice {
     const filter = context.createBiquadFilter();
-    const pulse = context.createGain();
-    const pulser = context.createOscillator();
-    pulser.type = joints;
-    const depth = context.createGain();
-    depth.gain.value = 0;
+    filter.type = 'lowpass';
+    const rings = Array.from({ length: RINGS }, () => {
+      const ring = context.createBiquadFilter();
+      ring.type = 'peaking';
+      return ring;
+    });
     const out = context.createGain();
     out.gain.value = 0;
-    pulser.connect(depth).connect(pulse.gain);
-    source.connect(filter).connect(pulse).connect(out).connect(this.bus(context, 'rolling'));
-    source.start();
-    pulser.start();
-    return { source, filter, pulse, pulser, depth, out, kind: undefined };
+    rings.reduce<AudioNode>((from, ring) => from.connect(ring), filter).connect(out).connect(this.bus(context, 'rolling'));
+    return { source: undefined, filter, rings, out, floor: undefined, body: undefined };
   }
 
   /**
@@ -1558,8 +1580,8 @@ export class SoundPlayer {
     this.rollingGain = 0;
     for (const voice of [this.rolling, this.scraping]) {
       if (!voice) continue;
-      try { voice.source.stop(); voice.pulser.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.source, voice.filter, voice.pulse, voice.pulser, voice.depth, voice.out]) node.disconnect();
+      try { voice.source?.stop(); } catch { /* already stopped */ }
+      for (const node of [voice.source, voice.filter, ...voice.rings, voice.out]) node?.disconnect();
     }
     this.rolling = this.scraping = undefined;
   }
@@ -1591,6 +1613,7 @@ export class SoundPlayer {
     this.musicEngine?.dispose();
     this.musicEngine = undefined;
     this.noiseSample = undefined;
+    this.grains.clear();
     this.crackleSample = undefined;
     this.clatterSample = undefined;
     for (const node of [...this.muffles.values(), ...this.buses.values()]) node.disconnect();
