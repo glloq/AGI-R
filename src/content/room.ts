@@ -643,6 +643,8 @@ const mechanisms = z.discriminatedUnion('type', [
     intensity: z._default(num(0, 20), 1.2), range: z._default(pos(20), 3),
     angle: z._default(num(0.05, 1.5), 0.6), yaw: z._default(num(-7, 7), 0), pitch: z._default(num(-Math.PI / 2, Math.PI / 2), -Math.PI / 2),
     on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
+    /** A strip along a slope (CONDUITS-25, no schema bump): how far its end towards +x or +z is raised (radians). */
+    lean: z.optional(num(-1.4, 1.4)),
   }),
   /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
   /**

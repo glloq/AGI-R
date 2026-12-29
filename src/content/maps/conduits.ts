@@ -64,7 +64,7 @@ export const DUCTS: readonly Duct[] = [
   { id: 'gaine-haut', storey: 1, points: [[2.4, 6], [8, 6]], capped: [false, true], look: 'brick', light: true, openings: [{ side: 0, at: 2.6, face: 'bottom', shaft: 2.8, to: 'gaine-bas' }] },
   // Up to the upper floor on a belt, outside; and down from it, too steep to come back.
   { id: 'montee', points: [[27, DEPTH - face], [27, 17.6], [15, 17.6], [15, DEPTH - face]], levels: [0, 0, UPSTAIRS, UPSTAIRS], incline: true, belt: 1.2, look: 'galva' },
-  { id: 'toboggan', points: [[12, face], [12, -1.6], [16, -1.6], [24.6, -1.6], [24.6, face]], levels: [UPSTAIRS, UPSTAIRS, 0, 0, 0], incline: true, look: 'stone', light: true },
+  { id: 'toboggan', points: [[12, face], [12, -1.6], [16, -1.6], [20.4, -1.6], [24.6, -1.6], [24.6, face]], levels: [UPSTAIRS, UPSTAIRS, UPSTAIRS, 0, 0, 0], incline: true, look: 'stone', light: true },
   // The widest, upstairs, with a branch of its own size.
   { id: 'large', storey: 1, points: [[2.4, 10.4], [11, 10.4]], height: 0.6, width: 1, look: 'brick', fill: 'pipes', light: true },
   { id: 'large-branche', storey: 1, points: [[8, 10.4], [8, 14]], height: 0.6, width: 1, look: 'brick', fill: 'pipes', light: true },

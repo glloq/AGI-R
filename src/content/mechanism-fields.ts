@@ -245,7 +245,7 @@ export const mechanismFields: MechanismFields = {
   },
   light: {
     kind: custom('Éclairage'), style: custom('Éclairage'), intensity: custom('Éclairage'), range: custom('Éclairage'), angle: custom('Éclairage'),
-    yaw: custom('Éclairage'), pitch: custom('Éclairage'), on: custom('Éclairage'), shadows: custom('Éclairage'),
+    yaw: custom('Éclairage'), pitch: custom('Éclairage'), on: custom('Éclairage'), shadows: custom('Éclairage'), lean: custom('Éclairage'),
   },
   'light-sensor': {
     robotLamp: { kind: 'toggle', label: 'Voit la lampe du robot' },

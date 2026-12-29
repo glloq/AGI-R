@@ -2875,7 +2875,7 @@ export function startSession(
         return { position: view.camera.position.toArray(), target: target.toArray(), fov: view.camera.fov, roll: 0 };
       },
       /** Editor-only helper lines of the animation mode (paths, pivots, ghosts, cameras). */
-      guides: (segments: Parameters<View['setGuides']>[0]) => view.setGuides(segments),
+      guides: (segments: Parameters<View['setGuides']>[0], tool?: boolean) => view.setGuides(segments, tool),
       /** Editor-only handles of a point editor (ducts, lot CD-6): balls drawn over everything. */
       handles: (list: Parameters<View['setHandles']>[0]) => view.setHandles(list),
       /** Counters of the animated visuals (diagnostics of the Studio). */

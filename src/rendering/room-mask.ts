@@ -1009,7 +1009,11 @@ export class RoomLightMask {
     // In a room open to the storeys above, or beside one, up to the top of that room (PIECES-23).
     const room = this.grid && x !== undefined && z !== undefined ? gridRoom(this.grid, x, z, y + 0.1) : 0;
     const level = fold.levels[Math.max(storeyAt(fold, y + STOREY_REACH), this.views[room - 1] ?? 0)];
-    return level === undefined ? undefined : level + STOREY_SLACK - 0.005;
+    if (level === undefined) return undefined;
+    // In a duct that climbs to the storey above, up to its top: seen from inside, its end was cut open (CONDUITS-25).
+    const own = x !== undefined && z !== undefined ? this.ducts.find(box => within(box, x, y + 0.1, z, 0.1))?.duct : undefined;
+    const top = own === undefined ? 0 : Math.max(...this.ducts.filter(box => box.duct === own).map(box => box.top + Math.abs(box.lean?.top ?? 0) * (box.axis === 'x' ? box.halfX : box.halfZ))) + 0.06;
+    return Math.max(level + STOREY_SLACK - 0.005, top);
   }
 
   get storeyed() {

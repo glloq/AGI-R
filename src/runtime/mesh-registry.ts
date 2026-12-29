@@ -48,6 +48,7 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
       ground.push(body);
       if (body.mesh?.camera !== false) camera.push(...slopeCameraBoxes(body));
     }
+    if (body.shear && !body.solid && body.structure === 'wall' && body.mesh?.camera !== false) camera.push(...roofCameraBoxes(body));
     if (!body.solid) continue;
     if (collidesWithRobot(body)) {
       robot.push(body);
@@ -57,6 +58,39 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
     if (stopsLight(body)) opaque.push(body);
   }
   return { robot, ground, slopes, camera, opaque };
+}
+
+/** Length of run of each camera box over a sloping roof (m), and the thickness the roof has there at least. */
+const ROOF_STEP = { run: 0.15, thick: 0.05 } as const;
+
+/**
+ * The sloping roof of a duct, for the camera (CONDUITS-25, greg 2026-12-29: it went out through it):
+ * R-01 is not stopped by it (its ramp carries it), so it is no solid. A staircase of boxes over its
+ * underside, each thick enough to reach the next.
+ */
+export function roofCameraBoxes(entity: Entity): Entity[] {
+  const { shear } = entity;
+  if (!shear) return [];
+  const axis = shear.axis === 'x' ? 0 : 2;
+  const run = entity.size[axis];
+  const count = Math.max(1, Math.min(40, Math.ceil(run / ROOF_STEP.run - 1e-9)));
+  const knots: readonly (readonly [number, number])[] = [[0, 0], ...(shear.bends?.bottom ?? []), [1, 1]];
+  const foot = entity.position[1] - entity.size[1] / 2 + Math.max(0, -shear.rise);
+  const under = (at: number) => {
+    const next = Math.max(1, knots.findIndex(knot => knot[0] >= at - 1e-9));
+    const [a, b] = [knots[next - 1]!, knots[next]!];
+    return foot + shear.rise * (a[1] + (b[1] - a[1]) * (at - a[0]) / Math.max(1e-9, b[0] - a[0]));
+  };
+  return Array.from({ length: count }, (_, index) => {
+    const [from, to] = [under(index / count), under((index + 1) / count)];
+    const position = [...entity.position] as [number, number, number];
+    const size = [...entity.size] as [number, number, number];
+    position[axis] = entity.position[axis] - run / 2 + run * (index + 0.5) / count;
+    size[axis] = run / count;
+    size[1] = Math.abs(to - from) + ROOF_STEP.thick;
+    position[1] = Math.max(from, to) + size[1] / 2;
+    return { ...entity, id: `${entity.id}#camera-${index}`, solid: true, position, size, shear: undefined, surface: undefined, colliders: undefined } as Entity;
+  });
 }
 
 /** Length of run of each camera box under a slope (m): the camera may dip this much less its rise into a step. */

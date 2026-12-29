@@ -202,6 +202,14 @@ export interface RobotLook extends PhotoAim {
   laser?: number | undefined;
 }
 
+/** A strip lamp under the roof of a sloping duct leans with it (CONDUITS-25). */
+function leanLamp({ mechanism, size }: Entity, object: T.Object3D) {
+  const lean = mechanism?.type === 'light' ? mechanism.lean : undefined;
+  if (!lean) return;
+  if (size[0] >= size[2]) object.rotation.z += lean;
+  else object.rotation.x -= lean;
+}
+
 /**
  * While the laser is out, seen from outside: how far above R-01's eyes the camera turns (m, at full
  * size) and how much it looks up (rad). R-01 leaves the middle of the picture, which aims ahead of
@@ -2525,6 +2533,7 @@ export class View {
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
     if (entity.angle && !glb) object.rotation.y += entity.angle * Math.PI / 180;
+    leanLamp(entity, object);
     if (entity.mechanism?.type === 'ai-console') {
       const screen = new (visuals.get('screens').ConsoleScreen)(localSize(entity));
       object.add(screen.mesh);
@@ -3016,7 +3025,7 @@ export class View {
     this.wires.visible = this.still && on && drawn(this.wires);
     this.jumps.visible = this.still && on && drawn(this.jumps);
     this.aims.visible = this.still && on && drawn(this.aims);
-    this.guides.visible = this.still && on && drawn(this.guides);
+    this.guides.visible = this.still && (on || this.toolGuides) && (drawn(this.guides) || this.fills.visible);
     this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
   }
@@ -3062,12 +3071,15 @@ export class View {
     this.changes++;
   }
 
+  /** The guides are what an open tool draws, not the lines « Traits » shows. */
+  private toolGuides = false;
   /**
    * Edit mode: helper lines of the animation mode, as coloured segments in room coordinates
    * (`points`: x, y, z of each end, two ends per segment). One draw call, replaced as a whole
-   * when the Studio changes them; an empty list hides them.
+   * when the Studio changes them; an empty list hides them. « Traits » hides them, unless they are
+   * what an open tool is drawing (`tool`, CONDUITS-26): without them, only its points were left.
    */
-  setGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number]; readonly fill?: true }[]) {
+  setGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number]; readonly fill?: true }[], tool = false) {
     // `fill` (CONDUITS-21): see-through triangles (three corners each) instead of segments.
     const lists = [false, true].map(fill => {
       const positions: number[] = [];
@@ -3086,8 +3098,11 @@ export class View {
       geometry.setAttribute('color', new T.Float32BufferAttribute(lists[at]![1], 3));
     });
     const count = lists[0]![0].length;
-    this.guides.visible = this.still && this.editLines && count > 0;
+    this.toolGuides = tool;
     this.fills.visible = lists[1]![0].length > 0;
+    // The triangles hang from the lines: both show together.
+    this.guides.visible = this.still && (this.editLines || tool) && (count > 0 || this.fills.visible);
+    this.renderer.domElement.dataset.guideFills = String(this.guides.visible ? lists[1]![0].length / 9 : 0);
     this.renderer.domElement.dataset.animationGuides = String(count / 6);
     this.changes++;
   }

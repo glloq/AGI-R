@@ -264,6 +264,8 @@ const BUMP_PROBE = 0.08;
 const MAX_KNOCKS = 8;
 /** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
 const HEAD_DIP = 0.24;
+/** From R-01's rear track to its eye, and a little more, m: what a steeper slope drops over is the head's to follow. */
+const HEAD_REACH = 0.42;
 /** Height above the floor (m) from which the folded head no longer follows its slope: under a plain jump. */
 const HEAD_FREE = 0.3;
 /** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
@@ -3718,6 +3720,25 @@ export class World {
   }
 
   /**
+   * Out of a wedge (CONDUITS-25, greg 2026-12-29): at the foot of a slope too steep for a small duct,
+   * the slope lifts R-01's front and its top ends up in the roof, where no move was free any more, not
+   * even back. From there it may go back down, into nothing it is not in already.
+   */
+  private backsOut(x: number, z: number) {
+    if (!this.sloped) return false;
+    const [ownX, floor, ownZ] = this.player;
+    const lower = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
+    if (lower >= floor - 1e-9 || rampTop(this.layers.slopes, this.locate, x, z, this.size.radius, floor, floor + this.body.height, this.body.mode === 'humanoid') > floor) return false;
+    let wedged = false;
+    for (const entity of this.layers.robot) {
+      const inside = this.hits(entity, ownX, ownZ, floor);
+      if (!inside && this.hits(entity, x, z, lower)) return false;
+      wedged ||= inside;
+    }
+    return wedged;
+  }
+
+  /**
    * A jump: only standing on the ground, with a little room above the head (a low beam refuses
    * it). It rises as high as its power says (0: a press of Space) and the room above allows. Gravity does the rest (settle); the speed is in the snapshot.
    */
@@ -3741,14 +3762,24 @@ export class World {
   }
 
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
-  private settle(seconds: number) {
+  private settle(seconds: number, fromX: number, fromZ: number) {
     const floor = this.player[1];
     const falling = this.fall;
     this.groundQueries++;
+    const before = this.contact.entity;
     const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
+    // Down a ramp it keeps to it at any speed: by more than a step a tick on a steep one, it took off and
+    // came out through the roof of its duct (CONDUITS-25, greg 2026-12-29).
+    let along = 0;
+    if (this.fall === 0 && floor - ground > STEP_HEIGHT) {
+      for (const ramp of [before, this.contact.entity]) {
+        if (ramp?.shape !== 'ramp' || !ramp.slope) continue;
+        along = Math.max(along, Math.hypot(this.player[0] - fromX, this.player[2] - fromZ) * ramp.size[1] / ramp.size[ramp.slope[1] === 'x' ? 0 : 2]);
+      }
+    }
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
-    if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
+    if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT + along))) {
       next = ground;
       this.fall = 0;
     } else {
@@ -3994,7 +4025,7 @@ export class World {
     }
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
-      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale) };
+      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale, this.contact.entity?.shape === 'ramp' ? this.contact.entity : undefined) };
     }
     return this.tracks.samples;
   }
@@ -4242,17 +4273,27 @@ export class World {
   /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own `floor` elsewhere. */
   private rampLevel(along: number, floor: number) {
     const [x, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[2] - Math.cos(this.heading) * along];
-    const deepest = floor - HEAD_DIP * this.size.scale;
+    let deepest = floor - HEAD_DIP * this.size.scale;
     const support = this.contact.entity;
     // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.
     let lowest = support?.shape === 'ramp' ? this.where(support)[1] - support.size[1] / 2 : Infinity;
     for (const slope of this.layers.slopes) {
       if (slope.shape !== 'ramp') continue;
       const top = surfaceUnder(slope, this.where(slope), x, z, 0);
-      if (top !== undefined && top > deepest) lowest = Math.min(lowest, top);
+      if (top === undefined) continue;
+      // A steep one (down a duct, CONDUITS-25) falls away further between the rear track and the eye.
+      const reach = floor - Math.max(HEAD_DIP * this.size.scale, HEAD_REACH * this.size.scale * slope.size[1] / slope.size[slope.slope?.[1] === 'x' ? 0 : 2]);
+      if (top <= reach) continue;
+      lowest = Math.min(lowest, top);
+      deepest = Math.min(deepest, reach);
     }
     if (lowest === Infinity) return floor;
     return Math.min(floor, Math.max(deepest, lowest, groundAt(this.layers.ground, this.locate, x, z, 0.01, floor, this.barred)));
+  }
+
+  /** Folded on a ramp: its hull lies along it, under the roof of a sloping duct (CONDUITS-25). */
+  get lying() {
+    return this.sloped && this.contact.entity?.shape === 'ramp' && ROBOT_MODES[this.body.mode].folded;
   }
 
   /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */
@@ -4565,12 +4606,12 @@ export class World {
         this.player[0] += mx;
         this.player[2] += mz;
       }
-      const reachedX = drag ? undefined : this.canStand(nextX, this.player[2]) && this.loadClear(nextX, this.player[2]) ? nextX : this.pushed ? this.creep(0, nextX) : undefined;
+      const reachedX = drag ? undefined : (this.canStand(nextX, this.player[2]) || this.backsOut(nextX, this.player[2])) && this.loadClear(nextX, this.player[2]) ? nextX : this.pushed ? this.creep(0, nextX) : undefined;
       if (reachedX !== undefined) {
         this.moving ||= this.player[0] !== reachedX;
         this.player[0] = reachedX;
       }
-      const reachedZ = drag ? undefined : this.canStand(this.player[0], nextZ) && this.loadClear(this.player[0], nextZ) ? nextZ : this.pushed ? this.creep(2, nextZ) : undefined;
+      const reachedZ = drag ? undefined : (this.canStand(this.player[0], nextZ) || this.backsOut(this.player[0], nextZ)) && this.loadClear(this.player[0], nextZ) ? nextZ : this.pushed ? this.creep(2, nextZ) : undefined;
       if (reachedZ !== undefined) {
         this.moving ||= this.player[2] !== reachedZ;
         this.player[2] = reachedZ;
@@ -4608,7 +4649,7 @@ export class World {
     const ahead = this.pushedNow as World['pushing'];
     if (this.pushing && ahead?.block !== this.pushing.block && this.gripper.drag?.entity !== this.pushing.block) this.blocks.release(this.pushing.block, this.pushing.vx, this.pushing.vz);
     this.pushing = ahead;
-    this.settle(seconds);
+    this.settle(seconds, startX, startZ);
     if (this.player[1] > BASE_FLOOR + 1e-6 || this.teeter > 0) this.balance(seconds, (this.player[0] - startX) / seconds, (this.player[2] - startZ) / seconds);
     // T9: carried up or down by a lift while standing still (its own moves are not a ride).
     const rise = this.player[1] - floor;

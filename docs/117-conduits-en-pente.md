@@ -363,3 +363,51 @@ prennent la lumière de la pièce (`ductBoxesFor`) ; une carte courante en tient
 - R-01 accrochait le cadre d'une bouche en longeant la paroi, donc aussi porté par un tapis sorti d'un
   virage : le trou du mur est plus large de 9 mm de chaque côté, le cadre ne dépasse plus.
 - Le volume intérieur d'un conduit n'est plus dessiné dans l'éditeur : en pente, ses marches bleues le cachaient.
+
+## 26. CONDUITS-25 (2026-12-29) : les fortes pentes
+
+Retours de greg après la carte « Conduits » : « un blocage à la base d'une montée trop forte dans un petit
+conduit », « la caméra et/ou le robot doivent se pencher avec l'angle pour éviter de sortir du conduit »,
+« les lampes style néon restent droites dans les pentes ».
+
+- **Blocage au pied.** L'avant de R-01, levé par la pente, mettait son dos dans le toit : plus aucun
+  mouvement n'était libre, même reculer. `World.backsOut` le laisse redescendre, sans jamais entrer dans un
+  solide où il n'est pas déjà. En venant d'en haut, c'est le bord du toit plat du côté suivant qui
+  l'arrêtait : dans un conduit étroit, la longueur dégagée au pied de la pente dépasse son point, et le toit
+  de la pente couvre maintenant ce bout (`roofOver`).
+- **Sortie du conduit.** Au-delà d'une marche (7 cm) de descente par pas de calcul, R-01 perdait le sol,
+  volait, et traversait le toit. `World.settle` le garde sur une rampe à toute vitesse.
+- **Vue et corps.** L'œil replié suit la pente quel que soit son angle (la limite était de 60 cm par mètre),
+  la coque se penche autant que les chenilles (`World.lying`), et le toit en pente arrête la caméra de dehors
+  (`roofCameraBoxes`).
+- **Lampes.** Sur une pente, la bande lumineuse est au milieu de la pente, le long de son toit : champ
+  facultatif `lean` de l'éclairage, en radians.
+- **Vu d'en bas**, le haut d'un conduit qui monte à l'étage était coupé avec l'étage : `cutAbove` va
+  maintenant jusqu'au haut du conduit où se trouve R-01.
+- Carte « Conduits » : le toboggan descend de 3,16 m sur 3,7 m (environ 40°).
+
+Les pentes ne changent pas : jusqu'à 31° dans les deux sens, au-delà en descente seulement. Dans un niveau
+enregistré, les corrections du moteur jouent tout de suite ; le toit et les lampes, à la première
+modification de son plan. Essais : `conduits-25.test.ts`.
+
+## 27. CONDUITS-26 (2026-12-29) : le conduit se voit pendant qu'on le trace
+
+Retour de greg : « il manque le tracé au survol encore une fois, et ça n'affiche rien que des points quand
+[on crée] un conduit avec angles », « je n'arrive pas non plus à faire une branche sur un conduit en hauteur ».
+
+- **Cause.** Le bouton « Traits » de la vue (retenu d'une visite à l'autre) cachait aussi ce que dessine
+  l'outil ouvert : tracé, surlignage, lieu d'une branche. Seules les boules restaient. `View.setGuides(…, tool)`
+  distingue maintenant ce qu'un outil dessine, toujours montré, des traits d'aide du niveau. Vaut pour tous
+  les outils de Construire (tuyaux, lignes, tapis, pièces).
+- **Volume plein.** `ductGhost` (duct-glow.ts) dessine le conduit en surfaces, arêtes en bandes de 5 cm : dès
+  le survol du sol (une boîte à sa taille), entre les clics, après un clic refusé, pendant qu'on tire ou
+  déplace un conduit. En hauteur, des poteaux et une bande au sol montrent sa place. En rouge, avec la
+  raison, là où un clic serait refusé.
+- **Branche en deux clics.** Un endroit d'un conduit cliqué, puis le sol : la branche en part, à la hauteur
+  du conduit, montrée avant le clic (comme « Conduit d'ici »). Un bout choisi montre de même la suite.
+- **Par-dessus un autre conduit.** Une branche tirée ou un tracé en hauteur ne plonge plus dans un conduit
+  plus bas quand la pente serait impossible : il passe au-dessus. S'il y a la place d'une pente, il s'y
+  raccorde comme avant, et l'aperçu la montre.
+
+Essais : `conduits-26.test.ts`, `tests/e2e/conduits-26.spec.ts` (« Traits » éteint). Diagnostics :
+`data-duct-ghost`, `data-guide-fills`.
