@@ -858,7 +858,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       if (place.at === 'family' && place.use !== 'impact') listenRoll(family, place.use, sound as VariantId | undefined);
       else {
         const own = sound ?? (place.at === 'object' ? room.settings?.materialSounds?.[family]?.impact : undefined);
-        if (own) listen(own); else listen('thud', knockSettings(family));
+        if (own) listen(own); else listen('thud', knockSettings(family, 1, { size: place.at === 'object' ? room.entities.find(entity => entity.id === place.id)?.size : undefined, strike: Math.random() }));
       }
     }
   }

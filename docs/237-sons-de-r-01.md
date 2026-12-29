@@ -31,7 +31,27 @@ Pour les chocs, les objets rembourrés (canapé, fauteuil, linge) cognent comme 
 
 Un nouveau sol dans `FLOOR_PRESETS` s'ajoute tout seul à la première rangée. Un nouvel objet à poser au sol : l'ajouter à `UNDERFOOT` et à `LAID`.
 
+## Une matière, un son (MATIERES-1)
+
+Demande de greg (2026-12-29) : harmoniser le son des objets et du sol, et viser un son proche du réel au roulement et au choc. Une seule table, `MATTERS` (`src/audio/matter.ts`), décrit chaque matière : les notes graves sur lesquelles elle résonne, leur durée, le bruit du contact, sa dureté. Tout en découle, en synthèse :
+
+| Son | Comment il est fait |
+| --- | --- |
+| Choc (`impacts.ts`) | Le contact, puis les résonances de l'objet. Un choc faible, ou une chute sur du mou, est plus sourd et pas seulement moins fort. Un petit objet sonne plus aigu qu'un gros. |
+| Roulement (`rolling.ts`) | Le **relief** du sol (`floor-grain.ts` : grain, barreaux, joints à leur vraie distance) lu à la vitesse de R-01, qui fait résonner le sol. |
+| Frottement (`scrape.ts`) | Le même relief, lu à la vitesse de l'objet, mais c'est l'**objet** qui résonne : une caisse en métal et une caisse en bois ne frottent plus pareil. |
+
+- **Quatre métaux** pour les chocs (`METALS`), selon la forme de l'objet : plat, une tôle ; volumineux, un caisson creux ; long et fin, un tube ; petit et compact, une pièce pleine. Un mur ou un sol de métal est une tôle. La bibliothèque de Sons les propose un par un.
+- Une grille n'a pas de note : ses barreaux cliquettent.
+- Deux chocs de suite ne sont jamais identiques : l'endroit touché change la part de chaque résonance.
+- Les défauts corrigés : un même quart de seconde de souffle tournait en boucle sous chaque sol ; le choc du carrelage était un souffle aigu jusqu'à 20 kHz ; entre la grille et la moquette, le roulement variait de 21 dB (environ 10 dB maintenant).
+- Rien au-dessus de 2,5 kHz dans la table (goût de greg : rien d'aigu ni d'insistant).
+- Le relief d'un sol est calculé au premier passage dessus (environ 220 Ko en mémoire), jamais téléchargé.
+- Pour régler une matière : sa ligne de `MATTERS` change les trois sons à la fois ; `ROLL_RECIPES` et `SCRAPE_RECIPES` règlent la force et la clarté.
+- Un son choisi par le niveau dans **Sons › Robot** remplace toujours celui du moteur. Un choc déjà copié dans un niveau garde son ancien son.
+
 ## Limites
 
 - Flaque, éclats de verre, papiers, flèches et marquages ne changent pas le bruit : on entend le sol dessous, et l'inspecteur le dit.
-- Vérifié dans la simulation, pas à l'oreille.
+- Réglé d'après des mesures (volume perçu, spectres), pas à l'oreille.
+- Un choc entre deux objets ne fait entendre que la matière de celui qui cogne ; le sol d'une chute ne fait que l'adoucir.

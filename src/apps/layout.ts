@@ -206,7 +206,8 @@ const volumeField = (data: string, label: string) =>
 
 /** The volumes under the overall one (TEST-1): the AIs' voices, then each kind of sounds. */
 const LAYERS: readonly (readonly [SoundLayer, string])[] = [
-  ['music', 'Musique'], ['effects', 'Effets'], ['ambience', 'Ambiances'], ['robot', 'Moteurs de R-01'],
+  ['music', 'Musique'], ['effects', 'Effets'], ['shocks', 'Chocs'], ['ambience', 'Ambiances'],
+  ['robot', 'Moteurs de R-01'], ['rolling', 'Roulement'],
 ];
 /** Every volume slider, for « Réglages » and for the test panel of the Lab. */
 export const volumeFields = `${volumeField('volume', 'Volume général')}

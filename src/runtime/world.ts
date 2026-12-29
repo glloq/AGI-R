@@ -3974,6 +3974,11 @@ export class World {
     return footing && { ...moving, floor: footing.floor };
   }
 
+  /** What a block rests on now (its landing's sound); none in the air. */
+  floorUnder(block: Entity): Entity | undefined {
+    return this.blocks.footing(block, this.locate)?.floor;
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;
