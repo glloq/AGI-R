@@ -1,7 +1,8 @@
 import './character-editor.css';
 import { clipStarters, type ClipStarter } from '../../content/animation/clip-starters';
-import { addClip, newClip, updateClip } from '../../content/animation/edit';
-import { abilitiesOf, aroundCharacter, characterFamilies, characterOf, charactersByRoom, moveRole, moveRoles, movesCharacter, rolesOf, type CharacterFamily, type MoveRole } from '../../content/characters';
+import { addClip, duplicateClip, newClip, updateClip } from '../../content/animation/edit';
+import type { AnimationClip } from '../../content/animation/schema';
+import { abilitiesOf, aroundCharacter, characterFamilies, characterOf, charactersByRoom, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type CharacterFamily, type MoveRole } from '../../content/characters';
 import { addMode, layModes, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { entityMotions, gestureKeysFor } from '../../content/clerk-copy';
 import { gestureClip } from '../../content/clerk-moments';
@@ -14,7 +15,9 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from '../../content/r
 import { puppetOf, type Puppet } from '../../content/puppets';
 import type { Entity, Room } from '../../content/room';
 import type { AnimationEditor } from '../animation-editor';
-import { modeChips } from '../character-modes';
+import { removeMove } from '../../content/character-plays';
+import { modeChips, pickMode } from '../character-modes';
+import { withLaser } from '../robot-settings';
 import { button, el, hint } from '../dom';
 import { puppetGestureKeys } from '../puppet-keys';
 import { robotSettings } from '../robot-settings';
@@ -223,10 +226,15 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     name?.focus();
     name?.select();
   }
+  /** Its lines in the inspector of « Construire », about the mode shown here. */
+  const build = (id: string, part: 'modes' | 'plays') => { pickMode(id, mode); openLogic({ at: 'object', entity: id, part }); };
   const newMove = (role: MoveRole) => {
     const room = editor.document;
     if (!room) return;
-    const made = newClip(room.animations, `${moveRoles[role][0]} ${(room.animations?.clips.length ?? 0) + 1}`, { end: 'reset', role, ...(mode === undefined ? {} : { mode }) });
+    const who = room.entities.find(item => item.id === subject)?.label.split(' (')[0]!.slice(0, 40) ?? 'R-01', words = `${who} : ${moveRoles[role][0].toLowerCase()}`;
+    let label = words;
+    for (let k = 2; room.animations?.clips.some(clip => clip.label === label); k++) label = `${words} ${k}`;
+    const made = newClip(room.animations, label, { end: 'reset', role, owner: subject ?? '@robot', ...(mode === undefined ? {} : { mode }) });
     if (editor.commit({ ...room, animations: addClip(room.animations, made) })) animate(made.id);
   };
   /** Its animations by role, each with its « + »; what starts them is chosen in « Construire ». */
@@ -249,11 +257,67 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         ready.setAttribute('aria-label', 'Modes tout prêts');
         ready.onchange = () => {
           const now = editor.document;
-          if (now && ready.value && editor.commit(layModes(now, entity.id, ready.value as ReadyModes), entity.id)) chooseMode(modesOf(editor.document!, editor.document!.entities.find(item => item.id === entity.id))?.names[1]);
+          if (now && ready.value && editor.commit(layModes(ready.value === 'boss' ? withLaser(now) : now, entity.id, ready.value as ReadyModes), entity.id)) chooseMode(modesOf(editor.document!, editor.document!.entities.find(item => item.id === entity.id))?.names[1]);
         };
         chips.append(ready);
       }
     }
+    /** The animation open, under its line: its name, what it is for, what plays it. */
+    const openSheet = (open: AnimationClip) => {
+      const by = startedBy(room, open.id, starters.get(open.id) ?? []);
+      const role = el('select', {}, ...Object.entries(moveRoles).map(([id, [label]]) => new Option(label, id)));
+      role.value = moveRole(open, starters.get(open.id));
+      role.dataset.characterMoveRole = '';
+      role.setAttribute('aria-label', 'Type de l’animation');
+      role.onchange = () => { const now = editor.document; if (now?.animations) editor.commit({ ...now, animations: updateClip(now.animations, open.id, clip => ({ ...clip, role: role.value as MoveRole })) }); };
+      const label = el('input', { type: 'text', value: open.label, maxLength: 60 });
+      label.dataset.characterMoveName = '';
+      label.setAttribute('aria-label', 'Nom de l’animation');
+      label.onchange = () => { const now = editor.document, typed = label.value.trim(); if (now?.animations && typed) editor.commit({ ...now, animations: updateClip(now.animations, open.id, clip => ({ ...clip, label: typed })) }); else label.value = open.label; };
+      const kind = el('div', { className: 'char-open' }, label, role);
+      if (names.length) {
+        const of = el('select', {}, new Option('Dans tous ses modes', ''), ...names.map(([id, label]) => new Option(`En « ${label} »`, id)));
+        of.value = names.some(([id]) => id === open.mode) ? open.mode! : '';
+        of.dataset.characterMoveMode = '';
+        of.setAttribute('aria-label', 'Mode de l’animation');
+        of.onchange = () => {
+          const now = editor.document;
+          if (now?.animations) editor.commit({ ...now, animations: updateClip(now.animations, open.id, ({ mode: _mode, ...clip }) => { void _mode; return of.value ? { ...clip, mode: of.value } : clip; }) });
+        };
+        kind.append(of);
+      }
+      const says = hint(by.length ? `Jouée ${by.join(', ')}.` : 'Rien ne la joue encore.');
+      says.dataset.characterMoveStarts = String(by.length);
+      kind.append(says);
+      if (entity && !by.length) {
+        const choose = button('Choisir quand il la joue ›', () => build(entity.id, 'plays'), 'Ce qui la déclenche, dans l’inspecteur de Construire');
+        choose.className = 'link-button';
+        choose.dataset.characterMoveWhen = '';
+        kind.append(choose);
+      }
+      if (entity) {
+        const actions = el('div', { className: 'char-open-actions' });
+        const copy = button('Dupliquer', () => {
+          const now = editor.document, copied = now?.animations && duplicateClip(now.animations, open.id);
+          if (copied && editor.commit({ ...now, animations: copied.animations })) animate(copied.id);
+        }, 'Une copie à changer, que rien ne joue encore');
+        copy.dataset.characterMoveCopy = '';
+        const remove = button('Supprimer', () => {
+          const now = editor.document, own = now?.entities.find(item => item.id === entity.id), done = now && own && removeMove(now, own, open.id);
+          if (!done) return;
+          if ('uses' in done) {
+            kind.querySelector('[data-character-move-refused]')?.remove();
+            const why = hint(`Encore utilisée : ${done.uses.slice(0, 3).map(use => `« ${use} »`).join(', ')}.`);
+            why.dataset.characterMoveRefused = '';
+            kind.append(why);
+          } else editor.commit(done.room, entity.id);
+        }, 'Avec ce que Construire et ses modes ont réglé pour la jouer');
+        remove.dataset.characterMoveRemove = '';
+        actions.append(copy, remove);
+        kind.append(actions);
+      }
+      return kind;
+    };
     const parts: Node[] = [el('h2', {}, subject === undefined ? 'Ses formes' : 'Ses modes'), chips, el('h2', {}, 'Ses animations')];
     const roles = rolesOf(entity);
     for (const role of Object.keys(moveRoles) as MoveRole[]) {
@@ -272,31 +336,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         item.setAttribute('aria-pressed', String(clip === open));
         item.append(el('strong', {}, clip.label), el('small', {}, `${clip.mode !== undefined && mode === undefined ? `${wordOf(clip.mode)} · ` : ''}${clip.tracks.length ? `${String(Math.round(clip.duration * 10) / 10).replace('.', ',')} s` : 'vide'}${by.length ? ' ⚡' : ''}`));
         parts.push(item);
+        if (clip === open && (entity || names.length)) parts.push(openSheet(clip));
       }
-    }
-    if (open && (entity || names.length)) {
-      const by = startedBy(room, open.id, starters.get(open.id) ?? []);
-      const role = el('select', {}, ...Object.entries(moveRoles).map(([id, [label]]) => new Option(label, id)));
-      role.value = moveRole(open, starters.get(open.id));
-      role.dataset.characterMoveRole = '';
-      role.setAttribute('aria-label', 'Type de l’animation');
-      role.onchange = () => { const now = editor.document; if (now?.animations) editor.commit({ ...now, animations: updateClip(now.animations, open.id, clip => ({ ...clip, role: role.value as MoveRole })) }); };
-      const kind = el('div', { className: 'char-open' }, role);
-      if (names.length) {
-        const of = el('select', {}, new Option('Dans tous ses modes', ''), ...names.map(([id, label]) => new Option(`En « ${label} »`, id)));
-        of.value = names.some(([id]) => id === open.mode) ? open.mode! : '';
-        of.dataset.characterMoveMode = '';
-        of.setAttribute('aria-label', 'Mode de l’animation');
-        of.onchange = () => {
-          const now = editor.document;
-          if (now?.animations) editor.commit({ ...now, animations: updateClip(now.animations, open.id, ({ mode: _mode, ...clip }) => { void _mode; return of.value ? { ...clip, mode: of.value } : clip; }) });
-        };
-        kind.append(of);
-      }
-      const says = hint(by.length ? `Jouée ${by.join(', ')}.` : 'Rien ne la joue encore.');
-      says.dataset.characterMoveStarts = String(by.length);
-      kind.append(says);
-      parts.push(kind);
     }
     const made: Node[] = [];
     const puppet = entity && puppetOf(entity);
@@ -315,7 +356,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       made.push(pick);
     }
     if (entity) {
-      const when = button('Quand il les joue ›', () => openLogic({ at: 'object', entity: entity.id }), 'Ses points de déplacement et ce qui déclenche chaque animation, dans l’inspecteur de Construire');
+      const when = button('Quand il les joue ›', () => build(entity.id, 'plays'), 'Ses points de déplacement et ce qui déclenche chaque animation, dans l’inspecteur de Construire');
       when.dataset.characterBuild = '';
       made.push(when);
     }
@@ -392,7 +433,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     start.onchange = () => change(now => startMode(now, entity.id, name));
     section.append(el('label', { className: 'char-field' }, 'Nom', title), el('label', { className: 'inline' }, start, ' Il commence dans ce mode'));
     const play = modePlay(room, modes.memory, name);
-    const clips = (room.animations?.clips ?? []).filter(clip => clip.tracks.length && movesCharacter(clip, entity.id));
+    const clips = ownClips(room, entity.id);
     for (const [key, words] of [['enter', 'En y passant'], ['stay', 'Tant qu’il y reste']] as const) {
       const pick = el('select', {}, new Option('Rien', ''), ...clips.map(clip => new Option(clip.label, clip.id)), new Option('+ Nouvelle animation…', '+'));
       pick.value = clips.some(clip => clip.id === play[key]) ? play[key]! : '';
@@ -439,8 +480,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const list = el('div', { className: 'char-ways' }, el('p', { className: 'char-sub' }, 'Il y passe'), ...ways.map(way => el('p', {}, `• ${way}`)));
     if (!ways.length) list.append(hint(others.length ? 'Selon une réaction d’Orchestrer.' : name === modes.start ? 'Au début du niveau.' : 'Rien ne l’y amène encore.'));
     list.dataset.characterModeWays = String(ways.length);
-    const build = button('Régler ses passages ›', () => openLogic({ at: 'object', entity: entity.id }), 'Ce qui le fait changer de mode, dans l’inspecteur de Construire');
-    build.dataset.characterModeBuild = '';
+    const settle = button('Régler ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer de mode, dans l’inspecteur de Construire');
+    settle.dataset.characterModeBuild = '';
     const remove = button(modes.names.length <= 2 ? 'Retirer les modes' : 'Supprimer ce mode', () => {
       const now = editor.document, done = now && removeMode(now, entity.id, name);
       if (!done) return;
@@ -449,7 +490,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       render();
     }, modes.names.length <= 2 ? 'Il n’aurait plus qu’un mode : ses animations restent, valables tout le temps' : 'Ses animations restent, valables dans tous les modes');
     remove.dataset.characterModeRemove = '';
-    section.append(list, build, remove, ...(refusal ? [hint(refusal)] : []));
+    section.append(list, settle, remove, ...(refusal ? [hint(refusal)] : []));
     return section;
   }
   /** « Degrés de liberté »: how far each joint goes, in every mode or in the one shown. A model made in Meshs has them there. */
@@ -458,7 +499,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     section.dataset.characterFreedom = '';
     const joints = jointsOf(entity) ?? [];
     if (!joints.length) {
-      section.append(hint('Ce modèle n’a pas de pièce mobile : ses animations le bougent d’un bloc (taille, rotation, couleur). Donnez-lui des pièces dans Meshs.'));
+      section.append(hint(entity.slime ? 'Un slime n’a pas de pièce mobile : ses animations changent sa place, sa taille et sa visibilité.' : 'Ce modèle n’a pas de pièce mobile : ses animations le bougent d’un bloc (taille, rotation, couleur). Donnez-lui des pièces dans Meshs.'));
       return section;
     }
     const mine = !entity.importedModel;

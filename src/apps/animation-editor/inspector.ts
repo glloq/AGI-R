@@ -72,6 +72,8 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   let selectionMore = false;
 
   function selectionSection(clip: AnimationClip | undefined) {
+    // In « Personnages », R-01 is himself, not the capsule he starts from (docs/238).
+    if (bench.robotVisit) return section('Animer R-01', hint('Ses déplacements, sa tête, ses bras et ses jambes s’animent sous la vue : « Actions » pour ce qu’il fait, « Gestes de R-01 » pour ses pièces une à une.'));
     const entities = bench.selected();
     if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
     const room = bench.room()!;

@@ -14,3 +14,4 @@
 .char-passage-figure { display: flex; gap: 6px; align-items: center; }
 .char-passage-figure input { width: 80px; }
 .char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }
+.char-passage-buttons { display: flex; gap: 4px; }

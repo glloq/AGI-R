@@ -151,3 +151,39 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await page.locator('[data-character-moves] [data-character-mode="Furieux"]').click();
   await expect(sheet.locator('[data-character-mode-ways]')).toContainText('au bout de 3 s, depuis « Normal »');
 });
+
+test('Personnages : un slime boss en trois phases tout prêt, et une animation jouée quand on veut depuis Construire', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 80_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character-add]').click();
+  await page.locator('[data-equipment-model="slime"]').click();
+  await page.locator(hooks.atelier.personnages).click();
+  await page.locator('[data-character-mode-ready]').selectOption('boss');
+  const chips = page.locator('[data-character-moves] [data-character-mode]');
+  await expect(chips).toHaveText(['Tous', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
+  await expect(page.locator('[data-character-mode-speed]')).toHaveValue('1.4');
+  await chips.last().click();
+  await expect(page.locator('[data-character-mode-speed]')).toHaveValue('0');
+
+  // A new animation, named on the spot, that nothing plays yet; the way there opens the right lines.
+  await page.locator('[data-character-move-new="reaction"]').click();
+  const name = page.locator('[data-character-move-name]');
+  await name.fill('Grossit');
+  await name.press('Enter');
+  await expect(page.locator('[data-character-move][aria-pressed="true"]')).toContainText('Grossit');
+  await page.locator('[data-character-move-when]').click();
+  const triggers = page.locator('[data-object-settings] [data-character-triggers]');
+  await expect(triggers).toBeInViewport({ timeout: 15_000 });
+  await triggers.locator('[data-character-play-add]').click();
+  await expect(triggers.locator('[data-character-play-field="clip"] option:checked')).toHaveText('Grossit');
+  await expect(triggers.locator('[data-character-play]')).toContainText('Vaincu');
+  await expect(page.locator('[data-object-settings] [data-character-passage]')).toHaveCount(3);
+
+  // Deleted with what was written to play it.
+  await page.locator(hooks.atelier.personnages).click();
+  await expect(page.locator('[data-character-move-starts]')).toHaveAttribute('data-character-move-starts', '1');
+  await page.locator('[data-character-move-remove]').click();
+  await expect(page.locator('[data-character-move]')).toHaveCount(0);
+});

@@ -1,6 +1,8 @@
 import './character-modes.css';
 import { addMode, firstPassage, modePassages, modesOf, setPassage, type ModePassage, type Passage } from '../content/character-modes';
-import { movesCharacter } from '../content/characters';
+import { clipStarters } from '../content/animation/clip-starters';
+import { firstPlay, playsOf, playTriggers, setPlay, type Play } from '../content/character-plays';
+import { ownClips } from '../content/characters';
 import type { LogicOpen } from '../content/level-logic';
 import { objectTriggers, reactionObjects, triggerChoice, triggerText } from '../content/reaction-words';
 import type { Trigger } from '../content/reactions';
@@ -20,9 +22,18 @@ export interface ModesHost {
 }
 /** The mode the inspector is about, by character; kept as long as the page. */
 const picked = new Map<string, string>();
+/** Draws the sheet that shows them again: it stays as it was while another atelier is open. */
+let redraw: (() => void) | undefined;
 export function pickedMode(room: Room, entity: Entity) {
   const modes = modesOf(room, entity), name = picked.get(entity.id);
   return modes && name !== undefined && modes.names.includes(name) ? { memory: modes.memory, name } : undefined;
+}
+
+/** The inspector opens about this mode (undefined: all of them), as « Personnages » showed it. */
+export function pickMode(entity: string, name: string | undefined) {
+  if (picked.get(entity) === name) return;
+  if (name === undefined) picked.delete(entity); else picked.set(entity, name);
+  redraw?.();
 }
 
 /** One chip by mode, « Tous » first. */
@@ -39,66 +50,112 @@ export function modeChips(names: readonly (readonly [id: string, label: string])
 }
 
 const TIME = '~time', CLIPS = '~clips';
-function passageCard(entity: Entity, room: Room, names: readonly string[], passage: ModePassage, index: number, host: ModesHost) {
-  const { reaction, when, from, to } = passage;
-  const card = el('div', { className: 'char-passage' });
-  card.dataset.characterPassage = reaction.id;
-  const write = (next: Partial<Passage>) => host.edit(current => setPassage(current, entity.id, { from, to, when, ...next }, reaction.id));
-  const pick = (key: string, label: string, options: readonly (readonly [string, string])[], value: string, set: (value: string) => void) => {
-    const select = el('select', {}, ...options.map(([id, words]) => new Option(words, id)));
-    select.value = value;
-    select.dataset.characterPassageField = key;
-    select.setAttribute('aria-label', `Passage ${index + 1}, ${label}`);
-    select.onchange = () => set(select.value);
-    return select;
-  };
-  const line = (words: string, ...nodes: Node[]) => el('label', { className: 'char-passage-line' }, el('span', {}, words), ...nodes);
-  const remove = button('✕', () => host.edit(current => setPassage(current, entity.id, undefined, reaction.id)), 'Retirer ce passage');
-  remove.setAttribute('aria-label', `Retirer le passage ${index + 1}`);
-  remove.dataset.characterPassageRemove = reaction.id;
+type When = Passage['when'];
+/** A select of a card, named for the tests and the screen readers. */
+type Picker = (key: string, label: string, options: readonly (readonly [string, string])[], value: string, set: (value: string) => void) => HTMLSelectElement;
+const picker = (card: string, name: string): Picker => (key, label, options, value, set) => {
+  const select = el('select', {}, ...options.map(([id, words]) => new Option(words, id)));
+  select.value = value;
+  select.dataset[card] = key;
+  select.setAttribute('aria-label', `${name}, ${label}`);
+  select.onchange = () => set(select.value);
+  return select;
+};
+const line = (words: string, ...nodes: Node[]) => el('label', { className: 'char-passage-line' }, el('span', {}, words), ...nodes);
+
+/** « quand… »: who (the character, another object, one of its animations, the time), what, and the figure that goes with it. */
+function whenLines(entity: Entity, room: Room, when: When, own: ReturnType<typeof objectTriggers>, time: boolean, card: string, name: string, write: (when: When) => void): Node[] {
+  const lines: Node[] = [], pick = picker(card, name);
   const timed = 'after' in when;
-  card.append(el('div', { className: 'char-passage-head' }, line('Devient', pick('to', 'mode d’arrivée', names.map(name => [name, name]), to, value => write({ to: value, ...(from === value ? { from: names.find(name => name !== value) } : {}) }))), remove),
-    line('depuis', pick('from', 'mode de départ', [...(timed ? [] : [['', 'n’importe quel mode'] as const]), ...names.filter(name => name !== to).map(name => [name, name] as const)], from ?? '', value => write({ from: value || undefined }))));
   const others = reactionObjects(room).filter(item => item.id !== entity.id && objectTriggers(item, room).length);
-  const clips = (room.animations?.clips ?? []).filter(clip => clip.tracks.length && movesCharacter(clip, entity.id));
+  const clips = ownClips(room, entity.id);
   const source = timed ? TIME : when.on === 'clip-ends' && clips.some(clip => clip.id === when.clip) ? CLIPS : 'entity' in when && !when.also ? when.entity : '';
-  const own = objectTriggers(entity, room);
   const other = others.find(item => item.id === source);
   const choices = source === entity.id ? own : other ? objectTriggers(other, room) : [];
   const known = source === TIME || source === CLIPS || (!timed && choices.some(choice => choice.value === triggerChoice(when)));
-  if (!known && !timed) card.append(line('quand', el('small', {}, triggerText(room, when))));
-  else {
-    const who = el('select', {}, ...(own.length ? [new Option('lui-même', entity.id)] : []), new Option('le temps passe', TIME), ...(clips.length ? [new Option('une de ses animations', CLIPS)] : []),
-      el('optgroup', { label: 'Autres objets' }, ...others.map(item => new Option(item.label, item.id))));
-    who.value = source;
-    who.dataset.characterPassageField = 'who';
-    who.setAttribute('aria-label', `Passage ${index + 1}, ce qui le déclenche`);
-    who.onchange = () => write({ when: who.value === TIME ? { after: 5 } : who.value === CLIPS ? { on: 'clip-ends', clip: clips[0]!.id } : objectTriggers(who.value === entity.id ? entity : others.find(item => item.id === who.value)!, room)[0]!.make() });
-    card.append(line('quand', who));
-    if (source === CLIPS && !timed) card.append(line('se termine', pick('what', 'animation', clips.map(clip => [clip.id, clip.label]), (when as Extract<Trigger, { clip: string }>).clip, clip => write({ when: { on: 'clip-ends', clip } }))));
-    else if (!timed) card.append(line('', pick('what', 'événement', choices.map(choice => [choice.value, choice.label]), triggerChoice(when), value => write({ when: choices.find(choice => choice.value === value)!.make() }))));
-  }
+  if (!known && !timed) return [line('quand', el('small', {}, triggerText(room, when)))];
+  const who = el('select', {}, ...(own.length ? [new Option('lui-même', entity.id)] : []), ...(time ? [new Option('le temps passe', TIME)] : []), ...(clips.length ? [new Option('une de ses animations', CLIPS)] : []));
+  // The objects of a big level, by kind: what one handles first.
+  const [handled, rest] = [others.filter(item => item.mechanism), others.filter(item => !item.mechanism)];
+  for (const [label, items] of [['Mécanismes', handled], ['Autres objets', rest]] as const) if (items.length) who.append(el('optgroup', { label }, ...items.map(item => new Option(item.label, item.id))));
+  who.value = source;
+  who.dataset[card] = 'who';
+  who.setAttribute('aria-label', `${name}, ce qui le déclenche`);
+  who.onchange = () => write(who.value === TIME ? { after: 5 } : who.value === CLIPS ? { on: 'clip-ends', clip: clips[0]!.id } : (who.value === entity.id ? own : objectTriggers(others.find(item => item.id === who.value)!, room))[0]!.make());
+  lines.push(line('quand', who));
+  if (source === CLIPS && !timed) lines.push(line('se termine', pick('what', 'animation', clips.map(clip => [clip.id, clip.label]), (when as Extract<Trigger, { clip: string }>).clip, clip => write({ on: 'clip-ends', clip }))));
+  else if (!timed) lines.push(line('', pick('what', 'événement', choices.map(choice => [choice.value, choice.label]), triggerChoice(when), value => write(choices.find(choice => choice.value === value)!.make()))));
   // The figure of the trigger: how long, or the value to reach.
-  const figure = timed ? when.after : 'seconds' in when ? when.seconds : 'value' in when ? when.value : undefined;
-  if (figure !== undefined && known) {
-    const input = el('input', { type: 'number', value: String(figure), step: 'any', ...(timed || 'seconds' in when ? { min: '0.1', max: '600' } : {}) });
-    input.dataset.characterPassageField = 'figure';
-    input.setAttribute('aria-label', `Passage ${index + 1}, ${timed || 'seconds' in when ? 'secondes' : 'valeur'}`);
+  const seconds = timed || 'seconds' in when, figure = timed ? when.after : 'seconds' in when ? when.seconds : 'value' in when ? when.value : undefined;
+  if (figure !== undefined) {
+    const input = el('input', { type: 'number', value: String(figure), step: 'any', ...(seconds ? { min: '0.1', max: '600' } : {}) });
+    input.dataset[card] = 'figure';
+    input.setAttribute('aria-label', `${name}, ${seconds ? 'secondes' : 'valeur'}`);
     input.onchange = () => {
       const value = input.valueAsNumber;
       if (!Number.isFinite(value)) { input.value = String(figure); return; }
-      const seconds = Math.max(0.1, Math.min(600, value));
-      write({ when: timed ? { after: seconds } : { ...when, ...('seconds' in when ? { seconds } : { value }) } as Trigger });
+      const held = Math.max(0.1, Math.min(600, value));
+      write(timed ? { after: held } : { ...when, ...('seconds' in when ? { seconds: held } : { value }) } as Trigger);
     };
-    card.append(line(timed ? 'pendant' : 'seconds' in when ? 'pendant' : 'valeur', el('span', { className: 'char-passage-figure' }, input, timed || 'seconds' in when ? ' secondes' : '')));
+    lines.push(line(seconds ? 'pendant' : 'valeur', el('span', { className: 'char-passage-figure' }, input, seconds ? ' secondes' : '')));
   }
+  return lines;
+}
+
+function passageCard(entity: Entity, room: Room, names: readonly string[], passage: ModePassage, index: number, host: ModesHost) {
+  const { reaction, when, from, to } = passage, name = `Passage ${index + 1}`;
+  const card = el('div', { className: 'char-passage' });
+  card.dataset.characterPassage = reaction.id;
+  const write = (next: Partial<Passage>) => host.edit(current => setPassage(current, entity.id, { from, to, when, ...next }, reaction.id));
+  const pick = picker('characterPassageField', name);
+  const remove = button('✕', () => host.edit(current => setPassage(current, entity.id, undefined, reaction.id)), 'Retirer ce passage');
+  remove.setAttribute('aria-label', `Retirer le passage ${index + 1}`);
+  remove.dataset.characterPassageRemove = reaction.id;
+  card.append(el('div', { className: 'char-passage-head' }, line('Devient', pick('to', 'mode d’arrivée', names.map(name => [name, name]), to, value => write({ to: value, ...(from === value ? { from: names.find(name => name !== value) } : {}) }))), remove),
+    line('depuis', pick('from', 'mode de départ', [...('after' in when ? [] : [['', 'n’importe quel mode'] as const]), ...names.filter(name => name !== to).map(name => [name, name] as const)], from ?? '', value => write({ from: value || undefined }))),
+    ...whenLines(entity, room, when, objectTriggers(entity, room), true, 'characterPassageField', name, next => write({ when: next })));
   return card;
+}
+
+/** « Autres déclenchements »: any of its animations, at any instant of the level (docs/238 § 3). */
+export function playsSection(entity: Entity, room: Room, host: ModesHost & { open(clip: string): void }): HTMLElement {
+  const section = el('section', {}, el('h3', {}, 'Autres déclenchements'));
+  section.dataset.characterTriggers = '';
+  const clips = ownClips(room, entity.id), mode = pickedMode(room, entity)?.name;
+  const plays = playsOf(room, entity).filter(play => mode === undefined || play.mode === undefined || play.mode === mode);
+  if (!clips.length) {
+    section.append(hint('Il n’a pas encore d’animation à lui.'), button('Créer une animation dans Personnages ›', () => host.openLogic?.({ at: 'character', entity: entity.id })));
+    return section;
+  }
+  for (const [index, { reaction, clip, when, mode: only }] of plays.entries()) {
+    const name = `Déclenchement ${index + 1}`, card = el('div', { className: 'char-passage' });
+    card.dataset.characterPlay = reaction.id;
+    const write = (next: Partial<Play>) => host.edit(current => setPlay(current, entity.id, { clip, when, mode: only, ...next }, reaction.id));
+    const open = button('✎', () => host.open(clip), 'Modifier cette animation dans Personnages');
+    open.setAttribute('aria-label', `${name} : modifier l’animation`);
+    const remove = button('✕', () => host.edit(current => setPlay(current, entity.id, undefined, reaction.id)), 'Retirer ce déclenchement');
+    remove.setAttribute('aria-label', `Retirer le déclenchement ${index + 1}`);
+    remove.dataset.characterPlayRemove = reaction.id;
+    card.append(el('div', { className: 'char-passage-head' }, line('Joue', picker('characterPlayField', name)('clip', 'animation', clips.map(item => [item.id, item.label]), clip, value => write({ clip: value }))), el('span', { className: 'char-passage-buttons' }, open, remove)),
+      ...whenLines(entity, room, when, playTriggers(entity, room), false, 'characterPlayField', name, next => { if (!('after' in next)) write({ when: next }); }),
+      ...(only === undefined ? [] : [line('en mode', el('small', {}, only))]));
+    section.append(card);
+  }
+  const starters = clipStarters(room), first = firstPlay(room, entity, id => !starters.has(id), mode);
+  if (first) {
+    const add = button('+ Déclenchement', () => host.edit(current => setPlay(current, entity.id, first)), 'Une de ses animations, quand un bouton, une porte, une zone ou un autre objet du niveau fait quelque chose');
+    add.dataset.characterPlayAdd = '';
+    section.append(add);
+  } else section.append(hint('Posez d’abord un bouton, une zone ou un autre objet qui puisse la déclencher.'));
+  if (plays.length) section.append(hint('Chacun est une réaction visible dans Orchestrer, où l’on peut lui ajouter des conditions.'));
+  return section;
 }
 
 export function modesSection(entity: Entity, room: Room, host: ModesHost): HTMLElement {
   const modes = modesOf(room, entity);
+  redraw = host.redraw;
   const section = el('section', {}, el('h3', {}, 'Modes'));
-  section.dataset.characterModes = String(modes?.names.length ?? 0);
+  section.dataset.characterModes = entity.id;
   if (!modes) {
     const add = button('+ Mode…', () => host.edit(current => addMode(current, entity.id)?.room ?? current), 'Lui donner un deuxième mode : en colère, déplié, deuxième phase…');
     add.dataset.characterModeAdd = '';
@@ -122,8 +179,7 @@ export function modesSection(entity: Entity, room: Room, host: ModesHost): HTMLE
   }
   const chosen = pickedMode(room, entity)?.name;
   section.append(el('p', { className: 'char-sub' }, 'Les gestes et animations ci-dessous valent pour :'), modeChips(modes.names.map(name => [name, name]), chosen, name => {
-    if (name === undefined) picked.delete(entity.id); else picked.set(entity.id, name);
-    host.redraw();
+    pickMode(entity.id, name);
   }));
   return section;
 }

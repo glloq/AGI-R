@@ -1,5 +1,8 @@
 // Docs/238 § 4: the modes of a character, their passages and what each plays, as ordinary memories and reactions.
 import { describe, expect, it } from 'vitest';
+import { addClip, newClip } from '../src/content/animation/edit';
+import { firstPlay, playsOf, removeMove, playTriggers, setPlay } from '../src/content/character-plays';
+import { objectTriggers } from '../src/content/reaction-words';
 import { addMode, layModes, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode } from '../src/content/character-modes';
 import { momentChoice, setMoment } from '../src/content/clerk-moments';
 import { limitsIn } from '../src/content/mode-traits';
@@ -119,8 +122,14 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     expect(one.way).toBeGreaterThan(0.5);
     expect(last.way).toBeCloseTo(0, 3);
     // One blow, one phase.
-    const world = new World(room);
-    const seen = [1, 2, 3, 4].map(() => { world.step(0, 0, 1 / 30); const now = world.signalValue(memory); world.reactions!.shot('boss'); world.step(0, 0, 1 / 30); world.step(0, 0, 1 / 30); return now; });
+    const world = new World({ ...room, settings: { capabilities: { laser: 'start' } } }), boss = world.room.entities[1]!;
+    const seen = [1, 2, 3, 4].map(() => {
+      const now = world.signalValue(memory), [x, y, z] = world.position(boss);
+      world.heading = Math.atan2(-(x - world.player[0]), -(z - world.player[2]));
+      expect(world.apply({ type: 'laser', at: [x, y, z] })).toBe(true);
+      for (let t = 0; t < 40; t++) world.step(0, 0, 1 / 30);
+      return now;
+    });
     expect(seen).toEqual([1, 2, 3, 4]);
   });
 
@@ -128,5 +137,37 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const room = setPassage({ ...angry(), entities: angry().entities.map(item => (item.id === 'chien' ? { ...item, route: { points: [[4, 0, 0]], mode: 'cycle' as const, speed: 1, dwell: 0 }, modeTraits: { Furieux: { speed: 2 } } } : item)) }, 'chien', undefined);
     const gone = (start: string) => { const world = new World(startMode(valid(room), 'chien', start)); for (let t = 0; t < 60; t++) world.step(0, 0, 1 / 30); return world.position(dog(world.room))[0]; };
     expect(gone('Furieux')).toBeGreaterThan(gone('Normal') + 0.8);
+  });
+
+  it('« Autres déclenchements » : une animation à n’importe quel instant du niveau, dans un mode ou dans tous', () => {
+    const room = complexeRoom(), porter = room.entities.find(item => item.id === 'porteur-hall')!, button = room.entities.find(item => objectTriggers(item, room).some(({ value }) => value === 'activated'))!;
+    const made = { ...newClip(room.animations, 'Clignote'), owner: porter.id };
+    const base = { ...room, animations: addClip(room.animations, made) };
+    const first = firstPlay(base, porter, () => true)!;
+    expect(first.clip).toBe(made.id);
+    const one = valid(setPlay(base, porter.id, { clip: made.id, when: { on: 'activated', entity: button.id } }));
+    const [play] = playsOf(one, porter);
+    expect(play).toMatchObject({ clip: made.id, when: { on: 'activated', entity: button.id }, mode: undefined });
+    // Its own events keep their own line, and it goes away as it came.
+    expect(playTriggers(porter, one).some(choice => 'event' in choice.make())).toBe(false);
+    expect(playsOf(setPlay(one, porter.id, undefined, play!.reaction.id), porter)).toEqual([]);
+    const moded = layModes(one, porter.id, 'angry'), now = moded.entities.find(item => item.id === porter.id)!;
+    const only = valid(setPlay(moded, porter.id, { clip: made.id, when: play!.when, mode: 'En colère' }, play!.reaction.id));
+    expect(playsOf(only, now).map(({ mode }) => mode)).toEqual(['En colère']);
+  });
+
+  it('supprimer une animation retire ce que les ateliers ont écrit pour la jouer, pas ce qui est fait à la main', () => {
+    const room = complexeRoom(), hall = room.entities.find(item => item.id === 'chien-hall')!;
+    // The sulk of the demo: played as long as it stays cross.
+    const sulk = modePlay(room, hall.modes!, 'Vexé').stay!, done = removeMove(room, hall, sulk);
+    if (!('room' in done)) throw new Error(done.uses.join());
+    expect([valid(done.room).animations!.clips.some(clip => clip.id === sulk), modePlay(done.room, hall.modes!, 'Vexé').stay]).toEqual([false, undefined]);
+    // On a route, it is taken off its stages.
+    const cleaner = room.entities.find(item => item.id === 'robot-aspirateur-detour')!, shake = cleaner.route!.legs!.find(leg => leg.play)!.play!;
+    const still = removeMove(room, cleaner, shake);
+    expect('room' in still && JSON.stringify(valid(still.room)).includes(`"${shake}"`)).toBe(false);
+    // By hand: another step beside it.
+    const hand = { id: 'main', label: 'À la main', when: [{ on: 'clip-ends' as const, clip: 'autre' }], do: [{ do: 'play' as const, clip: shake }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const };
+    expect(removeMove({ ...room, reactions: [...room.reactions!, hand] }, cleaner, shake)).toEqual({ uses: ['À la main'] });
   });
 });

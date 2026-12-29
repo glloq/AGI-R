@@ -38,6 +38,9 @@ describe('personnages du niveau (docs/238)', () => {
     expect(movesCharacter(arm, undefined)).toBe(false);
     expect(movesCharacter(clip([{ type: 'robot' }]), undefined)).toBe(true);
     expect(movesCharacter(clip([]), 'b')).toBe(true);
+    // An empty one made for a character is only its own.
+    const waiting = { ...clip([]), owner: 'a' };
+    expect([movesCharacter(waiting, 'a'), movesCharacter(waiting, 'b'), movesCharacter(waiting, undefined)]).toEqual([true, false, false]);
   });
 
   it('le type d’une animation : le choix de l’auteur, sinon ce qui la lance', () => {

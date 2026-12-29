@@ -49,7 +49,7 @@ import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import { characterOf } from '../content/characters';
-import { modesSection, pickedMode } from './character-modes';
+import { modesSection, pickedMode, playsSection } from './character-modes';
 import { behaviourMomentsSection, routeMomentsSection } from './character-moments';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
@@ -2302,12 +2302,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (minds) body.append(minds);
       const mode = characterOf(entity) && pickedMode(room, entity);
       if (characterOf(entity)) body.append(modesSection(entity, room, { edit: change => { editRoom(change); void render(true); }, redraw: () => void render(true), openLogic: actions.openLogic }));
+      // Everything that plays its animations, for « Personnages » to come straight to.
+      const plays = el('div', {});
+      plays.dataset.characterPlays = entity.id;
+      if (characterOf(entity)) body.append(plays);
       const gestures = puppetGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.openLogic ? clip => actions.openLogic!({ at: 'character', entity: entity.id, clip }) : undefined, mode);
-      if (gestures) body.append(gestures);
+      if (gestures) (characterOf(entity) ? plays : body).append(gestures);
       // What it plays along its way and as it behaves (docs/238); the animations themselves are made in « Personnages ».
       if (characterOf(entity)) {
         const moments = { edit: (change: (room: Room) => Room) => { editRoom(change); void render(true); }, open: (clip: string) => actions.openLogic?.({ at: 'character', entity: entity.id, clip }) };
-        for (const part of [routeMomentsSection(entity, room, moments), behaviourMomentsSection(entity, room, moments, mode)]) if (part) body.append(part);
+        for (const part of [routeMomentsSection(entity, room, moments), behaviourMomentsSection(entity, room, moments, mode)]) if (part) plays.append(part);
+        if (actions.openLogic) plays.append(playsSection(entity, room, { ...moments, redraw: () => void render(true), openLogic: actions.openLogic }));
       }
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.

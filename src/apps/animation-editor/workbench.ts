@@ -36,6 +36,8 @@ export const aidLabels: Record<Aid, readonly [string, string]> = {
  */
 export interface Workbench {
   readonly editor: Editor;
+  /** « Personnages » shows R-01 (docs/238). */
+  readonly robotVisit: boolean;
   session(): Session;
   /** The edited room (undefined while the level plays). */
   room(): Room | undefined;

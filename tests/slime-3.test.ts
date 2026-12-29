@@ -99,7 +99,7 @@ describe('Outils › Personnages (SLIME-3, FINITION-9)', () => {
     const one = room([], small([5, 5.5], 'hunter', { asleep: true }));
     expect(equipmentOf(one, 'enemy').map(({ id, detail }) => [id, detail])).toEqual([['s', 'Chasseur, endormi']]);
     expect(equipmentOf(one, 'industry')).toEqual([]);
-    expect(EQUIPMENT.enemy.models.map(model => model.value)).toEqual(['z-pet', 'kit:quadruped', 'clerk', 'slime']);
+    expect(EQUIPMENT.enemy.models.map(model => model.value)).toEqual(['z-pet', 'kit:quadruped', 'clerk', 'slime', 'kit:robot-vacuum', 'kit:drone', 'kit:agv', 'kit:pallet-agv', 'kit:pallet-truck']);
   });
 });
 

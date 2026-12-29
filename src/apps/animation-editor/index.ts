@@ -1257,6 +1257,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const sounds = new SoundPlayer(() => soundEnabled());
   const bench: Workbench = {
     editor,
+    get robotVisit() { return visit !== undefined && visit.subject === undefined; },
     session: lab.session,
     room, animations, clip, track,
     selection: () => selection,

@@ -231,7 +231,7 @@ export function withTraits(entity: Entity, mode: string, change: { readonly [K i
 /** Whole sets of modes to start from: names, passages and speeds, all changed afterwards like any other. */
 export const readyModes = {
   angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
-  boss: { label: 'Boss en trois phases', title: 'À chaque coup reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile' },
+  boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Donne aussi le tir laser à R-01' },
 } as const;
 export type ReadyModes = keyof typeof readyModes;
 export function layModes(room: Room, id: string, ready: ReadyModes): Room {

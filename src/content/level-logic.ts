@@ -38,7 +38,8 @@ export type LogicOpen =
   /** A typical reply of the level (ZIA's tab, « Répliques types »). */
   | { readonly at: 'reply'; readonly id: string }
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
-  | { readonly at: 'object'; readonly entity: string }
+  /** `part`: the lines of a character to show at once (docs/238). */
+  | { readonly at: 'object'; readonly entity: string; readonly part?: 'modes' | 'plays' }
   /** A character of the level, R-01 without `entity`: its sheet in « Personnages » (docs/238). */
   | { readonly at: 'character'; readonly entity?: string; /** One of its animations, open on its keys. */ readonly clip?: string };
 

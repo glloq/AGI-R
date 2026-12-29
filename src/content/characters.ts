@@ -19,7 +19,7 @@ export interface Character {
 }
 
 const ROBOT_NAMES: Readonly<Record<string, string>> = {
-  agv: 'AGV', 'pallet-agv': 'AGV porte-palette', 'pallet-truck': 'Transpalette', 'robot-vacuum': 'Aspirateur', quadruped: 'Robot chien', drone: 'Drone',
+  agv: 'AGV', 'pallet-agv': 'AGV porte-palette', 'pallet-truck': 'Camion autonome', 'robot-vacuum': 'Aspirateur', quadruped: 'Robot chien', drone: 'Drone',
 };
 
 export const characterFamilies: Readonly<Record<CharacterFamily, string>> = { robot: 'Robots mobiles', puppet: 'Personnages animés', slime: 'Slimes' };
@@ -59,10 +59,14 @@ export function charactersByRoom(room: Pick<Room, 'entities' | 'floorPlan'>): Ch
   return groups;
 }
 
-/** Whether an animation moves this character (undefined: R-01); an empty one waits for any of them. */
+/** Whether an animation moves this character (undefined: R-01); an empty one waits for the one it was made for, or for any. */
 export function movesCharacter(clip: AnimationClip, subject: string | undefined): boolean {
-  return !clip.tracks.length || clip.tracks.some(track => (subject === undefined ? track.type === 'robot' : (track.type === 'keys' || track.type === 'behaviour') && track.targets.includes(subject)));
+  if (!clip.tracks.length) return clip.owner === undefined || clip.owner === (subject ?? '@robot');
+  return clip.tracks.some(track => (subject === undefined ? track.type === 'robot' : (track.type === 'keys' || track.type === 'behaviour') && track.targets.includes(subject)));
 }
+
+/** The animations of a character to choose from: those that move it, and the empty ones made for it. */
+export const ownClips = (room: Pick<Room, 'animations'>, id: string) => (room.animations?.clips ?? []).filter(clip => (clip.tracks.length > 0 || clip.owner === id) && movesCharacter(clip, id));
 
 export type MoveRole = NonNullable<AnimationClip['role']>;
 export const moveRoles: Readonly<Record<MoveRole, readonly [label: string, description: string]>> = {

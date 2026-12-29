@@ -207,6 +207,8 @@ export const clipSchema = z.strictObject({
   role: z.optional(z.enum(['move', 'action', 'reaction', 'behaviour'])),
   /** The mode of the character it is made for (docs/238 § 4), as « Personnages » sorts them; absent: any. */
   mode: z.optional(text(1, 30)),
+  /** The character it was made for (`@robot`: R-01), as long as it has no track that says it. */
+  owner: z.optional(text(1, 80)),
   duration: num(0.05, ANIMATION_LIMITS.duration),
   /** Seconds before the first play starts. */
   delay: z._default(time, 0),

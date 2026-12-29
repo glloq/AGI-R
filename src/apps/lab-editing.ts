@@ -301,6 +301,14 @@ export function mountLabEditing(lab: LabEditingHost) {
         host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
         editor.select(target.entity);
         editor.frame();
+        // A character's sheet is long: straight to the lines asked for, once they are drawn.
+        for (let tries = 0; target.part && tries < 60; tries++) {
+          await new Promise(requestAnimationFrame);
+          const lines = host.querySelector(`[data-object-settings] [data-character-${target.part}="${CSS.escape(target.entity)}"]`);
+          if (!lines) continue;
+          lines.scrollIntoView({ block: 'start' });
+          break;
+        }
       } else if (target.at === 'character') await (await charactersMode())?.open(target.entity, target.clip);
       else if (target.at === 'animation') {
         const mode = await animationMode();

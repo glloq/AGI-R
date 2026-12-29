@@ -1,6 +1,6 @@
 import { addClip, newClip } from '../content/animation/edit';
 import { clipStarters } from '../content/animation/clip-starters';
-import { movesCharacter, moveRole, moveRoles, type MoveRole } from '../content/characters';
+import { ownClips, moveRole, moveRoles, type MoveRole } from '../content/characters';
 import { momentChoice, setMoment, type MomentActor, type MomentMode } from '../content/clerk-moments';
 import { courierEvents, courierEventWords } from '../content/couriers';
 import { mobileRobot } from '../content/mobile-robots';
@@ -21,12 +21,13 @@ export interface MomentsHost {
 }
 
 function row(entity: Entity, room: Room, key: string, words: string, role: MoveRole, chosen: string | undefined, set: (room: Room, clip: string | undefined) => Room, host: MomentsHost, mode?: MomentMode) {
-  const clips = (room.animations?.clips ?? []).filter(clip => clip.id === chosen || (clip.tracks.length > 0 && movesCharacter(clip, entity.id)));
+  const own = new Set(ownClips(room, entity.id).map(({ id }) => id));
+  const clips = (room.animations?.clips ?? []).filter(clip => clip.id === chosen || own.has(clip.id));
   const starters = clipStarters(room);
   const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : 'Rien', ''));
   for (const [id, [label]] of Object.entries(moveRoles)) {
-    const own = clips.filter(clip => moveRole(clip, starters.get(clip.id)) === id);
-    if (own.length) pick.append(el('optgroup', { label }, ...own.map(clip => new Option(clip.label, clip.id))));
+    const listed = clips.filter(clip => moveRole(clip, starters.get(clip.id)) === id);
+    if (listed.length) pick.append(el('optgroup', { label }, ...listed.map(clip => new Option(clip.label, clip.id))));
   }
   pick.append(new Option('+ Nouvelle animation…', '+'));
   // An animation deleted since: nothing plays.
@@ -35,7 +36,7 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
   pick.setAttribute('aria-label', words);
   pick.onchange = () => {
     if (pick.value !== '+') return host.edit(current => set(current, pick.value || undefined));
-    const made = newClip(room.animations, words, { end: 'reset', role, ...(mode ? { mode: mode.name } : {}) });
+    const made = newClip(room.animations, words, { end: 'reset', role, owner: entity.id, ...(mode ? { mode: mode.name } : {}) });
     host.edit(current => set({ ...current, animations: addClip(current.animations, made) }, made.id));
     host.open(made.id);
   };
