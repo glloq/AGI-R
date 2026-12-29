@@ -4,6 +4,7 @@ import {
   holdsText, levelTexts, lostValues, replaceWords, TEXT_KINDS, textFault, textMatches, withText, writtenText,
   type LevelText, type TextKind, type TextOpen,
 } from '../content/level-texts';
+import { spokenMemories } from '../content/spoken-values';
 import { shownText, textWidth, unknownValues } from '../content/live-text';
 import type { Room } from '../content/room';
 import { rebuiltByPlan } from '../content/floor-plan';
@@ -67,7 +68,9 @@ export function mountLevelTexts(host: LevelTextsHost) {
   speaker.onchange = () => { who = (speaker.value || undefined) as AiCastId | undefined; kept.clear(); render(); };
 
   const memories = () => host.room()?.memories ?? [];
-  const shown = (item: LevelText) => shownText(item.text, memories());
+  /** In what an AI says outside the reactions, some braces already have a meaning of their own (`{fois}`). */
+  const memoriesOf = (item: LevelText) => item.kind === 'talk' && item.open.at !== 'reaction' ? spokenMemories(memories()) : memories();
+  const shown = (item: LevelText) => shownText(item.text, memoriesOf(item));
   const inView = (item: LevelText) => (!kind || item.kind === kind) && (!who || item.who === who);
 
   function wanted(all: readonly LevelText[]) {
@@ -82,14 +85,14 @@ export function mountLevelTexts(host: LevelTextsHost) {
     const room = host.room();
     if (!room) return 'Le niveau n’est pas ouvert.';
     if (!holdsText(room, item)) return 'Ce texte a changé entre-temps : rouvrez l’onglet.';
-    const text = writtenText(item, words, memories());
+    const text = writtenText(item, words, memoriesOf(item));
     if (text === item.text) return undefined;
     const fault = textFault(item, text);
     if (fault) return fault;
     if (!write(room, [[item, text]])) return 'Refusé : le message en bas de la fenêtre dit pourquoi.';
-    const lost = lostValues(item.text, text, memories());
-    const before = unknownValues(item.text, memories());
-    const unknown = unknownValues(text, memories()).filter(name => !OWN_FIELDS.has(name) && !before.includes(name));
+    const lost = lostValues(item.text, text, memoriesOf(item));
+    const before = unknownValues(item.text, memoriesOf(item));
+    const unknown = unknownValues(text, memoriesOf(item)).filter(name => !OWN_FIELDS.has(name) && !before.includes(name));
     host.report(lost.length ? `Corrigé. La valeur ${lost.join(', ')} n’est plus dans ce texte (Ctrl+Z pour revenir).`
       : unknown.length ? `Corrigé. {${unknown[0]}} ne nomme aucune mémoire : le joueur lira ces accolades.`
         : `« ${item.source} » : texte corrigé.`);
@@ -112,7 +115,7 @@ export function mountLevelTexts(host: LevelTextsHost) {
     if (words) for (const { item } of rows.values()) {
       const { text, count: found } = replaceWords(shown(item), words, by.value);
       if (!found) continue;
-      const stored = writtenText(item, text, memories());
+      const stored = writtenText(item, text, memoriesOf(item));
       if (stored === item.text) continue;
       if (textFault(item, stored)) refused++;
       else { changes.push([item, stored]); times += found; }
@@ -146,7 +149,7 @@ export function mountLevelTexts(host: LevelTextsHost) {
     const node = el('div', { className: 'texts-row' }, what, area, side, fault);
     node.dataset.text = first.key;
     const measure = () => {
-      const text = writtenText(item, area.value, memories());
+      const text = writtenText(item, area.value, memoriesOf(item));
       // A sign counts its longest line, a paper too; elsewhere the whole text.
       const lines = item.lines && Number.isFinite(item.lines.width) ? { now: Math.max(...text.split('\n').map(textWidth)), most: item.lines.width } : undefined;
       size.textContent = lines ? `ligne ${lines.now} / ${lines.most}` : `${text.length} / ${item.max}`;
@@ -181,7 +184,7 @@ export function mountLevelTexts(host: LevelTextsHost) {
         if (next) next.focus(); else area.blur();
       }
     };
-    const values = first.values ? insertValueList(() => area, memories, () => { measure(); area.dispatchEvent(new Event('change')); }) : undefined;
+    const values = first.values ? insertValueList(() => area, () => memoriesOf(item), () => { measure(); area.dispatchEvent(new Event('change')); }) : undefined;
     if (values) side.append(values.node);
     return {
       get item() { return item; }, node,

@@ -93,10 +93,10 @@ export function levelTexts(room: Room): LevelText[] {
       const add = from('talk', `dialogue:${dialogue.id}`, dialogue.label, { at: 'dialogue', id: dialogue.id, node: node.id });
       const at = ['dialogues', index, 'nodes', dialogue.nodes.indexOf(node)];
       const who = speakerOf(dialogue, node);
-      add([...at, 'text'], node.kind === 'say' ? 'Message' : 'Question', node.text, 200, { who });
+      add([...at, 'text'], node.kind === 'say' ? 'Message' : 'Question', node.text, 200, { who, values: true });
       if (node.kind === 'say') continue;
       if (node.kind === 'choice') node.choices.forEach((choice, n) => add([...at, 'choices', n, 'label'], `Réponse ${n + 1} du joueur`, choice.label, 40));
-      add([...at, 'nudge', 'text'], 'Relance', node.nudge?.text, 200, { who });
+      add([...at, 'nudge', 'text'], 'Relance', node.nudge?.text, 200, { who, values: true });
     }
   });
   const keywords = room.ziaKeywords;
@@ -105,21 +105,21 @@ export function levelTexts(room: Room): LevelText[] {
     const add = from('talk', `keywords:${who}`, `Quand le joueur écrit à ${aiCast[who].name}`, { at: 'keywords', who });
     const heard = entry.match === 'anything' ? 'n’importe quoi' : cut([...entry.words, ...(entry.families ?? []).map(id => `#${id}`)].join(', '));
     const at = ['ziaKeywords', 'entries', index];
-    add([...at, 'text'], `Il écrit : ${heard}`, entry.text, 200, { who });
-    entry.replies?.forEach((line, n) => add([...at, 'replies', n], `Il écrit : ${heard} (autre réponse ${n + 1})`, line, 200, { who }));
+    add([...at, 'text'], `Il écrit : ${heard}`, entry.text, 200, { who, values: true });
+    entry.replies?.forEach((line, n) => add([...at, 'replies', n], `Il écrit : ${heard} (autre réponse ${n + 1})`, line, 200, { who, values: true }));
   });
   const answers = (who: AiCastId) => from('talk', `keywords:${who}`, `Quand le joueur écrit à ${aiCast[who].name}`, { at: 'keywords', who });
-  answers('zia')(['ziaKeywords', 'fallback'], 'Quand elle ne comprend pas', keywords?.fallback, 200, { who: 'zia' });
+  answers('zia')(['ziaKeywords', 'fallback'], 'Quand elle ne comprend pas', keywords?.fallback, 200, { who: 'zia', values: true });
   for (const [who, line] of Object.entries(keywords?.fallbacks ?? {}) as [Exclude<AiCastId, 'zia'>, string | undefined][]) {
-    answers(who)(['ziaKeywords', 'fallbacks', who], 'Quand elle ne comprend pas', line, 200, { who });
+    answers(who)(['ziaKeywords', 'fallbacks', who], 'Quand elle ne comprend pas', line, 200, { who, values: true });
   }
   for (const [who, talk] of Object.entries(keywords?.talk ?? {}) as [AiCastId, { lines?: Record<string, Record<string, readonly string[] | undefined>> } | undefined][]) {
     for (const [subject, tones] of Object.entries(talk?.lines ?? {})) for (const [tone, lines] of Object.entries(tones)) {
-      lines?.forEach((line, n) => answers(who)(['ziaKeywords', 'talk', who, 'lines', subject, tone, n], `Base de discussion : ${subject}, ${TALK_TONES[tone as TalkTone]}`, line, 200, { who }));
+      lines?.forEach((line, n) => answers(who)(['ziaKeywords', 'talk', who, 'lines', subject, tone, n], `Base de discussion : ${subject}, ${TALK_TONES[tone as TalkTone]}`, line, 200, { who, values: true }));
     }
   }
   (room.ziaReplies ?? []).forEach((reply, index) => reply.lines.forEach((line, n) =>
-    from('talk', `reply:${reply.id}`, `Réplique type « ${reply.label} »`, { at: 'reply', id: reply.id })(['ziaReplies', index, 'lines', n], `Phrase ${n + 1}`, line, 200)));
+    from('talk', `reply:${reply.id}`, `Réplique type « ${reply.label} »`, { at: 'reply', id: reply.id })(['ziaReplies', index, 'lines', n], `Phrase ${n + 1}`, line, 200, { values: true })));
 
   // ---- What the reactions show, say or write ------------------------------------------------------
   (room.reactions ?? []).forEach((reaction, index) => {
@@ -133,7 +133,7 @@ export function levelTexts(room: Room): LevelText[] {
       else if (step.do === 'clerk') message([...at, 'text'], 'Afficheur de CLERK', step.text, CLERK_DISPLAY, { display: true });
       else if (step.do === 'terminal') message([...at, 'text'], 'Sur le terminal', step.text, 400);
       else if (step.do === 'zia') {
-        talk([...at, 'text'], step.choices ? 'Question' : 'Message', step.text, 200, { who: step.who ?? 'zia' });
+        talk([...at, 'text'], step.choices ? 'Question' : 'Message', step.text, 200, { who: step.who ?? 'zia', values: true });
         step.choices?.forEach((choice, c) => talk([...at, 'choices', c, 'label'], `Réponse ${c + 1} du joueur`, choice.label, 40));
       }
       // The cases of « choisir » hold their actions one level deeper than the other lists.

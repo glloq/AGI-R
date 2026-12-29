@@ -41,6 +41,9 @@ export const storedText = (text: string, memories: readonly Memory[] = []): stri
 export const unknownValues = (text: string | undefined, memories: readonly Memory[] = []): string[] =>
   [...text?.matchAll(/\{([^{}\n]+)\}/g) ?? []].map(match => match[1]!).filter(name => !memories.some(memory => memory.id === name));
 
+/** A stored text cut at `max` characters, never inside braces. */
+export const cutText = (text: string, max: number): string => (text.length > max ? text.slice(0, max).replace(/\{[^{}]*$/, '') : text);
+
 /** Characters a value counts for in the limits of a sign: what it shows, not how it is named. */
 const VALUE_WIDTH = 4;
 export const textWidth = (line: string) => line.replace(TOKEN, '0'.repeat(VALUE_WIDTH)).length;

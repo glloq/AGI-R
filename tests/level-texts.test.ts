@@ -9,6 +9,7 @@ import { niveau3Room } from '../src/content/maps/niveau-3';
 import type { Memory } from '../src/content/reactions';
 import { roomDocumentSchema, type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { spokenTexts } from '../src/content/spoken-values';
 import { opensPanel } from '../src/runtime/affordance';
 
 // ---- The schema, walked: every field where an author may write words ------------------------------
@@ -192,6 +193,14 @@ describe('Corriger un texte', () => {
       expect(lostValues(stored, text, memories)).toEqual([]);
     }
     expect(lostValues(stored, 'Il reste des cartons.', memories)).toEqual(['{Cartons restants}']);
+  });
+
+  it('« + valeur » est offert dans tout ce que dit une IA (docs/214)', () => {
+    for (const room of [sample, complexeRoom(), niveau1Room(), niveau2Room(), niveau3Room()]) {
+      const offered = levelTexts(room).filter(item => item.values).map(item => item.text);
+      expect(spokenTexts(room).map(item => item.text).filter(text => !offered.includes(text))).toEqual([]);
+    }
+    expect(levelTexts(complexeRoom()).filter(item => item.what.includes('du joueur') && item.values)).toEqual([]);
   });
 
   it('remplacer un mot ne touche jamais une valeur', () => {

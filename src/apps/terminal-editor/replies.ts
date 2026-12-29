@@ -1,10 +1,11 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { CAST_LINES } from '../../content/cast-lines';
+import { shownText } from '../../content/live-text';
 import type { Room } from '../../content/room';
 import { type Step, innerLists } from '../../content/reactions';
 import { ziaOwnLines } from '../../content/zia-lines';
 import { ZIA_INTENT_MOODS, ZIA_INTENTS, ZIA_MOODS, ZIA_REPLY_LIMITS, ziaIntents, ziaMoods, ziaReplyChoices, type ZiaIntent, type ZiaMood, type ZiaReply } from '../../content/zia';
-import { area, button, choice, field, h, input, lines } from './dom';
+import { area, button, choice, field, h, input, lines, spokenField } from './dom';
 
 /**
  * « Répliques de ZIA » (lot Z-10, greg answer 483): her typical replies, reusable bricks of the
@@ -87,7 +88,7 @@ export function renderReplies(host: RepliesHost, panel: HTMLElement, settings: H
     card.append(
       h('strong', { textContent: mine ? mine.label : capital(ZIA_INTENTS[id as ZiaIntent]) }),
       h('span', { className: 'term-badge', textContent: mine ? (isIntent(id) ? 'réécrite' : 'à vous') : `voix de ${name}` }),
-      h('span', { className: 'term-note', textContent: sample.slice(0, 2).map(line => `« ${line} »`).join(' ') }),
+      h('span', { className: 'term-note', textContent: shownText(sample.slice(0, 2).map(line => `« ${line} »`).join(' '), room.memories) }),
     );
     void label;
     list.append(h('li', {}, card));
@@ -136,7 +137,7 @@ export function renderReplies(host: RepliesHost, panel: HTMLElement, settings: H
       if (next.join('\n') !== mine.lines.join('\n')) update({ lines: next }, `${next.length} phrase${next.length > 1 ? 's' : ''} de même sens.`);
     }, 6, 'Phrases de même sens (une par ligne)', `reply.${mine.id}.lines`);
     text.dataset.ziaReplyLines = '';
-    fiche.append(field(`Phrases de même sens (une par ligne, ${ZIA_REPLY_LIMITS.lines} au plus ; « {dir} » : la direction)`, text));
+    fiche.append(...spokenField(`Phrases de même sens (une par ligne, ${ZIA_REPLY_LIMITS.lines} au plus ; « {dir} » : la direction)`, text, room.memories));
     fiche.append(field('Humeur qu’elle donne', choice([['', 'aucune (humeur gardée)'], ...ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const)], mine.mood ?? '', value => {
       const next: ZiaReply = { ...mine, mood: value as ZiaMood };
       if (!value) delete (next as { mood?: ZiaMood }).mood;

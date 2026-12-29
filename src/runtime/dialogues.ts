@@ -118,7 +118,7 @@ export class Dialogues {
       host.replied?.(who, run.seq, text);
       run.seq = undefined;
       this.follow(run, node.outs[at] ?? node.other ?? {}, host, time, `out.${at}`);
-      this.advance(run, time, host);
+      if (!this.sent) this.advance(run, time, host);
       return true;
     }
     return false;
@@ -160,8 +160,12 @@ export class Dialogues {
     return this.byId.get(run.dialogue)?.nodes.find(node => node.id === run.node);
   }
 
+  /** VALEURS-2: the exit just taken sent a message; the reactions hear it before her next words, which may say what it changed. */
+  private sent = false;
+
   /** Takes an exit: sends its message, moves to its node or ends the run. */
   private follow(run: DialogueRun, exit: DialogueExit, host: DialogueHost, time = 0, key = '') {
+    this.sent = exit.send !== undefined;
     if (exit.send) host.send(exit.send);
     run.until = undefined;
     run.seq = undefined;
@@ -270,6 +274,7 @@ export class Dialogues {
         case 'end': this.follow(run, { send: node.send }, host); break;
       }
       changed = true;
+      if (this.sent) return true;
     }
     return changed;
   }
