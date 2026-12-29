@@ -368,7 +368,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     ray: (x, y) => host.session().edit.ray(x, y),
     project: point => host.session().edit.project(point),
     showRoutes: routes => host.session().edit.routes(routes),
-    guides: segments => host.session().edit.guides(segments),
+    // What a tool draws shows whatever « Traits » says (CONDUITS-26).
+    guides: segments => host.session().edit.guides(segments, true),
     handles: list => host.session().edit.handles(list),
     // The duct tool's three move arrows (lot CONDUITS-6): the view's own gizmo.
     gizmo: toolGizmo,

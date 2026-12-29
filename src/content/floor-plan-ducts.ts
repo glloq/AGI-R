@@ -271,7 +271,7 @@ function roofLine(duct: Levelled, index: number, height: number) {
   // The most it stands, upright, over the usual inside height.
   const over = height * (Math.hypot(1, Math.max(0, ...climbs.map(climbGrade))) - 1);
   // Where R-01, folded, still stands on the flat with its front on a slope: nothing solid over it.
-  const leads = climbs.map(climb => (climb.up > 0 ? [climb.start - SLOPE_LEAD, climb.start] : [climb.end, climb.end + SLOPE_LEAD]) as [number, number]);
+  const leads = climbs.map(climb => (climb.up > 0 ? [climb.start - FOLDED.reach, climb.start] : [climb.end, climb.end + FOLDED.reach]) as [number, number]);
   return { bends, at, over, leads };
 }
 
@@ -1412,6 +1412,36 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     }
     flush();
   };
+  /**
+   * What a side's roof covers: its footprint. The clear length before a slope goes a little past its
+   * point in a narrow duct: the slope's own roof goes on over it, the flat side's starts after
+   * (CONDUITS-25: come down a steep slope, R-01 met that flat roof's edge and stayed there).
+   */
+  const roofOver = (index: number): Rect => {
+    const over = footprint(sides, index, OUTER);
+    const { axis } = sides[index]!;
+    let [low, high] = axis === 'x' ? [over.x, over.x + over.width] : [over.z, over.z + over.depth];
+    const own = sideClimb(duct, index);
+    for (const other of [index - 1, index + 1]) {
+      if (sides[other]?.axis !== axis) continue;
+      const next = sideClimb(duct, other);
+      const climb = own ?? next;
+      if (!climb?.incline || (own && next)) continue;
+      const point = sides[Math.max(index, other)]!.from[axis === 'x' ? 0 : 1];
+      if (climb.up > 0) {
+        const lead = climb.start - FOLDED.reach;
+        if (point <= lead + EPS || point > climb.start + EPS) continue;
+        if (own) low = lead;
+        else high = lead;
+      } else {
+        const lead = climb.end + FOLDED.reach;
+        if (point >= lead - EPS || point < climb.end - EPS) continue;
+        if (own) high = lead;
+        else low = lead;
+      }
+    }
+    return axis === 'x' ? { ...over, x: round(low), width: round(high - low) } : { ...over, z: round(low), depth: round(high - low) };
+  };
   shell = [];
   deck = [];
   roof = [];
@@ -1431,7 +1461,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       }
       group = 0;
     });
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles, ...walls.filter((_, other) => !clearOf(index)(other)).flat(2)]))) {
+    for (const piece of normalize(subtractAll([roofOver(index)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles, ...walls.filter((_, other) => !clearOf(index)(other)).flat(2)]))) {
       // Flat where R-01's back still stands before a slope, then along it: one piece, nothing solid.
       slant(index, parts(index, piece), part => part.loose === true || Math.abs((part.lean?.roof[1] ?? 0) - (part.lean?.roof[0] ?? 0)) > EPS, (lean, end) => [lean.roof[end], round(lean.roof[end] + DUCT.shell)], 'Toit',
         part => box(part.rect, part.top, DUCT.shell, 'Toit'));
@@ -1697,13 +1727,19 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const middle = (free[0] + free[1]) / 2;
       const strip = round(clash ? Math.min(wanted, (free[1] - free[0]) * 0.6) : wanted);
       if (strip < 0.1) return;
+      // On a slope (greg 2026-12-29 « ça doit suivre l'angle »), along its roof, clear of its two bends.
+      const lean = climb?.incline && !clash ? climb.up * Math.atan(grade) : 0;
+      const run = lean ? climb!.end - climb!.start : 0;
+      const leaning = run > 0.45;
+      const centre = leaning ? (climb!.start + climb!.end) / 2 : middle;
+      const long = leaning ? round(Math.min(1.2, (run - 0.3) * 0.8 * Math.hypot(1, grade))) : strip;
       entities.push({
         id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière ${index + 1} · conduit ${ductName(duct.id)}`, structure: 'light', solid: false, castShadow: false,
         // Under its roof where it is (greg 2026-12-20 « bien placer les lumières »): on a slope, at
         // the height of its middle, not of its higher end.
-        position: [round(k ? line : middle), round(levelAlong(duct, index, middle) + height - 0.02 - grade * strip / 2), round(k ? middle : line)],
-        size: side.axis === 'x' ? [strip, 0.03, 0.1] : [0.1, 0.03, strip], color: '#dff0ff',
-        mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 0.8, range: 1.6, on: true, shadows: false },
+        position: [round(k ? line : centre), round(leaning ? ductRoofAt(duct, index, centre) - 0.02 * Math.hypot(1, grade) : levelAlong(duct, index, middle) + height - 0.02 - grade * strip / 2), round(k ? centre : line)],
+        size: side.axis === 'x' ? [long, 0.03, 0.1] : [0.1, 0.03, long], color: '#dff0ff',
+        mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 0.8, range: 1.6, on: true, shadows: false, ...(leaning ? { lean: Math.round(lean * 1e4) / 1e4 } : {}) },
       } as Entity);
     });
   }
