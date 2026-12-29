@@ -1,0 +1,115 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AGI-R • Luciole-Normale</title>
+<style>body{background:#12171c;color:#f5f2e7;font:16px system-ui;max-width:900px;margin:6vh auto;padding:16px}h1{font-size:clamp(30px,8vw,52px);margin:8px 0}small,output{color:#b7ed77;font:14px monospace}section,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}section{margin:22px 0}.row{background:#20272f;padding:10px;border-radius:9px}button{background:#303a45;color:white;padding:12px;border:0;border-radius:6px;cursor:pointer;font-weight:bold}button[aria-pressed=true],#play{background:var(--c,#b7ed77);color:#12171c}button:hover{outline:1px solid white}.row button:first-child{width:142px;text-align:left}input{accent-color:var(--c,#b7ed77);width:100px}#seek,.score{flex:1}.score{position:relative;background:#14191e}.score:after{content:'';position:absolute;left:var(--x);top:0;bottom:0;border-left:1px solid white}canvas{width:100%;height:50px;display:block}p{color:#bbc6cd}@media(max-width:620px){.score{flex-basis:100%}.row input{flex:1;min-width:50px}}</style>
+<small>AGI-R　 /　 ÉTUDE 6/8　 •　 80 BPM　 /　 00:24</small><h1>Luciole-Normale</h1>
+<p>Écoute une mélodie seule, puis ajoute une deuxième voix sans interrompre la boucle.</p>
+<section><button id=play>▶ Lecture</button><button id=reset>↤ Début</button><input id=seek type=range min=0 max=63.99 step=.01 value=0 aria-label=Position><output id=clock>00:00</output></section>
+<button onclick="pos=duration-5;start()">↻ Tester les 5 dernières secondes</button><section id=sets></section><main id=mixer></main><p>Clique sur le nom pour couper une piste. Solo permet de l’isoler, puis de revenir au mix.</p><button id=save>↓ MIDI du mélange</button>　<small id=count></small><script>const style=1,beats=3;
+const names=['Violoncelle','Clarinette','Piano','Percussions'],colors=['#ffc07c','#8ed8cc','#beb1fb','#ff986e'],tracks=[[],[],[],[]],vol=[87,72,65,68],on=[true,true,true,true];
+let solo=-1;
+const active=i=>solo<0?on[i]:solo===i;
+const score=`f--a-g c-f-ac a--gf-
+e--c-e g--.ec g.ec-g
+d-f-a- f-ed-a f--a-d
+2--df- d--b-a b.fd-b
+3--b-d b-ag-d g--fd-
+1--c-e e--.ac a.ec-a
+2-df-g f-db-d f--bd-
+c--g-e e-g.ec g-ec-e
+a-gf-c f--.ac c-a-gf
+g--e-c e-g-ce g--ec-
+d--f-a d-fed- a.fd-a
+b-a.f- f--db- d--f-b
+3--d-f b-ag-d g--bd-
+c-e-g- g--.ec e.gc-e
+f--c-a a-gf-c f--ac-
+f-ac-e c--eg- a-ge-c`.split('\n');
+const pitch={1:45,2:46,3:43,c:48,x:49,d:50,e:52,f:53,g:55,a:57,b:58};
+const beat=40/80;
+score.forEach((row,m)=>row.split(' ').forEach((bar,i)=>{
+for(let t=0;t<6;t++){
+let n=pitch[bar[t]];if(!n)continue;
+let k=t+1;while(bar[k]==='-')k++;
+let vel=[83,65,72,79,63,69][t]+(m>=8&&m<14?5:0);
+tracks[i].push([3*m+t/2,n+12*i,(k-t-(bar[k]==='.'?.38:.075))/2,vel]);
+}}));
+for(let m=0;m<16;m++){
+const hit=(t,n,v)=>tracks[3].push([m*beats+t/2,n,.12,v]);
+if(style===0){
+hit(0,36,86);hit(3,37,77);hit(2,76,45);hit(5,77,52);
+if(m%2)hit(4.5,36,49);
+if(m%4===3){hit(4,76,68);hit(5.5,77,58)}
+hit(1,42,38);hit(2.5,42,28);hit(4,42,41);
+if(!(m%2))hit(3.75,76,32);
+if(m%8===7){hit(1.5,76,65);hit(2.5,77,70)}
+}else if(style===1){
+hit(0,36,65);hit(3,41,52);if(!(m%2))hit(5,80,40);
+hit(2,82,36);hit(4.5,82,29);if(m%4===3)hit(5,81,48)
+}else{
+hit(0,36,99);hit(3,36,72);hit(m%2?5:4.5,36,85);
+hit(2,38,86);hit(6,38,95);
+for(let j=0;j<8;j++)hit(j,42,j%2?57:32);
+if(m%4===3){hit(5.5,38,40);hit(7.5,38,59)}
+}}
+function midi(){
+const s=t=>[...new TextEncoder().encode(t)],vl=n=>{let a=[n&127];while(n>>=7)a.unshift(128|(n&127));return a},chunk=a=>[...s('MTrk'),0,0,a.length>>8,a.length&255,...a],end=[255,47,0];
+let parts=[chunk([0,255,81,3,7,161,32,0,255,88,4,6,3,36,8,0,255,89,2,255,0,...vl(score.length*beats*480),...end])];
+tracks.forEach((notes,i)=>{
+if(!active(i))return;
+let c=[0,1,2,9][i],name=s(names[i]),a=[0,255,3,name.length,...name,...(i===3?[]:[0,192+c,[42,71,0][i]]),0,176+c,7,vol[i]],prev=0;
+notes.flatMap(([t,n,d,v])=>[[Math.round(t*480),144+c,n,v],[Math.round((t+d)*480),128+c,n,0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([t,...msg])=>{a.push(...vl(t-prev),...msg);prev=t});
+parts.push(chunk([...a,...vl(score.length*beats*480-prev),...end]))
+});return new Uint8Array([...s('MThd'),0,0,0,6,0,1,0,parts.length,1,224,...parts.flat()])}
+let ctx,buses,base,pos=0,playing=false,master;
+const rate=24000, duration=score.length*beats*beat;
+let seed=48391;
+function drum(n,v){
+let len=({36:.36,37:.12,38:.19,41:.32,42:.085,76:.105,77:.12,80:.27,81:.55,82:.13})[n];
+let data=new Float32Array(Math.round(rate*len)),phase=0,prev=0;
+for(let k=0;k<data.length;k++){
+let t=k/rate,x=0;
+seed=seed*16807%2147483647;
+let noise=seed/1073741824-1,high=noise-prev;prev=noise;
+let q=2*Math.PI*t;
+switch(n){
+case 36:phase+=2*Math.PI*(54+91*Math.exp(-t*36))/rate;x=.92*Math.sin(phase)*Math.exp(-t*13)+.08*high*Math.exp(-t*130);break;
+case 41:phase+=2*Math.PI*(84+40*Math.exp(-t*25))/rate;x=.7*Math.sin(phase)*Math.exp(-t*13);break;
+case 37:x=(.65*Math.sin(q*345)+.34*Math.sin(q*714)+.22*high)*Math.exp(-t*41);break;
+case 38:x=.6*Math.sin(q*189)*Math.exp(-t*30)+.49*noise*Math.exp(-t*20);break;
+case 76:case 77:{let f=n===76?740:518;x=(.6*Math.sin(q*f)+.22*Math.sin(q*f*1.72)+.15*noise)*Math.exp(-t*43);break}
+case 42:x=.23*high*Math.exp(-t*56);break;
+case 82:x=.19*high*Math.sin(Math.PI*t/len)*Math.exp(-t*15);break;
+case 80:case 81:x=(.32*Math.sin(q*1470)+.21*Math.sin(q*2213)+.12*Math.sin(q*3520))*Math.exp(-t*(n===80?19:8));break
+}
+data[k]=x*v/127*Math.min(1,t/.002)*(style===0?1.08:1)}
+return data}
+function voice(i,n,d,v){if(i===3)return drum(n,v);if(i===2)i=3;
+let f=440*2**((n-69)/12),len=d*beat,tail=[.15,.15,.23,.33][i],a=Math.min(len*.43,[.047,.051,.016,.006][i]),data=new Float32Array(Math.ceil((len+tail)*rate));
+let p=0,amp=v/127*[.39,.38,.46,.48][i],sin=Math.sin;
+for(let k=0;k<data.length;k++){
+let t=k/rate,b=Math.min(1,t/.42),q=t*6.2831853;
+p+=6.2831853*f/rate*(1+[.0028,.0012,.0014,0][i]*b*sin(q*(4.8+n*.004)));
+let e=amp*Math.min(1,t/a)*Math.exp(-Math.max(0,t-len)*6/tail)*(i>=2?Math.exp(-t*(i===2?3:2.6)):.88+.12*sin(3.14*Math.min(1,t/len)));
+data[k]=e*[
+sin(p)+.46*sin(2*p)+.31*sin(3*p)+.15*sin(4*p)+.092*sin(5*p)+.07*sin(6*p),
+sin(p)+.065*sin(2*p)+.36*sin(3*p)+.085*sin(5*p),
+sin(p)+.45*sin(2*p)+.28*sin(3*p)+.13*sin(4*p),
+sin(p)+.29*sin(2.001*p)+.13*sin(3.003*p)*Math.exp(-t*3)
+][i]
+}
+return data}
+const mix=tracks.map((tr,i)=>{let buf=new Float32Array(Math.round(rate*duration));for(let [s,n,d,v] of tr){let data=voice(i,n,d,v);for(let k=0;k<data.length;k++)buf[(Math.round(s*rate*beat)+k)%buf.length]+=data[k]}
+if(i!==3)for(let delay of [1199,2039,3343])for(let k=delay;k<buf.length;k++)buf[k]+=.14*buf[k-delay];return buf});
+let sources=[];
+function start(){if(!ctx){ctx=new AudioContext();master=ctx.createDynamicsCompressor();master.connect(ctx.destination);buses=mix.map(()=>{let b=ctx.createGain();b.gain.value=0;b.connect(master);return b})}
+ctx.resume();sources.forEach(s=>s.stop());let at=ctx.currentTime+.04;base=at-pos;
+sources=mix.map((data,i)=>{let b=ctx.createBuffer(1,data.length,rate);b.copyToChannel(data,0);let s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(buses[i]);s.start(at,pos);return s});playing=true;play.textContent='Ⅱ Pause';refresh()}
+function display(){seek.value=pos;clock.value=[Math.floor(pos/60),Math.floor(pos%60)].map(n=>String(n).padStart(2,'0')).join(':');mixer.style.setProperty('--x',pos/duration*100+'%')}
+function tick(){if(playing){pos=Math.max(0,ctx.currentTime-base)%duration;display()}}
+function pause(){playing=false;buses?.forEach(b=>b.gain.setTargetAtTime(0,ctx.currentTime,.012));play.textContent='▶ Lecture'}
+play.onclick=()=>playing?pause():start();reset.onclick=()=>{pos=0;if(playing)start();display()};seek.oninput=()=>{pos=+seek.value;if(playing)start();display()};seek.max=duration-.01;setInterval(tick,50);
+function refresh(){let total=0;[...mixer.children].forEach((row,i)=>{let yes=active(i);total+=+yes;row.children[0].setAttribute('aria-pressed',yes);row.children[1].setAttribute('aria-pressed',solo===i);row.lastChild.style.opacity=yes?1:.22;if(buses&&playing)buses[i].gain.setTargetAtTime(yes?vol[i]/100:0,ctx.currentTime,.22)});for(let b of sets.children)b.setAttribute('aria-pressed',b.dataset.ids===names.map((_,i)=>active(i)?i:'').join(''));count.textContent=total+' / 4 PISTES';save.disabled=!total}
+names.forEach((name,i)=>{let row=document.createElement('div');row.className='row';row.style.setProperty('--c',colors[i]);row.innerHTML='<button>'+name+'</button><button>Solo</button><input type=range max=100 value='+vol[i]+' aria-label="Volume '+name+'"><div class=score><canvas width=960 height=88></canvas></div>';mixer.append(row);
+row.children[0].onclick=()=>{solo=-1;on[i]=!on[i];refresh()};row.children[1].onclick=()=>{solo=solo===i?-1:i;refresh()};row.children[2].oninput=e=>{vol[i]=+e.target.value;refresh()};
+let c=row.querySelector('canvas').getContext('2d');c.fillStyle='#283638';for(let j=0;j<16;j++)c.fillRect(j*60,0,j%8?1:4,88);c.fillStyle=colors[i];let pitches=tracks[i].map(e=>e[1]),min=Math.min(...pitches),span=Math.max(...pitches)-min;tracks[i].forEach(([t,n,d])=>c.fillRect(t*960/48,76-(n-min)*70/span,Math.max(3,d*960/48-1),6))});
+Object.entries({'Ensemble':'0123','Sans batterie':'012','Rythme seul':'3',[names[0]+' + rythme']:'03',[names[1]+' + rythme']:'13',[names[2]+' + rythme']:'23'}).forEach(([label,ids])=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>{solo=-1;names.forEach((_,i)=>on[i]=ids.includes(i));refresh()};b.dataset.ids=ids;sets.append(b)});
+save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([midi()],{type:'audio/midi'}));a.download='AGI-R-Luciole-Normale-mix.mid';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};display();refresh()</script></html>
