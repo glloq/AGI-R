@@ -89,7 +89,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     expect(turn()).toBe(15);
   });
 
-  it('Complexe : le robot chien, gêné par R-01, se vexe puis pardonne', () => {
+  it('Complexe : le robot chien, quitté par R-01, se vexe puis pardonne', () => {
     const room = complexeRoom(), entity = room.entities.find(({ id }) => id === DOG_TEST.dog)!;
     expect(modesOf(room, entity)?.names).toEqual(['Content', 'Vexé']);
     expect(modePlay(room, DOG_TEST.modes, DOG_TEST.cross)).toEqual({ stay: DOG_TEST.sulks });

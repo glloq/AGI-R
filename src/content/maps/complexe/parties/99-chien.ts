@@ -1,6 +1,6 @@
 // Complexe, the robot dog (lot CHIEN-1, docs/201): it trots north of the way to the doors, never
-// across it, in sight of the capsule. When R-01 comes near it waits, looks at it and gives its paw; it wags its aerial when
-// R-01 leaves, and refuses with its head when R-01 stands in its way. Three ordinary reactions: its
+// across it, in sight of the capsule. When R-01 comes near it waits, looks at it and gives its paw; it sulks when
+// R-01 leaves (docs/238 § 4), and refuses with its head when R-01 stands in its way. Ordinary reactions: its
 // sheet (« Avec R-01 ») and « Orchestrer » show the same.
 import { jointShare, jointTitle, QUADRUPED_JOINTS } from '../../../kit-joints';
 import { travelling } from '../../../mobile-robots';
@@ -24,7 +24,7 @@ export default {
       ...travelling(createPiece({ entities: [] }, 'kit:quadruped', ...DOG_TEST.from)), id: DOG_TEST.dog, label: 'Robot chien (réagit à R-01)', yaw: 3,
       route: { points: [[-1.7, 0, 0]], mode: 'cycle', speed: 0.6, dwell: 2, legs: [{ play: DOG_TEST.turn }] },
       companion: { range: 1.5, watch: true, wait: true },
-      // Docs/238 § 4: in its way, R-01 vexes it for a while: it hardly turns its head any more.
+      // Docs/238 § 4: left by R-01, it is vexed for a while: it hardly turns its head any more, and keeps its paw.
       modes: DOG_TEST.modes, modeLimits: { [DOG_TEST.cross]: { 'tete-tourne': [-15, 15] } },
     } as Entity);
   },
@@ -41,10 +41,9 @@ export default {
   },
   reactions: [
     { id: 'chien-patte', label: 'Robot chien : donner la patte', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'arrives' }], if: { mode: 'all', terms: [{ is: false, group: { mode: 'any', terms: [cross] } }] }, do: [{ do: 'companion', entity: DOG_TEST.dog, gesture: 'paw' }], rerun: 'restart' },
-    { id: 'chien-antenne', label: 'Robot chien : remuer l’antenne', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'leaves' }], do: [{ do: 'companion', entity: DOG_TEST.dog, gesture: 'wag' }], rerun: 'restart' },
     { id: 'chien-refus', label: 'Robot chien : refuser de la tête', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'blocked' }], do: [{ do: 'companion', entity: DOG_TEST.dog, gesture: 'refuse' }], rerun: 'restart' },
     { id: 'chien-vexe-patte', label: 'Robot chien (Vexé) : refuser de la tête', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'arrives' }], if: { mode: 'all', terms: [cross] }, do: [{ do: 'companion', entity: DOG_TEST.dog, gesture: 'refuse' }], rerun: 'restart' },
-    { id: 'chien-se-vexe', label: 'Robot chien : devient Vexé', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'blocked' }], if: { mode: 'all', terms: [{ memory: DOG_TEST.modes, step: 'Content' }] }, do: [{ do: 'set-memory', memory: DOG_TEST.modes, value: DOG_TEST.cross }], rerun: 'ignore' },
+    { id: 'chien-se-vexe', label: 'Robot chien : devient Vexé', when: [{ on: 'companion', entity: DOG_TEST.dog, event: 'leaves' }], if: { mode: 'all', terms: [{ memory: DOG_TEST.modes, step: 'Content' }] }, do: [{ do: 'set-memory', memory: DOG_TEST.modes, value: DOG_TEST.cross }], rerun: 'ignore' },
     { id: 'chien-boude-reaction', label: 'Robot chien : Vexé', when: [{ on: 'memory-step', ...cross }], do: [{ do: 'play', clip: DOG_TEST.sulks }, { do: 'wait-until', until: { mode: 'all', terms: [{ is: false, group: { mode: 'any', terms: [cross] } }] } }, { do: 'stop', clip: DOG_TEST.sulks }], rerun: 'restart' },
     { id: 'chien-pardonne', label: 'Robot chien : devient Content', when: [{ on: 'memory-step', ...cross }], do: [{ do: 'wait', seconds: 12 }, { do: 'if', if: { mode: 'all', terms: [cross] }, then: [{ do: 'set-memory', memory: DOG_TEST.modes, value: 'Content' }] }], rerun: 'restart' },
   ],

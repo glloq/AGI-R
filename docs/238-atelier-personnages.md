@@ -42,7 +42,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 
 ## 5. Essayer dans Complexe
 
-Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 lui barre la route, il se vexe : il boude, tourne à peine la tête, et refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
+Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 approche, il donne la patte. Quand R-01 s'en va, il se vexe : il boude, tourne à peine la tête, et si R-01 revient trop vite, il refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
 
 ## 6. Règles
 
