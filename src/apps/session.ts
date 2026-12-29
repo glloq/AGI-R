@@ -90,7 +90,7 @@ import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from '
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
-import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
+import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
@@ -440,7 +440,7 @@ export function startSession(
     if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
-  let gestureHeard: { start: number; at: number } | undefined;
+  let gestureHeard: HeardGesture | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
@@ -1835,16 +1835,12 @@ export function startSession(
     }
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
-    const playing = mood.gesture;
-    if (playing?.play.sounds) {
-      if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
-      const at = Math.min(now - playing.start, playing.play.seconds);
-      for (const { cue, volume } of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue, performance.now(), volume)) {
-        expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
-        expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
-      }
-      gestureHeard.at = at;
-    } else gestureHeard = undefined;
+    const { due, heard } = gestureSoundsDue(gestureHeard, mood.gesture, now);
+    gestureHeard = heard;
+    for (const { cue, volume } of due) if (sounds.play(cue, performance.now(), volume)) {
+      expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
+    }
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
     // Losing its balance at an edge, or its grip in a skid: the existing expressions say it, once each time.
     const teetering = world.motion.teeter > 0.25;

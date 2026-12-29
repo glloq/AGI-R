@@ -1,5 +1,5 @@
 import { ARM_CHANNELS, LEG_CHANNELS, gestureChannelIds, gestureChannels, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../content/animation/gesture';
-import { mix, NEUTRAL_MOOD, type GestureSound, type Limbs, type MoodPose } from './robot-mood';
+import { mix, NEUTRAL_MOOD, type GesturePlay, type GestureSound, type Limbs, type MoodPose } from './robot-mood';
 
 /**
  * The pose of an author's gesture of R-01 (docs/36 § 12) at `seconds` from its start: the keys
@@ -58,6 +58,23 @@ export function gesturePose(gesture: Pick<RobotGesture, 'keys'>, seconds: number
  */
 export function gestureSounds(gesture: Pick<RobotGesture, 'keys'>, from: number, to: number): GestureSound[] {
   return gesture.keys.filter(key => key.sound !== undefined && key.t > from && key.t <= to).map(key => ({ cue: key.sound!, volume: (key.volume ?? 100) / 100 }));
+}
+
+/** The gesture being heard: how far its sounds were. */
+export interface HeardGesture { readonly play: GesturePlay; readonly start: number; readonly at: number }
+
+/**
+ * The key sounds due now. A gesture that ended between two images (the page froze while the level
+ * started) still gives its last ones; cut short by another mood, it hears no more.
+ */
+export function gestureSoundsDue(heard: HeardGesture | undefined, playing: { play: GesturePlay; start: number } | undefined, now: number): { due: readonly GestureSound[]; heard: HeardGesture | undefined } {
+  const due: GestureSound[] = [];
+  const same = heard !== undefined && playing?.start === heard.start;
+  if (heard && !same && now - heard.start >= heard.play.seconds) due.push(...heard.play.sounds?.(heard.at, heard.play.seconds) ?? []);
+  if (!playing?.play.sounds) return { due, heard: undefined };
+  const at = Math.min(now - playing.start, playing.play.seconds);
+  due.push(...playing.play.sounds(same ? heard.at : -1, at));
+  return { due, heard: { ...playing, at } };
 }
 
 /** A channel of a robot pose in the author's units (centimetres, degrees): the inverse of `poseOf`. */

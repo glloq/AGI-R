@@ -14,7 +14,7 @@ Dans Construire, le clic droit glisse la vue **sans changer sa hauteur**. **Ctrl
 
 ## Code
 
-`src/runtime/tidy-objects.ts` et `replace-object.ts` (purs), `src/apps/arrange-bar.ts`, le glisser dans `src/apps/session.ts`. L'objet remplacé garde son identifiant : fils, réactions, trajet et objets posés dessus restent. Un mécanisme n'est proposé que s'il garde les mêmes prises.
+`src/runtime/tidy-objects.ts` et `replace-object.ts` (purs), `src/apps/arrange-bar.ts`, le glisser dans `src/apps/session.ts`. L'objet remplacé garde son identifiant : fils, réactions, trajet et objets posés dessus restent. Un mécanisme n'est proposé que s'il garde les mêmes prises. La liste de « Remplacer… » dit seulement ce qui peut aller à cette place ; la place exacte est cherchée au clic, et les images sont dessinées quand on les voit (RANGER-2).
 
 ## Limites
 
