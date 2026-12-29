@@ -2,6 +2,7 @@ import { mountLevelTitle } from './level-title';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
+import { mountArrangeBar } from './arrange-bar';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
 import { mountHandlingPanel } from './handling-panel';
@@ -97,6 +98,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
   });
   const tools = mountStudioTools(stage, editor, lab.session);
+  const arrangeBar = mountArrangeBar(stage, host.querySelector<HTMLElement>('[data-open-meshes]')!, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
   // the room); edit: catalogue, view and inspector.
@@ -624,6 +626,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (impactTimer !== undefined) clearTimeout(impactTimer);
       modeWatch.disconnect();
       drag.abort();
+      arrangeBar.dispose();
       tools.dispose();
       disposed = true;
       releasePresses();

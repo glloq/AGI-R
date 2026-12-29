@@ -287,10 +287,9 @@ export function mount(host: HTMLElement) {
     if (editable) {
       session.edit.lightingView(editLight);
       session.edit.pivot(editPivotShown());
-      // Lot C2: near walls cut away or not, camera on the ground or free (kept in this browser).
+      // Lot C2: near walls cut away or not (kept in this browser).
       const aids = viewAids();
       session.edit.cutawayOn(aids.cutaway);
-      session.edit.cameraStyle = aids.camera;
       session.edit.infoOn(aids.info);
       session.edit.linesOn(aids.lines);
       session.edit.glowsOn(aids.glows);

@@ -7,6 +7,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | Je veux | Où | Détail |
 |---|---|---|
 | des pièces, murs, piliers, étages, pièces très hautes ou surélevées | Construire › Outils › Architecture › **Pièces**, en 3D ou sur le plan 2D | [205](../205-pieces-hautes-et-surelevees.md) |
+| aligner, répartir ou remplacer des objets sans perdre leurs liens | Construire : Maj + glisser autour d'eux, puis la barre au bas de la vue ; « Remplacer… » dans l'inspecteur pour un seul | [233](../233-ranger-et-remplacer.md) |
 | un muret | **Murets** | [54](../54-lignes-au-sol.md) |
 | un portillon, une fente ou un passage bas dans un muret ou une cloison | le mur choisi, puis « Ouvertures » dans l'inspecteur | [206](../206-objets-des-niveaux-1-et-2.md) |
 | un tapis, une piste, une pelouse sur une partie du sol | **Pièces** › Zone de sol | [206](../206-objets-des-niveaux-1-et-2.md) |

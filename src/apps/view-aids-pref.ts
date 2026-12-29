@@ -1,7 +1,6 @@
 /**
  * Settings of the 3D view of « Construire » kept in this browser (lot C2): cut away the near
- * walls (on by default), hide the ceilings (on by default) and how the camera slides (on the ground by default, or in the plane of
- * the screen as in Meshs). Storage unavailable: the defaults, not remembered.
+ * walls (on by default), hide the ceilings (on by default)… Storage unavailable: the defaults, not remembered.
  */
 import { descendants } from '../content/hierarchy';
 import type { Entity } from '../content/room';
@@ -33,7 +32,6 @@ export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model' | 'im
 
 export interface ViewAids {
   readonly cutaway: boolean;
-  readonly camera: 'ground' | 'free';
   /** Ceilings hidden when a room is opened (on by default, greg's choice of 2026-12-09). */
   readonly ceilings: boolean;
   /** Labels of the selection in the view (jump aid…): shown by default (greg, 2026-12-11). */
@@ -50,12 +48,12 @@ export interface ViewAids {
   readonly notes: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false, zones: true, notes: true };
+const DEFAULTS: ViewAids = { cutaway: true, ceilings: true, info: true, lines: true, glows: false, storey: false, zones: true, notes: true };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true, zones: saved.zones !== false, notes: saved.notes !== false };
+    return { cutaway: saved.cutaway !== false, ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true, zones: saved.zones !== false, notes: saved.notes !== false };
   } catch {
     return DEFAULTS;
   }
