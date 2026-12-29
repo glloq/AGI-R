@@ -1,6 +1,6 @@
 # NOTES-1 · Notes d'auteur dans le niveau (29 décembre 2026)
 
-**Pour l'auteur** : outil « Notes d'auteur » (Outils › Affichage et médias), étiquettes dans la vue 3D et le plan, liste dans l'arborescence ; pendant un test, J ou « Noter » écrit une note là où se trouve R-01. Voir [docs/234](../234-notes-d-auteur.md).
+**Pour l'auteur** : outil « Notes d'auteur » (Outils › Affichage et médias), étiquettes dans la vue 3D et le plan, liste dans l'arborescence ; pendant un test, J écrit une note sur l'endroit visé par la souris (« Noter » : au prochain clic). D'abord posée sur R-01, changée le jour même à la demande de greg. Voir [docs/234](../234-notes-d-auteur.md).
 
 **Niveau** : champ facultatif `authorNotes`, sans migration. Retiré du jeu exporté.
 
