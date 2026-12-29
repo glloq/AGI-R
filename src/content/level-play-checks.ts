@@ -109,9 +109,15 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   if (start === undefined) return [];
   const above = new Map<string, string>();
   const root = (id: string): string => { let at = id; while (above.has(at)) at = above.get(at)!; return at; };
-  // Any passage counts as a way in, whichever way it goes and even in doubt.
-  for (const { from, to } of levelPassages(room)) { const [a, b] = [root(from), root(to)]; if (a !== b) above.set(b, a); }
-  return plan.rooms.filter(item => root(item.id) !== root(start));
+  // Any passage counts as a way in, whichever way it goes and even in doubt, but those R-01 surely never takes back.
+  const passages = levelPassages(room);
+  for (const { from, to, noReturn } of passages) { const [a, b] = [root(from), root(to)]; if (!noReturn && a !== b) above.set(b, a); }
+  const reached = new Set([root(start)]);
+  for (let before = 0; before < reached.size;) {
+    before = reached.size;
+    for (const { from, to, noReturn } of passages) if (noReturn && reached.has(root(from))) reached.add(root(to));
+  }
+  return plan.rooms.filter(item => !reached.has(root(item.id)));
 }
 
 /**
