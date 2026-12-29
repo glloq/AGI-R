@@ -100,9 +100,45 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
   // ---- Another object in its place --------------------------------------------------------------
   let replacing: { ids: string[]; room: NonNullable<Editor['document']>; shown: NonNullable<Editor['document']>; choices: ReplaceChoice[]; value: string } | undefined;
   let pictures: AbortController | undefined;
+  let watcher: IntersectionObserver | undefined;
+  let drawing: ReturnType<typeof setTimeout> | undefined;
+  const stopPictures = () => {
+    watcher?.disconnect();
+    pictures?.abort();
+    clearTimeout(drawing);
+  };
+  /** Draws the pictures of the tiles in sight, then those scrolled to; a word being typed draws nothing yet. */
+  function watchPictures(images: ReadonlyMap<string, HTMLImageElement>) {
+    stopPictures();
+    const mine = (pictures = new AbortController()).signal;
+    const waiting = new Set<string>();
+    let busy = false;
+    const draw = async () => {
+      if (busy) return;
+      busy = true;
+      const { renderThumbnails } = await import('../rendering/thumbnails');
+      while (waiting.size && !mine.aborted) {
+        const values = [...waiting];
+        waiting.clear();
+        await renderThumbnails(values, (value, url) => { const image = images.get(value); if (image) image.src = url; }, mine);
+      }
+      busy = false;
+    };
+    const values = new Map<Element, string>([...images].map(([value, image]) => [image, value]));
+    watcher = new IntersectionObserver(entries => {
+      for (const { isIntersecting, target } of entries) if (isIntersecting) {
+        waiting.add(values.get(target)!);
+        watcher?.unobserve(target);
+      }
+      if (!waiting.size) return;
+      clearTimeout(drawing);
+      drawing = setTimeout(() => void draw(), 150);
+    }, { root: list });
+    for (const image of images.values()) watcher.observe(image);
+  }
   const close = () => {
     replacing = undefined;
-    pictures?.abort();
+    stopPictures();
     window_.show(false);
   };
   const window_ = createFloatingWindow(stage, { key: 'replace', title: 'Remplacer', label: 'Remplacer un objet', x: 16, y: 56, onClose: close });
@@ -145,10 +181,7 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
       return tile;
     }));
     if (query && !found.length) list.append(Object.assign(document.createElement('p'), { className: 'hint replace-none', textContent: 'Aucun objet de ce nom ne peut aller à cette place.' }));
-    pictures?.abort();
-    pictures = new AbortController();
-    const mine = pictures.signal;
-    void import('../rendering/thumbnails').then(({ renderThumbnails }) => renderThumbnails([...images.keys()], (value, url) => { const image = images.get(value); if (image) image.src = url; }, mine));
+    watchPictures(images);
   }
   /** Always from the object the window opened on: trying ten of them loses nothing. */
   function attempt(choice: ReplaceChoice) {
@@ -266,5 +299,5 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
   }
   const stop = editor.onChange(sync);
   sync();
-  return { dispose() { controller.abort(); stop(); pictures?.abort(); bar.remove(); single.remove(); frame.remove(); window_.root.remove(); } };
+  return { dispose() { controller.abort(); stop(); stopPictures(); bar.remove(); single.remove(); frame.remove(); window_.root.remove(); } };
 }
