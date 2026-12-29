@@ -41,6 +41,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-ateliers" role="group" aria-label="Ateliers" data-ateliers data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation du niveau (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
+          <button class="has-icon" type="button" data-characters-mode aria-pressed="false" title="Personnages : R-01, les robots, les personnages animés et les slimes du niveau ; leurs déplacements, leurs gestes et leurs réactions">${icon('robot')}<span>Personnages</span></button>
           <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Orchestrer : toute la logique du niveau en un graphe, ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Orchestrer</span></button>
           <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la vue 3D">${icon('terminal')}<span>ZIA</span></button>
           <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
@@ -266,7 +267,7 @@ ${floorPlanMarkup}
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
   // that is open. Its pressed state mirrors the other segments'.
   const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
-  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-automate-mode], [data-terminals-mode], [data-meshes-mode], [data-sounds-mode]')];
+  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-characters-mode], [data-automate-mode], [data-terminals-mode], [data-meshes-mode], [data-sounds-mode]')];
   const pressed = () => others.find(other => other.getAttribute('aria-pressed') === 'true');
   build.onclick = () => pressed()?.click();
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));

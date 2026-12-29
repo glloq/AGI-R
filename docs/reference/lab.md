@@ -4,7 +4,7 @@ Le Lab est l'outil de l'auteur : construire un niveau, le tester, l'exporter. Ad
 
 ## Commun à tous les ateliers
 
-- **Barre du haut** : Annuler, Rétablir, Charger, Exporter, Nouveau niveau, Tester, les six ateliers, Plan, Réglages du niveau, Aide.
+- **Barre du haut** : Annuler, Rétablir, Charger, Exporter, Nouveau niveau, Tester, les sept ateliers, Plan, Réglages du niveau, Aide.
 - **Gauche** : ce qu'on ajoute ou cherche. **Centre** : la vue ou le graphe. **Droite** : l'inspecteur de l'objet choisi.
 - La sélection suit d'un atelier à l'autre. Une remarque ou un lien ouvre l'atelier où le point se règle ([docs/140](../140-coherence-du-lab.md)).
 - Le **plan 2D** remplace la vue 3D quand la hauteur ne compte pas.
@@ -37,6 +37,13 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - Comment une clé est atteinte : une allure de la liste, ou **Dessinée**, une courbe tracée à la souris. **Voir tourner** (Cycles) fait entendre le niveau depuis l'endroit que la vue regarde.
 - Animer dit **comment** ça bouge. Orchestrer dit **quand**.
 - Détail : [docs/39](../39-atelier-animation.md), [docs/127](../127-animer-ux.md), [docs/190](../190-finition-des-onglets.md), [docs/227](../227-sons-et-courbes-dans-animer.md).
+
+## Personnages
+
+- À gauche, R-01 puis les personnages du niveau par pièce : robots mobiles, CLERK, Z-PET, robot chien, slimes.
+- Au centre, la vue 3D de Construire. À droite, la fiche : déplacement, suivre et porter, réactions à R-01, gestes, réglages de R-01, et ce que la logique du niveau fait de lui.
+- Ce sont les mêmes réglages que dans Construire, réunis : les changer ici les change partout.
+- Détail : [docs/238](../238-atelier-personnages.md).
 
 ## Orchestrer
 

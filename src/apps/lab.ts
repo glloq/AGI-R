@@ -45,6 +45,7 @@ import { mountOutdatedNotice, tellMissingChunk } from './lab-outdated';
 const ATELIERS = {
   construire: '[data-atelier-build]',
   animer: '[data-animate-mode]',
+  personnages: '[data-characters-mode]',
   automatiser: '[data-automate-mode]',
   terminaux: '[data-terminals-mode]',
   meshs: '[data-meshes-mode]',

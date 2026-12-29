@@ -1,0 +1,16 @@
+/* Atelier « Personnages » (docs/238): its list and its sheet take the place of the side panels' own content; the view stays. */
+.studio-shell[data-characters] .studio-left > :not(.char-left),
+.studio-shell[data-characters] .studio-right > :not(.char-right) { display: none !important; }
+.char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.char-list { display: grid; gap: 4px; }
+.char-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; min-width: 0; }
+.char-row strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-row small { flex: none; color: var(--muted); }
+.char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.char-row[aria-pressed="true"] small { color: inherit; }
+.studio-right .char-right { margin: 0; padding: 0; border: 0; }
+.char-right > section { border-top: 1px solid #3d535e; padding-top: 8px; }
+.char-right h3 { margin: 0 0 6px; font-size: .95rem; }
+.char-logic ul { margin: 0 0 8px; padding-left: 18px; font-size: .85rem; }
+.char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }

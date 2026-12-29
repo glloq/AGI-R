@@ -17,6 +17,7 @@ import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
 import type { SoundEditor } from './sound-editor';
 import type { MeshEditor } from './mesh-editor';
+import type { CharacterEditor } from './character-editor';
 import { asNewLevel } from '../content/new-level';
 import { NEW_SCENE_STYLES } from '../content/new-scene-styles';
 import { planPreviewSvg } from './plan-preview';
@@ -240,12 +241,21 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (select !== undefined) editor.select(select);
     })(),
   })));
+  let asked = 0;
+  /**
+   * One atelier at a time: closes the others. Each loads on first use, so the author may ask for
+   * another one meanwhile: `latest` tells whether this request is still the last one.
+   */
+  async function leaveAteliers(keep?: 'animation' | 'automation' | 'terminals' | 'meshes' | 'sounds' | 'characters') {
+    const request = ++asked;
+    if (keep !== 'sounds') sounds?.setOn(false);
+    const open = { animation, automation, terminals, meshes, characters };
+    for (const [name, atelier] of Object.entries(open)) if (name !== keep && atelier?.on) await atelier.setOn(false);
+    return () => request === asked;
+  }
   /** « Animer », loaded; one atelier at a time: asking for this one closes « Orchestrer ». */
   async function animationMode() {
-    sounds?.setOn(false);
-    if (automation?.on) await automation.setOn(false);
-    if (terminals?.on) await terminals.setOn(false);
-    if (meshes?.on) await meshes.setOn(false);
+    const latest = await leaveAteliers('animation');
     const loaded = await animationLoading();
     if (!loaded) return undefined;
     animation = loaded;
@@ -253,7 +263,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       animation.dispose();
       return undefined;
     }
-    return animation;
+    return latest() ? animation : undefined;
   }
   host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => { await (await animationMode())?.toggle(); };
   // Atelier « Orchestrer » (docs/41 § 5): the wiring as a graph, loaded on first use.
@@ -288,7 +298,8 @@ export function mountLabEditing(lab: LabEditingHost) {
         editor.select(target.entity);
         host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
         editor.frame();
-      } else if (target.at === 'animation') {
+      } else if (target.at === 'character') await (await charactersMode())?.open(target.entity);
+      else if (target.at === 'animation') {
         const mode = await animationMode();
         if (!mode) return;
         await mode.setOn(true);
@@ -302,10 +313,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     })();
   }
   async function automationMode() {
-    sounds?.setOn(false);
-    if (animation?.on) await animation.setOn(false);
-    if (terminals?.on) await terminals.setOn(false);
-    if (meshes?.on) await meshes.setOn(false);
+    const latest = await leaveAteliers('automation');
     const loaded = await automationLoading();
     if (!loaded) return undefined;
     automation = loaded;
@@ -313,7 +321,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       automation.dispose();
       return undefined;
     }
-    return automation;
+    return latest() ? automation : undefined;
   }
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
@@ -321,10 +329,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic,
     openTexts: who => void (async () => { await openLevel('texts'); levelDialog?.openTexts(who); })() })));
   async function terminalsMode() {
-    sounds?.setOn(false);
-    if (animation?.on) await animation.setOn(false);
-    if (automation?.on) await automation.setOn(false);
-    if (meshes?.on) await meshes.setOn(false);
+    const latest = await leaveAteliers('terminals');
     const loaded = await terminalsLoading();
     if (!loaded) return undefined;
     terminals = loaded;
@@ -332,7 +337,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       terminals.dispose();
       return undefined;
     }
-    return terminals;
+    return latest() ? terminals : undefined;
   }
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
   // Atelier « Meshs » (docs/53): the room's assets made, modelled and published, loaded on first use.
@@ -347,10 +352,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     },
   })));
   async function meshesMode() {
-    sounds?.setOn(false);
-    if (animation?.on) await animation.setOn(false);
-    if (automation?.on) await automation.setOn(false);
-    if (terminals?.on) await terminals.setOn(false);
+    const latest = await leaveAteliers('meshes');
     const loaded = await meshesLoading();
     if (!loaded) return undefined;
     meshes = loaded;
@@ -358,15 +360,12 @@ export function mountLabEditing(lab: LabEditingHost) {
       meshes.dispose();
       return undefined;
     }
-    return meshes;
+    return latest() ? meshes : undefined;
   }
   host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // Atelier « Sons » : préécoute et plan, chargés à la demande.
   async function soundsMode() {
-    if (animation?.on) await animation.setOn(false);
-    if (automation?.on) await automation.setOn(false);
-    if (terminals?.on) await terminals.setOn(false);
-    if (meshes?.on) await meshes.setOn(false);
+    const latest = await leaveAteliers('sounds');
     const loaded = await soundsLoading();
     if (!loaded) return undefined;
     sounds = loaded;
@@ -374,9 +373,35 @@ export function mountLabEditing(lab: LabEditingHost) {
       sounds.dispose();
       return undefined;
     }
-    return editor.editing ? sounds : undefined;
+    return latest() && editor.editing ? sounds : undefined;
   }
   host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => { (await soundsMode())?.toggle(); };
+  // Atelier « Personnages » (docs/238): the characters of the level, their settings beside the view.
+  let characters: CharacterEditor | undefined;
+  const animateFrom = (clip?: string) => void (async () => {
+    const mode = await animationMode();
+    if (!mode) return;
+    await mode.setOn(true);
+    if (clip !== undefined) mode.open(clip);
+    else host.querySelector<HTMLButtonElement>('[data-anim-tab="robot"]')?.click();
+  })();
+  const charactersLoading = lazyPart('Atelier Personnages', () => import('./character-editor').then(({ mountCharacterEditor }) => mountCharacterEditor({
+    host, editor, openLogic, animate: animateFrom,
+    addCharacter: () => void leaveAteliers().then(() => openTool('enemy')),
+    addStation: () => catalogAdd('capsule-station'),
+  })));
+  async function charactersMode() {
+    const latest = await leaveAteliers('characters');
+    const loaded = await charactersLoading();
+    if (!loaded) return undefined;
+    characters = loaded;
+    if (disposed) {
+      characters.dispose();
+      return undefined;
+    }
+    return latest() ? characters : undefined;
+  }
+  host.querySelector<HTMLButtonElement>('[data-characters-mode]')!.onclick = async () => { await (await charactersMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
   const handlingPanel = mountHandlingPanel(host.querySelector<HTMLDetailsElement>('[data-handling-group]')!, editor);
@@ -406,13 +431,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     editLight: editView,
     openLights: () => void lightingPanel.open(),
     openLogic,
-    animate: clip => void (async () => {
-      const mode = await animationMode();
-      if (!mode) return;
-      await mode.setOn(true);
-      if (clip !== undefined) mode.open(clip);
-      else host.querySelector<HTMLButtonElement>('[data-anim-tab="robot"]')?.click();
-    })(),
+    animate: animateFrom,
   });
   const stopLight = settings.onLight(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
@@ -601,9 +620,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       await (await terminalsMode())?.open(id);
       return true;
     }
-    if (animation?.on) await animation.setOn(false);
-    if (automation?.on) await automation.setOn(false);
-    if (terminals?.on) await terminals.setOn(false);
+    await leaveAteliers();
     editor.select(id);
     editor.frame();
     host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]')?.click();
@@ -637,6 +654,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       automation?.dispose();
       terminals?.dispose();
       meshes?.dispose();
+      characters?.dispose();
       sounds?.dispose();
       stopLight();
       settings.dispose();

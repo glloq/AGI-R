@@ -278,3 +278,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0307](0307-fiche-du-niveau-dans-le-fichier.md) | La fiche du niveau (auteurs, version, date, changement) est écrite à l'export, dans le fichier |
 | [0302](0302-parcours-lu-par-etapes.md) | Le parcours du joueur se lit par étapes, avec les calculs de l'export et d'« À vérifier » |
 | [0306](0306-notes-d-auteur-dans-le-fichier-du-niveau.md) | Les notes d'auteur sont dans le fichier du niveau, jamais dans le jeu |
+| [0310](0310-personnages-sans-copie.md) | L'atelier Personnages règle les données existantes, sans copie ni moteur à lui |

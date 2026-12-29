@@ -8,7 +8,7 @@ import { hooks } from './ui';
 test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères stables', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/terminals'), { edit: true });
   await expect(page.locator(hooks.ateliers)).toHaveAccessibleName('Ateliers');
-  for (const [key, name] of Object.entries({ construire: 'Construire', animer: 'Animer', orchestrer: 'Orchestrer', zia: 'ZIA', meshs: 'Meshs', sons: 'Sons' })) {
+  for (const [key, name] of Object.entries({ construire: 'Construire', animer: 'Animer', personnages: 'Personnages', orchestrer: 'Orchestrer', zia: 'ZIA', meshs: 'Meshs', sons: 'Sons' })) {
     await expect(page.locator(hooks.atelier[key as keyof typeof hooks.atelier])).toContainText(name);
   }
   for (const [key, name] of Object.entries({ charger: 'Charger', exporter: 'Exporter', nouvelleScene: 'Nouveau niveau', plan: 'Plan', reglagesNiveau: 'Réglages du niveau', aide: 'Aide', reglagesLab: 'Réglages du Lab' })) {

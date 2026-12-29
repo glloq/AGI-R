@@ -325,11 +325,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 @media (max-width: 1440px) { .studio-brand { display: none; } .studio-top { gap: 8px 10px; } .studio-file .studio-title h1 { max-width: 14vw; } }
 /* Every atelier keeps its name (docs/41 § 2, « les mots pour les lieux ») down to 1100 px; under it,
    only the open atelier keeps its name, the others stay as icons (names remain for assistive tech
-   and tooltips) so that the header holds on one line. */
+   and tooltips) so that the header holds on one line. Between the two, the words stay and their icons go. */
+@media (min-width: 1101px) and (max-width: 1340px) { .studio-ateliers button svg { display: none; } }
+@media (min-width: 1101px) and (max-width: 1199px) { .studio-ateliers button { padding: 6px 6px !important; } }
 @media (max-width: 1100px) {
   .studio-ateliers button[aria-pressed="false"] { padding: 6px 9px; gap: 0; }
   .studio-ateliers button[aria-pressed="false"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+@media (max-width: 1010px) { .studio-ateliers button[aria-pressed="false"] { padding: 6px 4px; } .studio-ateliers button[aria-pressed="true"] { padding: 6px; } }
 .studio-ateliers { display: inline-flex; border: 1px solid #49616d; border-radius: 7px; overflow: hidden; }
 .studio-ateliers button { border: 0; border-radius: 0; background: transparent; padding: 6px 10px; gap: 5px; font-size: .9rem; white-space: nowrap; }
 .studio-ateliers button + button { border-left: 1px solid #49616d; }

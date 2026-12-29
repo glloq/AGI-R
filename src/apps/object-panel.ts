@@ -48,6 +48,7 @@ import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
+import { characterOf } from '../content/characters';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { GIVEN, robotSettings, withCapability } from './robot-settings';
@@ -2286,6 +2287,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      // The whole sheet of a character, its moves and what the level does with it (docs/238).
+      if (actions.openLogic && characterOf(entity)) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ses déplacements, ses gestes, ses réactions et ce que le niveau en fait, réunis' }, 'Régler dans Personnages ›');
+        go.dataset.openCharacter = entity.id;
+        go.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id });
+        body.append(go);
+      }
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
       const minds = companionSection(entity, room, change => { editRoom(change); void render(true); });
