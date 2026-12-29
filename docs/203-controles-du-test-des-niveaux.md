@@ -28,7 +28,7 @@ Chaque réglage répond à une situation rencontrée en refaisant les niveaux 01
 | « Cette réaction marche-t-elle ? » | Lancer une réaction |
 | « La batterie se vide pendant que je regarde le décor » | Batterie toujours pleine |
 | « Il me manque la disquette » | Donner toutes ses capacités |
-| « La musique couvre la voix » | Un volume par famille : voix, musique, effets, ambiances, moteurs de R-01 |
+| « La musique couvre la voix » | Un volume par famille : voix, musique, effets, chocs, ambiances, moteurs de R-01, roulement |
 | « C'est trop sombre » | Luminosité ; voir dans le noir |
 | « Pourquoi R-01 est arrêté là ? » | Collisions, zones de détection |
 
@@ -60,8 +60,20 @@ passe ainsi toutes les étapes des niveaux 01 et 02.
 
 ## 5. Volumes
 
-`layerVolume` (`src/audio/volume.ts`) garde un volume de 0 à 200 % pour les effets, les moteurs de R-01, les
-ambiances et la musique, sous le volume général. Ils sont aussi dans les réglages du jeu.
+`layerVolume` (`src/audio/volume.ts`) garde un volume de 0 à 200 % par famille de sons, sous le volume général. Ils
+sont aussi dans les réglages du jeu.
+
+| Réglage | Ce qu'il règle |
+| --- | --- |
+| Musique | La musique du niveau |
+| Effets | Les sons déclenchés : commandes, portes, réactions |
+| Chocs | R-01 qui cogne ou retombe, ses bruitages de choc et de vertige, les objets qui tombent ou heurtent un mur |
+| Ambiances | Les boucles du lieu et des machines |
+| Moteurs de R-01 | Moteurs et cliquetis des chenilles, servos, gestes |
+| Roulement | Les chenilles sur le sol et les objets poussés, sons propres du niveau compris |
+
+Chaque réglage part de 100 % : un volume des moteurs déjà baissé ne baisse plus le roulement. Pour écouter
+un sol seul, mettre « Moteurs de R-01 » à 0 %. Un nouveau son de choc passe `layer: 'shocks'` à `play`.
 
 ## 6. Limites
 

@@ -78,10 +78,10 @@ describe('bruit d’une caisse poussée selon le sol (docs/228)', () => {
     expect(counts.nodes).toBe(0);
     player.scrape('metal', 0.4);
     const { bufferSources, oscillators, nodes } = counts;
-    expect([bufferSources, oscillators, player.scrapingKind]).toEqual([1, 1, 'metal']);
+    expect([bufferSources, oscillators, player.scrapingKind]).toEqual([1, 0, 'metal']);
     player.scrape('carpet', 0.4);
     player.scrape('carpet', 0.1);
-    expect([counts.nodes, player.scrapingKind]).toEqual([nodes, 'carpet']);
+    expect([counts.nodes, player.scrapingKind]).toEqual([nodes + 1, 'carpet']);
     // The tracks keep their own voice.
     player.roll('metal', 1);
     expect([player.rollingKind, player.scrapingKind]).toEqual(['metal', 'carpet']);

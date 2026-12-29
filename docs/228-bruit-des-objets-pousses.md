@@ -32,5 +32,5 @@ Champ facultatif `settings.materialSounds[famille].push` : un son du niveau ou `
 ## Limites
 
 - Un seul objet s'entend à la fois : celui que R-01 pousse, sinon le plus rapide de ceux qui glissent.
-- La matière de l'objet ne change pas le frottement, seulement ses chocs.
+- La matière de l'objet s'entend aussi depuis MATIERES-1 ([docs/237](237-sons-de-r-01.md)), qui a refait les sept frottements.
 - Les tapis, grilles et plaques du Catalogue comptent comme sol depuis [docs/237](237-sons-de-r-01.md) ; une flaque ou des papiers, non.

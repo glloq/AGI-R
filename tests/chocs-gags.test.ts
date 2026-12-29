@@ -26,7 +26,7 @@ it('gags : un choc très vif du robot ajoute un effet comique, différent du pr�
 it('gags : un choc ordinaire ne fait entendre que la matière touchée (greg, 2026-12-28)', () => {
   for (const family of ['metal', 'wood', 'concrete'] as const) {
     expect(bumpSettings(family, undefined, 0.6).layers!.map(layer => ({ ...layer, gain: 0 })))
-      .toEqual(knockSettings(family).layers!.map(layer => ({ ...layer, gain: 0 })));
+      .toEqual(knockSettings(family, 0.6).layers!.map(layer => ({ ...layer, gain: 0 })));
   }
   // The highest jump of R-01 lands without a gag.
   expect(FALL_GAG_SPEED).toBeGreaterThan(Math.sqrt(2 * GRAVITY * JUMP_CHARGE.max));
