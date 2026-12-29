@@ -62,6 +62,8 @@ import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
  * so 8 storeys in all; a check relaxed, no conversion (it was 2).
  */
 export const MAX_STOREY = 7;
+/** Ducts of one level (8 until CONDUITS-24: a map that shows every kind of them needs more). */
+export const MAX_DUCTS = 24;
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
 /**
  * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
@@ -1355,7 +1357,7 @@ export const floorPlanSchema = z.strictObject({
        */
       shaft: z.optional(num(0.05, 20)),
     })).check(z.maxLength(8))),
-  })).check(z.maxLength(8)), []),
+  })).check(z.maxLength(MAX_DUCTS)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
    * a place the plan chooses (a side of the same length between two corners turning the same ways

@@ -161,7 +161,7 @@ import { isProjector } from '../content/projectors';
 import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
 import type { ConsoleScreen } from './screen-visuals';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
-import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
+import { acrossDark, ductBoxesFor, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
@@ -793,7 +793,7 @@ export class View {
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
     this.darkKey = JSON.stringify(dark);
-    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities);
+    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities, ductBoxesFor(this.renderer.capabilities.maxFragmentUniforms));
     // A plan of several storeys: the storey above the robot is cut away while it is under it (GR-12).
     this.renderer.clippingPlanes = this.roomMask.storeyed && !editable ? [this.storeyCut] : [];
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.

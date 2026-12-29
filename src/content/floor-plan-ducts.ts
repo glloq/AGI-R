@@ -2,7 +2,7 @@ import { climbConveyor, ductBeltEntities, sideBelt, underOneCommand } from './du
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { ductName } from './duct-name';
-import { frameFor } from './opening-frame';
+import { FRAME_SIZES, frameFor } from './opening-frame';
 import type { Entity, FloorPlan } from './room';
 import { ductBend, DUCT_SLOPE_LEAD } from './room-rects';
 
@@ -223,6 +223,11 @@ export const DUCT_STEEPEST = 0.6;
 export const DUCT_SLIDE = 3;
 /** Whether a slope is too steep to be climbed (lot CONDUITS-17): slippery by itself, R-01 only goes down it. */
 export const downOnly = (grade: number) => grade > DUCT_STEEPEST + EPS;
+/**
+ * How much wider than the inside a wall's hole is on each side (CONDUITS-24): the casing's edge then
+ * stands just clear of the inside; in it, it caught R-01 coming along a side of the duct.
+ */
+const MOUTH_EDGE = FRAME_SIZES.crawl.lining + 0.001;
 /** Length before the low end of a continuous slope where its roof is raised (lot CONDUITS-5): R-01 folded, end to end. */
 const SLOPE_LEAD = DUCT_SLOPE_LEAD;
 /** R-01 folded on a slope stands at the height of its upper end: its whole length and a little more, and the height it needs (m). */
@@ -1642,7 +1647,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // The frame of each wall mouth (PL-25): a metal casing round the hole, on both faces of the wall.
   for (const mouth of mouths) {
     entities.push({
-      ...frameFor({ id: `${duct.id}-${mouth.end + 1}`, axis: mouth.axis === 'x' ? 'z' : 'x', line: mouth.line, from: round(mouth.across - HALF), to: round(mouth.across + HALF), base: mouth.bottom, height, wall: around.thickness }, { style: 'metal', size: 'crawl' }),
+      ...frameFor({ id: `${duct.id}-${mouth.end + 1}`, axis: mouth.axis === 'x' ? 'z' : 'x', line: mouth.line, from: round(mouth.across - HALF - MOUTH_EDGE), to: round(mouth.across + HALF + MOUTH_EDGE), base: mouth.bottom, height, wall: around.thickness }, { style: 'metal', size: 'crawl' }),
       id: `plan-duct-${duct.id}-frame-${mouth.end + 1}`, label: `Encadrement ${mouth.end + 1} · conduit ${ductName(duct.id)}`, structure: 'lintel',
     } as Entity);
   }
@@ -1894,7 +1899,7 @@ export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: num
     const mouths = thickness === undefined ? [] : wallMouths(duct, [{ axis, line, from, to }], thickness);
     for (const mouth of mouths) {
       if (mouth.across + HALF <= from + EPS || mouth.across - HALF >= to - EPS) continue;
-      holes.push({ from: round(Math.max(from, mouth.across - HALF)), to: round(Math.min(to, mouth.across + HALF)), bottom: holeBottom(mouth.bottom), top: round(mouth.bottom + ductHeight(duct)), mouth: true });
+      holes.push({ from: round(Math.max(from, mouth.across - HALF - MOUTH_EDGE)), to: round(Math.min(to, mouth.across + HALF + MOUTH_EDGE)), bottom: holeBottom(mouth.bottom), top: round(mouth.bottom + ductHeight(duct)), mouth: true });
     }
     const last = ductSides(duct).length - 1;
     ductSides(duct).forEach((side, index) => {

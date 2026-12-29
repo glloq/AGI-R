@@ -663,9 +663,10 @@ describe('conduits tracés d’une pièce à l’autre (PL-16, retour de greg du
     if (result.kind !== 'duct') throw new Error('conduit refusé');
     const plan = result.plan;
     const half = plan.wall / 2;
-    // The hole of the north wall of the bedroom: the inside only (60 cm wide, 34 cm high).
+    // The hole of the north wall of the bedroom: the inside only (60 cm wide, 34 cm high), and 9 mm
+    // each side for the casing's edge (CONDUITS-24).
     const hole = wallHoles(plan.ducts, 'x', -1.5, -6, 0, plan.wall).find(item => item.mouth);
-    expect(hole).toEqual({ from: -3.8, to: -3.2, bottom: 0, top: DUCT.height, mouth: true });
+    expect(hole).toEqual({ from: -3.809, to: -3.191, bottom: 0, top: DUCT.height, mouth: true });
     const entities = planEntities(plan);
     // The shell stops at the far face of the wall: no box of it in the wall's thickness.
     const shell = collisionBodies(entities.filter(entity => entity.label.startsWith('Coque · conduit')));

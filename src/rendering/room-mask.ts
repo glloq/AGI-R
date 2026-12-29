@@ -86,7 +86,12 @@ export const spillReach = (largest: number) => 0.6 + 0.5 * largest;
  * At most {@link MAX_DUCT_BOXES} boxes and {@link MAX_DUCT_SPILLS} mouths.
  */
 export const DUCT_DARK = { reach: 0.9, share: 0.8, slack: 0.012 } as const;
-export const MAX_DUCT_BOXES = 32;
+export const MAX_DUCT_BOXES = 72;
+/**
+ * How many boxes the graphics card can hold: each takes three of its uniforms, and WebGL only
+ * promises 224. A small card keeps the 32 boxes of before; the ducts past them keep the room's light.
+ */
+export const ductBoxesFor = (uniforms: number) => uniforms >= 512 ? MAX_DUCT_BOXES : 32;
 export const MAX_DUCT_SPILLS = 12;
 /** Added to the room of a cell of the grid over a duct: only there do fragments test its boxes. */
 export const DUCT_CELL = 128;
@@ -1011,10 +1016,10 @@ export class RoomLightMask {
     return (this.grid?.fold.levels.length ?? 0) > 0;
   }
 
-  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
+  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = [], most = MAX_DUCT_BOXES) {
     if (!plan) return;
     plan = litShafts(plan as typeof plan & { lifts?: FloorPlan['lifts'] });
-    this.ducts = ductShells(entities);
+    this.ducts = ductShells(entities).slice(0, most);
     this.grid = roomGrid(plan, this.ducts);
     const fold = this.grid.fold;
     this.dark = new Float32Array(darkRects(plan, dark, fold));

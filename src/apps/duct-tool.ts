@@ -108,6 +108,8 @@ const START_LEVELS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2] as const;
 const DRAFT = [0.95, 0.76, 0.19] as const;
 const LIFT = [0.3, 0.85, 0.35] as const;
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
+/** How far off the height being drawn a wall is still aimed at (m, CONDUITS-22). */
+const WALL_REACH = 0.3;
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
 /** How a duct being drawn reaches another one, or a wall: the points it adds and the height of the last. */
@@ -1697,6 +1699,13 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const hit = surfaceHit(host.surfaces(), origin, direction);
     if (!hit || (hit.entity.structure !== 'wall' && hit.entity.structure !== 'lintel') || planElementOf(whole, hit.entity)?.kind !== 'wall') return undefined;
     const last = drawing?.wall && drawing.points.length === 1 ? undefined : drawing?.points.at(-1);
+    if (drawing && last) {
+      // A duct being drawn meets a wall at its own height; pointed at higher, the wall lets the click
+      // through to the floor behind it (another room, the void outside), and lower, the next point is
+      // in the air in front of it.
+      const up = hit.at[1] - storeyElevation(whole, drawing.storey) - drawing.level;
+      if (up < -WALL_REACH || up > styleOf(duct).height + WALL_REACH) return undefined;
+    }
     return wallSpot(whole, hit, { ...(duct ? spotSize(duct) : { width: styleOf(undefined).width, height: styleOf(undefined).height }), grid: step(), from: from ?? (last ? { at: last, level: drawing!.levels.at(-1)! } : undefined) });
   }
   /** What the duct being drawn reaches under a client point: another duct (CONDUITS-4), or a wall (CONDUITS-22). */
