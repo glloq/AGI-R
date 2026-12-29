@@ -131,6 +131,20 @@ export function mountNoteTool(stage: HTMLElement, host: NoteHost) {
   pins.dataset.notePins = '';
   pins.hidden = true;
   stage.append(pins);
+  // A pin is over the view, not in its way: only the left click is for the note. The right and middle
+  // buttons and the wheel go to the view under it, so that a drag begun on a pin still moves the camera.
+  const under = () => stage.querySelector<HTMLCanvasElement>('canvas[data-robot-model]');
+  pins.addEventListener('pointerdown', event => {
+    if (event.button === 0) return;
+    event.preventDefault();
+    under()?.dispatchEvent(new PointerEvent('pointerdown', event));
+  });
+  pins.addEventListener('mousedown', event => { if (event.button !== 0) event.preventDefault(); });
+  pins.addEventListener('contextmenu', event => event.preventDefault());
+  pins.addEventListener('wheel', event => {
+    event.preventDefault();
+    under()?.dispatchEvent(new WheelEvent('wheel', event));
+  }, { passive: false });
   let anchors: { node: HTMLElement; at: Vec3; put?: string }[] = [];
   let frame: number | undefined;
 

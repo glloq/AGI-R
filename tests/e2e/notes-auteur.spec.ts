@@ -38,6 +38,25 @@ test('Notes d’auteur : posée dans la vue, écrite dans l’inspecteur, retrou
   await expect(pin).toHaveText('Changer cette porte');
   await expect(side.locator('[data-note-item]')).toContainText('Ada');
 
+  // The pin is not in the way of the view: a right drag begun on it moves the camera.
+  const onPin = async () => {
+    const box = (await pin.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const focus = await view.getAttribute('data-edit-focus');
+  const [px, py] = await onPin();
+  await page.mouse.move(px, py);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(px + 60, py, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await expect(view).not.toHaveAttribute('data-edit-focus', focus!);
+  // Back where it was: the places below are read on the page.
+  const [bx, by] = await onPin();
+  await page.mouse.move(bx, by);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(bx - 60, by, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+
   // A click without words leaves nothing behind.
   await side.locator('[data-note-new]').click();
   await page.mouse.click(...await screen(view, [-2, 0, 3]));
