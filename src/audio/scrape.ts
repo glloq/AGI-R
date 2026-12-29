@@ -8,13 +8,13 @@ import { ROLL_FULL_SPEED, type RubRecipe } from './rolling';
  * the object that rings. Kept low and dull on purpose (greg dislikes shrill or insistent sounds).
  */
 export const SCRAPE_RECIPES: Readonly<Record<SoundFamily, RubRecipe>> = {
-  concrete: { cutoff: 800, gain: 0.043, ring: 6 },
-  metal: { cutoff: 950, gain: 0.057, ring: 8 },
-  grate: { cutoff: 980, gain: 0.07, ring: 8 },
-  tile: { cutoff: 900, gain: 0.065, ring: 6 },
-  wood: { cutoff: 650, gain: 0.046, ring: 7 },
-  carpet: { cutoff: 340, gain: 0.042, ring: 2 },
-  rubber: { cutoff: 420, gain: 0.056, ring: 4 },
+  concrete: { cutoff: 860, gain: 0.043, ring: 6 },
+  metal: { cutoff: 980, gain: 0.057, ring: 10 },
+  grate: { cutoff: 980, gain: 0.06, ring: 9 },
+  tile: { cutoff: 960, gain: 0.065, ring: 7 },
+  wood: { cutoff: 560, gain: 0.046, ring: 9 },
+  carpet: { cutoff: 270, gain: 0.055, ring: 2 },
+  rubber: { cutoff: 360, gain: 0.056, ring: 5 },
 };
 
 /** Speed (m/s) at which the rub is at its loudest: that of a light crate being pushed. */

@@ -1958,7 +1958,7 @@ export function startSession(
       const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag', layer: 'shocks' });
       const played = own ? sounds.play(own, now, strength, undefined, false, SHOCK) && (gag(), true)
         : object === 'silent' ? gag()
-        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength, { size: label === 'knock' && entity && knockable(entity) ? entity.size : undefined }), false, SHOCK);
+        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength, { size: label === 'knock' && entity && knockable(entity) ? entity.size : undefined, strike: Math.random() }), false, SHOCK);
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
     // RIG-16: very dizzy, birds sing round its head, unless the author silenced its shocks.
@@ -2006,7 +2006,7 @@ export function startSession(
         const [x, y, z] = world.position(block);
         const on = landed ? floorFamily(coverAt(covers, x, y - block.size[1] / 2, z) ?? world.floorUnder(block)) : undefined;
         const origin = { source: block.id, layer: 'shocks' } as const;
-        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, origin) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud, { size: block.size, on }), muffled, origin))) {
+        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, origin) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud, { size: block.size, on, strike: Math.random() }), muffled, origin))) {
           blockKnocksHeard++;
           expose('blockKnock', `${blockKnocksHeard}:${block.id}:${family}`);
         }

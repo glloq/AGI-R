@@ -41,7 +41,10 @@ Demande de greg (2026-12-29) : harmoniser le son des objets et du sol, et viser 
 | Roulement (`rolling.ts`) | Le **relief** du sol (`floor-grain.ts` : grain, barreaux, joints à leur vraie distance) lu à la vitesse de R-01, qui fait résonner le sol. |
 | Frottement (`scrape.ts`) | Le même relief, lu à la vitesse de l'objet, mais c'est l'**objet** qui résonne : une caisse en métal et une caisse en bois ne frottent plus pareil. |
 
-- Les défauts corrigés : un même quart de seconde de souffle tournait en boucle sous chaque sol ; le choc du carrelage était un souffle aigu jusqu'à 20 kHz ; entre la grille et la moquette, le roulement variait de 21 dB (9 dB maintenant).
+- **Quatre métaux** pour les chocs (`METALS`), selon la forme de l'objet : plat, une tôle ; volumineux, un caisson creux ; long et fin, un tube ; petit et compact, une pièce pleine. Un mur ou un sol de métal est une tôle. La bibliothèque de Sons les propose un par un.
+- Une grille n'a pas de note : ses barreaux cliquettent.
+- Deux chocs de suite ne sont jamais identiques : l'endroit touché change la part de chaque résonance.
+- Les défauts corrigés : un même quart de seconde de souffle tournait en boucle sous chaque sol ; le choc du carrelage était un souffle aigu jusqu'à 20 kHz ; entre la grille et la moquette, le roulement variait de 21 dB (environ 10 dB maintenant).
 - Rien au-dessus de 2,5 kHz dans la table (goût de greg : rien d'aigu ni d'insistant).
 - Le relief d'un sol est calculé au premier passage dessus (environ 220 Ko en mémoire), jamais téléchargé.
 - Pour régler une matière : sa ligne de `MATTERS` change les trois sons à la fois ; `ROLL_RECIPES` et `SCRAPE_RECIPES` règlent la force et la clarté.

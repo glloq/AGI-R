@@ -15,11 +15,11 @@ export interface FloorGrain {
 }
 
 export const FLOOR_GRAINS: Readonly<Record<SoundFamily, FloorGrain>> = {
-  concrete: { rough: 0.3, grit: [90, 0.4] },
-  metal: { rough: 0.16, grit: [40, 0.35], joint: [0.105, 0.4, 0.0009] },
-  grate: { rough: 0.1, grit: [24, 0.3], joint: [0.07, 0.6, 0.0008] },
-  tile: { rough: 0.16, grit: [30, 0.25], joint: [0.3, 0.75, 0.0012] },
-  wood: { rough: 0.26, grit: [45, 0.35], joint: [0.14, 0.5, 0.0016] },
+  concrete: { rough: 0.28, grit: [90, 0.55] },
+  metal: { rough: 0.13, grit: [34, 0.35], joint: [0.105, 0.45, 0.0009] },
+  grate: { rough: 0.08, grit: [24, 0.35], joint: [0.07, 0.8, 0.0008] },
+  tile: { rough: 0.16, grit: [30, 0.25], joint: [0.3, 0.95, 0.0012] },
+  wood: { rough: 0.22, grit: [40, 0.35], joint: [0.14, 0.65, 0.0016] },
   carpet: { rough: 0.4, grit: [0, 0] },
   rubber: { rough: 0.3, grit: [40, 0.25] },
 };

@@ -1,12 +1,16 @@
 import type { SoundFamily } from '../content/material-sounds';
 import type { SynthAsset } from './cue-assets';
-import { MATTERS } from './matter';
+import { MATTERS, METALS, metalShape, type MetalShape } from './matter';
 import type { CueSettings } from './sound-player';
 
 /** What a knock depends on beside its matter: the object's size (m), and the matter it meets. */
 export interface Blow {
   readonly size?: readonly number[] | undefined;
   readonly on?: SoundFamily | undefined;
+  /** Where it is struck (0 to 1): its rings answer more or less, so two knocks are never the same. */
+  readonly strike?: number | undefined;
+  /** The metal it is, instead of the one its size tells. */
+  readonly metal?: MetalShape | undefined;
 }
 
 /** How much higher a small object rings than one of 40 cm, and lower a big one. */
@@ -21,17 +25,20 @@ export function sizePitch(size: readonly number[] | undefined) {
  * body ringing on its own frequencies (`matter.ts`), made at play time. A weak blow, or one on
  * something soft, is duller and not only quieter: its highs hardly start.
  */
-function knock(family: SoundFamily, strength: number, { size, on }: Blow, loud = 0.75): SynthAsset {
-  const { ring, contact } = MATTERS[family];
+function knock(family: SoundFamily, strength: number, { size, on, strike, metal = metalShape(size) }: Blow, loud = 0.75): SynthAsset {
+  const { ring, contact, rattle = [] } = family === 'metal' ? METALS[metal] : MATTERS[family];
   const pitch = sizePitch(size);
   const bright = (0.45 + 0.55 * Math.max(0, Math.min(1, strength))) * (on ? 0.45 + 0.55 * MATTERS[on].hard : 1);
+  const touch = { seconds: contact.seconds / (0.5 + 0.5 * bright), cutoff: Math.round(contact.top * bright), filter: 'lowpass' as const, gain: contact.gain * loud };
+  const answer = (index: number) => strike === undefined ? 1 : 0.55 + 0.45 * Math.abs(Math.cos(Math.PI * (index + 1) * strike));
   return [
-    { seconds: contact.seconds / (0.5 + 0.5 * bright), cutoff: Math.round(contact.top * bright), filter: 'lowpass', gain: contact.gain * loud },
+    touch,
     ...ring.map(([hz, seconds, gain], index) => ({
       // A body struck gives a little: the lowest ring falls as it dies.
       from: hz * pitch * (index ? 1 : 1.12), to: hz * pitch * (index ? 0.995 : 0.94), seconds: seconds / Math.sqrt(pitch), wave: 'sine' as const,
-      attack: 0.002, gain: gain * loud * bright ** (index * 1.2),
+      attack: 0.002, gain: gain * loud * bright ** (index * 1.2) * answer(index),
     })),
+    ...rattle.map(([delay, share]) => ({ ...touch, gain: touch.gain * share, delay })),
   ];
 }
 
@@ -92,7 +99,8 @@ export const GAGS: readonly { readonly name: string; readonly layers: SynthAsset
  */
 export function bumpSettings(family: SoundFamily, turn?: number, strength = 1, blow: Blow = {}): CueSettings {
   const body = knock(family, strength, blow, 1);
-  const layers = turn === undefined ? body : [...body, ...gagSettings(turn).layers!];
+  // A gag takes voices too: the last details of the knock would be lost under it.
+  const layers = turn === undefined ? body : [...body.slice(0, 5), ...gagSettings(turn).layers!];
   return { pitch: 1, gain: Math.max(0, Math.min(1, strength)), layers, vary: { pitch: 2, gain: 1.5 } };
 }
 

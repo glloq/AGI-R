@@ -1,6 +1,7 @@
 import type { Room } from '../../../content/room';
 import { CUES, isVariant, type Cue, type SoundKey, type VariantId } from '../../../audio/cues';
 import { GAGS, knockSettings } from '../../../audio/impacts';
+import type { MetalShape } from '../../../audio/matter';
 import { ZZFX_RATE, zzfxLength } from '../../../audio/zzfx';
 import { SOUND_FAMILIES, SOUND_FAMILY_LABELS } from '../../../content/material-sounds';
 import { soundContent } from '../../../content/sound-compile';
@@ -30,6 +31,9 @@ export type SoundGroup = keyof typeof ORIGINS | Category;
 /** The order of the library: what the level already has, then the engine's, then the bank by family. */
 export const SOUND_GROUPS: readonly SoundGroup[] = ['level', 'engine', 'IMP', 'knocks', 'gags', 'ROB', 'MAC', 'machines', 'MEC', 'ACC', 'ELE', 'PNE', 'MAT', 'DIG', 'SIG', 'OPT', 'AMB', 'COM', 'PAR'];
 export const groupLabel = (group: SoundGroup) => group in ORIGINS ? ORIGINS[group as keyof typeof ORIGINS] : CATEGORIES[group as Category];
+
+/** The metals beside the sheet, which « Choc · Métal » is. */
+const METAL_CHOICES: readonly (readonly [MetalShape, string])[] = [['hollow', 'creux'], ['tube', 'tube'], ['solid', 'plein']];
 
 export interface AvailableSound {
   readonly key: SoundKey;
@@ -75,6 +79,10 @@ export function readySounds(): readonly AvailableSound[] {
     ...SOUND_FAMILIES.map(family => {
       const own: Variant = { label: `Choc · ${SOUND_FAMILY_LABELS[family]}`, base: 'thud', recipe: tidyRecipe(knockSettings(family)) };
       return ready(`son-choc-${family}`, 'knocks', own, ['matiere impact', family], soundSeconds(bare({ 'son-x': own }), 'son-x'));
+    }),
+    ...METAL_CHOICES.map(([metal, label]) => {
+      const own: Variant = { label: `Choc · Métal, ${label}`, base: 'thud', recipe: tidyRecipe(knockSettings('metal', 1, { metal })) };
+      return ready(`son-choc-metal-${metal}`, 'knocks', own, ['matiere impact', 'metal'], soundSeconds(bare({ 'son-x': own }), 'son-x'));
     }),
     ...GAGS.map(gag => {
       const own: Variant = { label: `Gag · ${gag.name}`, base: 'thud', recipe: tidyRecipe({ ...PLAIN, layers: gag.layers }) };

@@ -16,13 +16,13 @@ export interface RubRecipe {
 }
 
 export const ROLL_RECIPES: Record<RollSound, RubRecipe> = {
-  concrete: { cutoff: 750, gain: 0.14, ring: 4 },
-  metal: { cutoff: 1500, gain: 0.13, ring: 11 },
-  grate: { cutoff: 2000, gain: 0.15, ring: 10 },
-  tile: { cutoff: 1300, gain: 0.13, ring: 7 },
-  wood: { cutoff: 650, gain: 0.125, ring: 8 },
-  carpet: { cutoff: 300, gain: 0.125, ring: 0 },
-  rubber: { cutoff: 420, gain: 0.13, ring: 3 },
+  concrete: { cutoff: 680, gain: 0.14, ring: 3 },
+  metal: { cutoff: 1600, gain: 0.14, ring: 14 },
+  grate: { cutoff: 2600, gain: 0.12, ring: 8 },
+  tile: { cutoff: 1500, gain: 0.115, ring: 9 },
+  wood: { cutoff: 560, gain: 0.11, ring: 11 },
+  carpet: { cutoff: 240, gain: 0.155, ring: 0 },
+  rubber: { cutoff: 340, gain: 0.13, ring: 4 },
 };
 
 /** Rings of a matter heard under what rolls or rubs, and how much lower a floor rings than a small object. */

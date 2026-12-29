@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { FLOOR_GRAINS, floorGrain, GRAIN_METRES } from '../src/audio/floor-grain';
 import { bumpSettings, knockSettings, sizePitch } from '../src/audio/impacts';
-import { MATTERS } from '../src/audio/matter';
+import { MATTERS, METALS, metalShape } from '../src/audio/matter';
 import { ROLL_FULL_SPEED, ROLL_RECIPES, rubRing } from '../src/audio/rolling';
 import { SCRAPE_RECIPES, scrapeLevel } from '../src/audio/scrape';
 import { SOUND_FAMILIES } from '../src/content/material-sounds';
@@ -12,13 +12,14 @@ const contact = (layers: ReturnType<typeof knockSettings>['layers']) => layers!.
 
 it('matières : une seule table fait le choc, le roulement et le frottement de chaque famille, sans aigu', () => {
   for (const table of [MATTERS, FLOOR_GRAINS, ROLL_RECIPES, SCRAPE_RECIPES]) expect(Object.keys(table).sort()).toEqual([...SOUND_FAMILIES].sort());
-  for (const family of SOUND_FAMILIES) {
-    const { ring, contact: { top } } = MATTERS[family];
+  for (const { ring, contact: { top }, rattle = [] } of [...Object.values(MATTERS), ...Object.values(METALS)]) {
     // The Lab's sounds hold this many layers: a knock must fit when it is copied into a level.
-    expect(ring.length + 1).toBeLessThanOrEqual(MAX_SOUND_LAYERS);
+    expect(1 + ring.length + rattle.length).toBeLessThanOrEqual(MAX_SOUND_LAYERS);
     expect(Math.max(top, ...ring.map(([hz]) => hz))).toBeLessThan(2500);
     expect(ring.map(([hz]) => hz)).toEqual(ring.map(([hz]) => hz).sort((a, b) => a - b));
-    ring.slice(0, 3).forEach(([hz], index) => expect(rubRing(family, index)!.hz).toBe(hz));
+  }
+  for (const family of SOUND_FAMILIES) {
+    MATTERS[family].ring.slice(0, 3).forEach(([hz], index) => expect(rubRing(family, index)!.hz).toBe(hz));
     // Every contact is a filtered noise with its top said: none hisses up to 20 kHz.
     expect(contact(knockSettings(family).layers).filter).toBe('lowpass');
   }
@@ -36,6 +37,19 @@ it('matières : un choc faible ou sur du mou est plus sourd, un petit objet plus
   expect(sizePitch([0.1, 0.1, 0.1])).toBe(1.4);
   expect(sizePitch([2, 2, 2])).toBe(0.7);
   expect(tones(bumpSettings('wood', undefined, 1, { size: [0.2, 0.2, 0.2] }).layers)[0]!.from).toBeGreaterThan(tones(bumpSettings('wood').layers)[0]!.from);
+});
+
+it('matières : la forme d’un objet de métal dit son choc, la grille cliquette, deux chocs ne sont jamais tout à fait pareils', () => {
+  expect(metalShape(undefined)).toBe('sheet');
+  expect(metalShape([1, 1, 0.03])).toBe('sheet');
+  expect(metalShape([0.6, 1.8, 0.5])).toBe('hollow');
+  expect(metalShape([0.08, 2, 0.08])).toBe('tube');
+  expect(metalShape([0.15, 0.15, 0.2])).toBe('solid');
+  const heard = [[1, 1, 0.03], [0.6, 1.8, 0.5], [0.08, 2, 0.08], [0.15, 0.15, 0.2]].map(size => JSON.stringify(knockSettings('metal', 1, { size }).layers));
+  expect(new Set(heard).size).toBe(4);
+  expect(knockSettings('metal', 1, { metal: 'tube' }).layers).not.toEqual(knockSettings('metal').layers);
+  expect(knockSettings('grate').layers!.filter(layer => !('wave' in layer))).toHaveLength(3);
+  expect(knockSettings('wood', 1, { strike: 0.2 }).layers).not.toEqual(knockSettings('wood', 1, { strike: 0.7 }).layers);
 });
 
 it('matières : le relief d’un sol boucle sans couture, avec ses joints à leur distance', () => {
