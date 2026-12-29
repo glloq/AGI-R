@@ -151,7 +151,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: () => openTool('rooms'),
     openLights: () => void lightingPanel.open(),
     test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
-    export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
+    // By its button: the window reads the level again (sheet, what the game leaves out).
+    export: () => host.querySelector<HTMLButtonElement>('[data-open-export]')!.click(),
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => editor.selectRobot(),

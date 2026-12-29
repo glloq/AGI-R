@@ -79,4 +79,5 @@ Général, Ambiance, Objectifs, Textes, Chargement, Ghost Protocol, Browser Prot
 
 - **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)).
 - **Analyser et optimiser** dit ce que coûte le niveau et la pièce la plus chargée ([docs/51](../51-resource-monitor.md)).
+- **Fiche du niveau** (Exporter, et Réglages du niveau › Général) : version, date, auteurs et ce qui a changé, écrits dans le fichier, jamais dans le jeu ([docs/235](../235-fiche-d-identite-du-niveau.md)).
 - **Exporter** : le niveau à garder, le niveau pour le jeu, ou le jeu complet en `.zip` ([docs/184](../184-jeu-pret-a-heberger.md)).

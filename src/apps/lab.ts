@@ -148,7 +148,7 @@ export function mount(host: HTMLElement) {
     status: editStatus,
     document: () => editing?.editor.document,
     edit: async room => { await (await ensureEditing()).edit(room); },
-    export: room => exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`),
+    export: room => exportWorkingLevel(room, {}),
   });
   host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
   // A new version published while the Lab is open: its ateliers not loaded yet say so (lab-outdated.ts).
@@ -442,7 +442,9 @@ export function mount(host: HTMLElement) {
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
-      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${note}.`;
+      const { versionText } = await import('../content/level-identity');
+      const version = room.identity?.versions[0];
+      editStatus.textContent = `Niveau « ${room.title} » ouvert en édition${version ? ` · ${versionText(version)}` : ''}${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -458,7 +460,8 @@ export function mount(host: HTMLElement) {
     line.textContent = text;
     line.dataset.kind = failed ? 'error' : 'done';
   }
-  async function exportLevel(room: Room, name: string, done: string, game = false) {
+  /** Resolves to what went wrong (already told), or undefined once the file is written. */
+  async function exportLevel(room: Room, name: string, done: string, game = false): Promise<unknown> {
     try {
       const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
         import('../content/level-container'), import('../content/bundled-models'),
@@ -484,20 +487,52 @@ export function mount(host: HTMLElement) {
       else download(written, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
-      if (!(file.content instanceof Uint8Array) && !game) return exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
+      if (!(file.content instanceof Uint8Array) && !game) return void exportAnswer(`${done} : « ${written} » est dans vos téléchargements.`);
       const answer = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
       editStatus.textContent = answer;
       exportAnswer(`${answer} « ${written} » est dans vos téléchargements.`);
     } catch (error) {
       editStatus.textContent = describeError(error);
       exportAnswer(describeError(error), true);
+      return error;
     }
+    return undefined;
   }
-  host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
+  /**
+   * « Exporter le niveau » : the working file, with its sheet (docs/235): version, date and what the
+   * author typed. The level open keeps the sheet once the file is written, so the next one follows.
+   */
+  async function exportWorkingLevel(room: Room, words: { readonly by?: string; readonly changes?: string }) {
+    const { exportedIdentity, withIdentity } = await import('../content/level-identity');
+    const identity = exportedIdentity(room, words, new Date());
+    const written = withIdentity(room, identity);
+    const { version } = identity.versions[0]!;
+    const failed = await exportLevel(written, `${room.id}-v${version}.json`, `Niveau « ${room.title} » exporté, version ${version}`);
+    if (failed) throw failed;
+    if ((editing?.editor.document ?? session.world.room).id === room.id) {
+      if (editing) editing.editor.keepIdentity(identity);
+      else (session.world.room as { identity?: typeof identity }).identity = identity;
+    }
+    return written;
+  }
+  const sheet = host.querySelector<HTMLElement>('[data-export-sheet]')!;
+  /** The sheet shown in « Exporter », for the level as it is now. */
+  async function showSheet() {
+    if (!active) return;
+    const { renderLevelSheet } = await import('./level-sheet');
+    renderLevelSheet(sheet, editing?.editor.document ?? session.world.room);
+  }
+  host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = async () => {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
-    void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
-    recovery.exported(room);
+    try {
+      const { sheetWords } = await import('./level-sheet');
+      const written = await exportWorkingLevel(room, sheetWords(sheet));
+      recovery.exported(written);
+      // Written: the words belong to that version, not to the next one.
+      sheet.replaceChildren();
+      await showSheet();
+    } catch { /* already told in the window */ }
   };
   // What « Exporter pour le jeu » leaves out because nobody can reach it, and why (docs/157).
   const reachList = host.querySelector<HTMLElement>('[data-export-reach]')!;
@@ -520,7 +555,7 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   }
-  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void listReach(); });
+  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => { exportAnswer(''); void showSheet(); void listReach(); });
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no
