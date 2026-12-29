@@ -4,7 +4,7 @@
 
 ## Gestes
 
-- **Choisir** : Maj + clic, ou Maj + glisser pour tracer un cadre. Seuls les objets entièrement dans le cadre sont pris.
+- **Choisir** : Maj + clic, comme avant. Le choix au cadre a été essayé puis retiré : l'auteur n'en veut pas (29 décembre).
 - **Ranger** : dès deux objets, une barre propose « À égale distance » (le premier et le dernier restent) et « Côte à côte ». La direction se déduit de leur place ; la rangée se cale contre le mur que l'un d'eux touche. Le survol montre où ils iront.
 - **Remplacer…** : dans cette barre, ou dans l'inspecteur pour un seul objet. Un clic sur une image essaie l'objet, toujours à partir de celui d'origine.
 
@@ -16,4 +16,3 @@
 
 - Un assemblage se change pièce par pièce. Affiches, capsule et éléments du plan ne se remplacent pas ici.
 - La liste « Modèle » de l'inspecteur fait double emploi.
-- Maj + glisser ne déplace plus la vue avec l'outil Sélection : reste le clic droit.

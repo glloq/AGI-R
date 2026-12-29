@@ -5,8 +5,6 @@
 .arrange-bar > strong { margin-right: 4px; }
 .arrange-bar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 10px; }
 .arrange-bar svg { width: 22px; height: 16px; fill: currentColor; }
-.arrange-frame { position: fixed; z-index: 30; border: 1px solid #4cd9ff; background: rgba(76, 217, 255, .14); pointer-events: none; }
-.arrange-frame[hidden] { display: none; }
 .studio-shell:is([data-animate], [data-automate], [data-terminals]) .arrange-bar { display: none; }
 .floating-window[data-window="replace"] { width: 336px; }
 .replace-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-height: 320px; overflow: auto; }
