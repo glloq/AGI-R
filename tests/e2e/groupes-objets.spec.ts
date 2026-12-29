@@ -91,3 +91,42 @@ test('un groupe déclenche une réaction : un des objets, puis tous', async ({ p
   await expect(card.locator('[data-rx-sentence]')).toContainText('un des objets « Lampe un » et « Lampe deux » s’éteint');
   await expect(card.locator('.rx-issue')).toHaveCount(0);
 });
+
+test('un groupe dans « Seulement si » : tous les objets, puis un seul', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await automationWithoutGraph(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const room = fixtureRoom('salles/reactions') as { title: string; entities: Record<string, unknown>[] } & Record<string, unknown>;
+  for (const [index, id] of ['un', 'deux', 'trois'].entries()) room.entities.push({ id: `groupe-${id}`, label: `Lampe ${id}`, solid: false, color: '#ffffff', position: [index * 0.4, 1, 0], size: [0.1, 0.1, 0.1], mechanism: { type: 'lamp' } });
+  room.objectGroups = [{ id: 'hall', label: 'Lampes du hall', members: ['groupe-un', 'groupe-deux'] }];
+  await openTestRoom(page, room, { start: 'sandbox' });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator(hooks.atelier.orchestrer).click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  const card = page.locator('[data-rx-card]');
+  const field = (key: string) => card.locator(`[data-key="${key}"]`);
+  await selectEntity(page, 'free-switch');
+  await page.locator('[data-rx-new]').click();
+  await field('if.add').click();
+  await card.locator('[data-rx-picker="if"] [data-rx-pick="g:hall"]').click();
+  await card.locator('[data-rx-picker="if"] [data-rx-option="yes"]').click();
+  await expect(card.locator('[data-rx-sentence]')).toContainText('seulement si chacun des 2 objets de « Lampes du hall » est allumé');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/groupe-condition.png` });
+  await field('if.0.all').selectOption('one');
+  await field('if.0.is').selectOption('no');
+  await expect(card.locator('[data-rx-sentence]')).toContainText('un des 2 objets de « Lampes du hall » est éteint');
+  await field('if.0.group.open').click();
+  await field('member.add').selectOption('groupe-trois');
+  await card.locator('.rx-link').first().click();
+  await expect(card.locator('[data-rx-sentence]')).toContainText('un des 3 objets');
+
+  // Detached, then named again from the condition itself.
+  await field('if.0.group.detach').click();
+  await field('if.0.also.1.remove').click();
+  await field('if.0.group.make').click();
+  await expect(card.locator('[data-rx-member]')).toHaveCount(2);
+  await card.locator('.rx-link').first().click();
+  await expect(field('if.0.group.open')).toBeVisible();
+  await expect(card.locator('.rx-issue')).toHaveCount(0);
+});

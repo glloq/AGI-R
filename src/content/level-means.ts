@@ -1,5 +1,5 @@
 import {
-  commandedObjects, compareValue, eachTrigger, memoryStart, operandValue, termNames,
+  commandedObjects, compareValue, eachTrigger, memoryStart, operandValue, termNames, termObjects,
   type Condition, type Reaction, type Step, type Term, type Trigger,
 } from './reactions';
 import type { Entity, Room } from './room';
@@ -111,6 +111,13 @@ export function levelMeans(room: Room, { strict = false }: { readonly strict?: b
   };
   const termMay = (term: Term): boolean => {
     if ('group' in term) return !term.is || conditionMay(term.group);
+    if ('entity' in term && term.also) {
+      // GROUPES-3: one of the objects is enough, or each must be able to.
+      const { also: _also, all, ...one } = term;
+      void _also;
+      const may = (entity: string) => termMay({ ...one, entity });
+      return all ? termObjects(term).every(may) : termObjects(term).some(may);
+    }
     if ('is' in term && term.is === true) return 'entity' in term ? acts(term.entity) : 'memory' in term ? raised(term.memory) : true;
     if (!strict) return true;
     if ('memory' in term && 'step' in term) return stepMay(term.memory, term.step);

@@ -1,11 +1,11 @@
 import { lineWithout } from './line-removal';
 import { withoutFeeds } from './line-stopper';
-import { awaiting, groupsWithout } from './object-groups';
+import { awaiting, groupsWithout, readsObjects } from './object-groups';
 import { settledCalls } from './reaction-blocks';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
-import { reactionEntities, type Condition, type Reaction, type Step, type Trigger, commandedObjects, stepValues, triggerObjects, termNames, type Term } from './reactions';
+import { reactionEntities, type Condition, type Reaction, type Step, type Trigger, commandedObjects, stepValues, triggerObjects, termNames, termObjects, type Term } from './reactions';
 import type { Entity, Room } from './room';
 
 /**
@@ -54,6 +54,11 @@ const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step 
 /** The condition without its terms on the objects; undefined when it had no other. */
 function trimmedCondition(condition: Condition, ids: ReadonlySet<string>): Condition | undefined {
   const terms = condition.terms.flatMap((term): Term[] => {
+    if (readsObjects(term) && term.also) {
+      // GROUPES-3: the state is read on the objects left.
+      const kept = termObjects(term).filter(id => !ids.has(id));
+      return !kept.length ? [] : [kept.length > term.also.length ? term : awaiting(term, kept, term.groupId)];
+    }
     if (!('group' in term)) return termNames(term).some(({ entity }) => entity !== undefined && ids.has(entity)) ? [] : [term];
     const group = trimmedCondition(term.group, ids);
     return group ? [group === term.group ? term : { ...term, group: group as typeof term.group }] : [];

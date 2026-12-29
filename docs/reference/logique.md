@@ -36,7 +36,7 @@ Un déclencheur sur un objet en attend jusqu'à 16, un par un ou par leur **grou
 
 ## Seulement si : les conditions
 
-Toutes, l'une d'elles, ou au moins N. Un groupe peut en contenir d'autres, sur un seul niveau.
+Toutes, l'une d'elles, ou au moins N. Un état se lit sur un objet, ou sur jusqu'à 16, un par un ou par leur **groupe** nommé : « tous les objets » ou « un des objets » ([215](../215-groupes-objets.md)). Un groupe de conditions peut en contenir d'autres, sur un seul niveau.
 
 On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une animation, l'humeur et l'affection d'une IA, un mot déjà entendu, une statistique, les parties précédentes du joueur et leur fin, deux valeurs l'une contre l'autre, et l'état de R-01 (compact, tank, humanoïde, lampe allumée, bras sortis, objet en main).
 

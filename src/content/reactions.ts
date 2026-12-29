@@ -114,13 +114,19 @@ export type RobotState = (typeof robotStates)[number];
 
 // ---- Conditions ---------------------------------------------------------------------------------
 
+const also = z.optional(list(id, 1, REACTION_LIMITS.also));
+/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
+const groupId = z.optional(id);
+/** GROUPES-2: what waits for several objects, `all` of them or (absent) one. */
+const several = { also, groupId };
+const together = { ...several, all: z.optional(z.literal(true)) };
+
 /**
  * A state read when a reaction is triggered (or awaited): an object or a memory that is on or off,
  * a number compared to a value, a memory at a step, an animation running or done.
  */
-export const termSchema = z.union([
-  z.strictObject({ entity: id, is: z.boolean() }),
-  z.strictObject({ entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+const isTerm = { entity: id, is: z.boolean() }, comparedTerm = { entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) };
+const otherTerms = [
   z.strictObject({ memory: id, is: z.boolean() }),
   z.strictObject({ memory: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
   z.strictObject({ memory: id, step: text(1, 30) }),
@@ -142,12 +148,15 @@ export const termSchema = z.union([
   z.strictObject({ ziaHeard: z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), compare: z.enum(comparisons), value: num(0, 999),
     /** Lot ALL-IA (optional): whose conversation is counted, one AI of the cast (absent: ZIA). */
     who: z.optional(z.enum(aiCastIds)) }),
-]);
+] as const;
+export const termSchema = z.union([z.strictObject(isTerm), z.strictObject(comparedTerm), ...otherTerms]);
 /** The terms the terminals and ZIA's keywords share with Orchestrer. */
 export type LeafTerm = z.infer<typeof termSchema>;
-/** Lot ORCH-M: two values compared, a state of R-01. */
+/** GROUPES-3 (docs/215): a state read on several objects at once. Lot ORCH-M: two values compared, a state of R-01. */
 const leafTerms = [
-  ...termSchema.def.options,
+  z.strictObject({ ...isTerm, ...together }),
+  z.strictObject({ ...comparedTerm, ...together }),
+  ...otherTerms,
   z.strictObject({ a: operandSchema, compare: z.enum(comparisons), b: operandSchema }),
   z.strictObject({ robot: z.enum(robotStates), is: z.boolean() }),
 ] as const;
@@ -159,6 +168,9 @@ const conditionMode = {
 /** Lot ORCH-M: a group of conditions counted as one, or its contrary (`is: false`). One level: « (A et B) ou (C et D) ». */
 const groupTerm = z.strictObject({ is: z.boolean(), group: z.strictObject({ ...conditionMode, terms: list(z.union([...leafTerms]), 1, REACTION_LIMITS.terms) }) });
 export type Term = z.infer<(typeof leafTerms)[number]> | z.infer<typeof groupTerm>;
+
+/** The objects a term reads: the first, then the others of its list. */
+export const termObjects = (term: Term): readonly string[] => ('entity' in term ? [term.entity, ...(term.also ?? [])] : []);
 
 /** What a term reads (the reactions' runner, the terminals' engine and the Lab's simulator). */
 export interface TermReader {
@@ -215,6 +227,11 @@ export function termHolds(term: Term, read: TermReader): boolean {
     const status = read.clip(term.clip) ?? 'idle';
     return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
   }
+  if ('entity' in term && term.also) {
+    const { also: others, all: every, ...one } = term;
+    const holds = (entity: string) => termHolds({ ...one, entity }, read);
+    return every ? holds(term.entity) && others.every(holds) : holds(term.entity) || others.some(holds);
+  }
   const value = 'entity' in term ? read.signal(term.entity) : read.memory(term.memory);
   if ('is' in term) return (value === true) === term.is;
   if ('step' in term) {
@@ -235,7 +252,7 @@ export function* conditionTerms(condition: Pick<Condition, 'terms'> | undefined)
 export function termNames(term: Term): { readonly entity?: string; readonly memory?: string }[] {
   if ('group' in term) return term.group.terms.flatMap(termNames);
   if ('a' in term) return [term.a, term.b].flatMap((item): { entity?: string; memory?: string }[] => (typeof item === 'object' && !('param' in item) && !('stat' in item) ? [item] : []));
-  return 'entity' in term ? [{ entity: term.entity }] : 'memory' in term ? [{ memory: term.memory }] : [];
+  return 'entity' in term ? termObjects(term).map(entity => ({ entity })) : 'memory' in term ? [{ memory: term.memory }] : [];
 }
 
 // ---- Triggers -----------------------------------------------------------------------------------
@@ -289,12 +306,7 @@ export type SlimeOrder = (typeof slimeOrders)[number];
 export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui', hop: 'Petit saut', leap: 'Grand saut' };
 
 /** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
-const also = z.optional(list(id, 1, REACTION_LIMITS.also));
-/** GROUPES-1 (docs/215): the named group these objects come from; `entity` and `also` list its members, so the engine never reads it. */
-const groupId = z.optional(id);
 /** GROUPES-2 (docs/215): the same event awaited from other objects: from any of them, or (`all`) once every one is there. */
-const several = { also, groupId };
-const together = { ...several, all: z.optional(z.literal(true)) };
 
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
@@ -816,13 +828,24 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       else if (!signalOf(value.entity)) issue(path, `« ${entities.get(value.entity)!.label} » ne donne aucun signal.`);
     } else if ('random' in value && value.random[0] > value.random[1]) issue(path, 'Au hasard : le premier nombre est le plus petit.');
   };
+  /** The objects of a trigger or of a condition: each once, those of its group if it names one. */
+  const checkList = (at: (string | number)[], ids: readonly string[], groupId: string | undefined, [names, misses]: readonly [string, string]) => {
+    if (new Set(ids).size !== ids.length) issue([...at, 'also'], `${names} deux fois le même objet.`);
+    const group = groupId === undefined ? undefined : groups.get(groupId);
+    if (groupId !== undefined && !group) issue([...at, 'groupId'], `${names} un groupe d’objets supprimé.`);
+    else if (group && group.members.join() !== ids.join()) issue([...at, 'groupId'], `${misses} les objets du groupe « ${group.label} ».`);
+  };
   const checkCondition = (path: (string | number)[], condition: Condition) => {
     if (condition.mode === 'at-least' && (condition.count === undefined || condition.count > condition.terms.length)) issue([...path, 'count'], '« Au moins N » : N va de 1 au nombre de conditions.');
     condition.terms.forEach((term, index) => {
       const at = [...path, 'terms', index];
       if ('group' in term) checkCondition([...at, 'group'], term.group);
       else if ('a' in term) { checkValue([...at, 'a'], term.a); checkValue([...at, 'b'], term.b); }
-      else if ('entity' in term) checkEntitySignal(at, term.entity, 'is' in term ? 'boolean' : 'number');
+      else if ('entity' in term) {
+        const ids = termObjects(term);
+        for (const id of ids) checkEntitySignal(at, id, 'is' in term ? 'boolean' : 'number');
+        checkList(at, ids, term.groupId, ['Cette condition nomme', 'Cette condition ne lit pas']);
+      }
       else if ('memory' in term) {
         checkMemory(at, term.memory, 'step' in term ? 'steps' : 'is' in term ? 'boolean' : 'number');
         if ('step' in term) checkStep(at, term.memory, term.step);
@@ -981,13 +1004,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     reaction.when.forEach((whole, at) => {
       const where = [...path, 'when', at];
       if ('entity' in whole) {
-        const ids = triggerObjects(whole);
-        if (new Set(ids).size !== ids.length) issue([...where, 'also'], 'Ce déclencheur nomme deux fois le même objet.');
-        if (whole.groupId) {
-          const group = groups.get(whole.groupId);
-          if (!group) issue([...where, 'groupId'], 'Ce déclencheur nomme un groupe d’objets supprimé.');
-          else if (group.members.join() !== ids.join()) issue([...where, 'groupId'], `Ce déclencheur n’attend pas les objets du groupe « ${group.label} ».`);
-        }
+        checkList(where, triggerObjects(whole), whole.groupId, ['Ce déclencheur nomme', 'Ce déclencheur n’attend pas']);
       }
       for (const trigger of eachTrigger(whole)) switch (trigger.on) {
         case 'activated': {
