@@ -2,10 +2,10 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#192224;font:15px Arial,sans-serif}main,header{width:min(1420px,93%);margin:auto}header,nav,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:20px 0;border-bottom:2px solid;font-weight:900;letter-spacing:1px}i{font:bold italic 26px Arial;background:#fb5034;color:white;padding:2px 11px;transform:skew(-9deg)}small,em,b,label{font: bold 12px monospace;letter-spacing:.6px;font-style:normal}em{margin-left:auto}h1{font-size:clamp(34px,5vw,70px);letter-spacing:-.06em;margin:28px 0 6px}p{color:#515958;line-height:1.55;margin:6px 0 18px}nav{margin:24px 0 17px}button{font:bold 14px Arial;cursor:pointer;background:transparent;color:inherit;padding:10px 15px;border:1px solid #bec2be;border-radius:6px}button.on,button:hover{background:#192224;color:white}label{margin-left:auto;cursor:pointer}input{accent-color:#f34b29}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:15px;margin-bottom:60px}article{background:white;border:1px solid #cbcfc9;position:relative;border-radius:10px;overflow:hidden}article:hover{border-color:#202a29}.stage{position:relative;background:radial-gradient(#bac3bd88 .8px,transparent 1px) 0 0/16px 16px,#e6ebe7}.stage:before{content:'';position:absolute;bottom:5%;left:25%;width:50%;height:8%;border-radius:100%;background:#21392e30;filter:blur(6px)}canvas{display:block;width:100%;height:360px;position:relative;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}article small{position:absolute;top:13px;left:13px;color:#586561}article button{position:absolute;right:9px;top:9px;background:#fff9;padding:5px 9px;font-size:17px}footer{padding:16px}strong{font-size:19px;letter-spacing:-.6px}b{background:#f0f1eb;padding:5px 7px;border-radius:4px;margin-left:auto}dialog{border:none;padding:0;width:min(860px,96vw);border-radius:12px;color:inherit}dialog::backdrop{background:#10181ad9}dialog canvas{height:51vh}aside{padding:18px}#save{background:#ff633e;color:#171c1b;border:0;margin-left:auto}h2{margin:0} @media(max-width:600px){nav button{padding:8px}label{margin:4px}header em{display:none}}
 </style>
-<header><i>Z</i> ZINDUSTRIES　/　AGI-R <em>LAB　 ·　 SÉRIE 05　 /　 1997 – 2010</em></header>
+<header><i>Z</i> ZINDUSTRIES　/　AGI-R <em>LAB　 ·　 SÉRIE 06　 /　 1997 – 2010</em></header>
 <main><h1>Inventaire rétro<span style="color:#f64d32">.</span></h1>
-<p>Masque et Fusible — deux modèles en révision. Glisse pour tourner ou ouvre la fiche pour animer et exporter.</p>
-<nav><button class=on>Tous · 2</button><label><input id=wire type=checkbox> Triangles</label></nav><section></section></main>
+<p>Fusible — tête disproportionnée et pivots. Le masque corrigé est accessible pour vérifier le contact métal/bois.</p>
+<nav><button id=work class=on>Fusible</button><button id=checkMask>Contrôle du masque</button><label><input id=wire type=checkbox> Triangles</label></nav><section></section></main>
 <dialog><footer><button id=prev>←</button><button id=next>→</button><h2></h2><button style="margin-left:auto" onclick="D.close()">Fermer ×</button></footer><div class=stage><canvas></canvas></div><aside><div class=row><small id=stats></small><b id=count></b></div><p id=desc></p><div class=row><button id=reset>Vue initiale</button><input id=zoom aria-label=Zoom type=range min=55 max=220 value=100><button id=save>Exporter .glb ↓</button></div><div id=fuse hidden style="margin-top:16px;border-top:1px solid #bac3bd;padding-top:12px"><div class=row><b id=fuseText style="margin:0">VEILLE</b><label style="margin-left:auto"><input type=checkbox id=audio> Bip</label><button id=fuseReset>Réinitialiser</button></div><div class=row style="margin-top:12px"><label style="margin-left:0"><input id=manual type=checkbox> Pilotage des pivots</label></div><div id=joints hidden><div class=row><span>Tête</span><input id=headAngle type=range min=-180 max=180 value=0 style="flex:1"><b id=headVal>0°</b></div><div class=row><span>Oreille G</span><input id=earL type=range min=-180 max=180 value=0 style="flex:1"><b id=leftVal>0°</b></div><div class=row><span>Oreille D</span><input id=earR type=range min=-180 max=180 value=0 style="flex:1"><b id=rightVal>0°</b></div></div><div id=autoControls><div class=row style="margin-top:12px"><span>Distance joueur</span><input id=range type=range min=.5 max=10 step=.1 value=8 style="flex:1"><b id=distText>8.0 m</b></div><div class=row><span>Direction joueur</span><input id=bearing type=range min=-180 max=180 step=1 value=0 style="flex:1"><b id=bearingText>0°</b></div></div><p style="font-size:12px;margin:6px 0">Approche à moins de 6 m puis armement à 1,4 m (3 s). Le suivi en salle utilisera le contrôleur Slime.</p></div></aside></dialog>
 <script>
 const K='192032',W='fff8e4',R='f34533',Y='ffbf1b',O='fb7028',A='91a3ae',B='2962bb',T='24c6be',G='9dd833',P='f67699',V='7752a5',C='4c5a6a',L='bff9ff',pi=Math.PI,{sin,cos}=Math,all=[];
@@ -44,7 +44,7 @@ let raw=[];for(let y=0;y<WOOD_SIZE;y++){raw.push(0);for(let x=0;x<WOOD_SIZE;x+=2
 let a=1,b=0;for(let c of raw){a=(a+c)%65521;b=(b+a)%65521}let len=raw.length,zlib=[0x78,0x01,0x01,len&255,len>>8,~len&255,(~len>>8)&255,...raw,...be((b<<16)|a)]
 return new Uint8Array([137,80,78,71,13,10,26,10,...chunk('IHDR',[...be(WOOD_SIZE),...be(WOOD_SIZE),4,3,0,0,0]),...chunk('PLTE',WOOD_PAL.flatMap(k=>k.match(/../g).map(s=>parseInt(s,16)))),...chunk('IDAT',zlib),...chunk('IEND',[])])
 }
-model('Masque ancien',1,'Masque de bois sculpté',23,'Maillage simplifié, ouvertures traversantes, fibres et patine sur une seule texture procédurale de 64 × 64 px. Bande d’acier rivetée conservée.',()=>{
+model('Masque ancien',1,'Masque de bois sculpté',23,'Maillage optimisé et bande métallique ajustée directement sur le relief du bois. Texture procédurale 64 × 64 px conservée.',()=>{
 const rows=[[-1.10,.33,.2],[-.93,.55,.31],[-.67,.70,.42],[-.48,.78,.47],[-.25,.82,.52],[.04,.85,.55],[.18,.84,.54],[.32,.83,.57],[.49,.81,.62],[.78,.81,.53],[1.08,.76,.39]],N=12
 const hole=(j,i)=>((j===5||j===6)&&((i>=2&&i<5)||(i>=7&&i<10)))||(j===2&&i>=4&&i<8)
 let grid=rows.map(([yy,w,zz],j)=>Array.from({length:N+1},(_,i)=>{
@@ -61,12 +61,49 @@ for(let j=0;j<rows.length-1;j++)for(let i=0;i<N;i++){if(hole(j,i))continue;let a
 for(let [u,v,yes] of [[a,b,j===0||hole(j-1,i)],[b,c,i===N-1||hole(j,i+1)],[c,d,j===rows.length-2||hole(j+1,i)],[d,a,i===0||hole(j,i-1)]])if(yes)quad(u,inset(u),inset(v),v,'858c80')
 }
 })
-const strip=[[-.26,.143,.61],[-.08,.11,.709],[.22,.087,.729],[.55,.113,.681],[1.075,.149,.47]]
-for(let j=1;j<strip.length;j++){let [a,w,z]=strip[j-1],[b,v,t]=strip[j];quad([-w,a,z],[w,a,z],[v,b,t],[-v,b,t],'626968');quad([-w,a,z],[-v,b,t],[-v,b,t-.055],[-w,a,z-.055],'373e3b');quad([w,a,z],[w,a,z-.055],[v,b,t-.055],[v,b,t],'8a9085')}
-function rivet(y,z,r,k,n=8){let rim=Array.from({length:n},(_,i)=>[r*cos(i*2*pi/n),y+r*sin(i*2*pi/n),z]);for(let i=0;i<n;i++)tri([0,y,z+.016],rim[i],rim[(i+1)%n],k)}
-for(let [y,z] of [[-.142,.704],[.104,.731],[.38,.713],[.62,.66]])rivet(y,z,.046,'92998d',6)
-rivet(.943,.53,.105,'384136',10);rivet(.943,.547,.077,'a28b55',8)
-let z=.568;quad([-.045,.97,z],[.045,.97,z],[.045,.981,z],[-.045,.981,z],'343a32');quad([-.045,.907,z],[.045,.907,z],[.045,.918,z],[-.045,.918,z],'343a32');quad([-.045,.918,z],[-.027,.918,z],[.045,.97,z],[.027,.97,z],'343a32')
+// Planar clipping of each wood triangle against the vertical strip's outline.
+// The metal back follows the exact same surface with a tiny inset; all side
+// walls connect the back to the front, including across the nose contour.
+const metalThickness=.043,woodEmbed=.003
+const profile=[[-.26,.143],[-.08,.110],[.22,.087],[.55,.113],[1.046,.149]]
+const woodFaces=F.filter(f=>f.part==='wood')
+function orient(a,b,c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])}
+function clip(poly,a,b){
+let result=[];for(let i=0;i<poly.length;i++){let p=poly[i],q=poly[(i+1)%poly.length],d=orient(a,b,p),e=orient(a,b,q),inside=d>=-1e-10,next=e>=-1e-10
+if(inside)result.push(p)
+if(inside!==next){let t=d/(d-e);result.push(p.map((v,k)=>v+(q[k]-v)*t))}
+}return result.filter((p,i)=>!i||Math.hypot(...p.map((v,k)=>v-result[i-1][k]))>1e-8)
+}
+function surface(x,y){
+let best=-Infinity
+for(let f of woodFaces){let [a,b,c]=f,d=orient(a,b,c);if(Math.abs(d)<1e-9)continue;let u=orient(a,[x,y],c)/d,v=orient(a,b,[x,y])/d;if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001)best=Math.max(best,a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]))}
+if(!Number.isFinite(best))throw Error('Surface bois introuvable '+x+' '+y);return best
+}
+const boundary=new Map,key=p=>p.map(x=>Math.round(x*1e7)).join(','),front=p=>[p[0],p[1],p[2]+metalThickness],back=p=>[p[0],p[1],p[2]-woodEmbed]
+mark('metal',null,()=>{
+for(let j=1;j<profile.length;j++){
+let [a,w]=profile[j-1],[b,v]=profile[j],region=[[-w,a],[w,a],[v,b],[-v,b]]
+for(let f of woodFaces){if(orient(...f.slice(0,3))<=1e-8)continue;let p=f.slice(0,3)
+for(let i=0;i<4&&p.length;i++)p=clip(p,region[i],region[(i+1)%4])
+if(p.length>2){if(key(p[0])===key(p.at(-1)))p.pop()
+for(let i=1;i<p.length-1;i++){if(orient(p[0],p[i],p[i+1])<=1e-9)continue;tri(front(p[0]),front(p[i]),front(p[i+1]),'626968')}
+for(let i=0;i<p.length;i++){let a=p[i],b=p[(i+1)%p.length],ka=key(a),kb=key(b);if(ka===kb)continue;let k=[ka,kb].sort().join('|');if(boundary.has(k))boundary.delete(k);else boundary.set(k,[a,b])}
+}
+}
+}
+function widthAt(y){for(let i=1;i<profile.length;i++){let [a,w]=profile[i-1],[b,v]=profile[i];if(y<=b+1e-7)return w+(v-w)*(y-a)/(b-a)}return profile.at(-1)[1]}
+function onOuter(a,b){let near=(a,b)=>Math.abs(a-b)<2e-6;return (near(a[1],profile[0][0])&&near(b[1],profile[0][0]))||(near(a[1],profile.at(-1)[0])&&near(b[1],profile.at(-1)[0]))||([1,-1].some(sign=>near(a[0],sign*widthAt(a[1]))&&near(b[0],sign*widthAt(b[1]))))}
+for(let [a,b] of boundary.values())if(onOuter(a,b))quad(front(a),back(a),back(b),front(b),'414845')
+// Rivets and the seal use the same heightfield so nothing hangs in mid-air.
+function rivet(y,r,k,n=8,lift=.014,offset=.003){
+let rim=Array.from({length:n},(_,i)=>{let x=r*cos(i*2*pi/n),v=y+r*sin(i*2*pi/n);return [x,v,surface(x,v)+metalThickness+offset]})
+let center=[0,y,surface(0,y)+metalThickness+offset+lift];for(let i=0;i<n;i++)tri(center,rim[i],rim[(i+1)%n],k)
+}
+for(let y of [-.142,.104,.38,.62])rivet(y,.045,'92998d',6)
+rivet(.933,.096,'384136',10,0,.005);rivet(.933,.071,'a28b55',8,0,.009)
+function stamp(a,b,c,d){let p=[a,b,c,d].map(([x,y])=>[x,y,surface(x,y)+metalThickness+.012]);quad(...p,'343a32')}
+stamp([-.045,.96],[.045,.96],[.045,.971],[-.045,.971]);stamp([-.045,.897],[.045,.897],[.045,.908],[-.045,.908]);stamp([-.045,.908],[-.027,.908],[.045,.96],[.027,.96])
+})
 },-.19,.06)
 function faceRect(x,y,z,w,h,k){quad([x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z],k)}
 function bearingStack(x,z,rows,n=6){let prev;for(let [y,r,k] of rows){let ring=Array.from({length:n},(_,i)=>[x+r*sin(i*2*pi/n),y,z+r*cos(i*2*pi/n)]);if(prev)for(let i=0;i<n;i++){let j=(i+1)%n;quad(prev[i],prev[j],ring[j],ring[i],k)}prev=ring}if(prev)for(let i=1;i<prev.length-1;i++)tri(prev[0],prev[i],prev[i+1],rows.at(-1)[2])}
@@ -80,28 +117,28 @@ let insetPoints=loop.map(([t,h])=>[x+side*(width/2+.006),y+h*.69,z+t*.87])
 for(let j=1;j<loop.length-1;j++)tri(insetPoints[0],insetPoints[j],insetPoints[j+1],'54616a')
 for(let j of [-1,1]){let p=Array.from({length:8},(_,i)=>[x+side*(width/2+.009),y+.119*cos(i*pi/4),z+j*.44+.119*sin(i*pi/4)]);for(let i=1;i<7;i++)tri(p[0],p[i],p[i+1],'8c979b')}
 }
-model('Fusible',3,'Ennemi mobile — tête cubique et pivots apparents',70,'Tête cubique adoucie, cou court, grands yeux, oreilles mobiles sur de petits axes métalliques visibles et nez carré clignotant. Trois rotations pilotables.',()=>{
-const white='e9e7da',red='d93b2b',metal='98a8af',dark='333942',headP=[0,-.335,0]
+model('Fusible',3,'Ennemi mobile — grosse tête cubique',70,'Grosse tête cubique, petit châssis et cou court. Les axes et bagues de rotation des deux oreilles sont volontairement apparents. Nez carré et pilotage des trois pivots conservés.',()=>{
+const white='e9e7da',red='d93b2b',metal='aebcc1',dark='333942',headP=[0,-.335,0]
 box(0,-.72,0,.96,.58,1.09,red,0,0,.085);faceRect(0,-.61,.553,.38,.07,W);faceRect(0,-.85,.553,.38,.07,W);quad([-.19,-.85,.554],[-.10,-.85,.554],[.19,-.61,.554],[.10,-.61,.554],W)
 pair(i=>mark(i<0?'track_L':'track_R',null,()=>trackBelt(i*.64,-.89,0,.35)))
-// Compact cou, separate dark base and pale shaft.
 bearingStack(0,0,[[-.43,.22,dark],[-.395,.22,dark],[-.395,.116,metal],[-.335,.116,metal]],6)
 mark('head',headP,()=>{
-bearingStack(0,0,[[-.345,.16,dark],[-.315,.16,dark]],6)
-box(0,.075,0,1.17,.79,.91,white,0,0,.06)
-box(0,.133,.468,1.015,.405,.045,K,0,0,.086)
-// Enlarged rounded-square eyes, no bulky extruded buttons.
-pair(i=>{let cx=i*.234,cy=.147,z=.493,r=.098,pts=[[-r+.025,-r],[r-.025,-r],[r,-r+.025],[r,r-.025],[r-.025,r],[-r+.025,r],[-r,r-.025],[-r,-r+.025]].map(([x,y])=>[cx+x,cy+y,z]);for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],Y);faceRect(cx-.024,cy+.031,z+.003,.035,.038,'ffe8a6')})
-pair(i=>{let px=i*.323,py=.47;bearingStack(px,0,[[py-.015,.142,dark],[py+.054,.142,dark],[py+.054,.066,metal],[py+.176,.066,metal]],8)})
+bearingStack(0,0,[[-.345,.19,dark],[-.315,.19,dark]],6)
+// Exaggerated cube, almost twice the width of the central chassis.
+box(0,.29,0,1.91,1.22,1.30,white,0,0,.085)
+box(0,.315,.663,1.60,.55,.045,K,0,0,.105)
+pair(i=>{let cx=i*.387,cy=.35,z=.69,r=.137,pts=[[-r+.035,-r],[r-.035,-r],[r,-r+.035],[r,r-.035],[r-.035,r],[-r+.035,r],[-r,r-.035],[-r,-r+.035]].map(([x,y])=>[cx+x,cy+y,z]);for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],Y);faceRect(cx-.039,cy+.045,z+.003,.049,.051,'ffe8a6')})
+// The fixed pivot housings and continuous exposed shafts are part of the head.
+pair(i=>{let px=i*.575,py=.90;bearingStack(px,0,[[py-.015,.195,dark],[py+.065,.195,dark],[py+.065,.087,metal],[py+.265,.087,metal]],8)})
 })
-mark('nose',headP,()=>box(0,-.151,.469,.158,.146,.1,'df372c'))
-pair(i=>{let px=i*.323,py=.646
+mark('nose',headP,()=>box(0,-.061,.675,.225,.205,.135,'df372c'))
+pair(i=>{let px=i*.575,py=1.145
 mark(i<0?'ear_L':'ear_R',[px,py,0],()=>{
-// Exposed steel axle between the fixed foot and the rotating collar.
-bearingStack(px,0,[[py-.006,.103,'46505b'],[py+.069,.103,'46505b'],[py+.069,.074,metal],[py+.106,.074,metal]],6)
-let [cx,cy]=[px+i*.025,py+.405],r=i*-.065
-prism(cx,cy,0,[[-.085,-.31],[.085,-.31],[.14,.11],[.126,.265],[.058,.333],[-.058,.333],[-.126,.265],[-.14,.11]],.19,white,r)
-let f=rot(cx,cy,.099,r),pts=[[-.04,-.238],[.04,-.238],[.077,.106],[.06,.22],[0,.267],[-.06,.22],[-.077,.106]].map(([a,b])=>f([a,b,0]));for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],T)
+// Upper rotating collar. The long silver shaft below it stays visible.
+bearingStack(px,0,[[py-.005,.144,'46505b'],[py+.079,.144,'46505b'],[py+.079,.103,T],[py+.117,.103,T]],8)
+let [cx,cy]=[px+i*.025,py+.405],r=i*-.07
+prism(cx,cy,0,[[-.106,-.31],[.106,-.31],[.178,.10],[.160,.258],[.070,.347],[-.070,.347],[-.160,.258],[-.178,.10]],.225,white,r)
+let f=rot(cx,cy,.117,r),pts=[[-.048,-.232],[.048,-.232],[.104,.097],[.083,.211],[0,.281],[-.083,.211],[-.104,.097]].map(([a,b])=>f([a,b,0]));for(let j=1;j<pts.length-1;j++)tri(pts[0],pts[j],pts[j+1],T)
 })
 })
 },-.43,.22)
@@ -128,12 +165,12 @@ let edge=wire.checked&&(A<e1||B<e2||1-A-B<e3);i*=4;let cr=col[0],cg=col[1],cb=co
 }}
 let step=Math.max(1,Math.round(dpr));for(let i=w*step;i<Z.length-w*step;i++){let z=Z[i];if(z===-1e8)continue;if(z-Math.min(Z[i-step],Z[i+step],Z[i-w*step],Z[i+w*step])>scale*.045){buf[i*4]=19;buf[i*4+1]=25;buf[i*4+2]=34}}
 ctx.putImageData(img,0,0)}
-let current=0,filter=0
+let current=1,filter=3
 function setup(c,m){c.view={m,y:m.yaw,p:m.pitch,s:1};c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);let x=e.clientX,y=e.clientY;c.onpointermove=a=>{if(!c.hasPointerCapture(a.pointerId))return;c.view.y+=(a.clientX-x)*.012;c.view.p=Math.max(-1.57,Math.min(1.57,c.view.p+(a.clientY-y)*.012));x=a.clientX;y=a.clientY;draw(c)}};draw(c)}
 function openModel(i){current=i;let m=all[i];$('h2').textContent=m.name;$('#stats').textContent=m.ref+'  /  '+m.cm+' cm';$('#count').textContent=m.F.length+' tris';$('#desc').textContent=m.desc;if(!D.open)D.showModal();zoom.value=100;setup(big,m);panel.hidden=m.name!=="Fusible";if(!panel.hidden)resetFuse()}
-for(let [i,m] of all.entries()){let a=document.createElement('article');a.innerHTML='<div class=stage><canvas></canvas><small>'+['','À REVOIR','VALIDÉ','PROTOTYPE'][m.group]+'</small><button aria-label="Inspecter '+m.name+'">↗</button></div><footer><strong>'+m.name+'</strong><b>'+m.F.length+' tris</b></footer>';$('section').append(a);a.querySelector('button').onclick=a.querySelector('footer').onclick=()=>openModel(i);let c=a.querySelector('canvas');c.ondblclick=()=>openModel(i);setup(c,m)}
+for(let [i,m] of all.entries()){let a=document.createElement('article');a.innerHTML='<div class=stage><canvas></canvas><small>'+['','À REVOIR','VALIDÉ','PROTOTYPE'][m.group]+'</small><button aria-label="Inspecter '+m.name+'">↗</button></div><footer><strong>'+m.name+'</strong><b>'+m.F.length+' tris</b></footer>';$('section').append(a);a.querySelector('button').onclick=a.querySelector('footer').onclick=()=>openModel(i);let c=a.querySelector('canvas');c.ondblclick=()=>openModel(i);setup(c,m);a.hidden=m.name!=='Fusible'}
 function redraw(){document.querySelectorAll('canvas').forEach(c=>{if(c.view&&c.clientWidth)draw(c)})}
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{$('nav .on').classList.remove('on');b.classList.add('on');filter=i;document.querySelectorAll('article').forEach((a,j)=>a.hidden=i&&all[j].group!==i);redraw()})
+$('#work').onclick=()=>{$('nav .on').classList.remove('on');$('#work').classList.add('on');filter=3;document.querySelectorAll('article').forEach((a,j)=>a.hidden=all[j].name!=='Fusible');redraw()};$('#checkMask').onclick=()=>{openModel(0);filter=0}
 function move(step){let i=current;do{i=(i+step+all.length)%all.length}while(filter&&all[i].group!==filter);openModel(i)}
 $('#next').onclick=()=>move(1);$('#prev').onclick=()=>move(-1);$('#reset').onclick=()=>openModel(current);zoom.oninput=()=>{big.view.s=zoom.value/100;draw(big)};big.onwheel=e=>{e.preventDefault();zoom.value=+zoom.value-Math.sign(e.deltaY)*10;zoom.oninput()};wire.onchange=redraw;window.onresize=redraw
 function glb(m){
@@ -158,7 +195,7 @@ let parent=child?headIndex:0;if(parent<0)throw Error('parent manquant');
 (nodes[parent].children??=[]).push(nodes.length);nodes.push({name:isPivot?'PIVOT_'+name:name,mesh:meshes.length,translation:pivot.map((x,i)=>(child?x-headPivot[i]:x+(i===1?.5:0))*scale),...(isPivot?{extras:{agirRole:'pivot',agirAxis:'y',agirTravel:360}}:isNose?{extras:{agirIndicator:true}}:{})});meshes.push({name,primitives:[prim]})
 }
 let textureFields={};if(groups.has('wood')){let png=woodPNG(),view=views.length;views.push({buffer:0,byteOffset:offset,byteLength:png.length});bytes.push(png);offset+=png.length;let pad=(4-offset%4)%4;if(pad){bytes.push(new Uint8Array(pad));offset+=pad}materials.push({name:'Bois patiné 64x64',doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1}});textureFields={images:[{bufferView:view,mimeType:'image/png'}],samplers:[{magFilter:9729,minFilter:9987,wrapS:33071,wrapT:33071}],textures:[{source:0,sampler:0}]}}
-let doc={...textureFields,asset:{version:'2.0',generator:'AGI-R Retro V5'},scene:0,scenes:[{nodes:[0]}],nodes,meshes,materials,buffers:[{byteLength:offset}],bufferViews:views,accessors}
+let doc={...textureFields,asset:{version:'2.0',generator:'AGI-R Retro V6'},scene:0,scenes:[{nodes:[0]}],nodes,meshes,materials,buffers:[{byteLength:offset}],bufferViews:views,accessors}
 let j=new TextEncoder().encode(JSON.stringify(doc)),l=(j.length+3)&~3,out=new Uint8Array(28+l+offset);out.fill(32,0,20+l);out.set(new Uint8Array(new Uint32Array([0x46546c67,2,out.length,l,0x4e4f534a]).buffer));out.set(j,20);out.set(new Uint8Array(new Uint32Array([offset,0x004e4942]).buffer),20+l);let at=28+l;for(let b of bytes){out.set(b,at);at+=b.length}return out
 }
 $('#save').onclick=()=>{let m=all[current],a=document.createElement('a');a.href=URL.createObjectURL(new Blob([glb(m)],{type:'model/gltf-binary'}));a.download='AGIR-'+m.name.replaceAll(' ','-')+'.glb';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
