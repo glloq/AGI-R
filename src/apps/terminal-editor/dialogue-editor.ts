@@ -74,6 +74,12 @@ export function pickNodes(state: DialogueEditorState, dialogue: Dialogue, ids: I
   state.picked = known.length > 1 ? { of: dialogue.id, ids: known } : undefined;
 }
 
+/** One node chosen and brought into view at the next drawing (from « Réglages du niveau › Textes », docs/231). */
+export function showNode(state: DialogueEditorState, dialogue: Dialogue, node: string) {
+  pickNodes(state, dialogue, [node]);
+  revealChosen = true;
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 const { width: W } = DIALOGUE_NODE_SIZE;
 /** ZN-2: under this zoom the nodes show their sign and the one thing that matters, in large. */
