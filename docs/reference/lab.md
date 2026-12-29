@@ -50,7 +50,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - En haut à gauche, l'IA à régler. Dessous : Dialogues, Échanges, Quand le joueur écrit, Humeurs et affection, Modèles, Répliques types, Réseau et haut-parleurs. Plus bas : écrans, voix.
 - **Réseau et haut-parleurs** : un plan de l'étage où régler le réseau de chaque pièce, y dessiner des zones, poser des haut-parleurs et choisir leur portée et leurs IA ([docs/213](../213-reseau-et-haut-parleurs.md)).
 - Au centre, la conversation en nœuds. À droite, le nœud choisi et l'aperçu de ce que verra le joueur.
-- « Chercher un mot… » retrouve un nœud, même dans une autre conversation. Maj + clic, un cadre ou ⬚ en choisissent plusieurs, déplacés ou retirés ensemble ([docs/226](../226-chercher-et-choisir-des-noeuds.md)).
+- « Chercher un mot… » retrouve un nœud, même dans une autre conversation. Maj + clic, un cadre ou ⬚ en choisissent plusieurs, déplacés ou retirés ensemble ([docs/226](../226-chercher-et-choisir-des-noeuds.md)). « Relire tous ses textes › » liste tout ce que dit l'IA choisie.
 - ZIA dit **ce qui se dit**. Orchestrer **lance** la conversation.
 - L'ancien éditeur de terminal (mot de passe, commandes, fils) n'est plus dans l'atelier. Le moteur lit encore les programmes enregistrés ([docs/47](../47-terminaux-programmables.md)).
 - Détail : [docs/108](../108-onglet-zia-en-noeuds-par-ia.md), [docs/126](../126-onglet-zia-ux.md), [docs/166](../166-noeuds-de-logique-zia.md).
@@ -71,7 +71,9 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Réglages du niveau
 
-Général, Ambiance, Objectifs, Chargement, Ghost Protocol, Browser Protocol, Moteur & performances, Statistiques, Vérification. « Vérification » montre la même liste que Construire et Orchestrer.
+Général, Ambiance, Objectifs, Textes, Chargement, Ghost Protocol, Browser Protocol, Moteur & performances, Statistiques, Vérification. « Vérification » montre la même liste que Construire et Orchestrer.
+
+**Textes** réunit tout ce que le joueur lit ou entend : dialogues, messages, affiches, objets, chargement. On cherche, on corrige sur place, on remplace un mot partout, et « Ouvrir › » mène à ce qui porte le texte ([docs/231](../231-textes-du-niveau.md)).
 
 ## Tester et exporter
 

@@ -51,6 +51,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | déplacer R-01 sans qu'il le voie | Interactions › **Pièges de téléportation** | [117](../117-conduits-en-pente.md) |
 | un départ, un point de reprise, une fin | Interactions › **Départ et sortie** | [66](../66-capsule-de-depart.md) |
 | un nombre du jeu dans un message ou sur une affiche (« Il reste 3 cartons ») | « + valeur » à côté du texte ; en gros chiffres dans le décor : Catalogue › **Compteur de production** | [214](../214-valeur-dans-un-texte.md) |
+| relire et corriger tous les textes du niveau, remplacer un mot partout | Réglages du niveau › **Textes** ; ZIA › « Relire tous ses textes › » | [231](../231-textes-du-niveau.md) |
 | des objectifs, un tableau de scores | Réglages du niveau › Objectifs ; action « tableau de scores » | [engine/19](../engine/19-objectifs-de-niveau.md) |
 | un compteur ou un compte à rebours à l'écran | une mémoire d'Orchestrer, montrée au joueur | [logique](logique.md) |
 

@@ -67,6 +67,7 @@ const LEVEL_SETTINGS = [
   { id: 'general', label: 'Général', hint: 'Titre, consigne, sortie' },
   { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons, vue de l’éditeur' },
   { id: 'objectives', label: 'Objectifs', hint: 'Étapes à prouver' },
+  { id: 'texts', label: 'Textes', hint: 'Tout ce que lit ou entend le joueur' },
   { id: 'loading', label: 'Chargement', hint: 'Écran et transmissions' },
   { id: 'ghost', label: 'Ghost Protocol', hint: 'Anciens codes des terminaux' },
   { id: 'browser', label: 'Browser Protocol', hint: 'Console et cookies du jeu' },

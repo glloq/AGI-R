@@ -48,7 +48,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : le niveau vu de dessus, étage par étage ; il se modifie dans la vue 3D, Outils › Architecture › Pièces">${icon('plan')}</button>
-          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, objectifs, chargement, Ghost Protocol, Browser Protocol, performances, statistiques, vérification">${icon('flag')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, objectifs, textes, chargement, Ghost Protocol, Browser Protocol, performances, statistiques, vérification">${icon('flag')}</button>
           <button type="button" class="has-icon" data-open-test data-play-only aria-pressed="false" title="Contrôles du test : passer une étape, volumes, luminosité, vitesse, repère, portes, batterie">${icon('sliders')}<span>Contrôles du test</span></button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings data-edit-only aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('settings')}</button>

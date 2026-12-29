@@ -286,8 +286,9 @@ export function mountLabEditing(lab: LabEditingHost) {
         if (!mode) return;
         await mode.setOn(true);
         mode.open(target.clip);
-      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id);
-      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords();
+      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id, target.node);
+      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords(target.who);
+      else if (target.at === 'reply') await (await terminalsMode())?.openReply(target.id);
       else if (target.at === 'terminal') await (await terminalsMode())?.open(target.entity);
       else if (target.at === 'objectives') await openLevel('objectives');
       else await (await automationMode())?.showLine(target);
@@ -310,7 +311,8 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
+  const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic,
+    openTexts: who => void (async () => { await openLevel('texts'); levelDialog?.openTexts(who); })() })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);

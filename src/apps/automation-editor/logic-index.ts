@@ -60,7 +60,7 @@ const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche de la réaction', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
   object: 'Régler l’objet dans « Construire »', dialogue: 'Ouvrir le dialogue dans « ZIA »',
-  keywords: 'Ouvrir « Quand le joueur écrit » dans « ZIA »',
+  keywords: 'Ouvrir « Quand le joueur écrit » dans « ZIA »', reply: 'Ouvrir « Répliques types » dans « ZIA »',
 };
 
 /**

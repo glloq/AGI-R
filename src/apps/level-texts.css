@@ -1,0 +1,35 @@
+/* « Réglages du niveau › Textes » (docs/231): every text of the level, read and corrected in one list. */
+.texts-tools { position: sticky; top: -8px; z-index: 1; display: grid; gap: 8px; padding: 8px 0 10px; background: #17252e; border-bottom: 1px solid var(--line); }
+.texts-tools .level-inline > label { flex: 1 1 14rem; }
+.level-texts .texts-tools label, .texts-tools .level-inline > button { margin: 0; }
+.level-texts .texts-tools :is(input, select) { width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 7px 10px; border: 1px solid #3c5866; border-radius: 6px; background: #243743; color: inherit; font: inherit; }
+.texts-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.texts-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.texts-kinds button { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
+.texts-kinds button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.texts-kinds button small { color: var(--muted); }
+.texts-count { color: var(--muted); font-size: .85rem; }
+.texts-kind { margin: 18px 0 4px; font-size: 1rem; }
+.texts-source { margin: 0 0 14px; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
+.texts-source > header { display: flex; align-items: center; gap: 10px; }
+.texts-source h4 { margin: 0; font-size: .9rem; }
+.texts-source button { padding: 1px 8px; font-size: .8rem; }
+.texts-row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; margin: 4px 0; }
+.level-texts .texts-what { display: block; margin: 0; padding-top: 6px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.texts-what b { display: inline; margin: 0; font-size: inherit; color: var(--cast-ink, inherit); }
+.texts-row textarea { width: 100%; min-height: 0; margin: 0; padding: 5px 9px; font: inherit; line-height: 1.4; resize: vertical; field-sizing: content; }
+.texts-row[data-arrived] textarea { outline: 2px solid var(--accent); }
+.texts-side { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 9rem; padding-top: 6px; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.texts-side .insert-value { width: 6rem; font-size: .75rem; }
+.texts-fault { grid-column: 2 / -1; margin: 0; font-size: .85rem; color: #ff9b8f; }
+.texts-row[data-fault] textarea { border-color: #ff7a6b; }
+.level-peek .texts-tools { position: static; }
+.level-peek .texts-tools .level-inline > label { flex-basis: 8rem; }
+.level-peek .texts-side { flex-direction: column; align-items: flex-end; min-width: 4.5rem; }
+.level-peek .texts-row { grid-template-columns: minmax(0, 1fr) auto; }
+.level-peek .level-texts .texts-what { grid-column: 1 / -1; padding-top: 0; }
+.level-peek .texts-fault { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  .texts-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .level-texts .texts-what, .texts-fault { grid-column: 1 / -1; padding-top: 0; }
+}

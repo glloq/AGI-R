@@ -1,3 +1,4 @@
+import type { AiCastId } from './ai-cast';
 import { shownMemories, textMemories, unknownValues } from './live-text';
 import { isSecondLeaf } from './approach-door';
 import type { Room } from './room';
@@ -28,9 +29,11 @@ export type LogicOpen =
   | { readonly at: 'terminal'; readonly entity: string }
   | { readonly at: 'objectives' }
   /** A dialogue of ZIA's tab (DG-1): drawn there, started from a reaction. */
-  | { readonly at: 'dialogue'; readonly id: string }
-  /** The words ZIA listens to (her tab, « Quand le joueur écrit »). */
-  | { readonly at: 'keywords' }
+  | { readonly at: 'dialogue'; readonly id: string; readonly node?: string }
+  /** The words ZIA, or another AI, listens to (her tab, « Quand le joueur écrit »). */
+  | { readonly at: 'keywords'; readonly who?: AiCastId }
+  /** A typical reply of the level (ZIA's tab, « Répliques types »). */
+  | { readonly at: 'reply'; readonly id: string }
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
   | { readonly at: 'object'; readonly entity: string };
 
