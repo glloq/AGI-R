@@ -57,6 +57,8 @@ const NOT_READ: readonly RegExp[] = [
   /^AI_README$/, /^origin\./,
   // The level's sheet (docs/235): authors and versions, read in the Lab, left out of the game.
   /^identity\./,
+  // The author's notes: read in the Lab, left out of the game.
+  /^authorNotes\./,
   // Names given by the author, seen in the Lab.
   /^(reactions|dialogues|motions|objectGroups|logicSheets|terminals|terminalScenarios|routes|conveyorLines|factoryLines)\.\*\.(label|group|title|name|note)$/,
   /^ziaReplies\.\*\.label$/, /^ziaKeywords\.families\./, /^animations\./, /^reactions\.\*\.params\./,
