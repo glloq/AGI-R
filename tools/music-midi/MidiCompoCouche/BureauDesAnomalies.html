@@ -1,0 +1,138 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AGI-R • Le Bureau des anomalies</title>
+<style>body{background:#12171c;color:#f5f2e7;font:16px system-ui;max-width:900px;margin:6vh auto;padding:16px}h1{font-size:clamp(30px,8vw,52px);margin:8px 0}small,output{color:#b7ed77;font:14px monospace}section,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}section{margin:22px 0}.row{background:#20272f;padding:10px;border-radius:9px}button{background:#303a45;color:white;padding:12px;border:0;border-radius:6px;cursor:pointer;font-weight:bold}button[aria-pressed=true],#play{background:var(--c,#b7ed77);color:#12171c}button:hover{outline:1px solid white}.row button:first-child{width:142px;text-align:left}input{accent-color:var(--c,#b7ed77);width:100px}#seek,.score{flex:1}.score{position:relative;background:#14191e}.score:after{content:'';position:absolute;left:var(--x);top:0;bottom:0;border-left:1px solid white}canvas{width:100%;height:50px;display:block}p{color:#bbc6cd}@media(max-width:620px){.score{flex-basis:100%}.row input{flex:1;min-width:50px}}</style>
+<small>AGI-R　 /　 ÉTUDE 3/4　 •　 120 BPM　 /　 00:36</small><h1>Le Bureau des anomalies</h1>
+<p>Do mineur · Valse mécanique · 24 mesures</p>
+<section><button onclick="jump(0)">Convocation</button><button onclick="jump(12)">Interrogatoire</button><button onclick="jump(24)">Classement</button></section>
+<label><input id="repeatPart" type="checkbox"> Boucler la section</label>
+<label><input id="evolve" type="checkbox"> Évolution automatique</label> <output id="measure"></output><p></p>
+<section><button id=play>▶ Lecture</button><button id=reset>↤ Début</button><input id=seek type=range min=0 max=63.99 step=.01 value=0 aria-label=Position><output id=clock>00:00</output></section>
+<button onclick="repeatPart.checked=false;pos=31;start()">↻ Tester les 5 dernières secondes</button><section id=sets></section><main id=mixer></main><p>Clique sur le nom pour couper une piste. Solo permet de l’isoler, puis de revenir au mix.</p><button id=save>↓ MIDI du mélange</button>　<small id=count></small><script>const names=['Basson','Marimba','Accordéon','Horlogerie'],vol=[84,64,59,56],colors=['#ffb57d','#83dfcb','#c7acff','#efcf70'];
+const tracks=names.map(()=>[]),on=names.map(()=>true);
+let solo=-1;
+const active=i=>solo<0?on[i]:solo===i;
+const score='Cm Cm Fm G7 Cm Ab G7 Cm Eb Bb Fm Cm Ab Fm G7 G7 Cm Cm Fm G7 Ab Fm G7 Cm'.split(' ');
+const beat=.5,beats=3,rate=24000,duration=36;
+// Voix liées : début en croches, hauteur MIDI, durée en centièmes de temps.
+const basson=[
+[0,48,82,2,55,35,3,53,34,4,51,74],
+[0,48,63,2,51,35,3,55,35,4,60,65],
+[0,53,78,2,56,41,3,55,36,4,53,72],
+[0,50,72,2,47,68,4,43,76],
+[0,48,78,2,55,35,3,53,33,4,51,73],
+[0,44,64,2,51,32,3,56,40,4,60,73],
+[0,55,38,1,53,34,2,50,72,4,47,69],
+[0,48,135,4,43,30,5,46,31],
+[0,51,78,2,55,43,3,58,38,4,63,68],
+[0,58,73,2,53,63,4,50,73],
+[0,53,72,2,48,34,3,53,33,4,56,72],
+[0,55,77,2,51,70,4,48,63],
+[0,44,81,2,51,32,3,56,35,4,60,62],
+[0,53,70,2,56,33,3,53,30,4,48,67],
+[0,43,77,2,47,34,3,50,32,4,53,70],
+[0,55,39,1,50,36,2,47,78,4,43,67]];
+basson.push(...basson.slice(0,4),
+[0,44,67,2,48,35,3,51,35,4,56,68],
+[0,53,72,2,48,42,3,53,36,4,56,70],
+[0,55,40,1,53,32,2,50,78,4,47,67],
+[0,48,135,4,43,33,5,47,34]);
+const acc=[
+[0,75,85,2,74,28,3,72,72,5,67,36],
+[0,72,120,3,70,36,4,67,78],
+[0,68,76,2,72,36,3,77,68,5,75,34],
+[0,74,78,2,71,70,4,67,75],
+[0,75,86,2,74,30,3,72,72,5,67,32],
+[0,68,72,2,72,36,3,75,73,5,72,35],
+[0,71,72,2,74,36,3,71,31,4,67,76],
+[0,72,190,5,70,30],
+[0,67,126,3,70,38,4,75,73],
+[0,74,79,2,70,66,4,65,72],
+[0,68,128,3,72,35,4,77,76],
+[0,75,77,2,72,72,4,67,68],
+[0,68,74,2,72,37,3,75,36,4,80,72],
+[0,77,130,3,72,36,4,68,64],
+[0,71,79,2,74,35,3,77,61,5,74,32],
+[0,71,122,3,67,38,4,65,70]];
+acc.push(...acc.slice(0,4),
+[0,75,70,2,72,37,3,68,34,4,72,71],
+[0,77,70,2,75,38,3,72,34,4,68,67],
+[0,67,76,2,71,35,3,74,34,4,71,70],
+[0,72,170,4,67,34,5,71,32]);
+const mar=[
+[67,72,75,72],[63,67,72,67],[68,72,77,72],[67,71,74,71],
+[67,72,75,79],[75,72,68,72],[74,71,67,65],[63,67,72,67],
+[70,75,79,75],[65,70,74,70],[68,72,77,72],[67,72,75,72],
+[68,75,80,75],[72,68,65,68],[71,74,77,74],[67,71,74,71],
+[67,72,75,72],[63,67,72,67],[68,72,77,72],[67,71,74,71],
+[68,72,75,80],[77,72,68,65],[74,71,67,71],[72,67,63,67]];
+for(let m=0;m<24;m++){
+ const add=(i,t,n,d,v)=>tracks[i].push([m*3+t,n,Math.min(d,3-t),v]);
+ for(const [i,line] of [[0,basson[m]],[2,acc[m]]])
+  for(let j=0;j<line.length;j+=3)add(i,line[j]/2,line[j+1],line[j+2]/100,i===0?(j?72:89):(j?69:82));
+ const times=m%4===3?[.25,1,1.75,2.5]:m%2?[.5,1,2,2.5]:[0,.75,1.5,2.5];
+ mar[m].forEach((n,j)=>add(1,times[j],n,.31,[70,57,68,54][j]));
+ if(m%4===2)add(1,2.25,mar[m][2],.14,42);
+ add(3,0,36,.2,65);add(3,1,76,.1,49);add(3,2,77,.1,52);
+ add(3,.5,42,.08,27);add(3,1.5,42,.08,31);add(3,2.5,42,.08,26);
+ if(m%4===3){add(3,1.75,76,.08,39);add(3,2.75,77,.08,43)}
+ if(m%8===7)add(3,2.25,80,.16,39);
+}
+function synth(i){
+ const data=new Float32Array(rate*duration),sin=Math.sin;
+ let seed=9361;
+ for(const [at,n,d,v] of tracks[i]){
+  let start=Math.round(at*beat*rate),p=0,prev=0;
+  let f=440*2**((n-69)/12),len=d*beat;
+  let end=i===3?(n===36?.29:n===80?.35:.105):len+[.13,.37,.11][i];
+  for(let k=0;k<end*rate;k++){
+   let t=k/rate,q=2*Math.PI*t,x;
+   if(i===3){
+    seed=seed*16807%2147483647;
+    const noise=seed/1073741824-1,high=noise-prev;prev=noise;
+    if(n===36){p+=2*Math.PI*(69+77*Math.exp(-t*45))/rate;x=.8*sin(p)*Math.exp(-t*16)}
+    else if(n===42)x=.14*high*Math.exp(-t*48);
+    else if(n===80)x=(.35*sin(1720*q)+.17*sin(2585*q))*Math.exp(-t*15);
+    else {let hz=n===76?860:620;x=(.43*sin(hz*q)+.19*sin(hz*1.72*q)+.1*noise)*Math.exp(-t*45)}
+    x*=Math.min(1,t/.001);
+   }else{
+    p+=2*Math.PI*f*(1+(i===1?0:.0025*Math.min(1,t/.19)*sin(q*5.1)))/rate;
+    if(!i)x=.37*(sin(p)+.42*sin(2*p)+.37*sin(3*p)+.19*sin(4*p)+.14*sin(5*p)+.085*sin(6*p))*(.91+.09*sin(Math.PI*Math.min(1,t/len)));
+    if(i===1)x=.53*(sin(p)*Math.exp(-t*6.8)+.35*sin(3.99*p)*Math.exp(-t*21)+.085*sin(8.95*p)*Math.exp(-t*35));
+    if(i===2)x=.29*(.58*sin(p)+.42*sin(p*1.004)+.38*sin(2*p)+.21*sin(3*p)+.14*sin(4*p)+.075*sin(5*p))*(.91+.09*sin(q*2.7));
+    x*=Math.min(1,t/[.038,.003,.045][i])*Math.exp(-Math.max(0,t-len)*6/[.13,.37,.11][i]);
+   }
+   data[(start+k)%data.length]+=x*v/127;
+  }
+ }
+ if(i!==3)for(const delay of [1289,2357,3599])for(let k=delay;k<data.length;k++)data[k]+=.115*data[k-delay];
+ return data;
+}
+function midi(){
+const s=t=>[...new TextEncoder().encode(t)],vl=n=>{let a=[n&127];while(n>>=7)a.unshift(128|(n&127));return a},chunk=a=>[...s('MTrk'),0,0,a.length>>8,a.length&255,...a],end=[255,47,0];
+let parts=[chunk([0,255,81,3,7,161,32,0,255,88,4,3,2,24,8,0,255,89,2,253,1,...vl(score.length*beats*480),...end])];
+tracks.forEach((notes,i)=>{
+if(!active(i))return;
+let c=[0,1,2,9][i],name=s(names[i]),a=[0,255,3,name.length,...name,...(i===3?[]:[0,192+c,[70,12,21][i]]),0,176+c,7,vol[i]],prev=0;
+notes.flatMap(([t,n,d,v])=>[[Math.round(t*480),144+c,n,v],[Math.round((t+d)*480),128+c,n,0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([t,...msg])=>{a.push(...vl(t-prev),...msg);prev=t});
+parts.push(chunk([...a,...vl(score.length*beats*480-prev),...end]))
+});return new Uint8Array([...s('MThd'),0,0,0,6,0,1,0,parts.length,1,224,...parts.flat()])}
+let ctx,buses,base,pos=0,playing=false,master,part=0,last=-1;
+const mix=tracks.map((_,i)=>synth(i));
+function jump(t){pos=t;if(playing)start();display()}
+repeatPart.onchange=()=>jump(pos);
+evolve.onchange=()=>last=-1;
+let sources=[];
+function start(){if(!ctx){ctx=new AudioContext();master=ctx.createDynamicsCompressor();master.connect(ctx.destination);buses=mix.map(()=>{let b=ctx.createGain();b.gain.value=0;b.connect(master);return b})}
+ctx.resume();sources.forEach(s=>s.stop());part=Math.floor(pos/12)*12;let at=ctx.currentTime+.04;base=at-pos;
+sources=mix.map((data,i)=>{let b=ctx.createBuffer(1,data.length,rate);b.copyToChannel(data,0);let s=ctx.createBufferSource();s.buffer=b;s.loop=true;if(repeatPart.checked){s.loopStart=part;s.loopEnd=part+12}s.connect(buses[i]);s.start(at,pos);return s});playing=true;play.textContent='Ⅱ Pause';refresh()}
+function display(){measure.value="Mesure "+(1+Math.floor(pos/1.5))+" · "+score[Math.floor(pos/1.5)];seek.value=pos;clock.value=[Math.floor(pos/60),Math.floor(pos%60)].map(n=>String(n).padStart(2,'0')).join(':');mixer.style.setProperty('--x',pos/duration*100+'%')}
+function tick(){if(playing){const elapsed=Math.max(0,ctx.currentTime-base);
+pos=repeatPart.checked?part+Math.max(0,elapsed-part)%12:elapsed%duration;
+if(evolve.checked){const idx=Math.floor(elapsed/6)%6;if(idx!==last){last=idx;sets.children[idx].click();evolve.checked=true;}}display()}}
+function pause(){playing=false;buses?.forEach(b=>b.gain.setTargetAtTime(0,ctx.currentTime,.012));play.textContent='▶ Lecture'}
+play.onclick=()=>playing?pause():start();reset.onclick=()=>{pos=0;if(playing)start();display()};seek.oninput=()=>{pos=+seek.value;if(playing)start();display()};seek.max=duration-.01;setInterval(tick,50);
+function refresh(){let total=0;[...mixer.children].forEach((row,i)=>{let yes=active(i);total+=+yes;row.children[0].setAttribute('aria-pressed',yes);row.children[1].setAttribute('aria-pressed',solo===i);row.lastChild.style.opacity=yes?1:.22;if(buses&&playing)buses[i].gain.setTargetAtTime(yes?vol[i]/100:0,ctx.currentTime,.065)});for(let b of sets.children)b.setAttribute('aria-pressed',b.dataset.ids===names.map((_,i)=>active(i)?i:'').join(''));count.textContent=total+' / 4 PISTES';save.disabled=!total}
+names.forEach((name,i)=>{let row=document.createElement('div');row.className='row';row.style.setProperty('--c',colors[i]);row.innerHTML='<button>'+name+'</button><button>Solo</button><input type=range max=100 value='+vol[i]+' aria-label="Volume '+name+'"><div class=score><canvas width=960 height=88></canvas></div>';mixer.append(row);
+row.children[0].onclick=()=>{evolve.checked=false;solo=-1;on[i]=!on[i];refresh()};row.children[1].onclick=()=>{evolve.checked=false;solo=solo===i?-1:i;refresh()};row.children[2].oninput=e=>{vol[i]=+e.target.value;refresh()};
+let c=row.querySelector('canvas').getContext('2d');c.fillStyle='#283638';for(let j=0;j<24;j++)c.fillRect(j*40,0,j%4?1:4,88);c.fillStyle=colors[i];let pitches=tracks[i].map(e=>e[1]),min=Math.min(...pitches),span=Math.max(...pitches)-min;tracks[i].forEach(([t,n,d])=>c.fillRect(t*960/72,76-(n-min)*70/span,Math.max(3,d*960/72-1),6))});
+Object.entries({'Inspection':'01','Horlogerie':'13','Administration':'02','Déambulation':'023','Valse':'012','Ensemble':'0123','Basson seul':'0','Marimba seul':'1','Accordéon seul':'2','Basson + rythme':'03','Accordéon + rythme':'23','Marimba + accordéon':'12'}).forEach(([label,ids])=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>{evolve.checked=false;solo=-1;names.forEach((_,i)=>on[i]=ids.includes(i));refresh()};b.dataset.ids=ids;sets.append(b)});
+save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([midi()],{type:'audio/midi'}));a.download='AGI-R-BureauDesAnomalies.mid';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};display();refresh()</script></html>
