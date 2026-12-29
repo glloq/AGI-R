@@ -34,7 +34,7 @@ function drive(from: readonly [number, number, number], way: Way, { seconds = 25
 }
 
 describe('la carte « Conduits »', () => {
-  it('montre tous les habillages, les deux gabarits, tous les intérieurs ; chaque conduit a son nom au sol', () => {
+  it('montre tous les habillages, les deux gabarits, tous les intérieurs ; chaque conduit a son nom au-dessus de l’entrée', () => {
     expect(checkFloorPlan(map.floorPlan!)).toEqual([]);
     expect(storeyElevation(map.floorPlan!, 1)).toBeCloseTo(UP);
     expect(new Set(DUCTS.map(duct => duct.look ?? 'alu'))).toEqual(new Set(['alu', 'galva', 'painted', 'inox', 'rust', 'stone', 'brick']));
@@ -43,7 +43,7 @@ describe('la carte « Conduits »', () => {
     expect(new Set(DUCTS.map(duct => duct.fill ?? 'none'))).toEqual(new Set(['none', 'cables', 'pipes', 'both']));
     const named = new Set(SIGNS.map(([id]) => id));
     // Un embranchement se voit avec le conduit qu'il rejoint.
-    expect(DUCTS.filter(duct => !named.has(duct.id)).map(duct => duct.id)).toEqual(['reseau-te', 'large-branche']);
+    expect(DUCTS.filter(duct => !named.has(duct.id)).map(duct => duct.id)).toEqual(['large-branche']);
   });
 
   it('tient dans le masque de lumière d’une carte graphique courante', () => {

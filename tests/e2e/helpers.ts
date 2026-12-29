@@ -732,3 +732,9 @@ export async function openTool(left: Locator, tool: string) {
 export async function openMeasures(page: Page) {
   await page.locator('[data-room-measures]').evaluate((box: HTMLDetailsElement) => { box.open = true; });
 }
+
+/** The view from above, where every floor shows: from the side, a click on a wall in front of a place is a click on the wall (CONDUITS-22). */
+export async function fromAbove(page: Page) {
+  await page.getByRole('button', { name: 'Dessus', exact: true }).click();
+  await page.waitForTimeout(600);
+}

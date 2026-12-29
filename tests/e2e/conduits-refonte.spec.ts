@@ -1,7 +1,7 @@
 // Lot CONDUITS-3 (greg 2026-12-19 « création, édition et suppression beaucoup plus simples ») : un
 // conduit prolongé depuis son bout, son style gardé pour les suivants, un conduit supprimé de la liste.
 import { expect, test, type Locator } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
+import { entityCount, fixtureRoom, fromAbove, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -23,6 +23,7 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
 
   // A straight duct in the south room, then made longer from its arrival: straight on (one side),
@@ -69,6 +70,7 @@ test('Conduits : un tracé fini d’un clic sur un autre conduit s’y raccorde 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // A first point in the south room, then a click on the roof of « conduit-1 » (x = 0): the duct
   // ends square on its middle line, finished at once.
@@ -91,6 +93,7 @@ test('Conduits : un côté mis en pente en degrés, tout le conduit monté puis 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // From the south room through its west wall into the void (its far end closed).
   const [a, b] = await screen(view, [[-1, 0, -2], [-5, 0, -2]]);
@@ -174,6 +177,7 @@ test('Conduits : une grille piège posée d’un clic sur le conduit, remise en 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   const [a, b] = await screen(view, [[-1, 0, -2], [-5, 0, -2]]);
   await page.mouse.click(a![0], a![1]);
@@ -207,6 +211,7 @@ test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // In the technical room, clear of its walls: a dead end with a fan (on a flat side), then without.
   const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
@@ -250,6 +255,7 @@ test('Conduits : un pli de pente adouci d’un clic (CONDUITS-7b)', async ({ pag
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
   await page.mouse.click(c![0], c![1]);

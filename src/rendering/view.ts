@@ -2464,7 +2464,9 @@ export class View {
       const { fill, line } = look;
       const zone = new T.Group();
       zone.name = entity.id;
-      for (const { geometry, edges } of parts) {
+      // The inside of a duct (CONDUITS-24) is not drawn: its shell shows where it is, and on a slope its steps hid it.
+      const inside = entity.mechanism?.type === 'zone' && entity.mechanism.duct === true;
+      for (const { geometry, edges } of inside ? [] : parts) {
         this.zoneResources.push(geometry, edges);
         zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
       }
