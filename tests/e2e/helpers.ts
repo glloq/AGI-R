@@ -202,6 +202,7 @@ export async function approachPrompt(page: Page, heading: number, prompt: string
     await settle(page);
   }
   await expect(status).toContainText(prompt);
+  await untilDrawn(page); // as in `stepUp`
 }
 
 export async function driveUntil(page: Page, prompt: string, limit = 4000) {
@@ -301,6 +302,9 @@ export async function stepUp(page: Page, offer: string) {
     await page.clock.runFor(200);
   }
   await expect(status).toContainText(offer);
+  // What follows is awaited in real time: the frames of the drive are drawn first (docs/236). The
+  // catalogue's pictures, read back one by one, used to do it by accident.
+  await untilDrawn(page);
 }
 
 /** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */

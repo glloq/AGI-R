@@ -3,7 +3,7 @@
 // garde la grille.
 import { expect, test, type Page } from '@playwright/test';
 import { gridPress, gridPuzzle, lightsSolved, pipePuzzle, pipeSolution, turned, type GridGameId } from '../../src/content/grid-games';
-import { face, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
+import { face, untilDrawn, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
 
 test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie elle active l’écran', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -18,6 +18,7 @@ test('mini-jeu tuyaux : la grille s’ouvre avec E, garde son état, réussie el
   await canvas.focus();
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
+  await untilDrawn(page);
   await page.keyboard.press('e');
   const panel = page.getByRole('dialog', { name: 'Terminal de la salle' });
   const board = panel.locator('canvas[data-grid-game="pipes"]');
@@ -72,6 +73,7 @@ async function openGame(page: Page, game: GridGameId, seed: number) {
   await canvas.focus();
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
+  await untilDrawn(page);
   await page.keyboard.press('e');
   const panel = page.getByRole('dialog', { name: 'Terminal de la salle' });
   const board = panel.locator(`canvas[data-grid-game="${game}"]`);

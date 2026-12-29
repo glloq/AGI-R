@@ -6,7 +6,7 @@ import { legacyCabinetRoom } from './legacy-cabinet';
 // Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
 // droite, « Fermer » en bas à droite), réglée par l'auteur ; un jeu d'arcade démarre au clic.
 import { expect, test, type Page } from '@playwright/test';
-import { face, fixtureRoom, goTo, openTestRoom, untilPlayable, openTool } from './helpers';
+import { face, fixtureRoom, goTo, openTestRoom, untilDrawn, untilPlayable, openTool } from './helpers';
 import { hooks } from './ui';
 import { MINI_GAME_RULES } from '../../src/content/mini-game-rules';
 
@@ -22,6 +22,7 @@ async function openWindow(page: Page, grid: Record<string, unknown>, industrial 
   await canvas.focus();
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
+  await untilDrawn(page);
   await page.keyboard.press('e');
   const window = page.getByRole('dialog', { name: 'Terminal de la salle' });
   await expect(window).toBeVisible();

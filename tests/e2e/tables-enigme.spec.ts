@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gears } from '../../src/content/tables/gears';
 import { TABLE_KINDS, type CycleMachine, type TableKind } from '../../src/content/tables/kinds';
 import { TABLE_WORDS } from '../../src/content/tables/words';
-import { ROOM_SCHEMA_VERSION, face, fixtureRoom, goTo, openTestRoom, openTool, selectEntity, untilPlayable } from './helpers';
+import { ROOM_SCHEMA_VERSION, face, untilDrawn, fixtureRoom, goTo, openTestRoom, openTool, selectEntity, untilPlayable } from './helpers';
 import { TABLE_RULES as RULES } from '../tables-kit';
 import { hooks } from './ui';
 
@@ -142,6 +142,7 @@ test('en jeu : la table s’ouvre avec E, garde son montage, donne son signal et
   await view.focus();
   await goTo(page, -1.4, -0.1);
   await face(page, 0, true);
+  await untilDrawn(page);
   await page.keyboard.press('e');
   const window = page.locator('.mini-game-window[data-mini-game-window="table-gears"]');
   const board = window.locator('canvas[data-mini-game="table-gears"]');
