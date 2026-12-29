@@ -21,10 +21,11 @@ export function mountLogicSummary(root: HTMLElement, host: { show(target: LogicT
     fill(summary: LogicSummary | undefined) {
       if (!summary) { root.replaceChildren(); return; }
       const { shown } = summary;
-      const whole = !shown.overview && !shown.piece && !shown.topic && !shown.sheet && !shown.line;
+      const whole = !shown.overview && !shown.journey && !shown.piece && !shown.topic && !shown.sheet && !shown.line;
       const parts: HTMLElement[] = [
         el('h3', { text: 'Sommaire' }),
         row('Vue d’ensemble', String(summary.pieces.length), { 'data-summary': 'overview' }, { kind: 'overview' }, !!shown.overview, 'Le plan des pièces : ce qui s’y déclenche et ce qui passe de l’une à l’autre'),
+        row('Parcours du joueur', '⇢', { 'data-summary': 'journey' }, { kind: 'journey' }, !!shown.journey, 'Les pièces dans l’ordre du joueur, et ce qui ouvre chaque passage'),
         row('Tout le niveau', String(summary.total), { 'data-summary': 'level' }, { kind: 'level' }, whole, 'Toute la logique du niveau dans le graphe'),
       ];
       if (summary.lines.length) {

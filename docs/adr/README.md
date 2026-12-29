@@ -273,3 +273,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0297](0297-images-d-un-glb-dans-les-images-du-lab.md) | Les images d'un GLB ouvert dans Meshs rejoignent celles du Lab |
 | [0299](0299-courbe-dessinee-par-points.md) | Une courbe de mouvement dessinée est une liste de points, sans dépassement entre deux |
 | [0301](0301-robots-conduits-et-caisse-portee.md) | Un robot qui suit ou porte est conduit hors de son trajet ; la caisse reste une caisse |
+| [0302](0302-parcours-lu-par-etapes.md) | Le parcours du joueur se lit par étapes, avec les calculs de l'export et d'« À vérifier » |

@@ -44,6 +44,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 |---|---|---|
 | un bouton, un levier, un code, une plaque, un capteur | Interactions › **Actionneurs** | [mécanismes](../10-mecanismes.md), [93](../93-onglet-actionneurs.md) |
 | « quand ceci, si cela, faire ceci » | **Orchestrer** | [logique](logique.md) |
+| voir l'ordre des pièces et ce qui ouvre chaque porte | Orchestrer › onglet **Parcours du joueur** | [230](../230-parcours-du-joueur.md) |
 | une énigme déjà câblée | Orchestrer › « + Énigme, autre… » : Simon, course, trois boutons dans l'ordre, deux plaques, alarme, nombre secret… | [200](../200-lab-refaire-les-niveaux.md) |
 | une borne d'arcade | Interactions › **Mini-jeux** : 27 jeux, du plus simple au plus dur | [86](../86-mini-jeux-fenetre-commune.md), [115](../115-fiche-des-mini-jeux.md), [94](../94-borne-arcade-parametrique.md) |
 | une table d'énigme (optique, relais, engrenages, Grafcet, neurones…) | Mini-jeux, Catalogue › Assemblages | [194](../194-tables-d-enigme.md), [164](../164-table-a-composants.md) |

@@ -92,6 +92,6 @@ Sans réseau, un message de téléphone attend. Seul le téléphone permet au jo
 ## Pièges connus
 
 - « Devient vraie » ne part pas si la condition l'est déjà au début du niveau.
-- « À vérifier » signale ce que rien ne lance et ce qui manque. Ne rien signaler ne prouve pas que le niveau se termine : le jouer.
+- « À vérifier » signale ce que rien ne lance, ce qui manque, et une clé placée derrière sa propre porte ([parcours du joueur](../230-parcours-du-joueur.md)). Ne rien signaler ne prouve pas que le niveau se termine : le jouer.
 - Une porte n'a pas de déclencheur « tant que ». Pour un état qui dure, prendre un lien d'état.
 - `automatiser` dans une adresse ou un ancien texte désigne Orchestrer.
