@@ -191,7 +191,17 @@
 .duct-look[aria-pressed="true"], .duct-ends button[aria-pressed="true"], .duct-gauges button[aria-pressed="true"], .duct-end-pick[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
 .duct-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .duct-ends button { display: flex; align-items: center; gap: 4px; min-height: 0; margin: 0; padding: 3px 4px; font-size: 11px; line-height: 1.1; text-align: left; white-space: normal; }
+/* Three choices on one line: their icon over their name. */
+.duct-ends.duct-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.duct-ends.duct-three button { flex-direction: column; gap: 1px; padding: 4px 2px; text-align: center; }
+.duct-mouth { display: grid; gap: 3px; font-size: 12px; }
 .duct-ends button b { flex: none; width: 1.1em; text-align: center; }
+/* Lot CONDUITS-23: the hatches inside a duct, by access level. */
+.duct-levels { display: flex; align-items: center; gap: 3px; font-size: 11px; }
+.duct-levels span { flex: 1; }
+.duct-levels button { min-height: 0; min-width: 26px; margin: 0; padding: 3px 0; }
+.duct-levels button[aria-pressed="true"], .duct-gate-pick[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
+.duct-gate-pick { flex: 1; min-height: 0; margin: 0; padding: 3px 6px; font-size: 11px; text-align: left; white-space: normal; }
 .duct-chosen-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .duct-chosen-head .duct-remove { flex: none; margin: 0; padding: 2px 8px; }
 .duct-end-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }

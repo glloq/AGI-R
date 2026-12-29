@@ -3,9 +3,9 @@
 // duct, brought by itself onto what is already there. Pure (tested in Node).
 import { planSegments, type Segment } from './floor-plan';
 import { roomFloorY } from './room-rects';
-import { DUCT, ductHeight, ductLevels, ductSpan, type PlanDuct } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductSpan, gateRoom, type PlanDuct } from './floor-plan-ducts';
 import { storeyCount, storeyElevation, storeyPlan } from './floor-plan-storeys';
-import { joinPoints, snapTo } from './duct-edit';
+import { joinPoints, sideAt, snapTo } from './duct-edit';
 import type { GuideShape } from './duct-glow';
 import type { FloorPlan } from './room';
 
@@ -175,3 +175,25 @@ export function wallGlow(plan: FloorPlan, spot: WallSpot, width: number, height:
 export const spotWords = (spot: WallSpot) => `${spot.level > 0.005 ? `à ${cm(spot.level)} du sol` : 'au sol'}${spot.onto.filter(name => name !== 'au sol').map(name => `, ${name}`).join('')}`;
 /** The inside of a duct, as a place of a wall takes it. */
 export const spotSize = (duct: PlanDuct) => ({ width: ductSpan(duct).WIDTH, height: ductHeight(duct) });
+
+/**
+ * Where a hatch goes inside a duct (lot CONDUITS-23) for a pointer over it at `at`: on the side it is
+ * over, brought onto the middle of a wall the duct crosses or of the side, else by the grid, and kept
+ * where there is room for it. Undefined when that side has none (`skip`: the hatch being moved).
+ */
+export function gateSpot(plan: FloorPlan, duct: PlanDuct, at: Point, { grid = 0.05, skip }: { readonly grid?: number; readonly skip?: number | undefined } = {}): { readonly side: number; readonly at: number; readonly onto?: string } | undefined {
+  const found = sideAt(duct.points, at);
+  if (!found) return undefined;
+  const level = storeyPlan(plan, duct.storey ?? 0);
+  const [a, b] = [duct.points[found.side]!, duct.points[found.side + 1]!];
+  const k = Math.abs(a[1] - b[1]) < EPS ? 0 : 1;
+  const way = Math.sign(b[k] - a[k]);
+  const length = Math.abs(b[k] - a[k]);
+  const walls = planSegments(level).filter(item => item.axis === (k ? 'x' : 'z') && a[1 - k]! > item.from && a[1 - k]! < item.to).map(item => ({ at: (item.line - a[k]) * way, name: 'dans l’épaisseur du mur' }));
+  const free = gateRoom(duct, found.side, level.ducts, skip);
+  if (!free.length) return undefined;
+  const onto = nearest(found.at, [...walls, { at: length / 2, name: 'au milieu du côté' }].filter(item => free.some(([low, high]) => item.at >= low && item.at <= high)));
+  const wanted = onto?.at ?? snapTo(found.at, grid);
+  const held = free.map(([low, high]) => Math.min(high, Math.max(low, wanted))).sort((x, y) => Math.abs(x - wanted) - Math.abs(y - wanted))[0]!;
+  return { side: found.side, at: snapTo(held, 0.001), ...(onto ? { onto: onto.name } : {}) };
+}

@@ -735,6 +735,17 @@ export function withSideExtras(plan: FloorPlan, id: string, count: number, from:
   }) };
 }
 
+/** What a duct carries at places of its sides (openings, inside hatches), each moved with its side or gone. */
+type Placed = { readonly side: number; readonly at: number };
+export function movePlaced<D extends FloorPlan['ducts'][number]>(duct: D, move: (item: Placed) => Placed | undefined): D {
+  const all = <T extends Placed>(list: readonly T[]) => list.flatMap(item => {
+    const to = move(item);
+    return to ? [{ ...item, side: to.side, at: Math.round(to.at * 1000) / 1000 }] : [];
+  });
+  return { ...duct, ...(duct.openings ? { openings: all(duct.openings) } : {}), ...(duct.hatches ? { hatches: all(duct.hatches) } : {}) };
+}
+const withPlaced = (plan: FloorPlan, id: string, move: (item: Placed) => Placed | undefined): FloorPlan => ({ ...plan, ducts: plan.ducts.map(item => (item.id === id ? movePlaced(item, move) : item)) });
+
 /** A point added on a side of a duct (PL-19), where it was clicked: the side is cut in two, at the height of its start. */
 export function insertDuctPoint(input: FloorPlanInput, id: string, side: number, at: Point): { plan: FloorPlan; index: number } | { reason: string } {
   const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
@@ -753,10 +764,10 @@ export function insertDuctPoint(input: FloorPlanInput, id: string, side: number,
   const fans = duct.fans?.map(item => (item > side ? item + 1 : item));
   // Openings (PL-21): those after the new point move one side on, or onto its second half.
   const cut = Math.abs(t - (alongX ? a[0] : a[1]));
-  const openings = duct.openings?.map(item => (item.side > side ? { ...item, side: item.side + 1 } : item.side === side && item.at > cut ? { ...item, side: side + 1, at: Math.round((item.at - cut) * 1000) / 1000 } : item));
+  const placed = (item: Placed): Placed => (item.side > side ? { ...item, side: item.side + 1 } : item.side === side && item.at > cut ? { side: side + 1, at: item.at - cut } : item);
   const parsed = floorPlanSchema.parse(input);
   const extras = withSideExtras(parsed, id, points.length - 1, next => (next <= side ? next : next - 1));
-  const made = setDuctLayout(openings ? { ...extras, ducts: extras.ducts.map(item => item.id === id ? { ...item, openings } : item) } : extras, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
+  const made = setDuctLayout(withPlaced(extras, id, placed), id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
   return 'reason' in made ? made : { plan: made.plan, index: side + 1 };
 }
 
@@ -777,14 +788,13 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
   const first = index === 0;
   const last = index === duct.points.length - 1;
   const firstLength = !first && !last ? Math.hypot(duct.points[index]![0] - duct.points[index - 1]![0], duct.points[index]![1] - duct.points[index - 1]![1]) : 0;
-  const openings = duct.openings?.flatMap(item => {
-    if (first) return item.side === 0 ? [] : [{ ...item, side: item.side - 1 }];
-    if (last) return item.side === index - 1 ? [] : [item];
-    if (item.side < index) return [item];
-    return [{ ...item, side: item.side - 1, ...(item.side === index ? { at: Math.round((item.at + firstLength) * 1000) / 1000 } : {}) }];
-  });
+  const placed = (item: Placed): Placed | undefined => {
+    if (first) return item.side === 0 ? undefined : { ...item, side: item.side - 1 };
+    if (last) return item.side === index - 1 ? undefined : item;
+    return item.side < index ? item : { side: item.side - 1, at: item.side === index ? item.at + firstLength : item.at };
+  };
   const plan = withSideExtras(floorPlanSchema.parse(input), id, points.length - 1, next => (next < gone ? next : next + 1));
-  const base = openings ? { ...plan, ducts: plan.ducts.map(item => item.id === id ? { ...item, openings } : item) } : plan;
+  const base = withPlaced(plan, id, placed);
   return setDuctLayout(base, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
 
@@ -819,10 +829,9 @@ export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added:
   // side merged into a longer one keeps its openings, further along).
   const shift = end ? 0 : straight ? added.length - 1 : added.length;
   const longer = straight && !end ? Math.hypot(added[0]![0] - joint[0], added[0]![1] - joint[1]) : 0;
-  const openings = duct.openings?.map(item => ({ ...item, side: item.side + shift, ...(longer && item.side === 0 ? { at: round(item.at + longer) } : {}) }));
   const fans = duct.fans?.map(item => item + shift);
   const extras = withSideExtras(plan, id, points.length - 1, side => (side - shift >= 0 && side - shift < duct.points.length - 1 ? side - shift : undefined));
-  const base = { ...extras, ducts: extras.ducts.map(item => (item.id === id ? { ...item, ...(openings ? { openings } : {}) } : item)) };
+  const base = withPlaced(extras, id, item => ({ side: item.side + shift, at: item.side === 0 ? item.at + longer : item.at }));
   const flat = allLevels.every(value => Math.abs(value) < EPS);
   return setDuctLayout(base, id, { points, ...(flat && !duct.levels ? {} : { levels: allLevels }), ...(fans ? { fans } : {}) });
 }
@@ -876,9 +885,20 @@ export function softenDuctPoint(input: FloorPlanInput, id: string, index: number
   const next = [...levels.slice(0, index), round(levels[index]! - g1 * reach), round(levels[index]! + g2 * reach), ...levels.slice(index + 1)];
   // The sides after the point move on by one; the new middle side continues the first one.
   const fans = duct.fans?.map(item => (item >= index ? item + 1 : item));
-  const openings = duct.openings?.map(item => (item.side >= index ? { ...item, side: item.side + 1, ...(item.side === index ? { at: round(Math.max(0, item.at - reach)) } : {}) } : item));
   const extras = withSideExtras(plan, id, points.length - 1, side => (side < index ? side : side === index ? index - 1 : side - 1));
-  const base = { ...extras, ducts: extras.ducts.map(item => (item.id === id ? { ...item, incline: true as const, ...(openings ? { openings } : {}) } : item)) };
+  const base = { ...extras, ducts: extras.ducts.map(item => (item.id === id ? { ...movePlaced(item, one => (one.side >= index ? { side: one.side + 1, at: one.side === index ? Math.max(0, one.at - reach) : one.at } : one)), incline: true as const } : item)) };
   const made = setDuctLayout(base, id, { points, levels: next, ...(fans ? { fans } : {}) });
   return 'reason' in made ? made : { plan: made.plan, index };
+}
+
+/** The hatches inside a duct (lot CONDUITS-23) replaced: checked with the plan, or the reason they cannot be. */
+export function setDuctGates(input: FloorPlanInput, id: string, hatches: NonNullable<FloorPlan['ducts'][number]['hatches']>): { plan: FloorPlan } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  if (!plan.ducts.some(item => item.id === id)) return { reason: 'Ce conduit n’existe plus.' };
+  return checked(() => ({ ...plan, ducts: plan.ducts.map(item => {
+    if (item.id !== id) return item;
+    const { hatches: _old, ...rest } = item;
+    void _old;
+    return hatches.length ? { ...rest, hatches: [...hatches] } : rest;
+  }) }));
 }

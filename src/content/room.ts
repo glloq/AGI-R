@@ -100,11 +100,12 @@ const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 /** Designs of a moving belt (lot TAPIS-2, content/conveyor-look.ts); absent: chevrons. */
 const beltLook = z.enum(['ribs', 'slats', 'rollers', 'links', 'arrows']);
 /** Look and way of a duct's hatch (lot AC-5): every field optional, `{}` the plain rising panel. */
-const hatchStyle = z.strictObject({
+const hatchLook = {
   look: z.optional(z.enum(['grate', 'flap'])),
   slide: z.optional(z.enum(['down', 'left', 'right'])),
   tint: z.optional(color),
-});
+};
+const hatchStyle = z.strictObject(hatchLook);
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
 const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined || POSTER_ID.test(id);
 const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
@@ -1241,6 +1242,17 @@ export const floorPlanSchema = z.strictObject({
      * `tint`. Only where `hatch` is set; a floor hatch keeps its look. Optional, no migration.
      */
     hatchStyle: z.optional(z.tuple([hatchStyle, hatchStyle])),
+    /**
+     * Hatches across its inside (lot CONDUITS-23, greg 2026-12-29 « trappes avec des niveaux d'accès
+     * dans les conduits »), on side `side`, `at` metres from the side's start; `n` names its parts, whatever
+     * the others become. Shut until a signal opens it (absent), as R-01 comes (`auto`), or through
+     * the reaction that reads its access level as it comes (`level`). Optional, no migration.
+     */
+    hatches: z.optional(z.array(z.strictObject({
+      n: z.int().check(z.minimum(1), z.maximum(99)), side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100),
+      opens: z.optional(z.enum(['auto', 'level'])),
+      ...hatchLook,
+    })).check(z.maxLength(8))),
     /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.

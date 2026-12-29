@@ -154,6 +154,15 @@ export const trapGrateLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct
 export const keyHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
   .filter(end => duct.hatch?.[end] && duct.hatchKey?.[end])
   .map(end => ({ from: `plan-duct-${duct.id}-reader-${end + 1}`, to: `plan-duct-${duct.id}-hatch-${end + 1}` })));
+/** The wires of the hatches inside the ducts that open as R-01 comes (lot CONDUITS-23). */
+export const gateLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => (duct.hatches ?? [])
+  .filter(item => item.opens === 'auto')
+  .map(item => ({ from: gateId(duct.id, item.n, 'gatezone'), to: gateId(duct.id, item.n) })));
+/** A part of a hatch inside a duct (lot CONDUITS-23): its leaf, the volume R-01 comes in, or its casing. */
+export const gateId = (duct: string, n: number, part: 'gate' | 'gatezone' | 'gatebox' = 'gate') => `plan-duct-${duct}-${part}-${n}`;
+/** Whether a structure entity is the volume before a hatch inside a duct: a reaction reads it, wired or not. */
+export const isGateZone = (id: string) => /^plan-duct-.+-gatezone-\d+$/.test(id);
+
 /** Whether a structure entity is the reader of a hatch opened by an object (lot CD-4). */
 export const isHatchReader = (id: string) => /^plan-duct-.+-reader-\d+$/.test(id);
 
@@ -632,7 +641,7 @@ const cm = (value: number) => Math.round(value * 100);
  * as wide as the duct, and end in rooms; between, they may run outside the rooms (PL-10d), never
  * in a wall's thickness; no pillar or interior wall in the way.
  */
-export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans' | 'capped' | 'openings'>, around: DuctSurroundings): string | undefined {
+export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans' | 'capped' | 'openings' | 'hatches'>, around: DuctSurroundings): string | undefined {
   const { HALF, OUTER, WIDTH } = ductSpan(duct);
   const sides = ductSides(duct);
   for (const [index, side] of sides.entries()) {
@@ -734,7 +743,7 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
     }
   }
   if (new Set(duct.fans ?? []).size !== (duct.fans ?? []).length) return 'a deux ventilateurs sur le même côté.';
-  const opened = openingProblem(duct, around);
+  const opened = openingProblem(duct, around) ?? gateProblem(duct as PlanDuct, around);
   if (opened) return opened;
   // Its ends (PL-10b-3b): never buried in a raised floor; a way out through a floor fits in the
   // last side, under that floor.
@@ -922,6 +931,76 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
     } else if (opening.to && openingFall(place, around) !== 'dark') return `${name} en bas qui mène à un conduit : R-01 tombe déjà dans la pièce dessous.`;
     if (wallSlabs(around, place.level, place.level + ductHeight(duct as PlanDuct)).some(item => overlap(item, place.outer))) return `${name} dans un mur : posez-la dans une pièce ou dehors.`;
     if (places.some(other => other !== place && other.index === place.index && overlap(other.outer, place.outer))) return `${name} qui chevauche une autre ouverture.`;
+  }
+  return undefined;
+}
+
+/** Half the length a hatch inside a duct takes along it, its casing included (lot CONDUITS-23, m). */
+export const GATE_HALF = 0.06;
+/** How far apart two hatches of a duct stand at least, middle to middle (m). */
+const GATE_APART = 0.3;
+export type PlanGate = NonNullable<PlanDuct['hatches']>[number];
+
+/** Where a hatch inside a duct stands (lot CONDUITS-23). */
+export interface GatePlace { readonly gate: PlanGate; readonly axis: 'x' | 'z'; readonly along: number; readonly at: Point; readonly level: number; /** The way its side runs, toward the duct's arrival. */ readonly way: 1 | -1 }
+export function gatePlaces(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' | 'hatches'>): GatePlace[] {
+  const sides = ductSides(duct);
+  return (duct.hatches ?? []).flatMap(gate => {
+    const side = sides[gate.side];
+    if (!side) return [];
+    const way = direction(side) < 0 ? -1 as const : 1 as const;
+    const along = round((side.axis === 'x' ? side.from[0] : side.from[1]) + way * gate.at);
+    return [{ gate, axis: side.axis, along, at: side.axis === 'x' ? [along, side.from[1]] as Point : [side.from[0], along] as Point, level: levelAlong(duct, gate.side, along), way }];
+  });
+}
+
+/**
+ * The lengths of a side where a hatch may stand (lot CONDUITS-23), from its start: clear of its
+ * corners, climb, openings, fan, branches and other hatches (`skip`: the one being moved).
+ */
+export function gateRoom(duct: PlanDuct, index: number, ducts: readonly PlanDuct[], skip?: number): [number, number][] {
+  const { HALF, WIDTH } = ductSpan(duct);
+  const sides = ductSides(duct);
+  const side = sides[index];
+  if (!side) return [];
+  const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+  const way = direction(side);
+  const start = side.axis === 'x' ? side.from[0] : side.from[1];
+  const from = (value: number) => (value - start) * way;
+  // Clear of its corners, and of the duct an end is joined to.
+  const margin = (end: 0 | 1) => {
+    const joined = junctionAt(duct, end, ducts);
+    return GATE_HALF + (joined ? ductSpan(joined.duct).OUTER : 0);
+  };
+  let free: [number, number][] = [[index === 0 ? margin(0) : HALF + GATE_HALF, length - (index === sides.length - 1 ? margin(1) : HALF + GATE_HALF)]];
+  const taken = (middle: number, half: number) => {
+    free = free.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, middle - half)], [Math.max(a, middle + half), b]]);
+  };
+  const climb = sideClimb(duct, index);
+  if (climb) taken(from((climb.shell[0] + climb.shell[1]) / 2), (climb.shell[1] - climb.shell[0]) / 2 + GATE_HALF);
+  for (const opening of duct.openings ?? []) if (opening.side === index) taken(opening.at, (opening.length ?? OPENING_LENGTH) / 2 + GATE_HALF);
+  if (duct.fans?.includes(index)) taken(length / 2, WIDTH);
+  for (const other of duct.hatches ?? []) if (other.side === index && other.n !== skip) taken(other.at, GATE_APART);
+  for (const other of ducts) if (other.id !== duct.id) for (const end of [0, 1] as const) {
+    const met = junctionAt(other, end, ducts);
+    if (met?.duct.id !== duct.id || met.side !== index) continue;
+    const point = end ? other.points.at(-1)! : other.points[0]!;
+    taken(from(side.axis === 'x' ? point[0] : point[1]), ductSpan(other).OUTER + GATE_HALF);
+  }
+  return free.filter(([a, b]) => b >= a - EPS);
+}
+
+/** Why the hatches inside a duct cannot be (lot CONDUITS-23). */
+function gateProblem(duct: PlanDuct, around: DuctSurroundings): string | undefined {
+  const seen = new Set<number>();
+  for (const gate of duct.hatches ?? []) {
+    const name = `a une trappe intérieure (${gate.n})`;
+    if (seen.has(gate.n)) return `${name} en double.`;
+    seen.add(gate.n);
+    if (!duct.points[gate.side + 1]) return `${name} sur un côté qu’il n’a pas (côté ${gate.side + 1}).`;
+    if (!gateRoom(duct, gate.side, around.ducts ?? [], gate.n).some(([a, b]) => gate.at >= a - 0.002 && gate.at <= b + 0.002)) {
+      return `${name} sur un coude, une pente, une ouverture ou un embranchement : posez-la sur une partie droite et à plat.`;
+    }
   }
   return undefined;
 }
@@ -1465,6 +1544,21 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   }
   // Hatches: a leaf across the mouth, as wide as the inside, rising out of the way on a signal; at
   // a way out through the floor, a floor hatch flush with it, sliding under the floor.
+  // A leaf across its inside facing `-way` (lot AC-5, docs/93): a panel, a grille or a robot flap, in its colour, sliding the chosen way.
+  const leaf = (style: Omit<PlanGate, 'n' | 'side' | 'at'>, axis: 'x' | 'z', way: 1 | -1, at: Point, level: number, id: string, name: string): Entity => {
+    const model = style.look === 'grate' ? 'vent-cover' : style.look === 'flap' ? 'robot-flap' : undefined;
+    // Seen from there (facing -way along the axis), its right is +across for way +1 on z, -across on x.
+    const right = (axis === 'x' ? -way : way) as 1 | -1;
+    const sideways = style.slide === 'left' ? -right : style.slide === 'right' ? right : 0;
+    const across = round(WIDTH * 0.95 * sideways);
+    const travel: [number, number, number] = sideways ? (axis === 'x' ? [0, 0, across] : [across, 0, 0]) : [0, round(height * 0.95 * (style.slide === 'down' ? -1 : 1)), 0];
+    return {
+      id, label: `${model === 'vent-cover' ? 'Grille' : model ? 'Trappe robot' : 'Trappe'} ${name} · conduit ${ductName(duct.id)}`, structure: 'door', solid: true,
+      position: [at[0], round(level + height / 2), at[1]], size: axis === 'x' ? [0.03, height, WIDTH] : [WIDTH, height, 0.03],
+      ...(model ? { model, ...(axis === 'x' ? { yaw: way > 0 ? 1 : 3 } : way > 0 ? {} : { yaw: 2 }) } : {}),
+      color: style.tint ?? (model === 'robot-flap' ? '#d8822e' : model ? '#b9c2c7' : '#a3abb0'), mechanism: { type: 'door', travel },
+    } as Entity;
+  };
   ends.forEach(({ point, axis, way, exit, floor, parent }, end) => {
     if (!duct.hatch?.[end] || parent) return;
     if (exit) {
@@ -1477,25 +1571,46 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       } as Entity);
       return;
     }
-    const side = { axis };
     // At a wall mouth (PL-25), the leaf stands in the hole, flush with the room's face.
     const flush = mouths.some(mouth => mouth.end === end) ? -way * 0.016 : 0;
     const at: Point = axis === 'x' ? [round(point[0] + flush), point[1]] : [point[0], round(point[1] + flush)];
-    // Lot AC-5 (docs/93): a grille or a robot flap facing the room, in its colour, sliding the chosen way.
-    const style = duct.hatchStyle?.[end] ?? {};
-    const model = style.look === 'grate' ? 'vent-cover' : style.look === 'flap' ? 'robot-flap' : undefined;
-    // Seen from the room (facing -way along the axis), its right is +across for way +1 on z, -across on x.
-    const right = (axis === 'x' ? -way : way) as 1 | -1;
-    const sideways = style.slide === 'left' ? -right : style.slide === 'right' ? right : 0;
-    const across = round(WIDTH * 0.95 * sideways);
-    const travel: [number, number, number] = sideways ? (axis === 'x' ? [0, 0, across] : [across, 0, 0]) : [0, round(height * 0.95 * (style.slide === 'down' ? -1 : 1)), 0];
-    entities.push({
-      id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `${model === 'vent-cover' ? 'Grille' : model ? 'Trappe robot' : 'Trappe'} ${end + 1} · conduit ${ductName(duct.id)}`, structure: 'door', solid: true,
-      position: [at[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), at[1]], size: side.axis === 'x' ? [0.03, height, WIDTH] : [WIDTH, height, 0.03],
-      ...(model ? { model, ...(axis === 'x' ? { yaw: way > 0 ? 1 : 3 } : way > 0 ? {} : { yaw: 2 }) } : {}),
-      color: style.tint ?? (model === 'robot-flap' ? '#d8822e' : model ? '#b9c2c7' : '#a3abb0'), mechanism: { type: 'door', travel },
-    } as Entity);
+    entities.push(leaf(duct.hatchStyle?.[end] ?? {}, axis, way as 1 | -1, at, end ? levels.at(-1)! : levels[0]!, `plan-duct-${duct.id}-hatch-${end + 1}`, `${end + 1}`));
   });
+  // Hatches inside it (lot CONDUITS-23): a leaf across, its casing outside, and the volume R-01 comes in.
+  for (const { gate, axis, along, at, level, way } of gatePlaces(duct)) {
+    // Its face and its sides are those seen by R-01 going toward the arrival.
+    const door = leaf(gate, axis, -way as 1 | -1, at, level, gateId(duct.id, gate.n), `intérieure ${gate.n}`);
+    entities.push(door);
+    if (gate.opens) entities.push({
+      id: gateId(duct.id, gate.n, 'gatezone'), label: `Approche · trappe intérieure ${gate.n} · conduit ${ductName(duct.id)}`, structure: 'trigger', solid: false,
+      position: door.position, size: axis === 'x' ? [HATCH_APPROACH * 2, height, WIDTH] : [WIDTH, height, HATCH_APPROACH * 2], color: '#4cd9ff', mechanism: { type: 'zone' },
+    } as Entity);
+    // The casing: a collar round the shell, and the case its leaf slides into (none under the floor).
+    const travel = door.mechanism!.type === 'door' ? door.mechanism!.travel : [0, 0, 0];
+    const slid = axis === 'x' ? travel[2]! : travel[0]!;
+    const rim = 0.03;
+    const [bottom, top] = [round(Math.max(level - DUCT_SLAB, 0)), round(level + height + DUCT.shell)];
+    const middle = axis === 'x' ? at[1] : at[0];
+    // [across from, across to, low, high] of each box.
+    const boxes: [number, number, number, number][] = [
+      [middle - OUTER - rim, middle - OUTER, bottom, top + rim], [middle + OUTER, middle + OUTER + rim, bottom, top + rim], [middle - OUTER, middle + OUTER, top, top + rim],
+      ...(travel[1]! > 0 ? [[middle - HALF - rim, middle + HALF + rim, top + rim, round(level + height + travel[1]! + rim)] as [number, number, number, number]] : []),
+      ...(slid ? [[slid > 0 ? middle + OUTER + rim : middle - HALF + slid - rim, slid > 0 ? middle + HALF + slid + rim : middle - OUTER - rim, Math.max(bottom, level - rim), top] as [number, number, number, number]] : []),
+    ];
+    const [a0, a1] = [Math.min(...boxes.map(item => item[0])), Math.max(...boxes.map(item => item[1]))];
+    const [y0, y1] = [bottom, Math.max(...boxes.map(item => item[3]))];
+    const unit = (value: number, from: number, to: number) => Math.round((value - from) / (to - from) * 1e5) / 1e5;
+    entities.push({
+      id: gateId(duct.id, gate.n, 'gatebox'), label: `Encadrement · trappe intérieure ${gate.n} · conduit ${ductName(duct.id)}`, structure: 'lintel', solid: true, color: look.wall.tint,
+      surface: { material: look.wall.material, tint: look.wall.tint, ...(look.wall.scale ? { scale: look.wall.scale } : {}) },
+      position: axis === 'x' ? [along, round((y0 + y1) / 2), round((a0 + a1) / 2)] : [round((a0 + a1) / 2), round((y0 + y1) / 2), along],
+      size: axis === 'x' ? [GATE_HALF * 2, round(y1 - y0), round(a1 - a0)] : [round(a1 - a0), round(y1 - y0), GATE_HALF * 2],
+      colliders: boxes.map(([from, to, low, high]) => {
+        const [u0, u1, v0, v1] = [unit(from, a0, a1), unit(to, a0, a1), unit(low, y0, y1), unit(high, y0, y1)];
+        return axis === 'x' ? { min: [0, v0, u0], max: [1, v1, u1] } : { min: [u0, v0, 0], max: [u1, v1, 1] };
+      }),
+    } as Entity);
+  }
   // Self-opening hatches (lot CD-3): a volume round each, a metre on every side, drives its leaf.
   for (const end of [0, 1] as const) {
     if (!duct.hatch?.[end] || !duct.hatchAuto?.[end] || duct.hatchKey?.[end]) continue;
