@@ -1,10 +1,12 @@
 # AGI-R Lab — Cahier des charges technique définitif
 ## Atelier Personnages · V1
 
+**Révision de cadrage 1.1 — 29 décembre 2026 :** robots mobiles (aspirateur, AGV, AGV porte-palette, transpalette) explicitement prioritaires pour les premières tranches d'intégration. Voir [étude UX](etude-ui-ux-v1.md), [maquette V1.1](maquette-ui-v1.html) et [registre de décisions / travail](plan-de-travail.md). Les huit décisions initiales, la FSM et la physique R-01 restent obligatoires pour la livraison V1 complète.
+
 **Date :** 29 décembre 2026  
 **Projet :** glloq/AGI-R · TypeScript strict, Three.js, Vite  
 **Base auditée :** main, commit `09edf36286b168123fde6f3bfc382e6d60a6a7ab`  
-**Référence :** rapport AGI-R Audit Atelier Personnages, 29/12/2026.  
+**Référence :** [rapport AGI-R Audit Atelier Personnages, 29/12/2026 (archive)](audit-initial.md).  
 **Statut :** spécification à implémenter, pas une livraison de code. Les plages de réglage et limites nouvelles ci-dessous sont des conventions techniques proposées; les valeurs historiques explicitement indiquées sont relevées dans le code. Les tests et mesures sont des critères de recette, pas des résultats acquis.
 
 ---
@@ -186,11 +188,54 @@ La façade interroge `PUPPETS`, `puppetOf`, `mobileRobot`, `canCompanion`, méca
 | CLERK | Moments, dossier/contrôle, portes/sorties, gestes, mouvements du rig station fixe |
 | Z-PET | Réveil, proximité, interaction, moments, regard/paupières/oreilles, gestes et voix |
 | Robot chien | Companion : proximité, occlusion, suivi de tête et attente; gestes; route, détour, courier lorsqu'activés |
-| AGV/transpalette/aspirateur/drone | Route, évitement local, suivi/arrêt/retour, transport/livraison si compatible; ascenseurs ou vol existants |
+| Aspirateur `robot-vacuum` | Route, détour, suivi/arrêt/retour si Courier activé; tourelle et brosse visuelles du kit; **aucune charge** ni nettoyage de jeu inventé |
+| AGV `agv` | Route, détour, R-01 dessus, suivi/arrêt/retour, port et livraison de caisse, ascenseur si compatible |
+| AGV porte-palette `pallet-agv` | Idem selon sa géométrie et capacité de charge; R-01 dessus reconnu |
+| Transpalette `pallet-truck` | Route, détour, suivi/arrêt/retour, transport et livraison; pas de mode R-01 dessus ajouté |
+| Drone | Route avec vol, détour à hauteur actuelle, suivi/arrêt/retour, charge et changements d'étage selon système existant |
 | Slimes | Curieux/chasseur, visibilité, perte de vue, contact, patrouille, saut, ordres existants et état du moteur |
 | MOD / autres / modèle importé | Reconnaissance explicite de la famille, seules capacités réellement implémentées; pas de fiche fictive |
 
 Les contrôles de perception et de regard existants sont exposés; le système générique ne fournit pas un nouveau raycaster, suivi d'œil universel, combat, déplacement 3D autonome ou prise d'objet à une famille qui ne les possède pas. Le registre est extensible pour ces capacités ultérieures. Toute nouvelle capacité doit avoir un contrat de données, un ordre, un événement, un diagnostic et un test.
+
+### 5.1 Robots mobiles : profil spécialisé obligatoire, motricité mutualisée
+
+**Décision de cadrage 1.1.** L'aspirateur et l'AGV sont les deux premiers cas pilotes de motricité et du comportement générique (moindre complexité de rig). R-01 et le chien restent obligatoires : premier pour valider la conduite du joueur, second pour valider le mix locomotion/regard/gestes. CLERK, Z-PET, slime, drone, AGV porte-palette et transpalette restent couverts. Ne pas attendre la V2 pour les intégrer dans le registre.
+
+Source vérifiée au commit de base : `content/mobile-robots.ts`, `content/route-clips.ts`, `content/couriers.ts`, `content/room.ts`, `apps/platform-panel.ts`, `apps/way-tool.ts` (par l'appel `wayTracing.start` de la fiche), `runtime/detours.ts`, `runtime/couriers.ts`, docs [133](../133-robots-mobiles.md), [217](../217-robots-qui-contournent.md), [229](../229-robots-qui-suivent-et-portent.md).
+
+| Modèle | Vitesse nouveau trajet (m/s) | Rotation modèle (°/s) | Plus grand côté horizontal / masse maximale | R-01 dessus |
+|---|---:|---:|---|---|
+| `robot-vacuum` | 0,3 | 120 | Aucune charge | Non |
+| `agv` | 0,6 | 100 | 0,8 m / 80 kg | Oui |
+| `pallet-agv` | 0,8 | 100 | 1,3 m / 300 kg | Oui |
+| `pallet-truck` | 1,2 | 90 | 1,3 m / 300 kg | Non |
+| `quadruped` | 0,6 | 120 | 0,6 m / 12 kg | Non |
+| `drone` | 0,8 | 160 | 0,6 m / 8 kg | Non |
+
+Valeurs du registre `MOBILE_ROBOTS` (pas une nouvelle série de constantes). Les limites réelles de charge sont celles de `carryRefusal` : objet push-block, largeur et masse déclarée compatibles. La rotation et la rampe départ/freinage (0,5 s historique) sont des informations moteur en V1 pour PNJ mobiles ; ne pas leur appliquer le profil physique de R-01 ni les rendre modifiables sans API réellement consommée. `mobileRobot(entity)` filtre modèle/import/tilt ; ne pas en déduire une capacité depuis le nom du mesh. Un modèle personnalisé non reconnu ne reçoit aucun moteur implicite.
+
+**Deux zones de réglage indépendantes**, regroupées dans Mouvements :
+- **Déplacement** — `entity.route` : absent = pas de trajet autonome (un Courier peut néanmoins partir); `mode` cycle / signal / auto, avec `auto` (R-01 dessus) réservé à `mobileRobot.rides` pour une nouvelle config, sans effacer un ancien niveau qui le possède. Choisir le signal booléen réel (sélecteur existant), circuit fermé seulement en cycle, attente au départ/retour selon mode, vitesse, points/segments. Le robot est rendu solide en activant un trajet ou Courier, et n'est plus poussé/pris (réutiliser `travelling`, retirer le mécanisme/prise concernés selon l'actuel; expliciter avant commit). Réutiliser `movementSection` et le vrai traceur `wayTracing` / `way-tool.ts` ; **ne pas confondre avec `route-tool.ts`** (routes visuelles du décor : bandes, câbles, tuyaux…). Le clip synthétique `routeClipId` est reconstruit, pas enregistré comme geste distinct.
+- **Suivre et porter** — `entity.courier` : rien (champ absent), suit R-01, porte une caisse (si possible), sur demande (`courier` présent sans start). Distance 0,3–3 m (défaut 0,8), vitesse hors trajet 0,2–2 m/s ; si omise résolue par vitesse du trajet ou du modèle, l'UI existante initialise un Courier selon le trajet ou `NEW_COURIER`. Le sélecteur de caisse/dépose utilise `carriable`, `carryPlaces`, `carryRefusal`, `storeyWords` et les sources de réaction. Pour l'aspirateur, masquer transport et dépôt impossibles, mais garder suivre, rester, retour. La caisse portée reste un vrai objet du niveau. Le Courier peut fonctionner sans trajet ; ne pas forcer une route de 2 m. Si le départ sur demande est nécessaire à un bloc, proposer de l'activer explicitement et bloquer la suppression lorsqu'une règle l'utilise. Les deux éditions ne doivent pas se remplacer.
+- **Mouvements du modèle** — visualiser contrôles/canaux du rig (roues AGV, tourelle/brosse aspirateur, hélices drone, pattes chien); roue, tourelle ou brosse ne sont pas automatiquement des axes modifiables. Rien n'atteste d'un moteur de nettoyage, salissures, couverture de zone, cartographie SLAM, amarrage/recharge autonome ni yeux directionnels pour l'aspirateur : hors V1. Les canaux non indépendants restent consultables selon les données réelles disponibles.
+
+Contracter le réglage de trajet selon le schéma actuel (bornes de l'éditeur et du JSON distinctes lorsqu'existantes) :
+
+| Propriété existante | Contrat à reprendre |
+|---|---|
+| `route.points` | 1 à 12 points, hors départ implicite; offsets X/Z ±20 m, Y ±10 m; réutiliser les contrôles du traceur, pas une nouvelle grille monde |
+| `route.speed` / `legs[].speed` | 0,1–3 m/s, segment hérite si absent |
+| `route.dwell` / `legs[].wait` | curseur général actuel 0–10 s, schéma 0–30 s, attente par point 0–30 s; règles causales selon mode de trajet |
+| `route.closed` | Circuit cycle; ouvert = aller/retour selon le moteur, fermé = boucle |
+| `route.on` / `legs[].on` | Signal réel du Room; attente au feu vert sur points du cycle selon `routeClip`, ne pas suggérer une exécution active dans les modes où le moteur l'ignore |
+| `route.around` | absent = arrêt/attente; activé = 1–10 m de détour max (4 m initial dans UI), ce n'est pas un rayon de capteur |
+
+L'évitement `Detours` n'est pas Courier : arrêt 0,6 s, cherche à reprendre la route sans sauter un arrêt/signaux ou la fin, réessaie si aucun passage. Le moteur de recherche existant travaille dans un carré de 6,4 m à hauteur donnée; pas de rampe en détour, pas de raccourci aérien nouveau, collision non tournée. Courier utilise la même recherche, ne prend ni marche ni rampe; changement d'étage par ascenseur compatible, ou vol déjà géré. Les mobiles d'une chaîne de production gardent leur file et leurs priorités existantes. Exposer ces limites comme diagnostic, pas de calcul de trajectoire prédictif inventé dans l'UI.
+
+L'éditeur de réactions ne propose que les ordres Courier `follow/stay/return/carry/drop` valides et les événements `joins/loses/takes/delivers/stuck/home/waits/storey` réellement activés. Pour l'aspirateur, pas de `carry/drop/takes/delivers`. Ne pas considérer un obstacle sur le trajet ou le début/fin d'un segment comme un événement Courier : utiliser les conditions/signaux déjà présents, et la télémétrie du trajet lorsqu'elle existe. Les automatismes (trajet, circuit, attente, signal, détour et tâche) restent listés dans Orchestrer qu'une FSM soit active ou non.
+
+En vue centrale, le plan nominal peut afficher départ, points, segments, réglages hérités, cible réelle et superpositions de diagnostic. Un point sélectionné ouvre précisément X/Y/Z, vitesse/attente facultatives et source de signal dans le volet droit ; un ajout/suppression de point maintient le tableau legs aligné, les refs et undo. Les cliqués, glissés et aides réemploient le traceur actuel. Ne pas présenter un calcul théorique comme la distance effectivement parcourue, ni faire tourner une deuxième simulation pour la prévisualisation.
 
 ## 6. Moteur comportemental générique V1 (obligatoire)
 
@@ -331,7 +376,11 @@ Priorité fonctionnelle : contraintes physiques/limites du rig > commande explic
 
 **Slime hostile (moteur existant conservé)** : états ASSOUPI, VIGILANT, RECHERCHE/RETOUR définis à partir des événements et ordres du slime (`wake`, `sleep`, `home`…), sans ajouter une trajectoire maison. Un contact déclenche une réaction visible d'Orchestrer qui décide la conséquence de jeu; la catégorie hostile seule ne la crée pas.
 
-**AGV neutre** : attente → transport sur signal → livraison à l'étage → retour; `courier.takes/delivers/waits/storey/home` réellement disponibles. Limites de caisse et ascenseur préservées.
+**Aspirateur (pilote simple, sans FSM)** : poser un robot-vacuum, circuit ouvert puis fermé, régler vitesse/attentes, obstacle avec détour désactivé puis activé; le robot attend ou reprend selon `Detours`. Vérifier animation visuelle tourelle/brosse existante, absence de transport, sauvegarde/reprise pendant détour. Tester ensuite Courier sur demande, suivi R-01, rester, retour; ne proposer aucun événement de livraison. Optionnellement copier un exemple FSM (condition du signal → ordre follow → loses/ordre retour → home), avec activation Courier explicite. Aucun état de nettoyage inventé.
+
+**AGV neutre (pilote transport)** : départ autonome/signal et trajet point par point, attente sur signal en cycle; sur demande, condition vraie → ordre carry → livraison sur plaque ou à l'étage → ordre retour; `courier.takes/delivers/waits/storey/home` réellement disponibles. Tester refus caisse (largeur/masse), R-01 dessus seulement modèles compatibles, ascenseur et collision préservés. Contrôler que Courier reprend le trajet sans double autorité ni répéter un bloc à l'entrée.
+
+**Variantes mobiles** : AGV porte-palette/transpalette : leurs propres limites et modèles, R-01 dessus uniquement selon rides; drone : vols/étages existants; chaîne de production : file préservée; copier une config remappe caisse, signal, destination et bloc, et refuse les capacités incompatibles.
 
 **CLERK / Z-PET** : exemple non mobile utilisant ses événements/gestes, sans afficher Navigation inactive. Le mode capacitaire évite de donner au guichet les ordres d'un drone.
 
@@ -448,9 +497,9 @@ Les lots permettent des revues et tests locaux; **la V1 n'est déclarée termin�
 
 | Lot | Tâches | Livrable / critère de sortie |
 |---|---|---|
-| PERS-A — Navigation et socle | Coordinateur ateliers, liste, sélection R-01, route et liens, lazy-load, restauration | Tranche UI utilisable avec chien et R-01; en-tête et Tester conformes |
-| PERS-B — Réglages mutualisés | Chien, CLERK, Z-PET, slime et mobiles; gestes, trajets, perception, interactions; résumés dans Construire | Édition réciproque cohérente, anciennes cartes inchangées, aucune capacité fictive |
-| PERS-C — FSM principale | Schémas stricts, machine bornée, événements/ordres/conditions, bloc d'entrée, UI états et liens, référence/export/snapshot | Scénarios chien/slime/AGV/CLERK/Z-PET, déterminisme et logique visible |
+| PERS-A — Navigation et socle | Coordinateur ateliers, liste, sélection R-01, route et liens, lazy-load, restauration | Tranche UI utilisable avec aspirateur et AGV (trajet), R-01 (fiche) et chien (sélection); en-tête et Tester conformes |
+| PERS-B — Réglages mutualisés | Aspirateur/AGV d'abord : route, tâche Courier, variations et limites; puis chien, CLERK, Z-PET, slime, drone; gestes, perception, interactions et résumés dans Construire | Édition réciproque cohérente, anciennes cartes inchangées, aucune capacité fictive |
+| PERS-C — FSM principale | Schémas stricts, machine bornée, événements/ordres/conditions, bloc d'entrée, UI états et liens, référence/export/snapshot | Pilote aspirateur et AGV puis scénarios chien/slime/CLERK/Z-PET et variantes mobiles, déterminisme et logique visible |
 | PERS-D — Physique R-01 | Profil résolu, conduite, boost, traction, saut, aspect inertiel/suspension, test réel, réinitialisation | Valeurs historiques inchangées au défaut; surcharges effectives par forme et export/reprise |
 | PERS-E — Coordination et diagnostic | Propriétaires des canaux, traçage, alertes, conflit de commandes, vue perception et suivi, moniteur | Démonstration marche/regard/geste/reprise et diagnostic fidèle au runtime |
 | PERS-F — Recette finale | Tests intégration, compatibilité, budget, scènes Complexe, docs/ADR, nettoyage UI | Tous les critères d'acceptation atteints; pas de module fictif, ni de test sauté |
@@ -467,11 +516,16 @@ PERS-C et PERS-D peuvent être des lots autonomes après PERS-A/B (fichiers dist
 | UI-04 | Modifier portée/attente/courier depuis Personnages puis Construire/Orchestrer | Même document et même phrase, undo/redo unique |
 | UI-05 | Geste associé à animation, voix ou réaction complexe/inactive | Le bon clip s'ouvre; conditions, activation, voix et règles sont préservées |
 | UI-06 | Tester depuis Personnages; Éditer puis tester un autre atelier | Vrai Player, rendu/clavier corrects, acteur et volet restitués |
+| MOB-01 | Aspirateur : trajet 1…12 points, cycle ouvert/fermé/signal, vitesse et attentes héritées, annuler/retirer un point | Trajet unique, legs et refs alignés, mêmes champs Construire et Animer |
+| MOB-02 | Obstacle devant aspirateur/AGV, détour désactivé puis activé, sauvegarde et reprise | Attente/reprise réelles, aucun saut de point bloquant, aucune télémétrie fictive |
+| MOB-03 | Aspirateur sur demande : suivi, arrêt, retour avec et sans trajet; inspecteur de transport | Courier distinct du trajet, pas de port/livraison ou de commande invalide, réglage visible Orchestrer |
+| MOB-04 | Comparer AGV / porte-palette / transpalette / drone : charge compatible, largeur/masse/refus, signal, R-01 dessus, ascenseur | Limites de registre, collision et file de production préservées, conditions et refus explicites |
+| MOB-05 | Copier trajet / tâche / preset FSM, changer modèle, supprimer signal/caisse, undo, export-reprise | Renvoi aux dépendances existantes, remappage atomique, pas de charge déduite par nom de modèle |
 | FSM-01 | Graphe simple initial→suite, blocs d'entrée | Entrée initiale une fois, appels une fois par transition, sans moteur d'action parallèle |
 | FSM-02 | Deux événements simultanés, priorités égales/différentes, temporisation et garde | Résolution stable, une transition/tick; absence d'événement perdu |
 | FSM-03 | Ordre explicite pendant transition, cycle A↔B, ordre même état | Ordre au tick suivant, pas de récursion, no-op correct |
 | FSM-04 | Bloc désactivé, référence manquante, garde/once, retour ou sortie | Refus/avertissement fidèle, pas de lancement hors règles |
-| FSM-05 | Chien marche/regarde, geste des pattes, reprise; AGV charge/ascenseur; slime et guichet | Les familles existantes exécutent les capacités, aucun mouvement fictif ou double |
+| FSM-05 | Chien marche/regarde, geste des pattes, reprise; aspirateur suivi/retour optionnel; AGV charge/ascenseur; slime et guichet | Les familles existantes exécutent les capacités, aucun mouvement fictif ou double |
 | FSM-06 | Sauvegarde/reprise à l'entrée/attente/transition | État, délai, commandes et événements repris de façon déterministe sans réexécution |
 | FSM-07 | Copier personnage et blocs; supprimer état/cible/réaction | Références remappées, refus clair ou retrait atomique et undo |
 | FSM-08 | Export réduit d'un bloc uniquement appelé par FSM | Bloc, clips et dépendances gardés, comportement identique |
@@ -489,7 +543,7 @@ PERS-C et PERS-D peuvent être des lots autonomes après PERS-A/B (fichiers dist
 Tests à modifier/ajouter (noms de nouveaux tests indicatifs) :
 - Tests unitaires `character-behavior.test.ts`, `character-behavior-save.test.ts`, `character-refs.test.ts`, `robot-physics.test.ts`, parité conduite et validation/schéma/export. Étendre `companion.test.ts`, `robots-courier.test.ts`, `robots-etages.test.ts`, `slime-scheduler.test.ts`, `entity-uses.test.ts`, tests robot/terrain/modes/animation appropriés.
 - Playwright : `lab-ateliers-bar.spec.ts`, `test-from-ateliers.spec.ts`, `robot-inspecteur.spec.ts`, `robots-mobiles.spec.ts`, `animer-clerk.spec.ts`, `z-pet.spec.ts`, `liens-slime.spec.ts`, `tests/e2e/ui.ts` et nouveaux scénarios Personnages.
-- Complexe : une zone d'essai avec chien, AGV, slime, CLERK/Z-PET; points de suivi, caisse, obstacle, ascenseur et piste de physique R-01 (sol neutre, sol glissant, pente, obstacle de saut). Respecter structure de la carte, plafonds et règles d'ajout de parties. Ne jamais modifier pour convenance un niveau de campagne validé.
+- Complexe : une zone d'essai avec aspirateur, AGV, AGV porte-palette/transpalette, chien, slime, CLERK/Z-PET et drone si compatible avec la scène; points de suivi, caisse, obstacle, ascenseur et piste de physique R-01 (sol neutre, sol glissant, pente, obstacle de saut). Respecter structure de la carte, plafonds et règles d'ajout de parties. Ne jamais modifier pour convenance un niveau de campagne validé.
 - Exécuter typecheck, lint, tests unitaires, tests ciblés UI, build, `npm run budget:game`, `npm run budget:parts`, puis suite navigateur complète avant fusion. Utiliser la règle de tests ciblés du dépôt pendant les itérations. Indiquer commandes, résultats réels, défauts résiduels.
 - Actualiser docs/références (Lab, capacités, logique, robot, aides et chemins UI), ADR et rapports status/couts conformément aux garde-fous du dépôt. Sur chaque évolution visible publier aperçu de branche selon le workflow existant et fournir trois gestes de recette.
 
