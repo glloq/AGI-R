@@ -5,7 +5,7 @@
  * are pinned over the view of Construire. Never in play: the test shows none, the game file has none.
  */
 import './note-tool.css';
-import { newNoteId, NOTE_LIMITS, noteColour, noteDate, notePlace, noteSignature, notesOf, noteTitle, sortedNotes, withNote, withoutNote, type AuthorNote } from '../content/author-notes';
+import { carriesNote, newNoteId, NOTE_LIMITS, noteColour, noteDate, notePlace, noteSignature, notesOf, noteTitle, sortedNotes, withNote, withoutNote, type AuthorNote } from '../content/author-notes';
 import type { Entity, Room } from '../content/room';
 import { pickHit } from '../runtime/editor-pick';
 import { keepAuthorName, readAuthorName } from './author-name';
@@ -35,9 +35,6 @@ export interface NoteHost {
 }
 
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
-
-/** What a note put on it goes along with: an object, not a wall, a floor or a large bare block. */
-const carries = (entity: Entity) => !entity.structure && Boolean(entity.model || entity.importedModel || entity.mechanism || Math.max(...entity.size) < 2.4);
 
 export function mountNoteTool(stage: HTMLElement, host: NoteHost) {
   let open = false;
@@ -228,7 +225,7 @@ export function mountNoteTool(stage: HTMLElement, host: NoteHost) {
     const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
     const hit = pickHit({ entities: [...host.surfaces()] }, origin, direction);
     if (!hit) return host.refused?.('Cliquez un objet, un mur ou le sol.');
-    const spot = { at: notePlace(hit.point), ...(carries(hit.entity) ? { on: hit.entity.id } : {}) };
+    const spot = { at: notePlace(hit.point), ...(carriesNote(hit.entity) ? { on: hit.entity.id } : {}) };
     if (placing === 'move') {
       place(undefined);
       change(({ on: _on, ...note }) => { void _on; return { ...note, ...spot }; });

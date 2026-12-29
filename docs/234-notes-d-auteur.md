@@ -10,7 +10,7 @@ Lot NOTES-1, demandes de greg du 2026-12-29 : des notes d'auteurs posées dans l
 | Inspecteur | texte, « C'est fait », Déplacer, Supprimer |
 | Vue 3D et plan de Construire | une étiquette par note à faire, d'une couleur par auteur ; un clic l'ouvre |
 | Arborescence › Niveau › Notes d'auteur | la même liste ; un clic y amène la vue |
-| Pendant un test | **J** ou « Noter » : le test attend, on écrit, Entrée garde et le test reprend. La note est là où se trouve R-01 et attend dans Construire |
+| Pendant un test | **J** : la note va sur l'endroit du décor visé par la souris. Le test attend, on écrit, Entrée garde et le test reprend. « Noter », un écran tactile ou une souris hors du décor : le prochain clic dans la vue dit où. La note attend dans Construire |
 
 - Posée sur un objet, la note le suit. Si l'objet est retiré, elle reste à sa place.
 - « Signer » retient le nom de l'auteur dans son navigateur. Il est facultatif et jamais rempli tout seul.
@@ -25,6 +25,6 @@ Lot NOTES-1, demandes de greg du 2026-12-29 : des notes d'auteurs posées dans l
 
 ## Limites
 
-- Une note écrite pendant un test n'est attachée à aucun objet.
+- Pendant un test, la note posée sur un objet déjà déplacé se retrouve sur cet objet à sa place de départ, celle que montre Construire.
 - Les niveaux d'exemple ouverts dans le Lab montrent leurs notes à tout le monde : ce sont des fichiers publics.
 - Pas de réponse à une note : on complète son texte.

@@ -792,7 +792,15 @@ export function mount(host: HTMLElement) {
   let testNote: ReturnType<typeof mountTestNote> | undefined;
   const noteButton = host.querySelector<HTMLButtonElement>('[data-note-here]')!;
   const testing = () => (active && host.querySelector<HTMLElement>('[data-studio]')!.dataset.mode === 'play' ? session : undefined);
-  const noteHere = async () => {
+  /** Where the mouse is on the page: J puts the note on what it points at. A finger leaves nothing there. */
+  let pointer: readonly [number, number] | undefined;
+  const pointed = (event: PointerEvent) => { pointer = event.pointerType === 'touch' ? undefined : [event.clientX, event.clientY]; };
+  window.addEventListener('pointermove', pointed, { passive: true, capture: true });
+  const overView = () => {
+    const box = stage.querySelector('canvas')?.getBoundingClientRect();
+    return pointer && box && pointer[0] >= box.left && pointer[0] < box.right && pointer[1] >= box.top && pointer[1] < box.bottom ? pointer : undefined;
+  };
+  const noteHere = async (at?: readonly [number, number]) => {
     const { mountTestNote } = await labPart('Notes d’auteur', import('./test-note'));
     if (!mounted) return;
     testNote ??= mountTestNote(stage, {
@@ -810,10 +818,10 @@ export function mount(host: HTMLElement) {
         else write();
         notedRoom = room.id;
         recovery.noted({ ...room });
-        editStatus.textContent = 'Note gardée ici : vous la retrouverez dans Construire.';
+        editStatus.textContent = 'Note gardée à cet endroit : vous la retrouverez dans Construire.';
       },
     });
-    testNote.open();
+    testNote.open(at);
   };
   noteButton.onclick = () => void noteHere().catch(tellMissingChunk);
   const noteKey = (event: KeyboardEvent) => {
@@ -821,7 +829,7 @@ export function mount(host: HTMLElement) {
     if (event.target !== document.body && event.target !== stage.querySelector('canvas')) return;
     if (document.querySelector('dialog[open]')) return;
     event.preventDefault();
-    void noteHere().catch(tellMissingChunk);
+    void noteHere(overView()).catch(tellMissingChunk);
   };
   window.addEventListener('keydown', noteKey);
   stage.addEventListener('diagnostic', () => {
@@ -847,6 +855,7 @@ export function mount(host: HTMLElement) {
     editing?.dispose();
     testPanel?.dispose();
     window.removeEventListener('keydown', noteKey);
+    window.removeEventListener('pointermove', pointed, { capture: true });
     testNote?.dispose();
     freeSession();
   };

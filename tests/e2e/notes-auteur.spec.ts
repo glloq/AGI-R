@@ -90,9 +90,14 @@ test('Notes d’auteur : écrite pendant un test avec J, elle attend dans Constr
   await openTestRoom(page, fixtureRoom('salles/conduit'));
   const view = page.locator('.stage canvas[data-robot-model]');
   await view.focus();
+  // The mouse points at the floor, away from R-01.
+  const spot = await screen(view, [2, 0, 3]);
+  await page.mouse.move(...spot);
   await page.keyboard.press('j');
   const card = page.locator('[data-test-note]');
   await expect(card.locator('[data-test-note-text]')).toBeFocused();
+  const mark = (await page.locator('[data-test-note-mark]').boundingBox())!;
+  expect(Math.hypot(mark.x - spot[0], mark.y - spot[1])).toBeLessThan(4);
   // R-01's keys are letters here.
   await page.keyboard.type('Trop sombre près de zone');
   await page.keyboard.press('Enter');
@@ -101,7 +106,14 @@ test('Notes d’auteur : écrite pendant un test avec J, elle attend dans Constr
   // No pin over the game.
   await expect(page.locator('[data-note-pin]')).toHaveCount(0);
   // « Éditer » in the middle of a note keeps it.
+  // « Noter »: the mouse is on the button, the next click says where; Échap gives up.
   await page.locator('[data-note-here]').click();
+  await expect(page.locator('[data-test-note-ask]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-test-note-ask]')).toBeHidden();
+  await page.locator('[data-note-here]').click();
+  await expect(page.locator('[data-test-note-ask]')).toBeVisible();
+  await page.mouse.click(...spot);
   await expect(card.locator('[data-test-note-text]')).toBeFocused();
   await page.keyboard.type('Encore une');
   await page.locator('[data-edit-mode]').click();
