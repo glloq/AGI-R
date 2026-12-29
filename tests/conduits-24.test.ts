@@ -102,3 +102,24 @@ it('une bouche se passe en longeant la paroi : le cadre n’accroche plus', () =
   const room = roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } });
   for (const x of [-0.1, 0.1]) expect(drive([x, 0.01, 5], [[x, 1.5]], { room, seconds: 8 }).arrived, `${x}`).toBe(true);
 });
+
+describe('ce que les conduits ne savent pas faire, avec la raison donnée à l’auteur (docs/117 § 25)', () => {
+  const ROOM = singleRoomPlan(16, 10, 5).rooms[0]!;
+  const flat = { id: 'a', points: [[-5, 0], [5, 0]] };
+  const reasons = (ducts: object[], more: object = {}) => checkFloorPlan(floorPlanSchema.parse({ ...singleRoomPlan(16, 10, 5), ducts, ...more })).join(' ');
+  it.each<[string, object[], string, object?]>([
+    ['deux gabarits qui se rejoignent', [flat, { id: 'b', points: [[0, 3], [0, 0]], height: 0.6 }], 'même hauteur intérieure'],
+    ['deux largeurs qui se rejoignent', [flat, { id: 'b', points: [[0, 3], [0, 0]], width: 1 }], 'même largeur'],
+    ['une branche qui arrive à une autre hauteur', [flat, { id: 'b', points: [[0, 3], [0, 0]], elevation: 0.2 }], 'autre hauteur'],
+    ['deux conduits qui se croisent à la même hauteur', [flat, { id: 'b', points: [[0, 3], [0, -3]] }], 'croise un autre conduit'],
+    ['une branche sur une pente', [{ ...flat, levels: [0, 1.5], incline: true, capped: [false, true] }, { id: 'b', points: [[0, 4], [0, 0]], elevation: 0.75 }], 'sur sa pente'],
+    ['une pente de plus de 72°', [{ id: 'a', points: [[-1, 0], [1, 0]], levels: [0, 4.4], incline: true, capped: [false, true] }], 'trop raide'],
+    ['une ouverture sur une pente', [{ ...flat, levels: [0, 1.5], incline: true, capped: [false, true], openings: [{ side: 0, at: 5, face: 'top', grate: true }] }], 'partie à plat'],
+    ['une trappe intérieure sur une pente', [{ ...flat, levels: [0, 1.5], incline: true, capped: [false, true], hatches: [{ n: 1, side: 0, at: 5 }] }], 'droite et à plat'],
+    ['un ventilateur sur une pente', [{ ...flat, levels: [0, 1.5], incline: true, capped: [false, true], fans: [0] }], 'côté à plat'],
+    ['un conduit à travers une porte à battant', [{ id: 'a', points: [[0, 3], [0, -3]] }], 'battant', { rooms: [{ ...ROOM, id: 'n', x: -5, z: -5, width: 10, depth: 5 }, { ...ROOM, id: 's', x: -5, z: 0, width: 10, depth: 5 }], doors: [{ id: 'p', x: 0, z: 0, kind: 'door' }] }],
+    ['un téléporteur entre deux aspects', [{ ...flat, capped: [false, true] }, { id: 'b', points: [[-5, 3], [5, 3]], look: 'rust' }], 'aspect différent', { portals: [{ id: 't', from: 'a', to: 'b', fromEnd: 1, at: [0, 3] }] }],
+  ])('%s', (_, ducts, reason, more) => {
+    expect(reasons(ducts, more)).toContain(reason);
+  });
+});

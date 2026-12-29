@@ -40,10 +40,10 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-points', '2.5 -3.4,-1.5 -3.4');
   // Still on its arrival: one more click goes on, around a corner.
-  const [[cx, cy]] = await screen(view, [[-1.5, 0, -1.4]]) as [[number, number]];
+  const [[cx, cy]] = await screen(view, [[-1.5, 0, -0.8]]) as [[number, number]];
   await page.mouse.click(cx, cy);
   await page.keyboard.press('Enter');
-  await expect(view).toHaveAttribute('data-duct-points', '2.5 -3.4,-1.5 -3.4,-1.5 -1.4');
+  await expect(view).toHaveAttribute('data-duct-points', '2.5 -3.4,-1.5 -3.4,-1.5 -0.8');
   await expect(side.locator('[data-duct-item]')).toHaveCount(2);
 
   // Its style changed, kept for the next ducts.
@@ -262,8 +262,8 @@ test('Conduits : un pli de pente adouci d’un clic (CONDUITS-7b)', async ({ pag
   await page.mouse.click(d![0], d![1]);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
-  // A point in the middle, then its second side up by 10°: a crease at the point.
-  const [mid] = await screen(view, [[2.2, 0.39, -2.1]]);
+  // A point off its middle (its handle stands there), then its second side up by 10°: a crease at the point.
+  const [mid] = await screen(view, [[2.2, 0.39, -1.8]]);
   await page.mouse.click(mid![0], mid![1]);
   await side.locator('[data-duct-here="point"]').click();
   await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+$/);

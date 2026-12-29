@@ -74,7 +74,7 @@ export const DUCTS: readonly Duct[] = [
 export const SIGNS: readonly (readonly [id: string, text: string, at: readonly [number, number, number], facing: '-x' | '+x' | '-z' | '+z', storey?: 1])[] = [
   ['trappes', 'Trappes : bouton, auto,\nniveaux d’accès 1 2 3', [8, 0.4, 1.3], '-x'], ['bosse', 'Monte, à plat,\ndescend', [8, 0.4, 3], '-x'],
   ['grand', 'Grand gabarit,\ncâbles et tuyaux', [10, 0.66, 4.8], '-x'], ['tapis', 'Tapis, virages\nrelevés', [10, 0.66, 8.2], '-x'], ['tapis-te', 'Branche\nà tapis', [14.4, 0.66, 10.5], '+z'],
-  ['reseau', 'Réseau : deux\nbranches', [8, 0.4, 11.6], '-x'], ['reseau-te', 'Branche\nà l’équerre', [18, 0.4, 14], '+z'], ['reseau-pente', 'Branche en pente :\nen sortir seulement', [8, 1.2, 14], '-x'],
+  ['reseau', 'Réseau : deux\nbranches', [8, 0.4, 11.6], '-x'], ['reseau-te', 'Branche\nà l’équerre', [18, 0.4, 14], '+z'], ['reseau-pente', 'Branche en pente,\nentrée à 80 cm', [8, 1.2, 14], '-x'],
   ['pont', 'Passe au-dessus\ndu réseau', [23.5, 0.4, 7.4], '-z'], ['cul-ventilateur', 'Cul-de-sac :\nventilateur', [1.5, 0.45, 0.09], '+z'], ['cul-glissant', 'Cul-de-sac :\npente huilée', [3.7, 0.45, 0.09], '+z'],
   ['cul-teleporteur', 'Cul-de-sac :\ntéléporteur', [5.9, 0.45, 0.09], '+z'], ['chutes', 'Grille, piège\nà sens unique, trou', [27.3, 0.4, 1.8], '-z'], ['trou-noir', 'Trou noir : sort\ndans le réseau', [1.4, 0.4, 9], '-x'],
   ['gaine-bas', 'Sous la gaine\nde l’étage', [2, 0.4, 6], '-x'], ['montee', 'Monte à l’étage\nsur un tapis', [27, 0.45, DEPTH - 0.09], '-z'],

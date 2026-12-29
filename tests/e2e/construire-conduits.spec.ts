@@ -165,9 +165,9 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await page.mouse.click(fx, fy);
   await expect(side.locator('[data-duct-part="side-0"]')).toBeVisible();
   await side.locator('[data-duct-here="fall"]').click();
-  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.9');
   await side.locator('[data-duct-fall-to="0"]').selectOption('conduit-1');
-  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8>conduit-1');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.9>conduit-1');
   // Taken off again, one by one.
   await side.locator('[data-duct-fall-remove="0"]').click();
   await expect(view).toHaveAttribute('data-duct-falls', '');
