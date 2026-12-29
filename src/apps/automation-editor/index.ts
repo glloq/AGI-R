@@ -1060,6 +1060,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     else if (target.at === 'object') buildObject(target.entity);
     else if (target.at === 'dialogue') lab.dialogue?.(target.id);
     else if (target.at === 'keywords') lab.keywords?.();
+    else if (target.at === 'journey') { showView('mixed'); mixed?.show({ kind: 'journey' }); }
     else lab.objectives?.();
   }
   const mixedRoot = q('[data-auto-mixed]');

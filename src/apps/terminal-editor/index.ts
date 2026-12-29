@@ -11,7 +11,7 @@ import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
-import { renderDialogueEditor, renderDialogueModels, type DialogueEditorState } from './dialogue-editor';
+import { renderDialogueEditor, renderDialogueModels, showNode, type DialogueEditorState } from './dialogue-editor';
 import { dialogueCue, dialoguesFrom, withDialogueFrom } from '../../content/dialogue-object';
 import { threeColumns } from '../panel-columns';
 
@@ -24,6 +24,8 @@ export interface TerminalEditorHost {
   session(): Session;
   /** LIENS-1 (docs/140): opens a line of the logic in the atelier that edits it. */
   openLogic?(target: LogicOpen): void;
+  /** docs/231: every text this AI says in the level, in one list. */
+  openTexts?(who: AiCastId): void;
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
@@ -132,6 +134,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     sectionButtons.set(item.id, entry);
     ziaNav.append(entry);
   }
+  if (lab.openTexts) ziaNav.append(button('Relire tous ses textes ›', () => lab.openTexts!(castBar.chosen()), 'Tout ce que dit l’IA choisie dans le niveau, à la suite, à corriger sur place (Réglages du niveau › Textes)', { termTexts: '' }));
 
   function renderSections() {
     const who = castBar.chosen();
@@ -275,15 +278,26 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       render();
     },
     /** LIENS-1 (docs/140): « Quand le joueur écrit », the words an AI listens to. */
-    async openKeywords() {
-      tab = 'keywords';
+    async openKeywords(who?: AiCastId) {
       await setOn(true);
+      if (who) castBar.choose(who);
+      tab = 'keywords';
       render();
     },
-    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Orchestrer's « Dialogue » node). */
-    async openDialogue(id: string) {
+    /** docs/231: « Répliques types », on this one. */
+    async openReply(id: string) {
       await setOn(true);
+      tab = 'replies';
+      reply = id;
+      render();
+    },
+    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Orchestrer's « Dialogue » node), at one of its nodes if asked. */
+    async openDialogue(id: string, node?: string) {
+      await setOn(true);
+      const dialogue = room()?.dialogues?.find(item => item.id === id);
+      if (dialogue && node) castBar.choose(dialogue.who ?? 'zia');
       openDialogue(id);
+      if (dialogue && node) showNode(dialogueState, dialogue, node);
       render();
     },
     dispose() {

@@ -1,4 +1,4 @@
-import { memoryToken } from '../content/live-text';
+import { cutText, memoryToken, shownText, storedText } from '../content/live-text';
 import type { Memory } from '../content/reactions';
 
 /**
@@ -32,4 +32,23 @@ export function insertValueList(field: () => HTMLInputElement | HTMLTextAreaElem
     done();
   };
   return { node, fill };
+}
+
+/**
+ * VALEURS-2: makes a text field of its own kind show the memories by their names and save them by
+ * their identifiers, each line within `max` characters, and gives the list to put beside it.
+ */
+export function spokenValues(field: HTMLInputElement | HTMLTextAreaElement, memories: readonly Memory[], max = 200): HTMLSelectElement {
+  const save = field.onchange;
+  const change = () => {
+    field.value = field.value.split('\n').map(line => cutText(storedText(line.trim(), memories), max)).join('\n');
+    save?.call(field, new Event('change'));
+    // Still there when nothing was saved: the author reads names again.
+    field.value = shownText(field.value, memories);
+  };
+  field.value = shownText(field.value, memories);
+  field.onchange = change;
+  const list = insertValueList(() => field, () => memories, change);
+  list.fill();
+  return list.node;
 }

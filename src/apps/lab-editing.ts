@@ -2,6 +2,7 @@ import { mountLevelTitle } from './level-title';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
+import { mountArrangeBar } from './arrange-bar';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
 import { mountHandlingPanel } from './handling-panel';
@@ -97,6 +98,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
   });
   const tools = mountStudioTools(stage, editor, lab.session);
+  const arrangeBar = mountArrangeBar(stage, host.querySelector<HTMLElement>('[data-open-meshes]')!, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
   // the room); edit: catalogue, view and inspector.
@@ -151,7 +153,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: () => openTool('rooms'),
     openLights: () => void lightingPanel.open(),
     test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
-    export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
+    // By its button: the window reads the level again (sheet, what the game leaves out).
+    export: () => host.querySelector<HTMLButtonElement>('[data-open-export]')!.click(),
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => editor.selectRobot(),
@@ -208,6 +211,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       openTool('rooms');
     },
     selectRoute: id => editor.selectRoute(id),
+    chooseNote: id => {
+      levelDialog?.close();
+      editor.chooseNote(id, true);
+    },
     // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
     openOpening: id => {
       openTool('doors');
@@ -286,8 +293,9 @@ export function mountLabEditing(lab: LabEditingHost) {
         if (!mode) return;
         await mode.setOn(true);
         mode.open(target.clip);
-      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id);
-      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords();
+      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id, target.node);
+      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords(target.who);
+      else if (target.at === 'reply') await (await terminalsMode())?.openReply(target.id);
       else if (target.at === 'terminal') await (await terminalsMode())?.open(target.entity);
       else if (target.at === 'objectives') await openLevel('objectives');
       else await (await automationMode())?.showLine(target);
@@ -310,7 +318,8 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
+  const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic,
+    openTexts: who => void (async () => { await openLevel('texts'); levelDialog?.openTexts(who); })() })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -617,6 +626,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (impactTimer !== undefined) clearTimeout(impactTimer);
       modeWatch.disconnect();
       drag.abort();
+      arrangeBar.dispose();
       tools.dispose();
       disposed = true;
       releasePresses();

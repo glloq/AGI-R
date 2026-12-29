@@ -17,7 +17,7 @@ import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
  * 1. Edit-only data: terminal test scenarios and the place and note of dialogue nodes (docs/47 § 19),
  *    the author's note of the objectives, the library folder of animation clips, the groups of
  *    reactions, dialogues and tracks, locked tracks and their names, the LOD lock of a mesh, the
- *    anchors of a route and whether the Studio steers it round furniture (docs/54), the points of a
+ *    notes the authors left in the level (docs/234), the anchors of a route and whether the Studio steers it round furniture (docs/54), the points of a
  *    tube attached to an object (docs/55 § 8.1).
  * 2. What nothing uses or never runs: a memory, a saved motion, a camera or a clip (not started with
  *    the level) whose id no other part of the level names; a reaction turned off and a track that is
@@ -57,14 +57,14 @@ export function gameLevel(input: Room, options: ReachOptions = {}) {
   const defaults = sameJson(roomSchema.parse(compact), reference) ? compact : used;
   const rounded = withoutNoise(defaults) as Room;
   const room = close(roomSchema.parse(rounded), reference) ? rounded : defaults;
-  return { room, reach, removed: { ...removed, unreached: reach.entities.size, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
+  return { room, reach, removed: { ...removed, notes: whole.authorNotes?.length ?? 0, unreached: reach.entities.size, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
 }
 
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
   const names = { unreached: 'objet(s) hors d’atteinte', memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
-    soundMerged: 'son(s) en double', soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)' } as const;
+    soundMerged: 'son(s) en double', soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)', notes: 'note(s) d’auteur' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
 }
@@ -73,6 +73,7 @@ function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   delete copy.logicSheets;
   delete copy.origin;
+  delete copy.identity;
   // The points of conveyor lines: the game reads only the pieces they made (docs/132).
   delete copy.conveyorLines;
   if (copy.settings?.exportKeep) {
@@ -98,6 +99,7 @@ function withoutEditData(room: Room): Room {
   // GROUPES-1 (docs/215): the actions already list the objects of their group.
   if (copy.reactions) copy.reactions = copy.objectGroups ? [...ungrouped(copy.reactions)] : copy.reactions;
   delete copy.objectGroups;
+  delete copy.authorNotes;
   for (const reaction of copy.reactions ?? []) delete reaction.group;
   // The author's anchors and the avoidance flag of a route (v55, docs/54), and the points of a tube
   // laid on an object (v58, docs/55 § 8.1; the Studio moves them with it): the game reads the points only.

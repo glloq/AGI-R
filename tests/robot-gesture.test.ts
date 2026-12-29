@@ -3,7 +3,7 @@ import { gestureDuration, gestureSchema, gestureChannels, gestureKeySchema, GEST
 import { dragPose, setKeyChannel, addGesture, duplicateGesture, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose } from '../src/content/animation/gesture-edit';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
-import { gestureCurves, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
+import { gestureCurves, gesturePose, gestureSounds, gestureSoundsDue, poseChannel } from '../src/runtime/robot-gesture';
 import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
@@ -391,4 +391,21 @@ describe('Courbes : un point de clé glissé règle son canal', () => {
       }
     }
   });
+});
+
+test('les sons d’un geste fini pendant une image figée s’entendent ; coupé par une autre humeur, il se tait', () => {
+  const keys = [{ t: 0 }, { t: 0.4, sound: 'lamp' as const }, { t: 1 }];
+  const play = { id: 'salut', seconds: 1, pose: () => NEUTRAL_MOOD, sounds: (from: number, to: number) => gestureSounds({ keys } as unknown as RobotGesture, from, to) };
+  const first = gestureSoundsDue(undefined, { play, start: 10 }, 10);
+  expect(first.due).toEqual([]);
+  // The next image comes 4 s later: the gesture is over, its sound was still to be heard, once.
+  const late = gestureSoundsDue(first.heard, undefined, 14);
+  expect(late.due.map(sound => sound.cue)).toEqual(['lamp']);
+  expect(gestureSoundsDue(late.heard, undefined, 14.1).due).toEqual([]);
+  // Cut short at 0.2 s: nothing more.
+  expect(gestureSoundsDue(first.heard, undefined, 10.2).due).toEqual([]);
+  // Image after image: heard once, when the key is reached.
+  const passed = gestureSoundsDue(first.heard, { play, start: 10 }, 10.5);
+  expect(passed.due).toHaveLength(1);
+  expect(gestureSoundsDue(passed.heard, undefined, 11.1).due).toEqual([]);
 });

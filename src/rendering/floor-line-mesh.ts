@@ -1,4 +1,4 @@
-import type { Entity } from '../content/room';
+import type { Entity, RouteData } from '../content/room';
 import { isWear, type FloorLine } from '../content/route-schema';
 import { wearStrip } from './floor-wear';
 import { wornPaths, type WornPath } from './floor-wear-joints';
@@ -286,6 +286,29 @@ export function terrainOf(entities: readonly Entity[], rules: GroundRules): Terr
     reach = Math.max(reach, top + STEP_HEIGHT);
   }
   return { supports: [...slopes, ...steps], movers: entities.filter(entity => isMover(entity, rules)), rules };
+}
+
+/**
+ * What the lines are painted on, told in a word: the same word means the same mesh. The Lab asks it
+ * after each edit, so that an object moved away from every line builds none of them again. A step
+ * counts from where one of the lines comes near it (its footprint taken as a disc, whatever its turn).
+ */
+export function groundKey(routes: readonly RouteData[], entities: readonly Entity[], rules: GroundRules): string {
+  const lines = routes.filter(route => route.profile === 'floor-line' && Array.isArray(route.points)) as unknown as readonly { readonly points: readonly (readonly number[])[]; readonly width?: number }[];
+  if (!lines.length) return '';
+  const boxes = lines.map(({ points, width = 0 }) => {
+    const [xs, zs] = [0, 1].map(axis => points.map(point => point[axis]!)) as [number[], number[]];
+    const margin = width + 1;
+    return [Math.min(...xs) - margin, Math.max(...xs) + margin, Math.min(...zs) - margin, Math.max(...zs) + margin] as const;
+  });
+  const { supports, movers } = terrainOf(entities, rules);
+  const near = supports.filter(entity => {
+    if (rules.isSlope(entity)) return true;
+    const [x, , z] = entity.position;
+    const reach = Math.hypot(entity.size[0], entity.size[2]) / 2;
+    return boxes.some(([left, right, back, front]) => x + reach > left && x - reach < right && z + reach > back && z - reach < front);
+  });
+  return JSON.stringify([near, movers]);
 }
 
 /** The movers some line crosses, in order of their ids, at most `MAX_MOVERS`; the others are not painted on. */

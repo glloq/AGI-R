@@ -1,4 +1,5 @@
 import { applyFloorPlan } from './floor-plan';
+import { withIdentity } from './level-identity';
 import type { Room } from './room';
 import { roomSchema } from './room-migrations';
 
@@ -64,17 +65,18 @@ export function levelOnly(room: Room): Room {
 
 export function mergeLevel(base: Room, repo: Room, file: Room): LevelMerge {
   const conflicts: string[] = [];
-  const keyed = (room: Room) => ({ ...levelOnly(room), links: room.links.map(link => ({ id: wire(link), link })) });
+  // The sheet is the author's (docs/235): its versions follow each other, they are never mixed.
+  const keyed = (room: Room) => ({ ...withIdentity(levelOnly(room), undefined), links: room.links.map(link => ({ id: wire(link), link })) });
   const merged = merge(keyed(base), keyed(repo), keyed(file), file.title, conflicts) as ReturnType<typeof keyed>;
   let room = { ...merged, links: merged.links.map(item => item.link) } as Room;
   // Both sides redrew the plan: its walls, doors and floors are made again from the plan they share.
   const changed = (side: Room) => !sameValue(base.floorPlan, side.floorPlan);
   if (room.floorPlan && changed(repo) && changed(file) && !sameValue(repo.floorPlan, file.floorPlan)) room = applyFloorPlan(room, room.floorPlan);
-  return { room: roomSchema.parse(room), conflicts };
+  return { room: roomSchema.parse(withIdentity(room, file.identity ?? repo.identity)), conflicts };
 }
 
 const PARTS: Readonly<Record<string, string>> = {
-  entities: 'objets', reactions: 'réactions', memories: 'mémoires', dialogues: 'dialogues', terminals: 'écrans', routes: 'tracés', links: 'fils',
+  entities: 'objets', reactions: 'réactions', memories: 'mémoires', dialogues: 'dialogues', terminals: 'écrans', routes: 'tracés', links: 'fils', authorNotes: 'notes d’auteur',
 };
 
 /** What `after` adds, removes and changes, in lines to read. */
@@ -83,7 +85,7 @@ export function levelChanges(before: Room, after: Room): string[] {
   const listed = (room: Room, key: string): Map<string, Json> => new Map<string, Json>(key === 'links' ? room.links.map(link => [wire(link), link] as const)
     : ((room[key as keyof Room] ?? []) as { id: string }[]).map(item => [item.id, item] as const));
   const names = (items: readonly Json[]) => {
-    const all = items.map(item => (isDict(item) && typeof item.label === 'string' ? item.label : isDict(item) ? String(item.id ?? `${String(item.from)} → ${String(item.to)}`) : ''));
+    const all = items.map(item => (isDict(item) ? typeof item.label === 'string' ? item.label : typeof item.text === 'string' ? `« ${item.text.slice(0, 30)} »` : String(item.id ?? `${String(item.from)} → ${String(item.to)}`) : ''));
     return `${all.slice(0, 8).join(', ')}${all.length > 8 ? '…' : ''}`;
   };
   for (const [key, label] of Object.entries(PARTS)) {
@@ -95,7 +97,7 @@ export function levelChanges(before: Room, after: Room): string[] {
     if (removed.length) lines.push(`${label} en moins (${removed.length}) : ${names(removed)}`);
     if (changed.length) lines.push(`${label} avec un changement (${changed.length}) : ${names(changed)}`);
   }
-  const [old, next] = [levelOnly(before) as unknown as Dict, levelOnly(after) as unknown as Dict];
+  const [old, next] = [withIdentity(levelOnly(before), undefined) as unknown as Dict, withIdentity(levelOnly(after), undefined) as unknown as Dict];
   const rest = [...new Set([...Object.keys(old), ...Object.keys(next)])].filter(key => !(key in PARTS) && !sameValue(old[key], next[key]));
   if (rest.length) lines.push(`réglages du niveau changés : ${rest.join(', ')}`);
   return lines;

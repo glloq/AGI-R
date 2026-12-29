@@ -5,7 +5,7 @@ import { CAPSULE_LAMP, capsuleToWorld } from '../content/capsule';
 import { followPlan, isDuctStrip, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { pointShadowSide } from '../core/graphics-profiles';
 import { gridRoom, roomGrid, storeyAt, storeyFloor, type RoomGrid } from './room-mask';
-import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
+import { FIXED_DECAY, patchFixedLights, writeFixedLights, type FixedLight } from './fixed-lights';
 import { LAMP_UP, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { turnedAbout } from '../runtime/facing';
 import { lightDirection } from '../runtime/lighting';
@@ -517,10 +517,18 @@ export class RoomLights {
    * Before each render of the scene: lit materials not seen yet learn the fixed path (only in a
    * room that uses it), and the shared arrays are those of this view.
    */
-  prepare(scene: T.Scene) {
-    if (this.fixedCount) this.patched += patchScene(scene);
+  prepare(scene?: T.Scene) {
+    scene?.traverse(object => {
+      const material = (object as T.Mesh).material;
+      if (material) for (const item of Array.isArray(material) ? material : [material]) this.patchMaterial(item);
+    });
     writeFixedLights(this.stills);
   }
+
+  /** The same for one material of the scene, during the walk of the room mask (`RoomLightMask.prepare`). */
+  readonly patchMaterial = (material: T.Material) => {
+    if (this.fixedCount && patchFixedLights(material)) this.patched++;
+  };
 
   /**
    * The lamps the decor is cut for, when the profile lights some by the fixed path: every lamp

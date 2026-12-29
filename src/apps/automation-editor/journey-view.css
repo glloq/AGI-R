@@ -1,0 +1,32 @@
+/* docs/230: « Parcours du joueur », the rooms in the player's order. */
+.journey { padding: 12px 16px; overflow: auto; }
+.journey[hidden] { display: none; }
+.journey-summary { margin: 0 0 4px; }
+.journey-bad { color: #ff9b8a; }
+.journey-map { position: relative; display: flex; gap: 14px; width: max-content; min-width: 100%; margin-top: 8px; }
+.journey-arrows { position: absolute; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
+.journey-arrows path { fill: none; stroke: #6f8aa5; stroke-width: 2; pointer-events: stroke; }
+.journey-arrows path[data-kind="gate"] { stroke: #f0b45a; stroke-width: 2.5; }
+.journey-arrows path[data-kind="stuck"] { stroke: #ff7a66; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.journey-arrows path[data-kind="other"] { stroke: #4a5f75; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.journey-step { padding: 6px 16px 14px; border: 1px solid #26374a; border-radius: 8px; background: #111c2799; }
+.journey-step[data-journey-group="never"] { border-color: #7a3b33; background: #2a161499; }
+.journey-step h4 { margin: 0 0 18px; color: #8fa3b8; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
+.journey-step[data-journey-group="never"] h4 { color: #ff9b8a; }
+.journey-columns { display: flex; gap: 32px; }
+.journey-column { display: flex; flex-direction: column; gap: 10px; width: 172px; }
+.journey-room { position: relative; padding: 7px 9px 9px; border: 1px solid #4f6a86; border-radius: 6px; background: #16222f; font-size: .78rem; overflow-wrap: anywhere; }
+.journey-room[data-stuck] { border-color: #a34d40; }
+.journey-room > small, .journey-gate > small, .journey-end > small, .journey-uses > small { display: block; color: #9fb2c5; }
+.journey button { height: auto; min-height: 0; padding: 2px 7px; font-size: .76rem; line-height: 1.3; text-align: left; white-space: normal; }
+.journey .journey-name { display: block; width: 100%; padding: 1px 0; border: 0; background: none; color: #e6f0f8; font-size: .9rem; font-weight: 700; }
+.journey .journey-name:is(:hover, :focus-visible) { color: #f0b45a; }
+.journey-gate, .journey-end, .journey-uses { margin-top: 6px; padding-top: 6px; border-top: 1px solid #2c3d50; }
+.journey .journey-door { border: 0; padding: 1px 0; background: none; color: #f0b45a; font-weight: 600; }
+.journey-end .journey-door { color: #7ee0a1; }
+.journey [data-stuck] > .journey-door { color: #ff9b8a; }
+.journey-gate p, .journey-end p { margin: 2px 0 4px; color: #ffb8ab; }
+.journey-source { display: inline-block; max-width: 100%; margin: 3px 4px 0 0; }
+.journey button.journey-source { border: 1px solid #3a4f66; border-radius: 9px; background: #101a26; color: #cfe0ef; }
+.journey button.journey-source:is(:hover, :focus-visible) { border-color: #f0b45a; color: #f0b45a; }
+.journey-door:is(:hover, :focus-visible) { text-decoration: underline; }

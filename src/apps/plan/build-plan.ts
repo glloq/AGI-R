@@ -1,7 +1,10 @@
 import { roomAt } from '../../content/floor-plan';
 import { storeyCount, storeyElevation, storeyPlan } from '../../content/floor-plan-storeys';
 import { markAt, planMarks, type PlanMark } from '../../content/plan-wiring';
+import { noteColour, notesOf, noteTitle } from '../../content/author-notes';
 import type { Room } from '../../content/room';
+import { storeyOfView } from '../../content/storey-view';
+import { viewAids } from '../view-aids-pref';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { mountPlanPanel } from './plan-panel';
@@ -40,6 +43,16 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
     return marksOf.marks.filter(mark => !editor.isHiddenByAuthor(mark.id));
   };
 
+  /** The notes of the authors on a storey (docs/234): those still to do, and the chosen one, as in the 3D view. */
+  const notes = (storey: number) => {
+    const whole = editor.document?.floorPlan;
+    if (!whole) return [];
+    const floors = Array.from({ length: storeyCount(whole) }, (_, index) => storeyElevation(whole, index));
+    return notesOf(editor.document).filter(note => (note.id === editor.chosenNote || (!note.done && viewAids().notes)) && storeyOfView(floors, note.at[1]) === storey);
+  };
+  let scale = 1;
+  const noteAt = (x: number, z: number, storey: number) => notes(storey).reverse().find(note => Math.hypot(note.at[0] - x, note.at[2] - z) * scale < 10);
+
   const plan = mountPlanPanel({
     plan: () => editor.document?.floorPlan,
     draw(ctx, storey, at, view) {
@@ -71,7 +84,21 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
         }
         ctx.restore();
       }
+      scale = view.scale;
+      const pins: Record<string, number[]> = {};
+      for (const note of notes(storey)) {
+        const [x, z] = at(note.at[0], note.at[2]);
+        pins[note.id] = [x, z].map(Math.round);
+        ctx.beginPath();
+        ctx.arc(x, z, 7, 0, Math.PI * 2);
+        ctx.fillStyle = noteColour(note.author);
+        ctx.fill();
+        ctx.lineWidth = note.id === editor.chosenNote ? 3 : 1.5;
+        ctx.strokeStyle = note.id === editor.chosenNote ? '#ffffff' : '#0c151b';
+        ctx.stroke();
+      }
       const canvas = ctx.canvas as HTMLCanvasElement;
+      canvas.dataset.planNotes = JSON.stringify(pins);
       canvas.dataset.planMarks = String(shown);
       canvas.dataset.planSelected = [...selected].join(' ');
       // How the main object is turned: its quarter turns (the box is stored turned) and the rest.
@@ -81,6 +108,12 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
     },
     grab(x, z, storey, event) {
       if (!editor.editing) return false;
+      const note = noteAt(x, z, storey);
+      if (note) {
+        editor.chooseNote(note.id);
+        plan.render();
+        return true;
+      }
       const mark = markAt(marks(), storey, x, z);
       // In the void: the plan slides (and a click without a drag empties the selection).
       if (!mark) return false;
@@ -110,7 +143,8 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       if (editor.editing) editor.select(undefined);
     },
     tip(x, z, storey) {
-      return markAt(marks(), storey, x, z)?.label;
+      const note = noteAt(x, z, storey);
+      return note ? noteTitle(note, 80) : markAt(marks(), storey, x, z)?.label;
     },
   }, 'build-plan');
   plan.canvas.dataset.buildPlanCanvas = '';

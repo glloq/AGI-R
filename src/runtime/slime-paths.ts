@@ -13,6 +13,8 @@ export interface Walker {
   readonly half: number;
   readonly tall: number;
   readonly drop: number;
+  /** How far past the edge of what carries it its middle may go (m); absent: its half width. */
+  readonly hold?: number | undefined;
   /** Something else in the way that is no body of the room: R-01 (x, z, half width, half depth). */
   readonly avoid?: readonly [number, number, number, number] | undefined;
 }
@@ -128,10 +130,11 @@ export class SlimePaths {
     this.ledges = BASE_FLOOR < feet - walker.drop;
     if (!this.ledges) return;
     held.fill(0);
+    const past = walker.hold ?? half;
     for (const body of layers.ground) {
       if (body.id === walker.id) continue;
       const at = locate(body), top = at[1] + body.size[1] / 2;
-      if (isSlope(body) || (top >= feet - walker.drop && top <= feet + STEP_HEIGHT + 1e-9)) this.mark(held, at[0], at[2], half + body.size[0] / 2, half + body.size[2] / 2);
+      if (isSlope(body) || (top >= feet - walker.drop && top <= feet + STEP_HEIGHT + 1e-9)) this.mark(held, at[0], at[2], past + body.size[0] / 2, past + body.size[2] / 2);
     }
   }
 

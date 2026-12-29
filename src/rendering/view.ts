@@ -115,6 +115,8 @@ function footless(entities: readonly Entity[]) {
 }
 /** The assembly R-01 is outlined as (lot RENDU-1). */
 const ROBOT_INK = 'robot';
+/** The robot's ground rules, handed to the floor lines. */
+const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
@@ -510,7 +512,18 @@ export class View {
       for (const mesh of batches) parent.add(mesh);
     }
     this.decorHulls = this.outlines.decor(this.scene, groups);
+    // The merged decor never moves: its place is not worked out again at every image.
+    for (const still of [...this.zoneGroups.values(), ...this.staticMeshes]) {
+      still.updateMatrix();
+      still.matrixAutoUpdate = false;
+    }
     this.reflectionsDirty = true;
+  }
+
+  /** Every render first gives each lamp its room, and each new lit material the room's lamps: one walk of the scene. */
+  private prepareLights(scene: T.Scene, camera: T.Camera, led?: { readonly at: T.Vector3; readonly aim: T.Vector3 }) {
+    this.roomMask.prepare(scene, camera, this.lamp, led, this.roomLights.patchMaterial);
+    this.roomLights.prepare();
   }
 
   /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
@@ -645,6 +658,9 @@ export class View {
   /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
   private readonly lineEntities = new Map<string, Entity>();
   private linesDirty = false;
+  /** Edit mode: an object changed; the lines are built again only if their ground did (`groundKey`). */
+  private groundTouched = false;
+  private linesGround: string | undefined;
   /**
    * The routes the lines and tubes were last built from (JSON). A tool shows the routes again at
    * every move of the pointer, mostly unchanged: those are not built again (docs/55 § 11).
@@ -780,8 +796,7 @@ export class View {
     this.renderer.clippingPlanes = this.roomMask.storeyed && !editable ? [this.storeyCut] : [];
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
-      this.roomMask.prepare(scene as T.Scene, camera, this.lamp, this.led());
-      this.roomLights.prepare(scene as T.Scene);
+      this.prepareLights(scene as T.Scene, camera, this.led());
     };
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
@@ -812,37 +827,30 @@ export class View {
     this.selection.visible = false;
     this.selection.renderOrder = 2;
     (this.selection.material as T.LineBasicMaterial).depthTest = false;
-    this.scene.add(this.selection);
     this.ghost.visible = false;
     this.ghost.renderOrder = 2;
     (this.ghost.material as T.LineBasicMaterial).depthTest = false;
-    this.scene.add(this.ghost);
-    this.scene.add(this.gizmo.group);
     this.wires.visible = false;
     this.wires.renderOrder = 2;
     this.wires.frustumCulled = false;
-    this.scene.add(this.wires);
     this.guides.visible = false;
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
-    this.scene.add(this.guides);
     this.handles.visible = false;
     this.handles.count = 0;
     this.handles.renderOrder = 3;
     this.handles.frustumCulled = false;
-    this.scene.add(this.handles);
     this.jumps.visible = false;
     this.jumps.renderOrder = 2;
     this.jumps.frustumCulled = false;
-    this.scene.add(this.jumps);
     this.aims.visible = false;
     this.aims.renderOrder = 2;
     this.aims.frustumCulled = false;
-    this.scene.add(this.aims);
     this.robotGhosts.visible = false;
     this.robotGhosts.renderOrder = 2;
     this.robotGhosts.frustumCulled = false;
-    this.scene.add(this.robotGhosts);
+    // The editor's aids: in play they would be walked at every image, and their programs linked with the room's, for nothing.
+    if (this.editable) this.scene.add(this.selection, this.ghost, this.gizmo.group, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts);
     this.statics = statics;
     this.followSight(world.room);
     this.buildStatics();
@@ -976,7 +984,7 @@ export class View {
     // Lamps edited (LAMPES-1): their programs are built first, the last picture stays meanwhile.
     if (this.lightsHeld) return;
     // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
-    if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
+    if (this.linesDirty || this.groundTouched) this.refreshLines();
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     // After the cut-away of this frame: the merged structure shows what the frame shows (OP-12).
     if (this.editable) this.syncEditBatches();
@@ -1057,8 +1065,7 @@ export class View {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
-    this.roomMask.prepare(this.scene, this.camera, this.lamp);
-    this.roomLights.prepare(this.scene);
+    this.prepareLights(this.scene, this.camera);
     if (this.reflectionsDirty) this.applyReflections();
     // Behind a Neural Boot (greg, 2026-12-14): without parallel compilation (Firefox, software
     // rendering) the first draw would link every program in one frozen task, and some stacks
@@ -2648,7 +2655,7 @@ export class View {
     this.invalidateShadows();
     this.lineEntities.set(entity.id, entity);
     for (const picture of this.projections.values()) picture.invalidate();
-    if (this.routes.length) this.linesDirty = true;
+    this.touchGround(entity);
   }
 
   /**
@@ -2720,8 +2727,7 @@ export class View {
     void (async () => {
       if (this.disposed || this.renderer.getContext().isContextLost()) return;
       this.camera.updateMatrixWorld();
-      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
-      this.roomLights.prepare(this.scene);
+      this.prepareLights(this.scene, this.camera, this.led());
       if (this.renderer.extensions.has('KHR_parallel_shader_compile')) {
         await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
         return;
@@ -2770,6 +2776,23 @@ export class View {
     }
   }
 
+  /** Edit mode: an object left, came or changed. A moving support carries its piece of line: built again with its new visual. */
+  private touchGround(entity: Entity) {
+    if (!this.routes.length) return;
+    const module = visuals.loaded('lines');
+    if (!module || module.isMover(entity, GROUND_RULES)) this.linesDirty = true;
+    else this.groundTouched = true;
+  }
+
+  /** Builds the lines again when they or their ground changed; an object moved elsewhere costs nothing. */
+  private refreshLines() {
+    const entities = [...this.lineEntities.values()];
+    const ground = visuals.loaded('lines')?.groundKey(this.routes, entities, GROUND_RULES);
+    this.groundTouched = false;
+    if (!this.linesDirty && ground === this.linesGround) return;
+    this.buildLines(entities);
+  }
+
   /**
    * Builds the floor lines on the ground of these entities, if the level has some and their module
    * is loaded (`visuals.ts`). Read by the tests: `data-floor-lines` (triangles).
@@ -2790,15 +2813,20 @@ export class View {
     // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
     // Edit mode: the routes hidden in the editor are left out (« Étage seul »).
     const shown = this.editable && this.hiddenIds.size ? this.routes.filter(route => !this.hiddenIds.has(route.id)) : this.routes;
-    this.lines = module.buildFloorLines(shown, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id), key => this.surfaces.material(key));
+    this.lines = module.buildFloorLines(shown, entities, GROUND_RULES, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id), key => this.surfaces.material(key));
     this.linesBuilt = JSON.stringify(this.routes);
+    if (this.editable) this.linesGround = module.groundKey(this.routes, entities, GROUND_RULES);
     canvas.dataset.routeBuilds = String(++this.lineBuilds);
     this.changes++;
   }
 
   /** Edit mode: removes the visual of an entity (its kit resources stay cached for reuse). */
   removeEntity(id: string) {
-    if (this.lineEntities.delete(id) && this.routes.length) this.linesDirty = true;
+    const authored = this.lineEntities.get(id);
+    if (authored) {
+      this.lineEntities.delete(id);
+      this.touchGround(authored);
+    }
     const index = this.dynamic.findIndex(item => item.entity.id === id);
     if (index < 0) return;
     const [item] = this.dynamic.splice(index, 1);
@@ -3487,8 +3515,7 @@ export class View {
     if (this.warmFirst) {
       // R-01 came after the room was compiled.
       if (this.reflectionsDirty) this.applyReflections();
-      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
-      this.roomLights.prepare(this.scene);
+      this.prepareLights(this.scene, this.camera, this.led());
       if (parallel) await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
       if (!live()) return;
     }

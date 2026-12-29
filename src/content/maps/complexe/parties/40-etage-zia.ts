@@ -29,7 +29,7 @@ export default {
       mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La pièce sombre : allumez la lampe et regardez le sol.' },
     }, 3)));
     add(up(piece(structure, 'exit', 'sortie', 'Fin du niveau', [7.4, 2.6], { mechanism: { type: 'exit', locked: true } })));
-    add(up(board('panneau-zia', 'Étage de ZIA', ['ZIA parle par le haut-parleur.', '[E] dessus : coupure réseau.', 'Questions : au téléphone [C].', 'Grand écran : Bleu.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [2.9, 1.3, 6.92], '-z', 1.6)));
+    add(up(board('panneau-zia', 'Étage de ZIA', ['ZIA parle par le haut-parleur.', '[E] dessus : coupure réseau.', 'Questions : au téléphone [C].', 'Grand écran : Bleu.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [1.78, 2.62, 6.92], '-z', 1.6)));
   },
   links: [{ from: 'terminal', to: 'sortie', input: 'in' }],
   reactions: [

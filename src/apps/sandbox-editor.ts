@@ -1,5 +1,6 @@
 import { resizeRobot, robotFactor } from '../content/robot-scale';
 import { ROBOT_OBJECT, robotObject, robotObjectId, withRobotObject } from './robot-object';
+import { notesAfter } from '../content/author-notes';
 import { stuckPosition } from '../content/stick-to-surface';
 import { inputName } from '../content/wiring-graph';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
@@ -17,6 +18,7 @@ import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
 import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
+import { withIdentity, type LevelIdentity } from '../content/level-identity';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
@@ -31,7 +33,7 @@ import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import type { PlanElement } from '../content/floor-plan-element';
-import { applyFloorPlan, rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
+import { rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
 import { floorsOf, levelStoreys } from '../content/storey-view';
@@ -425,6 +427,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
+    look: point => host.session().edit.focus([point[0], point[1], point[2]]),
+    inSight: y => !storeyView || (y >= storeyView.elevation - 0.05 && y < storeyView.top - 0.05),
     viewWhole: (centre, radius) => {
       const session = host.session();
       session.edit.focus([centre[0], centre[1], centre[2]]);
@@ -638,7 +642,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const controller = new AbortController();
   const { signal } = controller;
 
-  const entity = (id = selected) => (id === ROBOT_OBJECT ? draft && robotObject(draft) : draft?.entities.find(item => item.id === id));
+  /** The objects of the level by id, listed once per state of the document (its lists are replaced, never changed). */
+  let listed: { readonly entities: readonly Entity[]; readonly byId: ReadonlyMap<string, Entity> } | undefined;
+  const placed = (id: string | undefined) => {
+    if (!draft || id === undefined) return undefined;
+    if (listed?.entities !== draft.entities) listed = { entities: draft.entities, byId: new Map([...draft.entities].reverse().map(item => [item.id, item])) };
+    return listed!.byId.get(id);
+  };
+  const entity = (id = selected) => (id === ROBOT_OBJECT ? draft && robotObject(draft) : placed(id));
   /** The active object of the room: not R-01, whose settings the inspector shows (robot-object.ts). */
   const prop = () => (selected === ROBOT_OBJECT ? undefined : entity());
   /** The room's objects, R-01's stand-in with them while it is chosen: `commit` writes it back as the start. */
@@ -913,8 +924,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   });
 
   const listeners = new Set<() => void>();
+  let told = false;
   function showSelection() {
-    queueMicrotask(() => { for (const listener of listeners) listener(); });
+    // Shown several times by one gesture: the panels that follow are told once, after it.
+    if (!told) {
+      told = true;
+      queueMicrotask(() => { told = false; for (const listener of listeners) listener(); });
+    }
     const current = entity();
     if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
     boxTool.sync(editing() && !extra.size ? selected : undefined);
@@ -1594,12 +1610,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
     if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = withRobotObject(candidate as Room);
-    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it.
+    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it
+    // (its room is checked below, with the whole change).
     if (!plan && !pose && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) && draft.floorPlan) {
       try {
         const doors = planWithMovedDoors(draft, candidate as Room);
         if (doors) {
-          candidate = applyFloorPlan(candidate as Room, doors);
+          candidate = rebuiltByPlan(candidate as Room, doors);
           plan = true;
         }
         // PIECES-22: a lamp of the plan moved, set or removed here is so in the plan, for good. A
@@ -1607,7 +1624,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         const lamps = planWithEditedLamps({ entities: draft.entities, floorPlan: doors ?? draft.floorPlan }, candidate as Room);
         if (lamps) {
           const text = lamps.renamed.size ? JSON.stringify(candidate).replace(/"plan-light-[^"\\]+"/g, id => { const to = lamps.renamed.get(id.slice(1, -1)); return to ? `"${to}"` : id; }) : undefined;
-          candidate = applyFloorPlan(text ? JSON.parse(text) as Room : candidate as Room, lamps.plan);
+          candidate = rebuiltByPlan(text ? JSON.parse(text) as Room : candidate as Room, lamps.plan);
           if (keepSelection) keepSelection = lamps.renamed.get(keepSelection) ?? keepSelection;
           for (const id of [...extra]) {
             const to = lamps.renamed.get(id);
@@ -1663,6 +1680,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       refuse(message, describeError(parsed.error));
+      if (plan) showSelection();
       return false;
     }
     // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
@@ -1674,7 +1692,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // The gate of an opening in a wall stays in it, and goes with it (question 3192).
     const rerouted = withLightShapes(withWallGates(withSolidBodies(followTubes(draft, reroute(draft, followLinePieces(draft, withCapsuleBattery(draft, parsed.data))))), draft), draft);
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
-    const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
+    // An author's note goes along with the object it is on (docs/234).
+    const accepted = notesAfter(draft, rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data);
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
     if (fixed) {
       refuse(message, fixed);
@@ -2526,7 +2545,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const kept = [...extra];
     if (!commit(candidate)) return false;
     for (const id of kept) if (entity(id) && id !== selected) extra.add(id);
-    showSelection();
+    // `commit` has shown the chosen object: only a group of several is shown once more.
+    if (extra.size) showSelection();
     return true;
   }
 
@@ -2750,6 +2770,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get editing() { return editing(); },
     /** « Tester », as its button: resolves once the test's world is there. */
     async test() { if (editing()) await switchMode(); },
+    /**
+     * The sheet an export just wrote (docs/235). A fact, not a change to undo: every step of the
+     * history takes it, and so does the document a test left aside.
+     */
+    keepIdentity(identity: LevelIdentity) {
+      for (const steps of [past, future]) for (const [index, room] of steps.entries()) steps[index] = withIdentity(room, identity);
+      if (draft) {
+        draft = withIdentity(draft, identity);
+        for (const listener of listeners) listener();
+        return;
+      }
+      const world = host.session().world.room as { identity?: LevelIdentity };
+      const same = tested && JSON.stringify(world) === tested.text ? tested : undefined;
+      world.identity = identity;
+      if (same) tested = { ...same, room: withIdentity(same.room, identity), text: JSON.stringify(world) };
+    },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */
@@ -2865,6 +2901,27 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     openOpening(id: string) {
       select(undefined);
       lines.doors.choose(id);
+    },
+    /** An author's note (docs/234), from the scene tree or the plan: set in the inspector; `look`: the view goes to it. */
+    chooseNote(id: string, look = false) {
+      if (!editing()) return;
+      select(undefined);
+      lines.notes.choose(id, look);
+    },
+    get chosenNote() { return lines.notes.chosen; },
+    /**
+     * A note written during the test (docs/234): `write` puts it in the level being tested, and the
+     * document waiting for « Éditer » gets it too, as a step of its own that can be undone.
+     */
+    notedInTest(change: (room: Room) => Room, write: () => void) {
+      const world = () => JSON.stringify(host.session().world.room);
+      const waiting = tested?.text === world() ? tested : undefined;
+      write();
+      if (!waiting) return;
+      past.push(waiting.room);
+      if (past.length > 50) past.shift();
+      future.length = 0;
+      tested = { ...waiting, room: change(waiting.room), text: world() };
     },
     /** What a tool has chosen (a room, a duct, a route) let go: the inspector is asked for something else. */
     releaseTool() { if (toolBox.childElementCount) lines.select(undefined); },

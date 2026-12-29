@@ -90,7 +90,7 @@ import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from '
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
-import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
+import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
@@ -231,7 +231,7 @@ export function startSession(
   if (!options.editable) orbit = { ...orbit, distance: orbit.distance * world.size.scale };
   let zoom = 28;
   let binoculars = false;
-  let drag: { id: number; x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { id: number; x: number; y: number; pan?: boolean; free?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -440,7 +440,7 @@ export function startSession(
     if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
-  let gestureHeard: { start: number; at: number } | undefined;
+  let gestureHeard: HeardGesture | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
   /** A9: shocks already knocked, the robot's place when the climb was last measured, and the climb (−1 down … 1 up). */
@@ -1255,9 +1255,7 @@ export function startSession(
     view.setFocus(focus);
     pivotMoved();
   }
-  /** How the editor camera slides (lot C2): on the ground plane, or in the plane of the screen. */
-  let cameraStyle: 'ground' | 'free' = 'ground';
-  /** Editor, « Caméra libre »: moves the focus in the plane of the screen (right, up). */
+  /** Editor, free camera (Ctrl held): moves the focus in the plane of the screen (right, up). */
   function slideFocus(right: number, up: number) {
     if (!focus) return;
     const { yaw, pitch } = orbit;
@@ -1837,16 +1835,12 @@ export function startSession(
     }
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
-    const playing = mood.gesture;
-    if (playing?.play.sounds) {
-      if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
-      const at = Math.min(now - playing.start, playing.play.seconds);
-      for (const { cue, volume } of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue, performance.now(), volume)) {
-        expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
-        expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
-      }
-      gestureHeard.at = at;
-    } else gestureHeard = undefined;
+    const { due, heard } = gestureSoundsDue(gestureHeard, mood.gesture, now);
+    gestureHeard = heard;
+    for (const { cue, volume } of due) if (sounds.play(cue, performance.now(), volume)) {
+      expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
+    }
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
     // Losing its balance at an edge, or its grip in a skid: the existing expressions say it, once each time.
     const teetering = world.motion.teeter > 0.25;
@@ -2536,9 +2530,9 @@ export function startSession(
   canvas.addEventListener('pointerdown', event => {
     if (lent) return;
     canvas.focus();
-    // Editor: right button (or Shift+left on empty space) slides the view; Maj + right, in the other
-    // plane (see `swap` below). The middle button held
-    // turns the view around its pivot, whatever the tool or camera style (greg, 2026-12-11), and
+    // Editor: right button (or Shift+left on empty space) slides the view at the same height; Ctrl + right
+    // is the free camera, in height too (greg, 2026-12-29). The middle button held
+    // turns the view around its pivot, whatever the tool (greg, 2026-12-11), and
     // never chooses anything.
     const pan = editorCamera() && (event.button === 2 || (event.button === 0 && event.shiftKey));
     // Play: the right button is the lamp, as F (a click switches it, held: the boost, HJ-3).
@@ -2549,14 +2543,10 @@ export function startSession(
     const middle = event.button === 1;
     if (event.button !== 0 && !pan && !middle) return;
     event.preventDefault();
-    // Maj held when the right button goes down: for the whole drag the slide takes the other mode
-    // of the « Caméra au sol / libre » button (greg, 2026-12-12): with the ground camera the view
-    // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
-    // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
-    const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
+    const free = pan && event.button === 2 && event.ctrlKey;
     // One finger turns the view: another one on the canvas pinches it (`touch-controls.ts`).
     if (drag && event.pointerType === 'touch') return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pan, free, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
@@ -2571,10 +2561,9 @@ export function startSession(
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (drag.pan) {
-      // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
-      // the view slides in the plane of the screen, up and down too.
+      // Grab the floor: the room follows the pointer. Free camera: in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      if ((cameraStyle === 'free') !== Boolean(drag.swap)) slideFocus(-dx * scale, dy * scale);
+      if (drag.free) slideFocus(-dx * scale, dy * scale);
       else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
@@ -2907,9 +2896,6 @@ export function startSession(
       glowsOn: (on: boolean) => view.setGlows(on),
       /** The lamp or indicator whose shown glow a picking ray goes through, with its distance (a click on a halo chooses its lamp). */
       glowAt: (origin: readonly number[], direction: readonly number[]) => view.glowAt(origin, direction),
-      /** Lot C2: the editor camera slides on the ground (default) or in the plane of the screen. */
-      get cameraStyle() { return cameraStyle; },
-      set cameraStyle(style: 'ground' | 'free') { cameraStyle = style; },
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

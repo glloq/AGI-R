@@ -25,6 +25,10 @@ const sleep = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
   const timer = setTimeout(resolve, ms);
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
 });
+/** Frames drawn before a measurement: the first ones wait for the map's shaders, up to 25 s in one pause on a slow machine. */
+const WARM_FRAMES = 10;
+/** Past this, the measurement starts anyway: the report shows what was drawn. */
+const WARM_LIMIT_MS = 60_000;
 /** Measures the adaptive resolution instead of a fixed one; written in the report. */
 const ADAPTIVE = new URLSearchParams(location.search).get('adaptive') === '1';
 const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
@@ -86,11 +90,13 @@ export function mountBenchmarkRunner(host: HTMLElement, stage: HTMLElement, prof
       const loads: number[] = [];
       let opened = 0;
       let first = true;
+      let drawn = 0;
       const sink = (sample: FrameSample & { frame: number }) => {
         if (first) {
           loads.push(performance.now() - opened);
           first = false;
         }
+        drawn++;
         if (!measuring) return;
         const copy = { ...sample };
         samples.push(copy);
@@ -110,6 +116,8 @@ export function mountBenchmarkRunner(host: HTMLElement, stage: HTMLElement, prof
       await begin(0);
       status.textContent = `${item.id} · passe ${index}/${protocol.runs} : échauffement ${protocol.warmup} s…`;
       await sleep(protocol.warmup * 1000, signal);
+      // The pause of the shaders belongs to the warm-up, not to the measurement.
+      for (const limit = performance.now() + WARM_LIMIT_MS; drawn < WARM_FRAMES && !signal.aborted && performance.now() < limit;) await sleep(100, signal);
       measuring = true;
       const lostBefore = session?.diagnostics?.lostTicks ?? 0;
       const heapBefore = heap();

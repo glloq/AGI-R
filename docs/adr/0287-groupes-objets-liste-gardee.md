@@ -24,3 +24,7 @@ La liste est écrite deux fois. Un outil qui change les objets d'une action pass
 ## Suite (GROUPES-2, 28 décembre 2026)
 
 Un déclencheur suit la même décision : `entity`, `also`, `groupId`, et `all` pour « tous les objets » (absent : un des objets). `all` n'existe que sur les évènements qui durent (`turns-on`, `turns-off`, `held`, `reaches`). Écarté : un nouveau type de déclencheur « groupe », que chaque outil aurait dû apprendre.
+
+## Suite (GROUPES-3, 29 décembre 2026)
+
+Une condition suit la même décision : `entity`, `also`, `groupId`, et `all` pour « tous les objets » (absent : un des objets, comme sur un déclencheur). L'éditeur écrit `all` d'abord, car « tous » est le besoin courant d'une condition. Écarté : écrire une condition par objet dans une liste, qui ne suivrait pas le groupe.

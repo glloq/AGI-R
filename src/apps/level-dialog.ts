@@ -1,5 +1,6 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
+import { versionText, withAuthors } from '../content/level-identity';
 import type { LevelIssue } from '../content/level-checks';
 import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
@@ -26,6 +27,8 @@ import { darkRoom } from '../content/engine-settings';
 import { blinks, LANGUAGE_COLORS, NIGHT_GLOW, nightGlow } from '../content/light-language';
 import { engineTab } from './level-engine-tab';
 import { objectivesTab, without } from './level-objectives-tab';
+import { mountLevelTexts } from './level-texts-tab';
+import type { AiCastId } from '../content/ai-cast';
 import { statsTab } from './level-stats-tab';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -34,7 +37,7 @@ type Loading = NonNullable<Settings['loading']>;
 
 const severityWords = { error: 'Erreur', warning: 'Avertissement', todo: 'À finir' } as const;
 
-export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'stats' | 'checks';
+export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'texts' | 'stats' | 'checks';
 
 // Order of the norm (docs/103): what the level is (Général, Ambiance, Objectifs, Chargement),
 // then its two protocols, then the control tabs, set apart by a thin line.
@@ -42,6 +45,7 @@ const TABS: readonly { id: LevelTab; label: string; hint: string; control?: bool
   { id: 'general', label: 'Général', hint: 'Titre, consigne, sortie du niveau' },
   { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons et vue de l’éditeur' },
   { id: 'objectives', label: 'Objectifs', hint: 'Étapes que le joueur doit prouver' },
+  { id: 'texts', label: 'Textes', hint: 'Tout ce que le joueur lit ou entend, à relire et corriger au même endroit' },
   { id: 'loading', label: 'Chargement', hint: 'Écran de chargement et transmissions' },
   { id: 'ghost', label: 'Ghost Protocol', hint: 'Anciens codes d’archives reconnus par les terminaux' },
   { id: 'browser', label: 'Browser Protocol', hint: 'Messages de la console du navigateur et cookies du jeu' },
@@ -224,7 +228,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     updateCount(room);
     // A field being typed in keeps its panel (rebuilt when the focus leaves); buttons do not.
     const typing = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
-    if (!force && (key === shown || typing)) return;
+    if (!force && (key === shown || (typing && current !== 'texts'))) return;
     shown = key;
     // Docked in the inspector, the title stays on one line (the level's name is in the bar above).
     heading.textContent = docked ? 'Réglages du niveau' : `Réglages du niveau — « ${room.title} »`;
@@ -234,6 +238,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
+    if (current === 'texts') {
+      // It keeps its nodes, its search and its place in the list from one drawing to the next.
+      if (texts.element.parentNode !== panel) panel.replaceChildren(texts.element);
+      texts.render();
+      return;
+    }
     const engine = (level: Room) => engineTab(level, {
       commit: next => commit(withSettings(editor.document!, { engine: next })),
       canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]'),
@@ -248,7 +258,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       const rest = without(editor.document!, 'stats');
       return commit(next ? { ...rest, stats: next } : rest);
     });
-    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, objectives, stats, ambience, ghost, browser, loading, engine, checks };
+    const builders: Record<Exclude<LevelTab, 'texts'>, (room: Room) => Node[]> = { general, objectives, stats, ambience, ghost, browser, loading, engine, checks };
     panel.replaceChildren(...builders[current](room));
     if (current === 'ambience' && focusPart) {
       const part = panel.querySelector<HTMLElement>(`[data-light-part="${focusPart}"]`);
@@ -260,6 +270,20 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   }
 
   // ---- Général ----
+  /** The level's sheet (docs/235): its authors, and what « Exporter le niveau » wrote at each version. */
+  function sheet(room: Room): Node[] {
+    const authors = el('input', { value: room.identity?.authors?.join(', ') ?? '', placeholder: 'facultatif, séparés par des virgules', autocomplete: 'off' });
+    authors.dataset.levelAuthors = '';
+    authors.onchange = () => { commit(withAuthors(editor.document!, authors.value.split(','))); };
+    const versions = room.identity?.versions ?? [];
+    const list = el('ul', { className: 'level-summary' }, ...versions.map(item => {
+      const text = versionText(item);
+      return el('li', {}, `${text[0]!.toUpperCase()}${text.slice(1)}`);
+    }));
+    list.dataset.levelVersions = String(versions.length);
+    return [field('Auteurs', authors), ...(versions.length ? [list] : []),
+      hint(`${versions.length ? '' : 'Pas encore de version. '}« Exporter le niveau » écrit dans le fichier la version, la date et ce qui a changé. Le jeu ne contient ni les noms ni les versions.`)];
+  }
   function general(room: Room): Node[] {
     const title = el('input', { maxLength: 80, value: room.title, required: true });
     title.onchange = () => {
@@ -272,6 +296,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       el('h3', {}, 'Identité'),
       field('Titre du niveau', title),
       el('div', { className: 'level-inline' }, field('Identifiant (stable)', identifier), copy),
+      ...sheet(room),
     ];
     const size = roomSize(room);
     if (size) {
@@ -615,6 +640,19 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     ];
   }
 
+  // ---- Textes ----
+  const texts = mountLevelTexts({
+    room: () => editor.document ?? undefined,
+    commit: (room, plan) => (plan ? editor.commitPlan(room) : commit(room)),
+    report: text => editor.report(text),
+    open(target) {
+      if (target.at === 'tab') { show(target.tab); return; }
+      dialog.close();
+      if (target.at === 'rooms') actions.openPlan();
+      else actions.openLogic?.(target);
+    },
+  });
+
   // ---- Vérification ----
   function checks(room: Room): Node[] {
     const issues = levelReview(room);
@@ -692,6 +730,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       placeOpen(dock);
       // The title follows where the settings sit (docked: one short line).
       heading.textContent = docked ? 'Réglages du niveau' : `Réglages du niveau — « ${editor.document?.title ?? ''} »`;
+      if (current === 'texts') texts.arrive();
+    },
+    /** « Textes », on what this AI says (docs/231). */
+    openTexts(who: AiCastId) {
+      texts.only(who);
+      this.open('texts');
     },
     close() { if (dialog.open) dialog.close(); },
     get isOpen() { return dialog.open; },

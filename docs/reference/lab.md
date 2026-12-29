@@ -20,9 +20,11 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 | Famille | Outils |
 |---|---|
 | Architecture | Pièces, Murets, Lampes, Tracés lumineux, Conduits, Portes et trappes, Escaliers et ascenseurs |
-| Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores |
+| Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores, Notes d’auteur |
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
+
+Maj + glisser choisit des objets au cadre, Maj + clic un par un ; une barre au bas de la vue les met à égale distance, côte à côte, ou les remplace ([docs/233](../233-ranger-et-remplacer.md)). Le clic droit glisse la vue à la même hauteur, Ctrl + clic droit la monte et la descend aussi.
 
 Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Les boîtes de collision d'un objet, fixe ou que R-01 pousse, traîne ou porte à deux bras, se dessinent sur lui, dans la vue 3D ([docs/208](../208-dessiner-les-boites-de-collision.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
 
@@ -42,6 +44,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
 - Famille **Pièces** du déclencheur : R-01 entre dans une pièce, ou en sort. La zone est posée en même temps, sur toute la pièce, même en L ([docs/219](../219-niveau-d-essai-complet.md)).
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.
+- **Parcours du joueur** : les pièces dans l'ordre où R-01 peut les visiter, ce qui ouvre chaque passage, et celles qu'il n'atteint jamais ([docs/230](../230-parcours-du-joueur.md)).
 - **Rien n'est caché** : tout ce qu'un objet fait de lui-même doit s'y voir.
 - Détail : [logique](logique.md), [docs/174](../174-orchestrer-clair.md), [docs/131](../131-orchestrer-graphe.md).
 
@@ -50,7 +53,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - En haut à gauche, l'IA à régler. Dessous : Dialogues, Échanges, Quand le joueur écrit, Humeurs et affection, Modèles, Répliques types, Réseau et haut-parleurs. Plus bas : écrans, voix.
 - **Réseau et haut-parleurs** : un plan de l'étage où régler le réseau de chaque pièce, y dessiner des zones, poser des haut-parleurs et choisir leur portée et leurs IA ([docs/213](../213-reseau-et-haut-parleurs.md)).
 - Au centre, la conversation en nœuds. À droite, le nœud choisi et l'aperçu de ce que verra le joueur.
-- « Chercher un mot… » retrouve un nœud, même dans une autre conversation. Maj + clic, un cadre ou ⬚ en choisissent plusieurs, déplacés ou retirés ensemble ([docs/226](../226-chercher-et-choisir-des-noeuds.md)).
+- « Chercher un mot… » retrouve un nœud, même dans une autre conversation. Maj + clic, un cadre ou ⬚ en choisissent plusieurs, déplacés ou retirés ensemble ([docs/226](../226-chercher-et-choisir-des-noeuds.md)). « Relire tous ses textes › » liste tout ce que dit l'IA choisie.
 - ZIA dit **ce qui se dit**. Orchestrer **lance** la conversation.
 - L'ancien éditeur de terminal (mot de passe, commandes, fils) n'est plus dans l'atelier. Le moteur lit encore les programmes enregistrés ([docs/47](../47-terminaux-programmables.md)).
 - Détail : [docs/108](../108-onglet-zia-en-noeuds-par-ia.md), [docs/126](../126-onglet-zia-ux.md), [docs/166](../166-noeuds-de-logique-zia.md).
@@ -71,10 +74,13 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Réglages du niveau
 
-Général, Ambiance, Objectifs, Chargement, Ghost Protocol, Browser Protocol, Moteur & performances, Statistiques, Vérification. « Vérification » montre la même liste que Construire et Orchestrer.
+Général, Ambiance, Objectifs, Textes, Chargement, Ghost Protocol, Browser Protocol, Moteur & performances, Statistiques, Vérification. « Vérification » montre la même liste que Construire et Orchestrer.
+
+**Textes** réunit tout ce que le joueur lit ou entend : dialogues, messages, affiches, objets, chargement. On cherche, on corrige sur place, on remplace un mot partout, et « Ouvrir › » mène à ce qui porte le texte ([docs/231](../231-textes-du-niveau.md)).
 
 ## Tester et exporter
 
-- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)).
+- **Tester** joue le niveau en cours avec le moteur du jeu. « Contrôles du test » passe une étape, change de pièce, ralentit, lance une réaction, lit les mémoires ([docs/203](../203-controles-du-test-des-niveaux.md)). **J** ou « Noter » y écrit une note d’auteur, retrouvée dans Construire ([docs/234](../234-notes-d-auteur.md)).
 - **Analyser et optimiser** dit ce que coûte le niveau et la pièce la plus chargée ([docs/51](../51-resource-monitor.md)).
+- **Fiche du niveau** (Exporter, et Réglages du niveau › Général) : version, date, auteurs et ce qui a changé, écrits dans le fichier, jamais dans le jeu ([docs/235](../235-fiche-d-identite-du-niveau.md)).
 - **Exporter** : le niveau à garder, le niveau pour le jeu, ou le jeu complet en `.zip` ([docs/184](../184-jeu-pret-a-heberger.md)).

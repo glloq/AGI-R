@@ -5,6 +5,7 @@ import type { Entity } from '../content/room';
 import { routeClipId } from '../content/route-clips';
 import type { AnimationEngine } from './animation/engine';
 import { extentX, extentZ } from './boxes2d';
+import { boxFree, floorUnder, landings, onDeck, OVERHANG, planRide, type CourierLifts, type Hop, type Rider } from './courier-lifts';
 import type { MeshRegistry } from './mesh-registry';
 import type { PushBlocks } from './push-blocks';
 import { SlimePaths } from './slime-paths';
@@ -17,6 +18,7 @@ export interface CourierHost {
   readonly layers: MeshRegistry;
   readonly holes: readonly Entity[];
   readonly blocks: PushBlocks;
+  readonly lifts: CourierLifts;
   /** R-01, live: its feet. */
   readonly player: readonly number[];
   readonly radius: number;
@@ -42,6 +44,10 @@ export interface CourierHost {
 
 /** Seconds between two looks for a way, then before it is said that there is none. */
 const LOOK = 0.4, PATIENCE = 2;
+/** Seconds before it looks again for a lift when none leads there; how long it waits for one before it says so. */
+const SEEK = 1.2, QUEUE = 25;
+/** R-01's floor and its own this far apart (m) are two floors. */
+const STOREY = 0.6;
 /** How near a found way must come to an exact place (m): a cell of the search. */
 const NEAR = 0.15;
 /** R-01 this much further than its stop starts it again (m); this much further, it was left behind and « joins » again. */
@@ -60,6 +66,10 @@ const UP = 1, CRUISE = 1.2;
 const RAMP = 0.5;
 /** Askew by more than this (degrees), it turns on the spot before it goes on. */
 const SHARP = 25;
+/** Where one that flies looks for an opening to another floor: every so many metres (m), so many times each way. */
+const OPENING = 0.5, OPENINGS = 11;
+/** The step down its wheels take (m): off a lift's platform. */
+const DROP = 0.08;
 /** Hair left under a carried crate (m). */
 const HAIR = 1e-4;
 const RADIANS = Math.PI / 180;
@@ -90,13 +100,20 @@ export interface CourierState {
   yaw: number;
   lift?: Lift | undefined;
   /** It has come up to R-01; seconds without a way, -1 once said. */
+  /** The lift it takes, and how far it is: 0 goes to it, 1 waits for it and gets on, 2 rides, 3 gets off. */
+  ride?: (Hop & { stage: 0 | 1 | 2 | 3; wait: number; told?: 1 | 2 }) | undefined;
+  /** The floor one that flies is over now, when it left its own. */
+  level?: number | undefined;
   joined: boolean;
   lost: number;
-  trail: Point[];
+  /** Where R-01 went: x, z, and its feet. */
+  trail: number[][];
 }
 export type CourierSnapshot = Record<string, CourierState>;
 
 interface Actor { readonly entity: Entity; readonly robot: MobileRobot; readonly config: Courier; readonly clip: string; readonly speed: number; state: CourierState; floor?: number }
+/** The floors something is reached from, and its own. */
+interface Reach { readonly from: (feet: number) => boolean; readonly level: number }
 interface Path { readonly points: Point[]; readonly length: number; readonly full: boolean }
 
 /**
@@ -135,6 +152,8 @@ export class Couriers {
     const { state, config } = actor;
     this.look(state);
     state.lost = 0;
+    // Half on a lift, on it or on its way out, it obeys once off it.
+    if (state.ride && state.ride.stage < 2 && !this.boarded(actor, state.ride)) delete state.ride;
     if (order === 'carry') {
       const crate = load ?? config.load;
       if (!crate) return false;
@@ -167,6 +186,7 @@ export class Couriers {
     const { state } = actor;
     this.checkLoad(actor);
     if (state.lift) return this.lifting(actor, seconds);
+    if (state.ride?.stage && !this.rejoined(actor, state.ride)) return this.riding(actor, state.ride, seconds);
     const { job } = state;
     if (state.load && (state.drop || (job && job.load !== state.load))) return this.put(actor, seconds);
     delete state.drop;
@@ -200,7 +220,8 @@ export class Couriers {
     return actor.robot.flies ? this.floor(actor) + CRUISE + this.under(actor.state) + actor.entity.size[1] / 2 : at[1];
   }
   /** The floor under the place of one that flies. */
-  private floor(actor: Actor) {
+  private floor(actor: Actor) { return actor.state.level ?? this.own(actor); }
+  private own(actor: Actor) {
     const [x, y, z] = actor.entity.position;
     return actor.floor ??= this.host.ground(x, z, y - actor.entity.size[1] / 2);
   }
@@ -232,19 +253,17 @@ export class Couriers {
   private towards({ entity }: Actor, at: Vec3, x: number, z: number) { return Math.atan2(x - at[0], z - at[2]) / RADIANS - placedHeading(entity); }
 
   /** The way to (x, z): to that very place, or near enough to see R-01 (`loose`). */
-  private path(actor: Actor, x: number, z: number, loose = false): Path | undefined {
+  private path(actor: Actor, x: number, z: number, loose = false, from?: Vec3): Path | undefined {
     const { entity, robot, state } = actor, { host } = this;
-    const at = host.locate(entity), [w, h, d] = entity.size;
-    const load = state.load ? host.entity(state.load)! : undefined;
-    const half = Math.max(w, d, load?.size[0] ?? 0, load?.size[2] ?? 0) / 2;
-    const feet = robot.flies ? this.cruise(actor, at) - h / 2 - this.under(state) : at[1] - h / 2;
-    const tall = h + (load?.size[1] ?? 0);
+    const here = host.locate(entity), at = from ?? here, h = entity.size[1];
+    const { half, tall } = this.body(actor);
+    const feet = from ? from[1] : robot.flies ? this.cruise(actor, here) - h / 2 - this.under(state) : here[1] - h / 2;
     const [px, py, pz] = host.player as Vec3;
     const avoid = !loose && !host.riding(entity) && py < feet + tall && py + host.height() > feet ? [px, pz, host.radius, host.radius] as const : undefined;
     const points: Point[] = [];
     let full = true;
     if (Math.hypot(x - at[0], z - at[2]) > NEAR) {
-      const found = this.paths.find({ id: entity.id, x: at[0], z: at[2], feet, half, tall, drop: robot.flies ? Infinity : 0.05, avoid }, x, z);
+      const found = this.paths.find({ id: entity.id, x: at[0], z: at[2], feet, half, tall, drop: robot.flies ? Infinity : DROP, hold: OVERHANG, avoid }, x, z);
       const end = found?.points.at(-1);
       if (!found || !end) return undefined;
       const near = Math.hypot(end[0] - x, end[1] - z) <= NEAR;
@@ -253,6 +272,11 @@ export class Couriers {
       if (near) points.push([x, z]);
     } else points.push([x, z]);
     return { points, full, length: this.length(at, points) };
+  }
+  /** How wide and tall it is with what it carries. */
+  private body({ entity, state }: Actor): Rider {
+    const load = state.load ? this.host.entity(state.load)! : undefined, [w, h, d] = entity.size;
+    return { ids: [entity.id, ...(load ? [load.id] : [])], half: Math.max(w, d, load?.size[0] ?? 0, load?.size[2] ?? 0) / 2, tall: h + (load?.size[1] ?? 0) };
   }
   private length(at: readonly number[], points: readonly Point[]) {
     let length = 0, x = at[0]!, z = at[2]!;
@@ -278,6 +302,12 @@ export class Couriers {
     state.pace = Math.min(speed, state.pace + pull * seconds, Math.sqrt(2 * pull * rest) + 0.02);
     const by = Math.min(gap, rest, state.pace * seconds);
     const place: Vec3 = [at[0] + dx / gap * by, at[1], at[2] + dz / gap * by];
+    if (!actor.robot.flies) {
+      // Over a threshold, onto a platform: its wheels keep to the floor.
+      const feet = at[1] - actor.entity.size[1] / 2, floor = floorUnder(this.host, this.body(actor).ids, place[0], place[2], feet);
+      if (floor !== undefined) place[1] += Math.max(-by, Math.min(by, floor - feet));
+      this.keep(actor, place);
+    }
     if (!this.loadClear(actor, place) || !this.to(actor, place)) {
       // Something came in its way: it looks again soon.
       state.points = [];
@@ -290,7 +320,10 @@ export class Couriers {
   }
 
   /** Goes to the first of `spots` it finds a way to; « none » while there is none. */
-  private approach(actor: Actor, spots: readonly Point[], seconds: number): 'there' | 'going' | 'none' {
+  private approach(actor: Actor, spots: readonly Point[], seconds: number, reach?: Reach, quiet = false): 'there' | 'going' | 'none' {
+    const other = reach && this.elsewhere(actor, reach, spots, seconds);
+    if (other === 'lost') this.miss(actor, 'stuck', SEEK);
+    if (other && other !== 'here') return 'none';
     const { state } = actor, at = this.host.locate(actor.entity);
     const { goal } = state;
     const still = goal && spots.find(([x, z]) => Math.hypot(x - goal[0], z - goal[1]) < 0.02);
@@ -308,7 +341,8 @@ export class Couriers {
         state.points = way.points;
         break;
       }
-      if (state.goal) state.lost = 0; else this.miss(actor, 'stuck');
+      if (state.goal) state.lost = 0;
+      else { this.keep(actor, at); if (!quiet) this.miss(actor, 'stuck'); }
     }
     if (!state.points.length) return 'none';
     this.go(actor, seconds);
@@ -316,13 +350,178 @@ export class Couriers {
   }
 
   /** No way was found by this look: said once, after a while. */
-  private miss({ entity, state }: Actor, event: CourierEvent) {
+  private miss({ entity, state }: Actor, event: CourierEvent, after = LOOK) {
     state.pace = 0;
     if (state.lost < 0) return;
-    state.lost += LOOK;
+    state.lost += after;
     if (state.lost < PATIENCE - 1e-9) return;
     state.lost = -1;
     this.host.event(entity.id, event);
+  }
+
+  // ---- To another floor (docs/232) -----------------------------------------------------------------
+
+  private feet(actor: Actor) {
+    const { entity, robot } = actor;
+    return robot.flies ? this.floor(actor) : this.host.locate(entity)[1] - entity.size[1] / 2;
+  }
+  /** The lift R-01 stands on. */
+  private ridden() {
+    const [x, y, z] = this.host.player as Vec3;
+    return this.host.lifts.all.find(lift => Math.abs(y - this.host.locate(lift)[1] - lift.size[1] / 2) < 0.05 && onDeck(this.host, lift, x, z, this.host.radius));
+  }
+  /** Going off or across a platform that waits, it keeps it there, its doors open. */
+  private keep(actor: Actor, at: Readonly<Vec3>) {
+    if (actor.robot.flies) return;
+    const { lifts } = this.host, half = Math.max(actor.entity.size[0], actor.entity.size[2]) / 2, feet = at[1] - actor.entity.size[1] / 2;
+    for (const lift of lifts.all) {
+      if (Math.abs(this.host.locate(lift)[1] + lift.size[1] / 2 - feet) < 0.1 && lifts.idle(lift) && onDeck(this.host, lift, at[0], at[2], half)) lifts.call(lift, lifts.offset(lift));
+    }
+  }
+
+  /** Where it goes is on another floor: it finds how, and goes; « lost » when this look found nothing. */
+  private elsewhere(actor: Actor, reach: Reach, spots: readonly Point[], seconds: number, loose = false): 'here' | 'going' | 'lost' {
+    const { state, robot } = actor, feet = this.feet(actor);
+    if (reach.from(feet)) { delete state.ride; return 'here'; }
+    if (state.ride) { this.riding(actor, state.ride, seconds); return 'going'; }
+    state.wait -= seconds;
+    if (state.wait > 0) { if (state.points.length) this.go(actor, seconds); return 'going'; }
+    this.look(state);
+    state.wait = SEEK;
+    if (robot.flies) {
+      if (!this.climb(actor, reach.level, spots, loose)) return 'lost';
+      state.lost = 0;
+      return 'going';
+    }
+    const at = this.host.locate(actor.entity);
+    const hop = planRide(this.host, this.body(actor), [at[0], feet, at[2]], reach.from,
+      (a, b, floor) => Math.hypot(a[0] - b[0], a[1] - b[1]) < NEAR || this.path(actor, b[0], b[1], false, [a[0], floor, a[1]])?.full === true,
+      (a, floor) => spots.some(([x, z]) => this.path(actor, x, z, loose, [a[0], floor, a[1]])?.full === true), loose);
+    if (!hop) { this.keep(actor, at); return 'lost'; }
+    state.ride = { ...hop, stage: 0, wait: 0 };
+    state.wait = 0;
+    state.lost = 0;
+    return 'going';
+  }
+
+  /** One that flies goes up or down where nothing is over or under it: here, or at the nearest opening on its way. */
+  private climb(actor: Actor, level: number, spots: readonly Point[], loose: boolean) {
+    const { state, entity } = actor, { host } = this, { half, tall, ids } = this.body(actor);
+    const at = host.locate(entity), low = this.floor(actor), [tx, tz] = spots[0]!;
+    const open = (x: number, z: number) => boxFree(host, [x, half], [z, half], Math.min(low, level) + CRUISE, Math.max(low, level) + CRUISE + tall, body => ids.includes(body.id));
+    // Too far to see all the way: towards it will do, after R-01.
+    const good = (way: Path | undefined, a: Point, b: Point) => way !== undefined && (way.full || (loose && Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > SEEN));
+    const leads = (a: Point) => spots.some(spot => good(this.path(actor, spot[0], spot[1], loose, [a[0], level + CRUISE, a[1]]), a, spot));
+    const here: Point = [at[0], at[2]];
+    if (open(...here) && leads(here)) { state.level = level; host.event(entity.id, 'storey'); return true; }
+    const around: (readonly [Point, number])[] = [];
+    for (let x = -OPENINGS; x <= OPENINGS; x++) for (let z = -OPENINGS; z <= OPENINGS; z++) {
+      const place: Point = [at[0] + x * OPENING, at[2] + z * OPENING];
+      if ((x || z) && open(...place)) around.push([place, Math.hypot(x, z) * OPENING + Math.hypot(place[0] - tx, place[1] - tz)]);
+    }
+    for (const [place] of around.sort((a, b) => a[1] - b[1]).slice(0, 6)) {
+      const way = this.path(actor, place[0], place[1]);
+      if (!way?.full || !leads(place)) continue;
+      state.points = way.points;
+      return true;
+    }
+    return false;
+  }
+
+  /** Whether it is over the platform of the lift it takes, with a part of it at least. */
+  private boarded(actor: Actor, ride: Hop) {
+    const [x, , z] = this.host.locate(actor.entity);
+    return onDeck(this.host, this.host.entity(ride.lift)!, x, z, this.body(actor).half) !== undefined;
+  }
+  /** While it waited for a lift to follow R-01, R-01 came back, or down with that very lift: it follows it again. */
+  private rejoined(actor: Actor, ride: NonNullable<CourierState['ride']>) {
+    const { state } = actor, { host } = this;
+    if (state.base !== 'follow' || state.job || ride.stage === 3 || Math.abs(host.player[1]! - this.feet(actor)) > 0.1) return false;
+    if (this.ridden()?.id !== ride.lift && this.boarded(actor, ride)) return false;
+    delete state.ride;
+    this.look(state);
+    return true;
+  }
+
+  /** To the lift, on it, up or down, and off. */
+  private riding(actor: Actor, ride: NonNullable<CourierState['ride']>, seconds: number) {
+    const { entity, state } = actor, { host } = this, { lifts } = host;
+    const lift = host.entity(ride.lift)!, at = host.locate(entity), deck = host.locate(lift), { half } = this.body(actor);
+    if (ride.stage === 0) {
+      const found = this.approach(actor, [ride.spot], seconds);
+      if (found === 'there') { ride.stage = 1; ride.wait = 0; this.look(state); }
+      else if (state.lost < 0) delete state.ride;
+      return;
+    }
+    const stop = ride.stage === 1 ? ride.from : ride.to, idle = lifts.idle(lift), on = onDeck(host, lift, at[0], at[2], half);
+    // Half on it, it holds it there: it goes on in or out.
+    const here = Math.abs(lifts.offset(lift) - stop) < 1e-6 && (idle || on === 'part');
+    const aboard = this.ridden() === lift;
+    if (idle) ride.wait += seconds;
+    if (ride.wait > QUEUE && ride.told !== 2) { ride.told = 2; host.event(entity.id, state.base === 'follow' && !state.job ? 'loses' : 'stuck'); }
+    if (!here) {
+      state.points = [];
+      state.pace = 0;
+      // R-01 on it chooses first.
+      const sent = idle && (!aboard || ride.wait > 3) && lifts.call(lift, stop);
+      if (!ride.told && (ride.stage === 1 || (idle && !sent && !aboard))) { ride.told = 1; host.event(entity.id, 'waits'); }
+      if (ride.stage === 2) this.face(actor, this.towards(actor, at, ride.out[0], ride.out[1]), seconds);
+      return;
+    }
+    if (ride.stage === 2) { ride.stage = 3; ride.wait = 0; this.look(state); }
+    if (!aboard && idle) lifts.call(lift, stop);
+    const [x, z] = ride.stage === 3 ? ride.out : aboard ? this.room(actor, lift) ?? [NaN, NaN] : [deck[0], deck[2]];
+    if (Number.isNaN(x)) { state.points = []; state.pace = 0; return; }
+    if (Math.hypot(x - at[0], z - at[2]) < 5e-3 || (ride.stage === 1 && aboard && on === 'all')) {
+      this.look(state);
+      state.pace = 0;
+      ride.wait = 0;
+      if (ride.stage === 1) { ride.stage = 2; lifts.call(lift, ride.to); return; }
+      delete state.ride;
+      state.lost = 0;
+      state.trail = state.trail.slice(Math.max(0, state.trail.findIndex(mark => this.near(mark, this.feet(actor)))));
+      host.event(entity.id, 'storey');
+      return;
+    }
+    state.wait -= seconds;
+    if (state.wait <= 0) {
+      state.wait = LOOK;
+      const way = this.path(actor, x, z);
+      state.points = way?.full ? way.points : [];
+    }
+    if (state.points.length) this.go(actor, seconds);
+  }
+
+  /** Room for it on a platform beside R-01. */
+  private room(actor: Actor, lift: Entity): Point | undefined {
+    const { host } = this, { half } = this.body(actor), [px, , pz] = host.player as Vec3, at = host.locate(lift);
+    const cabin = host.lifts.cabin(lift).length ? 0.15 : 0, w = lift.size[0] / 2 - half - cabin, d = lift.size[2] / 2 - half - cabin, apart = half + host.radius + 0.04;
+    if (w < 0 || d < 0) return undefined;
+    const from = (x: number, z: number) => Math.max(Math.abs(x - px), Math.abs(z - pz));
+    return [-1, 0, 1].flatMap(x => [-1, 0, 1].map((z): Point => [at[0] + x * w, at[2] + z * d])).filter(([x, z]) => from(x, z) > apart).sort((a, b) => from(b[0], b[1]) - from(a[0], a[1]))[0];
+  }
+
+  /** What a lift takes along: the robots that stand on it, and their crates; undefined while one is half on it. */
+  cargo(lift: Entity): Entity[] | undefined {
+    const { host } = this, deck = host.locate(lift)[1] + lift.size[1] / 2, all: Entity[] = [];
+    for (const { entity, state, robot } of this.actors.values()) {
+      if (!state.off || robot.flies) continue;
+      const at = host.locate(entity), feet = at[1] - entity.size[1] / 2;
+      const on = Math.abs(feet - deck) < 0.08 ? onDeck(host, lift, at[0], at[2], Math.max(entity.size[0], entity.size[2]) / 2) : undefined;
+      if (on === 'part') return undefined;
+      if (on) all.push(entity, ...(state.load ?? state.lift?.block ? [host.entity((state.load ?? state.lift?.block)!)!] : []));
+    }
+    return all;
+  }
+  /** The lift moved by so much, with them. */
+  lifted(cargo: readonly Entity[], by: number) {
+    for (const { id } of cargo) {
+      const actor = this.actors.get(id);
+      if (!actor) continue;
+      const { state } = actor, [x, y, z] = this.host.locate(actor.entity);
+      this.to(actor, [x, y + by, z]);
+      if (state.lift) { state.lift.from[1] += by; state.lift.to[1] += by; } else this.seat(actor);
+    }
   }
 
   // ---- After R-01 ----------------------------------------------------------------------------------
@@ -334,11 +533,34 @@ export class Couriers {
     const half = Math.max(entity.size[0], entity.size[2]) / 2;
     const feet = robot.flies ? this.floor(actor) : at[1] - entity.size[1] / 2;
     // R-01 on another storey, or on this very robot: nothing to follow.
-    const level = Math.abs(py - feet) < 0.6;
+    const level = Math.abs(py - feet) < STOREY;
     if (host.riding(entity)) { state.points = []; state.pace = 0; return; }
-    if (level) {
+    const lift = this.ridden(), travels = lift && !host.lifts.idle(lift);
+    if (lift && !robot.flies && !state.ride && Math.abs(feet - host.locate(lift)[1] - lift.size[1] / 2) < 0.1) {
+      // R-01 on a lift: beside it for as long as it stays there, or out of its way before it leaves.
+      const body = this.body(actor), offset = host.lifts.offset(lift);
+      if (onDeck(host, lift, at[0], at[2], body.half) === 'all') { state.points = []; state.pace = 0; this.join(actor); return; }
+      const room = this.room(actor, lift);
+      if (host.lifts.points(lift).some(stop => Math.abs(stop - offset) < 1e-6)) {
+        // Its doors stay open for it.
+        if (room && !travels) host.lifts.call(lift, offset);
+        this.approach(actor, room ? [room] : landings(host, body, lift, offset), seconds, undefined, true);
+      } else { state.points = []; state.pace = 0; }
+      return;
+    }
+    if (!travels) {
       const last = state.trail.at(-1);
-      if (!last || Math.hypot(px - last[0], pz - last[1]) >= CRUMB) { state.trail.push([px, pz]); if (state.trail.length > CRUMBS) state.trail.shift(); }
+      if (!last || Math.hypot(px - last[0]!, pz - last[1]!) >= CRUMB) { state.trail.push([px, pz, py]); if (state.trail.length > CRUMBS) state.trail.shift(); }
+    }
+    if (!level || state.ride) {
+      const other = this.elsewhere(actor, { from: floor => Math.abs(py - floor) < STOREY, level: py }, [[px, pz]], seconds, true);
+      if (other !== 'here') {
+        state.joined = false;
+        // As far as R-01 went on this floor; while it goes up or down, nobody knows where to.
+        if (other === 'lost' && !this.track(actor, at) && !travels) this.miss(actor, 'loses', SEEK);
+        if (robot.flies && !state.points.length) this.rise(actor, this.cruise(actor, at), seconds);
+        return;
+      }
     }
     const away = Math.hypot(px - at[0], pz - at[2]), stop = half + host.radius + (config.gap ?? COURIER_GAP);
     state.wait -= seconds;
@@ -356,8 +578,8 @@ export class Couriers {
           state.lost = 0;
           state.points = way.points;
           state.goal = [px, pz];
-          state.trail = [[px, pz]];
-        } else if (!this.track(actor, at)) {
+          state.trail = [[px, pz, py]];
+        } else if (this.keep(actor, at), !this.track(actor, at)) {
           // As near as it gets.
           if (way && way.length > NEAR && Math.hypot(way.points.at(-1)![0] - px, way.points.at(-1)![1] - pz) < away - 0.3) state.points = way.points;
           state.joined = false;
@@ -383,17 +605,21 @@ export class Couriers {
   /** R-01 is out of sight: the way it went, as far along it as a way is found to. */
   private track(actor: Actor, at: Vec3) {
     const { state } = actor, { trail } = state;
+    const feet = this.feet(actor);
     let passed = trail.length - 1;
-    while (passed >= 0 && Math.hypot(trail[passed]![0] - at[0], trail[passed]![1] - at[2]) >= 0.3) passed--;
+    while (passed >= 0 && !(this.near(trail[passed]!, feet) && Math.hypot(trail[passed]![0]! - at[0], trail[passed]![1]! - at[2]) < 0.3)) passed--;
     if (passed >= 0) trail.splice(0, passed + 1);
-    let last = trail.findIndex(([x, z]) => Math.max(Math.abs(x - at[0]), Math.abs(z - at[2])) > SEEN);
+    let last = trail.findIndex(mark => !this.near(mark, feet) || Math.max(Math.abs(mark[0]! - at[0]), Math.abs(mark[1]! - at[2])) > SEEN);
     last = (last < 0 ? trail.length : last) - 1;
     for (let tries = 0; last >= 0 && tries < 3; tries++, last = Math.floor(last / 2) - (last ? 0 : 1)) {
-      const way = this.path(actor, trail[last]![0], trail[last]![1], true);
+      const way = this.path(actor, trail[last]![0]!, trail[last]![1]!, true);
       if (way?.full && way.length > NEAR) { state.points = way.points; return true; }
     }
     return false;
   }
+
+  /** Whether R-01 left this mark on the floor `feet`. */
+  private near(mark: readonly number[], feet: number) { return Math.abs((mark[2] ?? feet) - feet) < STOREY; }
 
   /** R-01 comes onto it: it makes room, away from it, so that it never shuts R-01 in. */
   private back(actor: Actor, at: Vec3, away: number) {
@@ -411,7 +637,9 @@ export class Couriers {
     const { entity, state, clip } = actor;
     const { at: offset, turn } = this.engine.routeAt(clip, entity.id, state.head);
     const [x, y, z] = entity.position;
-    if (this.approach(actor, [[x + offset[0], z + offset[2]]], seconds) !== 'there') return;
+    const level = actor.robot.flies ? this.own(actor) : y + offset[1] - entity.size[1] / 2;
+    if (this.approach(actor, [[x + offset[0], z + offset[2]]], seconds, { level, from: feet => Math.abs(feet - level) < 0.2 }) !== 'there') return;
+    delete state.level;
     // What hangs under a flying one would go into the ground there, or lower on its route: it waits over it.
     if (actor.robot.flies && state.load) {
       const least = this.floor(actor) + this.under(state) + entity.size[1] / 2 + HAIR;
@@ -482,6 +710,12 @@ export class Couriers {
     return [x, top + block.size[1] / 2, z];
   }
 
+  /** The floors a crate standing at `at` is within reach from. */
+  private reach(at: Vec3, block: Entity): Reach {
+    const low = at[1] - block.size[1] / 2;
+    return { from: feet => low - feet >= -0.3 && low - feet <= UP, level: this.host.ground(at[0], at[2], low + 0.05) };
+  }
+
   private fetch(actor: Actor, job: { load: string; to?: string | undefined }, seconds: number) {
     const { entity, state, robot } = actor, { host } = this;
     const block = host.entity(job.load)!, at = host.locate(block), yaw = host.blocks.angle(block);
@@ -489,15 +723,15 @@ export class Couriers {
       const there = this.mark(block, job.to);
       if (Math.hypot(at[0] - there[0], at[2] - there[2]) < NEAR && Math.abs(at[1] - there[1]) < 0.05) { delete state.job; this.look(state); host.event(entity.id, 'delivers'); return; }
     }
-    const here = host.locate(entity), low = at[1] - block.size[1] / 2 - (here[1] - entity.size[1] / 2);
+    const here = host.locate(entity);
     // In R-01's hands, on another robot, under something, or out of its reach: it waits.
-    if (host.held(block) || host.blocks.seated.has(block.id) || host.blocks.cargo(block, item => host.locate(item)).length || (!robot.flies && (low < -0.3 || low > UP))) {
+    if (host.held(block) || host.blocks.seated.has(block.id) || host.blocks.cargo(block, item => host.locate(item)).length) {
       state.wait -= seconds;
       state.pace = 0;
       if (state.wait <= 0) { this.look(state); state.wait = LOOK; this.miss(actor, 'stuck'); }
       return;
     }
-    if (this.approach(actor, this.beside(actor, block, at, yaw), seconds) !== 'there') return;
+    if (this.approach(actor, this.beside(actor, block, at, yaw), seconds, this.reach(at, block)) !== 'there') return;
     if (robot.flies ? !this.rise(actor, at[1] + block.size[1] / 2 + entity.size[1] / 2 + HAIR, seconds) : !this.face(actor, this.towards(actor, here, at[0], at[2]), seconds)) return;
     const deck = this.deck(actor, block);
     // Square on the robot, by the least turn.
@@ -531,14 +765,13 @@ export class Couriers {
       }
       this.leave(actor);
     }
-    const low = at && at[1] - block.size[1] / 2 - feet;
-    if (!at || (!robot.flies && (low! > UP || low! < -0.3)) || (to && !fits(at) && Math.hypot(here[0] - at[0], here[2] - at[2]) < 2)) {
+    if (!at || (to && !fits(at) && Math.hypot(here[0] - at[0], here[2] - at[2]) < 2)) {
       state.wait -= seconds;
       state.pace = 0;
       if (state.wait <= 0) { this.look(state); state.wait = LOOK; this.miss(actor, 'stuck'); }
       return;
     }
-    if (to && this.approach(actor, this.beside(actor, block, at, yaw), seconds) !== 'there') return;
+    if (to && this.approach(actor, this.beside(actor, block, at, yaw), seconds, this.reach(at, block)) !== 'there') return;
     if (robot.flies ? !this.rise(actor, at[1] + block.size[1] / 2 + entity.size[1] / 2 + HAIR, seconds) : !this.face(actor, this.towards(actor, here, at[0], at[2]), seconds)) return;
     const from = this.deck(actor, block);
     state.lift = { block: block.id, ...(to ? { mark: to } : {}), from: from.at, to: at, yaw: [from.turn + state.yaw, from.turn + state.yaw + Math.atan2(Math.sin(yaw - from.turn - state.yaw), Math.cos(yaw - from.turn - state.yaw))], t: robot.flies ? 1 : 0, down: true };

@@ -28,7 +28,7 @@ Un déclencheur est un **instant**. Plusieurs déclencheurs veulent dire « l'un
 | `terminal` | un terminal programmé dit, reçoit ou accepte quelque chose |
 | `capsule` | R-01 commence sa recharge, est rechargé |
 | `slime`, `companion`, `clerk`, `z-pet` | un personnage fait quelque chose |
-| `courier` | un robot mobile rejoint R-01 ou le perd, prend sa caisse, la dépose, est bloqué, est revenu ([229](../229-robots-qui-suivent-et-portent.md)) |
+| `courier` | un robot mobile rejoint R-01 ou le perd, prend sa caisse, la dépose, est bloqué, est revenu, attend un ascenseur, a changé d'étage ([229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) |
 | `shot` | le laser de R-01 touche l'objet |
 | `becomes-true` | une condition entière devient vraie (« les deux plaques **et** R-01 replié ») |
 
@@ -36,7 +36,7 @@ Un déclencheur sur un objet en attend jusqu'à 16, un par un ou par leur **grou
 
 ## Seulement si : les conditions
 
-Toutes, l'une d'elles, ou au moins N. Un groupe peut en contenir d'autres, sur un seul niveau.
+Toutes, l'une d'elles, ou au moins N. Un état se lit sur un objet, ou sur jusqu'à 16, un par un ou par leur **groupe** nommé : « tous les objets » ou « un des objets » ([215](../215-groupes-objets.md)). Un groupe de conditions peut en contenir d'autres, sur un seul niveau.
 
 On peut lire : le signal d'un objet, une mémoire ou son étape, l'état d'une animation, l'humeur et l'affection d'une IA, un mot déjà entendu, une statistique, les parties précédentes du joueur et leur fin, deux valeurs l'une contre l'autre, et l'état de R-01 (compact, tank, humanoïde, lampe allumée, bras sortis, objet en main).
 
@@ -92,6 +92,6 @@ Sans réseau, un message de téléphone attend. Seul le téléphone permet au jo
 ## Pièges connus
 
 - « Devient vraie » ne part pas si la condition l'est déjà au début du niveau.
-- « À vérifier » signale ce que rien ne lance et ce qui manque. Ne rien signaler ne prouve pas que le niveau se termine : le jouer.
+- « À vérifier » signale ce que rien ne lance, ce qui manque, et une clé placée derrière sa propre porte ([parcours du joueur](../230-parcours-du-joueur.md)). Ne rien signaler ne prouve pas que le niveau se termine : le jouer.
 - Une porte n'a pas de déclencheur « tant que ». Pour un état qui dure, prendre un lien d'état.
 - `automatiser` dans une adresse ou un ancien texte désigne Orchestrer.

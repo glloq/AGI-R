@@ -127,6 +127,8 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
+  // A picture is drawn when its entry is shown (docs/236).
+  await page.getByLabel('Rechercher', { exact: true }).fill('table');
   await expect(page.locator('[data-catalog-item="kit:table"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
   // Front view: the north wall faces the camera (the near wall is cut away).
   await page.locator('[data-view="front"]').click();

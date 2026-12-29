@@ -2,7 +2,8 @@ import { roomRects } from './floor-plan';
 import { roomFloorY } from './room-rects';
 import { storeyElevation } from './floor-plan-storeys';
 import { framingCamera } from './reaction-clips';
-import { eachTrigger, walkSteps, type Condition, type Reaction, type Term, type Trigger } from './reactions';
+import { levelMeans, ownNames, strings, type Clip } from './level-means';
+import { walkSteps, type Reaction } from './reactions';
 import { Air, boxOf, overlap, type Box, type Vec3 } from './sealed-air';
 import { playsLoop } from './sound-loops';
 import type { Entity, Room } from './room';
@@ -55,14 +56,6 @@ export interface ReachOptions {
 
 const NOTHING: LevelReach = { rooms: [], entities: new Set(), reactions: new Set(), clips: new Set(), terminals: new Set(), routes: new Set() };
 
-/** Every string of a value. */
-function strings(value: unknown, into: Set<string> = new Set()) {
-  if (typeof value === 'string') into.add(value);
-  else if (Array.isArray(value)) for (const item of value) strings(item, into);
-  else if (value && typeof value === 'object') for (const item of Object.values(value)) strings(item, into);
-  return into;
-}
-
 const pointBox = (point: readonly number[], margin = 0.05): Box => ({
   min: point.map(value => value - margin) as unknown as Vec3, max: point.map(value => value + margin) as unknown as Vec3,
 });
@@ -99,9 +92,6 @@ function roomAir(plan: NonNullable<Room['floorPlan']>, room: NonNullable<Room['f
 export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
   if (!room.entities.length) return NOTHING;
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
-  const reactions = (room.reactions ?? []).filter(reaction => reaction.enabled !== false);
-  const memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
-  const terminals = room.terminals ?? [];
   const forced = new Set(room.settings?.exportKeep ?? []);
   const linksTo = new Map<string, Room['links']>();
   for (const link of room.links) linksTo.set(link.to, [...linksTo.get(link.to) ?? [], link]);
@@ -128,77 +118,13 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
   const plan = room.floorPlan;
   for (const item of plan?.rooms ?? []) if (forced.has(item.id)) starts.push(...roomAir(plan!, item));
   const cameras = new Map((room.animations?.cameras ?? []).map(camera => [camera.id, camera]));
-  const clips = room.animations?.clips ?? [];
 
-  // ---- What may act -----------------------------------------------------------------------------------
+  // ---- What may act (level-means.ts) --------------------------------------------------------------
+  const means = levelMeans(room);
+  const { touched, live, firing, playing } = means;
   const opened = new Set<string>();
-  const touched = new Set<string>();
-  const live = new Set<string>();
-  const firing = new Set<Reaction>();
-  const playing = new Set<Clip>();
   const filmed = new Set<string>();
   const glided = new Set<Clip>();
-  let commanded = new Set<string>();
-  /** Names in every place that may send a message or raise a flag besides the reactions. */
-  const elsewhere = strings([room.dialogues, room.ziaKeywords, room.ziaReplies, room.entities.map(entity => entity.mechanism)]);
-  const inReactions = strings(reactions.map(reaction => reaction.do));
-  const inTerminals = strings(terminals);
-  let said = new Set<string>();
-
-  const acts = (id: string) => !entities.has(id) || live.has(id);
-  const isSaid = (id: string) => said.has(id) || elsewhere.has(id);
-  const raised = (id: string) => {
-    const memory = memories.get(id);
-    return !memory || memory.kind !== 'flag' || memory.initial || memory.keep === true || isSaid(id);
-  };
-  const termMay = (term: Term): boolean => 'group' in term ? !term.is || conditionMay(term.group) : 'is' in term && term.is === true
-    ? 'entity' in term ? acts(term.entity) : 'memory' in term ? raised(term.memory) : true
-    : true;
-  const conditionMay = (condition: Pick<Condition, 'mode' | 'count' | 'terms'> | undefined): boolean => {
-    if (!condition) return true;
-    const may = condition.terms.filter(termMay).length;
-    return condition.mode === 'any' ? may > 0 : may >= (condition.mode === 'at-least' ? condition.count ?? 1 : condition.terms.length);
-  };
-  /** GROUPES-2: one of the objects is enough, or each must be able to. */
-  const triggerMay = (whole: Trigger): boolean => ('all' in whole && whole.all ? eachTrigger(whole).every(oneMay) : eachTrigger(whole).some(oneMay));
-  const oneMay = (trigger: Trigger): boolean => {
-    switch (trigger.on) {
-      case 'activated': return touched.has(trigger.entity) || commanded.has(trigger.entity) || !entities.has(trigger.entity);
-      case 'turns-on': case 'turns-off': case 'held': return acts(trigger.entity) && raised(trigger.entity);
-      // A message nobody writes in the level may come from the engine.
-      case 'message': return isSaid(trigger.message) || !(inReactions.has(trigger.message) || inTerminals.has(trigger.message));
-      case 'terminal': {
-        const program = terminals.find(item => item.id === trigger.terminal || item.entity === trigger.terminal);
-        return !program || touched.has(program.entity) || commanded.has(program.entity) || commanded.has(program.id);
-      }
-      default: return true;
-    }
-  };
-  /** Whether the output of an object may ever be something else than its rest « no ». */
-  const mayAct = (entity: Entity): boolean => {
-    const { id, mechanism } = entity;
-    if (!mechanism || commanded.has(id)) return true;
-    const links = linksTo.get(id) ?? [];
-    const input = (port: string) => links.some(link => (link.input ?? 'in') === port && acts(link.from));
-    const wired = (port: string) => links.some(link => (link.input ?? 'in') === port);
-    switch (mechanism.type) {
-      case 'switch': return mechanism.initial || touched.has(id);
-      case 'timed-button': case 'terminal': case 'counter': case 'ai-console': case 'zone': case 'facing-sensor': case 'security-camera': return touched.has(id);
-      case 'speaker': return touched.has(id) || input('in');
-      case 'socket': {
-        const item = entities.get(mechanism.item);
-        return touched.has(id) && (!item || touched.has(item.id) || commanded.has(item.id) || (item.mechanism?.type === 'item' && item.mechanism.carry !== undefined));
-      }
-      case 'door': return input('in');
-      case 'and': return ['a', 'b', 'c', 'd'].every(port => port === 'a' || port === 'b' ? input(port) : !wired(port) || input(port));
-      case 'or': case 'xor': return ['a', 'b', 'c', 'd'].some(input);
-      case 'boolean-select': return input('a') || input('b');
-      case 'signal-timer': return input('in') || (mechanism.mode === 'repeat' && !wired('in'));
-      case 'tick-delay': return mechanism.initial || input('in');
-      case 'latch': return mechanism.initial || input('set') || input('toggle');
-      default: return true;
-    }
-  };
 
   const everything = [...boxes.values(), ...starts, ...eyes, ...[...cameras.values()].flatMap(camera => cameraBoxes(camera.position, camera.target, camera.orbit))];
   let air: Air | undefined;
@@ -220,45 +146,36 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
         if (entity.mechanism?.type === 'teleport' && !entity.mechanism.lost) { eyes.push(body(entity.mechanism.target as Vec3)); refill = true; }
       }
     }
-    // A block has no trigger of its own: it runs when what may act names it (« Appeler un bloc », docs/173).
-    for (const reaction of reactions) if (!firing.has(reaction) && conditionMay(reaction.if) && (isSaid(reaction.id) || reaction.when.some(triggerMay))) {
-      firing.add(reaction);
-      changed = true;
-      for (const { step } of walkSteps(reaction.do)) if (step.do === 'shot' && step.of !== undefined) {
-        const subject = entities.get(step.of);
-        if (!subject) continue;
-        const camera = framingCamera('shot', room, subject, step.framing);
-        eyes.push(...cameraBoxes(camera.position, camera.target, camera.orbit));
-        seeds.push(boxes.get(subject.id)!);
-        refill = true;
-      }
-    }
-    // Whatever these name may move, light up, be raised or be said.
-    const doing = [[...firing].map(reaction => reaction.do), terminals.filter(program => touched.has(program.entity) || commanded.has(program.entity) || commanded.has(program.id))];
-    said = strings(doing);
-    const wanted = strings([[...playing].map(ownNames), room.dialogues, room.entities.map(entity => entity.mechanism)], new Set(said));
-    for (const clip of clips) if (!playing.has(clip) && (clip.autoplay || wanted.has(clip.id))) { playing.add(clip); changed = true; }
-    for (const [id, camera] of cameras) if (!filmed.has(id) && wanted.has(id)) {
-      filmed.add(id);
-      eyes.push(...cameraBoxes(camera.position, camera.target, camera.orbit));
-      refill = true;
-    }
+    const more = means.grow({
+      fires: reaction => {
+        for (const { step } of walkSteps(reaction.do)) if (step.do === 'shot' && step.of !== undefined) {
+          const subject = entities.get(step.of);
+          if (!subject) continue;
+          const camera = framingCamera('shot', room, subject, step.framing);
+          eyes.push(...cameraBoxes(camera.position, camera.target, camera.orbit));
+          seeds.push(boxes.get(subject.id)!);
+          refill = true;
+        }
+      },
+      names: wanted => {
+        for (const [id, camera] of cameras) if (!filmed.has(id) && wanted.has(id)) {
+          filmed.add(id);
+          eyes.push(...cameraBoxes(camera.position, camera.target, camera.orbit));
+          refill = true;
+        }
+      },
+    });
+    changed ||= more;
     // A camera that glides from one shot to the next may cross a wall on its way.
     for (const clip of playing) if (!glided.has(clip)) { glided.add(clip); eyes.push(...glides(clip, cameras)); refill = true; }
-    commanded = strings([[...playing].map(ownNames), room.dialogues, room.entities.flatMap(entity => entity.mechanism?.type === 'elevator' ? [entity.mechanism.landings] : [])], new Set(said));
-    for (const entity of room.entities) if (!live.has(entity.id) && mayAct(entity)) { live.add(entity.id); changed = true; }
     for (const door of doors) if (!opened.has(door.id) && live.has(door.id)) { opened.add(door.id); refill = true; }
     changed ||= refill;
   }
   if (!air) return NOTHING;
-  return leftOut(room, { air, touched, live, commanded, forced, firing, playing, boxes, doors: doors.filter(door => !opened.has(door.id)), linksTo });
+  return leftOut(room, { air, touched, live, commanded: means.commanded, forced, firing, playing, boxes, doors: doors.filter(door => !opened.has(door.id)), linksTo });
 }
 
-type Clip = NonNullable<Room['animations']>['clips'][number];
 type Camera = NonNullable<Room['animations']>['cameras'][number];
-/** What an item names besides itself. */
-const ownNames = (item: { readonly id: string; readonly label: string }) => ({ ...item, id: undefined, label: undefined });
-
 /** The way of the camera between the shots of a clip. */
 function glides(clip: Clip, cameras: ReadonlyMap<string, Camera>): Box[] {
   return clip.tracks.flatMap(track => track.type !== 'camera' ? [] : track.shots.flatMap((shot, index) => {
@@ -317,8 +234,8 @@ function leftOut(room: Room, { air, touched, live, commanded, forced, firing, pl
     before = shut.size;
     for (const id of shut) if (room.links.some(link => link.from === id && !shut.has(link.to))) shut.delete(id);
   }
-  const { entities: _entities, links: _links, reactions: _reactions, terminals: _terminals, floorPlan: _plan, routes: _routes, conveyorLines: _lines, logicSheets: _sheets, animations: _animations, settings, ...rest } = room;
-  void [_entities, _links, _reactions, _terminals, _plan, _routes, _lines, _sheets, _animations];
+  const { entities: _entities, links: _links, reactions: _reactions, terminals: _terminals, floorPlan: _plan, routes: _routes, conveyorLines: _lines, logicSheets: _sheets, authorNotes: _notes, animations: _animations, settings, ...rest } = room;
+  void [_entities, _links, _reactions, _terminals, _plan, _routes, _lines, _sheets, _notes, _animations];
   const base = strings([rest, { ...settings, exportKeep: undefined }]);
   const programs = room.terminals ?? [];
   const keptPrograms = new Set<(typeof programs)[number]>();

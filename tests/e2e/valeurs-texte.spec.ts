@@ -42,3 +42,25 @@ test('insérer une valeur dans un message puis sur une affiche', async ({ page }
   await expect(words).toHaveValue(`TOTAL {${name}}`);
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/valeurs-affiche.png` });
 });
+
+// VALEURS-2: what an AI says shows a memory by its name while it is written, by its value to the player.
+test('insérer une valeur dans ce que dit une IA', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const room = { ...fixtureRoom('salles/reactions'), dialogues: [{ id: 'compte', label: 'Compte', nodes: [
+    { kind: 'start', id: 'depart', at: [0, 0], next: 'dit' }, { kind: 'say', id: 'dit', at: [240, 0], channel: 'phone', text: 'Appuis :' }] }] };
+  await openTestRoom(page, room, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await graph.locator('[data-dlg-node="dit"]').click();
+  const panel = page.locator('[data-dlg-inspector="dit"]');
+  const insert = panel.locator('[data-insert-value]');
+  const name = await insert.locator('option[value="presses"]').textContent();
+  await panel.locator('[data-term-key="dlg-text"]').focus();
+  await page.keyboard.press('End');
+  await insert.selectOption('presses');
+  await expect(panel.locator('[data-term-key="dlg-text"]')).toHaveValue(`Appuis : {${name}}`);
+  await expect(panel.locator('[data-dlg-preview]')).toContainText('Appuis : 0');
+  await expect(graph.locator('[data-dlg-node="dit"]')).toContainText(`{${name}`);
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/valeurs-ia.png` });
+});

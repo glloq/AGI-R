@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Entity, RouteData } from '../content/room';
 import { isFloorLine, isTube, routesOf } from '../content/route-schema';
-import { floorLinesMesh, type GroundRules, type LineMesh, type WearMesh } from './floor-line-mesh';
+import { floorLinesMesh, groundKey, isMover, type GroundRules, type LineMesh, type WearMesh } from './floor-line-mesh';
 import { WEAR_PICTURE, wearPicture } from './floor-wear';
 import { WEAR_LAYERS } from './floor-wear-cells';
 import { patchShader } from './shader-patch';
@@ -10,6 +10,8 @@ import { DOT_TRIANGLES, glowDotsMaterial, glowDotsMesh } from './glow-dots';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { finishedWalls, isFinishedWall, withDrawnFinish } from './low-wall-mesh';
+
+export { groundKey, isMover };
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';

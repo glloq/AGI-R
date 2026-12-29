@@ -28,10 +28,10 @@ export type CourierOrder = (typeof courierOrders)[number];
 export const courierOrderWords: Readonly<Record<CourierOrder, string>> = {
   follow: 'Suivre R-01', stay: 'Rester où il est', return: 'Retourner à sa place ou à son trajet', carry: 'Porter une caisse', drop: 'Poser ce qu’il porte',
 };
-export const courierEvents = ['joins', 'loses', 'takes', 'delivers', 'stuck', 'home'] as const;
+export const courierEvents = ['joins', 'loses', 'takes', 'delivers', 'stuck', 'home', 'waits', 'storey'] as const;
 export type CourierEvent = (typeof courierEvents)[number];
 export const courierEventWords: Readonly<Record<CourierEvent, string>> = {
-  joins: 'rejoint R-01', loses: 'ne trouve plus de chemin vers R-01', takes: 'prend la caisse', delivers: 'dépose la caisse', stuck: 'ne peut pas aller où il doit', home: 'est revenu à sa place',
+  joins: 'rejoint R-01', loses: 'ne trouve plus de chemin vers R-01', takes: 'prend la caisse', delivers: 'dépose la caisse', stuck: 'ne peut pas aller où il doit', home: 'est revenu à sa place', waits: 'attend un ascenseur', storey: 'a changé d’étage',
 };
 
 /** Why this robot cannot carry this object, in the author's words; undefined: it can. */
@@ -62,6 +62,15 @@ export function carryPlaces(robot: string, load: string | undefined, entities: r
   return [...(load === undefined ? [] : [[load, 'à sa place de départ'] as const]),
     ...entities.filter(item => item.id !== robot && item.id !== load && !item.structure && !item.id.startsWith('plan-')).sort((a, b) => rank(a) - rank(b))
       .map(item => [item.id, placeWords(load, item.id, entities)] as const)];
+}
+/** How it goes to another floor (docs/232), in the author's words: the lifts wide enough for it and its crate, or in the air. */
+export function storeyWords(robot: Entity, entities: readonly Entity[]): string {
+  if (mobileRobot(robot)?.flies) return 'change d’étage en volant, là où rien n’est au-dessus de lui';
+  const load = entities.find(item => item.id === robot.courier?.load), side = Math.max(robot.size[0], robot.size[2], load?.size[0] ?? 0, load?.size[2] ?? 0) - 0.04;
+  const lifts = entities.filter(item => item.mechanism?.type === 'elevator' && item.solid), wide = lifts.filter(item => Math.min(item.size[0], item.size[2]) >= side);
+  if (!lifts.length) return 'reste à son étage : le niveau n’a pas d’ascenseur';
+  if (!wide.length) return `reste à son étage : ${lifts.length > 1 ? 'les ascenseurs sont trop petits' : `${quoted(lifts[0])} est trop petit`} pour lui`;
+  return `prend ${wide.length > 2 ? 'les ascenseurs' : wide.map(quoted).join(' ou ')} pour changer d’étage`;
 }
 /** What it was told to do in its sheet, in a word. */
 export const courierWords = (courier: Courier, entities: readonly Entity[]) => (courier.start === 'follow' ? 'Suit R-01'

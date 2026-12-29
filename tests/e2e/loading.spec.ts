@@ -281,7 +281,8 @@ test('scénarios B03 et B05 en essai court : passe mesurée, critères, export J
   for (const id of ['B03', 'B05']) {
     await runner.getByLabel('Scénario').selectOption(id);
     await runner.getByRole('button', { name: 'Lancer le scénario' }).click();
-    await expect(runner.locator('[data-bench-status]')).toContainText(`${id} terminé : 1 passe(s)`, { timeout: 60_000 });
+    // A slow runner prepares the map's shaders for up to 25 s before the measurement starts.
+    await expect(runner.locator('[data-bench-status]')).toContainText(`${id} terminé : 1 passe(s)`, { timeout: 100_000 });
     await expect(runner.locator('[data-bench-results] tbody tr')).toHaveCount(1);
     const pending = page.waitForEvent('download');
     await runner.getByRole('button', { name: 'Exporter le scénario JSON' }).click();

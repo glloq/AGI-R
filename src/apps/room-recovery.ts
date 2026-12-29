@@ -16,8 +16,8 @@ export interface RoomRecoveryHost {
   document(): Room | undefined;
   /** Opens a room in the editor (as a room file does). */
   edit(room: Room): Promise<void>;
-  /** Downloads a room as « Exporter le niveau » does (working file of the Lab, resources inside). */
-  export(room: Room): Promise<void>;
+  /** Downloads a room as « Exporter le niveau » does (working file of the Lab, resources inside): the room written, with its sheet. */
+  export(room: Room): Promise<Room>;
 }
 
 /**
@@ -40,9 +40,18 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
   const openerTitle = opener.title;
   /** Each room as the editor first had it since it was loaded (JSON): « unchanged » means equal to it. */
   const sources = new Map<string, string>();
+  /**
+   * The drafts already checked, by room: one written here comes from the editor, which validated it,
+   * and a draft of the same date is the same. Each pause of the author checked every room kept again.
+   */
+  const read = new Map<string, { readonly at: string; readonly room: Room | undefined }>();
   const keeper = new DraftKeeper<Room>({
-    write: async draft => { await storeRoomDraft(draft.doc.id, draft.doc, draft.at); void refresh(); },
-    clear: async id => { await clearRoomDraft(id); void refresh(); },
+    write: async draft => {
+      await storeRoomDraft(draft.doc.id, draft.doc, draft.at);
+      read.set(draft.doc.id, { at: draft.at, room: draft.doc });
+      void refresh();
+    },
+    clear: async id => { await clearRoomDraft(id); read.delete(id); void refresh(); },
   }, {
     unchanged: room => JSON.stringify(room) === sources.get(room.id),
     failed: error => { status.textContent = `Brouillon de secours du niveau non écrit : ${describeError(error)}. Exportez le niveau pour ne rien perdre.`; },
@@ -70,6 +79,12 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     sources.set(id, '');
   }
 
+  /** A room changed outside the editor (a note written during a test): kept like the others. */
+  function noted(room: Room) {
+    if (!sources.has(room.id)) sources.set(room.id, '');
+    keeper.note(room, true);
+  }
+
   /** The room went to a file (« Exporter »): it is saved there, its draft goes. */
   function exported(room: Room) {
     sources.set(room.id, JSON.stringify(room));
@@ -84,8 +99,10 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     if (token !== refreshing) return list.childElementCount;
     const valid: { room: Room; at: string }[] = [];
     for (const draft of drafts) {
-      const parsed = roomSchema.safeParse(draft.room);
-      if (parsed.success) valid.push({ room: parsed.data, at: draft.at });
+      const id = String((draft.room as Partial<Room> | undefined)?.id);
+      let known = read.get(id);
+      if (known?.at !== draft.at) read.set(id, known = { at: draft.at, room: roomSchema.safeParse(draft.room).data });
+      if (known.room) valid.push({ room: known.room, at: draft.at });
     }
     keeper.adopt(valid.map(draft => draft.room.id));
     list.replaceChildren(...valid.map(row));
@@ -146,9 +163,9 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     save.onclick = async () => {
       busy(true);
       try {
-        await lab.export(room);
+        const written = await lab.export(room);
         // In a file now: it leaves the browser (as « Exporter le niveau » does for the room open).
-        sources.set(room.id, JSON.stringify(room));
+        sources.set(room.id, JSON.stringify(written));
         await keeper.discard(room.id);
       } catch (error) {
         status.textContent = describeError(error);
@@ -182,6 +199,7 @@ export function mountRoomRecovery(lab: RoomRecoveryHost) {
     changed,
     loaded,
     unsaved,
+    noted,
     exported,
     /** Lists the rooms kept again (after a scene is loaded, when « Charger » opens). */
     refresh,

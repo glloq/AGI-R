@@ -4,7 +4,7 @@ Demande de greg (2026-12-22) : le joueur ne charge et ne consomme que ce qu'il p
 une porte qui attend une autorisation que le niveau ne donne jamais, une pièce qu'on ne peut pas ouvrir :
 l'export suit cette logique et ne « compile » que le nécessaire. Décision : ADR 0229.
 
-## 1. Le calcul (`src/content/level-reach.ts`, `sealed-air.ts`)
+## 1. Le calcul (`src/content/level-reach.ts`, `level-means.ts`, `sealed-air.ts`)
 
 Deux choses grandissent ensemble depuis rien, jusqu'à ne plus changer :
 

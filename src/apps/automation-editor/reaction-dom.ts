@@ -86,10 +86,13 @@ export function textArea(key: string, value: string, onchange: (value: string) =
   const fit = () => { node.style.height = 'auto'; node.style.height = `${node.scrollHeight + 2}px`; };
   node.oninput = fit;
   node.onchange = () => onchange(node.value.trim());
+  let before = value;
+  node.onfocus = () => { before = node.value; };
   node.onkeydown = event => {
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
-    if (node.value.trim() !== value) onchange(node.value.trim());
+    // By way of its own save, which a field of values wraps (VALEURS-2).
+    if (node.value !== before) node.onchange?.(new Event('change'));
   };
   requestAnimationFrame(fit);
   return node;

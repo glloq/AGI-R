@@ -12,7 +12,7 @@ const toolWords: Readonly<Record<string, string>> = {
   rooms: 'mur sol plafond plinthe pilier cloison étage', 'low-wall': 'mur bas brique', light: 'lumière veilleuse bandeau LED', ducts: 'tunnel passage aération', doors: 'ouverture sas',
   stairs: 'rampe marche', display: 'poster texte panneau document', machine: 'télévision moniteur', projector: 'image diaporama', speaker: 'enceinte voix', camera: 'surveillance', ambience: 'bruit musique',
   level: 'capsule fin arrivée recharge reprise', actuator: 'bouton levier interrupteur digicode plaque zone détection', platform: 'tapis robot trou tremplin', minigame: 'arcade borne jeu', enemy: 'compagnon ennemi CLERK slime jouet chien robot',
-  teleport: 'piège', furnishing: 'meuble étagère bureau', industry: 'machine bras palette', cable: 'câble prise fil gaine', pipe: 'tube conduite', barrier: 'barrière garde-corps cordon main', marking: 'ligne flèche peinture usure trace',
+  notes: 'commentaire remarque mémo post-it à faire annotation', teleport: 'piège', furnishing: 'meuble étagère bureau', industry: 'machine bras palette', cable: 'câble prise fil gaine', pipe: 'tube conduite', barrier: 'barrière garde-corps cordon main', marking: 'ligne flèche peinture usure trace',
 };
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
@@ -133,36 +133,43 @@ export function mountCatalog(root: HTMLElement, actions: {
   const normalise = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const pictures = new Map<string, string>(drawnPictures);
   const controller = new AbortController();
-  let requested = false;
 
   /**
-   * Pictures are rendered once, progressively, after the catalogue is first shown: never while
-   * it is hidden, so a start in play mode does not render ~600 pictures in a second WebGL context
-   * (docs/32 § 6, C4). The entries on screen come first.
+   * A picture is rendered when its entry is first shown (docs/236): never while the catalogue is
+   * hidden, so a start in play mode opens no second WebGL context (docs/32 § 6, C4), and never for
+   * the sections left folded: the whole kit is over 800 pictures, some twenty seconds of drawing
+   * under the hands of an author who opens three sections.
    */
   let shownOnce = typeof IntersectionObserver === 'undefined';
   const watch = shownOnce ? undefined : new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
     shownOnce = true;
     watch?.disconnect();
-    render();
+    void loadPictures();
   });
   watch?.observe(groups);
-  async function loadPictures(entries: readonly string[]) {
-    if (requested || !shownOnce) return;
-    const values = entries.filter(value => !drawnPictures.has(value));
-    requested = true;
-    const { renderThumbnails, pictureOf } = await import('../rendering/thumbnails');
-    for (const value of values) {
-      const known = pictureOf(value);
-      if (known) show(value, known);
+  /** Entries asked for in this visit, pictured or not: none is asked twice. */
+  const asked = new Set<string>();
+  let loading = false;
+  async function loadPictures() {
+    if (loading || !shownOnce) return;
+    loading = true;
+    try {
+      for (;;) {
+        // Imported models bring the picture rendered by the importer.
+        const values = onScreen().filter(value => !asked.has(value) && !drawnPictures.has(value) && !value.startsWith('model:'));
+        if (!values.length || controller.signal.aborted) return;
+        for (const value of values) asked.add(value);
+        const { renderThumbnails } = await import('../rendering/thumbnails');
+        await renderThumbnails(values, show, controller.signal, onScreen);
+      }
+    } finally {
+      loading = false;
     }
-    // Imported models bring the picture rendered by the importer.
-    await renderThumbnails(values.filter(value => !value.startsWith('model:')), show, controller.signal, onScreen);
   }
 
-  /** Entries shown now (open sections of the family or the search): their pictures come first. */
-  const onScreen = () => [...groups.querySelectorAll<HTMLElement>('details[open] li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!);
+  /** Entries shown now (open sections of the family or the search). */
+  const onScreen = () => [...groups.querySelectorAll<HTMLElement>('details[open]:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!);
 
   function show(value: string, url: string) {
     pictures.set(value, url);
@@ -327,8 +334,8 @@ export function mountCatalog(root: HTMLElement, actions: {
       const named = new Set(all.filter(section => section.items.flatMap(itemValues).some(value => normalise(names.get(value) ?? value).split(/[\s’'(-]+/).some(word => word.startsWith(query)))));
       all.sort((a, b) => Number(named.has(b)) - Number(named.has(a)));
     }
-    // Every element is in the page (pictures load once); only the chosen family, or the search
-    // results across all families, are shown. A search lists every matching variant on its own.
+    // Only the entries of the chosen family, or the search results across all families, are built.
+    // A search lists every matching variant on its own.
     groups.replaceChildren(...all.map(section => {
       const inFamily = moving || section.family === family;
       const element = document.createElement('details');
@@ -342,10 +349,9 @@ export function mountCatalog(root: HTMLElement, actions: {
           : !inFamily ? [] : active ? values.filter(value => functionsOf(value).includes(filter as DecorFunction)) : values;
         const open = query || active || (groupKey !== undefined && expanded.has(groupKey));
         values.forEach((value, index) => {
-          const visible = kept.includes(value) && (open || index === 0);
+          if (!kept.includes(value) || !(open || index === 0)) return;
           const row = tile(value, names.get(value) ?? value, index === 0 && !query && !active ? values.length - 1 : 0, index === 0 ? groupKey : undefined);
           if (index > 0) row.classList.add('catalog-variant');
-          row.hidden = !visible;
           list.append(row);
         });
         count += kept.length;
@@ -354,6 +360,7 @@ export function mountCatalog(root: HTMLElement, actions: {
       const single = all.filter(other => other.family === section.family).length === 1;
       element.open = Boolean(query) || active || single || opened.has(section.key);
       element.ontoggle = () => {
+        if (element.open) void loadPictures();
         if (query || active || single) return;
         if (element.open) opened.add(section.key);
         else opened.delete(section.key);
@@ -368,9 +375,7 @@ export function mountCatalog(root: HTMLElement, actions: {
       element.append(heading, list);
       return element;
     }));
-    // The family or search results on screen first, then the rest of the catalogue.
-    const visible = new Set(onScreen());
-    void loadPictures([...visible, ...all.flatMap(section => section.items.flatMap(itemValues)).filter(value => !visible.has(value))]);
+    void loadPictures();
   }
   search.oninput = () => render();
   render();

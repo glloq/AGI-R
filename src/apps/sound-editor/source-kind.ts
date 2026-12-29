@@ -40,7 +40,7 @@ export function ambienceRoute(room: Room, sourceId: string) {
     if (reaction.when.length !== 2 || reaction.when[1]?.on !== 'every') return false;
     if (trigger.on === 'level-starts') return !reaction.if;
     const term = reaction.if?.terms[0];
-    return reaction.if?.terms.length === 1 && term && 'entity' in term && 'is' in term && term.entity === trigger.entity && term.is === true;
+    return reaction.if?.terms.length === 1 && term && 'entity' in term && 'is' in term && term.entity === trigger.entity && !term.also && term.is === true;
   });
 }
 

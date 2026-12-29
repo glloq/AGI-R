@@ -66,6 +66,9 @@ test('DG-1 : un dialogue suit son graphe (message, attente, question, humeur, qu
   expect(again.awaits()).toEqual(['gris']);
   expect(again.typed('un CHAT noir', 5, h.self)).toBe(true);
   expect(again.awaits()).toEqual([]);
+  // VALEURS-2: the reactions hear a message before the dialogue goes on.
+  expect(h.sent).toEqual(['mot-chat']);
+  again.step(5.05, h.self);
   expect(h.sent).toEqual(['mot-chat', 'fini']);
   expect(again.active).toBe(false);
   expect(again.snapshot()).toBeUndefined();
