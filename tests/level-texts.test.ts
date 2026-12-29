@@ -55,6 +55,8 @@ const pattern = (item: LevelText) => flat(item.path.map(key => (typeof key === '
  */
 const NOT_READ: readonly RegExp[] = [
   /^AI_README$/, /^origin\./,
+  // The level's sheet (docs/235): authors and versions, read in the Lab, left out of the game.
+  /^identity\./,
   // Names given by the author, seen in the Lab.
   /^(reactions|dialogues|motions|objectGroups|logicSheets|terminals|terminalScenarios|routes|conveyorLines|factoryLines)\.\*\.(label|group|title|name|note)$/,
   /^ziaReplies\.\*\.label$/, /^ziaKeywords\.families\./, /^animations\./, /^reactions\.\*\.params\./,
