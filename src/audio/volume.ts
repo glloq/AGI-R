@@ -103,8 +103,8 @@ export function speechGain(authorVolume = 1): number {
   return SPEECH_LEVEL * voiceVolume() * Math.max(0, authorVolume);
 }
 
-/** The kinds of sounds a volume of their own sets (TEST-1), beside the AIs' voices: triggered sounds, R-01's motors and gestures, loops of the place and its machines, music. */
-export type SoundLayer = 'effects' | 'robot' | 'ambience' | 'music';
+/** The kinds of sounds a volume of their own sets (TEST-1), beside the AIs' voices: triggered sounds, shocks (bumps, landings, crates that knock), R-01's motors and gestures, what rolls or rubs on the floor, loops of the place and its machines, music. */
+export type SoundLayer = 'effects' | 'shocks' | 'robot' | 'rolling' | 'ambience' | 'music';
 const layers = new Map<SoundLayer, number>();
 const layerListeners = new Set<(layer: SoundLayer, volume: number) => void>();
 

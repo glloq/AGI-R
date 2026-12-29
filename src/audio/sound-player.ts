@@ -90,10 +90,11 @@ export interface PlayedVariant extends BankVariant {
   readonly priority?: number;
 }
 
-/** Where a triggered sound comes from (A1-A2): its source (the gap is per source) and its priority. */
+/** Where a triggered sound comes from (A1-A2): its source (the gap is per source), its priority, and the volume it follows (`effects` by default). */
 export interface CueOrigin {
   readonly source?: string;
   readonly priority?: SoundPriority;
+  readonly layer?: SoundLayer;
 }
 
 /** The player's caps (A1): those of the level's profile, the same the Lab's budget line shows. */
@@ -545,7 +546,7 @@ export class SoundPlayer {
     if (!context || !this.master) return true;
     wake(context);
     const start = context.currentTime + 0.005;
-    const out = this.out(context, muffled, 'effects');
+    const out = this.out(context, muffled, origin?.layer ?? 'effects');
     const voices = variant ? this.voicesOf(variant, 0) : (settings?.layers ?? CUE_ASSETS[cue]).length;
     if (!this.roomForEffect(voices, priority)) {
       this.dropped++;
@@ -1325,7 +1326,7 @@ export class SoundPlayer {
       this.dropFloorSound(use);
       const buffer = this.loopSample(context, sound);
       if (!buffer) return false;
-      voice = this.floorLoops[use] = this.sampleLoop(context, 'machine', sound, buffer, false);
+      voice = this.floorLoops[use] = this.sampleLoop(context, 'machine', sound, buffer, false, 'rolling');
     }
     const now = context.currentTime;
     voice!.out.gain.setTargetAtTime(gain * voice!.level, now, 0.06);
@@ -1353,7 +1354,7 @@ export class SoundPlayer {
     const out = context.createGain();
     out.gain.value = 0;
     pulser.connect(depth).connect(pulse.gain);
-    source.connect(filter).connect(pulse).connect(out).connect(this.bus(context, 'robot'));
+    source.connect(filter).connect(pulse).connect(out).connect(this.bus(context, 'rolling'));
     source.start();
     pulser.start();
     return { source, filter, pulse, pulser, depth, out, kind: undefined };
@@ -1478,7 +1479,7 @@ export class SoundPlayer {
   }
 
   /** A loop of a bank sound: looped samples → loudness → output; its samples held while it sounds. */
-  private sampleLoop(context: AudioContext, kind: SoundLoopKind, sound: VariantId, buffer: AudioBuffer, muffled: boolean): LoopVoice {
+  private sampleLoop(context: AudioContext, kind: SoundLoopKind, sound: VariantId, buffer: AudioBuffer, muffled: boolean, layer: SoundLayer = 'ambience'): LoopVoice {
     const variant = this.variants![sound]!;
     const source = context.createBufferSource();
     source.buffer = buffer;
@@ -1489,7 +1490,7 @@ export class SoundPlayer {
     if (source.detune) source.detune.value = loopVariation().detune;
     const out = context.createGain();
     out.gain.value = 0;
-    source.connect(out).connect(this.out(context, muffled, 'ambience'));
+    source.connect(out).connect(this.out(context, muffled, layer));
     source.start();
     const key = variant.zzfx ? zzfxKey(variant) : `sample:${variant.sample}`;
     return { kind, nodes: [source, out], sources: [source], out, muffled, sound, sample: source, letGo: this.cache.hold(key), level: variant.recipe.gain ?? 1 };

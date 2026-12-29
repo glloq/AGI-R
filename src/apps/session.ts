@@ -51,6 +51,8 @@ import { capsuleIntroCamera, insideCapsule } from '../content/capsule';
 /** What the start capsule asks of the player (ADR 0148). */
 /** Seconds after leaving the start capsule while the view still glides slowly (ROBOT-2), in ms. */
 const CAPSULE_GLIDE_WINDOW = 5000;
+/** R-01's shocks follow the volume « Chocs ». */
+const SHOCK = { layer: 'shocks' } as const;
 const CAPSULE_PROMPT = 'Cliquez pour commencer ou avancez avec les commandes de déplacement.';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -1953,16 +1955,16 @@ export function startSession(
       const own = assigned && assigned !== 'thud' ? assigned : object === 'silent' ? undefined : object ?? familySound(world.room, family, 'impact');
       const now = performance.now();
       const turn = fierce ? gagTurn++ : undefined;
-      const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag' });
-      const played = own ? sounds.play(own, now, strength) && (gag(), true)
+      const gag = () => turn !== undefined && sounds.play('thud', now, 1, gagSettings(turn, strength), false, { source: 'r01-gag', layer: 'shocks' });
+      const played = own ? sounds.play(own, now, strength, undefined, false, SHOCK) && (gag(), true)
         : object === 'silent' ? gag()
-        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
+        : sounds.play('thud', now, 1, bumpSettings(family, turn, strength), false, SHOCK);
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
     // RIG-16: very dizzy, birds sing round its head, unless the author silenced its shocks.
     if (running && dizzy && birds && dizzy.birds !== birdsHeard) {
       birdsHeard = dizzy.birds;
-      if (world.room.settings?.actionSounds?.bump !== 'silent') sounds.play('thud', performance.now(), 1, birds());
+      if (world.room.settings?.actionSounds?.bump !== 'silent') sounds.play('thud', performance.now(), 1, birds(), false, SHOCK);
       expose('dizzy', String(birdsHeard));
     }
     // ROBOT-2 (note 47): R-01's start heard: the capsule opens, R-01 unfolds, then is ready.
@@ -2000,7 +2002,8 @@ export function startSession(
         const source = block.soundReach === undefined ? { ...block, soundReach: KNOCK_REACH } : block;
         const { gain, muffled } = soundPath(source, world.player, audioBarriers, openForAudio, world.position(block));
         const loud = gain * strength;
-        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, { source: block.id }) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud), muffled, { source: block.id }))) {
+        const origin = { source: block.id, layer: 'shocks' } as const;
+        if (loud > KNOCK_QUIET && (own ? sounds.play(own, performance.now(), loud, undefined, muffled, origin) : sounds.play('thud', performance.now(), 1, knockSettings(family, loud), muffled, origin))) {
           blockKnocksHeard++;
           expose('blockKnock', `${blockKnocksHeard}:${block.id}:${family}`);
         }
