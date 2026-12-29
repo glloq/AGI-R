@@ -22,5 +22,6 @@
 - **SORTIE-4** (2026-12-27) : camisole souple dans son module (`robot-jacket.ts`), chargé avec le modèle quand le niveau a un stagiaire ; sommets réécrits seulement pendant l'essai raté (1,6 s) ; bras à pince 92,5 ko, seulement pour la carte qui le pose.
 - **SORTIE-5** (2026-12-27) : sommets de la camisole réécrits aussi pendant la traction à fond et 1 s après (2,3 s en tout) ; vol sans physique, un calcul par image ; corbeille du kit à bouche sombre, à la place de deux papiers cachés sous le couvercle (moins de triangles).
 - **SORTIE-6** (2026-12-27) : normales recalculées pendant le repli seulement (244 sommets, moins d'une demi-seconde).
+- **CHENILLES-1** (2026-12-29) : maillons et roues peints par la matière de la bande (`rendering/robot-tracks.ts`, dans le modèle bêta à la demande) ; appels de dessin inchangés, un programme de shader de plus ; barres à 45° repliées sur la bande, +0,08 ms de calcul par image où R-01 roule ; image d'essai 10,3 à 11,9 ms contre 9,9 à 11,8 avant (rendu logiciel).
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.

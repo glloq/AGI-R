@@ -101,8 +101,8 @@ test('R-01 bêta : changer de mode se fait en douceur, les yeux se ferment, les 
   robot.closeEyes(0);
   expect(eyes.scale.y).toBe(1);
   robot.update([0, 0, 0], 0);
-  robot.update([0, 0, -0.1], 0);
-  expect(robot.beltPhases[0]).toBeCloseTo(0.1, 5);
+  robot.update([0, 0, -0.01], 0);
+  expect(robot.beltPhases[0]).toBeCloseTo(0.01, 5);
   expect(robot.outline().length).toBeGreaterThan(0);
   // greg (2026-12-14): the head turns (±90°, the aim's limit) with its piston rod; none in compact.
   robot.mode('tall');
