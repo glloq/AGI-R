@@ -92,6 +92,21 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   inferButton.innerHTML = icon('chain');
   const expanded = new Set<string>();
   let shown = '';
+  /** What is chosen now, and the rows that show it: a choice repaints them, the tree is not built again. */
+  let chosen: { readonly selected: ReadonlySet<string>; readonly active: string | undefined } = { selected: new Set(), active: undefined };
+  let marked = '';
+  const marks: (() => void)[] = [];
+  /** A row that shows whether it is chosen, and whether it is the active one. */
+  function showChoice(li: HTMLLIElement, isChosen: () => boolean, isActive = isChosen) {
+    const paint = () => {
+      const selected = String(isChosen());
+      if (li.getAttribute('aria-selected') !== selected) li.setAttribute('aria-selected', selected);
+      if (!isActive()) delete li.dataset.active;
+      else if (li.dataset.active !== 'true') li.dataset.active = 'true';
+    };
+    marks.push(paint);
+    paint();
+  }
   /** A name being typed in the tree: no rebuild under the field (it would lose the focus). */
   let renaming = false;
   // The salle of the active object opens when it is chosen, not at every refresh (it can be closed).
@@ -144,7 +159,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
    * arrow selects all it holds (to set « Config Mesh » for the group at once); a click on its name
    * chooses its floor.
    */
-  function group(id: string, name: string, tag: string, members: readonly string[], room: Room, selected: ReadonlySet<string>, active: string | undefined, pick?: string, openByDefault = false) {
+  function group(id: string, name: string, tag: string, members: readonly string[], room: Room, pick?: string, openByDefault = false) {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');
     li.dataset.treeItem = `room:${id}`;
@@ -204,19 +219,18 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       markLight(lights, id);
       list.append(lights);
       // Roots of the group: members whose support is not in the same room.
-      for (const node of sceneTree(subset)) list.append(item(node, selected, active, name));
+      for (const node of sceneTree(subset)) list.append(item(node, name));
       li.append(list);
     }
     return li;
   }
 
   /** `inside`: the room whose branch it stands in, not said again after its name (« Mur · Accueil »). */
-  function item(node: TreeNode, selected: ReadonlySet<string>, active: string | undefined, inside?: string): HTMLLIElement {
+  function item(node: TreeNode, inside?: string): HTMLLIElement {
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');
     li.dataset.treeItem = node.entity.id;
-    li.setAttribute('aria-selected', String(selected.has(node.entity.id)));
-    if (node.entity.id === active) li.dataset.active = 'true';
+    showChoice(li, () => chosen.selected.has(node.entity.id), () => node.entity.id === chosen.active);
     const row = document.createElement('div');
     row.className = 'scene-tree-row';
     const toggle = document.createElement('button');
@@ -263,7 +277,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     if (node.children.length && expanded.has(node.entity.id)) {
       const group = document.createElement('ul');
       group.setAttribute('role', 'group');
-      for (const child of node.children) group.append(item(child, selected, active));
+      for (const child of node.children) group.append(item(child));
       li.append(group);
     }
     return li;
@@ -274,9 +288,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const li = document.createElement('li');
     li.setAttribute('role', 'treeitem');
     li.dataset.treeItem = 'robot';
-    const chosen = Boolean(level?.robotShown?.());
-    li.setAttribute('aria-selected', String(chosen));
-    if (chosen) li.dataset.active = 'true';
+    showChoice(li, () => Boolean(level?.robotShown?.()));
     const row = document.createElement('div');
     row.className = 'scene-tree-row';
     const spacer = document.createElement('button');
@@ -456,9 +468,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
 
   /** A light row is the chosen one while the inspector shows that light. */
   function markLight(li: HTMLLIElement, target: string) {
-    const chosen = level?.lightShown?.() === target;
-    li.setAttribute('aria-selected', String(chosen));
-    if (chosen) li.dataset.active = 'true';
+    showChoice(li, () => level?.lightShown?.() === target);
   }
 
   /** A light line of the tree (a source, or the lights of a room). */
@@ -535,49 +545,67 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     actions.hidden = help.hidden = filterLabel.hidden = !room;
     if (!room) {
       tree.replaceChildren();
+      marks.length = 0;
       shown = '';
       return;
     }
-    const selected = new Set(editor.selectedIds);
     const active = editor.selection?.id;
+    chosen = { selected: new Set(editor.selectedIds), active };
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${bareOpenings(room).map(door => `${door.id}:${door.kind}`).join(',')}|${JSON.stringify(notesOf(room))}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
-    if (!force && key === shown) return;
-    shown = key;
     const query = filter.value.trim().toLowerCase();
-    if (query) {
-      // Search: a flat list of the matching objects (name or id).
-      const found = room.entities.filter(entity => `${entity.label} ${entity.id}`.toLowerCase().includes(query));
-      tree.replaceChildren(...found.map(entity => item({ entity, children: [] }, selected, active)));
-    } else {
+    const rooms = query ? undefined : planRoomGroups(room);
+    // What stands outside every room: its own group, so that nothing is left at the root.
+    const grouped = rooms && new Set([...rooms.groups.flatMap(item => item.members), ...rooms.shared]);
+    const outside = grouped ? room.entities.filter(entity => !grouped.has(entity.id)).map(entity => entity.id) : [];
+    if (!query) {
       // Revealed once the tree shows salles (a choice made in a search opens its salle afterwards).
       const reveal = active !== revealed ? active : undefined;
       revealed = active;
-      const rooms = planRoomGroups(room);
-      if (rooms) {
-        // Floor plan: one node per room (its walls, floor, ceiling and content), shared walls,
-        // then what stands outside every room.
-        const grouped = new Set([...rooms.groups.flatMap(item => item.members), ...rooms.shared]);
-        const groupOf = (id: string) => rooms.groups.find(item => item.members.includes(id));
+      if (reveal && rooms) {
         // The room of the active object opens so it can be seen.
-        const open = reveal ? groupOf(reveal) : undefined;
+        const open = rooms.groups.find(item => item.members.includes(reveal));
         if (open) expanded.add(`room:${open.id}`);
-        if (reveal && rooms.shared.includes(reveal)) expanded.add('room:shared');
-        // What stands outside every room: its own group, so that nothing is left at the root.
-        const outside = room.entities.filter(entity => !grouped.has(entity.id)).map(entity => entity.id);
-        if (reveal && outside.includes(reveal)) expanded.add('room:outside');
-        tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
-          ...rooms.groups.map(item => group(item.id, item.label, 'Pièce', item.members, room, selected, active, `plan-floor-${item.id}`)),
-          ...(rooms.shared.length ? [group('shared', 'Murs partagés', 'Murs', rooms.shared, room, selected, active)] : []),
-          ...(outside.length ? [group('outside', 'Hors des pièces', 'Divers', outside, room, selected, active)] : [])]));
-      } else {
-        // No floor plan: the document is one salle, open unless the author closed it.
-        if (reveal) expanded.delete('room:salle:closed');
-        tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
-          group('salle', room.title || 'Salle', 'Salle', room.entities.map(entity => entity.id), room, selected, active, undefined, true)]));
-      }
+        if (rooms.shared.includes(reveal)) expanded.add('room:shared');
+        if (outside.includes(reveal)) expanded.add('room:outside');
+      } else if (reveal) expanded.delete('room:salle:closed');
+    }
+    // What the rows say. An object moved within its room changes none of them: the tree stays.
+    const key = JSON.stringify([
+      filter.value, room.title, [...expanded], rooms ?? null, room.floorPlan?.rooms.map(item => item.light ?? '') ?? null,
+      room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', kind(entity), meshKind(entity), entity.structure ?? '', editor.isHidden(entity.id), entity.structure ? editor.isLocked(entity.id) : false, entity.mechanism?.type === 'light' && entity.mechanism.on === false]),
+      Boolean(room.lighting?.fill), room.lighting?.sun ?? true, room.objectives?.steps.length ?? 0,
+      (room.routes ?? []).map(route => [route.id, route.profile, (route as { style?: unknown }).style ?? '']),
+      bareOpenings(room).map(door => [door.id, door.kind, doorRooms(room.floorPlan!, door)]), notesOf(room),
+      room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start),
+    ]);
+    const choice = JSON.stringify([[...chosen.selected], active, Boolean(level?.robotShown?.()), level?.lightShown?.() ?? null]);
+    if (!force && key === shown) {
+      if (choice === marked) return;
+      marked = choice;
+      for (const paint of marks) paint();
+      tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    shown = key;
+    marked = choice;
+    marks.length = 0;
+    if (query) {
+      // Search: a flat list of the matching objects (name or id).
+      const found = room.entities.filter(entity => `${entity.label} ${entity.id}`.toLowerCase().includes(query));
+      tree.replaceChildren(...found.map(entity => item({ entity, children: [] })));
+    } else if (rooms) {
+      // Floor plan: one node per room (its walls, floor, ceiling and content), shared walls,
+      // then what stands outside every room.
+      tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
+        ...rooms.groups.map(item => group(item.id, item.label, 'Pièce', item.members, room, `plan-floor-${item.id}`)),
+        ...(rooms.shared.length ? [group('shared', 'Murs partagés', 'Murs', rooms.shared, room)] : []),
+        ...(outside.length ? [group('outside', 'Hors des pièces', 'Divers', outside, room)] : [])]));
+    } else {
+      // No floor plan: the document is one salle, open unless the author closed it.
+      tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
+        group('salle', room.title || 'Salle', 'Salle', room.entities.map(entity => entity.id), room, undefined, true)]));
     }
     tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }

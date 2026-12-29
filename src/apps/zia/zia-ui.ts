@@ -233,7 +233,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let asking: ZiaPost | undefined;
   let stillSince: number | undefined;
   let openedAlone = false;
-  const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number }[] = [];
+  const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number; box?: string; width: number; height: number }[] = [];
   /** Lot ZIA-NOEUDS-5: how far the bubble stands out of its speaker, toward the player (m). */
   const BUBBLE_OUT = 0.35;
   /** Pictures painted once per message, kept while the phone lists them. */
@@ -494,7 +494,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     options.sound('zia-message', speaker.id);
     options.speak?.(post, speaker.id);
     const [x, y, z] = speaker.position;
-    floating.push({ post, node, at: [x, y + Math.max(0.25, speaker.size[1] / 2 + 0.15), z], until: world.seconds + readSeconds(text, false) });
+    floating.push({ post, node, at: [x, y + Math.max(0.25, speaker.size[1] / 2 + 0.15), z], until: world.seconds + readSeconds(text, false), width: 0, height: 0 });
   }
 
   function placeBubbles() {
@@ -515,24 +515,33 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const out = far > 0.01 ? Math.min(BUBBLE_OUT, far / 2) / far : 0;
       const at = options.project([item.at[0] + dx * out, item.at[1], item.at[2] + dz * out]);
       const scale = Math.min(1.15, Math.max(0.75, 3 / Math.max(0.5, far)));
-      item.node.style.setProperty('--zia-scale', scale.toFixed(2));
       // COMPLEXE-5 (docs/178): the speaker of an AI set to speak by the speakers is out of the picture:
       // her words stay readable, under the notification's place, without a tip.
       const pinned = !at && spokenAloud(item.post);
-      item.node.hidden = !at && !pinned;
-      if (pinned) {
-        item.node.dataset.side = 'away';
-        item.node.style.setProperty('--zia-scale', '1');
-        item.node.style.transform = `translate(${Math.round((rect.width - item.node.offsetWidth) / 2)}px, 76px)`;
+      if (item.node.hidden !== (!at && !pinned)) item.node.hidden = !at && !pinned;
+      if (!at && !pinned) continue;
+      // Its size changes with its scale and the width of the view: measured then only. Reading it
+      // after a write makes the page lay itself out at once, at every image.
+      const box = `${(at ? scale : 1).toFixed(2)}|${rect.width}`;
+      if (item.box !== box) {
+        item.box = box;
+        item.node.style.setProperty('--zia-scale', box.slice(0, 4));
+        item.width = item.node.offsetWidth;
+        item.height = item.node.offsetHeight;
       }
-      if (!at) continue;
+      const { width, height } = item;
+      if (!at) {
+        if (item.node.dataset.side !== 'away') item.node.dataset.side = 'away';
+        item.node.style.transform = `translate(${Math.round((rect.width - width) / 2)}px, 76px)`;
+        continue;
+      }
       // Above the speaker, or under it when it is near the top of the view; always inside the view.
-      const height = item.node.offsetHeight;
-      const half = item.node.offsetWidth / 2;
+      const half = width / 2;
       const x = Math.min(rect.width - half - 4, Math.max(half + 4, at[0] - rect.left));
       const y = at[1] - rect.top;
       const top = y - height - 6 >= 4 ? y - height - 6 : Math.min(rect.height - height - 4, y + 6);
-      item.node.dataset.side = top < y ? 'above' : 'below';
+      const side = top < y ? 'above' : 'below';
+      if (item.node.dataset.side !== side) item.node.dataset.side = side;
       // The tip points at the speaker.
       item.node.style.setProperty('--tip', `${Math.round(Math.min(half * 2 - 14, Math.max(6, at[0] - rect.left - x + half - 6)))}px`);
       item.node.style.transform = `translate(${Math.round(x - half)}px, ${Math.round(top)}px)`;

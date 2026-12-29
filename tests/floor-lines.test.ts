@@ -5,7 +5,7 @@ import { floorLineSchema as routeSchema, floorLinesOf, routeIssues, routesOf, ty
 import { levelIssues } from '../src/content/level-checks';
 import { roomSchema, migrateRoom } from '../src/content/room-migrations';
 import { gameLevel } from '../src/content/game-export';
-import { floorLinesMesh as generate, isMover, LINE_LIFT, MAX_MOVERS, routeLength, routeShapes } from '../src/rendering/floor-line-mesh';
+import { floorLinesMesh as generate, groundKey, isMover, LINE_LIFT, MAX_MOVERS, routeLength, routeShapes } from '../src/rendering/floor-line-mesh';
 import * as terrain from '../src/runtime/terrain';
 import { stairSteps } from '../src/runtime/terrain';
 
@@ -289,5 +289,32 @@ describe('supports mobiles : trappes (lot L3)', () => {
     const mesh = floorLinesMesh(floorLinesOf(room.routes), room.entities);
     expect(mesh.movers.map(item => [item.id, item.mesh.triangles])).toEqual([['trappe', 5]]);
     expect(mesh.triangles).toBe(178);
+  });
+});
+
+describe('sol des tracés, dit en un mot (docs/236)', () => {
+  const line = route({ points: [[-2, 0], [2, 0]] });
+  const step = (x: number, z: number) => entity({ id: 'marche', position: [x, 0.025, z], size: [1, 0.05, 1], solid: true });
+  const key = (...entities: Entity[]) => groundKey([line], entities, terrain);
+
+  it('sans ligne au sol, rien ; le même sol, le même mot', () => {
+    expect(groundKey([], [step(0, 0)], terrain)).toBe('');
+    expect(key(step(0, 0))).toBe(key(step(0, 0)));
+  });
+
+  it('un objet qui bouge loin des lignes ne change rien ; sous une ligne, ou venu près d’elle, si', () => {
+    expect(key(step(9, 9))).toBe(key(step(12, 9)));
+    expect(key(step(9, 9))).toBe(key());
+    expect(key(step(0, 0))).not.toBe(key(step(0.5, 0)));
+    expect(key(step(9, 9))).not.toBe(key(step(0, 0.6)));
+  });
+
+  it('le mot change dès que le dessin change', () => {
+    for (let z = 0; z <= 4; z += 0.25) {
+      const [on, off] = [floorLinesMesh([line], [step(0, z)]), floorLinesMesh([line], [])];
+      if (JSON.stringify([...on.positions]) !== JSON.stringify([...off.positions])) expect(key(step(0, z)), `marche à ${z} m`).not.toBe(key());
+    }
+    // The step does reach the line somewhere, or the loop above proves nothing.
+    expect(heights(floorLinesMesh([line], [step(0, 0)])).length).toBeGreaterThan(1);
   });
 });

@@ -33,7 +33,7 @@ import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import type { PlanElement } from '../content/floor-plan-element';
-import { applyFloorPlan, rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
+import { rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
 import { floorsOf, levelStoreys } from '../content/storey-view';
@@ -642,7 +642,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const controller = new AbortController();
   const { signal } = controller;
 
-  const entity = (id = selected) => (id === ROBOT_OBJECT ? draft && robotObject(draft) : draft?.entities.find(item => item.id === id));
+  /** The objects of the level by id, listed once per state of the document (its lists are replaced, never changed). */
+  let listed: { readonly entities: readonly Entity[]; readonly byId: ReadonlyMap<string, Entity> } | undefined;
+  const placed = (id: string | undefined) => {
+    if (!draft || id === undefined) return undefined;
+    if (listed?.entities !== draft.entities) listed = { entities: draft.entities, byId: new Map([...draft.entities].reverse().map(item => [item.id, item])) };
+    return listed!.byId.get(id);
+  };
+  const entity = (id = selected) => (id === ROBOT_OBJECT ? draft && robotObject(draft) : placed(id));
   /** The active object of the room: not R-01, whose settings the inspector shows (robot-object.ts). */
   const prop = () => (selected === ROBOT_OBJECT ? undefined : entity());
   /** The room's objects, R-01's stand-in with them while it is chosen: `commit` writes it back as the start. */
@@ -917,8 +924,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   });
 
   const listeners = new Set<() => void>();
+  let told = false;
   function showSelection() {
-    queueMicrotask(() => { for (const listener of listeners) listener(); });
+    // Shown several times by one gesture: the panels that follow are told once, after it.
+    if (!told) {
+      told = true;
+      queueMicrotask(() => { told = false; for (const listener of listeners) listener(); });
+    }
     const current = entity();
     if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
     boxTool.sync(editing() && !extra.size ? selected : undefined);
@@ -1598,12 +1610,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
     if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = withRobotObject(candidate as Room);
-    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it.
+    // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it
+    // (its room is checked below, with the whole change).
     if (!plan && !pose && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) && draft.floorPlan) {
       try {
         const doors = planWithMovedDoors(draft, candidate as Room);
         if (doors) {
-          candidate = applyFloorPlan(candidate as Room, doors);
+          candidate = rebuiltByPlan(candidate as Room, doors);
           plan = true;
         }
         // PIECES-22: a lamp of the plan moved, set or removed here is so in the plan, for good. A
@@ -1611,7 +1624,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         const lamps = planWithEditedLamps({ entities: draft.entities, floorPlan: doors ?? draft.floorPlan }, candidate as Room);
         if (lamps) {
           const text = lamps.renamed.size ? JSON.stringify(candidate).replace(/"plan-light-[^"\\]+"/g, id => { const to = lamps.renamed.get(id.slice(1, -1)); return to ? `"${to}"` : id; }) : undefined;
-          candidate = applyFloorPlan(text ? JSON.parse(text) as Room : candidate as Room, lamps.plan);
+          candidate = rebuiltByPlan(text ? JSON.parse(text) as Room : candidate as Room, lamps.plan);
           if (keepSelection) keepSelection = lamps.renamed.get(keepSelection) ?? keepSelection;
           for (const id of [...extra]) {
             const to = lamps.renamed.get(id);
@@ -1667,6 +1680,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       refuse(message, describeError(parsed.error));
+      if (plan) showSelection();
       return false;
     }
     // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
@@ -2531,7 +2545,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const kept = [...extra];
     if (!commit(candidate)) return false;
     for (const id of kept) if (entity(id) && id !== selected) extra.add(id);
-    showSelection();
+    // `commit` has shown the chosen object: only a group of several is shown once more.
+    if (extra.size) showSelection();
     return true;
   }
 
