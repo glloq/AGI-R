@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 /* Test de la logique de la maquette uniquement, DOM minimal ; ni navigateur, ni moteur AGI-R. */
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');const source=fs.readFileSync(path.join(__dirname,'maquette-ui-v1.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const els={main:{innerHTML:''},status:{textContent:''},right:{innerHTML:''},left:{innerHTML:''}};
