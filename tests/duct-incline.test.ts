@@ -27,23 +27,22 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     const ramp = entities.find(item => item.id === 'plan-duct-conduit-1-climb-1')!;
     expect(ramp).toMatchObject({ shape: 'ramp', slope: '+x', size: [5.3, 1, 0.6] });
     const slanted = entities.filter(item => item.shear);
-    // Over the slope: two walls, the slab under it and its plate (the duct's own floor, CONDUITS-13),
-    // each sloping by the whole rise; before it, two walls whose top alone climbs; one roof over both.
-    expect(slanted.map(item => item.label.split(' ·')[0]).sort()).toEqual(['Paroi en pente', 'Paroi en pente', 'Paroi en pente', 'Paroi en pente', 'Rampe intérieures', 'Socle en pente', 'Toit en pente']);
-    const onSlope = slanted.filter(item => Math.abs(item.size[0] - 5.3) < 1e-6);
-    expect(onSlope.map(item => item.shear!.rise)).toEqual([1, 1, 1, 1]);
-    const lead = slanted.filter(item => item.label.startsWith('Paroi') && item.size[0] < 1);
-    expect(lead.map(item => item.shear!.rise)).toEqual([0, 0]);
-    for (const item of lead) expect(item.shear!.top).toBeGreaterThan(0.05);
+    // Two walls, one piece each from the flat floor before the slope to the flat roof after it
+    // (CONDUITS-20), the roof, the slab under it and its plate (the duct's own floor, CONDUITS-13).
+    expect(slanted.map(item => item.label.split(' ·')[0]).sort()).toEqual(['Paroi en pente', 'Paroi en pente', 'Rampe intérieures', 'Socle en pente', 'Toit en pente']);
+    for (const item of slanted) expect(item.shear!.rise).toBeCloseTo(1, 6);
+    for (const wall of slanted.filter(item => item.label.startsWith('Paroi'))) {
+      expect(wall.shear!.bends!.bottom).toHaveLength(1);
+      expect(wall.shear!.bends!.top).toHaveLength(1);
+    }
     const roof = slanted.find(item => item.label.startsWith('Toit'))!;
     expect(roof.solid).toBe(false);
     expect(roof.shear!.top).toBeUndefined();
-    expect(roof.shear!.rise).toBeCloseTo(1, 1);
     expect(ramp.surface).toBeDefined();
     // Coming down along the duct: the same pieces, mirrored, still a valid room.
     const down = floorPlanSchema.parse({ ...singleRoomPlan(10, 8), ducts: [{ id: 'conduit-1', points: [[-3, 0], [3, 0]], levels: [1, 0], incline: true, capped: [true, false] }] });
     const mirrored = floorPlanEntities(down).filter(item => item.shear);
-    expect(mirrored).toHaveLength(7);
+    expect(mirrored).toHaveLength(5);
     expect(mirrored.find(item => item.label.startsWith('Toit'))!.shear!.rise).toBeCloseTo(-1, 1);
     expect(() => roomSchema.parse(floorPlanRoom(down, 'pente', 'Pente'))).not.toThrow();
     expect(() => roomSchema.parse(floorPlanRoom(plan, 'pente', 'Pente'))).not.toThrow();
@@ -56,8 +55,9 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     const low = ys.filter(([x]) => x < 0).map(([, y]) => y);
     const high = ys.filter(([x]) => x > 0).map(([, y]) => y);
     expect(Math.max(...high) - Math.max(...low)).toBeCloseTo(1, 1);
-    expect(top.normals[0]).toBeLessThan(0);
-    expect(top.normals[1]).toBeGreaterThan(0.9);
+    // Its far end leans; the near one is flat, over R-01's back before the slope.
+    expect(top.normals[top.normals.length - 3]).toBeLessThan(0);
+    expect(top.normals[top.normals.length - 2]).toBeGreaterThan(0.9);
   });
 
   it('jamais de marches (greg 2026-12-20) : une rampe ouverte dessous jusqu’à 60 cm par mètre ; au-delà, à descendre seulement (CONDUITS-17)', () => {

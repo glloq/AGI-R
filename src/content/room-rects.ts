@@ -60,16 +60,19 @@ export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtur
   return [r * lift, g * lift, b * lift];
 }
 
-/** Length before the low end of a duct's continuous slope over which its roof already climbs (m, docs/117): R-01 folded, end to end. */
+/** Length before the low end of a duct's continuous slope that R-01 folded, end to end, still takes when its front already climbs (m). */
 export const DUCT_SLOPE_LEAD = 0.4;
-/** Up to this slope (rise over run) the roof of a duct runs straight over its floor to the top. */
-const ROOF_STEEP = 0.6;
+/** The furthest the roof of a duct bends from the bend of its floor (m): less than what is left flat round each of its points. */
+const ROOF_BEND = 0.3;
 /**
- * How far before its high end the roof of a duct's slope is already at the top (lot CONDUITS-17):
- * nothing up to 31°; steeper, the roof moves down the slope so that the inside keeps its height
- * measured square to the floor.
+ * Where the roof of a duct bends over a bend of its floor (lot CONDUITS-20, greg 2026-12-29 « toujours
+ * la même hauteur, peu importe leurs angles »), as a pipe cut and welded at an angle: the inside keeps
+ * its height, measured square to the floor, on both sides. `before` and `after`: the slopes there
+ * (rise over run, increasing axis); `run`: the shortest slope at that bend. `shift`: how far along the
+ * axis the roof bends; `lift`: its height there over the floor's bend.
  */
-export const ductRoofShort = (rise: number, run: number, height: number) => {
-  const grade = rise / run;
-  return grade > ROOF_STEEP ? Math.min(run / 2, height * (Math.sqrt((1 + grade * grade) / (1 + ROOF_STEEP * ROOF_STEEP)) - 1) / grade) : 0;
-};
+export function ductBend(before: number, after: number, height: number, run = Infinity) {
+  const most = Math.min(ROOF_BEND, run / 2);
+  const shift = Math.min(most, Math.max(-most, -height * Math.tan((Math.atan(before) + Math.atan(after)) / 2)));
+  return { shift, lift: after ? before * shift + height * Math.hypot(1, before) : height };
+}

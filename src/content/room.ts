@@ -83,6 +83,8 @@ export const PICTURE_FITS = ['stretch', 'fit', 'fill'] as const;
 /** As many as the view draws in one lot (rendering/slime/lot.ts). */
 export const MAX_SLIMES = 32;
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+/** Bends of a slanted piece's bottom or top, in order along it. */
+const shearBends = z.array(z.tuple([num(0, 1), num(0, 1)])).check(z.maxLength(6), z.refine(list => list.every(([at], index) => !index || at > list[index - 1]![0]), 'Ses plis se suivent d’un bout à l’autre.'));
 const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
 const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
 const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
@@ -1843,9 +1845,14 @@ export const roomDocumentSchema = z.strictObject({
      * the box `rise` metres lower than `size`, its far end along `axis` raised by `rise` (negative:
      * lowered). `size` stays the world box that holds it, used for collisions. Only for an entity
      * with a `surface`, without a mechanism. `top` (CONDUITS-13): the rise of its top when it is
-     * not the bottom's (a wall on a flat floor under a roof that already climbs).
+     * not the bottom's (a wall on a flat floor under a roof that already climbs). `bends`
+     * (CONDUITS-20): where its bottom and its top bend, `[place along it, share of its rise already
+     * climbed]`, both from 0 to 1: one piece from flat to slope, where three stood side by side.
      */
-    shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)) })),
+    shear: z.optional(z.strictObject({
+      axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)),
+      bends: z.optional(z.strictObject({ bottom: z.optional(shearBends), top: z.optional(shearBends) })),
+    })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism (or that R-01 pushes, PORTER-1), standing upright, not ramps or

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanRoom } from '../src/content/floor-plan';
 import { DUCT, DUCT_SLAB, levelAlong, wallHoles } from '../src/content/floor-plan-ducts';
 import { plannedLights } from '../src/content/light-budget';
-import { DUCT_SLOPE_LEAD } from '../src/content/room-rects';
+import { ductBend } from '../src/content/room-rects';
 import { floorPlanSchema, type Entity } from '../src/content/room';
 import { contactPatches } from '../src/rendering/contact-shadows';
 import { DUCT_CELL, DUCT_DARK, ductBoxes, ductLightSpills, ductShells, ductSpills, roomGrid } from '../src/rendering/room-mask';
@@ -32,16 +32,17 @@ describe('volume intérieur d’un conduit en pente (lumière)', () => {
     .map(box => [box.bottom + (box.lean?.bottom ?? 0) * (x - box.x), box.top + (box.lean?.top ?? 0) * (x - box.x)] as const);
 
   it('suit le sol et le toit d’un trait : ni marche, ni trou', () => {
-    const slope = boxes.find(box => box.lean?.bottom)!;
-    const [start, end] = [slope.x - slope.halfX, slope.x + slope.halfX];
+    const slopes = boxes.filter(box => box.lean?.bottom);
+    const [start, end] = [Math.min(...slopes.map(box => box.x - box.halfX)), Math.max(...slopes.map(box => box.x + box.halfX))];
     for (let x = 1.25; x < 11.9; x += 0.13) {
       const found = at(x);
       expect(found.length, `x ${x}`).toBeGreaterThan(0);
       const side = x < 9.4 ? 0 : 1;
       const floor = levelAlong(duct, side, x);
       expect(Math.min(...found.map(([low]) => low))).toBeCloseTo(floor, 2);
-      // Le toit monte d'un trait depuis 40 cm avant le bas de la pente.
-      const share = Math.min(1, Math.max(0, (x - start + DUCT_SLOPE_LEAD) / (end - start + DUCT_SLOPE_LEAD)));
+      // Le toit se plie un peu avant le bas et le haut de la pente : même hauteur, mesurée d'équerre (CONDUITS-20).
+      const { shift } = ductBend(0, 3.16 / (end - start), DUCT.height);
+      const share = Math.min(1, Math.max(0, (x - start - shift) / (end - start)));
       expect(Math.max(...found.map(([, high]) => high))).toBeCloseTo(DUCT.height + 3.16 * share, 2);
     }
   });
