@@ -64,6 +64,12 @@ export class Elevators {
     return this.lifts.find(lift => lift.entity.id === id)?.state.offset;
   }
 
+  /** Whether it waits, sent nowhere (docs/232: a mobile robot may call it, or get on). */
+  idle(id: string) {
+    const state = this.lifts.find(lift => lift.entity.id === id)?.state;
+    return state?.direction === 0 && state.goal === undefined;
+  }
+
   /** The heights it stops at (lot ESC-3): the bottom, its stops, the top. */
   points(entity: Entity): number[] {
     const lift = this.lifts.find(item => item.entity === entity);

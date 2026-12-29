@@ -1,6 +1,7 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
 import type { Detours } from './detours';
+import type { CourierLifts } from './courier-lifts';
 import type { Couriers } from './couriers';
 import type { Slimes, SlimeHost } from './slimes';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
@@ -977,7 +978,7 @@ export class World {
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true,
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
-      layers: this.layers, holes: this.pits, blocks: this.blocks, player: this.player, radius: this.size.radius,
+      layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,
       height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity),
       riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
@@ -2702,13 +2703,23 @@ export class World {
     return this.movingBodies.filter(body => this.liftRiders.get(body.id) === lift.id);
   }
 
+  /** The lifts, as the mobile robots use them (docs/232). */
+  private courierLifts(): CourierLifts {
+    const { elevators } = this;
+    return {
+      all: this.room.entities.filter(entity => entity.mechanism?.type === 'elevator' && entity.solid),
+      points: lift => elevators.points(lift), offset: lift => elevators.offset(lift) ?? 0, idle: lift => elevators.idle(lift.id),
+      call: (lift, offset) => elevators.call(lift.id, offset), cabin: lift => this.cabinOf(lift),
+    };
+  }
+
   private moveElevators(seconds: number) {
     if (this.liftCalls.size) this.answerLiftCalls();
     // Lot ASC-1: a landing's doors close as soon as the cabin is called away (refused while R-01 stands in them).
     const landings = this.elevators.landings();
     if (landings.length) this.commitOutputs(landings);
     const footprint = (entity: Entity) => this.liftFootprint(entity);
-    const carried = new Map<string, Entity[]>();
+    const carried = new Map<string, Entity[]>(), robots = new Map<string, Entity[]>();
     let shifted = false;
     const moved = this.elevators.advance(seconds, {
       input: id => this.signals.get(this.liftInputs.get(id) ?? '') === true,
@@ -2722,7 +2733,10 @@ export class World {
         const delta = offset - current;
         // Blocks resting on the platform ride with it: they move too, and must not hit anything.
         const cargo = this.blocks.cargo(entity, this.locate);
-        const riding = [entity, ...cargo, ...this.cabinOf(entity)];
+        // So do the mobile robots driven onto it; one half on it holds it.
+        const drivers = this.couriers ? this.couriers.cargo(entity) : [];
+        if (!drivers) return true;
+        const riding = [entity, ...cargo, ...this.cabinOf(entity), ...drivers];
         const hits = (item: Entity) => {
           const [cx, cy, cz] = this.position(item);
           const moved = [cx, cy + delta, cz];
@@ -2735,13 +2749,14 @@ export class World {
         // Never move through another solid (blocks, walls, other lifts); touching faces are fine.
         if (riding.some(hits)) return true;
         // Nor carry a block into the robot.
-        if (cargo.some(block => {
+        if ([...cargo, ...drivers].some(block => {
           const [bx, by, bz] = this.position(block);
           return Math.abs(this.player[0] - bx) < block.size[0] / 2 + this.size.radius &&
             Math.abs(this.player[2] - bz) < block.size[2] / 2 + this.size.radius &&
             by + delta - block.size[1] / 2 < this.player[1] + this.body.height && by + delta + block.size[1] / 2 > this.player[1] + 1e-6;
         })) return true;
         carried.set(entity.id, cargo);
+        robots.set(entity.id, drivers);
         // Coming down onto the robot, or rising under it while something blocks its head.
         if (over && delta < 0 && bottom + delta < this.player[1] + this.body.height && top > this.player[1] + STEP_HEIGHT) return true;
         if (over && delta > 0 && Math.abs(this.player[1] - top) < 0.02) {
@@ -2756,6 +2771,7 @@ export class World {
       shut: entity => entity.mechanism?.type !== 'elevator' || !(entity.mechanism.landings ?? []).some(ids => ids.some(id => this.outputs.get(id) === true && this.entities.get(id)?.mechanism?.type !== 'lamp')),
       moved: (entity, delta) => {
         const cargo = carried.get(entity.id) ?? [];
+        this.couriers?.lifted(robots.get(entity.id) ?? [], delta);
         if (!cargo.length) return;
         this.blocks.raise(cargo, delta, this.locate);
         shifted = true;

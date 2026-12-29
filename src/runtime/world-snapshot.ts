@@ -215,7 +215,9 @@ export const worldSnapshotSchema = z.strictObject({
     base: z.enum(['route', 'follow', 'stay']), off: z.boolean(), head: finite, turn: finite, pace: finite, wait: finite, points: z.array(z.tuple([finite, finite])).check(z.maxLength(128)), goal: z.optional(z.tuple([finite, finite])),
     job: z.optional(z.strictObject({ load: id, to: z.optional(id) })), drop: z.optional(z.literal(true)), load: z.optional(id), seat: z.optional(z.tuple([finite, finite, finite])), yaw: finite,
     lift: z.optional(z.strictObject({ block: id, mark: z.optional(id), from: z.tuple([finite, finite, finite]), to: z.tuple([finite, finite, finite]), yaw: z.tuple([finite, finite]), t: finite, down: z.boolean() })),
-    joined: z.boolean(), lost: finite, trail: z.array(z.tuple([finite, finite])).check(z.maxLength(64)),
+    joined: z.boolean(), lost: finite, trail: z.array(z.array(finite).check(z.minLength(2), z.maxLength(3))).check(z.maxLength(64)),
+    ride: z.optional(z.strictObject({ lift: z.string(), from: finite, to: finite, spot: z.tuple([finite, finite]), out: z.tuple([finite, finite]), stage: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]), wait: finite, told: z.optional(z.union([z.literal(1), z.literal(2)])) })),
+    level: z.optional(finite),
   }))),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),

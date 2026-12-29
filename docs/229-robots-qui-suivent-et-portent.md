@@ -45,7 +45,7 @@ Champ facultatif `courier` d'un objet ; déclencheur et action `courier` des ré
 
 ## Limites
 
-- Il reste à son étage et ne prend ni rampe, ni marches, ni ascenseur hors de son trajet.
+- Il ne prend ni rampe ni marches ; il change d'étage par l'ascenseur, ou en volant pour un drone ([docs/232](232-robots-qui-changent-d-etage.md)).
 - Il cherche dans un carré de 6,4 m autour de lui. Au-delà, il suit la trace de R-01 ; une caisse ou un endroit plus loin doit être rapproché, ou desservi par un trajet.
 - Il ne passe que si sa boîte et sa caisse passent (0,6 m pour l'AGV). Sa boîte de collision ne tourne pas.
 - Il ne prend pas une caisse qui en porte une autre, ni une caisse à plus de 1 m au-dessus de lui.
@@ -54,4 +54,4 @@ Champ facultatif `courier` d'un objet ; déclencheur et action `courier` des ré
 
 ## Essayer
 
-Complexe, grand hall (par le passage au sud de l'accueil) : le bouton du mur nord donne, à chaque appui, l'ordre suivant au robot porteur : suivre R-01, livrer la caisse sur la plaque, la ranger, retourner à sa place.
+Complexe, grand hall (par le passage au sud de l'accueil) : le bouton du mur nord donne, à chaque appui, l'ordre suivant au robot porteur : suivre R-01, livrer la caisse sur la plaque (à l'étage de ZIA depuis ROBOTS-4), la ranger, retourner à sa place.
