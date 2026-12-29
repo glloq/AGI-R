@@ -25,7 +25,7 @@ export default {
       route: { points: [[-1.7, 0, 0]], mode: 'cycle', speed: 0.6, dwell: 2, legs: [{ play: DOG_TEST.turn }] },
       companion: { range: 1.5, watch: true, wait: true },
       // Docs/238 § 4: left by R-01, it is vexed for a while: it hardly turns its head any more, and keeps its paw.
-      modes: DOG_TEST.modes, modeLimits: { [DOG_TEST.cross]: { 'tete-tourne': [-15, 15] } },
+      modes: DOG_TEST.modes, modeTraits: { [DOG_TEST.cross]: { limits: { 'tete-tourne': [-15, 15] }, speed: 0.6 } },
     } as Entity);
   },
   memories: [{ id: DOG_TEST.modes, label: 'Mode : Robot chien', kind: 'steps', values: ['Content', DOG_TEST.cross] }],

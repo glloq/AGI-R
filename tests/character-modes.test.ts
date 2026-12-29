@@ -1,8 +1,8 @@
 // Docs/238 § 4: the modes of a character, their passages and what each plays, as ordinary memories and reactions.
 import { describe, expect, it } from 'vitest';
-import { addMode, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode } from '../src/content/character-modes';
+import { addMode, layModes, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode } from '../src/content/character-modes';
 import { momentChoice, setMoment } from '../src/content/clerk-moments';
-import { limitsIn } from '../src/content/joint-limits';
+import { limitsIn } from '../src/content/mode-traits';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { DOG_TEST } from '../src/content/maps/complexe/parties/99-chien';
 import { createPiece } from '../src/content/pieces';
@@ -66,14 +66,14 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
 
   it('renommé partout, ou supprimé avec ce que les ateliers ont écrit ; une réaction faite à la main le retient', () => {
     let room = setPassage(setModePlay(angry(), 'chien', 'Furieux', { enter: 'rage' }), 'chien', { to: 'Furieux', when: { on: 'companion', entity: 'chien', event: 'blocked' } });
-    room = { ...room, entities: room.entities.map(item => (item.id === 'chien' ? { ...item, limits: { antenne: [-30, 30] }, modeLimits: { Furieux: { 'tete-tourne': [-5, 5] } } } : item)) };
+    room = { ...room, entities: room.entities.map(item => (item.id === 'chien' ? { ...item, limits: { antenne: [-30, 30] }, modeTraits: { Furieux: { limits: { 'tete-tourne': [-5, 5] } } } } : item)) };
     room = valid(renameMode(room, 'chien', 'Furieux', 'Enragé'));
     expect(JSON.stringify(room)).not.toContain('"Furieux"');
     expect(modePlay(room, 'chien-modes', 'Enragé')).toEqual({ enter: 'rage' });
     expect(limitsIn(dog(room), 'Enragé')).toEqual({ antenne: [-30, 30], 'tete-tourne': [-5, 5] });
     expect(limitsIn(dog(room), 'Normal')).toEqual({ antenne: [-30, 30] });
     const gone = removeMode(room, 'chien', 'Enragé');
-    expect('room' in gone && [modesOf(gone.room, dog(gone.room)), gone.room.memories, gone.room.reactions, dog(gone.room).modeLimits]).toEqual([undefined, undefined, undefined, undefined]);
+    expect('room' in gone && [modesOf(gone.room, dog(gone.room)), gone.room.memories, gone.room.reactions, dog(gone.room).modeTraits]).toEqual([undefined, undefined, undefined, undefined]);
     const held = { ...room, reactions: [...room.reactions!, { id: 'main', label: 'À la main', when: [{ on: 'level-starts' as const }], do: [{ do: 'set-memory' as const, memory: 'chien-modes', value: 'Enragé' }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const }] };
     expect(removeMode(held, 'chien', 'Enragé')).toEqual({ uses: ['À la main'] });
     const three = removeMode(valid(addMode(room, 'chien')!.room), 'chien', 'Enragé');
@@ -96,5 +96,37 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const { passages, others } = modePassages(room, DOG_TEST.modes);
     expect([passages.map(({ from, to }) => [from, to]), others]).toEqual([[['Content', 'Vexé'], ['Vexé', 'Content']], []]);
     expect([momentChoice(room, DOG_TEST.dog, 'arrives', PUPPETS.companion), momentChoice(room, DOG_TEST.dog, 'arrives', PUPPETS.companion, { memory: DOG_TEST.modes, name: 'Vexé' })]).toEqual(['g:paw', 'g:refuse']);
+  });
+
+  it('un boss en trois phases, tout prêt : chaque coup le fait passer à la suivante, plus rapide, puis il s’arrête', () => {
+    const base = roomSchema.parse({
+      schemaVersion: complexeRoom().schemaVersion, id: 'arene', title: 'Arène', spawn: [0, 0, 3], links: [],
+      entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
+        { id: 'boss', label: 'Boss', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 15, speed: 0.5, laser: 'stun' } }],
+    });
+    const room = valid(layModes(base, 'boss', 'boss'));
+    const memory = room.entities[1]!.modes!;
+    expect(modePassages(room, memory).passages.map(({ from, to, when }) => [from, to, 'on' in when && when.on])).toEqual([['Phase 1', 'Phase 2', 'shot'], ['Phase 2', 'Phase 3', 'shot'], ['Phase 3', 'Vaincu', 'shot']]);
+    // How far it goes in two seconds in each phase, and whether it aims.
+    const run = (start: string) => {
+      const world = new World(startMode(room, 'boss', start)), boss = world.room.entities[1]!;
+      let aims = false;
+      for (let t = 0; t < 60; t++) { world.step(0, 0, 1 / 30); aims ||= (world.slimes!.actor('boss')!.gun?.open ?? 0) > 0; }
+      return { way: Math.hypot(world.position(boss)[0], world.position(boss)[2] + 4), aims };
+    };
+    const [one, last] = [run('Phase 1'), run('Vaincu')];
+    expect([one.aims, run('Phase 2').aims, last.aims]).toEqual([false, true, false]);
+    expect(one.way).toBeGreaterThan(0.5);
+    expect(last.way).toBeCloseTo(0, 3);
+    // One blow, one phase.
+    const world = new World(room);
+    const seen = [1, 2, 3, 4].map(() => { world.step(0, 0, 1 / 30); const now = world.signalValue(memory); world.reactions!.shot('boss'); world.step(0, 0, 1 / 30); world.step(0, 0, 1 / 30); return now; });
+    expect(seen).toEqual([1, 2, 3, 4]);
+  });
+
+  it('la vitesse d’un mode vaut sur son trajet', () => {
+    const room = setPassage({ ...angry(), entities: angry().entities.map(item => (item.id === 'chien' ? { ...item, route: { points: [[4, 0, 0]], mode: 'cycle' as const, speed: 1, dwell: 0 }, modeTraits: { Furieux: { speed: 2 } } } : item)) }, 'chien', undefined);
+    const gone = (start: string) => { const world = new World(startMode(valid(room), 'chien', start)); for (let t = 0; t < 60; t++) world.step(0, 0, 1 / 30); return world.position(dog(world.room))[0]; };
+    expect(gone('Furieux')).toBeGreaterThan(gone('Normal') + 0.8);
   });
 });

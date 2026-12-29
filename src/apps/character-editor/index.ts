@@ -2,11 +2,12 @@ import './character-editor.css';
 import { clipStarters, type ClipStarter } from '../../content/animation/clip-starters';
 import { addClip, newClip, updateClip } from '../../content/animation/edit';
 import { abilitiesOf, aroundCharacter, characterFamilies, characterOf, charactersByRoom, moveRole, moveRoles, movesCharacter, rolesOf, type CharacterFamily, type MoveRole } from '../../content/characters';
-import { addMode, MODE_NAME, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, startMode, type ModePlay } from '../../content/character-modes';
+import { addMode, layModes, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { entityMotions, gestureKeysFor } from '../../content/clerk-copy';
 import { gestureClip } from '../../content/clerk-moments';
 import type { LogicOpen } from '../../content/level-logic';
-import { limitsIn } from '../../content/joint-limits';
+import { limitsIn } from '../../content/mode-traits';
+import { mobileRobot } from '../../content/mobile-robots';
 import { knownModel } from '../../content/model-pieces';
 import { triggerText } from '../../content/reaction-words';
 import { robotModeIds, robotModeLabels, type RobotModeId } from '../../content/robot-modes';
@@ -23,6 +24,7 @@ type Editor = ReturnType<typeof mountSandboxEditor>;
 type Family = CharacterFamily | 'all';
 /** The right panel: what it does and when, or the joints and the keys of the movement open. */
 const FEW = 8;
+const SPEEDS: readonly (readonly [number, string])[] = [[0, 'Immobile'], [0.6, 'Lente (× 0,6)'], [1, 'Celle de sa fiche'], [1.4, 'Rapide (× 1,4)'], [1.6, 'Plus rapide (× 1,6)'], [1.8, 'Très rapide (× 1,8)'], [2.5, 'À fond (× 2,5)']];
 type Tab = 'sheet' | 'joints';
 const TABS: readonly (readonly [Tab, string, string])[] = [
   ['sheet', 'Réglages', 'Ses modes et ses degrés de liberté ; pour R-01, tous ses réglages'],
@@ -241,6 +243,16 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       const plus = button('+ Mode', newMode, 'Un mode de plus : en colère, déplié, deuxième phase… Chacun a ses animations et ses degrés de liberté');
       plus.dataset.characterModeAdd = '';
       chips.append(plus);
+      if (!names.length) {
+        const ready = el('select', {}, new Option('Modes tout prêts…', ''), ...Object.entries(readyModes).map(([id, { label, title }]) => { const option = new Option(label, id); option.title = title; return option; }));
+        ready.dataset.characterModeReady = '';
+        ready.setAttribute('aria-label', 'Modes tout prêts');
+        ready.onchange = () => {
+          const now = editor.document;
+          if (now && ready.value && editor.commit(layModes(now, entity.id, ready.value as ReadyModes), entity.id)) chooseMode(modesOf(editor.document!, editor.document!.entities.find(item => item.id === entity.id))?.names[1]);
+        };
+        chips.append(ready);
+      }
     }
     const parts: Node[] = [el('h2', {}, subject === undefined ? 'Ses formes' : 'Ses modes'), chips, el('h2', {}, 'Ses animations')];
     const roles = rolesOf(entity);
@@ -358,10 +370,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       void _old;
       return none ? rest : { ...rest, limits };
     }
-    const { modeLimits, ...rest } = item, { [mode]: _own, ...others } = modeLimits ?? {};
-    void _own;
-    const next = none ? others : { ...others, [mode]: limits };
-    return Object.keys(next).length ? { ...rest, modeLimits: next } : rest;
+    return withTraits(item, mode, { limits: none ? undefined : limits });
   }
   /** One mode of the character: its name, what it plays there; what brings it there is said, and set in « Construire ». */
   function modeSection(entity: Entity, room: Room, name: string) {
@@ -399,6 +408,32 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       };
       section.append(el('label', { className: 'char-field' }, words, pick));
     }
+    // Its own ways of the mode: only what this character can do.
+    const traits = entity.modeTraits?.[name];
+    const own = (next: Parameters<typeof withTraits>[2]) => update(entity.id, item => withTraits(item, name, next));
+    if (mobileRobot(entity) || entity.slime) {
+      const speed = el('select', {}, ...SPEEDS.map(([value, label]) => new Option(label, String(value))));
+      const now = traits?.speed ?? 1;
+      if (!SPEEDS.some(([value]) => value === now)) speed.append(new Option(`× ${String(now).replace('.', ',')}`, String(now)));
+      speed.value = String(now);
+      speed.dataset.characterModeSpeed = '';
+      speed.title = 'Sur son trajet, ou quand il suit R-01, par rapport à la vitesse de sa fiche dans Construire';
+      speed.onchange = () => own({ speed: speed.value === '1' ? undefined : Number(speed.value) });
+      section.append(el('label', { className: 'char-field' }, 'Vitesse', speed));
+    }
+    if (entity.slime) {
+      const temper = el('select', {}, new Option('Comme dans sa fiche', ''), new Option('Curieux : suit R-01 et le regarde', 'curious'), new Option('Chasseur : va toucher R-01', 'hunter'));
+      temper.value = traits?.temper ?? '';
+      temper.dataset.characterModeTemper = '';
+      temper.onchange = () => own({ temper: (temper.value || undefined) as 'curious' | 'hunter' | undefined });
+      section.append(el('label', { className: 'char-field' }, 'Comportement', temper));
+      if (entity.slime.laser) {
+        const laser = el('input', { type: 'checkbox', checked: traits?.laser !== false });
+        laser.dataset.characterModeLaser = '';
+        laser.onchange = () => own({ laser: laser.checked ? undefined : false });
+        section.append(el('label', { className: 'inline' }, laser, ' Tire au laser dans ce mode'));
+      }
+    }
     const { passages, others } = modePassages(room, modes.memory);
     const ways = passages.filter(({ to }) => to === name).map(({ from, when }) => `${'after' in when ? `au bout de ${String(when.after).replace('.', ',')} s` : triggerText(room, when).replace(`« ${entity.label} » `, 'quand il ')}${from === undefined ? '' : `, depuis « ${from} »`}`);
     const list = el('div', { className: 'char-ways' }, el('p', { className: 'char-sub' }, 'Il y passe'), ...ways.map(way => el('p', {}, `• ${way}`)));
@@ -427,11 +462,11 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       return section;
     }
     const mine = !entity.importedModel;
-    const limits = mode === undefined ? entity.limits : entity.modeLimits?.[mode];
+    const limits = mode === undefined ? entity.limits : entity.modeTraits?.[mode]?.limits;
     section.append(hint(mine ? `Jusqu’où va chaque pièce${mode === undefined ? '' : ` en « ${mode} » ; le reste comme dans tous ses modes`}. Ses gestes et ses animations s’arrêtent à ces limites. ▶ montre la course.`
       : entity.importedModel ? 'Jusqu’où va chaque pièce. Ces limites se règlent dans Meshs. ▶ montre la course.' : 'Jusqu’où va chaque pièce de ce modèle. ▶ montre la course.'));
     const write = (part: string, ends: [number, number] | undefined) => update(entity.id, item => {
-      const { [part]: _old, ...others } = (mode === undefined ? item.limits : item.modeLimits?.[mode]) ?? {};
+      const { [part]: _old, ...others } = (mode === undefined ? item.limits : item.modeTraits?.[mode]?.limits) ?? {};
       void _old;
       return withLimits(item, ends ? { ...others, [part]: ends } : others);
     });

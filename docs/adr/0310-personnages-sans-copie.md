@@ -11,7 +11,7 @@ Les réglages d'un personnage étaient répartis entre Construire, Animer et Orc
 - Personnages règle le personnage seul ; Construire, ses points et ses déclenchements ; Orchestrer les montre tous. L'atelier n'a ni données, ni historique, ni moteur à lui.
 - **Un mode est une étape d'une mémoire du niveau.** Passages et animations de mode sont des réactions ordinaires, que les ateliers savent écrire et relire. Une machine à états séparée aurait doublé Orchestrer et caché de la logique.
 - La liste des personnages se déduit des registres du moteur.
-- Champs facultatifs ajoutés : `entity.limits`, `entity.modes`, `entity.modeLimits`, `clip.role`, `clip.mode`, `route.move`, `route.play`, `route.legs[].play`.
+- Champs facultatifs ajoutés : `entity.limits`, `entity.modes`, `entity.modeTraits`, `clip.role`, `clip.mode`, `route.move`, `route.play`, `route.legs[].play`.
 
 ## Conséquences
 

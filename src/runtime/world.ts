@@ -4,6 +4,7 @@ import type { Detours } from './detours';
 import type { CourierLifts } from './courier-lifts';
 import type { Couriers } from './couriers';
 import type { Slimes, SlimeHost } from './slimes';
+import { modeNow } from '../content/mode-traits';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
 import { mobileRobot } from '../content/mobile-robots';
@@ -369,6 +370,8 @@ export class World {
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
+  /** Characters whose route goes at the speed of their mode (docs/238 § 4). */
+  private readonly paced: Entity[];
   /** Round platforms that turn on themselves. */
   private readonly turntables: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
@@ -779,6 +782,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle');
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
@@ -979,7 +983,7 @@ export class World {
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
       layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,
-      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity),
+      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity), pace: entity => this.traits(entity)?.speed ?? 1,
       riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
       ground: (x, z, below) => groundAt(this.layers.ground, this.locate, x, z, 0.01, below, this.barred),
@@ -3077,12 +3081,18 @@ export class World {
   zPet(id: string) {
     return this.zPets.show(id);
   }
+  /** What a character has of its own in the mode it is in (docs/238 § 4). */
+  private traits(entity: Entity) {
+    const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
+    return mode === undefined ? undefined : entity.modeTraits![mode];
+  }
+
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
       layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits,
       playerHeight: () => body.height,
-      locate: entity => this.where(entity, this.slimeScratch),
+      locate: entity => this.where(entity, this.slimeScratch), traits: entity => this.traits(entity),
       event: (entity, event) => {
         this.reactions?.slime(entity, event);
         if (this.slimeCues.length < MAX_KNOCKS) this.slimeCues.push({ entity, event });
@@ -4512,6 +4522,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    for (const entity of this.paced) this.animation?.pace(routeClipId(entity.id), this.traits(entity)?.speed ?? 1);
     if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);

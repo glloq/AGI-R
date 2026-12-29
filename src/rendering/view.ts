@@ -150,7 +150,7 @@ import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { surfacePreviewOptions } from './surfaces/surface-preview';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
-import { limitsIn } from '../content/joint-limits';
+import { limitsIn, modeNow } from '../content/mode-traits';
 import type { Entity } from '../content/room';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
 import { ZIA_MOODS } from '../content/zia';
@@ -3190,9 +3190,8 @@ export class View {
   shownMode: { readonly entity: string; readonly mode?: string | undefined } | undefined;
   /** How far its joints go in the mode it is in. */
   private limitsNow(entity: Entity) {
-    if (!entity.modeLimits) return entity.limits;
-    const memory = this.world?.room.memories?.find(item => item.id === entity.modes);
-    return limitsIn(entity, this.shownMode?.entity === entity.id ? this.shownMode.mode : memory?.kind === 'steps' ? memory.values[Number(this.world!.signalValue(memory.id)) - 1] : undefined);
+    if (!entity.modeTraits) return entity.limits;
+    return limitsIn(entity, this.shownMode?.entity === entity.id ? this.shownMode.mode : this.world && modeNow(this.world.room, entity, this.world.signalValue(entity.modes!)));
   }
 
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */

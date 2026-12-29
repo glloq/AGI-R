@@ -2025,8 +2025,16 @@ export const roomDocumentSchema = z.strictObject({
     limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
     /** Its modes (docs/238 § 4): the memory of steps that says which one it is in (`character-modes.ts`). */
     modes: z.optional(id),
-    /** How far its joints may go in one of its modes, by the name of the mode; the others as in `limits`. */
-    modeLimits: z.optional(z.record(text(1, 30), z.record(id, z.tuple([num(-360, 360), num(-360, 360)])))),
+    /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */
+    modeTraits: z.optional(z.record(text(1, 30), z.strictObject({
+      /** How far its joints go; those left out as in `limits`. */
+      limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
+      /** Its speed, times that of its sheet, on its route or after R-01; 0: it stays where it is. */
+      speed: z.optional(num(0, 3)),
+      /** A slime: another temper than that of its sheet; its cannons shut. */
+      temper: z.optional(z.enum(['curious', 'hunter'])),
+      laser: z.optional(z.literal(false)),
+    }))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
     /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */

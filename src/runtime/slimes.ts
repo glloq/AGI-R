@@ -1,4 +1,5 @@
 import type { SlimeEvent, SlimeOrder } from '../content/reactions';
+import type { ModeTraits } from '../content/mode-traits';
 import type { Entity } from '../content/room';
 import { groundContact, rampTop, GRAVITY, STEP_HEIGHT, type GroundContact } from './terrain';
 import type { MeshRegistry } from './mesh-registry';
@@ -18,6 +19,8 @@ type Position = [number, number, number];
  * knows the renderer; the world asks `place` for the position of a slime like for any moving body.
  */
 export interface SlimeHost {
+  /** What is its own in the mode it is in (docs/238 § 4). */
+  traits(entity: Entity): ModeTraits | undefined;
   readonly layers: MeshRegistry;
   readonly player: Position;
   readonly playerRadius: number;
@@ -71,8 +74,9 @@ export interface SlimeActor {
   hop: SlimeHop | undefined;
   /** Its cannons (SLIME-4); none without the option of its sheet. */
   gun: SlimeGun | undefined;
-  readonly walk: SlimeFollowConfig;
-  readonly config: SlimeFollowConfig;
+  walk: SlimeFollowConfig;
+  config: SlimeFollowConfig;
+  traits?: ModeTraits | undefined;
 }
 
 export interface SlimeRoute { points: [number, number][]; index: number; x: number; z: number; still: number }
@@ -511,6 +515,15 @@ export class Slimes {
   /** One tick: decisions within their budget, then each slime moves. Returns whether one moved. */
   step(seconds: number) {
     this.tick++;
+    for (const actor of this.actors) {
+      const traits = this.host.traits(actor.entity);
+      if (traits !== actor.traits) {
+        // Another mode (docs/238 § 4): it goes on from what it was doing.
+        actor.traits = traits;
+        actor.config = { ...SLIME_FOLLOW_DEFAULTS, ...slimeConfig(actor.entity, traits) };
+        actor.walk = { ...actor.config, ...WALK };
+      }
+    }
     runSlimeDecisionBudget(this.queue, this.actors.length, this.due, this.decide);
     let moved = false;
     for (const actor of this.actors) moved = this.move(actor, seconds) || moved;
@@ -628,7 +641,7 @@ export class Slimes {
   /** One tick of its cannons; true while it stands still to aim. */
   private arm(actor: SlimeActor, gun: SlimeGun, seconds: number) {
     const { at, entity } = actor;
-    const sees = actor.order === 'free' && actor.steering.detected;
+    const sees = actor.order === 'free' && actor.steering.detected && actor.traits?.laser !== false;
     if (gun.wait > 0) gun.wait--;
     const fixed = gun.charge >= GUN.charge - GUN.fixed;
     // Out of sight before the last moment, asleep or in the air: it gives the shot up.
@@ -737,12 +750,12 @@ const copyRoute = (route: SlimeRoute): SlimeRoute => ({ ...route, points: route.
 const copyHunt = (hunt: SlimeHunt): SlimeHunt => ({ ...hunt, points: hunt.points.map(([x, z]) => [x, z]) });
 
 /** The steering numbers of the slime an author placed: only what its sheet changes. */
-export function slimeConfig(entity: Entity): Partial<SlimeFollowConfig> {
+export function slimeConfig(entity: Entity, { speed = 1, temper }: ModeTraits = {}): Partial<SlimeFollowConfig> {
   const slime = entity.slime!;
   const sight = slime.sight ?? SLIME_FOLLOW_DEFAULTS.detectionRange;
   return {
-    detectionRange: sight, loseRange: sight + 2, speed: slime.speed ?? SLIME_FOLLOW_DEFAULTS.speed,
+    detectionRange: sight, loseRange: sight + 2, speed: (slime.speed ?? SLIME_FOLLOW_DEFAULTS.speed) * speed,
     // A hunter goes up to R-01 (the boxes stop it); a curious one stops to watch.
-    ...(slime.temper === 'hunter' ? { stopDistance: 0.3, resumeDistance: 0.35 } : {}),
+    ...((temper ?? slime.temper) === 'hunter' ? { stopDistance: 0.3, resumeDistance: 0.35 } : {}),
   };
 }

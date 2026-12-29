@@ -237,6 +237,12 @@ export class AnimationEngine {
     return player !== undefined && this.start(player);
   }
 
+  /** How many times faster than written a clip goes (the route of a character, by its mode: docs/238 § 4). */
+  pace(id: string, factor: number) {
+    const player = this.find(id);
+    if (player && player.speed !== factor) { player.speed = factor; this.dirty = true; }
+  }
+
   /**
    * Plays a clip towards its end while `forward`, back to its beginning otherwise, from where it
    * is (a controller in `follow` mode does the same; the world steers moving platforms with it).

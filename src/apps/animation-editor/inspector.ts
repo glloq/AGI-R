@@ -18,7 +18,7 @@ import { DRAWN_OPTION, easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { shotView } from '../../content/animation/camera-edit';
 import { cameraViewFields } from './camera-fields';
-import { limitsIn } from '../../content/joint-limits';
+import { limitsIn } from '../../content/mode-traits';
 import { paramField } from './params';
 import { MOODS, actionFields, otherwiseField } from './robot-actions';
 import type { Panel, Workbench } from './workbench';

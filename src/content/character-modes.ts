@@ -1,3 +1,4 @@
+import type { ModeTraits } from './mode-traits';
 import { freshId, objectTriggers, roomIds, toId } from './reaction-words';
 import { REACTION_LIMITS, walkSteps, type Condition, type Memory, type Reaction, type Step, type Trigger } from './reactions';
 import type { Entity, Room } from './room';
@@ -60,10 +61,10 @@ const clipsOf = (room: Room, entity: string, change: (mode: string) => string | 
     return next === undefined ? rest : { ...rest, mode: next };
   }) },
 });
-const limitsBy = (room: Room, entity: string, change: (mode: string) => string | undefined): Room => withEntity(room, entity, item => {
-  const { modeLimits, ...rest } = item;
-  const kept = Object.entries(modeLimits ?? {}).flatMap(([mode, limits]) => { const next = change(mode); return next === undefined ? [] : [[next, limits] as const]; });
-  return kept.length ? { ...rest, modeLimits: Object.fromEntries(kept) } : rest;
+const traitsBy = (room: Room, entity: string, change: (mode: string) => string | undefined): Room => withEntity(room, entity, item => {
+  const { modeTraits, ...rest } = item;
+  const kept = Object.entries(modeTraits ?? {}).flatMap(([mode, own]) => { const next = change(mode); return next === undefined ? [] : [[next, own] as const]; });
+  return kept.length ? { ...rest, modeTraits: Object.fromEntries(kept) } : rest;
 });
 
 export function renameMode(room: Room, entity: string, from: string, typed: string): Room {
@@ -71,7 +72,7 @@ export function renameMode(room: Room, entity: string, from: string, typed: stri
   if (!modes || !to || to === from || modes.names.includes(to)) return room;
   const change = (mode: string) => (mode === from ? to : mode);
   const renamed = withMemory(mapStep(room, modes.memory, from, to), modes.memory, memory => ({ ...memory, values: memory.values.map(change), ...(memory.initial === from ? { initial: to } : {}) }));
-  return limitsBy(clipsOf(renamed, entity, change), entity, change);
+  return traitsBy(clipsOf(renamed, entity, change), entity, change);
 }
 
 export function startMode(room: Room, entity: string, mode: string): Room {
@@ -209,10 +210,50 @@ export function removeMode(room: Room, entity: string, mode: string): { readonly
   if (!uses.length && uses_([elsewhere, entities.map(({ modes: named, ...item }) => (item.id === entity ? item : [named, item]))])) uses.push('un terminal, un objectif ou un dialogue');
   if (uses.length) return { uses };
   const keep = (name: string) => (gone.includes(name) ? undefined : name);
-  const cleared = limitsBy(clipsOf(without, entity, keep), entity, keep);
+  const cleared = traitsBy(clipsOf(without, entity, keep), entity, keep);
   if (!last) return { room: withMemory(cleared, memory, ({ initial, ...item }) => ({ ...item, values: item.values.filter(name => name !== mode), ...(initial && initial !== mode ? { initial } : {}) })) };
   const memories = cleared.memories!.filter(item => item.id !== memory);
   const next = withEntity({ ...cleared, memories }, entity, ({ modes: _modes, ...item }) => { void _modes; return item as Entity; });
   if (!memories.length) delete (next as Partial<Room>).memories;
   return { room: next };
+}
+
+/** Changes what is a character's own in a mode; an `undefined` is as in the others, and nothing left is no field. */
+export function withTraits(entity: Entity, mode: string, change: { readonly [K in keyof ModeTraits]?: ModeTraits[K] | undefined }): Entity {
+  const { modeTraits, ...rest } = entity, { [mode]: own, ...others } = modeTraits ?? {};
+  const kept = Object.fromEntries(Object.entries({ ...own, ...change }).filter(([, value]) => value !== undefined)) as ModeTraits;
+  const next = Object.keys(kept).length ? { ...others, [mode]: kept } : others;
+  return Object.keys(next).length ? { ...rest, modeTraits: next } : rest;
+}
+
+// ---- Ready-made ---------------------------------------------------------------------------------
+
+/** Whole sets of modes to start from: names, passages and speeds, all changed afterwards like any other. */
+export const readyModes = {
+  angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
+  boss: { label: 'Boss en trois phases', title: 'À chaque coup reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile' },
+} as const;
+export type ReadyModes = keyof typeof readyModes;
+export function layModes(room: Room, id: string, ready: ReadyModes): Room {
+  const entity = room.entities.find(item => item.id === id);
+  if (!entity || modesOf(room, entity)) return room;
+  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ['Calme', 'En colère'];
+  const made = addMode(room, id);
+  if (!made) return room;
+  let next = withMemory(made.room, modesOf(made.room, made.room.entities.find(item => item.id === id))!.memory, memory => ({ ...memory, values: names }));
+  const traits = (mode: string, change: Parameters<typeof withTraits>[2]) => { next = withEntity(next, id, item => withTraits(item, mode, change)); };
+  // A blow: a laser shot where the level has one, else what it notices first.
+  const own = objectTriggers(entity, room), blow = (ready === 'boss' ? own.find(({ value }) => value === 'shot') ?? own.find(({ value }) => value === 'slime-touches') : undefined) ?? own[0];
+  names.slice(1).forEach((to, index) => { next = setPassage(next, id, { from: names[index]!, to, when: blow ? blow.make() : { after: 8 } }); });
+  if (ready === 'angry') {
+    next = setPassage(next, id, { from: 'En colère', to: 'Calme', when: { after: 8 } });
+    traits('En colère', { speed: 1.6, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
+    if (entity.slime) traits('Calme', { temper: 'curious', ...(entity.slime.laser ? { laser: false as const } : {}) });
+    return next;
+  }
+  if (entity.slime?.laser) traits('Phase 1', { laser: false });
+  traits('Phase 2', { speed: 1.4 });
+  traits('Phase 3', { speed: 1.8, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
+  traits('Vaincu', { speed: 0, ...(entity.slime?.laser ? { laser: false as const } : {}) });
+  return next;
 }

@@ -15,6 +15,8 @@ type Point = [number, number];
 
 /** What the couriers read of the world, and tell it. */
 export interface CourierHost {
+  /** Its speed in its mode, times that of its sheet. */
+  pace(entity: Entity): number;
   readonly layers: MeshRegistry;
   readonly holes: readonly Entity[];
   readonly blocks: PushBlocks;
@@ -286,7 +288,7 @@ export class Couriers {
 
   /** One tick along its way; `stop`: metres left out at its end. True when there is nothing left to go. */
   private go(actor: Actor, seconds: number, stop = 0): boolean {
-    const { state, speed } = actor;
+    const { state } = actor, speed = actor.speed * this.host.pace(actor.entity);
     this.leave(actor);
     const at = [...this.host.locate(actor.entity)] as Vec3;
     if (!this.rise(actor, this.cruise(actor, at), seconds)) return false;

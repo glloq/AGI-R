@@ -33,7 +33,7 @@ La fiche s'adapte au personnage : `abilitiesOf` et `rolesOf` (`src/content/chara
 Un personnage peut avoir de deux à douze modes : calme puis en colère, plié puis debout, phases d'un boss.
 
 - **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
-- **Dans Personnages** : « + Mode », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ses propres degrés de liberté (`entity.modeLimits`). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
+- **Dans Personnages** : « + Mode », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ses propres degrés de liberté (`entity.modeTraits`). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
 - **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
 - **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
 - **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
