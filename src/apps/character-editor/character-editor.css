@@ -48,3 +48,6 @@
 .char-row { padding: 4px 9px; font-size: .9rem; }
 .char-right > p.hint { margin: 0; }
 .char-right > h2 { margin: 4px 0 0; }
+/* Three boxes on a line, whatever the font: they wrap inside their column. */
+.char-right .robot-settings-modes { grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 6px; }
+.char-right .robot-settings-modes label { min-width: 0; font-size: .82rem; }

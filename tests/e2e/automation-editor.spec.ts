@@ -48,7 +48,7 @@ test('atelier « Orchestrer » : graphe du câblage, règle en phrase, bloc, fil
 
   // 1. The atelier belongs to the editor; it rearranges the window around the graph.
   await switchMode(page);
-  await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Orchestrer', 'ZIA', 'Meshs', 'Sons']);
+  await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Personnages', 'Orchestrer', 'ZIA', 'Meshs', 'Sons']);
   await ateliers.locator(hooks.atelier.orchestrer).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(ateliers.locator(hooks.atelier.orchestrer)).toHaveAttribute('aria-pressed', 'true');
