@@ -4,7 +4,7 @@ import { Mesh, Vector3, type BufferGeometry } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import type { RobotPart } from '../src/rendering/robot-skin';
-import { beltBlur, beltLength, beltPath, drawnWay, GROUSERS } from '../src/rendering/robot-tracks';
+import { beltBlur, beltLength, beltPath, drawnWay, GROUSERS, Grousers } from '../src/rendering/robot-tracks';
 
 const load = async () => {
   const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
@@ -62,4 +62,25 @@ test('toutes les faces du modèle sont éclairées du bon côté, à droite comm
       expect(face.dot(new Vector3().fromBufferAttribute(attributes.normal!, index!.getX(k))), node.name).toBeGreaterThan(-0.01);
     }
   });
+});
+
+test('les barres penchées restent sur la bande, faces vers l’extérieur, même autour des bouts', () => {
+  const bars = new Grousers(LOOP, 0.068, 0.016, 0.007);
+  for (const run of [0, 0.013, 0.4]) {
+    for (const side of [0, 1]) bars.lay(side, run, { x: 0, y: 0, z: 0 }, 0);
+    const { position, normal } = bars.geometry.attributes, index = bars.geometry.index!;
+    const at = (i: number) => new Vector3().fromBufferAttribute(position!, i);
+    for (let i = 0; i < position!.count; i++) {
+      const p = at(i), beyond = Math.max(0, Math.abs(p.z) - LOOP.half), out = Math.hypot(beyond, p.y) - LOOP.radius;
+      expect(out).toBeLessThan(0.0075);
+      expect(out).toBeGreaterThan(-0.009);
+      expect(Math.abs(p.x)).toBeLessThan(0.0341);
+    }
+    for (let k = 0; k < index.count; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(j => at(index.getX(k + j))) as [Vector3, Vector3, Vector3];
+      const face = b.sub(a).cross(c.sub(a)).normalize();
+      expect(face.dot(new Vector3().fromBufferAttribute(normal!, index.getX(k)))).toBeGreaterThan(0.6);
+    }
+  }
+  bars.geometry.dispose();
 });

@@ -176,7 +176,7 @@ test('R-01 : le corps et les chenilles en deux maillages, chaque sommet suit sa 
     for (const material of [mesh.material].flat()) kinds.set(material, (kinds.get(material) ?? new Set()).add(kind));
   });
   expect([...kinds.values()].filter(set => set.size > 1)).toEqual([]);
-  expect([...kinds.values()].some(set => set.has('instances'))).toBe(true);
+  expect([...kinds.values()].some(set => set.has('os'))).toBe(true);
   robot.dispose();
 });
 

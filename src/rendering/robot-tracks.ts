@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, type MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, type MeshStandardMaterial } from 'three';
 import { patchShader } from './shader-patch';
 
 /**
@@ -12,6 +12,8 @@ import { patchShader } from './shader-patch';
 
 /** Grousers around each belt. The links and the holes of the wheels follow their gap. */
 export const GROUSERS = 16;
+/** Half the way between the two points of the belt whose chord gives a point of a grouser its direction (m): it rounds the edges between facets. */
+const GRIP = 0.008;
 /** Vertex attribute of the belts: on the run (distance along it, across −1..1, 0), on a flank (z, y from the middle, 1); then the side (0 left, 1 right). */
 const TRACK = 'agiTrack';
 
@@ -88,29 +90,105 @@ export function markBelt(geometry: BufferGeometry, loop: BeltLoop, side: number)
   geometry.setAttribute(TRACK, new Float32BufferAttribute(values, 4));
 }
 
-/** A grouser: a low block with sloping sides across the belt, its foot in the rubber (−Y). */
-export function grouserGeometry(width: number, length: number, height: number) {
-  const x = width / 2, foot = length / 2, top = foot * 0.55, up = height, down = -0.003;
-  const positions: number[] = [], normals: number[] = [], colors: number[] = [];
-  const face = (points: [number, number, number][], normal: [number, number, number], shade: number) => {
-    const size = Math.hypot(...normal);
-    for (const k of [0, 1, 2, 0, 2, 3]) {
-      positions.push(...points[k]!);
-      normals.push(...normal.map(value => value / size));
-      colors.push(shade * 0.92, shade, shade * 1.08);
+/** Steps along a grouser: it bends with the belt round the ends. */
+const STEPS = 4;
+/** Its section, from its front foot over its flat top to its rear foot: along the belt (share of its half thickness) and out of it (share of its height). */
+const SECTION = [[1, -0.4], [0.55, 1], [-0.55, 1], [-1, -0.4]] as const;
+
+/**
+ * The grousers of both belts, in one mesh in the robot's frame. They lie at 45° across the belt
+ * (greg 2026-12-29), the two sides mirrored; a straight block that long would stand off the
+ * round ends, so each one is laid along the belt again when the belts move.
+ */
+export class Grousers {
+  readonly geometry = new BufferGeometry();
+  private readonly position: BufferAttribute;
+  private readonly normal: BufferAttribute;
+  private readonly path: ReturnType<typeof beltPath>;
+  private readonly gap: number;
+  private readonly from = { z: 0, y: 0 };
+  private readonly to = { z: 0, y: 0 };
+  /** Place and direction (outwards, along) of each point of a grouser, rewritten for each one. */
+  private readonly points = new Float64Array((STEPS + 1) * SECTION.length * 5);
+  private readonly slopes: readonly (readonly [number, number])[];
+
+  /** `width` across the belt, `thickness` measured square to the block, `height` out of the rubber (m). */
+  constructor(private readonly loop: BeltLoop, private readonly width: number, private readonly thickness: number, private readonly height: number) {
+    this.path = beltPath(loop);
+    this.gap = beltLength(loop) / GROUSERS;
+    const colors: number[] = [], index: number[] = [];
+    // The normal of each face of the section: along the belt, out of it.
+    this.slopes = [0, 1, 2].map(k => {
+      const [a, b] = [SECTION[k]!, SECTION[k + 1]!];
+      const along = (b[0] - a[0]) * thickness / 2, out = (b[1] - a[1]) * height, size = Math.hypot(along, out);
+      return [out / size, -along / size] as const;
+    });
+    for (let block = 0; block < 2 * GROUSERS; block++) {
+      // On the right the block is mirrored: its triangles turn the other way.
+      const right = block >= GROUSERS;
+      const quad = (a: number, b: number, c: number, d: number) => index.push(...(right ? [a, c, b, a, d, c] : [a, b, c, a, c, d]));
+      for (let k = 0; k < 3; k++) {
+        const first = colors.length / 3, shade = k === 1 ? 0.1 : 0.055;
+        for (let step = 0; step <= STEPS; step++) for (let edge = 0; edge < 2; edge++) colors.push(shade * 0.92, shade, shade * 1.08);
+        for (let step = 0; step < STEPS; step++) quad(first + step * 2, first + step * 2 + 1, first + step * 2 + 3, first + step * 2 + 2);
+      }
+      for (const end of [0, 1]) {
+        const first = colors.length / 3;
+        for (let k = 0; k < SECTION.length; k++) colors.push(0.0506, 0.055, 0.0594);
+        if (end) quad(first, first + 1, first + 2, first + 3); else quad(first + 3, first + 2, first + 1, first);
+      }
     }
-  };
-  const slope = up - down, run = foot - top;
-  face([[-x, up, top], [x, up, top], [x, up, -top], [-x, up, -top]], [0, 1, 0], 0.1);
-  face([[-x, down, foot], [x, down, foot], [x, up, top], [-x, up, top]], [0, run, slope], 0.055);
-  face([[x, down, -foot], [-x, down, -foot], [-x, up, -top], [x, up, -top]], [0, run, -slope], 0.055);
-  face([[x, down, foot], [x, down, -foot], [x, up, -top], [x, up, top]], [1, 0, 0], 0.055);
-  face([[-x, down, -foot], [-x, down, foot], [-x, up, top], [-x, up, -top]], [-1, 0, 0], 0.055);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return geometry;
+    const count = colors.length / 3;
+    this.position = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
+    this.normal = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
+    this.geometry.setAttribute('position', this.position);
+    this.geometry.setAttribute('normal', this.normal);
+    this.geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    this.geometry.setIndex(index);
+  }
+
+  /** Lays the blocks of one side with their belt `run` metres round, on their track (its place in the robot's frame, its slope about X). */
+  lay(side: number, run: number, track: { readonly x: number; readonly y: number; readonly z: number }, slope: number) {
+    const { points, loop, from, to } = this, columns = SECTION.length;
+    const mirror = side ? -1 : 1, cos = Math.cos(slope), sin = Math.sin(slope);
+    const places = this.position.array, normals = this.normal.array;
+    let vertex = side * GROUSERS * (3 * 2 * (STEPS + 1) + 2 * columns) * 3;
+    // One corner: its place, and a normal given across the belt, along it and out of it.
+    const put = (step: number, column: number, across: number, along: number, out: number) => {
+      const p = (step * columns + column) * 5;
+      const oz = points[p + 3]!, oy = points[p + 4]!;
+      // Along the belt is the outward direction a quarter turn on: (z, y) = (−oy, oz).
+      const nz = out * oz - along * oy, ny = out * oy + along * oz;
+      places[vertex] = points[p]!; places[vertex + 1] = points[p + 1]!; places[vertex + 2] = points[p + 2]!;
+      normals[vertex] = across; normals[vertex + 1] = ny * cos - nz * sin; normals[vertex + 2] = ny * sin + nz * cos;
+      vertex += 3;
+    };
+    for (let block = 0; block < GROUSERS; block++) {
+      const middle = block * this.gap + run;
+      for (let step = 0; step <= STEPS; step++) {
+        const x = (step / STEPS - 0.5) * this.width;
+        for (let column = 0; column < columns; column++) {
+          const [share, up] = SECTION[column]!;
+          const s = middle + x + share * this.thickness * Math.SQRT1_2;
+          this.path(s - GRIP, from); this.path(s + GRIP, to);
+          const dz = to.z - from.z, dy = to.y - from.y, size = Math.hypot(dz, dy) || 1;
+          const oz = dy / size, oy = -dz / size, out = up * this.height;
+          const y = loop.y + (from.y + to.y) / 2 + oy * out, z = loop.z + (from.z + to.z) / 2 + oz * out;
+          const p = (step * columns + column) * 5;
+          points[p] = track.x + mirror * x;
+          points[p + 1] = track.y + y * cos - z * sin; points[p + 2] = track.z + y * sin + z * cos;
+          points[p + 3] = oz; points[p + 4] = oy;
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        const [along, out] = this.slopes[k]!;
+        // At 45°: what goes along the belt goes as much across it.
+        for (let step = 0; step <= STEPS; step++) for (let edge = 0; edge < 2; edge++) put(step, k + edge, -mirror * along * Math.SQRT1_2, along * Math.SQRT1_2, out);
+      }
+      for (const step of [0, STEPS]) for (let column = 0; column < columns; column++) put(step, column, step ? mirror : -mirror, 0, 0);
+    }
+    this.position.needsUpdate = this.normal.needsUpdate = true;
+  }
 }
 
 /**
@@ -134,7 +212,7 @@ export const beltBlur = (way: number, gap: number) => 0.5 * gap * Math.min(1, Ma
 const glsl = (value: number) => value.toFixed(5);
 
 /** Gives the belts' material its links, wheels and rollers. */
-export function patchTracks(material: MeshStandardMaterial, loop: BeltLoop, uniforms: BeltUniforms) {
+export function patchTracks(material: MeshStandardMaterial, loop: BeltLoop, uniforms: BeltUniforms, width: number) {
   const { half, radius } = loop;
   const gap = beltLength(loop) / GROUSERS, end = FACETS * facet(loop);
   const slant = radius * Math.cos(Math.PI / FACETS / 2), cos = Math.cos(Math.PI / FACETS / 2), sin = Math.sin(Math.PI / FACETS / 2);
@@ -151,6 +229,8 @@ varying vec3 vAgiTrack;
 varying vec2 vAgiTrackRun;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vAgiTrack = ${TRACK}.xyz;
+// The links lean at 45° like the grousers, mirrored on the right.
+if ( vAgiTrack.z < 0.5 ) vAgiTrack.x += ( ${TRACK}.w < 0.5 ? - ${glsl(width / 2)} : ${glsl(width / 2)} ) * ${TRACK}.y;
 vAgiTrackRun = ${TRACK}.w < 0.5 ? vec2( agiTrackRun.x, agiTrackBlur.x ) : vec2( agiTrackRun.y, agiTrackBlur.y );`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>

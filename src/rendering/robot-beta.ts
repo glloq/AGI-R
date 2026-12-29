@@ -13,7 +13,7 @@ import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
-import { beltBlur, beltLength, beltPath, beltUniforms, drawnWay, GROUSERS, grouserGeometry, markBelt, patchTracks, type BeltLoop } from './robot-tracks';
+import { beltBlur, beltLength, beltUniforms, drawnWay, GROUSERS, Grousers, markBelt, patchTracks, type BeltLoop } from './robot-tracks';
 import type { GripEvent, JacketDrawn, RobotRig, UseEvent } from './robot-rig';
 import type { RobotJacket } from './robot-jacket';
 import { THROW_AT, THROW_SECONDS, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, USE_SECONDS, useSteps, type GripKey } from './robot-grip';
@@ -32,8 +32,8 @@ export const BETA_ROBOT_BUDGET = 3000;
 
 /** How far the grousers stand proud of the belt (m); their width and length are the model's. */
 const GROUSER_HEIGHT = 0.007;
-/** Half the way between the two points of the belt a grouser holds to (m). */
-const GROUSER_GRIP = 0.008;
+/** Their thickness, square to the block (m). */
+const GROUSER_THICKNESS = 0.016;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
 const CROUCH = 0.03;
 /** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
@@ -289,12 +289,8 @@ export class BetaRobot implements RobotRig {
   private readonly eyes: Object3D | undefined;
   private readonly eyesScale: number;
   private readonly rest = new Map<Object3D, Vector3>();
-  private readonly grousers: InstancedMesh[] = [];
+  private readonly grousers: Grousers | undefined;
   private readonly loop: BeltLoop;
-  /** A point of the belt at a distance along it, and the two a grouser holds to. */
-  private readonly path: ReturnType<typeof beltPath>;
-  private readonly footA = { z: 0, y: 0 };
-  private readonly footB = { z: 0, y: 0 };
   /** What the belts' material draws with (robot-tracks.ts). */
   private readonly belt = beltUniforms();
   private readonly phases = [0, 0];
@@ -464,11 +460,8 @@ export class BetaRobot implements RobotRig {
   private lift: number = HEAD.min;
   private last = 0;
   private previous: { position: Vector3Tuple; heading: number; spin: number } | undefined;
-  private readonly matrix = new Matrix4();
   private readonly turn = new Quaternion();
   private readonly at = new Vector3();
-  private readonly unit = new Vector3(1, 1, 1);
-  private readonly xAxis = new Vector3(1, 0, 0);
 
   constructor(scene: Object3D) {
     const find = (name: string) => {
@@ -507,7 +500,7 @@ export class BetaRobot implements RobotRig {
     patchTones(body);
     patchFeet(body);
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
-    // The belts follow a skeleton, the grousers are instances: one material each. Worn by both,
+    // The belts follow a skeleton, the grousers do not: one material each. Worn by both,
     // a material changes program twice an image (lot OPTIM-IMAGE); the two programs exist anyway.
     const treads = [0, 1].map(() => {
       const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
@@ -705,23 +698,25 @@ export class BetaRobot implements RobotRig {
       radius, y: (local.max.y + local.min.y) / 2, z: (local.max.z + local.min.z) / 2,
       half: Math.max(0, (local.max.z - local.min.z) / 2 - radius),
     };
-    this.path = beltPath(this.loop);
     for (const [side, track] of this.tracks.entries()) for (const belt of belts) if (belt.parent === track) markBelt(belt.geometry, this.loop, side);
-    patchTracks(tread, this.loop, this.belt);
+    patchTracks(tread, this.loop, this.belt, local.max.x - local.min.x);
     if (grouser) {
       grouser.computeBoundingBox();
       const size = grouser.boundingBox!.getSize(new Vector3());
       grouser.dispose();
-      const block = grouserGeometry(size.x, size.z, GROUSER_HEIGHT);
-      this.geometries.add(block);
-      triangles += block.getAttribute('position').count / 3 * GROUSERS * 2;
-      // One instanced mesh for both tracks, under the robot: each grouser takes its track's pose.
-      const instances = new InstancedMesh(block, studs, GROUSERS * 2);
-      instances.castShadow = true;
-      instances.receiveShadow = true;
-      instances.frustumCulled = false;
-      this.root.add(instances);
-      this.grousers.push(instances);
+      this.grousers = new Grousers(this.loop, size.x, GROUSER_THICKNESS, GROUSER_HEIGHT);
+      const { geometry } = this.grousers;
+      this.geometries.add(geometry);
+      triangles += geometry.index!.count / 3;
+      // One mesh for both tracks, under the robot: each grouser is laid on its track's pose.
+      const mesh = new Mesh(geometry, studs);
+      mesh.name = 'R01_grousers';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      // Inside the outline of the belts: no hull of its own.
+      mesh.userData[OUTLINE_MARKED] = true;
+      this.root.add(mesh);
     }
     this.triangles = Math.round(triangles);
     // The hull last: a trainee's straitjacket cuts its arms off (their indices end it).
@@ -2361,27 +2356,12 @@ export class BetaRobot implements RobotRig {
   private placed = '';
   /** Grousers of both tracks at their place along each belt (its phase: the distance it ran), in the robot's frame. */
   private placeGrousers() {
-    const mesh = this.grousers[0];
-    if (!mesh) return;
+    if (!this.grousers) return;
     const [left, right] = this.tracks;
     const key = `${left.position.y},${left.rotation.x},${right.position.y},${right.rotation.x},${this.phases[0]},${this.phases[1]}`;
     if (key === this.placed) return;
     this.placed = key;
-    const { y, z } = this.loop;
-    const gap = beltLength(this.loop) / GROUSERS;
-    for (const [side, track] of this.tracks.entries()) {
-      track.updateMatrix();
-      for (let i = 0; i < GROUSERS; i++) {
-        // On the chord between its two feet: it lies flat on a facet, and tilts over an edge.
-        const s = i * gap + this.phases[side]!;
-        const from = this.path(s - GROUSER_GRIP, this.footA), to = this.path(s + GROUSER_GRIP, this.footB);
-        this.turn.setFromAxisAngle(this.xAxis, Math.atan2(to.y - from.y, from.z - to.z));
-        this.matrix.compose(this.at.set(0, y + (from.y + to.y) / 2, z + (from.z + to.z) / 2), this.turn, this.unit);
-        this.matrix.premultiply(track.matrix);
-        mesh.setMatrixAt(side * GROUSERS + i, this.matrix);
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const [side, track] of this.tracks.entries()) this.grousers.lay(side, this.phases[side]!, track.position, track.rotation.x);
   }
 
   /**
@@ -2565,7 +2545,6 @@ export class BetaRobot implements RobotRig {
     if (this.led) disposeLed(this.led);
     this.cells?.dispose();
     this.vest?.dispose();
-    for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const skin of this.skins) skin.dispose();
     for (const material of this.materials) {
