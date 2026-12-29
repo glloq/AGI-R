@@ -28,6 +28,8 @@ export type DuctFace = {
   readonly distance: number;
   /** On a slope (lot CONDUITS-19): the landing a branch pulled there leaves from. */
   readonly landing?: DuctLanding;
+  /** Pointed at from above (CONDUITS-21): its roof, or its inside; the pull says on which side it goes. */
+  readonly free?: true;
 };
 /** On a sloping side, a place this near the pointer takes the branch as it is; further, a landing (m). */
 const LANDING_FROM = 0.3;
@@ -126,6 +128,20 @@ export function ductFaceAt(plan: FloorPlan, origin: Vec3, direction: Vec3, under
     return { id: duct.id, kind: 'side', index: side, anchor, normal: alongX ? [0, sign] : [sign, 0], level, base, distance: under.distance };
   }
   return undefined;
+}
+
+/** A place of a duct pointed at from above (CONDUITS-21): a side face that goes the way it is pulled, `toward` a point of the plan. */
+export function placeFace(plan: FloorPlan, id: string, side: number, at: readonly [number, number], toward?: readonly [number, number], grid = 0.05): DuctFace | undefined {
+  const duct = plan.ducts.find(item => item.id === id);
+  const [a, b] = [duct?.points[side], duct?.points[side + 1]];
+  if (!duct || !a || !b) return undefined;
+  const k = Math.abs(a[1] - b[1]) < EPS ? 0 : 1;
+  const sign = toward && toward[1 - k]! < a[1 - k]! ? -1 : 1;
+  const along = Math.min(Math.max(a[k], b[k]), Math.max(Math.min(a[k], b[k]), snapTo(at[k]!, grid)));
+  return openFace(plan, {
+    id, kind: 'side', index: side, anchor: k ? [a[0], along] : [along, a[1]], normal: k ? [sign, 0] : [0, sign],
+    level: levelAlong(duct, side, along), base: ductBase(plan, duct), distance: 0, ...(toward ? {} : { free: true as const }),
+  });
 }
 
 /** How far a face is pulled out (m, on the grid, never back) by a ray, along its normal at its middle height. */

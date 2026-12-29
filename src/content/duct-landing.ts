@@ -2,7 +2,7 @@
 // needs a flat place there: a landing is cut in the slope, the two slopes left sharing one grade.
 // Pure (tested in Node).
 import { climbGrade, downOnly, DUCT, DUCT_SLIDE, ductLevels, ductSpan, sideClimb, type PlanDuct } from './floor-plan-ducts';
-import { setDuctLayout, withSideExtras } from './floor-plan-ops';
+import { setDuctLayout, movePlaced, withSideExtras } from './floor-plan-ops';
 import { DUCT_SLOPE_LEAD } from './room-rects';
 import type { FloorPlan } from './room';
 
@@ -70,7 +70,6 @@ export function layLanding(plan: FloorPlan, { id, side, points, levels, span }: 
   const duct = plan.ducts.find(item => item.id === id);
   if (!duct || duct.points.length + 2 !== points.length) return { reason: 'Ce conduit a changé : recommencez.' };
   const fans = duct.fans?.map(item => (item > side ? item + 2 : item));
-  const openings = duct.openings?.map(item => (item.side > side || (item.side === side && item.at > span[1]) ? { ...item, side: item.side + 2, ...(item.side === side ? { at: round(item.at - span[1]) } : {}) } : item));
   const extras = withSideExtras(plan, id, points.length - 1, next => (next <= side ? next : Math.max(side, next - 2)));
-  return setDuctLayout({ ...extras, ducts: extras.ducts.map(item => (item.id === id && openings ? { ...item, openings } : item)) }, id, { points, levels, ...(fans ? { fans } : {}) });
+  return setDuctLayout({ ...extras, ducts: extras.ducts.map(item => (item.id === id ? movePlaced(item, one => (one.side > side ? { ...one, side: one.side + 2 } : one.side === side && one.at > span[1] ? { side: side + 2, at: one.at - span[1] } : one)) : item)) }, id, { points, levels, ...(fans ? { fans } : {}) });
 }

@@ -30,44 +30,62 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
  * by `rise` from the near end to the far one, its top by `top` (the same when absent: an affine
  * shear). With a different `top` (CONDUITS-13, a wall whose floor is flat but whose roof climbs),
  * the side faces are trapezoids: every face stays flat, only the top and bottom normals tilt. The
- * shape fills the world box `size` exactly.
+ * shape fills the world box `size` exactly. With `bends` (CONDUITS-20), its bottom and its top are
+ * broken lines: the faces along the axis are cut where they bend, each still one patch.
  */
 function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: NonNullable<Entity['shear']>): FacePatch[] {
   const axis = shear.axis === 'x' ? 0 : 2;
-  const length = entity.size[axis]!;
+  const [length, half] = [entity.size[axis]!, entity.size[1] / 2];
   const [low, high] = [shear.rise, shear.top ?? shear.rise];
   const tall = Math.max(0.001, entity.size[1] - (Math.abs(low) + Math.abs(high)) / 2);
-  const shift = (Math.abs(low) - Math.abs(high)) / 4;
-  const box: Vec3 = [entity.size[0], tall, entity.size[2]];
-  return boxPatches({ surface: entity.surface, size: box, position: entity.position }, [0, 0, 0]).map(patch => {
-    const positions = patch.positions.slice();
-    for (let at = 0; at < positions.length; at += 3) {
-      const share = (positions[at + 1]! + tall / 2) / tall;
-      positions[at + 1] = positions[at + 1]! + shift + (low + (high - low) * share) * positions[at + axis]! / length;
-    }
-    const normals = patch.normals.slice();
-    if (patch.face !== 'top' && patch.face !== 'bottom') {
-      // Its edges are slanted: the foot and roof lines measure from them, not from a level.
-      const edges: number[] = [];
-      for (let at = 0; at < patch.positions.length; at += 3) {
-        const share = (patch.positions[at + 1]! + tall / 2) / tall;
-        const height = tall + (high - low) * patch.positions[at + axis]! / length;
-        edges.push(share * height, (1 - share) * height);
+  const line = (start: number, rise: number, bends: readonly (readonly number[])[] = []) => {
+    const knots = [[0, 0], ...bends, [1, 1]];
+    return (at: number) => {
+      const next = Math.max(1, knots.findIndex(knot => knot[0]! >= at));
+      const [from, to] = [knots[next - 1]!, knots[next]!];
+      return start + rise * (from[1]! + (to[1]! - from[1]!) * (at - from[0]!) / Math.max(1e-9, to[0]! - from[0]!));
+    };
+  };
+  const bottom = line(Math.max(0, -low) - half, low, shear.bends?.bottom);
+  const top = line(half - Math.max(0, high), high, shear.bends?.top);
+  return boxPatches({ surface: entity.surface, size: [entity.size[0], tall, entity.size[2]], position: entity.position }, [0, 0, 0]).map(patch => {
+    const cap = patch.face === (axis ? 'north' : 'west') || patch.face === (axis ? 'south' : 'east');
+    const flat = patch.face === 'top' || patch.face === 'bottom';
+    const bends = cap ? [] : [...(patch.face === 'top' ? [] : shear.bends?.bottom ?? []), ...(patch.face === 'bottom' ? [] : shear.bends?.top ?? [])];
+    const cuts = [...new Set([0, ...bends.map(bend => bend[0]!), 1])].sort((a, b) => a - b);
+    const place = (vertex: number) => patch.positions[vertex * 3 + axis]! / length + 0.5;
+    const count = patch.positions.length / 3;
+    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], edges: number[] = [];
+    for (let cut = 1; cut < cuts.length; cut++) for (let vertex = 0; vertex < count; vertex++) {
+      const at = place(vertex);
+      const share = cuts[at < 0.5 ? cut - 1 : cut]!;
+      // The texture runs on: between this corner and the one at the other end of the piece.
+      let other = vertex;
+      for (let next = 0; next < count && !cap; next++) if ([0, 1, 2].every(k => (Math.abs(patch.positions[next * 3 + k]! - patch.positions[vertex * 3 + k]!) < 1e-6) !== (k === axis))) other = next;
+      const mix = cap ? 0 : Math.abs(share - at);
+      const point = patch.positions.slice(vertex * 3, vertex * 3 + 3);
+      if (!cap) point[axis] = (share - 0.5) * length;
+      const up = point[1]! / tall + 0.5;
+      const along = cap ? at : share;
+      const [under, over] = [bottom(along), top(along)];
+      point[1] = under + (over - under) * up;
+      positions.push(...point);
+      for (const k of [0, 1]) uvs.push(patch.uvs[vertex * 2 + k]! + (patch.uvs[other * 2 + k]! - patch.uvs[vertex * 2 + k]!) * mix);
+      if (flat) {
+        const run = (cuts[cut]! - cuts[cut - 1]!) * length;
+        const heights = patch.face === 'top' ? top : bottom;
+        const lean = (heights(cuts[cut]!) - heights(cuts[cut - 1]!)) / run;
+        const way = (patch.face === 'top' ? 1 : -1) / Math.hypot(lean, 1);
+        const normal = [0, way, 0];
+        normal[axis] = -way * lean;
+        normals.push(...normal);
+      } else {
+        normals.push(...patch.normals.slice(vertex * 3, vertex * 3 + 3));
+        // Its edges are slanted: the foot and roof lines measure from them, not from a level.
+        edges.push(up * (over - under), (1 - up) * (over - under));
       }
-      return { ...patch, positions, normals, edges };
     }
-    {
-      const up = patch.face === 'top' ? 1 : -1;
-      const lean = (patch.face === 'top' ? high : low) / length;
-      const size = Math.hypot(lean, 1);
-      for (let at = 0; at < normals.length; at += 3) {
-        normals[at] = 0;
-        normals[at + 1] = up / size;
-        normals[at + 2] = 0;
-        normals[at + axis] = -up * lean / size;
-      }
-    }
-    return { ...patch, positions, normals };
+    return { ...patch, positions, normals, uvs, ...(flat ? {} : { edges }) };
   });
 }
 

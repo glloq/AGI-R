@@ -1,7 +1,7 @@
 // Lot CD-1 (docs/81 ; greg 2026-12-12) : les conduits du plan réglés dans la vue 3D, depuis l'outil
 // « Conduits » de l'onglet Outils. Même donnée que le plan 2D : un conduit tracé ici y apparaît.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, fromAbove, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -23,6 +23,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
@@ -141,6 +142,7 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
 
   // The same look as « conduit-1 » (no light): a jump between two looks would show.
@@ -163,9 +165,9 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await page.mouse.click(fx, fy);
   await expect(side.locator('[data-duct-part="side-0"]')).toBeVisible();
   await side.locator('[data-duct-here="fall"]').click();
-  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.9');
   await side.locator('[data-duct-fall-to="0"]').selectOption('conduit-1');
-  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8>conduit-1');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.9>conduit-1');
   // Taken off again, one by one.
   await side.locator('[data-duct-fall-remove="0"]').click();
   await expect(view).toHaveAttribute('data-duct-falls', '');

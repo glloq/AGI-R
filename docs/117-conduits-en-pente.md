@@ -275,3 +275,91 @@ un départ depuis une partie en pente).
 - **Refusé, avec la raison** : une pente trop courte (environ 2 m pour un conduit de 60 cm), une pente
   que R-01 ne pourrait plus remonter, un conduit de 16 points, une ancienne rampe au milieu d'un côté.
 - **Limite** : R-01 tombe par une gaine et n'y remonte pas.
+
+## 21. CONDUITS-20 (2026-12-29) : la même hauteur à l'intérieur, quel que soit l'angle
+
+Demande de greg : « que la hauteur du conduit soit similaire au conduit branché des deux côtés […] peu
+importe leurs angles, il faut adapter le mesh des conduits pour que ça reste propre et léger ».
+
+- Le toit suit le sol, à la même distance **mesurée d'équerre**. Les plis sont coupés à la bissectrice
+  (`ductBend`, `src/content/room-rects.ts`), sur le sol comme sur le toit.
+- Une pente tient en **cinq objets** (deux parois, un toit, un socle, un sol) quelle que soit sa raideur :
+  les raccords sont dans les pièces elles-mêmes (`entities[].shear.bends`, ADR 0189, complément).
+- L'ombre du conduit et la lumière de l'intérieur suivent les mêmes plis (`ductShells`).
+- Un niveau déjà enregistré prend la nouvelle forme à la première modification de son plan.
+
+## 22. CONDUITS-21 : le conduit pointé s'allume
+
+- Pointer un conduit, même vu de dessus, l'allume en entier et montre d'où partirait une branche. Le
+  tirer de côté la pose ; lâchée sur un autre conduit, elle s'y raccorde.
+- Pendant un tracé, le conduit visé s'allume et le chemin pour le rejoindre se voit **avant** le clic.
+
+## 23. CONDUITS-22 : l'aimant des murs
+
+- Un mur pointé montre un cadre vert, là où le conduit s'y ouvrirait : au sol, dans l'axe d'un
+  conduit, en face du dernier point, au milieu du mur, sinon tous les 5 cm (`src/content/duct-walls.ts`).
+- « Dans un mur » choisit ce que devient ce bout : ouverture, trappe, ou trappe automatique.
+- Un clic sur un mur puis « Simple ouverture » (ou double-clic) perce une ouverture sans conduit.
+- L'outil Portes et trappes a le même aimant pour un passage bas.
+- **Pendant un tracé**, un mur ne prend le conduit qu'à la hauteur du tracé (à 30 cm près). Pointé plus
+  haut, il laisse passer le clic vers le sol derrière lui : c'est ainsi qu'on trace à travers un mur.
+
+## 24. CONDUITS-23 : des trappes dans le conduit
+
+- « 🔒 Trappe », à l'endroit cliqué d'un conduit : en travers, n'importe où sur une partie droite et
+  plate, 8 par conduit (`ducts[].hatches`). Elle se glisse le long du conduit et s'aimante au
+  milieu d'un côté ou dans l'épaisseur d'un mur traversé.
+- Elle s'ouvre sur un signal, à l'approche de R-01, ou selon un **niveau d'accès** de 1 à 5. Son
+  aspect, son sens et sa couleur se choisissent comme ceux d'un bout.
+- Le niveau d'accès de R-01 est une mémoire du niveau, lisible et modifiable dans Orchestrer, groupe
+  « Niveaux d'accès ». Un objet quelconque peut le donner (`src/content/duct-access.ts`).
+
+## 25. CONDUITS-24 : la carte « Conduits », et les limites
+
+Demande de greg : une carte de deux ou trois pièces avec un étage qui montre tous les types de
+conduits, tous leurs raccords, les culs-de-sac et les limites. Charger → « Conduits »
+(`src/content/maps/conduits.ts`) : atelier, réserve, étage, 20 conduits, un panneau au-dessus de
+chaque entrée. `tests/conduits-24.test.ts` conduit R-01 dans chacun.
+
+### Ce qui se combine
+
+| Raccord | Dans la carte |
+|---|---|
+| Conduit et pièce, au sol ou en hauteur, avec ou sans marches | tous |
+| À travers un mur, avec ou sans trappe | trappes, grand, tapis, réseau |
+| Branche d'équerre, à plat | réseau, le plus large |
+| Branche en pente, qui arrive à plat | réseau |
+| Branche à tapis sur un conduit à tapis | tapis |
+| L'un au-dessus de l'autre, sans se toucher (45 cm d'écart pour le petit gabarit) | pont |
+| D'un étage à l'autre : pente, pente à tapis, gaine droite, descente seulement | montée, gaine, toboggan |
+| Chute : trou, piège à sens unique, trou noir, dans une pièce ou un autre conduit | grille-piège-trou, trou noir |
+| Cul-de-sac : fermé, ventilateur, pente huilée, téléporteur | trois sur le mur du fond |
+
+### Ce qui n'est pas possible, et pourquoi
+
+| Impossible | Raison | À la place |
+|---|---|---|
+| Joindre deux gabarits ou deux largeurs | les parois ne se raccordent pas, il resterait un trou ou une marche | une pièce entre les deux |
+| Croiser un conduit à la même hauteur | chacun couperait les parois de l'autre | deux branches face à face, ou passer 45 cm au-dessus |
+| Brancher sur une pente telle quelle | le côté n'est pas à plat | l'outil y creuse un palier (environ 2 m de pente) |
+| Brancher contre un bout, un coude ou un ventilateur | l'ouverture mordrait dessus | s'en écarter d'une largeur |
+| Arriver à une autre hauteur que le conduit rejoint | il y aurait une marche | une pente avant l'arrivée |
+| Remonter une pente de plus de 31° | R-01 patine : descente seulement | allonger la pente, ou un second conduit pour remonter |
+| Une pente de plus de 72° | ce n'est plus une pente | une gaine droite |
+| Remonter une gaine droite | R-01 y tombe, il ne grimpe pas | un escalier, une pente ou un ascenseur |
+| Trou, grille, trappe ou ventilateur sur une pente ou un coude | ces pièces sont droites et plates | les poser sur une partie plate |
+| Tapis sur une pente de plus de 31° | R-01 n'y tient pas | une pente plus douce |
+| Traverser une porte à battant ou coulissante | le battant se fermerait dessus | un passage sans battant, ou le mur à côté |
+| Téléporteur entre deux conduits différents | le saut doit être invisible : même gabarit, largeur, aspect et lumière | leur donner le même style |
+| Aspect ou gabarit qui change au milieu d'un conduit | un conduit a un seul style | une branche d'un autre aspect, du même gabarit |
+| Virages arrondis | le tracé est à angle droit ; seuls les tapis tournent en courbe | un tapis courbe ou relevé |
+
+Nombres : 24 conduits par étage (8 avant), 16 points, 8 ouvertures et 8 trappes par conduit, 20 m de haut.
+Une carte graphique modeste garde l'ombre intérieure des 32 premiers morceaux de conduit, les autres
+prennent la lumière de la pièce (`ductBoxesFor`) ; une carte courante en tient 72.
+
+### Corrigé au passage
+
+- R-01 accrochait le cadre d'une bouche en longeant la paroi, donc aussi porté par un tapis sorti d'un
+  virage : le trou du mur est plus large de 9 mm de chaque côté, le cadre ne dépasse plus.
+- Le volume intérieur d'un conduit n'est plus dessiné dans l'éditeur : en pente, ses marches bleues le cachaient.

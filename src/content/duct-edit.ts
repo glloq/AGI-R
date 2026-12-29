@@ -1,4 +1,4 @@
-import { DUCT, ductHeight, ductLevels, MAX_DUCT_LEVEL, type PlanDuct } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductRoofAt, MAX_DUCT_LEVEL, sideClimb, type PlanDuct } from './floor-plan-ducts';
 import { storeyElevation } from './floor-plan-storeys';
 import { followedPoints, straightTo, turnsBack } from './points-3d';
 import type { FloorPlan } from './room';
@@ -122,24 +122,24 @@ export const clampLevel = (value: number) => Math.min(DUCT_LEVEL_RANGE.max, Math
  * The outline of a duct over the view while it is dragged or drawn: its two side walls' tops and
  * its ends, at the heights of its points (`base` its storey's floor), without rebuilding the room.
  */
-export function ductOutline(points: readonly Point[], levels: readonly number[], base: number, height: number, color: readonly [number, number, number]): Guide[] {
-  const half = DUCT.width / 2 + DUCT.shell;
+export function ductOutline(points: readonly Point[], levels: readonly number[], base: number, height: number, color: readonly [number, number, number], { width = DUCT.width, incline = false }: { readonly width?: number; readonly incline?: boolean } = {}): Guide[] {
+  const half = width / 2 + DUCT.shell;
+  const shape = { points: points.map(([x, z]) => [x, z] as [number, number]), levels: points.map((_, index) => levels[index] ?? levels[0] ?? 0), height, width, ...(incline ? { incline: true as const } : {}) };
   const guides: Guide[] = [];
   for (let side = 0; side < points.length - 1; side++) {
     const a = points[side]!;
     const b = points[side + 1]!;
     const alongX = Math.abs(a[1] - b[1]) < EPS;
-    const ya = base + (levels[side] ?? 0) + height + DUCT.shell;
-    const yb = base + (levels[side + 1] ?? levels[side] ?? 0) + height + DUCT.shell;
-    const [ox, oz] = alongX ? [0, half] : [half, 0];
-    guides.push({
-      points: [
-        a[0] - ox, ya, a[1] - oz, b[0] - ox, yb, b[1] - oz,
-        a[0] + ox, ya, a[1] + oz, b[0] + ox, yb, b[1] + oz,
-        a[0], ya, a[1], b[0], yb, b[1],
-      ],
-      color,
-    });
+    const k = alongX ? 0 : 1;
+    // Its slope where it will be (CONDUITS-21), else from point to point (a side too short, drawn on the way).
+    const climb = sideClimb(shape, side);
+    const [low, high] = [Math.min(a[k], b[k]), Math.max(a[k], b[k])];
+    const slopes = climb?.incline && climb.end > climb.start + EPS && climb.start > low - EPS && climb.end < high + EPS;
+    const knots: [number, number][] = slopes
+      ? [low, climb.start, climb.end, high].map(along => [along, base + ductRoofAt(shape, side, along) + DUCT.shell])
+      : [[a[k], base + shape.levels[side]! + height + DUCT.shell], [b[k], base + shape.levels[side + 1]! + height + DUCT.shell]];
+    const line = [-half, half, 0].flatMap(across => knots.slice(1).flatMap((to, index) => [knots[index]!, to].flatMap(([along, y]) => (alongX ? [along, y, a[1] + across] : [a[0] + across, y, along]))));
+    guides.push({ points: line, color });
   }
   return guides;
 }

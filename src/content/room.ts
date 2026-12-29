@@ -62,6 +62,8 @@ import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
  * so 8 storeys in all; a check relaxed, no conversion (it was 2).
  */
 export const MAX_STOREY = 7;
+/** Ducts of one level (8 until CONDUITS-24: a map that shows every kind of them needs more). */
+export const MAX_DUCTS = 24;
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
 /**
  * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
@@ -83,6 +85,8 @@ export const PICTURE_FITS = ['stretch', 'fit', 'fill'] as const;
 /** As many as the view draws in one lot (rendering/slime/lot.ts). */
 export const MAX_SLIMES = 32;
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+/** Bends of a slanted piece's bottom or top, in order along it. */
+const shearBends = z.array(z.tuple([num(0, 1), num(0, 1)])).check(z.maxLength(6), z.refine(list => list.every(([at], index) => !index || at > list[index - 1]![0]), 'Ses plis se suivent d’un bout à l’autre.'));
 const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
 const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
 const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
@@ -98,11 +102,12 @@ const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 /** Designs of a moving belt (lot TAPIS-2, content/conveyor-look.ts); absent: chevrons. */
 const beltLook = z.enum(['ribs', 'slats', 'rollers', 'links', 'arrows']);
 /** Look and way of a duct's hatch (lot AC-5): every field optional, `{}` the plain rising panel. */
-const hatchStyle = z.strictObject({
+const hatchLook = {
   look: z.optional(z.enum(['grate', 'flap'])),
   slide: z.optional(z.enum(['down', 'left', 'right'])),
   tint: z.optional(color),
-});
+};
+const hatchStyle = z.strictObject(hatchLook);
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
 const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined || POSTER_ID.test(id);
 const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
@@ -1240,6 +1245,17 @@ export const floorPlanSchema = z.strictObject({
      */
     hatchStyle: z.optional(z.tuple([hatchStyle, hatchStyle])),
     /**
+     * Hatches across its inside (lot CONDUITS-23, greg 2026-12-29 « trappes avec des niveaux d'accès
+     * dans les conduits »), on side `side`, `at` metres from the side's start; `n` names its parts, whatever
+     * the others become. Shut until a signal opens it (absent), as R-01 comes (`auto`), or through
+     * the reaction that reads its access level as it comes (`level`). Optional, no migration.
+     */
+    hatches: z.optional(z.array(z.strictObject({
+      n: z.int().check(z.minimum(1), z.maximum(99)), side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100),
+      opens: z.optional(z.enum(['auto', 'level'])),
+      ...hatchLook,
+    })).check(z.maxLength(8))),
+    /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
      */
@@ -1341,7 +1357,7 @@ export const floorPlanSchema = z.strictObject({
        */
       shaft: z.optional(num(0.05, 20)),
     })).check(z.maxLength(8))),
-  })).check(z.maxLength(8)), []),
+  })).check(z.maxLength(MAX_DUCTS)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
    * a place the plan chooses (a side of the same length between two corners turning the same ways
@@ -1843,9 +1859,14 @@ export const roomDocumentSchema = z.strictObject({
      * the box `rise` metres lower than `size`, its far end along `axis` raised by `rise` (negative:
      * lowered). `size` stays the world box that holds it, used for collisions. Only for an entity
      * with a `surface`, without a mechanism. `top` (CONDUITS-13): the rise of its top when it is
-     * not the bottom's (a wall on a flat floor under a roof that already climbs).
+     * not the bottom's (a wall on a flat floor under a roof that already climbs). `bends`
+     * (CONDUITS-20): where its bottom and its top bend, `[place along it, share of its rise already
+     * climbed]`, both from 0 to 1: one piece from flat to slope, where three stood side by side.
      */
-    shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)) })),
+    shear: z.optional(z.strictObject({
+      axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)),
+      bends: z.optional(z.strictObject({ bottom: z.optional(shearBends), top: z.optional(shearBends) })),
+    })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism (or that R-01 pushes, PORTER-1), standing upright, not ramps or

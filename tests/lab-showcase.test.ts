@@ -8,7 +8,7 @@ describe('« Charger » : les cartes d’exemple (docs/63)', () => {
   it('liste les trois niveaux et les cartes d’exemple dans l’ordre du Lab', () => {
     const groups = labShowcase();
     expect(groups.map(group => group.label)).toEqual(['Cartes d’exemple']);
-    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'sons-r01', 'acoustic-lab', 'n1', 'vide']);
+    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'conduits', 'sons-r01', 'acoustic-lab', 'n1', 'vide']);
     for (const key of LAB_SHOWCASE.levels.keys) expect(findLabScene(key)!.stations, key).toBeUndefined();
     expect(labCatalog.every(scene => inShowcase(scene.key))).toBe(true);
   });

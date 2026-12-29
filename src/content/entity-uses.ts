@@ -217,9 +217,11 @@ export function planRemoval(before: Room, after: Room): { readonly labels: reado
   const left = new Map(after.entities.map(entity => [entity.id, entity]));
   const gone = before.entities.filter(entity => !left.has(entity.id) || (entity.mechanism && !left.get(entity.id)!.mechanism));
   const ids = new Set(gone.map(entity => entity.id));
-  const authored = { ...before, links: before.links.filter(link => !(link.from.startsWith('plan-') && link.to.startsWith('plan-'))) };
+  // A reaction the tool takes away itself, with the hatch it opens (CONDUITS-23), is no use left behind.
+  const kept = new Set(after.reactions?.map(item => item.id));
+  const authored = { ...before, ...(before.reactions ? { reactions: before.reactions.filter(item => kept.has(item.id)) } : {}), links: before.links.filter(link => !(link.from.startsWith('plan-') && link.to.startsWith('plan-'))) };
   const uses = ids.size ? entityUses(authored, ids) : [];
-  const named = uses.length ? JSON.stringify([authored.links, before.reactions ?? [], before.objectives ?? {}, before.animations ?? {}]) : '';
+  const named = uses.length ? JSON.stringify([authored.links, authored.reactions ?? [], before.objectives ?? {}, before.animations ?? {}]) : '';
   return {
     uses, labels: gone.filter(entity => named.includes(`"${entity.id}"`)).map(entity => entity.label),
     // A door left shut stays in its wall.

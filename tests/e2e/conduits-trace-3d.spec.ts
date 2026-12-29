@@ -1,7 +1,7 @@
 // CONDUITS-1 (greg's notes 32-33): a duct drawn by its 3D points — Page↑ raises the next point
 // while drawing and the duct keeps those heights; the menu reads in three steps.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, fromAbove, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -22,6 +22,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
+  await fromAbove(page);
   const side = page.locator('[data-duct-side], [data-duct-inspector]');
   // Lot CD-7: ready to lay at once; CONDUITS-3: the next duct's style in one card.
   await expect(side.locator('[data-duct-howto]')).toBeVisible();

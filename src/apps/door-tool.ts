@@ -14,7 +14,9 @@ import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } fro
 import { withFloorPlan } from '../content/plan-from-shell';
 import { moveOpening } from '../content/room-stack';
 import { openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { surfaceHit } from '../content/tube-route';
 import { pickHit } from '../runtime/editor-pick';
+import { spotWords, wallGlow, wallSpot, type WallSpot } from '../content/duct-walls';
 import type { FloorLineHost } from './floor-line-tool';
 import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
@@ -170,6 +172,32 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     return { at: [hit.point[0], hit.point[2]], storey };
   }
 
+  /** A low passage is brought onto what is there (CONDUITS-22): in line with a duct, or the wall's middle. */
+  function lowSpot(x: number, y: number): WallSpot | undefined {
+    const room = host.room();
+    const whole = pick.kind === 'crawl' ? plan() : undefined;
+    if (!room || !whole || openingUnder(x, y)) return undefined;
+    const { origin, direction } = host.ray(x, y);
+    const hit = surfaceHit(room.entities.filter((entity: Entity) => entity.structure === 'wall' || entity.structure === 'lintel'), origin as Vec3, direction as Vec3);
+    return hit && wallSpot(whole, hit, { ...lowSize, grid: Math.max(0.05, host.grid()) });
+  }
+  const lowSize = { width: OPENING_DEFAULTS.crawl.width, height: OPENING_DEFAULTS.crawl.height };
+  /** The low passage lit where a click would put it; taken away off the walls. */
+  function hoverLow(x: number, y: number) {
+    const spot = lowSpot(x, y);
+    const whole = spot && plan();
+    if (!spot && !lit) return;
+    lit = Boolean(spot);
+    // A low passage always stands on the floor, wherever the pointer is up the wall.
+    host.guides?.(spot && whole ? wallGlow(whole, { ...spot, level: 0 }, lowSize.width, lowSize.height, [0.3, 0.85, 0.55], [0.4, 0.75, 0.6]) : []);
+    if (!spot) return;
+    const note = element.querySelector<HTMLElement>('[data-door-tool-message]')!;
+    note.hidden = false;
+    note.dataset.kind = 'info';
+    note.textContent = `Cliquez pour poser le passage bas ici, ${spotWords({ ...spot, level: 0 })}.`;
+  }
+  let lit = false;
+
   /** The opening already there under the pointer: one of its parts, or its hole before anything solid. */
   function openingUnder(x: number, y: number): string | undefined {
     const room = host.room();
@@ -198,7 +226,8 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       }
       return;
     }
-    const found = wallAt(x, y);
+    const low = lowSpot(x, y);
+    const found = low ? { storey: low.storey, at: (low.axis === 'x' ? [low.along, low.line] : [low.line, low.along]) as [number, number] } : wallAt(x, y);
     if (!found) {
       say('Cliquez sur un mur de pièce : la porte se pose dans le mur.');
       return;
@@ -283,8 +312,9 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     element,
     setOpen(value: boolean) {
       open = value;
-      if (!value && drag) {
+      if (!value && (drag || lit)) {
         drag = undefined;
+        lit = false;
         host.guides?.([]);
       }
       element.hidden = !value;
@@ -300,6 +330,10 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     pointerDown(event: PointerEvent): boolean {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey) return false;
       const there = openingUnder(event.clientX, event.clientY);
+      if (lit) {
+        lit = false;
+        host.guides?.([]);
+      }
       if (there) {
         choose(there);
         drag = { pointer: event.pointerId, id: there, from: [event.clientX, event.clientY], moved: false };
@@ -312,6 +346,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       return true;
     },
     pointerMove(event: PointerEvent): boolean {
+      if (open && !drag && event.buttons === 0 && event.target instanceof HTMLCanvasElement) hoverLow(event.clientX, event.clientY);
       if (!drag || event.pointerId !== drag.pointer) return false;
       if (!drag.moved && Math.hypot(event.clientX - drag.from[0], event.clientY - drag.from[1]) < 6) return true;
       drag.moved = true;

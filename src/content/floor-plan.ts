@@ -2,7 +2,7 @@ import { FLOOR_ZONE, zoneLayers, zonePieces } from './floor-zones';
 import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, gateLinks, isGateZone, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
@@ -1847,7 +1847,7 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
   // Self-opening hatches (lot CD-3); an end joined to another duct has no hatch.
   const hatches = autoHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
   const keyed = keyHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
-  return [...doors, ...leaves, ...hatches, ...keyed, ...trapGrateLinks(plan.ducts)];
+  return [...doors, ...leaves, ...hatches, ...keyed, ...gateLinks(plan.ducts), ...trapGrateLinks(plan.ducts)];
 }
 
 /** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
@@ -2094,13 +2094,13 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
   const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-(?:approach-\d+|reader-\d+|opening-\d+-(?:sensor|timer))$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-(?:approach-\d+|gatezone-\d+|reader-\d+|opening-\d+-(?:sensor|timer))$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to) && ids.has(link.from) && ids.has(link.to));
   const used = new Set(approach.map(link => link.from));
   // A duct's volume (PL-10) is kept for its rule, wired or not.
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
-  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id)), ...kept];
+  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id) || isGateZone(entity.id)), ...kept];
   // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
   const routes = routesAfter(room.routes, before, plan);
   return { ...room, spawn, entities, links: [...authored, ...approach.map(link => ({ input: 'in', ...link }))], ...(routes ? { routes } : {}), floorPlan: plan };
