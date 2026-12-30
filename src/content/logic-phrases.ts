@@ -1,5 +1,6 @@
 import type { LevelLogic, LogicLine, LogicOpen } from './level-logic';
 import type { Room } from './room';
+import { walkSteps, type Step } from './reactions';
 import { conditionText, reactionWarnings, stepText, triggerText } from './reaction-words';
 
 /** ORCH-CLAIR (docs/174): a chain of the level said in one sentence, cut where the eye looks for it. */
@@ -129,6 +130,9 @@ function brief(text: string): string {
   return said.length <= 40 ? said : said.slice(0, 40).replace(/[\s,;:.…]+\S*$/, '') + '…';
 }
 
+/** Steps that say when, not what: a card names what comes after them. */
+const QUIET: ReadonlySet<string> = new Set(['wait', 'wait-until', 'wait-clip', 'if', 'repeat', 'choose']);
+
 /** The story of what stands alone. */
 export const LONE_STORY = 'alone';
 
@@ -138,6 +142,11 @@ export const LONE_STORY = 'alone';
  */
 export function phraseStories(room: Room, phrases: readonly LogicPhrase[]): PhraseStory[] {
   const names = new Map(room.entities.map(item => [item.id, item.label]));
+  const short = (id: string) => names.get(id)!.split(' · ')[0]!;
+  // « Zone · stockage » is cut to « Zone » only when no other object is called so.
+  const uses = new Map<string, number>();
+  for (const id of names.keys()) uses.set(short(id), (uses.get(short(id)) ?? 0) + 1);
+  const said = (id: string) => brief(uses.get(short(id)) === 1 ? short(id) : names.get(id)!);
   const objects = (phrase: LogicPhrase) => [...phrase.line.objects.keys()].filter(id => names.has(id));
   const written = new Map<string, LogicPhrase[]>();
   let loose: LogicPhrase[][] = [];
@@ -172,14 +181,18 @@ export function phraseStories(room: Room, phrases: readonly LogicPhrase[]): Phra
     let messages = 0;
     for (const phrase of list) {
       const roles = [...phraseObjects(room, phrase.line)];
-      const named = (role: PhraseRole) => roles.filter(item => item[1] === role).map(([id]) => brief(names.get(id)!.split(' · ')[0]!));
+      const named = (role: PhraseRole) => roles.filter(item => item[1] === role).map(([id]) => said(id));
       const from = named('when'), to = named('does');
       for (const text of from.length ? from : [brief(phrase.when)]) starts.add(text);
       for (const text of to) objectsDone.add(text);
       const says = phrase.does.filter(text => text.startsWith('Afficher « ')).length;
       messages += says;
       // Neither an object nor a message: the first thing it does, a wait or a test only when there is nothing else.
-      if (!to.length && !says) others.add(brief(phrase.does.find(text => !/^(Attendre|Si) /.test(text)) ?? phrase.does[0] ?? ''));
+      if (!to.length && !says) {
+        const steps: Step[] = [...walkSteps(room.reactions?.find(item => phrase.line.system === 'reaction' && item.id === phrase.line.key)?.do ?? [])].map(item => item.step);
+        const step = steps.find(item => !QUIET.has(item.do));
+        others.add(brief(step ? stepText(room, step) : phrase.does[0] ?? ''));
+      }
     }
     // A block called by the others starts nothing by itself.
     if (starts.size > 1) starts.delete(capital(CALLED));

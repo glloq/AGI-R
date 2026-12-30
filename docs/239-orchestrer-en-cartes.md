@@ -46,3 +46,10 @@ La maquette choisie par greg montre la fiche en quatre lignes : **Quand**, **Seu
 - Dans un groupe ouvert, son nom est dans le titre seulement ; « ZIA · ZIA : réponse oui » devient « Réponse oui ».
 - Sous sa phrase, une alerte ne répète pas son nom.
 - Un message envoyé par une réponse à ZIA, un dialogue, un mot-clé ou un terminal n'est plus signalé « que rien n'envoie » : « À vérifier » passe de 12 à 4 sur Complexe.
+
+## Un niveau simple (ORCH-SIMPLE)
+
+- Rien de relié : « + Quand… faire… » et les modèles utilisables tout de suite. Ceux auxquels il manque des objets sont repliés sous leur nombre ; les filtres et la légende du graphe n'apparaissent qu'avec la première phrase.
+- Une carte dit ce qui se passe, pas l'attente ni le test qui le précède.
+- « Zone · stockage » n'est coupé en « Zone » que si aucun autre objet ne s'appelle ainsi.
+- Un groupe seul dans sa pièce prend toute la largeur.

@@ -432,7 +432,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'choose': return step.by === 'first' ? `Choisir selon ${step.cases.length} cas` : `Choisir ${step.by === 'random' ? 'au hasard' : 'à tour de rôle'} parmi ${step.cases.length} suites`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
     case 'send': return `Envoyer le message ${quoted(step.message)}`;
-    case 'robot-mode': return `${robotModeOpLabels[step.op]} le mode ${quoted(robotModeLabels[step.mode])}`;
+    case 'robot-mode': return `${robotModeOpLabels[step.op]} la forme ${quoted(robotModeLabels[step.mode])}`;
     case 'place-block': return `Remettre ${entityName(room, step.entity)} ${step.at === undefined ? 'à sa place' : `à la place de ${entityName(room, step.at)}`}`;
     case 'capability': return `${capabilityOpLabels[step.op]} la capacité ${quoted(capabilityLabels[step.capability])}`;
     case 'stop-reaction': {
