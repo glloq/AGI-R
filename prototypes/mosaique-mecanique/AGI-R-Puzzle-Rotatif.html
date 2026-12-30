@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGI-R · Mosaïque mécanique</title>
+<style>
+:root{color-scheme:dark;--bg:#10171d;--panel:#19242c;--line:#34444d;--muted:#a0b1bb;--accent:#f0bb51;--text:#e7edf0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px} header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;margin:0} .brand{font-size:11px;letter-spacing:.18em;color:var(--accent);font-weight:750;margin-bottom:5px}
+small,.hint{color:var(--muted)}button,select{font:inherit;color:var(--text);background:#25333d;border:1px solid #485b66;border-radius:7px;padding:9px 13px;cursor:pointer}button:hover,select:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--accent);color:#182028;border-color:var(--accent);font-weight:700}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}.board-head{padding:14px 16px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line)}.progress{width:128px;height:7px;border-radius:10px;background:#0c1419;overflow:hidden;margin-top:5px}.progress div{height:100%;background:#79d4a0;transition:width .15s}.stat{font-weight:700;font-variant-numeric:tabular-nums}
+#board{width:100%;display:block;touch-action:none;aspect-ratio:900/570;cursor:crosshair;background:#0f191f}.controls{border-top:1px solid var(--line);padding:11px 14px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}.controls button{flex:1;white-space:nowrap}#message{padding:12px 16px;min-height:48px;color:var(--muted);border-top:1px solid var(--line)}#message.win{color:#93eab5;font-weight:bold}
+.inventory{padding:15px}.inventory h2{margin:0 0 5px;font-size:17px}.inventory .hint{font-size:13px;margin:0 0 14px}.pieces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.piece{padding:6px;min-height:82px;position:relative;touch-action:none;display:flex;flex-direction:column;align-items:center;gap:4px;background:#111b22;border:1px solid #344650;border-radius:8px;font-size:11px}.piece.selected{border:2px solid var(--accent);padding:5px;background:#333123}.piece.placed{opacity:.55}.piece canvas{width:100%;max-width:110px;height:65px;pointer-events:none}.piece .pname{display:flex;justify-content:space-between;width:100%;padding:0 3px;color:#c5d3da}.keynotes{font-size:12px;line-height:1.75;color:#a6b6c0;border-top:1px solid var(--line);padding-top:12px;margin-top:15px}kbd{background:#121c24;border:1px solid #41525c;border-radius:4px;padding:1px 5px;color:#e5edf0}
+footer{margin-top:12px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px}
+@media(max-width:780px){main{padding:10px}.layout{grid-template-columns:1fr}.pieces{grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}.inventory{padding:10px}.board-head{padding:12px}.controls button{font-size:12px;padding:10px 5px}.keynotes{display:none}}
+</style></head>
+<body><main>
+<header><div><div class="brand">AGI-R / ATELIER DE MAINTENANCE</div><h1>Mosaïque mécanique</h1><small>Reconstituer la surface avec les plaques disponibles.</small></div><div class="tools"><select id="difficulty" aria-label="Plateau"><option value="0">Découverte · 4 × 3</option><option value="1" selected>Facile · 4 × 4</option><option value="2">Moyen · panneau à encoches</option><option value="3">Expert · cadre industriel</option></select><button id="new" class="primary">Nouveau puzzle</button></div></header>
+<div class="layout"><section class="panel"><div class="board-head"><div><div class="stat" id="progressText">0 / 16 cellules</div><div class="progress"><div id="bar"></div></div></div><div class="tools"><small id="moves">0 coups</small><button id="view">Vue de dessus</button></div></div>
+<canvas id="board" width="900" height="570" tabindex="0" aria-label="Plateau du puzzle. Flèches pour déplacer, Entrée pour poser, R pour tourner."></canvas>
+<div class="controls"><button id="left">↶ −90°</button><button id="right">↻ +90°</button><button id="undo">Annuler</button><button id="return">Retirer</button><button id="reset">Recommencer</button></div>
+<div id="message" role="status" aria-live="polite">Choisissez une plaque à droite, puis placez-la sur le plateau.</div>
+</section>
+<aside class="panel inventory"><h2>Magasin de plaques <small id="count"></small></h2><p class="hint">Cliquez ou glissez une pièce vers la surface. Le point blanc indique son ancrage.</p><div class="pieces" id="pieces"></div><div class="keynotes"><kbd>R</kbd> / clic droit : tourner<br><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> : déplacer<br><kbd>Entrée</kbd> : poser · <kbd>U</kbd> : annuler<br>Une plaque posée peut être reprise.</div></aside></div>
+<footer><span id="seed"></span><span>Prototype autonome • rendu procédural à la demande</span></footer>
+</main>
+<script id="engine">
+'use strict';
+const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+const key=(x,y)=>x+','+y;
+const parse=k=>k.split(',').map(Number);
+const norm=pts=>{const x=Math.min(...pts.map(p=>p[0])),y=Math.min(...pts.map(p=>p[1]));return pts.map(p=>[p[0]-x,p[1]-y]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);};
+function rotate(cells,t=1){let p=cells.map(c=>[...c]);for(let i=0;i<((t%4)+4)%4;i++)p=norm(p.map(([x,y])=>[-y,x]));return norm(p);}
+function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+function createPuzzle(level,seed){
+ const presets=[{w:4,h:3,n:4,max:4},{w:4,h:4,n:5,max:5},{w:5,h:5,n:7,max:5},{w:6,h:6,n:8,max:6}];
+ const cfg=presets[level]||presets[1], {w,h,n,max}=cfg, random=rng(seed);
+ const valid=(x,y)=>level===2?!(y===0&&(x===0||x===4)||y===4&&x===2):level===3?!(x>=2&&x<=3&&y>=2&&y<=3||x===0&&y===0||x===5&&y===5):true;
+ const board=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(valid(x,y))board.push([x,y]);
+ // Merge adjacent cells: the generated regions constitute a valid exact cover.
+ let groups=board.map(c=>[c]);
+ while(groups.length>n){
+  const own=new Map();groups.forEach((g,i)=>g.forEach(([x,y])=>own.set(key(x,y),i)));
+  const pairs=[];for(let a=0;a<groups.length;a++)for(const [x,y] of groups[a])for(const [dx,dy] of dirs){
+   const b=own.get(key(x+dx,y+dy));if(b!==undefined&&b>a&&groups[a].length+groups[b].length<=max)pairs.push([a,b]);
+  }
+  if(!pairs.length)break;
+  // Prefer joining small regions; avoid excessive one-cell pieces.
+  const min=Math.min(...pairs.map(([a,b])=>Math.min(groups[a].length,groups[b].length)));
+  const preferred=pairs.filter(([a,b])=>Math.min(groups[a].length,groups[b].length)===min);
+  const [a,b]=preferred[Math.floor(random()*preferred.length)];groups[a].push(...groups[b]);groups.splice(b,1);
+ }
+ const pieces=groups.map((g,id)=>{const solution=norm(g),turn=Math.floor(random()*4);return {id,cells:rotate(solution,turn),solution,solutionTurn:(4-turn)%4,home:[Math.min(...g.map(c=>c[0])),Math.min(...g.map(c=>c[1]))],rotation:0,at:null};});
+ for(let i=pieces.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pieces[i],pieces[j]]=[pieces[j],pieces[i]];}
+ return {w,h,board,pieces,seed,level};
+}
+function occupied(state,except=-1){const out=new Map();for(const p of state.pieces)if(p.at&&p.id!==except)for(const [x,y] of rotate(p.cells,p.rotation))out.set(key(x+p.at[0],y+p.at[1]),p.id);return out;}
+function canPlace(state,p,at){const valid=new Set(state.board.map(c=>key(...c))),used=occupied(state,p.id);return rotate(p.cells,p.rotation).every(([x,y])=>{const k=key(x+at[0],y+at[1]);return valid.has(k)&&!used.has(k)});}
+function solved(state){return state.pieces.every(p=>p.at!==null)&&occupied(state).size===state.board.length;}
+</script>
+<script>
+const $=id=>document.getElementById(id), canvas=$('board'),g=canvas.getContext('2d'),colors=['#e1ac47','#4eaaa7','#db8058','#829ccf','#b18bbf','#86b877','#dfb785','#c07693','#73b9cb','#abad70','#728fd1'];
+let state,selected=null,at=null,top=false,history=[],moves=0,layout,drag=null,notice='',raf=0,lastDraw=0;
+function snapshot(){return {pieces:state.pieces.map(p=>({id:p.id,rotation:p.rotation,at:p.at?[...p.at]:null})),selected,at:at?[...at]:null,moves};}
+function save(){history.push(snapshot());}
+function getPiece(){return state.pieces.find(p=>p.id===selected);}
+function reset(seed=state?.seed??1){state=createPuzzle(Number($('difficulty').value),seed);selected=null;at=null;history=[];moves=0;drag=null;notice='Choisissez une plaque, puis placez-la sur le plateau.';update();}
+function newSeed(){reset((Date.now() ^ Math.floor(Math.random()*4294967295))>>>0);}
+function shade(hex,k){const v=parseInt(hex.slice(1),16);return '#'+[v>>16,(v>>8)&255,v&255].map(n=>Math.max(0,Math.min(255,Math.round(n*k))).toString(16).padStart(2,'0')).join('');}
+function poly(ctx,points,fill,stroke=null,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}}
+function project(x,y,z=0){const {ox,oy,s,a,b,c,d}=layout;return [ox+s*(a*x+b*y),oy+s*(c*x+d*y-z)];}
+function invert(px,py){const {ox,oy,s,a,b,c,d}=layout;const u=(px-ox)/s,v=(py-oy)/s,det=a*d-b*c;return [(d*u-b*v)/det,(-c*u+a*v)/det];}
+function measure(){const a=1,b=top?0:-.43,c=top?0:.14,d=top?1:.73;
+ const corners=[[0,0],[state.w,0],[state.w,state.h],[0,state.h]].map(([x,y])=>[a*x+b*y,c*x+d*y]);
+ const minX=Math.min(...corners.map(p=>p[0])),maxX=Math.max(...corners.map(p=>p[0])),minY=Math.min(...corners.map(p=>p[1])),maxY=Math.max(...corners.map(p=>p[1]));
+ const s=Math.min(700/(maxX-minX+0.6),430/(maxY-minY+0.7),118);
+ layout={s,a,b,c,d,ox:450-s*(minX+maxX)/2,oy:284-s*(minY+maxY)/2};}
+function edges(cells){const set=new Set(cells.map(c=>key(...c))),out=[];for(const [x,y] of cells){if(!set.has(key(x,y-1)))out.push({a:[x,y],b:[x+1,y],side:0});if(!set.has(key(x+1,y)))out.push({a:[x+1,y],b:[x+1,y+1],side:1});if(!set.has(key(x,y+1)))out.push({a:[x+1,y+1],b:[x,y+1],side:2});if(!set.has(key(x-1,y)))out.push({a:[x,y+1],b:[x,y],side:3});}return out;}
+function flatCell(x,y,z,color,stroke=null){poly(g,[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(p=>project(...p,z)),color,stroke);}
+function slab(cells,z,height,color,outline='#14232b',alpha=1){g.save();g.globalAlpha=alpha;const es=edges(cells);
+ // Faces of the solid are generated from its boundary, not from individual cubes.
+ if(!top)for(const e of es.filter(e=>e.side===1||e.side===2).sort((a,b)=>(a.a[1]+a.b[1])-(b.a[1]+b.b[1]))){poly(g,[project(...e.a,z),project(...e.b,z),project(...e.b,z+height),project(...e.a,z+height)],shade(color,e.side===1?.59:.72),outline,1.3);}
+ for(const [x,y] of cells)flatCell(x,y,z+height,color);
+ for(const e of es){g.beginPath();g.moveTo(...project(...e.a,z+height));g.lineTo(...project(...e.b,z+height));g.strokeStyle=outline;g.lineWidth=2.3;g.stroke();}
+ g.restore();}
+function absCells(p,position){return rotate(p.cells,p.rotation).map(([x,y])=>[x+position[0],y+position[1]]);}
+function paint(){raf=0;lastDraw=performance.now();measure();g.fillStyle='#101a21';g.fillRect(0,0,900,570);
+ const grd=g.createRadialGradient(450,270,30,450,270,480);grd.addColorStop(0,'#1b2c35');grd.addColorStop(1,'#0e171d');g.fillStyle=grd;g.fillRect(0,0,900,570);
+ // Recessed bed and fixed target cells.
+ slab(state.board,-.30,.26,'#33464f','#101a20');for(const [x,y] of state.board)flatCell(x,y,-.035,'#263941','#4c6069');
+ for(const p of state.pieces.filter(p=>p.at).sort((p,q)=>p.at[1]-q.at[1]||p.at[0]-q.at[0]))slab(absCells(p,p.at),0,.085,colors[p.id%colors.length]);
+ const p=getPiece();if(p&&at){const ok=canPlace(state,p,at);slab(absCells(p,at),.16,.16,colors[p.id%colors.length],ok?'#95efaf':'#ff7474',.83);const [ax,ay]=rotate(p.cells,p.rotation)[0];const [x,y]=project(at[0]+ax+.5,at[1]+ay+.5,.32);g.fillStyle='#fff';g.beginPath();g.arc(x,y,3.8,0,Math.PI*2);g.fill();}
+ g.fillStyle='#9fb1ba';g.font='600 13px system-ui';g.fillText(top?'PROJECTION ORTHOGONALE':'PROJECTION AXONOMÉTRIQUE',24,30);
+ if(solved(state)){g.fillStyle='#0c191bdc';g.fillRect(0,0,900,66);g.fillStyle='#a1edba';g.font='bold 22px system-ui';g.textAlign='center';g.fillText('SURFACE RECONSTITUÉE · CONTRÔLE OK',450,41);g.textAlign='left';}
+}
+function schedule(){if(!raf)raf=setTimeout(paint,Math.max(0,50-(performance.now()-lastDraw)));}
+function thumbnail(c,p){const ctx=c.getContext('2d'),cells=rotate(p.cells,p.rotation),w=Math.max(...cells.map(a=>a[0]))+1,h=Math.max(...cells.map(a=>a[1]))+1;const cell=Math.min(25,92/w,55/h),ox=(c.width-w*cell)/2,oy=(c.height-h*cell)/2-2,color=colors[p.id%colors.length];
+ ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle=shade(color,.65);for(const [x,y] of cells)ctx.fillRect(ox+x*cell,oy+y*cell+5,cell+.25,cell+.25);ctx.fillStyle=color;for(const [x,y] of cells)ctx.fillRect(ox+x*cell,oy+y*cell,cell+.25,cell+.25);
+ for(const e of edges(cells)){ctx.strokeStyle='#14232b';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ox+e.a[0]*cell,oy+e.a[1]*cell);ctx.lineTo(ox+e.b[0]*cell,oy+e.b[1]*cell);ctx.stroke();}
+ const [x,y]=cells[0];ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(ox+(x+.5)*cell,oy+(y+.5)*cell,3,0,Math.PI*2);ctx.fill();
+}
+function update(){const filled=occupied(state).size,total=state.board.length,p=getPiece();$('progressText').textContent=filled+' / '+total+' cellules';$('bar').style.width=100*filled/total+'%';$('moves').textContent=moves+' coup'+(moves!==1?'s':'');$('count').textContent='· '+state.pieces.filter(p=>!p.at).length+' disponibles';$('seed').textContent='Graine : '+state.seed;$('message').textContent=solved(state)?'Surface complète. Contrôle réussi !':notice;$('message').classList.toggle('win',solved(state));$('left').disabled=$('right').disabled=$('return').disabled=!p;$('undo').disabled=!history.length;
+ const inventory=$('pieces');if(inventory.children.length!==state.pieces.length||[...inventory.children].some((b,i)=>Number(b.dataset.id)!==state.pieces[i].id)){inventory.replaceChildren();for(const p of state.pieces){const b=document.createElement('button');b.className='piece';b.dataset.id=p.id;b.innerHTML='<canvas width="110" height="65"></canvas><span class="pname"><span></span><span></span></span>';b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();choose(Number(b.dataset.id));drag={x:e.clientX,y:e.clientY,kind:'tray',moved:false};});b.addEventListener('click',e=>{if(e.detail===0)choose(Number(b.dataset.id));});inventory.append(b);}}
+ [...inventory.children].forEach((b,i)=>{const p=state.pieces[i];b.classList.toggle('selected',p.id===selected);b.classList.toggle('placed',!!p.at);b.setAttribute('aria-pressed',String(p.id===selected));b.setAttribute('aria-label','Plaque '+(p.id+1)+(p.at?', posée':', disponible'));const s=b.querySelectorAll('.pname span');s[0].textContent='P'+String(p.id+1).padStart(2,'0');s[1].textContent=p.at?'Posée':p.cells.length+' cases';thumbnail(b.querySelector('canvas'),p);});
+ schedule();}
+function choose(id){const p=state.pieces.find(p=>p.id===id);if(!p)return;if(p.at){save();at=[...p.at];p.at=null;moves++;}else if(selected!==id){at=null;}selected=id;notice='Tournez la plaque si besoin, puis cliquez sur la surface.';update();}
+function turn(dir){const p=getPiece();if(!p)return;save();p.rotation=(p.rotation+dir+4)%4;notice='Orientation : '+p.rotation*90+'°';update();}
+function place(){const p=getPiece();if(!p||!at)return;if(!canPlace(state,p,at)){notice='Position impossible : bord ou plaque déjà occupée.';update();return;}save();p.at=[...at];selected=null;at=null;moves++;notice='Plaque posée. Vous pouvez la reprendre à tout moment.';update();}
+function undo(){const last=history.pop();if(!last)return;for(const prev of last.pieces){const p=state.pieces.find(p=>p.id===prev.id);p.rotation=prev.rotation;p.at=prev.at;}selected=last.selected;at=last.at;moves=last.moves;notice='Dernière action annulée.';update();}
+function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];}
+function inside(e){const r=canvas.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;}
+function setAnchor(e){if(!layout)measure();const p=getPiece();if(!p)return;const [px,py]=point(e),[x,y]=invert(px,py);const [ax,ay]=rotate(p.cells,p.rotation)[0];at=[Math.floor(x)-ax,Math.floor(y)-ay];schedule();}
+canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();canvas.focus();if(!getPiece()){if(!layout)measure();const [x,y]=invert(...point(e));const id=occupied(state).get(key(Math.floor(x),Math.floor(y)));if(id===undefined)return;choose(id);drag={x:e.clientX,y:e.clientY,kind:'pick',moved:false};}else{setAnchor(e);drag={x:e.clientX,y:e.clientY,kind:'board',moved:false};}});
+window.addEventListener('pointermove',e=>{if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;if(getPiece()&&inside(e)){if(!drag||drag.kind!=='pick'||drag.moved)setAnchor(e);}else if(drag&&drag.moved){at=null;schedule();}});
+window.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(inside(e)&&(d.kind==='board'||d.moved)){setAnchor(e);place();}});
+window.addEventListener('pointercancel',()=>{drag=null;});
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();turn(1);setAnchor(e);});
+$('left').onclick=()=>turn(-1);$('right').onclick=()=>turn(1);$('undo').onclick=undo;$('return').onclick=()=>{selected=null;at=null;notice='Plaque retournée au magasin.';update();};
+$('reset').onclick=()=>reset(state.seed);$('new').onclick=newSeed;$('difficulty').onchange=newSeed;$('view').onclick=()=>{top=!top;$('view').textContent=top?'Vue en relief':'Vue de dessus';schedule();};
+window.addEventListener('keydown',e=>{if(['SELECT','INPUT','BUTTON'].includes(document.activeElement.tagName)&&e.key==='Enter')return;const p=getPiece(),k=e.key.toLowerCase();if(k==='u'){e.preventDefault();undo();return;}if(!p)return;
+ if(k==='r'||k==='q'){e.preventDefault();turn(k==='r'?1:-1);}else if(k==='escape'||k==='backspace'){e.preventDefault();$('return').click();}else if(k==='enter'){e.preventDefault();place();}else if(['arrowleft','arrowright','arrowup','arrowdown'].includes(k)){e.preventDefault();if(!at)at=[0,0];else{if(k==='arrowleft')at[0]--;if(k==='arrowright')at[0]++;if(k==='arrowup')at[1]--;if(k==='arrowdown')at[1]++;}schedule();}});
+reset(260129);
+</script>
+</body></html>

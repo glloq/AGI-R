@@ -16,6 +16,7 @@ export interface MiniGameControls {
 const BOARD = '← ↑ ↓ →';
 
 export const MINI_GAME_CONTROLS: Readonly<Record<MiniGameId, MiniGameControls>> = {
+  interlock: { keys: [['Clic', 'tourner une plaque'], ['Clic droit', 'sens inverse'], [BOARD, 'choisir un axe'], ['Espace', 'tourner'], ['R', 'inverser le sens'], ['U', 'annuler'], ['T', 'plan cible'], ['H', 'indice']], touch: 'Toucher une plaque ou un axe. Utiliser +90°, −90°, Plan, Annuler ou Indice sous le plateau.' },
   'black-box': { keys: [['A B C', 'changer les entrées'], ['Entrée', 'sonder'], ['↑ ↓', 'choisir une règle'], ['Espace', 'valider la règle']], touch: 'Toucher les entrées, « Sonder », puis une règle et « Valider ».' },
   'fault-finder': { keys: [[BOARD, 'choisir un module'], ['Entrée', 'mesurer'], ['Espace', 'accuser']], touch: 'Toucher un module, puis « Mesurer » ou « Accuser ».' },
   microcode: { keys: [['↑', 'avancer'], ['← →', 'tourner'], ['⌫', 'retirer'], ['S', 'lire un pas'], ['Entrée', 'exécuter']], touch: 'Toucher les ordres à droite, puis « Exécuter ».' },

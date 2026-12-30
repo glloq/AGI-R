@@ -7,6 +7,7 @@ import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from './mini-games';
 
 /** The drawing of each icon (SVG children); `c` is the game's colour. */
 const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
+  interlock: c => `<g fill="${c}" stroke="none"><path d="M2 3h7v7h6v4H5V9H2zM15 3h7v9h-5V8h-2zM2 16h8v6H2zM14 16h8v6h-8z"/><circle cx="7" cy="7" r="1.5" fill="#17252e"/><circle cx="18" cy="6" r="1.5" fill="#17252e"/><circle cx="6" cy="19" r="1.5" fill="#17252e"/><circle cx="18" cy="19" r="1.5" fill="#17252e"/></g>`,
   'black-box': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h5M1 17h5M18 12h5M6 4h12v16H6zM10 9a2 2 0 1 1 2 2v2m0 2v2"/></g>`,
   'fault-finder': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h6l3 6 3-8 3 5h7M1 18h7m8 0h7M12 14v4m0 2v2"/></g>`,
   'microcode': c => `<path d="M2 5h12v6H8v8h10m-4-4 5 4-5 4M18 3l4 4-4 4" fill="none" stroke="${c}" stroke-width="2"/>`,
