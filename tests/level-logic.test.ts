@@ -169,6 +169,6 @@ test('un mouvement qu’un personnage joue de lui-même est lancé : niveau « P
   const room = personnagesRoom();
   expect(levelLogic(room).warnings.filter(item => item.open?.at === 'animation')).toEqual([]);
   // Taken from its mood, the same animation has nothing to play it.
-  const bare = { ...room, entities: room.entities.map(({ modeTraits: _traits, ...entity }) => entity) } as typeof room;
+  const bare = { ...room, entities: room.entities.map(entity => ({ ...entity, modeTraits: undefined })) } as unknown as typeof room;
   expect(levelLogic(bare).warnings.some(item => item.text.startsWith('L’animation « Vaincu'))).toBe(true);
 });
