@@ -232,7 +232,8 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     let piece = createPiece({ entities: [...ids].map(id => ({ id })) as Entity[] }, `kit:${part.model}`);
     piece = rotateEntity({ ...piece, size: [...size], ...(color ? { color } : {}) }, yaw);
     if (part.lean) piece = turnEntity(piece, Math.round(between(-part.lean, part.lean)));
-    if (part.up !== undefined && under) return [{ ...piece, solid: false, castShadow: true, parent: under.id, position: [round(x), round(floor + part.up + size[1] / 2), round(z)] }];
+    // What is set on another object is decor: it has no surface of its own to walk or push on.
+    if (part.up !== undefined && under) return [{ ...piece, physics: undefined, solid: false, castShadow: true, parent: under.id, position: [round(x), round(floor + part.up + size[1] / 2), round(z)] }];
     const y = part.wall === undefined ? floor + size[1] / 2 : Math.min(floor + part.wall, ceiling - size[1] / 2 - 0.1);
     return [{ ...piece, position: [round(x), round(y), round(z)] }];
   }
