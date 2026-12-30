@@ -30,6 +30,7 @@ import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
 import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
+import { slimePlace } from './slime/place';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
 import { ShadowReach } from './shadow-reach';
@@ -1227,7 +1228,7 @@ export class View {
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
       object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) && (!this.live || (!unseenVolume(entity) && world.visible(entity))) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
-      let [x, y, z] = this.still ? item.place ?? entity.position : item.place ?? world.position(entity);
+      let [x, y, z] = this.still ? item.place ?? entity.position : item.slime ? slimePlace(entity.position, world.position(entity), item.place) : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
       if (dragged) {
         // Dragged from its place in the room: an animated pose moves by the same amount.

@@ -6,6 +6,7 @@ import { createPiece } from '../src/content/pieces';
 import { builtinBehaviours } from '../src/content/builtin-logic';
 import { familiesOf } from '../src/runtime/families';
 import { World } from '../src/runtime/world';
+import { slimePlace } from '../src/rendering/slime/place';
 
 const box = (id: string, position: [number, number, number], size: [number, number, number]) => ({ id, label: id, shape: 'box', position, size, color: '#888888', solid: true }) as Entity;
 /** The ground of the study with these slimes and objects only, no reaction. */
@@ -25,6 +26,11 @@ const touches = (w: World, seconds: number) => {
 const first = (w: World) => w.slimes!.actors[0]!;
 
 describe('Slimes dans le monde (docs/147)', () => {
+  it('un slime animé est dessiné sur son corps, où qu’il soit allé, à la hauteur que donne l’animation', () => {
+    expect(slimePlace([9, 0.35, 5], [2, 0.35, 5.5], [9.4, 0.6, 5])).toEqual([2, 0.6, 5.5]);
+    expect(slimePlace([9, 0.35, 5], [2, 0.35, 5.5], undefined)).toEqual([2, 0.35, 5.5]);
+  });
+
   it('le chasseur va toucher R-01, le curieux s’arrête avant, aucun n’entre dans R-01', () => {
     for (const temper of ['hunter', 'curious'] as const) {
       const w = world(slime('s', 's', [5, 5.5], temper));
