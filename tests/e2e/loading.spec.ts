@@ -238,7 +238,8 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   const open = async ([key, title]: [string, string]) => {
     await chooseScene(page, key);
     await expect(heading).toHaveText(title);
-    await expect(canvas).toHaveCount(1);
+    // The first visit of a room loads its code, kit and pictures: over 10 s before its view on a slow runner.
+    await expect(canvas).toHaveCount(1, { timeout: 60_000 });
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   };
   const cdp = await page.context().newCDPSession(page);
