@@ -1594,6 +1594,7 @@ export class View {
       this.stairFlight.steps = flight.steps;
       this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
+    if (!this.jacks && !this.editable && world.deckNormal) this.drawJacks();
     if (this.jacks?.lean(this.placeholder.quaternion, this.editable ? undefined : world.deckNormal, this.heading, world.room.settings?.deckBalance === false ? undefined : this.rig)) this.changes++;
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;

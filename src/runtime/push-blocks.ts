@@ -1,6 +1,6 @@
 import type { Entity } from '../content/room';
 import { combineSurfaces, NEUTRAL_SURFACE, resolveBlock, resolveSurface, type BlockPhysics, type SurfacePhysics } from '../content/physics-materials';
-import { partAt, turnedOf, wholeOf, type BlockPart } from '../content/collision-bodies';
+import { partAt, turnedOf, wholeOf, type BlockPart, type TurnedBox } from '../content/collision-bodies';
 import { homeYaw } from '../content/riders';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 import { boxesMeet, extentX, extentZ, type BoxContact } from './boxes2d';
@@ -76,7 +76,7 @@ export class PushBlocks {
   /** The boxes drawn on a block (docs/208), each a solid of its own; a block without any is not in it. */
   private readonly parts = new Map<Entity, readonly BlockPart[]>();
   private readonly plates: Entity[];
-  private readonly solids: Entity[];
+  private solids: Entity[];
   private readonly positions = new Map<string, Position>();
   /** What the last slide moved, and from where (undefined: the block's authored place). */
   private readonly saved = new Map<string, Position | undefined>();
@@ -337,7 +337,8 @@ export class PushBlocks {
       const position = locate(entity);
       if (Math.abs(position[0] - at[0]) >= (this.box(entity)[0] + sizeX) / 2 - EPSILON ||
           Math.abs(position[2] - at[2]) >= (this.box(entity)[2] + sizeZ) / 2 - EPSILON) continue;
-      const top = position[1] + this.box(entity)[1] / 2;
+      const turned = turnedOf(entity);
+      const top = turned?.lean ? turned.top(at[0], at[2], sizeX / 2, sizeZ / 2) : position[1] + this.box(entity)[1] / 2;
       if (top <= bottom + reach + 1e-6 && top > support) {
         support = top;
         this.under = entity;
@@ -734,8 +735,9 @@ export class PushBlocks {
         if (-velocity[1] >= KNOCK_SPEED) this.knocks.push({ block, speed: -velocity[1], landed: true });
         velocity[1] = 0;
         const slope = under && isSlope(under) ? under : undefined;
+        const face = under && turnedOf(under), lean = face?.lean ? face.normal : undefined;
         let pulled = false;
-        if (physics.gravity && !slope && under && bottom - this.supportUnder(block, at, locate, 0, dynamic, CENTRE) > REST) {
+        if (physics.gravity && !slope && !lean && under && bottom - this.supportUnder(block, at, locate, 0, dynamic, CENTRE) > REST) {
           if (this.settle(block, at, floor, velocity, seconds, locate, free)) pulled = true;
           else {
             // Its centre is past the edge: it tips off, away from what still holds it.
@@ -762,6 +764,13 @@ export class PushBlocks {
               velocity[axis] = pull < 0 && next * down < 0 ? 0 : next;
               pulled = sine > surface.grip * cosine;
             }
+          }
+          if (lean && physics.slide) {
+            // On a solid that leans (docs/224): down its face, whichever way it leans.
+            const sine = Math.hypot(lean[0]!, lean[2]!);
+            pulled = sine > surface.grip * lean[1]!;
+            const pull = GRAVITY * (sine - surface.friction * lean[1]!) * seconds / sine;
+            if (pulled) for (const axis of [0, 2] as const) velocity[axis] += lean[axis]! * pull;
           }
           if (!pulled) {
             const speed = Math.hypot(velocity[0], velocity[2]);
@@ -968,6 +977,40 @@ export class PushBlocks {
     this.positions.set(block.id, to);
     if (dynamic) this.wake(block);
     return true;
+  }
+
+  /** Its boxes: those drawn on it, or itself. */
+  pieces(block: Entity): readonly Entity[] {
+    return this.parts.get(block) ?? [block];
+  }
+
+  /** Does `act` as if these turned boxes were not there: what they push, or carry, is not held by them. */
+  past<Result>(boxes: readonly TurnedBox[], act: () => Result): Result {
+    const all = this.solids;
+    this.solids = all.filter(entity => { const turned = turnedOf(entity); return !turned || !boxes.includes(turned); });
+    const done = act();
+    this.solids = all;
+    return done;
+  }
+
+  /** Puts each block at `to`, turned by `turn`, with what stands on it, as rigid wholes that go together (inside a batch); false: a solid is in the way. */
+  ride(moves: readonly { readonly block: Entity; readonly to: Readonly<Position>; readonly turn: number }[], locate: Locate) {
+    const gone: Entity[] = [];
+    const wholes = moves.map(({ block }) => [block, ...this.cargo(block, locate)]);
+    moves.forEach(({ block, to, turn }, index) => {
+      const from = [...locate(block)] as Position, c = Math.cos(turn), s = Math.sin(turn);
+      for (const item of wholes[index]!) {
+        if (gone.includes(item)) continue;
+        gone.push(item);
+        if (!this.saved.has(item.id)) this.saved.set(item.id, this.positions.get(item.id));
+        if (!this.savedYaws.has(item.id)) this.savedYaws.set(item.id, this.yaws.get(item.id));
+        const [x, y, z] = locate(item), dx = x - from[0], dz = z - from[2];
+        this.positions.set(item.id, [to[0] + dx * c + dz * s, y + to[1] - from[1], to[2] - dx * s + dz * c]);
+        if (turn) this.setYaw(item, this.angle(item) + turn);
+        this.wake(item);
+      }
+    });
+    return !gone.some(item => this.seated.has(item.id) || this.meets(item, locate(item), this.box(item)[1], item, gone, locate));
   }
 
   /** Moves blocks vertically (carried by a lift). */

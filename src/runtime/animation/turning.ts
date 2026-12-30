@@ -1,6 +1,7 @@
 import { collisionBodies, type TurnedBox, type TurnedCell } from '../../content/collision-bodies';
 import type { TurnedObstacles } from '../../content/animation/turning';
 import type { Entity } from '../../content/room';
+import type { PushBlocks } from '../push-blocks';
 
 /**
  * Obstacles that turn with their picture (docs/224, ADR 0296). Every box of a turned solid is held
@@ -12,11 +13,19 @@ type Vec3 = [number, number, number];
 /** A turn (three rows of three) then a shift. */
 type Affine = Float64Array;
 
+type Locate = (entity: Entity) => Vec3;
+
 const RADIANS = Math.PI / 180;
 /** Width of the slices that cover a leaning box (m), and their largest number. */
 const SLICE = 0.12, MOST = 24, TRIED = 5;
 /** Where the cells a box does not need wait. */
 const AWAY = -1000;
+/** Least upright part of the normal of a face that is ground: 55 degrees. On bare concrete R-01 slides down from 45. */
+const WALKABLE = 0.574;
+/** Gap left between a crate and what pushed it, and how much deeper than its own move a solid may push it (m). */
+const GAP = 1e-4, GIVE = 0.01;
+/** A crate this close to a face stands on it (m). */
+const RESTS = 0.01;
 
 const identity = (out: Affine = new Float64Array(12)) => { out.fill(0); out[0] = out[4] = out[8] = 1; return out; };
 
@@ -58,6 +67,13 @@ class Box implements TurnedBox {
   readonly cells: TurnedCell[];
   private readonly low: Vec3 = [0, 0, 0];
   private readonly high: Vec3 = [0, 0, 0];
+  lean = false;
+  readonly normal: Vec3 = [0, 1, 0];
+  /** The axis of its upper face, and which way it goes up. */
+  private up = 1;
+  private side = 1;
+  /** Where `on` found the point of the upper face, along its two axes: in half sizes, not clamped. */
+  private readonly spot = [0, 0];
 
   constructor(entity: Entity, private readonly base: Affine, private readonly half: Vec3) {
     const slices = Math.max(2, Math.min(MOST, Math.ceil(2 * Math.hypot(...half) / SLICE)));
@@ -78,6 +94,12 @@ class Box implements TurnedBox {
         low[axis] = Math.min(low[axis]!, value); high[axis] = Math.max(high[axis]!, value);
       }
     }
+    // Its upper face: the one that shows most from above.
+    this.up = 0;
+    for (let axis = 1; axis < 3; axis++) if (Math.abs(at[3 + axis]!) / half[axis]! > Math.abs(at[3 + this.up]!) / half[this.up]! + 1e-9) this.up = axis;
+    this.side = Math.sign(at[3 + this.up]!);
+    for (let row = 0; row < 3; row++) this.normal[row] = at[row * 3 + this.up]! * this.side;
+    this.lean = this.normal[1] < 1 - 1e-9 && this.normal[1] >= WALKABLE;
     if (!cells) return;
     // Upright again (a quarter turn): it is its own cell. Else cut along the axis that leaves least around it.
     const own = 8 * half[0] * half[1] * half[2];
@@ -136,8 +158,31 @@ class Box implements TurnedBox {
     return Math.max(0, bounds[3]! - bounds[0]!) * Math.max(0, bounds[4]! - bounds[1]!) * Math.max(0, bounds[5]! - bounds[2]!);
   }
 
+  /** The point of the upper face under (x, z), left in `spot`. */
+  private on(x: number, z: number) {
+    const { at, half, up, side, spot } = this;
+    const a = (up + 1) % 3, b = (up + 2) % 3;
+    const px = x - at[9]! - at[up]! * side * half[up]!, pz = z - at[11]! - at[6 + up]! * side * half[up]!;
+    const det = at[a]! * at[6 + b]! - at[6 + a]! * at[b]!;
+    spot[0] = (px * at[6 + b]! - pz * at[b]!) / det / half[a]!;
+    spot[1] = (at[a]! * pz - at[6 + a]! * px) / det / half[b]!;
+    return spot;
+  }
+
+  over(x: number, z: number) {
+    const [u, v] = this.on(x, z);
+    return Math.abs(u!) <= 1 && Math.abs(v!) <= 1;
+  }
+
+  top(x: number, z: number, hx = 0, hz = 0) {
+    const { at, half, up, side, normal } = this;
+    const [u, v] = this.on(x - Math.sign(normal[0]) * hx, z - Math.sign(normal[2]) * hz);
+    const a = (up + 1) % 3, b = (up + 2) % 3;
+    return at[10]! + at[3 + up]! * side * half[up]! + Math.max(-1, Math.min(1, u!)) * half[a]! * at[3 + a]! + Math.max(-1, Math.min(1, v!)) * half[b]! * at[3 + b]!;
+  }
+
   /** Separating axes of two boxes, this one at any angle, the other turned by `yaw` about the vertical. */
-  meets(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0, margin = 1e-6): boolean {
+  meets(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0, margin = 1e-6, out?: Push): boolean {
     const { at, half } = this;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const dx = x - at[9]!, dy = y - at[10]!, dz = z - at[11]!;
@@ -146,8 +191,17 @@ class Box implements TurnedBox {
       if (length < 1e-6) return false;
       const mine = half[0] * Math.abs(nx * at[0]! + ny * at[3]! + nz * at[6]!) + half[1] * Math.abs(nx * at[1]! + ny * at[4]! + nz * at[7]!) + half[2] * Math.abs(nx * at[2]! + ny * at[5]! + nz * at[8]!);
       const its = hx * Math.abs(nx * c - nz * s) + hy * Math.abs(ny) + hz * Math.abs(nx * s + nz * c);
-      return Math.abs(nx * dx + ny * dy + nz * dz) >= mine + its - margin * length;
+      const gap = nx * dx + ny * dy + nz * dz, deep = mine + its - Math.abs(gap);
+      if (deep <= margin * length) return true;
+      const flat = out ? Math.hypot(nx, nz) : 0;
+      // Moved along the floor only, the other box leaves this axis after deep / flat.
+      if (flat > 1e-6 * length && deep / flat < out!.depth - 1e-9) {
+        const way = (gap < 0 ? -1 : 1) / flat;
+        out!.depth = deep / flat; out!.nx = nx * way; out!.nz = nz * way;
+      }
+      return false;
     };
+    if (out) out.depth = Infinity;
     if (apart(0, 1, 0) || apart(c, 0, -s) || apart(s, 0, c)) return false;
     for (let axis = 0; axis < 3; axis++) {
       const ax = at[axis]!, ay = at[3 + axis]!, az = at[6 + axis]!;
@@ -158,6 +212,11 @@ class Box implements TurnedBox {
   }
 }
 
+/** The shortest way along the floor out of a turned box: unit vector and length. */
+interface Push { nx: number; nz: number; depth: number }
+/** A crate standing on a turned box. */
+export interface Rider { readonly block: Entity; readonly box: TurnedBox }
+
 interface Mover {
   readonly entity: Entity;
   readonly local: Affine;
@@ -167,6 +226,27 @@ interface Mover {
   readonly boxes: Box[];
   /** The movers its own moves take along, itself first, parents before children. */
   readonly below: Mover[];
+}
+
+/** The point where a box standing at `at`, turned by `yaw`, touches `box`, (nx, nz) pointing into it: the nearest to its middle. */
+function touching(box: Box, at: Readonly<Vec3>, [width, , depth]: Readonly<Vec3>, yaw: number, nx: number, nz: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), middle = at[2] * nx - at[0] * nz;
+  /** Span along the face of the corners that lie furthest along the normal. */
+  const span = (points: ArrayLike<number>, step: number, way: number) => {
+    let far = -Infinity, low = Infinity, high = -Infinity;
+    for (let i = 0; i < points.length; i += step) far = Math.max(far, way * (points[i]! * nx + points[i + step - 1]! * nz));
+    for (let i = 0; i < points.length; i += step) {
+      if (way * (points[i]! * nx + points[i + step - 1]! * nz) < far - 1e-3) continue;
+      const along = points[i + step - 1]! * nx - points[i]! * nz;
+      low = Math.min(low, along); high = Math.max(high, along);
+    }
+    return { far: far * way, low, high };
+  };
+  const own = [[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([i, j]) => [at[0] + i! * width / 2 * c + j! * depth / 2 * s, at[2] - i! * width / 2 * s + j! * depth / 2 * c]);
+  const mine = span(box.corners, 3, 1), its = span(own, 2, -1);
+  const low = Math.max(mine.low, its.low), high = Math.min(mine.high, its.high);
+  const along = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, middle));
+  return [its.far * nx - along * nz, its.far * nz + along * nx] as const;
 }
 
 export class Turning {
@@ -225,8 +305,13 @@ export class Turning {
     }
   }
 
-  /** Where the last `set` of `id` takes a point that goes along with it, and by how much it turns it about the vertical; `turn` undefined: it leans. */
-  carry(id: string, point: Readonly<Vec3>): { readonly to: Vec3; readonly turn: number | undefined } {
+  /** After a `set` without the cells: puts them over the boxes too. */
+  cover(id: string) {
+    for (const item of this.movers.get(id)!.below) for (const box of this.own.get(item) ?? []) box.place(item.world);
+  }
+
+  /** Where the last `set` of `id` takes a point that goes along with it, and by how much it turns it about the vertical (0 when it only leans). */
+  carry(id: string, point: Readonly<Vec3>): { readonly to: Vec3; readonly turn: number } {
     const { old, inverse, delta } = this;
     const { world } = this.movers.get(id)!;
     // The inverse of a turn is its transpose.
@@ -235,7 +320,76 @@ export class Turning {
       inverse[9 + row] = -(old[row]! * old[9]! + old[3 + row]! * old[10]! + old[6 + row]! * old[11]!);
     }
     multiply(world, inverse, delta);
-    return { to: apply(delta, point), turn: delta[4]! > 1 - 1e-9 ? Math.atan2(delta[2]!, delta[0]!) : undefined };
+    return { to: apply(delta, point), turn: Math.atan2(delta[2]! - delta[6]!, delta[0]! + delta[8]!) };
+  }
+
+  /** The crates that stand on what `id` turns, their middle above it: they go along with it. */
+  riders(id: string, blocks: PushBlocks, crates: readonly Entity[], locate: Locate): Rider[] {
+    const found: Rider[] = [];
+    for (const block of crates) {
+      const [x, y, z] = locate(block), [width, height, depth] = blocks.box(block);
+      const box = this.movers.get(id)!.boxes.find(item => (item.lean || item.normal[1] > 1 - 1e-9) && item.over(x, z) &&
+        Math.abs(y - height / 2 - item.top(x, z, width / 2, depth / 2)) < RESTS);
+      if (box) found.push({ block, box });
+    }
+    return found;
+  }
+
+  /**
+   * After a `set`: the crates that stood on it go along, those it meets are pushed out of its way along
+   * the floor, turning when met off their middle (ADR 0319). False when one cannot go: all is as before.
+   */
+  sweep(id: string, riders: readonly Rider[], blocks: PushBlocks, crates: readonly Entity[], locate: Locate): boolean {
+    const boxes = this.movers.get(id)!.boxes;
+    const push: Push = { nx: 0, nz: 0, depth: 0 };
+    /** How this crate meets the solid, in `push`. */
+    const met = (block: Entity) => {
+      for (const piece of blocks.pieces(block)) {
+        const [x, y, z] = locate(piece), [width, height, depth] = piece.size;
+        for (const box of boxes) if (box.meets(x, y, z, width / 2, height / 2, depth / 2, blocks.angle(block), 1e-6, push)) return { box, piece };
+      }
+      return undefined;
+    };
+    blocks.begin();
+    const done = blocks.past(boxes, () => {
+      const moves = riders.map(({ block, box }) => {
+        const { to, turn } = this.carry(id, locate(block));
+        const [width, height, depth] = blocks.box(block);
+        to[1] = box.top(to[0], to[2], width / 2, depth / 2) + height / 2;
+        return { block, to, turn };
+      });
+      if (moves.length && !blocks.ride(moves, locate)) return false;
+      // A crate pushed against another, or turned by the push, may need a second look.
+      for (let pass = 0; pass < 4; pass++) {
+        let clear = true;
+        for (const block of crates) {
+          const hit = met(block);
+          if (!hit) continue;
+          clear = false;
+          const { nx, nz } = push, out = push.depth + GAP;
+          const [px, pz] = touching(hit.box, locate(hit.piece), hit.piece.size, blocks.angle(block), nx, nz);
+          const { to } = this.carry(id, [px, locate(hit.piece)[1], pz]);
+          // Its own move in this tick, seen from above: from over a crate, it does not throw it aside.
+          const mx = to[0] - px, mz = to[2] - pz;
+          if (out > Math.hypot(mx, mz) + GIVE) return false;
+          let vx = nx * out, vz = nz * out;
+          if (pass === 0) {
+            const along = mz * nx - mx * nz;
+            const { w, ...go } = blocks.twist(block, locate, px, pz, vx - nz * along, vz + nx * along, nx, nz);
+            blocks.turn(block, -w, locate);
+            [vx, vz] = [go.vx, go.vz];
+          }
+          blocks.shove(block, vx, vz, locate);
+          blocks.slide(block, 0, vx, locate, true);
+          blocks.slide(block, 2, vz, locate, true);
+        }
+        if (clear) return true;
+      }
+      return !crates.some(met);
+    });
+    blocks.end();
+    if (!done) blocks.revert();
+    return done;
   }
 
   /** Where the middle of a turned solid is now. */

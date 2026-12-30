@@ -1,4 +1,5 @@
 import type * as Curves from '../content/belt-curve';
+import { turnedOf } from '../content/collision-bodies';
 import type { Entity } from '../content/room';
 
 type Vec3 = [number, number, number];
@@ -97,6 +98,9 @@ export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, rad
   if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  // A solid an animation makes lean (docs/224): R-01 lies along its face, its centre on it.
+  const turned = turnedOf(entity);
+  if (turned?.lean) return turned.top(x, z);
   if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, radius, radius);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
@@ -109,6 +113,8 @@ export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number,
   if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  const turned = turnedOf(entity);
+  if (turned?.lean) return turned.top(x, z, halfX, halfZ);
   if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, halfX, halfZ);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);

@@ -67,7 +67,8 @@ export const visuals = new Systems<Visuals>({
   jacks: {
     label: 'dessin des plateformes à vérins',
     load: () => import('./jacks/lot'),
-    needs: ({ text }) => /"jacks":/.test(text),
+    // A solid an animation leans lays R-01 along it too (docs/224).
+    needs: ({ text }) => /"jacks":|"property":"transform\.rotation"/.test(text),
   },
   parts: {
     label: 'dessin des pièces de la chaîne de production',
