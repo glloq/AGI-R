@@ -230,6 +230,14 @@ test('Sons › Musique : une musique par couches, ses pistes entrent avec un ava
   await expect(panel.locator('[data-music-stage="1"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
 
+  // The other levels of the game may count too, and the measure is the author's.
+  await panel.locator('[data-music-follow]').selectOption('whole');
+  await expect(panel.locator('[data-music-from="3"]')).toHaveValue('3');
+  await panel.locator('[data-music-bar]').fill('3');
+  await panel.locator('[data-music-bar]').press('Tab');
+  await expect(panel.locator('[data-music-bar]')).toHaveValue('3');
+  await panel.locator('[data-music-follow]').selectOption('objectives');
+
   // Too far for this level: it says so, and one undo takes it back.
   const last = panel.locator('[data-music-from="3"]');
   await last.fill('9');
