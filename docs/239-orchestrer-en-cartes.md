@@ -8,7 +8,7 @@ Demande de greg (2026-12-29) : « on reviendra sur l'affichage global de toutes 
 
 ## L'écran
 
-- **À l'arrivée**, une carte par groupe de phrases, sous chaque pièce : à gauche ce qui le lance, à droite ce qui se passe, avec le nombre de phrases et d'alertes.
+- **À l'arrivée**, une carte par groupe de phrases, sous chaque pièce : à gauche ce qui le lance, à droite ce qui se passe, avec le nombre de phrases et d'alertes. Survolée, elle éclaire ses objets dans la vue 3D, comme une phrase.
 - **Un clic sur une carte** montre ses phrases seules. « ‹ Accueil » revient aux cartes. La phrase choisie se règle dessous, comme avant.
 - **« Toutes les phrases »** rend la liste entière ; la recherche et « À vérifier » la traversent aussi.
 - **Sommaire** : où (le niveau, les pièces, les groupes de la pièce montrée), puis le parcours du joueur, la vue d'ensemble et les lignes de production. Énigmes et objets reliés par un fil sont repliés sous leur nombre.
@@ -30,7 +30,7 @@ Rien n'est à ranger, rien n'est enregistré dans le niveau.
 
 ## Limites
 
-Un résumé dit deux noms de chaque côté, puis « +n » ; la bulle au survol les dit tous. Survoler une carte n'éclaire pas encore ses objets dans la vue 3D : ses phrases le font.
+Un résumé dit deux noms de chaque côté, puis « +n » ; la bulle au survol les dit tous.
 
 ## La fiche d'une phrase, en quatre lignes (ORCH-FICHE)
 

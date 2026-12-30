@@ -160,6 +160,12 @@ test('Orchestrer · une carte par groupe, ses phrases à un clic, le Sommaire su
   await expect(doors).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[data-phrase]')).toHaveCount(0);
   await expect(page.locator('[data-phrase-section="part:memory"]')).toBeVisible();
+  // Survolée, elle éclaire les objets de toutes ses phrases.
+  await untilPlayable(page);
+  await doors.hover();
+  await expect(page.locator('[data-phrase-light]')).toHaveAttribute('data-lit', 'story:accueil/group:Portes');
+  await page.locator('[data-mode-title]').hover();
+  await expect(page.locator('[data-phrase-light]')).toHaveCount(0);
   // La carte ouverte : ses phrases seules, et son groupe dans le Sommaire.
   await doors.click();
   const row = page.locator('[data-phrase="reaction:bouton-rouge"]');

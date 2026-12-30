@@ -1,5 +1,5 @@
-import { logicSystemTitles, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
-import { openKey, phraseGroups, phraseStories, phraseWarnings, type LogicPhrase, type PhraseStory } from '../../content/logic-phrases';
+import { logicSystemTitles, type LevelLogic, type LogicLine, type LogicRole, type LogicSystem } from '../../content/level-logic';
+import { openKey, phraseGroups, phraseStories, phraseWarnings, type LogicPhrase, type PhraseStory, type SpokenLine } from '../../content/logic-phrases';
 import { sentenceParts } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { onNodeHover } from './node-hover';
@@ -13,7 +13,7 @@ export interface PhrasesHost {
   /** Called when a filter changes: the list is drawn again. */
   redraw(): void;
   /** The line under the pointer or the keyboard; none: no longer any. */
-  light(line?: LogicLine): void;
+  light(line?: SpokenLine): void;
 }
 export interface PhrasesView {
   readonly room: Room;
@@ -129,7 +129,16 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   let said = new Map<string, LogicLine>();
   const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-phrase], [data-phrase-part]') ?? undefined : undefined);
   const lineOf = (row?: HTMLElement) => row && said.get(row.dataset.phrase ?? row.dataset.phrasePart!);
-  onNodeHover(list, target => host.light(lineOf(rowOf(target ?? null))));
+  /** A card lights the objects of all its sentences (docs/239). */
+  const storyOf = (target: EventTarget | null): SpokenLine | undefined => {
+    const key = target instanceof Element ? target.closest<HTMLElement>('[data-story]')?.dataset.story : undefined;
+    const item = key === undefined ? undefined : told.flatMap(({ piece, stories }) => stories.filter(one => `${piece}/${one.id}` === key))[0];
+    if (!item) return undefined;
+    const objects = new Map<string, Set<LogicRole>>();
+    for (const phrase of item.phrases) for (const [id, roles] of phrase.line.objects) objects.set(id, new Set([...objects.get(id) ?? [], ...roles]));
+    return { system: 'story', key: key!, objects };
+  };
+  onNodeHover(list, target => host.light(lineOf(rowOf(target ?? null)) ?? storyOf(target ?? null)));
 
   list.addEventListener('keydown', event => {
     if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || !(event.target instanceof HTMLElement) || !event.target.matches('[data-phrase], [data-phrase-part]')) return;
