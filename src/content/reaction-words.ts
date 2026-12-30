@@ -610,8 +610,8 @@ export function memoryText(memory: Memory, value: boolean | number | undefined):
 
 // ---- Checks (« À vérifier ») ------------------------------------------------------------------
 
-/** What looks unfinished in the reactions of a room, said for each reaction. */
-export function reactionWarnings(room: ReactionRoom): { readonly reaction?: string; readonly memory?: string; readonly text: string }[] {
+/** What looks unfinished in the reactions of a room, said for each reaction. `elsewhere`: the messages sent by what is not a reaction (dialogues, keywords, terminals). */
+export function reactionWarnings(room: ReactionRoom, elsewhere?: () => ReadonlySet<string>): { readonly reaction?: string; readonly memory?: string; readonly text: string }[] {
   const warnings: { reaction?: string; memory?: string; text: string }[] = [];
   const reactions = room.reactions ?? [];
   const sent = new Set<string>();
@@ -627,6 +627,8 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     if (!reaction.when.length && !called.has(reaction.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} n’a pas de déclencheur et aucune réaction ne l’appelle : elle ne joue jamais.` });
     for (const { step } of walkSteps(reaction.do)) {
       if (step.do === 'send') sent.add(step.message);
+      // The player's answer sends its message (the same rule as level-logic.ts).
+      if (step.do === 'zia') for (const choice of step.choices ?? []) sent.add(choice.send);
       if (step.do === 'zia-network' && step.room !== undefined && !room.floorPlan?.rooms.some(item => item.id === step.room)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} règle le réseau de ZIA dans une pièce supprimée : cette action ne fait rien. Choisissez une autre pièce, ou « tout le niveau ».` });
       if (step.do === 'say' || step.do === 'lose' || step.do === 'zia') for (const name of unknownValues(step.text, room.memories)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} : « {${name}} » ne nomme aucune mémoire, le joueur lira ces accolades.` });
       if (step.do === 'repeat' && step.times === 'forever' && ![...walkSteps(step.steps)].some(({ step: inner }) => inner.do === 'wait' || inner.do === 'wait-until' || inner.do === 'wait-clip' || (inner.do === 'call' && inner.wait))) {
@@ -647,7 +649,7 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
       const waited = trigger.on === 'slime' && trigger.event === 'touches' ? entityOf(room, trigger.entity) : undefined;
       if (waited?.slime?.temper === 'curious') warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais ce slime est curieux : il s’arrête avant. Réglez-le en « Chasseur ».` });
       else if (waited?.slime?.asleep && !woken.has(waited.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais il est endormi au début et aucune réaction ne le réveille.` });
-      if (trigger.on === 'message' && !sent.has(trigger.message)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend le message ${quoted(trigger.message)}, qu’aucune réaction n’envoie.` });
+      if (trigger.on === 'message' && !sent.has(trigger.message) && !elsewhere?.().has(trigger.message)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend le message ${quoted(trigger.message)}, que rien n’envoie.` });
     }
   }
   for (const message of sent) if (!heard.has(message)) warnings.push({ text: `Le message ${quoted(message)} est envoyé, mais aucune réaction ne l’attend.` });

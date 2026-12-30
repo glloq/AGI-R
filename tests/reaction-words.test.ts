@@ -177,3 +177,13 @@ test('atelier : familles des déclencheurs et des actions, rôles d’un objet, 
   expect(parts.flatMap(part => (part.name ? [part.name] : []))).toEqual(['s', 'Plaque p', 'Plaque q', 'Porte']);
   expect(sentenceParts('sans nom')).toEqual([{ text: 'sans nom' }]);
 });
+
+test('à vérifier : un message envoyé par une réponse à ZIA, ou ailleurs que dans une réaction, n’est pas signalé', () => {
+  const room = base({ reactions: [
+    { id: 'ask', label: 'Question', when: [{ on: 'level-starts' }], do: [{ do: 'zia', text: 'Prêt ?', choices: [{ label: 'Oui', send: 'oui' }] }] },
+    { id: 'yes', label: 'Oui', when: [{ on: 'message', message: 'oui' }], do: [{ do: 'sound', cue: 'click' }] },
+    { id: 'word', label: 'Mot', when: [{ on: 'message', message: 'photo' }], do: [{ do: 'sound', cue: 'click' }] },
+  ] });
+  expect(reactionWarnings(room).map(item => item.text)).toEqual(['« Mot » attend le message « photo », que rien n’envoie.']);
+  expect(reactionWarnings(room, () => new Set(['photo']))).toEqual([]);
+});
