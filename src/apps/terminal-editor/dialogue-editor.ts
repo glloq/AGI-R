@@ -106,6 +106,7 @@ function castIcon(who: AiCastId, ready: () => void) {
       const canvas = document.createElement('canvas');
       canvas.width = 96;
       canvas.height = 66;
+      canvas.getContext('2d', { willReadFrequently: true });
       return paintCastFace(canvas, id).then(() => { castIcons.set(id, canvas.toDataURL()); });
     })).then(ready, () => undefined);
   }

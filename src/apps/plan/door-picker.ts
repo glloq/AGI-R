@@ -27,7 +27,8 @@ export function openingPicture(kind: OpeningKind | typeof PLAIN, size = 48): str
   if (known !== undefined) return known;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  // Read back at once: on the graphics card, the read would wait for the picture of the room.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return '';
   const u = size / 48;
   ctx.fillStyle = '#8d979c';
@@ -94,7 +95,8 @@ export function motionPicture(motion: DoorMotion | 'flip', size = 40): string {
   if (known !== undefined) return known;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  // Read back at once: on the graphics card, the read would wait for the picture of the room.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return '';
   ctx.scale(size / 40, size / 40);
   ctx.fillStyle = '#8d979c';
