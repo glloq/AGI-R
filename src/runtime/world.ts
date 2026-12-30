@@ -987,7 +987,7 @@ export class World {
       layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
       // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
       robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
-      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true,
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true, pace: entity => this.paceOf(entity),
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
       layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,

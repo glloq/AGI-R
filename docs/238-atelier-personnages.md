@@ -140,4 +140,4 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 
 ## 11. Pas encore fait
 
-Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.
+Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

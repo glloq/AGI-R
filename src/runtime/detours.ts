@@ -16,6 +16,8 @@ export interface DetourHost {
   robot(entity: Entity): readonly [number, number, number, number, number] | undefined;
   /** This robot is asked to wait where it is: it does not go round. */
   stays(entity: string): boolean;
+  /** How fast it goes in its mode, 1 as usual; 0: out of action. */
+  pace(entity: Entity): number;
 }
 
 /** Seconds a robot stands before what bars its way, then between two looks for a way round. */
@@ -67,7 +69,9 @@ export class Detours {
     for (const actor of this.actors) {
       const clip = this.engine.route(actor.clip);
       if (!clip?.playing || this.host.stays(actor.entity.id)) continue;
-      const barred = !actor.points ? clip.blocked : !actor.points.length || actor.back !== clip.reverse || !this.go(actor, seconds);
+      const pace = this.host.pace(actor.entity);
+      if (!pace) continue;
+      const barred = !actor.points ? clip.blocked : !actor.points.length || actor.back !== clip.reverse || !this.go(actor, seconds * pace);
       if (!barred) { actor.still = 0; continue; }
       actor.still += seconds;
       if (actor.still < PATIENCE) continue;
