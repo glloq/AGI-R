@@ -1,3 +1,5 @@
+import type { ClerkPhase } from './clerk';
+
 /**
  * What CLERK can do with its body (lot CLERK-2, docs/197 § 6): played by itself at its counter, asked
  * by « Orchestrer », or laid as keys in « Animer », where the author changes them. `seconds`: how long
@@ -25,3 +27,20 @@ export const CLERK_GESTURES = {
 } as const satisfies Record<string, { readonly label: string; readonly seconds: number; readonly loop?: true }>;
 export type ClerkGesture = keyof typeof CLERK_GESTURES;
 export const clerkGestures = Object.keys(CLERK_GESTURES) as [ClerkGesture, ...ClerkGesture[]];
+
+/** Its work: 12 s at the keyboard and reading a sheet, three times, then 24 s in the archives. */
+const WORK = 12, ARCHIVE = 24, ROUND = 3 * WORK + ARCHIVE;
+/** What its body does by itself: one thing to the next is one movement, never a jump. */
+export function clerkDoing(phase: ClerkPhase, seconds: number, clock: number): readonly [ClerkGesture | 'attend', number] {
+  switch (phase) {
+    case 'work': case 'next': {
+      const q = clock % ROUND;
+      return q < 3 * WORK ? ['type', q % WORK] : ['file', q - 3 * WORK];
+    }
+    case 'check': return ['check', seconds];
+    case 'stamp': return ['stamp', seconds];
+    case 'greet': return seconds < CLERK_GESTURES.wave.seconds ? ['wave', seconds] : ['attend', seconds];
+    case 'denied': return seconds < CLERK_GESTURES.refuse.seconds ? ['refuse', seconds] : ['attend', seconds];
+    case 'open': return seconds < CLERK_GESTURES.point.seconds ? ['point', seconds] : ['attend', seconds];
+  }
+}

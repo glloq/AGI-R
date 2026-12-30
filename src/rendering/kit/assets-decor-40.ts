@@ -1,6 +1,6 @@
 import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import { CLERK_DISPLAY, CLERK_PRESS, type ClerkPhase } from '../../content/clerk';
-import { CLERK_GESTURES, type ClerkGesture } from '../../content/clerk-gestures';
+import { CLERK_DISPLAY, CLERK_PRESS } from '../../content/clerk';
+import { clerkDoing, CLERK_GESTURES, type ClerkGesture } from '../../content/clerk-gestures';
 import { CLERK_JOINTS, jointShare, jointTitle, jointValue } from '../../content/kit-joints';
 import { clerkPartsOf, partShareOf, partValueOf } from '../../content/clerk-parts';
 import { HIDDEN, place, smooth, X } from './machine-rig';
@@ -302,23 +302,6 @@ const vec = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const DEGREE = Math.PI / 180;
 const SIDES = ['droit', 'gauche'] as const;
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
-
-/** Its work: 12 s at the keyboard and reading a sheet, three times, then 24 s in the archives. */
-const WORK = 12, ARCHIVE = 24, ROUND = 3 * WORK + ARCHIVE;
-/** What its body does by itself: one thing to the next is one movement, never a jump. */
-function doing(phase: ClerkPhase, seconds: number, clock: number): readonly [ClerkGesture | 'attend', number] {
-  switch (phase) {
-    case 'work': case 'next': {
-      const q = clock % ROUND;
-      return q < 3 * WORK ? ['type', q % WORK] : ['file', q - 3 * WORK];
-    }
-    case 'check': return ['check', seconds];
-    case 'stamp': return ['stamp', seconds];
-    case 'greet': return seconds < CLERK_GESTURES.wave.seconds ? ['wave', seconds] : ['attend', seconds];
-    case 'denied': return seconds < CLERK_GESTURES.refuse.seconds ? ['refuse', seconds] : ['attend', seconds];
-    case 'open': return seconds < CLERK_GESTURES.point.seconds ? ['point', seconds] : ['attend', seconds];
-  }
-}
 
 /**
  * The gestures told by keys, in the frame of the trunk: time, its height (m) and turn (°), the head's
@@ -776,7 +759,7 @@ class ClerkRig implements KitRig {
     const { seen, joints, driven } = this, clerk = work?.clerk;
     // The world went back (a restart, a save): from there again.
     if (seconds < seen.seconds) { seen.seconds = -Infinity; this.pass = undefined; }
-    const [own, t] = doing(clerk?.phase ?? 'work', clerk?.seconds ?? 0, seconds);
+    const [own, t] = clerkDoing(clerk?.phase ?? 'work', clerk?.seconds ?? 0, seconds);
     const gesture = clerk?.gesture?.id ?? own, at = clerk?.gesture ? clerk.gesture.seconds % CLERK_GESTURES[clerk.gesture.id].seconds : t;
     const changed = gesture !== seen.gesture, text = clerk?.text || (gesture === 'file' ? 'ARCHIVAGE' : 'OCCUPE');
     const pace = clerk?.far ? FAR : NEAR;

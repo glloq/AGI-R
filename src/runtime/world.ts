@@ -1,5 +1,6 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
+import type { OwnMoves, OwnMovesHost } from './own-moves';
 import type { Detours } from './detours';
 import type { CourierLifts } from './courier-lifts';
 import type { Couriers } from './couriers';
@@ -997,6 +998,7 @@ export class World {
       moved: () => { this.commitOutputs(this.blocks.signals(), true); this.changes++; },
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
+    if (this.animation && familyLoaded('moves')) this.ownMoves = new (family('moves'))(this.room.entities, this.moveHost(this.animation));
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.findRests();
     this.touch();
@@ -1211,7 +1213,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
-      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
+      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds ?? this.ownMoves?.lasts(order.entity, order.gesture))) this.changes++; },
       courier: (order: Extract<Step, { do: 'courier' }>) => { if (this.couriers?.order(order.entity, order.order, order.load, order.to)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
@@ -1548,6 +1550,7 @@ export class World {
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.jacks && !this.jacks?.restore(state.jacks)) return false;
+    this.ownMoves?.resume();
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     if (!(this.companions?.restore(state.companions) ?? !state.companions)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
@@ -3114,6 +3117,15 @@ export class World {
     }
   }
 
+  private moveHost(animation: AnimationEngine): OwnMovesHost {
+    const seconds = () => this.seconds;
+    return {
+      room: this.room, animation, companions: this.companions, slimes: this.slimes, get seconds() { return seconds(); },
+      clerk: id => this.clerks.show(id), zPet: id => this.zPets.show(id), traits: entity => this.traits(entity),
+      locate: entity => this.slimes?.actor(entity.id)?.at ?? this.position(entity),
+    };
+  }
+
   /** What a character has of its own in the mode it is in (docs/238 § 4). */
   private traits(entity: Entity) {
     const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
@@ -3848,6 +3860,8 @@ export class World {
 
   /** The platforms on jacks of the level (docs/195); undefined: it has none. */
   jacks: JackDecks | undefined;
+  /** The author's versions of the movements of its characters (docs/238 § 6); undefined: none has any. */
+  private ownMoves: OwnMoves | undefined;
   /** The body of the deck on jacks R-01 stands on. */
   private get deck(): Entity | undefined {
     const support = this.contact.entity;
@@ -4620,6 +4634,7 @@ export class World {
     if (this.jacks?.step(seconds)) this.changes++;
     if (this.slimes?.step(seconds)) this.changes++;
     if (this.companions?.step(seconds)) this.changes++;
+    this.ownMoves?.step(seconds);
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;
     this.borne[1] = this.player[2] - startZ;

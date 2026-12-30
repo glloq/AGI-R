@@ -2030,10 +2030,13 @@ export const roomDocumentSchema = z.strictObject({
     limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
     /** Its modes (docs/238 § 4): the memory of steps that says which one it is in (`character-modes.ts`). */
     modes: z.optional(id),
+    /** Its own version of the movements it has by itself: the animation played in place of each (`own-moves.ts`). */
+    moves: z.optional(z.record(id, id)),
     /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */
     modeTraits: z.optional(z.record(text(1, 30), z.strictObject({
       /** How far its joints go; those left out as in `limits`. */
       limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
+      moves: z.optional(z.record(id, id)),
       /** Its speed, times that of its sheet, on its route or after R-01; 0: it stays where it is. */
       speed: z.optional(num(0, 3)),
       /** A slime: another temper than that of its sheet; its cannons shut. */

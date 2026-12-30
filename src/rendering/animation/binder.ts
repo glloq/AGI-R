@@ -26,6 +26,8 @@ export interface AnimatedItem {
   rig?: ModelRig;
   /** An object of the kit with joints (lot CLERK-2): what an animation leaves goes on by itself. */
   walker?: Pick<KitRig, 'pose' | 'release'>;
+  /** The joints of a slime an animation drives, shares of their travel (docs/238 § 6). */
+  slime?: Map<string, number>;
   /** Final position of the visual, when an animation moves or turns it (the view places it there). */
   place?: [number, number, number] | undefined;
   /** False while an animation hides the visual. */
@@ -244,11 +246,12 @@ export class AnimationBinder {
           this.written++;
         }
       }
-      if (bound.item.walker?.pose) for (const group of bound.parts) {
+      const { walker, slime } = bound.item;
+      if (walker?.pose || slime) for (const group of bound.parts) {
         const written = engine.written(group), value = written ? engine.evaluate(group, this.out) : undefined;
         if (value === undefined ? !bound.last.has(group) : same(bound.last.get(group), value)) continue;
-        if (typeof value === 'number') { bound.last.set(group, value); bound.item.walker.pose(group.part ?? '', value); }
-        else { bound.last.delete(group); bound.item.walker.release?.(group.part ?? ''); }
+        if (typeof value === 'number') { bound.last.set(group, value); walker?.pose?.(group.part ?? '', value); slime?.set(group.part ?? '', value); }
+        else { bound.last.delete(group); walker?.release?.(group.part ?? ''); slime?.delete(group.part ?? ''); }
         changed = true;
         this.written++;
       }
@@ -480,6 +483,7 @@ export class AnimationBinder {
     for (const bound of this.bound) {
       this.restoreMaterials(bound);
       for (const group of bound.parts) bound.item.walker?.release?.(group.part ?? '');
+      bound.item.slime?.clear();
       if (bound.object) {
         bound.object.quaternion.copy(bound.baseQuaternion);
         bound.object.scale.copy(bound.baseScale);

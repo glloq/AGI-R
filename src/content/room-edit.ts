@@ -299,6 +299,7 @@ export function copyEntities(sources: readonly Entity[], taken: ReadonlySet<stri
     // The reactions that change its modes are about the original: the copy starts without any.
     delete copy.modes;
     delete copy.modeTraits;
+    delete copy.moves;
     // Its movements on the way are keys of the original: the copy starts without any.
     if (copy.route) {
       delete copy.route.play;

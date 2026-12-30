@@ -1,0 +1,113 @@
+import { addClip, layParts, newClip, type PartKeys } from './animation/edit';
+import type { MoveRole } from './characters';
+import { withTraits } from './character-modes';
+import { mobileRobot } from './mobile-robots';
+import { GOES, movesIn, RESTS } from './own-moves';
+import { puppetOf } from './puppets';
+import type { Entity, Room } from './room';
+import { SLIME_GESTURES, SLIME_MOVES } from './slime-gestures';
+
+/*
+ * The movements every character has by itself (docs/238 § 6), as « Personnages » lists them: its walk,
+ * its gestures, its sleep. Each may be tried, and given a version of its author, played wherever the
+ * character does it. Ateliers only: the game knows them by their id (`runtime/own-moves.ts`).
+ */
+export interface BuiltMove {
+  readonly id: string;
+  readonly label: string;
+  readonly role: MoveRole;
+  /** When the character does it by itself. */
+  readonly when: string;
+  readonly seconds: number;
+  readonly loop?: true;
+  /** Where its keys come from; absent: nothing of its body moves then, its version starts empty. */
+  readonly keys?: 'puppet' | 'slime';
+}
+
+const ASKED = 'Quand une réaction le lui demande';
+const goes = (label: string, when: string, more: Partial<BuiltMove> = {}): BuiltMove => ({ id: GOES, label, role: 'move', when, seconds: 1, loop: true, ...more });
+const rests = (when: string, label = 'Attendre', more: Partial<BuiltMove> = {}): BuiltMove => ({ id: RESTS, label, role: 'behaviour', when, seconds: 2, loop: true, ...more });
+
+/** What it does by itself besides its gestures, by character of the kit. */
+const CLERK_WHEN: Readonly<Record<string, readonly [MoveRole, string]>> = {
+  type: ['behaviour', 'Quand il travaille, seul'], file: ['behaviour', 'Quand il travaille, une fois sur quatre'], wave: ['reaction', 'Quand R-01 se présente'], check: ['reaction', 'Quand il contrôle le dossier de R-01'],
+  stamp: ['reaction', 'Quand il accepte le dossier'], refuse: ['reaction', 'Quand il refuse le dossier'], point: ['reaction', 'Quand la sortie s’ouvre'], patience: ['reaction', 'Quand R-01 le presse (E)'],
+  knock: ['reaction', 'Quand R-01 le presse une deuxième fois'], facepalm: ['reaction', 'Quand R-01 insiste encore'],
+};
+const PET_WHEN: Readonly<Record<string, readonly [MoveRole, string]>> = {
+  sleep: ['behaviour', 'Quand il est seul depuis un moment'], tired: ['behaviour', 'Juste avant de s’endormir'], hello: ['reaction', 'Quand R-01 arrive'], call: ['reaction', 'Quand R-01 s’en va'],
+  no: ['reaction', 'Quand R-01 le touche trop (E)'], joy: ['reaction', 'Quand R-01 le touche (E)'], curious: ['reaction', 'Quand R-01 le touche (E)'], laugh: ['reaction', 'Quand R-01 le touche (E)'],
+  chat: ['reaction', 'Quand R-01 le touche (E), ou de lui-même'], surprise: ['reaction', 'Quand R-01 le touche (E)'], dance: ['reaction', 'Quand R-01 le touche (E)'],
+  look: ['behaviour', 'De lui-même, quand R-01 est là'], ears: ['behaviour', 'De lui-même, quand R-01 est là'], wink: ['behaviour', 'De lui-même, quand R-01 est là'],
+};
+
+/** Everything a character does by itself, in the order it is listed; R-01's are set elsewhere. */
+export function builtMoves(entity: Entity): BuiltMove[] {
+  if (entity.slime) {
+    const own = (id: keyof typeof SLIME_MOVES, role: MoveRole, when: string): BuiltMove => {
+      const move: { readonly label: string; readonly seconds: number; readonly loop?: true } = SLIME_MOVES[id];
+      return { id, label: move.label, role, when, seconds: move.seconds, ...(move.loop ? { loop: true } : {}), keys: 'slime' };
+    };
+    return [
+      own('goes', 'move', 'Quand il avance'), own('jump-small', 'move', 'Quand il franchit un petit obstacle, ou de lui-même'), own('jump-big', 'move', 'Quand il franchit un grand obstacle, ou de lui-même'),
+      ...(entity.slime.laser ? [own('aim', 'action', 'Quand il vise R-01, avant de tirer')] : []),
+      own('touch', 'reaction', 'Quand il vient de toucher R-01'), own('rests', 'behaviour', 'Quand il est réveillé et ne bouge pas'), own('sleep', 'behaviour', 'Quand il ne voit pas R-01'),
+    ];
+  }
+  const puppet = puppetOf(entity), found: BuiltMove[] = [];
+  if (puppet?.id === 'companion') found.push(goes('Marcher', 'Quand il avance', { seconds: 0.5, keys: 'puppet' }), rests('Quand il est à l’arrêt'));
+  else if (mobileRobot(entity)) found.push(goes(entity.model === 'drone' ? 'Voler' : 'Rouler', 'Quand il avance'), rests('Quand il est à l’arrêt'));
+  if (!puppet) return found;
+  if (puppet.id === 'z-pet') found.push(rests('Quand il est réveillé et que R-01 est loin'), { id: 'watch', label: 'Regarder R-01', role: 'behaviour', when: 'Quand R-01 est près de lui', seconds: 2, loop: true });
+  if (puppet.id === 'clerk') found.push({ id: 'attend', label: 'Attendre R-01', role: 'behaviour', when: 'Entre deux gestes, R-01 devant lui', seconds: 2, loop: true });
+  const known = puppet.id === 'clerk' ? CLERK_WHEN : puppet.id === 'z-pet' ? PET_WHEN : {};
+  for (const [id, { label, seconds, loop }] of Object.entries(puppet.gestures)) {
+    const [role, when] = known[id] ?? ['action', ASKED] as const;
+    found.push({ id, label, role, when, seconds, ...(loop ? { loop } : {}), keys: 'puppet' });
+  }
+  return found;
+}
+
+/** Gestures of no moment of its own, to make an animation from: those of a slime. */
+export const extraGestures = (entity: Entity): readonly (readonly [id: string, label: string])[] => (entity.slime ? Object.entries(SLIME_GESTURES).map(([id, { label }]) => [id, label] as const) : []);
+
+/** The movements an animation stands for on this character, in the mode shown (undefined: in every mode). */
+export const standsFor = (entity: Entity, clip: string, mode?: string): BuiltMove[] => {
+  const own = movesIn(entity, mode === undefined ? undefined : entity.modeTraits?.[mode]) ?? {};
+  return builtMoves(entity).filter(({ id }) => own[id] === clip);
+};
+
+/** Has this animation played in place of a movement (undefined: the original again), in every mode or in one. */
+export function setOwnMove(room: Room, id: string, move: string, clip: string | undefined, mode?: string): Room {
+  const change = (moves: Readonly<Record<string, string>> | undefined) => {
+    const { [move]: _old, ...others } = moves ?? {};
+    void _old;
+    const next = clip === undefined ? others : { ...others, [move]: clip };
+    return Object.keys(next).length ? next : undefined;
+  };
+  return {
+    ...room,
+    entities: room.entities.map(entity => {
+      if (entity.id !== id) return entity;
+      if (mode !== undefined) return withTraits(entity, mode, { moves: change(entity.modeTraits?.[mode]?.moves) });
+      const { moves, ...rest } = entity, next = change(moves);
+      return next ? { ...rest, moves: next } : rest;
+    }),
+  };
+}
+
+/** An animation made of the keys of a movement, for the author to change. Undefined when it has no room for them. */
+export function moveClip(room: Pick<Room, 'animations'>, entity: Pick<Entity, 'id' | 'label'>, { label, seconds, loop, role }: Pick<BuiltMove, 'label' | 'seconds' | 'loop' | 'role'>, keys: readonly PartKeys[], mode?: string) {
+  const name = entity.label.split(' (')[0]!.slice(0, 30);
+  let words = `${label} (${name}${mode === undefined ? '' : `, ${mode}`})`;
+  const base = words;
+  for (let k = 2; room.animations?.clips.some(clip => clip.label === words); k++) words = `${base} ${k}`;
+  const made = newClip(room.animations, words.slice(0, 60), { duration: seconds, end: 'reset', role, owner: entity.id, ...(loop ? { loop: 'loop' as const } : {}), ...(mode === undefined ? {} : { mode }) });
+  return layParts(made, entity.id, keys, seconds, 0, entity.label);
+}
+
+/** The author's version of a movement: its keys to start from, played in place of the original from now on. */
+export function ownVersion(room: Room, entity: Entity, move: BuiltMove, keys: readonly PartKeys[], mode?: string): { readonly room: Room; readonly clip: string } | undefined {
+  const made = moveClip(room, entity, move, keys, mode);
+  return made && { room: setOwnMove({ ...room, animations: addClip(room.animations, made) }, entity.id, move.id, made.id, mode), clip: made.id };
+}

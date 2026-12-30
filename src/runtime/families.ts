@@ -12,6 +12,7 @@ import type { Detours } from './detours';
 import type { Couriers } from './couriers';
 import type { Slimes } from './slimes';
 import type { Companions } from './companions';
+import type { OwnMoves } from './own-moves';
 import type { JackDecks } from './jacks';
 import type { PartFlow } from './part-flow';
 import type { Gripper } from './gripper';
@@ -49,6 +50,8 @@ export interface MechanismFamilies {
   readonly couriers: typeof Couriers;
   /** Quadrupeds that mind R-01 (docs/201), under 1 kB gz. */
   readonly companions: typeof Companions;
+  /** The versions an author made of the movements of its characters (docs/238), under 1 kB gz. */
+  readonly moves: typeof OwnMoves;
   /** Platforms on jacks (docs/195), about 1.5 kB gz. */
   readonly jacks: typeof JackDecks;
   /** Pieces of the production lines (docs/161). */
@@ -139,6 +142,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'robots quadrupèdes qui réagissent à R-01',
     load: () => import('./companions').then(module => module.Companions),
     needs: ({ text }) => /"companion":/.test(text),
+  },
+  moves: {
+    label: 'mouvements propres aux personnages',
+    load: () => import('./own-moves').then(module => module.OwnMoves),
+    needs: ({ text }) => /"moves":\{/.test(text),
   },
   jacks: {
     label: 'plateformes à vérins',

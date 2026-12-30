@@ -26,6 +26,7 @@ export interface AnimationTarget {
   readonly importedModel?: string | undefined;
   readonly model?: string | undefined;
   readonly parent?: string | undefined;
+  readonly slime?: object | undefined;
 }
 type Target = AnimationTarget;
 
@@ -153,7 +154,7 @@ const definitions = [
     description: 'Course d’une pièce ou d’un clip du modèle (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',
     impact: { physics: false, shadows: true, puzzles: false }, neutral: 0, additive: false,
-    unavailable: entity => (entity.importedModel || hasKitJoints(entity.model) ? undefined : 'Réservé aux modèles articulés.'),
+    unavailable: entity => (entity.importedModel || entity.slime || hasKitJoints(entity.model) ? undefined : 'Réservé aux modèles articulés.'),
   },
 ] as const satisfies readonly PropertyDefinition[];
 

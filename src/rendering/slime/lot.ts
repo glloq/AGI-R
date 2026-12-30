@@ -4,6 +4,7 @@ import { GUN, type SlimeActor, type SlimeHop } from '../../runtime/slimes';
 import { SlimeBatch, type SlimeRenderState } from './batch';
 import { projectedSlimeDiameter, SLIME_JUMPS } from './motion';
 import { SlimeCannons } from './cannons';
+import { driveSlime, slimeJoint, type SlimeShares } from './joints';
 import { createSlimePose, updateSlimePose } from './pose';
 
 /** Seconds of its jump for its squash and stretch: a flight longer than on flat ground stays at its end. */
@@ -12,6 +13,9 @@ function jumpClock({ kind, phase, ticks }: SlimeHop) {
   const air = 2 * Math.sqrt(2 * height / 9.81);
   return phase === 'charge' ? Math.min(charge, ticks / 30) : phase === 'air' ? charge + Math.min(air - 0.01, ticks / 30) : charge + air + ticks / 30;
 }
+
+/** All that shows of one, to tell whether its picture changed. */
+const pictureOf = (state: SlimeRenderState) => [state.x, state.y, state.z, state.yaw, state.lean, state.pitch, state.phase, state.turned, state.gazeX, state.gazeY, state.blink, state.color, state.radius, state.visible, state.lod, state.sx, state.sy].join();
 
 /** The slimes of a room drawn together (docs/147): two draw calls for all those of one level of detail. */
 export class SlimeLot {
@@ -33,7 +37,7 @@ export class SlimeLot {
   }
 
   /** Where one is and what it does; returns whether its picture changed. */
-  pose(entity: Entity, object: T.Object3D, actor: SlimeActor | undefined, player: readonly [number, number, number], camera: T.PerspectiveCamera, height: number, editing: boolean) {
+  pose(entity: Entity, object: T.Object3D, actor: SlimeActor | undefined, player: readonly [number, number, number], camera: T.PerspectiveCamera, height: number, editing: boolean, shares?: SlimeShares, limits?: Entity['limits']) {
     let state = this.poses.get(entity.id);
     if (!state) this.poses.set(entity.id, state = createSlimePose(entity.id));
     const { x, y, z } = object.position;
@@ -45,15 +49,18 @@ export class SlimeLot {
     // On patrol or on its way home (SLIME-2): eyes open, straight ahead.
     const walks = actor !== undefined && actor.order !== 'asleep' && actor.way.speed > 0;
     const side = Math.atan2(player[0] - x, player[2] - z) - yaw;
-    const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
+    const before = pictureOf(state);
+    const diameter = projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180);
     updateSlimePose(state, {
       x, y: y + radius * 1.038 - entity.size[0] / 2, z, yaw, visible: object.visible,
-      diameter: projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180),
+      diameter,
       travel: actor?.travel ?? 0,
       ...(actor?.hop ? { jump: actor.hop.kind, jumpElapsed: jumpClock(actor.hop) } : {}),
       gazeX: awake ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(side), Math.cos(side)) * 0.4)) : 0,
       blink: awake || walks || editing ? 1 : 0.35,
     }, radius);
+    state.pitch = state.turned = 0;
+    if (shares?.size) driveSlime(state, shares, limits, radius, diameter >= 36);
     state.color = entity.color;
     state.radius = radius;
     if (actor) actor.travel = 0;
@@ -61,11 +68,11 @@ export class SlimeLot {
     let armed = false;
     if (entity.slime?.laser) {
       this.cannons ??= new SlimeCannons(this.batch.root);
-      const gun = actor?.gun;
+      const gun = actor?.gun, out = shares && slimeJoint(shares, limits, 'canons');
       // In the editor its sides stay open: the author sees what the slime carries.
-      armed = this.cannons.pose(state, editing ? 1 : (gun?.open ?? 0) / GUN.open, (gun?.charge ?? 0) / GUN.charge);
+      armed = this.cannons.pose(state, out !== undefined ? out / 100 : (editing ? 1 : (gun?.open ?? 0) / GUN.open), (gun?.charge ?? 0) / GUN.charge);
     }
-    return armed || before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
+    return armed || before !== pictureOf(state);
   }
 
   end(outline: boolean) {
