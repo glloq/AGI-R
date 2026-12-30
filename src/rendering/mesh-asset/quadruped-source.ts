@@ -16,16 +16,17 @@ export function quadrupedAsset(assetId: string, now: string, spec: { color: stri
     { id: 'corps-monte', at: [0, trunk, 0] },
     { id: 'corps-tourne', on: 'corps-monte', at: here },
     { id: 'corps-cabre', on: 'corps-tourne', at: here, flip: true },
-    { id: 'corps-penche', on: 'corps-cabre', at: here, mesh: body, name: 'Corps' },
+    { id: 'corps-penche', on: 'corps-cabre', at: here },
+    { id: 'corps-bascule', on: 'corps-penche', at: here, mesh: body, name: 'Corps' },
     ...QUADRUPED_LEGS.flatMap(([id, label], leg): Link[] => [
-      { id: `ecart-${id}`, on: 'corps-penche', at: on(hips[leg]!) },
+      { id: `ecart-${id}`, on: 'corps-bascule', at: on(hips[leg]!) },
       { id: `cuisse-${id}`, on: `ecart-${id}`, at: here, mesh: pieces[leg * 2]!, name: `Cuisse ${label}` },
       { id: `patte-${id}`, on: `cuisse-${id}`, at: [0, -thigh, 0], mesh: pieces[leg * 2 + 1]!, name: `Patte ${label}` },
     ]),
-    { id: 'tete-tourne', on: 'corps-penche', at: on(neck) },
+    { id: 'tete-tourne', on: 'corps-bascule', at: on(neck) },
     { id: 'tete-leve', on: 'tete-tourne', at: here, flip: true },
     { id: 'tete-penche', on: 'tete-leve', at: here, mesh: pieces[8]!, name: 'Tête' },
-    { id: 'antenne', on: 'corps-penche', at: on(aerial), mesh: pieces[9]!, name: 'Antenne' },
+    { id: 'antenne', on: 'corps-bascule', at: on(aerial), mesh: pieces[9]!, name: 'Antenne' },
   ];
   return { asset: chainAsset(links, QUADRUPED_PARTS, { assetId, now, solid: spec.solid, kit: 'quadruped', tags: ['chien', 'robot', 'articulé'] }), notes: [] };
 }

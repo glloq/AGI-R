@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Life } from '../../content/character-life';
 import { COMPANION_GESTURES, type CompanionGesture } from '../../content/companion';
-import { jointShare, jointTitle, jointValue, QUADRUPED_JOINTS } from '../../content/kit-joints';
+import { jointShare, jointTitle, jointValue, QUADRUPED_JOINTS, QUADRUPED_LEGS } from '../../content/kit-joints';
 import type { PartKeys } from '../../content/animation/edit';
 import { Mesher, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin } from './parts';
@@ -40,14 +40,17 @@ export const QUADRUPED_AT = { trunk: TRUNK, neck: NECK, aerial: AERIAL, hips: LE
 
 /** Its joints in the order of `QUADRUPED_JOINTS`: body, head, aerial, then thigh, knee and opening of each leg. */
 const COUNT = QUADRUPED_JOINTS.length;
-const HEAD = 4, ANTENNA = 7, LEG = 8, PER_LEG = 3;
+const HEAD = 5, ANTENNA = 8, LEG = 9, PER_LEG = 3;
 const INDEX = new Map(QUADRUPED_JOINTS.map((joint, index) => [joint.id, index]));
+/** In a mirror: the joint of its other side, and whether its angle is turned over. */
+const MIRROR = QUADRUPED_JOINTS.map(({ id }) => INDEX.get(id.replace(/droite|gauche/, side => (side === 'droite' ? 'gauche' : 'droite')))!);
+const TURNED = QUADRUPED_JOINTS.map(({ id, axis }) => axis !== 'x' && id !== 'corps-monte');
 
 const trunk = new Matrix4(), turning = new Matrix4(), foot = new Vector3();
 /** Where its trunk is: `out` = the frame of its body, whose own points are those of the still model. */
 function bodyFrame(values: ArrayLike<number>, out: Matrix4) {
   out.makeTranslation(0, TRUNK + values[0]!, 0);
-  out.multiply(turning.makeRotationY(values[3]! / deg)).multiply(turning.makeRotationX(-values[1]! / deg)).multiply(turning.makeRotationZ(values[2]! / deg));
+  out.multiply(turning.makeRotationY(values[3]! / deg)).multiply(turning.makeRotationX(-values[1]! / deg)).multiply(turning.makeRotationZ((values[2]! + values[4]!) / deg));
   return out.multiply(turning.makeTranslation(0, -TRUNK, 0));
 }
 
@@ -139,13 +142,22 @@ export const quadruped: Model = {
 
 /** Keys of one joint: time (s) and value; `undefined`: where the joint goes by itself (a foot on the ground). */
 type Track = readonly (readonly [t: number, value: number | undefined])[];
-interface Gesture { readonly tracks: Readonly<Record<string, Track>>; /** The instant it stays at when it is asked to last. */ readonly hold?: number }
+interface Gesture { readonly tracks: Readonly<Record<string, Track>>; /** The instant it stays at when it is asked to last, or those it goes round between. */ readonly hold?: number | readonly [from: number, to: number] }
 /** Goes to `value` in `rise`, stays until `fall`, and is back at `end`. */
 const held = (value: number, rise: number, fall: number, end: number): Track => [[0, 0], [rise, value], [fall, value], [end, 0]];
 /** From one value to the other at each `beat`, back to 0 at `end`. */
 const swing = (values: readonly number[], beat: number, end: number): Track => [[0, 0], ...values.map((value, k) => [Math.round((k + 1) * beat * 100) / 100, value] as const), [end, 0]];
 const SAT = { 'corps-monte': -0.075, 'corps-cabre': 32, 'tete-leve': -22 } as const;
 const sat = (rise: number, fall: number, end: number) => Object.fromEntries(Object.entries(SAT).map(([id, value]) => [id, held(value, rise, fall, end)]));
+
+const legsOf = (legs: readonly string[], thigh: Track, knee: Track) => Object.fromEntries(legs.flatMap(id => [[`cuisse-${id}`, thigh], [`patte-${id}`, knee]]));
+/** On its side, its legs run in the air. */
+const LAID: Readonly<Record<'thighs' | 'others' | 'knees' | 'open', Track>> = {
+  thighs: [[0, undefined], [0.08, undefined], [0.24, 60], [0.46, 20], [0.9, 10], [1.2, 60], [1.5, 10], [1.9, 60], [2.15, undefined], [2.7, undefined]],
+  others: [[0, undefined], [0.08, undefined], [0.24, 60], [0.46, 40], [0.9, 60], [1.2, 10], [1.5, 60], [1.9, 60], [2.15, undefined], [2.7, undefined]],
+  knees: [[0, undefined], [0.08, undefined], [0.24, -110], [0.46, -60], [0.9, -50], [1.2, -75], [1.5, -50], [1.9, -110], [2.15, undefined], [2.7, undefined]],
+  open: [[0, undefined], [0.08, undefined], [0.24, 0], [0.46, 12], [1.5, 12], [1.9, 0], [2.15, undefined], [2.7, undefined]],
+};
 
 const GESTURES: Readonly<Record<CompanionGesture, Gesture>> = {
   sit: { hold: 2, tracks: { ...sat(0.7, 3.3, 4), antenne: [[0, 0], [1, 0], [1.25, 25], [1.5, -25], [1.75, 25], [2, 0], [4, 0]] } },
@@ -168,6 +180,20 @@ const GESTURES: Readonly<Record<CompanionGesture, Gesture>> = {
     'tete-penche': [[0, 0], [0.4, -20], [0.8, 20], [1.2, -20], [1.6, 0], [2, 20], [2.4, -20], [2.8, 20], [3.2, 0]], antenne: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => [k * 0.4, k % 8 ? (k % 2 ? 35 : -35) : 0] as const),
   } },
   sniff: { hold: 1.5, tracks: { 'corps-monte': held(-0.06, 0.6, 2.4, 3), 'corps-cabre': held(-17, 0.6, 2.4, 3), 'tete-leve': [[0, 0], [0.6, -34], [0.9, -26], [1.2, -34], [1.5, -26], [1.8, -34], [2.4, -30], [3, 0]], 'tete-tourne': [[0, 0], [0.7, 0], [1.2, 28], [1.9, -28], [2.4, 0], [3, 0]] } },
+  stagger: { tracks: {
+    'corps-bascule': [[0, 0], [0.16, 19], [0.42, -13], [0.7, 8], [0.98, -4], [1.3, 0]], 'corps-monte': [[0, 0], [0.16, -0.03], [0.42, -0.05], [0.8, -0.03], [1.3, 0]], 'corps-tourne': [[0, 0], [0.2, -8], [0.5, 6], [1.3, 0]],
+    'tete-penche': [[0, 0], [0.16, -24], [0.42, 20], [0.7, -12], [1.3, 0]], 'tete-leve': [[0, 0], [0.2, 16], [1.3, 0]], antenne: swing([-40, 38, -30, 22, -12], 0.2, 1.3),
+    ...legsOf(['avant-gauche'], [[0, undefined], [0.06, undefined], [0.2, 62], [0.4, undefined], [1.3, undefined]], [[0, undefined], [0.06, undefined], [0.2, -95], [0.4, undefined], [1.3, undefined]]),
+    'ecart-avant-gauche': [[0, undefined], [1.3, undefined]],
+  } },
+  fall: { hold: [0.9, 1.5], tracks: {
+    'corps-bascule': [[0, 0], [0.16, 16], [0.46, 88], [0.58, 79], [0.7, 86], [1.5, 86], [1.95, 34], [2.2, -9], [2.42, 5], [2.7, 0]],
+    'corps-monte': [[0, 0], [0.16, 0.01], [0.3, -0.06], [0.46, -0.18], [0.58, -0.17], [0.7, -0.18], [1.5, -0.18], [1.72, -0.07], [1.95, -0.03], [2.3, -0.03], [2.7, 0]],
+    'tete-penche': [[0, 0], [0.2, -24], [0.5, 12], [0.9, 0], [1.5, 0], [2, -20], [2.7, 0]], 'tete-leve': [[0, 0], [0.2, 14], [0.9, 4], [1.2, 16], [1.5, 4], [2.7, 0]],
+    antenne: [[0, 0], [0.2, -40], [0.46, 40], [0.7, -20], [0.9, 0], [1.05, 22], [1.35, -22], [1.5, 0], [2.7, 0]],
+    ...legsOf(['avant-droite', 'arriere-gauche'], LAID.thighs, LAID.knees), ...legsOf(['avant-gauche', 'arriere-droite'], LAID.others, LAID.knees),
+    ...Object.fromEntries(QUADRUPED_LEGS.map(([id]) => [`ecart-${id}`, LAID.open])),
+  } },
   shake: { tracks: { 'corps-penche': swing([13, -13, 13, -13, 11, -11, 6], 0.18, 1.6), 'corps-tourne': swing([-6, 6, -6, 6, -5, 5, -3], 0.18, 1.6), 'tete-penche': swing([-26, 26, -26, 26, -22, 22, -10], 0.18, 1.6), antenne: swing([40, -40, 40, -40, 34, -34, 15], 0.18, 1.6) } },
   nod: { tracks: { 'tete-leve': [[0, 0], [0.25, -24], [0.5, 10], [0.8, -22], [1.4, 0]] } },
   refuse: { tracks: { 'tete-tourne': [[0, 0], [0.2, 32], [0.5, -32], [0.8, 28], [1.1, -16], [1.4, 0]] } },
@@ -188,8 +214,16 @@ function valueAt(track: Track, t: number, own: number) {
 export function gestureTime(id: CompanionGesture, seconds: number, lasts: number) {
   const { seconds: once } = COMPANION_GESTURES[id], { hold } = GESTURES[id];
   if (hold === undefined || lasts <= once) return seconds % once;
+  const more = lasts - once;
+  if (typeof hold !== 'number') {
+    // Goes round between its two instants, a whole number of times, then ends in time.
+    const [from, to] = hold;
+    if (seconds <= from) return seconds;
+    if (seconds >= from + more) return seconds - more;
+    return from + (seconds - from) / more * Math.max(1, Math.round(more / (to - from))) % 1 * (to - from);
+  }
   // Stays in its pose, then gets up in time.
-  return Math.min(seconds, Math.max(hold, seconds - (lasts - once)));
+  return Math.min(seconds, Math.max(hold, seconds - more));
 }
 
 /** How long it takes from one pose to the next (s). */
@@ -224,14 +258,17 @@ export class QuadrupedBody {
   /** Where a joint is drawn, in its own unit. */
   value(id: string) { return this.values[INDEX.get(id)!]!; }
 
-  private solve(motion: Motion, gesture: CompanionGesture | undefined, t: number, out: number[]) {
+  private solve(motion: Motion, gesture: CompanionGesture | undefined, t: number, out: number[], side: 1 | -1 = 1) {
     out.fill(0);
     out[0] = walkBob(motion) + this.air * (1 - motion.going);
     out[HEAD] = this.watching * this.look[0]!;
     out[HEAD + 1] = this.watching * this.look[1]!;
     const tracks = gesture ? Object.entries(GESTURES[gesture].tracks) : [];
     const lay = (legs: boolean) => {
-      for (const [id, track] of tracks) { const index = INDEX.get(id)!; if (index >= LEG === legs) out[index] = valueAt(track, t, out[index]!); }
+      for (const [id, track] of tracks) {
+        const known = INDEX.get(id)!, index = side < 0 ? MIRROR[known]! : known, sign = side < 0 && TURNED[known] ? -1 : 1;
+        if (index >= LEG === legs) out[index] = sign * valueAt(track, t, sign * out[index]!);
+      }
       for (const [index, value] of this.driven) if (index >= LEG === legs) {
         out[index] = value;
         // A leg an animation takes hangs straight from its hip, unless it opens it too.
@@ -269,7 +306,7 @@ export class QuadrupedBody {
       this.pass = passed > 0 ? { from: this.values.slice(), at: 0 } : undefined;
       this.doing = doing;
     }
-    this.solve(motion, asked?.id, asked ? gestureTime(asked.id, asked.seconds, asked.lasts) : 0, this.next);
+    this.solve(motion, asked?.id, asked ? gestureTime(asked.id, asked.seconds, asked.lasts) : 0, this.next, asked?.side);
     if (this.pass) {
       this.pass.at += passed;
       const share = passed > 0 ? this.pass.at / PASS : 1;

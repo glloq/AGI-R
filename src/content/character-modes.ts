@@ -252,7 +252,7 @@ export function layModes(room: Room, id: string, ready: ReadyModes): Room {
   if (ready === 'remembers') {
     // What R-01 does that hurts, and what helps, as far as this character can tell; the rest is chosen in « Construire ».
     const known = objectTriggers(entity, room), first = (values: readonly string[]) => values.map(value => known.find(item => item.value === value)).find(item => item !== undefined);
-    const hurt = first(['shot', 'companion-blocked', 'clerk-pestered', 'z-pet-annoyed']), help = first(['clerk-stamps', 'activated', 'companion-leaves', 'courier-delivers', 'slime-loses']);
+    const hurt = first(['shot', ...(entity.companion?.knock ? ['companion-falls'] : []), 'companion-blocked', 'clerk-pestered', 'z-pet-annoyed']), help = first(['clerk-stamps', 'activated', 'companion-leaves', 'courier-delivers', 'slime-loses']);
     for (const from of ['Neutre', 'Ami']) if (hurt) next = setPassage(next, id, { from, to: 'Méfiant', when: hurt.make() });
     if (help) next = setPassage(next, id, { from: 'Neutre', to: 'Ami', when: help.make() });
     // Forgiven: it takes a help, then another to be a friend.

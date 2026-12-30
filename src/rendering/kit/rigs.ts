@@ -28,7 +28,7 @@ export interface KitRig {
   dispose(): void;
 }
 
-export interface AskedGesture { readonly id: CompanionGesture; readonly seconds: number; readonly lasts: number }
+export interface AskedGesture { readonly id: CompanionGesture; readonly seconds: number; readonly lasts: number; /** -1: as in a mirror, to its left. */ readonly side?: 1 | -1 | undefined }
 
 /** What a machine of a production line is doing (lot USINE-1, docs/161). */
 export interface RigWork {

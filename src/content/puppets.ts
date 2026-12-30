@@ -29,7 +29,7 @@ export interface Puppet {
   /** The part without which a model is not its copy. */
   readonly mark?: string;
   /** Each moment of its sheet, « Quand il… », and what it does by itself then (absent: nothing). `route`: only on a route. */
-  readonly moments: readonly { readonly event: string; readonly words: string; readonly gesture?: string; readonly route?: true }[];
+  readonly moments: readonly { readonly event: string; readonly words: string; readonly gesture?: string; readonly route?: true; /** Only for one that feels the blows of R-01. */ readonly knock?: true }[];
   /** Its gesture has a voice, which stays when an animation of the level takes its moves. */
   readonly voiced: boolean;
   /** Where its joints are, for the note under its gestures. */
@@ -53,7 +53,8 @@ const Z_PET: Puppet = {
 const COMPANION: Puppet = {
   id: 'companion', kit: COMPANION_MODEL, name: 'Robot chien', gestures: COMPANION_GESTURES, tries: { walk: { label: 'Marcher', seconds: 0.5, loop: true } }, first: 'walk', parts: QUADRUPED_PARTS, mark: COMPANION_MARK, voiced: false, joints: 'corps, tête, antenne et pattes',
   note: 'Un geste qui demande ses pattes l’arrête sur son trajet, puis il repart.',
-  moments: companionEvents.map(event => ({ event, words: companionEventWords[event], ...(event === 'blocked' ? { route: true as const } : {}) })),
+  // While it staggers or falls it makes no other gesture: it answers once up.
+  moments: companionEvents.filter(event => event !== 'staggers' && event !== 'falls').map(event => ({ event, words: companionEventWords[event], ...(event === 'blocked' ? { route: true as const } : {}), ...(event === 'rises' ? { knock: true as const } : {}) })),
 };
 export const PUPPETS = { clerk: CLERK, 'z-pet': Z_PET, companion: COMPANION } as const;
 export const puppetOf = (entity: Pick<Entity, 'mechanism' | 'model'>): Puppet | undefined => {

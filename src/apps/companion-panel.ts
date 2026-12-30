@@ -1,4 +1,4 @@
-import { canCompanion, NEW_COMPANION, type Companion } from '../content/companion';
+import { canCompanion, KNOCK_LIMITS, NEW_COMPANION, NEW_KNOCK, type Companion, type Knock } from '../content/companion';
 import { companionUsed } from '../content/companion-moments';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -43,5 +43,20 @@ export function companionSection(entity: Entity, room: Room, edit: (change: (roo
   section.append(el('label', { className: 'settings-slider form-param' }, 'Le voit à moins de', range, reading),
     tick('watch', 'Le suit de la tête', 'Tourne la tête vers R-01 tant qu’il est près', companion.watch === true, on => flag('watch', on)).row);
   if (entity.route) section.append(tick('wait', 'S’arrête et l’attend', 'Reste sur place tant que R-01 est près, puis reprend son trajet', companion.wait === true, on => flag('wait', on)).row);
+  const { knock } = companion;
+  const feels = tick('knock', 'Perd l’équilibre quand R-01 le heurte', 'Sur le côté : un choc le fait tituber, un choc plus fort le renverse, puis il se relève', knock !== undefined, on => { const { knock: _old, ...rest } = companion; void _old; write(on ? { ...rest, knock: NEW_KNOCK } : rest); });
+  section.append(feels.row);
+  if (!knock) return section;
+  const figure = (key: keyof Knock, label: string, title: string, step: number, says: (value: number) => string) => {
+    const [min, max] = KNOCK_LIMITS[key], slider = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(knock[key]) }), shown = el('output', {}, says(knock[key]));
+    slider.setAttribute('aria-label', label);
+    slider.dataset.companionKnock = key;
+    slider.oninput = () => { shown.textContent = says(slider.valueAsNumber); };
+    slider.onchange = () => write({ ...companion, knock: { ...knock, [key]: slider.valueAsNumber } });
+    return el('label', { className: 'settings-slider form-param', title }, label, slider, shown);
+  };
+  section.append(figure('falls', 'Choc qui le renverse', 'La vitesse de R-01 au moment du choc. Il roule à 1,3 m/s, et va plus vite avec le boost (Maj)', 0.1, value => `${String(value).replace('.', ',')} m/s`),
+    el('p', { className: 'hint' }, 'R-01 roule à 1,3 m/s, et va plus vite avec le boost (Maj). Un choc plus faible le fait seulement tituber.'),
+    figure('down', 'Temps au sol', 'Avant de se relever', 0.5, value => `${String(value).replace('.', ',')} s`));
   return section;
 }

@@ -427,3 +427,17 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   await list.locator('[data-character-behaviour="@map"]').click();
   await expect(sheet.locator('[data-character-map-mood]')).toHaveCount(3);
 });
+
+test('Personnages : R-01 fonce dans le flanc du chien, il tombe ; la force et le temps au sol se règlent', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="chien"]').click({ timeout: 60_000 });
+  await page.locator('[data-character-behaviour="@nature"]').click();
+  await expect(page.locator('[data-companion-knock="falls"]:visible')).toHaveValue('1.4');
+  await page.locator('[data-companion-knock="down"]:visible').fill('3');
+  await page.locator('[data-character-trial="ram"]').click();
+  await expect(page.locator('[data-character-trial-sheet="ram"]')).toContainText('Tomber sur le côté', { timeout: 40_000 });
+  await page.locator('[data-character-trial-end]').first().click();
+  await page.locator('[data-companion-set="knock"]:visible').uncheck();
+  await expect(page.locator('[data-companion-knock]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-character-trial="ram"]')).toHaveCount(0);
+});

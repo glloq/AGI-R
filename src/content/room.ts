@@ -47,7 +47,7 @@ import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, objectGroupsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
-import { canCompanion } from './companion';
+import { canCompanion, KNOCK_LIMITS } from './companion';
 import { carryRefusal, COURIER_GAPS, COURIER_SPEEDS } from './couriers';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
@@ -2075,7 +2075,7 @@ export const roomDocumentSchema = z.strictObject({
       way: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-10, 10), num(-20, 20)]), 0, ROUTE_POINTS), closed: z.optional(z.literal(true)) })),
     }))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
-    companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
+    companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)), knock: z.optional(z.strictObject({ falls: num(...KNOCK_LIMITS.falls), down: num(...KNOCK_LIMITS.down) })) })),
     /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */
     courier: z.optional(z.strictObject({ start: z.optional(z.enum(['follow', 'carry'])), gap: z.optional(num(...COURIER_GAPS)), speed: z.optional(num(...COURIER_SPEEDS)), load: z.optional(id), to: z.optional(id) })),
     /**

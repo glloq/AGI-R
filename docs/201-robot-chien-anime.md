@@ -20,7 +20,7 @@ Dans Animer, le robot chien choisi montre 20 curseurs, sans copie dans Meshs :
 
 ## 2. Ses gestes
 
-Treize gestes tout faits : s'asseoir, se coucher, dormir, donner la patte, s'étirer, sauter de joie, danser, renifler, s'ébrouer, approuver, refuser, chercher du regard, remuer l'antenne.
+Quinze gestes tout faits (perdre l'équilibre et tomber sur le côté : `docs/238` § 9) : s'asseoir, se coucher, dormir, donner la patte, s'étirer, sauter de joie, danser, renifler, s'ébrouer, approuver, refuser, chercher du regard, remuer l'antenne.
 
 - Dans Animer, un geste se pose en clés ordinaires, à changer une à une.
 - Un geste qui demande ses pattes l'arrête sur son trajet, puis il repart. Un geste de la tête ou de l'antenne se fait en marchant.
@@ -78,7 +78,7 @@ Demande de greg (2026-12-27) : les mêmes curseurs directs pour le reste du kit.
 
 Suite « 2 et 3 go » de greg (2026-12-27).
 
-- « Ouvrir dans Meshs » donne une copie en 20 pièces mobiles, une par articulation, avec un min et un max réglables. Sa marche s'y joue dès l'ouverture ; la marche et les treize gestes s'essaient dans « Gestes de Robot chien ».
+- « Ouvrir dans Meshs » donne une copie en 21 pièces mobiles, une par articulation, avec un min et un max réglables. Sa marche s'y joue dès l'ouverture ; la marche et les quinze gestes s'essaient dans « Gestes de Robot chien ».
 - Publiée, la copie reste un robot chien : elle marche sur son trajet, suit R-01 de la tête, fait ses gestes et suit ses animations, dans les limites réglées. Une pièce ajoutée par l'auteur ne bouge que par une animation.
 - Elle garde ses proportions dans la boîte carrée du robot chien, posée au sol.
 - Si une articulation du corps a été retirée, les pattes se posent sans elle.

@@ -42,6 +42,10 @@ const PET_WHEN: Readonly<Record<string, readonly [MoveRole, string]>> = {
   look: ['behaviour', 'De lui-même, quand R-01 est là'], ears: ['behaviour', 'De lui-même, quand R-01 est là'], wink: ['behaviour', 'De lui-même, quand R-01 est là'],
 };
 
+const DOG_WHEN: Readonly<Partial<Record<string, readonly [MoveRole, string]>>> = {
+  stagger: ['reaction', 'Quand R-01 le bouscule sur le côté'], fall: ['reaction', 'Quand R-01 le heurte fort sur le côté'],
+};
+
 /** Everything a character does by itself, in the order it is listed; R-01's are set elsewhere. */
 export function builtMoves(entity: Entity): BuiltMove[] {
   if (entity.slime) {
@@ -61,7 +65,7 @@ export function builtMoves(entity: Entity): BuiltMove[] {
   if (!puppet) return found;
   if (puppet.id === 'z-pet') found.push(rests('Quand il est réveillé et que R-01 est loin'), { id: 'watch', label: 'Regarder R-01', role: 'behaviour', when: 'Quand R-01 est près de lui', seconds: 2, loop: true });
   if (puppet.id === 'clerk') found.push({ id: 'attend', label: 'Attendre R-01', role: 'behaviour', when: 'Entre deux gestes, R-01 devant lui', seconds: 2, loop: true });
-  const known = puppet.id === 'clerk' ? CLERK_WHEN : puppet.id === 'z-pet' ? PET_WHEN : {};
+  const known = puppet.id === 'clerk' ? CLERK_WHEN : puppet.id === 'z-pet' ? PET_WHEN : DOG_WHEN;
   for (const [id, { label, seconds, loop }] of Object.entries(puppet.gestures)) {
     const [role, when] = known[id] ?? ['action', ASKED] as const;
     found.push({ id, label, role, when, seconds, ...(loop ? { loop } : {}), keys: 'puppet' });

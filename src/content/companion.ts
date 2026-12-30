@@ -12,18 +12,29 @@ export interface Companion {
   readonly watch?: true | undefined;
   /** It stops on its route while R-01 is near. */
   readonly wait?: true | undefined;
+  /** What a blow of R-01 on its side does to it (docs/238 § 9); absent: it does not feel it. */
+  readonly knock?: Knock | undefined;
 }
+export interface Knock {
+  /** The speed R-01 must lose against it to throw it down (m/s); under it, it only staggers. */
+  readonly falls: number;
+  /** How long it lies there before it gets up (s). */
+  readonly down: number;
+}
+/** R-01 reaches 1.3 m/s by itself: the boost throws it down, an ordinary shock makes it stagger. */
+export const NEW_KNOCK: Knock = { falls: 1.4, down: 1.5 };
+export const KNOCK_LIMITS = { falls: [0.7, 2.5], down: [1, 8] } as const;
 /** The models of the kit that have gestures of their own. */
 export const COMPANION_MODEL = 'quadruped';
 /** Its box as placed (m); a copy made in Meshs keeps its shape in it (lot CHIEN-2, docs/201 § 8). */
 export const COMPANION_SIZE = [0.56, 0.5, 0.56] as const;
 /** The part that tells its copy: one made before that lot has its legs only, and a clip that holds them. */
 export const COMPANION_MARK = 'corps-cabre';
-export const NEW_COMPANION: Companion = { range: 1.5, watch: true };
+export const NEW_COMPANION: Companion = { range: 1.5, watch: true, knock: NEW_KNOCK };
 
-export const companionEvents = ['arrives', 'leaves', 'blocked'] as const;
+export const companionEvents = ['arrives', 'leaves', 'blocked', 'staggers', 'falls', 'rises'] as const;
 export type CompanionEvent = (typeof companionEvents)[number];
-export const companionEventWords: Readonly<Record<CompanionEvent, string>> = { arrives: 'voit R-01 approcher', leaves: 'voit R-01 s’éloigner', blocked: 'est arrêté par R-01 sur son trajet' };
+export const companionEventWords: Readonly<Record<CompanionEvent, string>> = { arrives: 'voit R-01 approcher', leaves: 'voit R-01 s’éloigner', blocked: 'est arrêté par R-01 sur son trajet', staggers: 'est bousculé et perd l’équilibre', falls: 'est renversé par R-01', rises: 'se relève' };
 
 /**
  * What it does with its body: asked by « Orchestrer », or laid as keys in « Animer », where the author
@@ -39,6 +50,8 @@ export const COMPANION_GESTURES = {
   hop: { label: 'Sauter de joie', seconds: 1.8 },
   dance: { label: 'Danser', seconds: 3.2, loop: true },
   sniff: { label: 'Renifler le sol', seconds: 3 },
+  stagger: { label: 'Perdre l’équilibre', seconds: 1.3 },
+  fall: { label: 'Tomber sur le côté', seconds: 2.7 },
   shake: { label: 'S’ébrouer', seconds: 1.6 },
   nod: { label: 'Approuver', seconds: 1.4, moves: true },
   refuse: { label: 'Refuser de la tête', seconds: 1.4, moves: true },

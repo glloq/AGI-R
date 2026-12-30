@@ -10,7 +10,7 @@ import { CharacterWatch, noticesAt } from '../character-watch';
  * « Essayer » (docs/238 § 2): what a character does when R-01 comes, goes, touches it or fires at it. The very world
  * of the game, run in the view: R-01 alone is led by hand, and a character that travels stays at its place.
  */
-export type TrialId = 'near' | 'away' | 'press' | 'shot' | 'parry' | 'calm';
+export type TrialId = 'near' | 'away' | 'press' | 'shot' | 'parry' | 'bump' | 'ram' | 'calm';
 export interface Trial { readonly id: TrialId; readonly label: string; readonly title: string }
 const TRIALS: readonly Trial[] = [
   { id: 'near', label: 'R-01 approche', title: 'R-01 arrive devant lui et y reste' },
@@ -18,15 +18,19 @@ const TRIALS: readonly Trial[] = [
   { id: 'press', label: 'R-01 le touche (E)', title: 'R-01 est devant lui et appuie sur E' },
   { id: 'shot', label: 'Touché par un tir', title: 'Un tir laser de R-01 l’atteint' },
   { id: 'parry', label: 'Touché ailleurs', title: 'Un tir laser l’atteint hors de ses points faibles' },
+  { id: 'bump', label: 'R-01 le bouscule', title: 'R-01 le heurte sur le côté, sans élan' },
+  { id: 'ram', label: 'R-01 lui fonce dedans', title: 'R-01 le heurte sur le côté, assez fort pour le renverser' },
   { id: 'calm', label: 'Laissé tranquille', title: 'R-01 est au loin : ce qu’il fait de lui-même, au repos' },
 ];
 export const trialLabel = (trial: TrialId) => TRIALS.find(({ id }) => id === trial)!.label;
-export const trialsOf = (entity: Entity, mode?: string): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'calm' ? false : id === 'parry' ? entity.solid && armorIn(entity, mode)?.sides !== undefined : id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
+export const trialsOf = (entity: Entity, mode?: string): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'calm' ? false : id === 'bump' || id === 'ram' ? entity.companion?.knock !== undefined : id === 'parry' ? entity.solid && armorIn(entity, mode)?.sides !== undefined : id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
 
 /** How long a trial lasts (s): long enough for what comes of it. */
 export const TRIAL_SECONDS = 14;
+/** From where R-01 stands before it to the shock (m). */
+const REACH = 0.23;
 /** R-01 in the trial (m/s), and when it starts to do something (s). */
-const PACE = 1.1, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5, parry: 1.5, calm: Infinity } as const;
+const PACE = 1.1, RUN = { bump: 1.1, ram: 2.2 } as const, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5, parry: 1.5, bump: 1.2, ram: 1.2, calm: Infinity } as const;
 
 /** The level as the trial has it: the character stays at its place, in the mode shown. */
 function staged(room: Room, entity: Entity, mode: string | undefined): Room {
@@ -65,7 +69,8 @@ export class Stage extends LiveRun {
     this.floor = y - entity.size[1] / 2;
     const sight = noticesAt(entity) ?? 1.5, half = Math.max(entity.size[0], entity.size[2]) / 2;
     const close = half + 0.45, far = Math.max(sight, close) + 1.2;
-    const front = entity.slime ? 0 : frontYaw(entity), fits = (d: number, turn: number) => world.canSpawn([x + Math.sin(turn) * d, this.floor, z + Math.cos(turn) * d]);
+    // On its side to run into it.
+    const front = entity.slime ? 0 : frontYaw(entity) + (trial === 'bump' || trial === 'ram' ? Math.PI / 2 : 0), fits = (d: number, turn: number) => world.canSpawn([x + Math.sin(turn) * d, this.floor, z + Math.cos(turn) * d]);
     let found: { near: number; far: number; turn: number } | undefined;
     // Before it first, then on its sides; the longest way that is free.
     for (let k = 0; k < 24; k++) {
@@ -93,6 +98,7 @@ export class Stage extends LiveRun {
   get silence(): string | undefined {
     const { trial, entity } = this.source, waited = this.world.seconds - CUE[trial];
     if (!this.acted || waited < (trial === 'near' || trial === 'away' ? 4 : 1.5) || this.watch.revision > this.before) return undefined;
+    if (trial === 'bump' || trial === 'ram') return 'Il ne l’a pas senti : il n’y a pas la place, ici, de le heurter sur le côté.';
     if (trial === 'press') return this.pressed ? 'Il ne répond pas à E.' : 'E n’a rien fait : il ne peut pas être touché d’ici.';
     if (trial === 'parry') return 'Le tir est paré, et rien ne le montre : choisissez un mouvement pour « Quand il pare un tir » dans « Ses réactions ».';
     if (trial === 'shot') return 'Un tir ne lui fait rien. Pour qu’il réagisse : « Ses réactions », ou un passage d’humeur « reçoit un tir laser » dans Construire.';
@@ -106,13 +112,17 @@ export class Stage extends LiveRun {
     const { trial, entity } = this.source, way = Math.hypot(this.far[0] - this.near[0], this.far[1] - this.near[1]);
     const seconds = this.world.seconds;
     if (seconds >= CUE[trial]) {
-      const goal = trial === 'near' ? 0 : trial === 'away' ? 1 : this.along, step = way > 0 ? PACE * TICK_SECONDS / way : 1;
+      const runs = trial === 'bump' || trial === 'ram', hit = way > 0 ? -REACH / way : 0;
+      // It runs into it, then stands back.
+      const goal = runs ? (this.acted ? 0 : hit) : trial === 'near' ? 0 : trial === 'away' ? 1 : this.along, step = way > 0 ? (runs && !this.acted ? RUN[trial] : PACE) * TICK_SECONDS / way : 1;
       if (this.along !== goal) { this.along = goal > this.along ? Math.min(goal, this.along + step) : Math.max(goal, this.along - step); this.put(); }
-      if (!this.acted) {
+      if (!this.acted && (!runs || this.along === goal)) {
         this.acted = true;
         this.before = this.watch.revision;
         if (trial === 'press') this.pressed = this.world.interact(entity.id);
         if (trial === 'shot') this.world.takeShot(entity.id);
+        const knock = entity.companion?.knock;
+        if (runs && knock) this.world.knock(entity, trial === 'ram' ? knock.falls : knock.falls / 2);
         if (trial === 'parry') this.world.reactions?.shot(entity.id, 'parried');
       }
     }

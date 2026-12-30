@@ -24,6 +24,11 @@ describe('Essayer un personnage sans lancer le niveau (docs/238 § 2)', () => {
     }
     expect(JSON.stringify(room)).toBe(before);
   });
+  it('R-01 bouscule le chien, puis lui fonce dedans', () => {
+    expect(run(room, CAST.dog, 'bump', undefined, 4).texts).toContain('Perdre l’équilibre');
+    expect(run(room, CAST.dog, 'ram', undefined, 4).texts).toContain('Tomber sur le côté');
+    expect(trialsOf(entityOf(room, CAST.clerk)).map(({ id }) => id)).not.toContain('bump');
+  });
   it('R-01 approche : le chien donne la patte, le slime se met en colère et dit pourquoi', () => {
     // Then its little movements, now and then.
     expect(run(room, CAST.dog, 'near').texts.slice(0, 3)).toEqual(['Attendre', 'Donner la patte', 'Attendre']);
@@ -32,7 +37,7 @@ describe('Essayer un personnage sans lancer le niveau (docs/238 § 2)', () => {
     expect(texts).toContain('Toucher R-01');
   });
   it('R-01 le touche : seulement ceux qui répondent à E', () => {
-    expect(trialsOf(entityOf(room, CAST.dog)).map(({ id }) => id)).toEqual(['near', 'away', 'shot']);
+    expect(trialsOf(entityOf(room, CAST.dog)).map(({ id }) => id)).toEqual(['near', 'away', 'shot', 'bump', 'ram']);
     expect(run(room, CAST.pet, 'press', undefined, 6).texts).toContain('Montrer sa joie');
   });
   it('un tir change la phase du boss ; sans réaction, l’essai dit ce qui manque', () => {

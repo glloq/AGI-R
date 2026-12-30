@@ -58,6 +58,7 @@ export const QUADRUPED_JOINTS: readonly KitJoint[] = [
     ['corps-cabre', 'Corps, se cabre', 'x', -40, 40, '°', 0],
     ['corps-penche', 'Corps, penche', 'z', -20, 20, '°', 0],
     ['corps-tourne', 'Corps, tourne', 'y', -30, 30, '°', 0],
+    ['corps-bascule', 'Corps, bascule sur le côté', 'z', -90, 90, '°', 0],
   ]),
   ...joints('Tête et antenne', [
     ['tete-tourne', 'Tête, tourne', 'y', -80, 80, '°', 0],

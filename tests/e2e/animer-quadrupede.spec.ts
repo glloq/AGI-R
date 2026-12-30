@@ -30,7 +30,7 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await page.locator('[data-puppet-gestures="companion"] [data-puppet-animate="arrives"]').click();
   await expect(page.locator('[data-characters-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="chien"]');
-  await expect(joints.locator('[data-anim-joint]')).toHaveCount(20);
+  await expect(joints.locator('[data-anim-joint]')).toHaveCount(21);
   const canvas = page.locator('canvas[data-robot-model]');
   await shot('chien-animer');
   const before = await canvas.screenshot();
@@ -63,13 +63,13 @@ test('quadrupède : sa copie changée dans Meshs garde sa marche, ses gestes et 
   await page.locator('[data-tree-filter]').fill('Robot chien');
   await page.locator('[data-tree-item="chien"]').first().click();
   await page.locator('[data-open-meshes]').first().click();
-  await expect(page.locator('[data-mesh-joint-try]')).toHaveCount(20, { timeout: 30_000 });
+  await expect(page.locator('[data-mesh-joint-try]')).toHaveCount(21, { timeout: 30_000 });
   await expect(page.locator('[data-mesh-inspector]')).toHaveAttribute('data-mesh-gesture-playing', 'walk');
   await page.waitForTimeout(500);
   const shot = async (name: string) => { if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/${name}.png` }); };
   await shot('chien-meshs');
   await page.locator('[data-mesh-publish]').first().click();
-  await expect(page.locator('[data-mesh-message]')).toContainText('20 pièce(s) mobile(s)', { timeout: 30_000 });
+  await expect(page.locator('[data-mesh-message]')).toContainText('21 pièce(s) mobile(s)', { timeout: 30_000 });
   await page.locator(hooks.atelier.construire).click();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-model-parts', /chien: .*cuisse-avant-droite=/, { timeout: 30_000 });
   await expect(page.locator('[data-puppet-gestures="companion"]')).toBeVisible();

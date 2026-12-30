@@ -3219,6 +3219,11 @@ export class World {
     if (done === 'blow') this.reactions?.shot(id);
   }
 
+  /** R-01 runs into a quadruped, losing `force` m/s against it (docs/238 § 9). */
+  knock(entity: Entity, force: number) {
+    this.companions?.knocked(entity.id, force, frontYaw(entity) + (this.animation?.turn(entity.id) ?? 0), gesture => this.ownMoves?.lasts(entity.id, gesture));
+  }
+
   /** R-01 fires from the side of its head at what is in the centre of the player's view. */
   private fireLaser(at: readonly [number, number, number]) {
     if (!this.lasers || !this.can('laser') || this.lasers.wait > 0 || !at.every(Number.isFinite)) return false;
@@ -4726,6 +4731,7 @@ export class World {
         const pz = Math.sign(wantZ) * lostZ;
         const probe = Math.hypot(px, pz);
         this.bumpedEntity = (probe > 0 ? this.obstacleAhead(px / probe, pz / probe) : undefined) ?? this.obstacleAhead(x / length, z / length);
+        if (this.bumpedEntity?.companion) this.knock(this.bumpedEntity, speed * lost);
       }
       this.lost = lost;
       this.stride = stride;

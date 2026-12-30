@@ -224,7 +224,7 @@ export const worldSnapshotSchema = z.strictObject({
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
   cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
   /** Quadrupeds that mind R-01 (docs/201); absent without any. */
-  companions: z.optional(z.record(id, z.strictObject({ near: z.boolean(), held: z.boolean(), asked: z.optional(z.strictObject({ gesture: z.enum(companionGestures), seconds: positive, lasts: positive })) }))),
+  companions: z.optional(z.record(id, z.strictObject({ near: z.boolean(), held: z.boolean(), asked: z.optional(z.strictObject({ gesture: z.enum(companionGestures), seconds: positive, lasts: positive, side: z.optional(z.union([z.literal(1), z.literal(-1)])) })) }))),
   /** Counters of CLERK (docs/197): their phase, their validation; absent without counters. */
   clerks: z.optional(z.record(id, z.strictObject({ phase: z.enum(['work', 'greet', 'check', 'stamp', 'denied', 'open', 'next']), seconds: positive, granted: z.boolean(), crossing: z.boolean(),
     called: z.optional(z.literal(true)), pestered: z.optional(z.int().check(z.gte(0))),
