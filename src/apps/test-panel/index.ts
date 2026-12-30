@@ -14,6 +14,7 @@ import { comicMode, keyHintsShown, showMetrics, volumeFields, wireVolumes } from
 import { brightness } from '../player-corner';
 import type { startSession } from '../session';
 import { objectiveLines } from '../why';
+import { mountCharacters } from './characters';
 import { mountMemories } from './memories';
 import { beforeDoor, doorsOf, insideRoom, mainDoor, passStep, type Place } from './passing';
 
@@ -31,6 +32,8 @@ export interface TestPanelHost {
   /** « Pourquoi ? » and « Réglages du Lab ». */
   why(): void;
   settings(): void;
+  /** Back to the editor, on this character in « Personnages ». */
+  character(id: string): void;
 }
 
 /** Simulated seconds left between two steps passed one after the other: the reactions of the first one start. */
@@ -217,6 +220,7 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     say(held ? `« ${chosen.label} » est rendue au niveau.` : `« ${chosen.label} » est tenue ouverte. La choisir encore la rend au niveau.`);
   });
   const memories = mountMemories(change => play((_, world) => change(world)));
+  const characters = mountCharacters(id => host.character(id));
   const why = button('Qu’est-ce qui bloque ?', () => host.why(), 'Ce que le niveau attend maintenant, et ce que reçoit chaque objet');
   why.dataset.openWhy = '';
 
@@ -261,6 +265,7 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     time: section('time', 'Temps', true, row(pause, step), speedRow, restart),
     steps: section('steps', 'Étapes', true, pass, steps, noSteps, why),
     places: section('places', 'Pièces et repère', true, rooms, row(setMark, goMark)),
+    characters: section('characters', 'Personnages', false, ...characters.nodes),
     sound: section('sound', 'Son', false, mute.line, volumes),
     picture: section('picture', 'Image', false, el('label', {}, 'Luminosité ', light, ' ', lightValue), night.line, el('label', {}, 'Qualité ', quality), hints.line, comic.line),
     robot: section('robot', 'R-01', false, el('label', {}, 'Forme ', mode), chargeLine, battery.line, unlock),
@@ -418,7 +423,10 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
     chargeValue.textContent = `${level ?? 0} %`;
     if (document.activeElement !== mode) mode.value = world.body.mode;
     if (parts.logic.node.open) memories.read(world);
+    const followed = characters.read(world, parts.characters.node.open);
+    parts.characters.node.hidden = followed === undefined;
     // What each part says while folded.
+    parts.characters.tell(parts.characters.node.open ? '' : followed ?? '');
     const total = world.room.objectives?.steps.length ?? 0;
     const place = where(world)?.label ?? '';
     parts.time.tell(paused ? 'en pause' : speed === 1 ? '' : speedText(speed));
@@ -450,6 +458,13 @@ export function mountTestPanel(centre: HTMLElement, host: TestPanelHost) {
       if (!on) return;
       readSliders();
       refresh();
+    },
+    /** « Personnages » opened on this one. */
+    follow(id: string) {
+      characters.follow(id);
+      parts.characters.node.open = true;
+      refresh();
+      parts.characters.node.scrollIntoView({ block: 'start' });
     },
     readSliders,
     dispose() {

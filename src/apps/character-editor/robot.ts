@@ -2,7 +2,7 @@ import { gestureChannels, type RobotGesture } from '../../content/animation/gest
 import { copyArm, duplicateGesture, gestureTemplates, gestureUses, retimeGesture, setKeyChannel, updateGesture } from '../../content/animation/gesture-edit';
 import type { MoveGroup } from '../../content/built-moves';
 import type { LogicOpen } from '../../content/level-logic';
-import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture, type RobotMove } from '../../content/robot-moves';
+import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture, type RobotMove } from './robot-moves';
 import type { OwnMood } from '../../content/robot-moods';
 import type { Room } from '../../content/room';
 import type { AnimationEditor } from '../animation-editor';

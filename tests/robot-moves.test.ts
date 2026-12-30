@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gestureSchema } from '../src/content/animation/gesture';
 import { personnagesRoom } from '../src/content/maps/personnages';
-import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture } from '../src/content/robot-moves';
+import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture } from '../src/apps/character-editor/robot-moves';
 import { ownMoods } from '../src/content/robot-moods';
 import { roomSchema } from '../src/content/room-migrations';
 import { gesturePose, poseChannel } from '../src/runtime/robot-gesture';

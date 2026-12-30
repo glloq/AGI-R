@@ -509,6 +509,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     forgetLive();
     lab.session().edit.live();
   }
+  /** « Personnages », « Essayer » (docs/238 § 2): a trial of the character in place of the preview. */
+  let staged: { readonly run: LiveRun; readonly ended: () => void } | undefined;
+  function endStage() {
+    const was = staged;
+    if (!was) return;
+    staged = undefined;
+    if (live === was.run) setLive(false);
+    was.ended();
+  }
   /** The view goes to what is about to run: the chosen object, else the machines and their belts, else the rounds. */
   function viewRunning(current: Room) {
     const cycles = motionCycles(current);
@@ -524,14 +533,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // Around one object: what comes to it and leaves it.
     session.orbit = { yaw: session.orbit.yaw, pitch: placed.pitch, distance: alone ? Math.max(5, placed.distance) : placed.distance, tilt: 0 };
   }
-  function setLive(value: boolean) {
+  function setLive(value: boolean, made?: LiveRun) {
     const current = room();
+    if (!value && staged && live === staged.run) return endStage();
     if (!current || value === (live !== undefined)) return;
     if (value) {
       if (waiting()) return report('Une pose attend sa clé : « Poser une clé » (Entrée) ou « Annuler la pose » (Échap) avant de faire tourner le niveau.');
       if (preview?.running) preview.pause();
       try {
-        live = new LiveRun(current);
+        live = made ?? new LiveRun(current);
       } catch (error) {
         return report(`Le niveau ne peut pas tourner : ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -540,7 +550,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       liveShown = 0;
       listenLive(run);
       lab.session().edit.live(() => run.world, liveTick);
-      if (prefs.view !== 'free' && !looking && !cameraView) viewRunning(current);
+      if (!made && prefs.view !== 'free' && !looking && !cameraView) viewRunning(current);
     } else {
       endLive();
       rebuildPreview();
@@ -1229,6 +1239,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function openClip(id: string | undefined) {
     if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
+    setLive(false);
     if (preview?.running) preview.pause();
     if (pending.size) pending.clear();
     cameraDraft = undefined;
@@ -2110,6 +2121,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     /** Plays a clip of `shown`, once, over what is open: nothing is written (« Personnages », a gesture tried). */
     demo(shown: Room, id: string) {
       if (!on || !editor.editing) return;
+      setLive(false);
       if (!demoing) demoFrom = time;
       preview?.pause();
       preview = new AnimationPreview(shown, robotStart());
@@ -2132,6 +2144,22 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       /** Told after each drawing of the panel: the key shown may have changed. */
       watch: (told: (() => void) | undefined) => { watched = told; },
     },
+    /** The character tried in the level that runs (`run`), seen from where both it and R-01 are in sight; none: it is over. */
+    stage(run: LiveRun | undefined, ended: () => void = () => undefined, seen?: { readonly at: readonly [number, number, number]; readonly wide: number }) {
+      if (!on || !editor.editing) return;
+      setLive(false);
+      if (!run) return;
+      if (demoing) rebuildPreview();
+      setLive(true, run);
+      if (live !== run) return;
+      staged = { run, ended };
+      const session = lab.session();
+      if (seen) { session.edit.focus([...seen.at]); session.orbit = { ...session.orbit, distance: seen.wide, pitch: 0.42 }; }
+    },
+    /** The view goes with a character that travels. */
+    look: (at: readonly [number, number, number]) => { if (on) lab.session().edit.focus([...at]); },
+    /** The view on the character again. */
+    reframe: () => { if (on) applyView(); },
     /** No animation open: the character as it stands. */
     close: () => { if (on) openClip(undefined); },
     get visiting() { return visit !== undefined; },

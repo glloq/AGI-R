@@ -306,3 +306,26 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await sheet.locator('[data-character-robot-settings]').click();
   await expect(page.locator('[data-character-sheet] [data-robot-settings]')).toBeVisible();
 });
+
+test('Personnages : essayer une réaction sur place, puis suivre le personnage pendant le test', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="boss"]').click();
+  await page.locator('[data-character-trial="shot"]').click();
+  const trial = page.locator('[data-character-trial-sheet]');
+  await expect(trial.locator('[data-watch-log] [data-kind="mood"]')).toContainText('Phase 2', { timeout: 30_000 });
+  await trial.locator('[data-character-trial-end]').click();
+  await expect(trial).toHaveCount(0);
+  await expect(page.locator('[data-character-move-remove], [data-character-modify]').first()).toBeVisible();
+  // The level itself, this character told beside it, then back to its settings.
+  await page.locator('[data-character="slime"]').click();
+  await page.locator('[data-character-follow]').click();
+  const followed = page.locator('[data-test-section="characters"]');
+  await expect(followed.locator('[data-test="character"]')).toHaveValue('slime', { timeout: 40_000 });
+  await expect(followed.locator('[data-watch-sees]')).toContainText('R-01 est trop loin', { timeout: 40_000 });
+  await followed.locator('[data-test="character"]').selectOption('chien');
+  await followed.locator('[data-test="character-edit"]').click();
+  await expect(page.locator('[data-character="chien"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+});

@@ -1,12 +1,12 @@
-import { GESTURE_LIMITS, gestureChannels, gestureDuration, type GestureKey, type RobotGesture } from './animation/gesture';
-import { gestureIdOf, gestureTemplates, gestureUses } from './animation/gesture-edit';
-import type { MoveGroup } from './built-moves';
-import { poseChannel } from '../runtime/robot-gesture';
-import { MOOD_DURATIONS, moodPose } from '../runtime/robot-mood';
-import { freshId, objectTriggers, reactionObjects, roomIds } from './reaction-words';
-import type { Reaction } from './reactions';
-import type { OwnMood } from './robot-moods';
-import type { Room } from './room';
+import { GESTURE_LIMITS, gestureChannels, gestureDuration, type GestureKey, type RobotGesture } from '../../content/animation/gesture';
+import { gestureIdOf, gestureTemplates, gestureUses } from '../../content/animation/gesture-edit';
+import type { MoveGroup } from '../../content/built-moves';
+import { poseChannel } from '../../runtime/robot-gesture';
+import { MOOD_DURATIONS, moodPose } from '../../runtime/robot-mood';
+import { freshId, objectTriggers, reactionObjects, roomIds } from '../../content/reaction-words';
+import type { Reaction } from '../../content/reactions';
+import type { OwnMood } from '../../content/robot-moods';
+import type { Room } from '../../content/room';
 
 /*
  * What the body of R-01 does by itself (docs/238 § 4), as « Personnages » lists it: its reactions and its fidgets,

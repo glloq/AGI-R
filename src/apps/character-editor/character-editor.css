@@ -85,3 +85,9 @@
 .char-pose .char-fold { display: grid; gap: 6px; }
 .char-pose .char-fold > .hint { margin: 0 0 4px; }
 .char-right .char-pose .char-figure { grid-template-columns: 88px minmax(0, 1fr) 52px; line-height: 1.15; margin: 5px 0; }
+/* « Essayer »: the buttons of the list, then what happened, line by line. */
+.char-trials { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.char-trials button { padding: 4px 9px; font-size: .85rem; border-color: #4f8f86; }
+.char-trials button[aria-pressed="true"] { background: #2d6b62; }
+.char-right .char-trial { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
+.char-trial h2, .char-trial h3, .char-trial p { margin: 0; }

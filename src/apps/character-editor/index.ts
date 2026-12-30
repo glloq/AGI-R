@@ -22,6 +22,7 @@ import { removeMove } from '../../content/character-plays';
 import { modeChips, pickMode } from '../character-modes';
 import { withLaser } from '../robot-settings';
 import { robotBody } from './robot';
+import { trialPanel } from './trial';
 import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
@@ -156,6 +157,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   /** Shows what is chosen alone (R-01 without any character), on this animation or on its first one. */
   async function show(clip?: string) {
     const request = ++asked;
+    trial.stop();
     if (!editor.document) return;
     const entity = editor.robotSelected ? undefined : editor.selection;
     if (!editor.robotSelected && !(entity && characterOf(entity))) editor.selectRobot();
@@ -182,10 +184,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     move = clip === undefined ? first : subject === undefined ? undefined : standsFor(entity!, clip, mode)[0]?.id;
     render();
   }
+  /** R-01 comes in the view during a trial. */
+  let company = false;
   function mask() {
     const room = editor.document;
     editor.previewMode(on && subject !== undefined ? { entity: subject, mode } : undefined);
-    editor.previewMask(on && room ? aroundCharacter(room, subject) : undefined);
+    const away = on && room ? aroundCharacter(room, subject) : undefined;
+    if (company) away?.delete('@robot');
+    editor.previewMask(away);
   }
   /** From a state or an animation of the sheet of R-01: its keys, here. The route of an object stays in « Animer ». */
   function animate(clip?: string) {
@@ -328,6 +334,20 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     figure: (...args) => figure(...args),
     render: () => render(),
   });
+  const trial = trialPanel({
+    follow: entity => { host.dispatchEvent(new CustomEvent('agi-follow-character', { detail: entity.id })); },
+    room: () => editor.document,
+    animation: () => animation,
+    sight: robot => { company = robot; mask(); },
+    render: () => { if (on) render(); },
+    open(kind, id) {
+      const entity = editor.selection;
+      if (kind === 'reaction') { trial.stop(); return openLogic({ at: 'reaction', id }); }
+      if (kind === 'mood') { trial.stop(); return chooseMode(id); }
+      if (kind === 'clip') return animate(id);
+      if (entity && builtMoves(entity).some(item => item.id === id)) chooseMove(entity, id);
+    },
+  });
   let stepShown = '';
   function robotSteps() {
     robot.follow();
@@ -370,7 +390,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         return item;
       };
       const moments = momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length > 0;
-      parts.push(el('h3', {}, 'Comportement'), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
+      parts.push(el('h3', {}, 'Comportement'), el('p', { className: 'char-sub' }, 'Essayer ici'), trial.line(entity, room, mode), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
         ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
     }
     if (!entity) {
@@ -788,7 +808,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     shown = key;
     const body = editor.robotSelected ? robot.sheet(room) : undefined;
     more.hidden = !on || (editor.robotSelected && !body);
-    if (on) shell.dataset.characters = body ? 'body' : 'sheet';
+    if (on) shell.dataset.characters = body || trial.on ? 'body' : 'sheet';
     if (body) { right.replaceChildren(...body); more.replaceChildren(...robot.pose(room)); }
     else if (editor.robotSelected) right.replaceChildren(robotSettings(room, {
       document: () => editor.document,
@@ -802,6 +822,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       addStation,
       animate,
     }));
+    else if (entity && trial.on) { right.replaceChildren(...trial.sheet()); more.hidden = true; }
     else if (entity) { right.replaceChildren(...sheetOf(entity)); more.replaceChildren(...(characterOf(entity) ? moreOf(entity) : [])); }
     else {
       const count = room.entities.filter(item => characterOf(item)).length;
@@ -853,6 +874,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       flush();
       on = false;
       asked++;
+      trial.stop();
       if (animation?.visiting) await animation.setOn(false);
       animation = undefined;
       editor.previewOnly(false);

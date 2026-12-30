@@ -782,12 +782,19 @@ export function mount(host: HTMLElement) {
           if (mounted && active) openWhy(host.querySelector<HTMLDialogElement>('[data-why-dialog]')!, session.world);
         },
         settings: () => host.querySelector<HTMLButtonElement>('[data-open-settings]')!.click(),
+        character: id => void ensureEditing().then(tools => tools.character(id)).catch(tellMissingChunk),
       });
       settings.addEventListener('close', testPanel.readSliders);
     }
     testPanel?.show(testButton.getAttribute('aria-pressed') === 'true');
   };
   testButton.onclick = () => void showTest(testButton.getAttribute('aria-pressed') !== 'true').catch(tellMissingChunk);
+  // « Suivre pendant le test » of « Personnages » (docs/238 § 7).
+  host.addEventListener('agi-follow-character', event => {
+    const { detail } = event as CustomEvent<string>;
+    if (editing?.editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click();
+    void showTest(true).then(() => testPanel?.follow(detail)).catch(tellMissingChunk);
+  }, { signal: kitLifetime.signal });
   if (testPrefs.flag('open', false)) void showTest(true).catch(tellMissingChunk);
   // A note of the author written without leaving the test (docs/234): J, or « Noter ».
   let testNote: ReturnType<typeof mountTestNote> | undefined;

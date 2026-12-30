@@ -26,7 +26,7 @@ const DOG_WALK = 0.6;
 const PHASES = ['charge', 'air', 'land'];
 
 /** Its gesture, its sleep, its aim…; undefined: nothing in particular, it goes or it stays. */
-function doing(entity: Entity, host: OwnMovesHost): Doing | undefined {
+export function doing(entity: Entity, host: Pick<OwnMovesHost, 'companions' | 'slimes' | 'clerk' | 'zPet' | 'seconds'>): Doing | undefined {
   const { id } = entity, slime = host.slimes?.actor(id);
   if (slime) {
     const { hop, gun, recoil, steering, way } = slime;

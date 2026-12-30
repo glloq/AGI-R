@@ -56,5 +56,7 @@ export function personnagesRoom(): Room {
       return entities;
     },
   });
-  return roomSchema.parse(dressBoss(layModes(layModes(room, CAST.slime, 'angry'), CAST.boss, 'boss')));
+  const dog = (event: 'arrives' | 'leaves', gesture: 'paw' | 'search', label: string) => ({ id: `chien-${event}`, label: `Robot chien : ${label}`, when: [{ on: 'companion', entity: CAST.dog, event }], do: [{ do: 'companion', entity: CAST.dog, gesture }] });
+  const minded = { ...room, reactions: [...(room.reactions ?? []), dog('arrives', 'paw', 'donner la patte'), dog('leaves', 'search', 'chercher du regard')] } as Room;
+  return roomSchema.parse(dressBoss(layModes(layModes(minded, CAST.slime, 'angry'), CAST.boss, 'boss')));
 }

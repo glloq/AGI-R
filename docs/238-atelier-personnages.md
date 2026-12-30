@@ -35,6 +35,12 @@ Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, to
 
 Avec une humeur choisie, ce qui lui est propre vient d'abord, puis ce qui vaut dans toutes.
 
+### Essayer, et comprendre
+
+- **Essayer ici** (`stage.ts`, `trial.ts`) : R-01 approche, s'en va, le touche (E) ou lui tire dessus, dans la vue de l'atelier. C'est le vrai monde du jeu, 14 secondes, dans l'humeur montrée ; seul R-01 est conduit, et un personnage qui a un trajet reste à sa place. Rien n'est écrit dans le niveau.
+- À droite : ce qu'il fait, s'il voit R-01 et sinon pourquoi, chaque mouvement et changement d'humeur avec sa cause, ce qui retient ses réactions. Si rien ne répond, l'essai le dit et dit où le régler. Un clic sur une ligne ouvre le mouvement ou la réaction.
+- **Suivre pendant le test…** : lance le niveau et ouvre « Personnages » dans les Contrôles du test (docs/203), avec la même lecture (`src/apps/character-watch.ts`), pour ce personnage ou le plus proche de R-01. « Régler ce personnage » ramène à l'atelier.
+
 ### Mouvements d'origine
 
 `builtMoves(entity)` (`src/content/built-moves.ts`) liste ce que le personnage fait de lui-même : la marche du chien, les gestes de CLERK, le saut d'un slime. `entity.moves` associe à un mouvement l'animation qui le remplace, `entity.modeTraits[mode].moves` dans une humeur seulement. Le jeu joue cette version quand le mouvement d'origine aurait joué (`src/runtime/own-moves.ts`, chargé à la demande) ; une pièce que la version ne bouge pas garde le mouvement d'origine. Bouger « Rythme » ou « Ampleur » sur un mouvement d'origine en crée la version modifiée. L'ampleur se mesure autour de la pose au repos et s'arrête à la course des pièces.
@@ -63,7 +69,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
 - **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
 - **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
-- **Mouvements de R-01** (`src/content/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes.
+- **Mouvements de R-01** (`src/apps/character-editor/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes.
 - **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
 - Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
 
@@ -83,4 +89,4 @@ Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester �
 
 ## 7. Pas encore fait
 
-Diagnostic pendant un test (PERS-E). Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.
+Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

@@ -651,6 +651,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     edit,
     syncMode,
     reveal,
+    /** A character opened in « Personnages ». */
+    async character(id: string) {
+      if (!editor.editing) await editor.edit();
+      openLogic({ at: 'character', entity: id });
+    },
     /** The level's settings on what is still to check. */
     openChecks: () => openLevel('checks'),
     /** The catalogue lists the imported models again (« Mes modèles »). */
