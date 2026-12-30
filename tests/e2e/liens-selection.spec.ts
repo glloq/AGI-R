@@ -161,5 +161,5 @@ test('une borne d’arcade posée est choisie aussitôt : « + Fin du niveau » 
   await expect(page.locator('[data-assembly-panel]')).toBeVisible();
   await page.locator('[data-create-target="exit"]').click();
   await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');
-  await expect(page.locator('[data-panel="right"]')).toContainText('Se déverrouille quand : Borne d’arcade');
+  await expect(page.locator('[data-panel="right"]')).toContainText('Se déverrouille quand Borne d’arcade');
 });

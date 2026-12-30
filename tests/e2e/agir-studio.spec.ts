@@ -1835,7 +1835,7 @@ test('fiches : terminal (réponses en liste, test de réponse), crans du levier 
   // A mechanism without settings says what it does.
   await selectEntity(page, 'crank-lamp');
   // Wired: the line says what lights it, not « when its input is active » (INSPECTEUR-11).
-  await expect(settings).toContainText('S’allume quand : Manivelle au cran 4 est actif.');
+  await expect(page.locator('[data-connection-input="in"]')).toContainText('S’allume quand Manivelle au cran 4 est actif');
   await expect(settings).not.toContainText('S’allume quand son entrée est active.');
   const room = await downloadRoom(page);
   const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
