@@ -221,3 +221,19 @@ test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque 
   expect(still.children.filter(child => (child as Mesh).isMesh)).toHaveLength(1);
   kit.dispose();
 });
+
+test('a wall wipes the number of the prop it hides: the line of a prop in front of it is whole (TRAIT-1)', () => {
+  const outlines = new Outlines();
+  const wall = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  wall.userData[NO_OUTLINE] = true;
+  const film = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ transparent: true }));
+  const sticker = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ polygonOffset: true }));
+  const none = wall.onBeforeRender;
+  outlines.shell([wall, film, sticker]);
+  const draw = (mesh: Mesh) => mesh.onBeforeRender(...([undefined, undefined, undefined, mesh.geometry, mesh.material] as unknown as Parameters<Mesh['onBeforeRender']>));
+  draw(wall);
+  const material = wall.material as MeshStandardMaterial;
+  expect([material.stencilWrite, material.stencilRef, material.stencilZPass]).toEqual([true, 0, ReplaceStencilOp]);
+  // What lies on an object leaves the number of that object.
+  expect([film.onBeforeRender, sticker.onBeforeRender]).toEqual([none, none]);
+});
