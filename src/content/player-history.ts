@@ -53,6 +53,22 @@ export const playerHistorySchema = z.strictObject({
 });
 export type PlayerHistory = z.infer<typeof playerHistorySchema>;
 
+/** SOUVENIR-1: what the levels share, by name; a step of a memory goes by its own name. */
+const carriedSchema = z.record(z.string().check(z.maxLength(60)), z.union([z.boolean(), z.number(), z.string().check(z.maxLength(30))]));
+export type CarriedMemories = z.infer<typeof carriedSchema>;
+/** Reads what the other levels left; anything unreadable is nothing. */
+export function parseCarried(text: string | null | undefined): CarriedMemories {
+  try {
+    const parsed = carriedSchema.safeParse(JSON.parse(text ?? '{}'));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Where the shared memories are kept on the player's machine. */
+export const CARRIED_KEY = 'agi-r.carried';
+
 export const freshHistory = (): PlayerHistory => playerHistorySchema.parse({});
 
 /** Reads what was stored; anything unreadable is a first play. */

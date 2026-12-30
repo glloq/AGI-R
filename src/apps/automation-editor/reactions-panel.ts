@@ -1976,6 +1976,17 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       return next as Memory;
     });
     start.append(el('label', { class: 'rx-check', title: 'Sa valeur revient à la partie suivante de ce niveau (gardée sur la machine du joueur) : un compteur d’essais, un « déjà vu »…' }, keepBox, 'gardée entre les parties du joueur'));
+    // SOUVENIR-1: found again in the other levels, under a shared name.
+    const carryBox = el('input', { type: 'checkbox', 'data-key': 'carry', 'data-rx-memory-carry': '' });
+    carryBox.checked = memory.carry !== undefined;
+    const carried = (name: string | undefined) => changeMemory(item => {
+      const { carry: _old, ...next } = item;
+      void _old;
+      return (name ? { ...next, carry: name } : next) as Memory;
+    });
+    carryBox.onchange = () => carried(carryBox.checked ? memory.label : undefined);
+    start.append(el('label', { class: 'rx-check', title: 'Tous les niveaux où une mémoire du même genre porte ce nom partagent sa valeur, sur la machine du joueur' }, carryBox, 'retrouvée dans les autres niveaux'));
+    if (memory.carry !== undefined) start.append(el('label', { class: 'auto-field' }, 'sous le nom : ', textField('carry', memory.carry, name => carried(name.trim() || memory.carry), { label: 'Nom commun aux niveaux', max: 60 })));
     fieldset.append(start);
     const users = reactions().filter(item => reactionMemories(item).has(memory.id));
     const used = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Utilisée par' }), el('small', { text: users.length ? `${users.length} réaction${users.length > 1 ? 's' : ''}` : 'aucune réaction' })));
