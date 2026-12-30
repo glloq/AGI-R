@@ -598,12 +598,11 @@ export class View {
 
   /** What the full walls hide from the camera, left out of the picture (docs/141); never in the editor. */
   private shade?: WallShade | undefined;
-  private readonly shadeSphere = new T.Sphere();
 
   /** Holds the picture against the walls of the merged decor, once their module is there. */
   followWalls() {
     const module = visuals.loaded('shade');
-    this.shade = module && !this.editable && wallsHide(this.world?.room.floorPlan) ? new module.WallShade(this.statics) : undefined;
+    this.shade = module && !this.editable && wallsHide(this.world?.room.floorPlan) ? new module.WallShade(this.statics, this.world!.room.entities) : undefined;
   }
 
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
@@ -1081,7 +1080,8 @@ export class View {
       // The matrices of this frame, worked out once: here rather than by the render.
       this.scene.updateMatrixWorld();
       this.scene.matrixWorldAutoUpdate = false;
-      shade.hide(this.scene, this.camera, this.shadeSphere, this.renderer.shadowMap.needsUpdate, this.renderer.clippingPlanes.length ? this.storeyCut.constant : Infinity);
+      shade.follow(leaf => this.leaves.get(leaf.id) === 0 && world.visible(leaf));
+      shade.hide(this.scene, this.camera, this.renderer.domElement.height, this.renderer.shadowMap.needsUpdate, this.renderer.clippingPlanes.length ? this.storeyCut.constant : Infinity);
     }
     this.renderer.render(this.scene, this.camera);
     if (shade) {
