@@ -104,6 +104,8 @@ export type WorldOptions = {
   readonly acquired?: Set<CapabilityId>;
   /** Variables of scope « game » of the terminals, shared by every room of the visit (docs/47). */
   readonly globals?: GameVariables;
+  /** Objectives achieved in the other rooms of the visit (MUSIQUE-6). */
+  readonly elsewhere?: (room: string) => number;
 };
 
 /** Where the robot is going to use a terminal (docs/47 § 4.1): transient, never saved. */
@@ -429,6 +431,7 @@ export class World {
   /** Sounds asked between ticks (a terminal answering at once), played with the next tick's. */
   private readonly pendingCues: (typeof animationCues)[number][] = [];
   private objectiveCheck: SandboxCheck | undefined;
+  private readonly elsewhere: WorldOptions['elsewhere'];
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
@@ -706,6 +709,7 @@ export class World {
       this.inputs.set(link.to, ports);
     }
     this.globals = options.globals ?? new Map();
+    this.elsewhere = options.elsewhere;
     this.acquired = options.acquired ?? new Set();
     this.jacket = this.room.settings?.trainee === true;
     this.capabilities = new RobotCapabilities({
@@ -3579,9 +3583,13 @@ export class World {
   musicOn(id: string) { return this.speakers.musicOn(id, this.inputValue(id, 'in')); }
 
   /** How far the player is for a music that follows (MUSIQUE-5, docs/243): its counter, else the objectives achieved. */
-  musicStage({ follow }: { readonly follow?: string | undefined }) {
-    return follow === undefined ? this.objectiveCheck?.proven.length ?? 0 : Number(this.reactions?.memory(follow) ?? 0);
+  musicStage({ follow, whole }: { readonly follow?: string | undefined; readonly whole?: true | undefined }) {
+    if (follow !== undefined) return Number(this.reactions?.memory(follow) ?? 0);
+    return this.objectivesProven + (whole ? this.elsewhere?.(this.room.id) ?? 0 : 0);
   }
+
+  /** Objectives of this level achieved so far. */
+  get objectivesProven() { return this.objectiveCheck?.proven.length ?? 0; }
 
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {

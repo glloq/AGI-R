@@ -13,27 +13,27 @@ export const progressOf = (room: Pick<Room, 'objectives' | 'memories'>): Progres
 });
 
 const bare = (track: MusicTrack): MusicTrack => { const next = { ...track }; delete next.from; delete next.until; return next; };
-const without = (music: Music): Music => { const next = { ...music }; delete next.follow; return next; };
+const without = (music: Music): Music => { const next = { ...music }; delete next.follow; delete next.whole; return next; };
 
 /** Every track plays from the start again. */
 export const steady = (music: Music): Music => ({ ...without(music), tracks: music.tracks.map(bare) });
 
 /**
- * The music follows the objectives (no `follow`) or a counter. The first time, its tracks enter one
+ * The music follows the objectives (no `follow`; `whole`: of every level of the game) or a counter. The first time, its tracks enter one
  * by one, spread over the objectives of the level; the steps already chosen are kept afterwards.
  */
-export function following(music: Music, follow: string | undefined, progress: Progress): Music {
+export function following(music: Music, follow: string | undefined, progress: Progress, whole = false): Music {
   const counter = progress.counters.find(item => item.id === follow);
   const span = follow === undefined ? progress.objectives : 0;
   const pace = Math.max(1, Math.floor(span / Math.max(1, music.tracks.length - 1)));
   const tracks = evolves(music) ? music.tracks : music.tracks.map((track, index) => (index ? { ...track, from: (counter?.min ?? 0) + index * pace } : track));
-  return { ...without(music), ...(follow === undefined ? {} : { follow }), tracks };
+  return { ...without(music), ...(follow !== undefined ? { follow } : whole ? { whole: true as const } : {}), tracks };
 }
 
 /** Another music in the same speaker: what it follows and when its tracks enter stay. */
 export function sameSteps(next: Music, before: Music | undefined): Music {
   if (!before || !evolves(before) || evolves(next)) return next;
-  return { ...next, ...(before.follow ? { follow: before.follow } : {}), tracks: next.tracks.map((track, index) => {
+  return { ...next, ...(before.follow ? { follow: before.follow } : before.whole ? { whole: true as const } : {}), tracks: next.tracks.map((track, index) => {
     const { from, until } = before.tracks[index] ?? {};
     return { ...track, ...(from === undefined ? {} : { from }), ...(until === undefined ? {} : { until }) };
   }) };
@@ -49,7 +49,8 @@ export function stepsOf(music: Music, progress: Progress): number[] {
 export function layerWarning(music: Music, track: MusicTrack, progress: Progress): string | undefined {
   const { from, until } = track;
   if (from !== undefined && until !== undefined && until <= from) return 'Elle sort avant d’entrer : elle ne joue jamais.';
-  if (from === undefined) return undefined;
+  // What the other levels bring is not known here.
+  if (from === undefined || music.whole) return undefined;
   if (music.follow === undefined) return from > progress.objectives ? `N’entre jamais : le niveau a ${progress.objectives} objectif${progress.objectives > 1 ? 's' : ''}.` : undefined;
   const counter = progress.counters.find(item => item.id === music.follow);
   return counter && from > counter.max ? `N’entre jamais : « ${counter.label} » s’arrête à ${counter.max}.` : undefined;
@@ -64,18 +65,29 @@ export function evolutionFields(music: Music, progress: Progress, set: (next: Mu
   const counters = progress.counters;
   const source = keyed(el('select', {},
     el('option', { value: 'off' }, 'Non : la même du début à la fin'),
-    el('option', { value: 'objectives' }, 'Avec les objectifs accomplis'),
+    el('option', { value: 'objectives' }, 'Avec les objectifs de ce niveau'),
+    el('option', { value: 'whole' }, 'Avec les objectifs de toute la partie'),
     ...counters.map(item => el('option', { value: `memory:${item.id}` }, `Avec le compteur « ${item.label} »`))), 'music-follow');
   if (on && music.follow && !counters.some(item => item.id === music.follow)) source.append(el('option', { value: `memory:${music.follow}` }, 'Compteur supprimé'));
-  source.value = !on ? 'off' : music.follow ? `memory:${music.follow}` : 'objectives';
+  source.value = !on ? 'off' : music.follow ? `memory:${music.follow}` : music.whole ? 'whole' : 'objectives';
   source.dataset.musicFollow = '';
-  source.onchange = () => set(source.value === 'off' ? steady(music) : following(music, source.value === 'objectives' ? undefined : source.value.slice(7), progress));
+  source.onchange = () => set(source.value === 'off' ? steady(music) : following(music, source.value.startsWith('memory:') ? source.value.slice(7) : undefined, progress, source.value === 'whole'));
   const box = el('div', { className: 'music-evolution' }, field('Évolue avec le joueur', source));
   if (!on) return box;
   const what = music.follow ? 'la valeur du compteur' : 'le nombre d’objectifs accomplis';
-  box.append(el('p', { className: 'hint' }, `Chaque piste entre et sort en fondu selon ${what}. ${music.follow
-    ? 'Une réaction d’Orchestrer fait avancer ce compteur.' : 'Les objectifs se règlent dans Réglages du niveau › Objectifs.'}`));
-  if (!music.follow && !progress.objectives) {
+  box.append(el('p', { className: 'hint' }, `Chaque piste entre et sort au début d’une mesure, selon ${what}. ${music.follow
+    ? 'Une réaction d’Orchestrer fait avancer ce compteur.' : music.whole
+      ? 'Ceux des autres niveaux du jeu comptent aussi. Un niveau testé seul ne compte que les siens.' : 'Les objectifs se règlent dans Réglages du niveau › Objectifs.'}`));
+  const bar = keyed(el('input', { type: 'number', min: '0.5', max: '16', step: '0.5', value: String(music.bar ?? 4) }), 'music-bar');
+  bar.dataset.musicBar = '';
+  bar.onchange = () => {
+    if (!bar.reportValidity() || bar.value === '') return;
+    const next = { ...music };
+    if (bar.valueAsNumber === 4) delete next.bar; else next.bar = bar.valueAsNumber;
+    set(next);
+  };
+  box.append(field('Temps par mesure', bar));
+  if (!music.follow && !music.whole && !progress.objectives) {
     const none = el('p', { className: 'hint', role: 'status' }, 'Ce niveau n’a pas encore d’objectif : seules les pistes du début jouent.');
     none.dataset.musicNoObjective = '';
     box.append(none);
