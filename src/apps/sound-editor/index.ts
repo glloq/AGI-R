@@ -30,6 +30,7 @@ import { LICENSE_LABELS } from './audio-import/sources';
 import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
 import { musicBrowser, type Tune } from './music-browser';
+import { progressOf, sameSteps } from './music-layers';
 import { musicPanel } from './music-panel';
 import { RONDE_DE_NUIT } from '../../content/ronde-de-nuit';
 import { audioProfileOf } from '../../content/audio-profiles';
@@ -182,6 +183,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   /** The point being put is a speaker that plays this music. */
   let placingMusic: Music | undefined;
   /** The music being tried (MUSIQUE-1): the speaker it is of, and since when. */
+  /** The player's progress the music of a speaker is heard at (MUSIQUE-5); absent: every track. */
+  let musicStage: { readonly id: string; readonly at: number } | undefined;
   let musicTried: { readonly id: string; readonly since: number; /** Heard from the list of ready tunes, not chosen: its id. */ readonly tune?: string } | undefined;
   /** The last tune asked in the list: a slower answer to an earlier click does nothing. */
   let tuneAsked = 0;
@@ -924,7 +927,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     if (!musicTried) return;
     const elapsed = (performance.now() - musicTried.since) / 1000;
     player.music({ id: entity?.id ?? LIBRARY_MUSIC, music, gain: (entity ? gainFromListener(entity) : 1) * level.valueAsNumber / 100, muffled: !!entity && muffledAtListener(entity),
-      light: !!audioProfileOf(designProfileOf(room.settings)).lightMusic, at: elapsed });
+      light: !!audioProfileOf(designProfileOf(room.settings)).lightMusic, at: elapsed, stage: musicStage?.id === entity?.id ? musicStage?.at : undefined });
   }
   function startMusic(room: Room, entity: Entity | undefined, music: Music, tune?: string) {
     if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
@@ -959,7 +962,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       if (asked === tuneAsked) status.textContent = `« ${tune.titre} » n’a pas pu être chargée : réessayez.`;
     }
   }
-  function chooseTune(tune: Tune, { room, entity }: NonNullable<ReturnType<typeof speakerNow>>, music: Music) {
+  function chooseTune(tune: Tune, { room, entity, mechanism }: NonNullable<ReturnType<typeof speakerNow>>, ready: Music) {
+    const music = sameSteps(ready, mechanism.music);
     // Already heard from its own list, it goes on without a break.
     if (musicTried?.tune === tune.id && musicTried.id === entity.id) musicTried = { id: musicTried.id, since: musicTried.since };
     else startMusic(room, entity, music);
@@ -1883,8 +1887,15 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
               startMusic(room, active, music);
               draw();
             },
+            stage: musicStage?.id === active.id ? musicStage.at : undefined,
+            hearAt: stage => {
+              musicStage = stage === undefined ? undefined : { id: active.id, at: stage };
+              const music = mechanism.music!;
+              if (trying) tryMusic(room, active, music); else { tuneAsked++; startMusic(room, active, music); }
+              draw();
+            },
             follow: music => { if (musicTried?.id === active.id && !musicTried.tune) tryMusic(room, active, music); },
-          }, keyed, tunes.element));
+          }, keyed, tunes.element, progressOf(room)));
           if (!mechanism.music) inspector.append(el('h4', {}, 'Mélodie'), composer);
           inspector.append(field('Altitude (m)', height));
           if (active.soundPurpose !== 'ambience') {

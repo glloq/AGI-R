@@ -665,7 +665,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const users = reactions().filter(item => reactionMemories(item).has(id));
     if (users.length) return host.report(`« ${memory?.label} » est utilisée par ${users.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces réactions.`);
     const displays = memoryDisplays(room.entities, id);
-    if (displays.length) return host.report(`« ${memory?.label} » est affichée par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
+    if (displays.length) return host.report(`« ${memory?.label} » est affichée ou suivie par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
     const spoken = spokenPlaces(room, id);
     if (spoken.length) return host.report(`« ${memory?.label} » est dite par une IA : ${spoken.join(', ')}. Retirez-la d’abord de ces textes, dans l’onglet ZIA.`);
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);
@@ -1841,9 +1841,6 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       iconButton('trash', 'Supprimer la réaction', { 'data-key': 'delete', class: 'rx-icon-button rx-danger' }, () => removeReaction(reaction.id)));
     fieldset.append(head);
     if (retarget?.reaction === reaction.id && choices.length) fieldset.append(retargetBox(reaction, choices));
-    fieldset.append(el('div', { class: 'rx-meta' }, el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' }))));
-    const puzzle = puzzleBox(reaction.group);
-    if (puzzle) fieldset.append(puzzle);
     fieldset.append(sentenceNode(reaction));
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));
     // Quand
@@ -1885,23 +1882,28 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         card.querySelector<HTMLButtonElement>('[data-rx-do-view][aria-checked="true"]')?.focus();
       }));
     }
-    doBlock.querySelector('h5')!.append(views);
+    doBlock.querySelector('h5')!.after(views);
     if (!reaction.lock && reaction.do.some(step => step.do === 'shot' || step.do === 'robot')) doBlock.append(lockField(reaction, true));
     fieldset.append(doBlock);
     // Options: folded, said in one line.
     const rerunNames: Readonly<Record<Rerun, string>> = { ignore: 'l’ignorer', restart: 'la recommencer', queue: 'la rejouer ensuite' };
-    const options = el('details', { class: 'rx-block rx-options', 'data-block': 'options' });
+    const options = el('details', { class: 'rx-options', 'data-block': 'options' });
     options.open = optionsOpen;
     options.ontoggle = () => { optionsOpen = options.open; };
-    options.append(el('summary', {}, el('span', { text: 'Options' }), el('small', { text: `relancée pendant qu’elle se déroule : ${rerunNames[reaction.rerun]} · ${reaction.once ? 'une seule fois par partie' : 'à chaque déclenchement'}${reaction.lock ? ` · prend la main : ${lockNames[reaction.lock]}` : ''}` })));
+    options.append(el('summary', {}, el('span', { text: 'Options' }), el('small', { text: `relancée pendant qu’elle se déroule : ${rerunNames[reaction.rerun]}${reaction.lock ? ` · prend la main : ${lockNames[reaction.lock]}` : ''}` })));
     options.append(el('label', { class: 'auto-field' }, 'Si elle est relancée pendant qu’elle se déroule : ',
       select('rerun', rerunModes.map(mode => [mode, rerunNames[mode]] as const), reaction.rerun, rerun => changeReaction(item => ({ ...item, rerun: rerun as Rerun })), 'Relance')));
     const once = el('input', { type: 'checkbox', 'data-key': 'once' });
     once.checked = reaction.once === true;
     once.onchange = () => changeReaction(item => { const rest = without(item, 'once'); return once.checked ? { ...rest, once: true } : rest; });
-    options.append(el('label', { class: 'rx-check' }, once, 'une seule fois par partie'));
     options.append(lockField(reaction));
-    fieldset.append(options);
+    // ORCH-FICHE (docs/239): how often is asked of most reactions, so it stays in sight; the rest is folded beside it.
+    fieldset.append(el('section', { class: 'rx-block rx-times', 'data-block': 'times' }, el('h5', {}, el('span', { text: 'Combien' })),
+      el('div', { class: 'rx-times-row' }, el('label', { class: 'rx-check' }, once, 'une seule fois par partie'), options)));
+    // Its name in the puzzle, and the puzzle's objects: last, they are rarely changed.
+    fieldset.append(el('div', { class: 'rx-meta' }, el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' }))));
+    const puzzle = puzzleBox(reaction.group);
+    if (puzzle) fieldset.append(puzzle);
     box.append(fieldset);
     if (testing) {
       const world = host.world();
@@ -2015,7 +2017,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const matches = (value: string) => !text || value.toLowerCase().includes(text);
     const shown = editing() ? selectedObject()?.id ?? host.selected() : undefined;
     const world = testing ? host.world() : undefined;
-    const warnings = reactionWarnings(room);
+    const level = room, warnings = reactionWarnings(level, () => levelLogic(level).sent);
     const groups = new Map<string, Reaction[]>();
     for (const reaction of reactions()) {
       if (onlySelected && shown !== undefined && !objectRoles(reaction, shown).size) continue;

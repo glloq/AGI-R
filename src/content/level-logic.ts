@@ -70,7 +70,7 @@ export interface LogicLine {
 
 export interface LogicSection { readonly system: LogicSystem; readonly title: string; readonly lines: readonly LogicLine[] }
 export interface LogicWarning { readonly text: string; readonly open?: LogicOpen | undefined }
-export interface LevelLogic { readonly sections: readonly LogicSection[]; readonly warnings: readonly LogicWarning[]; readonly total: number }
+export interface LevelLogic { readonly sections: readonly LogicSection[]; readonly warnings: readonly LogicWarning[]; readonly total: number; /** The messages something sends: reactions, dialogues, keywords, terminals. */ readonly sent: ReadonlySet<string> }
 
 export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
   builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal', dialogue: 'Dialogues des IA',
@@ -280,7 +280,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   for (const item of spokenLines) for (const id of textMemories(item.text)) add(readers, id, item.where);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
-  for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (affichée)`);
+  for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (${entity.mechanism?.type === 'speaker' ? 'musique' : 'affichée'})`);
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
   const memoryLines: LogicLine[] = memories.map(memory => {
     const w = writers.get(memory.id) ?? [];
@@ -390,7 +390,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     ['reaction', reactionLines], ['rule', ruleLines], ['builtin', builtinLines], ['animation', animationLines], ['terminal', terminalLines],
     ['dialogue', dialogueLines], ['memory', memoryLines], ['message', messageLines], ['objective', objectiveLines],
   ] as const).filter(([, lines]) => lines.length).map(([system, lines]) => ({ system, title: logicSystemTitles[system], lines }));
-  return { sections, warnings, total: sections.reduce((sum, section) => sum + section.lines.length, 0) };
+  return { sections, warnings, total: sections.reduce((sum, section) => sum + section.lines.length, 0), sent: new Set(senders.keys()) };
 }
 
 function ruleLine(room: LogicRoom, sentence: Sentence, group: string): LogicLine {

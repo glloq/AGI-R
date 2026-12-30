@@ -168,3 +168,10 @@ points et angles limités pour l'optique, nombre d'outils limité…). Ce que la
 4. **La vue** : l'arcade s'ouvre dans la fenêtre 2D commune ; les familles 3D garderont la même
    coque (titre, ✕, statut, Fermer) mais une caméra bloquée sur l'objet au lieu du canevas.
 5. Rien n'est écrit pour ces familles tant que greg n'a pas choisi la première.
+
+
+## INTERLOCK — plaques captives (2026-12-29)
+
+Borne G2, groupe Logique, identifiant stable `interlock`. Douze axes fixes sur une surface de 9 × 7 cellules. Tourner de ±90° une plaque : si sa position finale touche une autre plaque ou la limite du cadre, la rotation est refusée, et l’obstacle est indiqué. L’empreinte cible ne fixe pas l’identité des plaques : la couverture exacte de toutes ses cellules suffit. Les zones de dégagement peuvent être occupées provisoirement. Aucun moteur physique supplémentaire ; une future animation 3D pourra soulever la came pendant le quart de tour.
+
+Six difficultés via la taille existante : 8, 14, 20, 28, 32 et 44 coups au minimum. La graine choisit un départ certifié par recherche en largeur depuis la cible. Les trois géométries possèdent une seule couverture complète dans leur composante accessible ; chaque rotation valide est réversible. L’indice (H) calcule un mouvement optimal à la demande ; U annule, T montre le plan cible, R inverse le sens. Pas de limite de temps ni de défaite. Le jeu se charge dans la fenêtre commune à la demande, sans nouvelle famille de runtime.

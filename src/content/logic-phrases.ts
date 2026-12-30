@@ -37,7 +37,7 @@ export function phraseWarnings(room: Room, logic: LevelLogic): ReadonlyMap<strin
     if (!list.includes(text)) list.push(text);
     found.set(key, list);
   };
-  for (const item of reactionWarnings(room)) add(item.reaction === undefined ? undefined : `reaction:${item.reaction}`, item.text);
+  for (const item of reactionWarnings(room, () => logic.sent)) add(item.reaction === undefined ? undefined : `reaction:${item.reaction}`, item.text);
   for (const item of logic.warnings) add(openKey(item.open), item.text);
   return found;
 }
@@ -122,10 +122,11 @@ export interface PhraseStory {
   readonly starts: readonly string[];
   readonly effects: readonly string[];
 }
+export const capital = (text: string) => text.replace(/^./u, first => first.toUpperCase());
 /** A name or a step in the few words of a card: no quotes, no note in brackets, cut at a word. */
 function brief(text: string): string {
-  const said = text.replace(/[«»]\s?/g, '').replace(/\s*\([^()]*\)/g, '').replace(/\s+/g, ' ').trim() || text;
-  return said.length <= 40 ? said : said.slice(0, 40).replace(/\s+\S*$/, '') + '…';
+  const said = capital(text.replace(/[«»]\s?/g, '').replace(/\s*\([^()]*\)/g, '').replace(/\s+/g, ' ').trim() || text);
+  return said.length <= 40 ? said : said.slice(0, 40).replace(/[\s,;:.…]+\S*$/, '') + '…';
 }
 
 /** The story of what stands alone. */
@@ -181,7 +182,7 @@ export function phraseStories(room: Room, phrases: readonly LogicPhrase[]): Phra
       if (!to.length && !says) others.add(brief(phrase.does.find(text => !/^(Attendre|Si) /.test(text)) ?? phrase.does[0] ?? ''));
     }
     // A block called by the others starts nothing by itself.
-    if (starts.size > 1) starts.delete(CALLED);
+    if (starts.size > 1) starts.delete(capital(CALLED));
     const effects = [...objectsDone, ...messages ? [`${messages} message${messages > 1 ? 's' : ''}`] : [], ...others].filter(Boolean);
     return { ...story, phrases: list, starts: [...starts], effects };
   });

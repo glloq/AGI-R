@@ -1,5 +1,6 @@
 import { levelIssues, type LevelIssue } from './level-checks';
 import { levelJourney } from './level-journey';
+import { levelLosses } from './level-losses';
 import { levelLogic, type LogicOpen } from './level-logic';
 import { levelEnds, outsideRooms, outsideText, roomsOutOfReach, shortTimers } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
@@ -74,6 +75,8 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   }
   // docs/230: a key behind its own door, or behind another one that stays shut.
   for (const { label, why } of (levelJourney(room)?.stuck ?? []).slice(0, STUCK_ISSUES)) items.push({ severity: 'warning', text: `« ${label} » ne s’ouvrira jamais : ${why}.`, open: { at: 'journey' } });
+  // docs/240: what the level cannot end without, and the player may lose for good.
+  for (const { entity, text } of levelLosses(room).slice(0, LOSS_ISSUES)) items.push({ severity: 'warning', text, entity });
   // LIENS-36: a laser target, or a reaction to a shot, in a level where nothing fires.
   if (!firesLaser(room)) {
     const target = room.entities.some(entity => entity.mechanism?.type === 'projector') ? undefined : room.entities.find(entity => entity.mechanism?.type === 'receiver');
@@ -96,6 +99,8 @@ export function levelReview(room: Room): readonly ReviewItem[] {
 }
 /** At most this many doors whose key is out of reach. */
 export const STUCK_ISSUES = 5;
+/** At most this many needed objects that may be lost. */
+export const LOSS_ISSUES = 5;
 /** At most this many passages too small for R-01, the smallest first; the others are counted in one more line. */
 export const PASSAGE_ISSUES = 6;
 

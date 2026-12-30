@@ -4,6 +4,7 @@ import type { MachineJoint } from '../../content/machine-joints';
 import type { PartShape } from '../../content/parts';
 import { beaconLamps, fittingsMesh } from './fittings';
 import { BodyDrive } from './body-drive';
+import { CopyTravel } from './copy-travel';
 import { JointDrive } from './joint-drive';
 import { Mesher, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, shades, skin, type Builder } from './parts';
@@ -270,4 +271,4 @@ export class Machine implements KitRig {
   }
 }
 
-export const rigOf = (model: Model, joints: readonly MachineJoint[] = []) => (spec: KitRigSpec): KitRig => new Machine(model, joints, spec);
+export const rigOf = (model: Model, joints: readonly MachineJoint[] = [], id = '') => (spec: KitRigSpec): KitRig => spec.model && model.does === 'travels' ? new CopyTravel(id, spec) : new Machine(model, joints, spec);

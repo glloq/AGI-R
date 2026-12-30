@@ -368,7 +368,7 @@
 .rx-block[data-block="if"] { --rx-color: var(--rx-if); }
 .rx-block[data-block="do"] { --rx-color: var(--rx-do); }
 .rx-block[data-block="memory"] { --rx-color: var(--rx-memory); }
-.rx-block[data-block="options"] { --rx-color: #5c6f7c; }
+.rx-block[data-block="times"], .rx-options { --rx-color: #8fa3b8; }
 .rx-block h5, .rx-options summary { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--rx-color); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .rx-block h5 .rx-ico { width: 20px; height: 20px; background: none; color: var(--rx-color); }
 .rx-block h5 small, .rx-options summary small { color: var(--muted); font-size: .74rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
@@ -830,7 +830,6 @@
 .auto-reaction-slot .rx-reaction > .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr); }
 .auto-reaction-slot .rx-reaction > .rx-fields > :is([data-block="when"], [data-block="if"]) { grid-column: 1; }
 .auto-reaction-slot .rx-sentence { order: 10; }
-.auto-reaction-slot .rx-options { order: 11; }
 .rx-work[data-docked] { display: block; flex: none; min-height: auto; }
 .rx-work[data-docked] .rx-card { padding-inline: 6px; overflow: visible; flex: none; }
 .rx-work[data-docked] [data-rx-list-toggle] { display: none; }
@@ -1093,3 +1092,26 @@
 /* What « À vérifier » above the sentences says is not said again at the right; the other checks stay. */
 .studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks :is([data-review-logic], h4 > span) { display: none; }
 .studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks:not(:has(li:not([data-review-logic]))) > :is(h4, ul) { display: none; }
+
+/* ORCH-FICHE (docs/239): the card under a sentence, as four lines: its word at the left, what is set at the right. */
+.rx-block > .rx-views { justify-self: end; width: fit-content; margin: 6px 0 0 auto; }
+.rx-times-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.rx-times-row > .rx-options[open] { flex: 1 1 100%; }
+.auto-reaction-slot { container-type: inline-size; }
+.auto-reaction-slot .rx-block { padding: 8px 2px; border: 0; border-top: 1px solid #263844; border-radius: 0; background: none; display: flex; flex-direction: column; }
+.auto-reaction-slot .rx-block h5 small { display: none; }
+.auto-reaction-slot .rx-row :is(select, input[type="text"], .rx-number) { height: 30px; font-size: .92rem; }
+.auto-reaction-slot .rx-add { font-size: .9rem; }
+@container (min-width: 560px) {
+  .auto-reaction-slot .rx-block { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: start; }
+  .auto-reaction-slot .rx-block > h5 { grid-row: 1 / span 9; margin: 6px 0 0; }
+  .auto-reaction-slot .rx-block > :not(h5) { grid-column: 2; }
+}
+/* Reached by Tab right after the heading, shown under the actions. */
+.auto-reaction-slot .rx-views { order: 1; }
+/* The sentence is said just above, and its bar holds nothing else than two buttons. */
+.phrases .auto-reaction-slot .rx-sentence { display: none; }
+.phrases .auto-reaction-slot { position: relative; }
+.phrases .auto-reaction-head { position: absolute; top: 9px; right: 10px; z-index: 1; padding: 0; border: 0; }
+.phrases .auto-reaction-head strong { display: none; }
+.phrases .auto-reaction-slot .rx-head { padding-right: 160px; }

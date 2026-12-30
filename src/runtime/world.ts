@@ -142,7 +142,7 @@ function place(out: Position | undefined, x: number, y: number, z: number): Posi
 }
 const ORIGIN: Readonly<Position> = [0, 0, 0];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
-const INVENTORY_CAPACITY = 4;
+export const INVENTORY_CAPACITY = 4;
 /**
  * A room without pushed blocks nor weight plates: what the world asks of them, answered empty,
  * without their code (ADR 0151). Nothing else is ever called: there is no block to push or carry.
@@ -987,7 +987,7 @@ export class World {
       layers: this.layers, holes: this.pits, locate: entity => this.position(entity),
       // R-01 on it is no obstacle; a robot told to stay, or that queues on a production line, waits.
       robot: entity => (this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ? undefined : [this.player[0], this.player[1], this.player[2], this.size.radius, this.body.height]),
-      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true,
+      stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true || this.couriers?.drives(id) === true, pace: entity => this.paceOf(entity),
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
       layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,
@@ -3568,6 +3568,11 @@ export class World {
 
   /** Whether a speaker plays its music now (MUSIQUE-1, docs/136). */
   musicOn(id: string) { return this.speakers.musicOn(id, this.inputValue(id, 'in')); }
+
+  /** How far the player is for a music that follows (MUSIQUE-5, docs/243): its counter, else the objectives achieved. */
+  musicStage({ follow }: { readonly follow?: string | undefined }) {
+    return follow === undefined ? this.objectiveCheck?.proven.length ?? 0 : Number(this.reactions?.memory(follow) ?? 0);
+  }
 
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {

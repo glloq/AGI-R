@@ -30,6 +30,8 @@ export interface LevelPassage {
   /** Doubt: the plan only shows that they touch. */
   readonly unsure?: true;
   readonly gates: readonly PassageGate[];
+  /** How wide an opening is (m), from jamb to jamb. */
+  readonly width?: number;
   /** « conduit nord »: the name of a duct on the way. */
   readonly name?: string;
 }
@@ -65,7 +67,7 @@ export function ductSidePlace(plan: FloorPlan): (duct: Duct, side: number) => st
 }
 
 type Rect = { x: number; z: number; width: number; depth: number };
-type Way = Partial<Pick<LevelPassage, 'oneWay' | 'noReturn' | 'unsure' | 'gates' | 'name'>>;
+type Way = Partial<Pick<LevelPassage, 'oneWay' | 'noReturn' | 'unsure' | 'gates' | 'name' | 'width'>>;
 
 export interface PlanStoreys {
   readonly storeys: readonly FloorPlan[];
@@ -113,7 +115,7 @@ export function levelPassages(room: Pick<Room, 'entities' | 'floorPlan'>): Level
         const [along, across, half, thick] = axis === 'x' ? [x, z, w / 2, d / 2] : [z, x, d / 2, w / 2];
         return Math.abs(across - line) < thick + 0.15 && y - h / 2 < base + 0.3 && y + h / 2 > base + 0.3 && Math.min(to, along + half) - Math.max(from, along - half) > (to - from) / 2;
       });
-      add('opening', segment.before?.id, segment.after?.id, { gates: [...door ? gate(`plan-door-${door.id}`) : [], ...filling.map(entity => ({ entity: entity.id }))] });
+      add('opening', segment.before?.id, segment.after?.id, { width: to - from, gates: [...door ? gate(`plan-door-${door.id}`) : [], ...filling.map(entity => ({ entity: entity.id }))] });
     }
   }
   for (const stairs of plan.stairs) {

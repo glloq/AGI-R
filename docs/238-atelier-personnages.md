@@ -112,7 +112,7 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 - **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
 - **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
 - **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
-- **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux.
+- **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux. ▶ montre ce fondu depuis la pose de repos ; une étape choisie se voit telle quelle.
 - **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
 - **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Ce qui mène à une humeur suit quand cela parle du personnage lui-même (un tir reçu, R-01 qu'il voit) ou du temps ; ce qui parle d'autres objets reste à choisir.
 - **Son coût** : triangles du corps, clés de ses mouvements, place dans le fichier du niveau.
@@ -136,8 +136,8 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Neuf gestes tout faits** (`content/mobile-gestures.ts`) : saluer, oui, non, sursauter, sautiller, pirouette, regarder autour, trembler, bouder. « + Ajouter un geste tout fait » en fait une animation du niveau, à modifier étape par étape.
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
 - **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
-- Une copie faite dans Meshs n'a pas ces articulations, et ne remarque pas R-01.
+- **Une copie faite dans Meshs** garde tout cela : son trajet, ses quatre articulations, et ses roues ou ses hélices qui tournent quand il avance (`rendering/kit/copy-travel.ts`). « Ouvrir dans Meshs », puis « Publier », la met à la place du robot, même quand il a un trajet. Avant ROBOTS-6, une copie posée sur un trajet glissait sans se tourner : elle fait maintenant face à sa route.
 
 ## 11. Pas encore fait
 
-Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.
+Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

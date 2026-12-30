@@ -54,8 +54,8 @@ describe('trajet d’un robot mobile', () => {
     const clip = routeClip('r', signal, { model: 'agv' });
     expect([clip.loop, clip.autoplay]).toEqual(['none', false]);
     expect(routeClip('r', signal, { model: 'desk' })).toEqual(routeClip('r', signal));
-    // An imported model dressed over it is no robot of the kit any more.
-    expect(mobileRobot({ model: 'agv', importedModel: 'autre' })).toBeUndefined();
+    // A copy of it made in Meshs goes its way as it did.
+    expect(mobileRobot({ model: 'agv', importedModel: 'autre' } as object)).toBeDefined();
   });
 
   it.each(Object.keys(MOBILE_ROBOTS))('%s posé depuis les Outils accepte son premier trajet', model => {

@@ -11,6 +11,11 @@ const FAMILIES: readonly MusicInstrument[] = ['piano', 'cloche', 'orgue', 'piano
 export const instrumentOf = (part: MidiPart): MusicInstrument => part.channel === 9 ? 'batterie' : part.program === 38 || part.program === 39 ? 'basse-synthe'
   : part.program === 42 ? 'violoncelle' : FAMILIES[part.program >> 3]!;
 
+/** A name as its program wrote it: UTF-8, or the Latin-1 of older ones. */
+const words = (bytes: Uint8Array) => {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return String.fromCharCode(...bytes); }
+};
+
 /** Reads a MIDI file (formats 0 and 1): one part per track and channel, tempo changes and pedal kept. */
 export function readMidi(bytes: Uint8Array): MidiFile {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -46,7 +51,7 @@ export function readMidi(bytes: Uint8Array): MidiFile {
         const type = bytes[pos++]!;
         const size = vlq();
         if (type === 0x51 && size === 3) tempos.push({ tick, micros: bytes[pos]! << 16 | bytes[pos + 1]! << 8 | bytes[pos + 2]! });
-        if (type === 3) name.value ||= text(pos, pos + Math.min(size, 40)).replace(/[^\x20-\x7e\xa0-\xff]/g, '').trim();
+        if (type === 3) name.value ||= words(bytes.subarray(pos, pos + size)).slice(0, 40).replace(/[^\x20-\x7e\xa0-\xff]/g, '').trim();
         pos += size;
       } else if (byte >= 0xf0) {
         pos += vlq();

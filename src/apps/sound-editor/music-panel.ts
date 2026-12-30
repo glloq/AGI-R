@@ -4,6 +4,7 @@ import { readNotes } from '../../content/music-notes';
 import { el, field } from '../dom';
 import { musicBytes } from './music-cost';
 import { busiest, musicOf, readMidi, type MidiFile } from './midi-file';
+import { evolutionFields, layerFields, sameSteps, type Progress } from './music-layers';
 import { MUSIC_INSTRUMENT_LABELS, MUSIC_STYLES, MUSIC_STYLE_IDS, styled, styleOf, type MusicStyle } from './music-styles';
 
 /** The file a music was imported from while the Lab stays open: its other parts can still be chosen. */
@@ -30,10 +31,12 @@ export function musicPanel(
   music: Music | undefined,
   light: boolean,
   change: (next: Music | undefined) => void,
-  listen: { readonly playing: boolean; toggle(music: Music): void; follow(music: Music): void },
+  listen: { readonly playing: boolean; toggle(music: Music): void; follow(music: Music): void; /** The player's progress it is heard at; undefined: every track. */ readonly stage: number | undefined; hearAt(stage: number | undefined): void },
   keyed: <T extends HTMLElement>(control: T, key: string) => T,
   /** The list of ready tunes, kept by the workshop from one drawing to the next. */
   tunes: HTMLElement,
+  /** What the level offers a music that changes with the player (MUSIQUE-5). */
+  progress: Progress,
 ) {
   const box = el('div', { className: 'music-panel' });
   box.dataset.musicPanel = '';
@@ -47,7 +50,7 @@ export function musicPanel(
     try {
       const read = readMidi(new Uint8Array(await chosen.arrayBuffer()));
       const kept = busiest(read);
-      const next = musicOf(read, kept, (music && styleOf(music)) ?? 'atelier', chosen.name.replace(/\.midi?$/i, ''));
+      const next = sameSteps(musicOf(read, kept, (music && styleOf(music)) ?? 'atelier', chosen.name.replace(/\.midi?$/i, '')), music);
       imported = { file: read, kept, notes: notesOf(next) };
       refusal = '';
       const loop = !music || music.loop;
@@ -111,7 +114,7 @@ export function musicPanel(
     instrument.onchange = () => patch({ instrument: instrument.value as MusicInstrument });
     const gain = slider(`music-gain-${index}`, 0, 1.5, 0.05, track.gain ?? 1, value => patch({ gain: value }));
     gain.ariaLabel = `Volume : ${name}`;
-    const row = el('div', { className: 'music-track', role: 'group', ariaLabel: name }, el('b', {}, name), heard, instrument, gain);
+    const row = el('div', { className: 'music-track', role: 'group', ariaLabel: name }, el('b', {}, name), heard, instrument, gain, ...layerFields(music, index, progress, set, keyed));
     if (source && source.file.parts.length > music.tracks.length) {
       const part = keyed(el('select', { ariaLabel: `Piste du fichier : ${name}` }, ...source.file.parts.map((item, k) => el('option', { value: String(k) }, `${item.name || `Piste ${k + 1}`} (${item.notes.length} notes)`))), `music-part-${index}`);
       part.value = String(source.kept[index]);
@@ -120,7 +123,7 @@ export function musicPanel(
         try {
           const chosen = Number(part.value);
           const [made] = musicOf(source.file, [chosen], styleOf(music) ?? 'atelier').tracks;
-          const next = { ...music, tracks: music.tracks.map((item, k) => k === index ? made! : item) };
+          const next = { ...music, tracks: music.tracks.map((item, k) => k === index ? { ...item, name: made!.name, instrument: made!.instrument, gain: made!.gain, notes: made!.notes } : item) };
           imported = { ...source, kept: source.kept.map((item, k) => k === index ? chosen : item), notes: notesOf(next) };
           set(next);
         } catch (error) { report.textContent = error instanceof Error ? error.message : 'Piste illisible.'; }
@@ -139,7 +142,7 @@ export function musicPanel(
   summary.dataset.musicSummary = '';
   box.append(
     el('p', { className: 'music-title' }, music.title ?? 'Musique sans titre'), play, summary, tunes,
-    field('Style', style), field('Lecture', loop), how,
+    field('Style', style), field('Lecture', loop), how, evolutionFields(music, progress, set, listen, keyed),
     el('div', { className: 'music-tracks' }, ...tracks),
     field(`Tempo (${Math.round(music.tempo)} / min)`, tempo), field(`Écho (${Math.round((music.echo ?? 1) * 100)} %)`, echo),
     field('Remplacer par un fichier (.mid)', file), report, remove,

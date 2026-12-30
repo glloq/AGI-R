@@ -808,4 +808,4 @@ export const decorLot37Builders = {
 
 /** What an animation can hold in them (lot JOINTS-1). */
 const joints: Readonly<Record<string, readonly MachineJoint[] | undefined>> = MACHINE_JOINTS;
-export const decorLot37Rigs = Object.fromEntries(Object.entries(models).filter(([, model]) => model !== stand).map(([id, model]) => [id, rigOf(model, joints[id])]));
+export const decorLot37Rigs = Object.fromEntries(Object.entries(models).filter(([, model]) => model !== stand).map(([id, model]) => [id, rigOf(model, joints[id], id)]));

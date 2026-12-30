@@ -1,5 +1,5 @@
-import { logicSystemTitles, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
-import { openKey, phraseGroups, phraseStories, phraseWarnings, type LogicPhrase, type PhraseStory } from '../../content/logic-phrases';
+import { logicSystemTitles, type LevelLogic, type LogicLine, type LogicRole, type LogicSystem } from '../../content/level-logic';
+import { capital, LONE_STORY, openKey, phraseGroups, phraseStories, phraseWarnings, type LogicPhrase, type PhraseStory, type SpokenLine } from '../../content/logic-phrases';
 import { sentenceParts } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { onNodeHover } from './node-hover';
@@ -13,7 +13,7 @@ export interface PhrasesHost {
   /** Called when a filter changes: the list is drawn again. */
   redraw(): void;
   /** The line under the pointer or the keyboard; none: no longer any. */
-  light(line?: LogicLine): void;
+  light(line?: SpokenLine): void;
 }
 export interface PhrasesView {
   readonly room: Room;
@@ -36,6 +36,9 @@ const OPEN_ROWS = 14;
 const FEW = 8;
 /** Names said on each side of a card; the others are counted. */
 const SAID_NAMES = 2;
+/** Up to this many sentences that stand alone: shown as they are, a card « Autres » would only hide them. */
+const FEW_ALONE = 3;
+const direct = (item: PhraseStory) => item.id === LONE_STORY && item.phrases.length <= FEW_ALONE;
 /** What does not start by « Quand »: the values, messages and movements the chains share. */
 const PARTS: readonly LogicSystem[] = ['memory', 'message', 'dialogue', 'terminal', 'animation', 'objective', 'builtin'];
 
@@ -67,6 +70,8 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   let check = false, near = false, flat = false;
   /** The card opened: its room and its story. */
   let story: { readonly piece: string; readonly id: string } | undefined;
+  /** The card opened is on screen: a filter shows the sentences of all of them. */
+  let seen = false;
   /** What the cards now show, for the summary. */
   let told: readonly { readonly piece: string; readonly stories: readonly PhraseStory[] }[] = [];
   const back = button('', { class: 'story-back', 'data-story-back': '' }, () => { host.close(); story = undefined; host.redraw(); });
@@ -79,14 +84,16 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   let written: string | undefined;
   search.oninput = () => host.redraw();
 
-  function fillRow(row: HTMLButtonElement, phrase: LogicPhrase, open: boolean, mine: boolean) {
+  function fillRow(row: HTMLButtonElement, phrase: LogicPhrase, open: boolean, mine: boolean, title?: string) {
     const { line } = phrase;
     row.setAttribute('aria-expanded', String(open));
     row.toggleAttribute('data-off', !!line.off);
     row.toggleAttribute('data-near', mine);
     row.dataset.lead = phrase.lead === 'Quand' ? 'when' : 'while';
     row.onclick = () => (row.getAttribute('aria-expanded') === 'true' ? host.close() : host.open(line));
-    const name = line.system === 'reaction' ? (line.group ? `${line.group} · ` : '') + line.label : 'Lien d’état';
+    // Its group is said once: by the title of the card opened, by the name itself (« ZIA : … »), or in front.
+    const own = line.group && line.label.toLowerCase().startsWith(line.group.toLowerCase() + ' : ') ? line.label.slice(line.group.length + 3) : line.label;
+    const name = line.system !== 'reaction' ? 'Lien d’état' : line.group && line.group === title ? capital(own) : (line.group ? `${line.group} · ` : '') + capital(own);
     const does = el('span', { class: 'phrase-do' }, el('i', { text: '→ ' }));
     phrase.does.forEach((text, index) => does.append(index ? ', puis ' : '', ...named(text)));
     if (phrase.more) does.append(` … et ${phrase.more} autre${phrase.more > 1 ? 's' : ''}`);
@@ -95,7 +102,9 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
         phrase.only ? el('span', { class: 'phrase-only' }, el('i', { text: ', seulement si ' }), ...named(phrase.only)) : undefined),
       does,
       el('span', { class: 'phrase-tags' }, phrase.once ? el('em', { text: '1 fois', title: 'Une seule fois par partie' }) : undefined, line.off ? el('em', { text: 'Désactivée' }) : undefined));
-    for (const text of phrase.warnings) row.append(el('span', { class: 'phrase-warning', text: '⚠ ' + text }));
+    // Under its own sentence, a check does not say its name again.
+    const subject = `« ${line.label} »`;
+    for (const text of phrase.warnings) row.append(el('span', { class: 'phrase-warning', text: '⚠ ' + (text.startsWith(subject) ? capital(text.slice(subject.length).replace(/^\s*:?\s*/, '')) : text) }));
   }
   function section(id: string, title: string, count: string, warned: number, open: boolean, fixed: boolean) {
     let box = sections.get(id);
@@ -129,7 +138,16 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
   let said = new Map<string, LogicLine>();
   const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-phrase], [data-phrase-part]') ?? undefined : undefined);
   const lineOf = (row?: HTMLElement) => row && said.get(row.dataset.phrase ?? row.dataset.phrasePart!);
-  onNodeHover(list, target => host.light(lineOf(rowOf(target ?? null))));
+  /** A card lights the objects of all its sentences (docs/239). */
+  const storyOf = (target: EventTarget | null): SpokenLine | undefined => {
+    const key = target instanceof Element ? target.closest<HTMLElement>('[data-story]')?.dataset.story : undefined;
+    const item = key === undefined ? undefined : told.flatMap(({ piece, stories }) => stories.filter(one => `${piece}/${one.id}` === key))[0];
+    if (!item) return undefined;
+    const objects = new Map<string, Set<LogicRole>>();
+    for (const phrase of item.phrases) for (const [id, roles] of phrase.line.objects) objects.set(id, new Set([...objects.get(id) ?? [], ...roles]));
+    return { system: 'story', key: key!, objects };
+  };
+  onNodeHover(list, target => host.light(lineOf(rowOf(target ?? null)) ?? storyOf(target ?? null)));
 
   list.addEventListener('keydown', event => {
     if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || !(event.target instanceof HTMLElement) || !event.target.matches('[data-phrase], [data-phrase-part]')) return;
@@ -146,8 +164,8 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
     /** Another part of the level: the filters of the last one would hide it. */
     clear() { search.value = ''; check = near = false; story = undefined; },
     /** The stories of a room, for the summary; none when its sentences are few. */
-    stories: (piece: string) => told.find(item => item.piece === piece)?.stories ?? [],
-    get story() { return story; },
+    stories: (piece: string) => told.find(item => item.piece === piece)?.stories.filter(item => !direct(item)) ?? [],
+    get story() { return seen ? story : undefined; },
     openStory(piece: string, id: string) { search.value = ''; check = near = flat = false; story = { piece, id }; host.redraw(); },
     /** Only what names the object chosen in the view. */
     about() { search.value = ''; check = false; near = true; host.redraw(); },
@@ -175,10 +193,11 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
       // The settings opened (a reaction just written, a line of the checks) stand in their story.
       if (!whole && card?.key !== undefined) for (const { piece, stories } of told) {
         const holds = stories.find(item => item.phrases.some(phrase => phrase.key === card.key));
-        if (holds) story = { piece, id: holds.id };
+        if (holds) story = direct(holds) ? undefined : { piece, id: holds.id };
       }
       const opened = whole ? undefined : told.find(item => item.piece === story?.piece)?.stories.find(item => item.id === story!.id);
       if (!whole && !opened) story = undefined;
+      seen = !!opened;
       const inStory = opened && new Set(opened.phrases.map(phrase => phrase.key));
       all.textContent = `${cards ? 'Toutes les phrases' : 'Toutes'} ${chains.length}`;
       grouped.hidden = !cards;
@@ -209,20 +228,17 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
         const fits = !!stories || !count || count + group.phrases.length <= OPEN_ROWS;
         if (fits) count += group.phrases.length;
         const fixed = filtering || view.narrow || holds || !!opened;
-        const box = section('piece:' + group.id, group.label, plural(group.phrases.length, 'réaction'), group.phrases.filter(phrase => phrase.warnings.length).length, fixed || (folded.get('piece:' + group.id) ?? fits), fixed);
+        const box = section('piece:' + group.id, group.label, plural(group.phrases.length, 'phrase'), group.phrases.filter(phrase => phrase.warnings.length).length, fixed || (folded.get('piece:' + group.id) ?? fits), fixed);
         box.toggleAttribute('data-story-open', !!opened);
-        if (stories) {
-          arrange(box.querySelector<HTMLElement>('.phrase-rows')!, [el('div', { class: 'stories' }, ...stories.map(item => storyCard(group.id, item)))]);
-          wanted.push(box);
-          continue;
-        }
         const inside: HTMLElement[] = [];
-        for (const phrase of group.phrases) {
+        const carded = stories?.filter(item => !direct(item)) ?? [];
+        if (carded.length) inside.push(el('div', { class: 'stories' }, ...carded.map(item => storyCard(group.id, item))));
+        for (const phrase of stories ? stories.filter(direct).flatMap(item => item.phrases) : group.phrases) {
           let row = rows.get(phrase.key);
           if (!row) rows.set(phrase.key, row = button('', { class: 'phrase', 'data-phrase': phrase.key }));
           alive.add(phrase.key);
           const open = card?.key === phrase.key;
-          fillRow(row, phrase, open, !!selected && phrase.line.objects.has(selected.id));
+          fillRow(row, phrase, open, !!selected && phrase.line.objects.has(selected.id), opened?.label);
           inside.push(row);
           if (open) { inside.push(card.slot); placed = true; }
         }

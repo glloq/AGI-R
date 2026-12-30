@@ -69,6 +69,24 @@ describe('robot qui contourne (ROBOTS-2)', () => {
     expect(far(run(new World(hall({ points, legs: [{ wait: 2 }] }, [], at)), 12))).toBeLessThan(0);
     expect(far(run(new World(hall({ points }, [], at)), 14))).toBeCloseTo(3, 2);
   });
+  it('un détour va à la vitesse de son mode ; en panne, il s’arrête en plein détour', () => {
+    let seconds = 0;
+    const plain = new World(hall());
+    for (; Math.abs(agv(plain)[2]!) < 0.2; seconds += 1 / 30) plain.step(0, 0, 1 / 30);
+    const during = (modeTraits: object) => {
+      const base = hall(), world = new World(roomSchema.parse({ ...base, memories: [{ id: 'mode', label: 'Mode', kind: 'steps', values: ['Normal', 'Autre'] }],
+        entities: base.entities.map(item => (item.id === 'agv' ? { ...item, modes: 'mode', modeTraits: { Autre: modeTraits } } : item)),
+        reactions: [{ id: 'r', label: 'Change', when: [{ on: 'level-starts' }], do: [{ do: 'wait', seconds: Math.round(seconds * 10) / 10 }, { do: 'set-memory', memory: 'mode', value: 'Autre' }] }] }));
+      run(world, seconds + 0.2);
+      const way = run(world, 0.4);
+      expect(Math.abs(way[0]![1])).toBeGreaterThan(0.1);
+      // Its fastest tick: at a corner it only turns.
+      return Math.max(...way.slice(1).map(([x, z], index) => Math.hypot(x - way[index]![0], z - way[index]![1]))) * 30;
+    };
+    expect(during({ speed: 1 })).toBeCloseTo(1);
+    expect(during({ speed: 0.5 })).toBeCloseTo(0.5);
+    expect(during({ out: 'broken' })).toBeCloseTo(0);
+  });
   it('sur signal, rappelé en plein détour : il rentre', () => {
     const world = new World(hall({ mode: 'signal', on: 'levier' }, [box('levier', [-5, 1, -2.9], [0.2, 0.2, 0.1], { solid: false, mechanism: { type: 'switch', initial: false } })]));
     world.force('levier', true);

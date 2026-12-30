@@ -5,7 +5,7 @@ Date : 2026-12-24. Lot MUSIQUE-3 (docs/185).
 ## Décision
 
 - La source unique d'une musique prête est son `.mid`, avec son entrée dans `tools/music-midi/catalogue/catalogue.json`. Le Lab la convertit au clic, avec le même lecteur que l'import d'un fichier.
-- La construction du Lab publie les 154 fichiers à côté de ses pages (`?url&no-inline`). La construction du jeu ne les connaît pas.
+- La construction du Lab publie les fichiers du catalogue à côté de ses pages (`?url&no-inline`). La construction du jeu ne les connaît pas.
 - `ambiance` est un champ du catalogue, pas une table du Lab : une musique ajoutée se range sans toucher au code.
 
 ## Pourquoi
