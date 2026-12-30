@@ -18,6 +18,8 @@ export interface LogicPhrase {
 }
 export interface PhraseGroup { readonly id: string; readonly label: string; readonly phrases: readonly LogicPhrase[] }
 
+/** What starts a block: the reactions that call it. */
+const CALLED = 'une autre réaction l’appelle';
 /** Actions said in the sentence. */
 const SAID = 3;
 
@@ -47,7 +49,7 @@ export function logicPhrase(room: Room, line: LogicLine, warnings: readonly stri
   if (!reaction) return undefined;
   return {
     key, line, lead: 'Quand',
-    when: reaction.when.map(trigger => triggerText(room, trigger)).join(', ou quand ') || 'une autre réaction l’appelle',
+    when: reaction.when.map(trigger => triggerText(room, trigger)).join(', ou quand ') || CALLED,
     only: reaction.if && conditionText(room, reaction.if),
     does: reaction.do.slice(0, SAID).map(step => stepText(room, step)),
     more: Math.max(0, reaction.do.length - SAID),
@@ -106,4 +108,81 @@ export function phraseObjects(room: Room, line: SpokenLine): ReadonlyMap<string,
     for (const track of room.animations?.clips.find(clip => clip.id === id)?.tracks ?? []) if ('targets' in track) for (const target of track.targets) add(target, 'does');
   }
   return roles;
+}
+
+/**
+ * ORCH-GLOBAL (docs/239): the sentences of a room that belong together, one card on arrival. `id` is
+ * stable from one edit to the next: the puzzle's name, or the object the sentences turn around.
+ */
+export interface PhraseStory {
+  readonly id: string;
+  readonly label: string;
+  readonly phrases: readonly LogicPhrase[];
+  /** What starts it and what it does, each once, in the order of the sentences. */
+  readonly starts: readonly string[];
+  readonly effects: readonly string[];
+}
+/** A name or a step in the few words of a card: no quotes, no note in brackets, cut at a word. */
+function brief(text: string): string {
+  const said = text.replace(/[«»]\s?/g, '').replace(/\s*\([^()]*\)/g, '').replace(/\s+/g, ' ').trim() || text;
+  return said.length <= 40 ? said : said.slice(0, 40).replace(/\s+\S*$/, '') + '…';
+}
+
+/** The story of what stands alone. */
+export const LONE_STORY = 'alone';
+
+/**
+ * The stories of a room: the author's puzzles first (the `group` of their reactions), with the links
+ * that share their objects; then what turns around one object; what stands alone comes last, together.
+ */
+export function phraseStories(room: Room, phrases: readonly LogicPhrase[]): PhraseStory[] {
+  const names = new Map(room.entities.map(item => [item.id, item.label]));
+  const objects = (phrase: LogicPhrase) => [...phrase.line.objects.keys()].filter(id => names.has(id));
+  const written = new Map<string, LogicPhrase[]>();
+  let loose: LogicPhrase[][] = [];
+  for (const phrase of phrases) {
+    const { line } = phrase;
+    if (line.system === 'reaction' && line.group) { written.set(line.group, [...written.get(line.group) ?? [], phrase]); continue; }
+    // Sentences that name a same object are joined, and join what was apart until now.
+    const mine = new Set(objects(phrase));
+    const joined = loose.filter(part => part.some(item => objects(item).some(id => mine.has(id))));
+    loose = [...loose.filter(part => !joined.includes(part)), [...joined.flat(), phrase]];
+  }
+  const found: { id: string; label: string; phrases: LogicPhrase[] }[] = [...written].map(([name, list]) => ({ id: 'group:' + name, label: name, phrases: list }));
+  const puzzles = found.map(story => ({ story, objects: new Set(story.phrases.flatMap(objects)), size: story.phrases.length }));
+  const alone: LogicPhrase[] = [];
+  for (const part of loose) {
+    const counts = new Map<string, number>();
+    for (const phrase of part) for (const id of objects(phrase)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const shared = (puzzle: typeof puzzles[number]) => [...counts.keys()].filter(id => puzzle.objects.has(id)).length;
+    const home = puzzles.filter(shared).sort((a, b) => shared(b) - shared(a) || b.size - a.size)[0];
+    const [main] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
+    if (home) home.story.phrases.push(...part);
+    else if (part.length > 1 && main !== undefined) found.push({ id: 'object:' + main, label: names.get(main)!, phrases: part });
+    else alone.push(...part);
+  }
+  const stories = found.filter(story => story.phrases.length > 1);
+  alone.unshift(...found.filter(story => story.phrases.length === 1).flatMap(story => story.phrases));
+  if (alone.length) stories.push({ id: LONE_STORY, label: stories.length ? 'Autres' : 'Réactions', phrases: alone });
+  const order = new Map(phrases.map((phrase, index) => [phrase, index]));
+  return stories.map(story => {
+    const list = story.phrases.sort((a, b) => order.get(a)! - order.get(b)!);
+    const starts = new Set<string>(), objectsDone = new Set<string>(), others = new Set<string>();
+    let messages = 0;
+    for (const phrase of list) {
+      const roles = [...phraseObjects(room, phrase.line)];
+      const named = (role: PhraseRole) => roles.filter(item => item[1] === role).map(([id]) => brief(names.get(id)!.split(' · ')[0]!));
+      const from = named('when'), to = named('does');
+      for (const text of from.length ? from : [brief(phrase.when)]) starts.add(text);
+      for (const text of to) objectsDone.add(text);
+      const says = phrase.does.filter(text => text.startsWith('Afficher « ')).length;
+      messages += says;
+      // Neither an object nor a message: the first thing it does, a wait or a test only when there is nothing else.
+      if (!to.length && !says) others.add(brief(phrase.does.find(text => !/^(Attendre|Si) /.test(text)) ?? phrase.does[0] ?? ''));
+    }
+    // A block called by the others starts nothing by itself.
+    if (starts.size > 1) starts.delete(CALLED);
+    const effects = [...objectsDone, ...messages ? [`${messages} message${messages > 1 ? 's' : ''}`] : [], ...others].filter(Boolean);
+    return { ...story, phrases: list, starts: [...starts], effects };
+  });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelLogic } from '../src/content/level-logic';
-import { logicPhrase, phraseGroups, phraseObjects, phraseWarnings } from '../src/content/logic-phrases';
+import { logicPhrase, phraseGroups, phraseObjects, phraseStories, phraseWarnings } from '../src/content/logic-phrases';
 import { planRoomGroups } from '../src/content/room-groups';
 import { direct } from './complexe-kit';
 
@@ -63,5 +63,25 @@ describe('the objects a sentence lights (ORCH-ÉCLAIR)', () => {
     const reaction = { ...complexe.reactions![0]!, id: 'essai', do: [{ do: 'if', if: { all: [] }, then: [{ do: 'play', clip: clip.id }] }] } as unknown as NonNullable<typeof complexe.reactions>[number];
     const line = { ...lineOf('reaction:bouton-rouge'), key: 'essai', objects: new Map() };
     expect(phraseObjects({ ...complexe, reactions: [reaction] }, line).get(moved)).toBe('does');
+  });
+});
+
+describe('the stories of a room (ORCH-GLOBAL)', () => {
+  const stories = new Map(groups.map(group => [group.id, phraseStories(complexe, group.phrases)]));
+  it('puts each sentence in one story, none lost, with a name and two sides', () => {
+    for (const group of groups) {
+      const list = stories.get(group.id)!;
+      expect(list.flatMap(story => story.phrases.map(phrase => phrase.key)).sort()).toEqual(group.phrases.map(phrase => phrase.key).sort());
+      expect(new Set(list.map(story => story.id)).size).toBe(list.length);
+      for (const story of list) for (const part of [story.starts, story.effects, [story.label]]) { expect(part.length, story.id).toBeGreaterThan(0); expect(part.every(Boolean), story.id).toBe(true); }
+    }
+  });
+  it('joins the links of a puzzle to it, and names the others after their object', () => {
+    const list = stories.get('accueil')!;
+    const doors = list.find(story => story.id === 'group:Portes')!;
+    expect(doors.phrases.some(phrase => phrase.key.startsWith('rule:'))).toBe(true);
+    expect(doors.effects.some(text => /^\d+ messages?$/.test(text))).toBe(true);
+    expect(list.some(story => story.id.startsWith('object:'))).toBe(true);
+    expect(list.length).toBeLessThan(groups.find(group => group.id === 'accueil')!.phrases.length / 2);
   });
 });

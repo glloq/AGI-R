@@ -1,0 +1,33 @@
+# 239 · Orchestrer en cartes : l'affichage global (ORCH-GLOBAL)
+
+Demande de greg (2026-12-29) : « on reviendra sur l'affichage global de toutes les infos de l'onglet Orchestrer ». Suite de [docs/174](174-orchestrer-clair.md). Décision : [ADR 0311](adr/0311-orchestrer-en-cartes.md).
+
+## Ce qui gênait, sur Complexe (1440 × 900)
+
+57 phrases de même poids, 9 visibles à l'arrivée, 26 à la suite pour le seul accueil ; un Sommaire de 24 lignes et cinq classements ; « À vérifier » deux fois, avec deux nombres (12 au centre, 4 à droite).
+
+## L'écran
+
+- **À l'arrivée**, une carte par groupe de phrases, sous chaque pièce : à gauche ce qui le lance, à droite ce qui se passe, avec le nombre de phrases et d'alertes.
+- **Un clic sur une carte** montre ses phrases seules. « ‹ Accueil » revient aux cartes. La phrase choisie se règle dessous, comme avant.
+- **« Toutes les phrases »** rend la liste entière ; la recherche et « À vérifier » la traversent aussi.
+- **Sommaire** : où (le niveau, les pièces, les groupes de la pièce montrée), puis le parcours du joueur, la vue d'ensemble et les lignes de production. Énigmes et objets reliés par un fil sont repliés sous leur nombre.
+- Mémoires, messages, dialogues, animations… : des étiquettes sous les cartes, qui s'ouvrent d'un clic.
+- Ce que dit « À vérifier » au centre n'est plus répété à droite. Les autres contrôles du niveau (porte qui ne s'ouvrira jamais, passage trop petit…) y restent.
+- Huit phrases ou moins : pas de cartes, les phrases tout de suite. « Schéma » ne change pas.
+
+## Comment les phrases se groupent
+
+Rien n'est à ranger, rien n'est enregistré dans le niveau.
+
+1. Les réactions d'une même énigme, avec les liens d'état qui touchent les mêmes objets.
+2. Les autres, réunies quand elles nomment un même objet ; le groupe prend le nom de l'objet le plus cité.
+3. Ce qui reste seul va dans « Autres ».
+
+## Code
+
+`phraseStories` (`src/content/logic-phrases.ts`) groupe et résume, sans DOM. `logic-phrases-view.ts` dessine les cartes, `logic-sommaire.ts` le Sommaire. Le jeu ne charge rien de cela.
+
+## Limites
+
+Un résumé dit deux noms de chaque côté, puis « +n » ; la bulle au survol les dit tous. Survoler une carte n'éclaire pas encore ses objets dans la vue 3D : ses phrases le font.

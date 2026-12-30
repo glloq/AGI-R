@@ -47,6 +47,7 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   await sheet.locator('[data-sheet-tidy]').click();
   await expect.poll(async () => Math.round((await node.boundingBox())!.x)).toBe(Math.round(start.x));
   // Une seconde feuille : un onglet de plus ; fermer un onglet rend le graphe des liens.
+  await page.locator('[data-summary-puzzles] > summary').click();
   await page.locator('[data-summary-topic="ZIA"]').click();
   await expect(page.locator('[data-sheet-tab]')).toHaveCount(6);
   await page.locator('[data-sheet-tab-close="topic:ZIA"]').click();
