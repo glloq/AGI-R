@@ -2,6 +2,9 @@ import type { PartKeys } from './animation/edit';
 import { builtMoves, ownVersion } from './built-moves';
 import { layModes, modesOf, withTraits, type ReadyModes } from './character-modes';
 import { entityMotions } from './clerk-copy';
+import { hasBodyJoints } from './body-joints';
+import { BODY_JOINTS } from './kit-joint-list';
+import { mobileRobot } from './mobile-robots';
 import { CLERK_JOINTS, jointShare, jointTitle, QUADRUPED_JOINTS, SLIME_JOINTS, Z_PET_JOINTS, type KitJoint } from './kit-joints';
 import type { ModeTraits } from './mode-traits';
 import { puppetOf } from './puppets';
@@ -44,12 +47,19 @@ const PET: Readonly<Record<End, Pose>> = {
   broken: { 'paupiere-droite': 65, 'paupiere-gauche': jolt(10, 60, 1), 'oreille-droite': jolt(20, -30), 'oreille-gauche': -25, bec: 18, bascule: 5 },
   asleep: { 'paupiere-droite': 100, 'paupiere-gauche': 100, 'oreille-droite': breathes(-22, -17), 'oreille-gauche': breathes(-22, -17), bascule: breathes(3, 1) },
 };
+/** A robot on wheels, whose body alone speaks. */
+const MOBILE: Readonly<Record<End, Pose>> = {
+  beaten: { 'corps-penche': 26, 'corps-cabre': -10 },
+  broken: { 'corps-penche': jolt(9, 6), 'corps-cabre': -8, 'corps-tourne': jolt(14, -9, 1) },
+  asleep: { 'corps-cabre': breathes(-4, -2.5) },
+};
 /** Its joints, its poses, and the movements it makes when it minds nobody. */
 function bodyOf(entity: Entity): { readonly joints: readonly KitJoint[]; readonly poses: Readonly<Record<End, Pose>>; readonly rests: readonly string[] } | undefined {
   if (entity.slime) return { joints: SLIME_JOINTS, poses: SLIME, rests: ['sleep'] };
   // A copy published from Meshs has other ends: its author poses it.
   if (entity.importedModel) return undefined;
   const puppet = puppetOf(entity)?.id;
+  if (hasBodyJoints(entity.model) && mobileRobot(entity)) return { joints: BODY_JOINTS, poses: MOBILE, rests: ['rests'] };
   if (puppet === 'companion') return { joints: QUADRUPED_JOINTS, poses: DOG, rests: ['rests'] };
   if (puppet === 'clerk') return { joints: CLERK_JOINTS, poses: CLERK, rests: ['type', 'file'] };
   return puppet === 'z-pet' ? { joints: Z_PET_JOINTS, poses: PET, rests: ['sleep'] } : undefined;

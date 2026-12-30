@@ -1,5 +1,9 @@
 import type { PartKeys } from '../content/animation/edit';
+import { hasBodyJoints } from '../content/body-joints';
 import { gestureKeysFor } from '../content/clerk-copy';
+import { BODY_JOINTS } from '../content/kit-joint-list';
+import { jointTitle } from '../content/kit-joints';
+import { MOBILE_GESTURES, mobileKeys } from '../content/mobile-gestures';
 import { knownModel } from '../content/model-pieces';
 import { GOES } from '../content/own-moves';
 import { puppetOf } from '../content/puppets';
@@ -7,6 +11,7 @@ import type { Entity } from '../content/room';
 import { SLIME_GESTURES, SLIME_MOVES, slimeKeys } from '../content/slime-gestures';
 import { puppetGestureKeys } from './puppet-keys';
 
+const bodyTitle = (id: string) => jointTitle(BODY_JOINTS.find(joint => joint.id === id)!);
 /** Of a walk, so few steps that each is a pose worth setting; the paws still follow the ground. */
 const STRIDE_STEPS = 8;
 /** The same movement with every joint keyed at the same instants: read, and set, pose by pose. */
@@ -24,6 +29,10 @@ export async function moveKeys(entity: Entity, move: string): Promise<readonly P
   if (entity.slime) {
     const gesture = { ...SLIME_MOVES, ...SLIME_GESTURES }[move as keyof typeof SLIME_MOVES];
     return gesture ? slimeKeys(gesture) : [];
+  }
+  if (hasBodyJoints(entity.model)) {
+    const gesture = MOBILE_GESTURES[move as keyof typeof MOBILE_GESTURES];
+    return gesture ? mobileKeys(gesture, bodyTitle) : [];
   }
   const puppet = puppetOf(entity);
   // Its walk moves every joint: the game does it from how far it goes.

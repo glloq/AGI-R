@@ -128,6 +128,17 @@ Demande de greg (2026-12-30) : un choc sur le côté lui fait perdre l'équilibr
 - **Trois déclencheurs** : « est bousculé », « est renversé », « se relève ». Tant qu'il est à terre, il ne fait aucun autre geste ; sa réponse se choisit sur « se relève ». « Se souvient de R-01 » compte une chute comme un mauvais coup.
 - **Essayer ici** : « R-01 le bouscule » et « R-01 lui fonce dedans ».
 
-## 10. Pas encore fait
+## 10. Le corps des robots mobiles
+
+Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs roues ou leurs hélices à animer.
+
+- **Quatre articulations** (`content/body-joints.ts`) : leur corps monte, se cabre, penche et tourne, par-dessus leur trajet. Son bord le plus bas reste au sol (`rendering/kit/body-drive.ts`), et son volume solide ne bouge pas.
+- **Neuf gestes tout faits** (`content/mobile-gestures.ts`) : saluer, oui, non, sursauter, sautiller, pirouette, regarder autour, trembler, bouder. « + Ajouter un geste tout fait » en fait une animation du niveau, à modifier étape par étape.
+- **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
+- Une copie faite dans Meshs n'a pas ces articulations.
+
+## 11. Pas encore fait
+
+Les robots mobiles ne remarquent pas R-01 d'eux-mêmes : ils contournent, suivent ou portent.
 
 Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.
