@@ -2017,7 +2017,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const matches = (value: string) => !text || value.toLowerCase().includes(text);
     const shown = editing() ? selectedObject()?.id ?? host.selected() : undefined;
     const world = testing ? host.world() : undefined;
-    const warnings = reactionWarnings(room);
+    const level = room, warnings = reactionWarnings(level, () => levelLogic(level).sent);
     const groups = new Map<string, Reaction[]>();
     for (const reaction of reactions()) {
       if (onlySelected && shown !== undefined && !objectRoles(reaction, shown).size) continue;

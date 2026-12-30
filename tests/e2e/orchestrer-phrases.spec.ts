@@ -158,7 +158,11 @@ test('Orchestrer · une carte par groupe, ses phrases à un clic, le Sommaire su
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   const doors = page.locator('[data-story="accueil/group:Portes"]');
   await expect(doors).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-phrase]')).toHaveCount(0);
+  // Une phrase déjà dans une carte ne s'affiche pas en plus ; une phrase seule dans sa pièce n'a pas de carte.
+  await expect(page.locator('[data-phrase="reaction:bouton-rouge"]')).toHaveCount(0);
+  const alone = page.locator('[data-phrase-section^="piece:"]').filter({ hasText: 'Grand hall' });
+  await expect(alone.locator('[data-phrase]')).toHaveCount(1);
+  await expect(alone.locator('[data-story]')).toHaveCount(0);
   await expect(page.locator('[data-phrase-section="part:memory"]')).toBeVisible();
   // Survolée, elle éclaire les objets de toutes ses phrases.
   await untilPlayable(page);
@@ -170,6 +174,8 @@ test('Orchestrer · une carte par groupe, ses phrases à un clic, le Sommaire su
   await doors.click();
   const row = page.locator('[data-phrase="reaction:bouton-rouge"]');
   await expect(row).toBeVisible();
+  // Le nom du groupe est dans le titre, pas répété sur chaque phrase.
+  await expect(row.locator('.phrase-name')).not.toContainText('Portes ·');
   const story = page.locator('[data-summary-story="group:Portes"]');
   await expect(story).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[data-phrase]')).toHaveCount(Number(await story.locator('small').textContent()));

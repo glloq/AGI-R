@@ -22,7 +22,7 @@ Rien n'est à ranger, rien n'est enregistré dans le niveau.
 
 1. Les réactions d'une même énigme, avec les liens d'état qui touchent les mêmes objets.
 2. Les autres, réunies quand elles nomment un même objet ; le groupe prend le nom de l'objet le plus cité.
-3. Ce qui reste seul va dans « Autres ».
+3. Ce qui reste seul va dans « Autres ». Jusqu'à trois phrases, elles s'affichent telles quelles : une carte ne ferait que les cacher.
 
 ## Code
 
@@ -40,3 +40,9 @@ La maquette choisie par greg montre la fiche en quatre lignes : **Quand**, **Seu
 - L'énigme et ses objets passent en bas ; la phrase n'est pas répétée sous elle-même.
 - « Vue liste » et « Fermer » sont sur la ligne du nom.
 - Aucun réglage n'est retiré. Dans un centre étroit, le mot repasse au-dessus.
+
+## Relecture sur Complexe
+
+- Dans un groupe ouvert, son nom est dans le titre seulement ; « ZIA · ZIA : réponse oui » devient « Réponse oui ».
+- Sous sa phrase, une alerte ne répète pas son nom.
+- Un message envoyé par une réponse à ZIA, un dialogue, un mot-clé ou un terminal n'est plus signalé « que rien n'envoie » : « À vérifier » passe de 12 à 4 sur Complexe.
