@@ -1,9 +1,9 @@
 import { levelWithout } from './level-journey';
 import { strings } from './level-means';
 import { WALK } from './level-play-checks';
-import { passageWords } from './level-passages';
+import { levelPassages, passageWords } from './level-passages';
 import { roomAtPoint } from './floor-plan';
-import { storeyElevation } from './floor-plan-storeys';
+import { stairsShape, storeyElevation } from './floor-plan-storeys';
 import { walkSteps } from './reactions';
 import type { Entity, Room } from './room';
 
@@ -67,8 +67,10 @@ export function levelLosses(room: Room): LevelLoss[] {
     if (!plate) continue;
     const hole = darkHole(room, block);
     const back = 'Un bouton qui lance « Remettre à sa place » (Orchestrer) évite de recommencer le niveau.';
+    const way = hole ? undefined : outOfWay(room, block, plate);
     if (hole) losses.push({ entity: block.id, text: `« ${block.label} » peut finir dans « ${hole.label} », où R-01 ne l’atteint plus. Sans elle, « ${plate.label} » ne s’active pas et le niveau ne se finit pas. ${back}` });
-    else if (fallsBelow(room, block, plate)) losses.push({ entity: block.id, text: `« ${block.label} » peut tomber à l’étage du dessous et rien ne la remonte jusqu’à « ${plate.label} » : le niveau ne se finirait plus. ${back}` });
+    else if (way === 'narrow') losses.push({ entity: block.id, text: `« ${block.label} » (${Math.round(Math.min(block.size[0], block.size[2]) * 100)} cm) est trop large pour les portes qui mènent à « ${plate.label} » : le niveau ne peut pas se finir. Élargissez un passage, ou réduisez-la.` });
+    else if (way === 'falls') losses.push({ entity: block.id, text: `« ${block.label} » peut tomber à l’étage du dessous, et R-01 ne peut pas la remonter jusqu’à « ${plate.label} » : le niveau ne se finirait plus. ${back}` });
   }
   return losses;
 }
@@ -98,13 +100,45 @@ function darkHole(room: Room, block: Entity): Entity | undefined {
   });
 }
 
-/** An open hole of the floor in the crate's room, the plate above it, and nothing that goes up. */
-function fallsBelow(room: Room, block: Entity, plate: Entity): boolean {
+/** The rooms where R-01 may bring the crate, from `home`: every doubtful way counts, whatever has to open. */
+function pushedTo(room: Room, block: Entity, home: string): Set<string> {
   const plan = room.floorPlan!;
-  const home = roomOf(room, block);
-  if (home === undefined || plan.lifts?.length || room.entities.some(carrier)) return false;
+  const narrow = Math.min(block.size[0], block.size[2]);
+  const storeyOf = (id: string) => plan.rooms.find(item => item.id === id)?.storey ?? 0;
+  const ductOf = (id: string) => (id.startsWith('duct:') ? plan.ducts.find(duct => duct.id === id.split(':')[1]) : undefined);
+  // Tried in the engine: a pushed crate stops at the first step, but one that slides down slopes.
+  const climbs = block.physics?.slide === true || block.hold?.how === 'drag' || plan.stairs.some(stairs => stairs.belt);
+  const passages = levelPassages(room).filter(({ from, to, width }) => (width === undefined || block.colliders || narrow <= width) && ![from, to].some(id => { const duct = ductOf(id); return duct !== undefined && (duct.width ?? Infinity) < narrow; }));
+  const found = new Set([home]);
+  for (const at of found) for (const { kind, from, to, oneWay } of passages) {
+    const next = from === at ? to : to === at && !oneWay ? from : undefined;
+    if (next === undefined || (kind === 'stairs' && !climbs && storeyOf(next) > storeyOf(at))) continue;
+    found.add(next);
+  }
+  return found;
+}
+
+/** Why the crate never comes to its plate, or may stop coming to it: a door too narrow, a floor it falls from. */
+function outOfWay(room: Room, block: Entity, plate: Entity): 'narrow' | 'falls' | undefined {
+  const plan = room.floorPlan!;
+  const [home, goal] = [roomOf(room, block), roomOf(room, plate)];
+  // In R-01's hands, it goes wherever he goes.
+  if (home === undefined || goal === undefined || block.grippable) return undefined;
+  if (!pushedTo(room, block, home).has(goal)) {
+    const wider = { ...block, size: [0.01, block.size[1], 0.01] } as Entity;
+    return pushedTo(room, wider, home).has(goal) ? 'narrow' : undefined;
+  }
+  if (room.entities.some(carrier)) return undefined;
   const wide = Math.max(block.size[0], block.size[2]);
-  return (plan.wells ?? []).some(well => !well.rail && wide < Math.min(well.width, well.depth)
-    && roomAtPoint(plan, well.x + well.width / 2 + 0.05, storeyElevation(plan, well.storey) + 0.1, well.z)?.id === home
-    && block.position[1] > storeyElevation(plan, well.storey) - 0.1 && plate.position[1] > storeyElevation(plan, well.storey) - 0.2);
+  const at = (x: number, y: number, z: number) => roomAtPoint(plan, x, y + 0.1, z)?.id;
+  const under: (string | undefined)[] = [];
+  for (const well of plan.wells ?? []) {
+    const floor = storeyElevation(plan, well.storey);
+    if (!well.rail && wide < Math.min(well.width, well.depth) && at(well.x + well.width / 2 + 0.05, floor, well.z) === home) under.push(at(well.x, storeyElevation(plan, well.storey - 1), well.z));
+  }
+  for (const stairs of plan.stairs) {
+    const { cage, top, bottom, rise } = stairsShape(plan, stairs);
+    if (!cage && wide < stairs.width && at(top[0], bottom + rise, top[1]) === home) under.push(at(stairs.x, bottom, stairs.z));
+  }
+  return under.some(id => id !== undefined && id !== home && !pushedTo(room, block, id).has(goal)) ? 'falls' : undefined;
 }

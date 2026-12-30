@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoRoom } from '../src/content/demos/demo-kit';
 import { floorPlanSchema } from '../src/content/room';
-import { storeyElevation } from '../src/content/floor-plan-storeys';
+import { stairsShape, storeyElevation } from '../src/content/floor-plan-storeys';
 import { labCatalog } from '../src/content/lab-catalog';
 import { CARRIED_MAX, levelLosses } from '../src/content/level-losses';
 import { levelReview } from '../src/content/level-review';
@@ -33,7 +33,7 @@ describe('une caisse et un trou noir', () => {
 
   it('dans le jeu, R-01 la perd bien : elle glisse sur le trou, hors de portée de E', () => {
     const base = make([crate('caisse', 1.6, { position: [1.6, 0.2, 0.9] }), hole(1.6, [2.6, 2.6])]);
-    const world = new World(readRoom({ ...base, spawn: [1.6, 0, 0.35], spawnHeading: Math.PI }));
+    const world = new World(readRoom({ ...base, spawn: [1.6, 0, 0.35], spawnHeading: 180 }));
     const block = world.room.entities.find(entity => entity.id === 'caisse')!;
     for (let i = 0; i < 400 && world.interact('caisse'); i++) world.drive(0, 0, 1 / 30);
     expect(world.falls).toBe(0);
@@ -62,6 +62,43 @@ describe('une caisse et un trou noir', () => {
     };
     expect(levelLosses(make(false)).map(item => item.text)).toEqual([expect.stringContaining('tomber à l’étage du dessous')]);
     expect(lost(make(true))).toEqual([]);
+  });
+
+  /** Two storeys, one long room on each, joined by stairs; the crate, its plate and the exit upstairs. */
+  const stairway = (steps: 'robot' | 'human', more: Extra = {}, plateUp = true) => {
+    const plan = row(['a', 'b']).floorPlan!;
+    const long = (id: string, storey?: number) => ({ ...plan.rooms[0]!, id, label: id, width: 12, ...(storey ? { storey } : {}) });
+    const up = floorPlanSchema.parse({ ...plan, storeys: [{ label: 'Bas' }, { label: 'Haut' }], rooms: [long('bas'), long('haut', 1)], doors: [], stairs: [{ id: 'e', x: 2.5, z: 2, direction: '+x', steps, width: 1.4 }] });
+    const { top: [x], rise } = stairsShape(up, up.stairs[0]!);
+    const room = demoRoom(up as never, 'marches', 'Marches', { spawn: [x + 1.3, rise, 2], entities: () => [] } as never);
+    const raise = (entity: Extra, by = rise) => ({ ...entity, position: (entity.position as number[]).map((value, axis) => (axis === 1 ? value + by : value)) });
+    return readRoom({ ...room, spawnHeading: 90, entities: [...room.entities, raise(crate('caisse', 0, { position: [x + 0.6, 0.2, 2], ...more })), raise(plate(11.4), plateUp ? rise : 0), raise(goal(11, true))], links: [...room.links, { from: 'balance', to: 'fin' }] });
+  };
+
+  it('un escalier : la caisse y tombe et n’en remonte pas ; dans le jeu aussi', () => {
+    for (const steps of ['robot', 'human'] as const) {
+      const room = stairway(steps);
+      expect(levelLosses(room).map(item => item.text), steps).toEqual([expect.stringContaining('tomber à l’étage du dessous')]);
+      const drive = (world: World) => { for (let i = 0; i < 600; i++) world.drive(1, 0, 1 / 30); return world.position(world.room.entities.find(entity => entity.id === 'caisse')!)[1]; };
+      expect(drive(new World(room)), steps).toBeCloseTo(0.2, 2);
+      const below = { ...room, spawn: [1.2, 0, 2], spawnHeading: -90, entities: room.entities.map(entity => entity.id === 'caisse' ? { ...entity, position: [1.9, 0.2, 2] } : entity) };
+      expect(drive(new World(readRoom(below))), steps).toBeCloseTo(0.2, 2);
+    }
+  });
+
+  it('un escalier, sans alerte : caisse qui se porte ou se traîne, qui glisse sur les pentes, balance en bas', () => {
+    expect(lost(stairway('robot', { grippable: true }))).toEqual([]);
+    expect(lost(stairway('robot', { hold: { how: 'drag' } }))).toEqual([]);
+    expect(lost(stairway('robot', { physics: { mass: 8, gravity: true, slide: true } }))).toEqual([]);
+    expect(lost(stairway('robot', {}, false))).toEqual([]);
+  });
+
+  it('une porte trop étroite pour la caisse : dite ; assez large, ou un autre passage : rien', () => {
+    const make = (width: number, size: number, ...others: Extra[]) => row(['a', 'b'], { doors: { b: { auto: true, width } }, entities: [crate('caisse', 1.5, { position: [1.5, size / 2, 2.7], size: [size, size, size] }), plate(7), goal(6, true), ...others], links: [{ from: 'balance', to: 'fin' }] });
+    expect(levelLosses(make(0.8, 1)).map(item => item.text)).toEqual([expect.stringContaining('« Caisse » (100 cm) est trop large')]);
+    expect(lost(make(1.2, 1))).toEqual([]);
+    expect(lost(make(0.8, 0.4))).toEqual([]);
+    expect(lost(make(0.8, 1, { id: 'remplacante', label: 'Autre', position: [5, 0.2, 3], size: [0.4, 0.4, 0.4], color: '#996633', solid: true, mechanism: { type: 'push-block', weight: 5 } }))).toEqual([]);
   });
 
   it('une caisse dont le niveau se passe, ou déjà sur sa balance : rien à dire', () => {
