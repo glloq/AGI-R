@@ -12,3 +12,9 @@ export const roomsInSight = (plan: unknown) => {
     && [doors, ducts].some(ways => Array.isArray(ways) && ways.length > 0);
 };
 export const hasRoomSight = (room: { readonly floorPlan?: unknown }) => roomsInSight(room.floorPlan);
+
+/** Whether a level has walls between rooms, that hide what stands behind them (rendering/wall-shade.ts). */
+export const wallsHide = (plan: unknown) => {
+  const { rooms } = (plan ?? {}) as { readonly rooms?: unknown };
+  return Array.isArray(rooms) && rooms.length > 1;
+};

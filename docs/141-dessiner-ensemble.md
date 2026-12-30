@@ -41,3 +41,14 @@ Three.js supprime un programme avec son dernier matériau : revenir dans une sal
 - **Cabine d'ascenseur** : ses quatre parois pourraient n'en faire qu'une. Gain de 3.
 
 Complexe reste donc au-dessus de 100 : c'est la carte de test, greg l'accepte.
+
+## Ce que les murs cachent (OMBRE-MURS-1, 30 décembre 2026)
+
+Three.js écarte ce qui sort du champ, pas ce qu'un mur cache. `rendering/wall-shade.ts` tient chaque maillage contre les murs pleins, juste avant le dessin :
+
+- vu de la caméra, ce qui est derrière un rectangle forme un cône ; une boîte entièrement dedans est cachée à coup sûr ;
+- les morceaux d'un même mur qui se touchent n'en font qu'un, et une porte pleine fermée le prolonge jusqu'à ce qu'elle commence à s'ouvrir ;
+- ce qui dépasse la coupe de l'étage du dessus n'est plus envoyé non plus ;
+- dans le doute, l'objet est dessiné : maillages à os ou instanciés, matières dessinées par-dessus, ombres de contact, objets qui projettent une ombre quand les ombres sont redessinées.
+
+Le module n'est chargé que pour un plan de plusieurs pièces, et ne sert pas dans l'éditeur. `data-wall-shade` dit combien de maillages ont été écartés. Une nouvelle porte du kit n'y compte que si son battant ne laisse aucun jour (`FULL_LEAVES`, vérifié par `tests/wall-shade.test.ts`).
