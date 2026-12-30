@@ -279,3 +279,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0302](0302-parcours-lu-par-etapes.md) | Le parcours du joueur se lit par étapes, avec les calculs de l'export et d'« À vérifier » |
 | [0306](0306-notes-d-auteur-dans-le-fichier-du-niveau.md) | Les notes d'auteur sont dans le fichier du niveau, jamais dans le jeu |
 | [0310](0310-personnages-sans-copie.md) | L'atelier Personnages règle les données existantes, sans copie ni moteur à lui |
+| [0313](0313-meubler-sans-trace.md) | Meubler une pièce écrit des objets ordinaires : ni thème ni tirage gardés dans le niveau |

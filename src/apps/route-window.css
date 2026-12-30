@@ -251,8 +251,8 @@
 .room-side .room-card-part[open] > summary { margin-bottom: 4px; }
 .room-furnish { display: grid; gap: 6px; }
 .room-furnish-themes, .room-furnish-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.room-furnish-themes button { flex: 1 1 90px; font-weight: 700; }
-.room-furnish-actions button { flex: 1 1 auto; }
+.room-furnish-themes button { flex: 1 1 90px; font-size: 13px; font-weight: 700; }
+.room-furnish-actions button { flex: 1 1 auto; font-size: 12px; }
 .room-furnish-actions:not(:has(button:not([hidden]))) { display: none; }
 .room-furnish .hint { margin: 0; }
 .room-side .room-card-part > b { display: block; font-size: 12px; margin: 6px 0 2px; }
