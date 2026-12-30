@@ -53,7 +53,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
     const label = `${preset.label} · ${targets.length === 1 ? targets[0]!.label : `${targets.length} objets`}`.slice(0, 60);
     const clip = newClip(room.animations, label, { ...built, folder: preset.category });
     if (!bench.changeAnimations(addClip(room.animations, clip))) return;
-    bench.openClip(clip.id);
+    bench.openClip(clip.id, true);
     // Its first track is the active one: the inspector and the settings beside the list show it at once.
     bench.setTrack(clip.tracks.find(track => track.type === 'behaviour')?.id ?? clip.tracks[0]?.id);
     const lit = bench.lightsFor(targets);

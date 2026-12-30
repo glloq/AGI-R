@@ -1260,7 +1260,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
-  function openClip(id: string | undefined) {
+  /** The mode opened on the behaviours for an object to choose (CHOIX-30): an animation chosen instead shows its timeline. */
+  let awaiting = false;
+  function openClip(id: string | undefined, stay = false) {
+    if (awaiting && !stay && id !== undefined) { awaiting = false; prefs.tab = 'timeline'; }
     if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
     setLive(false);
     if (preview?.running) preview.pause();
@@ -1885,6 +1888,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function showTab(tab: Tab) {
     // Its stop button leaves with the pane: so does the run.
     if (tab !== 'cycle') setLive(false);
+    awaiting = false;
     prefs.tab = tab;
     if (dockFolded()) setCollapsed(false);
     savePrefs();
@@ -2063,7 +2067,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const chosen = selected().length > 0;
       if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
       // CHOIX-30: opened for the first time with no object chosen: what is offered is for the object to choose.
-      else if (!as && !chosen && clipId === undefined) prefs.tab = 'behaviours';
+      else if (!as && !chosen && clipId === undefined) { prefs.tab = 'behaviours'; awaiting = true; }
       shownRoom = undefined;
       wasEditing = undefined;
       // CHOIX-30: an animation starts from an object: the list of objects first, the animations beside it.
@@ -2086,7 +2090,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     foldedLibrary = false;
     robotPane.rest();
     cancelRecording();
-    on = false;
+    on = awaiting = false;
     forgetLive();
     clearInterval(poll);
     poll = 0;
