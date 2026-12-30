@@ -94,7 +94,7 @@ const set = (room: Room, event: string, choice: Parameters<typeof setMoment>[3])
 
 describe('le quadrupède et R-01', () => {
   it('posé, il voit R-01 ; seul le quadrupède le peut', () => {
-    expect(level().entities[0]!.companion).toEqual({ range: 1.5, watch: true });
+    expect(level().entities[0]!.companion).toEqual({ range: 1.5, watch: true, knock: { falls: 1.4, down: 1.5 } });
     const bad = roomSchema.safeParse({ ...level(), entities: [{ ...level().entities[0], model: 'desk' }] });
     expect(bad.error?.issues.map(issue => issue.message)).toContain('Seul un robot chien réagit ainsi à R-01.');
   });
@@ -122,6 +122,48 @@ describe('le quadrupède et R-01', () => {
     expect(go(1.4, 0.2)).toMatchObject({ watch: true, gesture: { id: 'nod' } });
     expect(go(1.6, 2)).toEqual({ watch: true });
     expect(go(1.9, 0.2)).toMatchObject({ watch: false, gesture: { id: 'wag' } });
+  });
+
+  /** R-01 runs into it from `x`, with or without the boost, for `seconds`. */
+  const run = (boost: boolean, x = 3, change: object = {}, seconds = 6) => {
+    const world = new World(level({ yaw: 0, ...change }, { spawn: x ? [x, 0, 0] : [0, 0, 3] })), seen = new Set<string>();
+    world.heading = Math.atan2(world.player[0], world.player[2]);
+    let side: number | undefined, at = 0;
+    for (let t = 0; t < seconds * 30; t++) {
+      world.drive(world.bumps ? 0 : 1, 0, 1 / 30, boost);
+      const gesture = world.companions!.show('chien')!.gesture;
+      if (gesture) { seen.add(gesture.id); side = gesture.side; at += 1 / 30; }
+    }
+    return { world, seen: [...seen], side, lasts: at };
+  };
+  it('heurté sur le côté, il perd l’équilibre ; au boost, il tombe à l’opposé et se relève', () => {
+    expect(run(false).seen).toEqual(['stagger']);
+    const thrown = run(true);
+    expect(thrown.seen).toEqual(['fall']);
+    // It faces +z: +x is its left, it falls to its right.
+    expect([thrown.side, run(true, -3).side]).toEqual([1, -1]);
+    expect(thrown.lasts).toBeCloseTo(3.2, 1);
+    expect(thrown.world.companions!.show('chien')!.gesture).toBeUndefined();
+  });
+  it('de face, ou sans ce réglage, il ne sent rien', () => {
+    expect(run(true, 0).seen).toEqual([]);
+    expect(run(true, 3, { companion: { range: 1.5, watch: true } }).seen).toEqual([]);
+  });
+  it('au sol, il ne fait pas d’autre geste, le dit quand il se relève, et la sauvegarde s’en souvient', () => {
+    const world = new World(set(level({}, { spawn: [0.6, 0, 0] }), 'rises', 'g:refuse')), go = (seconds: number) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); return world.companions!.show('chien')!.gesture; };
+    world.knock(world.room.entities[0]!, 2);
+    world.companions!.order('chien', 'paw');
+    expect(go(1)).toMatchObject({ id: 'fall', side: 1 });
+    expect(world.companions!.stays('chien')).toBe(true);
+    const saved = World.restore(world.room, JSON.parse(JSON.stringify(world.snapshot())))!;
+    expect(saved.companions!.show('chien')!.gesture).toMatchObject({ id: 'fall', side: 1 });
+    expect(go(2.4)).toMatchObject({ id: 'refuse' });
+  });
+  it('tombe en miroir de l’autre côté', () => {
+    const at = (side: 1 | -1) => { const item = rig(); item.update(still(), 0, { on: true, companion: { watch: false, robot: [0, 0, 9], gesture: { id: 'fall', seconds: 1, lasts: 3, side } } }); const all = points(item).filter((_, k) => k % 3 === 0); return [Math.min(...all), Math.max(...all)]; };
+    const [low, high] = at(1), [left, right] = at(-1);
+    expect(high!).toBeGreaterThan(0.25);
+    expect([-right!, -left!].map(value => Math.round(value * 50))).toEqual([low!, high!].map(value => Math.round(value * 50)));
   });
 
   it('un mur lui cache R-01, pas un meuble bas ; un poteau qui passe ne le lui fait pas perdre', () => {

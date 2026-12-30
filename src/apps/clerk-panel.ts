@@ -61,8 +61,8 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
   const worn = entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined;
   if (worn && puppet.mark && !puppetIn(worn.parts)) section.append(el('p', { className: 'hint' }, `Ce modèle n’a pas les articulations du ${puppet.name.toLowerCase()} : ses gestes ne s’y voient pas. Remettez le modèle d’origine, puis refaites la copie dans Meshs.`));
   const clips = puppetClips(room, id);
-  for (const { event, words: what, gesture: usual, route } of puppet.moments) {
-    if (route && !entity.route) continue;
+  for (const { event, words: what, gesture: usual, route, knock } of puppet.moments) {
+    if ((route && !entity.route) || (knock && !entity.companion?.knock)) continue;
     const chosen = momentChoice(room, id, event, puppet, mode);
     const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : usual ? 'À sa façon' : 'Rien', ''));
     pick.append(el('optgroup', { label: 'Gestes tout faits' }, ...Object.entries(puppet.gestures).map(([gesture, { label }]) => new Option(label, `g:${gesture}`))));

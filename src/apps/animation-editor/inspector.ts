@@ -28,7 +28,7 @@ import type { Panel, Workbench } from './workbench';
 const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
   keys: 'Clés', behaviour: 'Comportement', signal: 'Signal', events: 'Événements', camera: 'Caméra', robot: 'Robot R-01', sub: 'Sous-séquence',
 };
-const SLIME_MOVES: ReadonlySet<string> = new Set(['motion.offset', 'transform.scale', 'visible']);
+const SLIME_MOVES: ReadonlySet<string> = new Set(['motion.offset', 'transform.rotation', 'transform.scale', 'visible']);
 
 export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
   sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
@@ -105,7 +105,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const property = properties[id];
       // A model part needs the name of the part: it is set from its own track.
       if (id === 'model.part') continue;
-      const refusals = entities.map(entity => property.unavailable(entity, linked.has(entity.id)) ?? (entity.slime && !SLIME_MOVES.has(id) ? 'Un slime est dessiné par le jeu : son animation le déplace, change sa taille ou le cache.' : undefined));
+      const refusals = entities.map(entity => property.unavailable(entity, linked.has(entity.id)) ?? (entity.slime && !SLIME_MOVES.has(id) ? 'Un slime est dessiné par le jeu : son animation le déplace, le tourne, change sa taille ou le cache.' : undefined));
       const accepted = entities.filter((_, index) => refusals[index] === undefined);
       const line = el('div', { className: 'anim-prop' });
       line.dataset.animProperty = id;

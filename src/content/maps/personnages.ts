@@ -1,6 +1,7 @@
 import { ownVersion, builtMoves } from '../built-moves';
 import { layMoods } from '../character-ends';
 import { modesOf, withTraits } from '../character-modes';
+import { NEW_KNOCK } from '../companion';
 import { board, content, demoRoom } from '../demos/demo-kit';
 import { ROOM_THEMES } from '../floor-plan-data';
 import type { Entity, FloorPlanInput, Room } from '../room';
@@ -42,7 +43,7 @@ export function personnagesRoom(): Room {
     settings: { capabilities: { lamp: 'start', jump: 'start', laser: 'start' } },
     entities: structure => {
       const { put, add, entities } = content(structure);
-      put('kit:quadruped', CAST.dog, 'Robot chien', [4, 4.6], { companion: { range: 1.8, watch: true }, life: { breath: 1, plays: ['shake', 'sniff'], every: 10 }, route: { points: [[2.2, 0, 0]], speed: 0.6, dwell: 2, mode: 'cycle' } });
+      put('kit:quadruped', CAST.dog, 'Robot chien', [4, 4.6], { companion: { range: 1.8, watch: true, knock: NEW_KNOCK }, life: { breath: 1, plays: ['shake', 'sniff'], every: 10 }, route: { points: [[2.2, 0, 0]], speed: 0.6, dwell: 2, mode: 'cycle' } });
       put('clerk', CAST.clerk, 'CLERK', [2.4, 1.1]);
       put('z-pet', CAST.pet, 'Z-PET', [5.6, 1.1]);
       put('kit:robot-vacuum', CAST.vacuum, 'Robot aspirateur', [4, 6.9], { route: { points: [[3, 0, 0]], speed: 0.4, dwell: 1, mode: 'cycle' } });

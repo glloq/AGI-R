@@ -17,4 +17,4 @@ Un slime qu'une animation du niveau déplace, tourne ou redimensionne restait de
 
 ## Limites
 
-L'échelle et la rotation d'une animation ne se voient pas sur un slime : son dessin suit sa propre pose.
+Levée le 2026-12-30 (SLIME-9) : l'échelle et la rotation d'une animation se voient sur un slime, pieds au sol et par-dessus sa propre direction (`rendering/slime/joints.ts`, `turnSlime`).

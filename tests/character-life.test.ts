@@ -106,4 +106,31 @@ describe('Regard, vie au repos et variantes (docs/238 § 4)', () => {
     expect(Math.abs(shot({}, 0, false, [5, 0, 0.1]).gazeX)).toBeGreaterThan(0.2);
     expect(shot({ reach: 0 }, 0, false, [5, 0, 0.1]).gazeX).toBeCloseTo(0);
   });
+
+  it('un slime montre la rotation et la largeur que lui donne une animation, les pieds au sol, sans perdre sa direction', () => {
+    const entity = { ...slimeRoom().entities.find(item => item.slime)!, position: [0, 0.25, 0], size: [0.5, 0.5, 0.5], yaw: 1 } as Entity;
+    const camera = new T.PerspectiveCamera(50, 1, 0.1, 50);
+    camera.position.set(0, 0.25, 4);
+    camera.updateMatrixWorld();
+    const shot = (turn: readonly [number, number, number], scale: readonly [number, number, number], yaw = Math.PI / 2) => {
+      const object = new T.Object3D(), lot = new SlimeLot(new T.Scene());
+      object.position.set(0, 0.25, 0);
+      object.quaternion.setFromEuler(new T.Euler(...turn)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2));
+      object.scale.set(...scale);
+      lot.begin();
+      lot.pose(entity, object, { yaw, steering: { mode: 'sleep' }, order: 'free', way: { speed: 0 }, travel: 0 } as never, [0, 0, 5], camera, 800, false);
+      const { yaw: way, lean, pitch, sx, sy, y, radius } = (lot as unknown as { drawn: Record<'yaw' | 'lean' | 'pitch' | 'sx' | 'sy' | 'y' | 'radius', number>[] }).drawn[0]!;
+      lot.dispose();
+      return { yaw: way, lean, pitch, sx, sy, y, radius };
+    };
+    const still = shot([0, 0, 0], [1, 1, 1]);
+    expect(shot([0, 1, 0], [1, 1, 1]).yaw).toBeCloseTo(still.yaw + 1);
+    // It has gone another way since: turned as much from there.
+    expect(shot([0, 1, 0], [1, 1, 1], 0.2).yaw).toBeCloseTo(1.2);
+    // About the x of the room, its own side since it faces +x.
+    expect(Math.abs(shot([0.5, 0, 0], [1, 1, 1]).lean - still.lean)).toBeCloseTo(0.5);
+    const wide = shot([0, 0, 0], [1.6, 1, 1.6]), tall = shot([0, 0, 0], [1.5, 1.5, 1.5]);
+    expect([wide.sx / still.sx, wide.sy / still.sy, wide.y - still.y]).toEqual([expect.closeTo(1.6), expect.closeTo(1), expect.closeTo(0)]);
+    expect([tall.radius / still.radius, tall.sx / still.sx]).toEqual([expect.closeTo(1.5), expect.closeTo(1)]);
+  });
 });

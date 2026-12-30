@@ -49,7 +49,7 @@ export function layTemper(room: Room, id: string, temper: TemperId): Room {
   const answers = answersOf(entity)?.[temper], puppet = puppetOf(entity);
   if (!answers || !puppet) return room;
   const { range, watch, wait, hears, moments } = answers;
-  const laid = puppet.id === 'companion' ? change({ hears, companion: only({ range, watch, wait }) as NonNullable<Entity['companion']> }) : change({ hears, mechanism: { ...entity.mechanism!, range } as Entity['mechanism'] });
+  const laid = puppet.id === 'companion' ? change({ hears, companion: only({ range, watch, wait, knock: entity.companion?.knock }) as NonNullable<Entity['companion']> }) : change({ hears, mechanism: { ...entity.mechanism!, range } as Entity['mechanism'] });
   return Object.entries(moments).reduce((next, [event, gesture]) => setMoment(next, id, event, `g:${gesture}` as MomentChoice, puppet), laid);
 }
 const written = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) => (item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));

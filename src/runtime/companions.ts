@@ -9,7 +9,7 @@ export interface CompanionState {
   /** R-01 stands in its way. */
   held: boolean;
   /** The gesture asked by a reaction. */
-  asked?: { gesture: CompanionGesture; seconds: number; lasts: number } | undefined;
+  asked?: { gesture: CompanionGesture; seconds: number; lasts: number; /** Thrown to its right (1) or its left (-1) by a blow of R-01. */ side?: 1 | -1 | undefined } | undefined;
 }
 interface Item { readonly entity: Entity; readonly config: Companion; state: CompanionState; /** Seconds since its route was last stopped by R-01. */ free: number; /** Seconds since it last saw R-01 with nothing between them. */ hidden: number }
 export interface CompanionHost {
@@ -33,6 +33,8 @@ const MARGIN = 0.25;
 const CLEAR = 1;
 /** How long R-01 may go behind something before it is lost from sight (s). */
 const LOST = 0.5;
+/** What it takes to go down and to get up (s), less the time it lies there. */
+const FALLS = 1.7;
 /** Where its eyes are, over the middle of its box (share of its height). */
 const EYES = 0.3;
 
@@ -49,7 +51,7 @@ export class Companions {
     const item = this.items.get(id);
     if (!item) return undefined;
     const { near, asked } = item.state;
-    return { watch: near && item.config.watch === true, ...(asked ? { gesture: { id: asked.gesture, seconds: asked.seconds, lasts: asked.lasts } } : {}) };
+    return { watch: near && item.config.watch === true && !asked?.side, ...(asked ? { gesture: { id: asked.gesture, seconds: asked.seconds, lasts: asked.lasts, ...(asked.side ? { side: asked.side } : {}) } } : {}) };
   }
 
   /** Its eyes meet the middle of R-01, or the top of its head over a low obstacle. */
@@ -59,10 +61,31 @@ export class Companions {
     return [0.5, 0.95].some(share => this.host.clear(eyes, [x!, y! + height * share, z!], entity.id));
   }
 
+  /**
+   * R-01 runs into its side: it staggers, or falls and gets up (docs/238 § 9). `force`: the speed R-01
+   * lost against it (m/s); `yaw`: where its front is; one met by its front or its back holds. `lasts`: how long the
+   * version its author made of the movement lasts.
+   */
+  knocked(id: string, force: number, yaw: number, lasts: (gesture: CompanionGesture) => number | undefined) {
+    const item = this.items.get(id), knock = item?.config.knock;
+    if (!item || !knock || this.host.out(item.entity)) return;
+    const at = this.host.locate(item.entity), x = this.host.player[0]! - at[0]!, z = this.host.player[2]! - at[2]!;
+    const ahead = x * Math.sin(yaw) + z * Math.cos(yaw), aside = x * Math.cos(yaw) - z * Math.sin(yaw);
+    if (Math.abs(ahead) >= Math.abs(aside)) return;
+    // From its left, to its right.
+    const side = aside > 0 ? 1 : -1;
+    const { asked } = item.state, gesture = force >= knock.falls ? 'fall' : 'stagger';
+    // On the ground already; or staggering, and no worse.
+    if (asked?.side && (asked.gesture === 'fall' || gesture === 'stagger')) return;
+    item.state.asked = { gesture, seconds: 0, lasts: lasts(gesture) ?? (gesture === 'fall' ? FALLS + knock.down : COMPANION_GESTURES.stagger.seconds), side };
+    this.host.event(id, gesture === 'fall' ? 'falls' : 'staggers');
+  }
+
   order(id: string, gesture: CompanionGesture, seconds?: number) {
     const item = this.items.get(id);
     if (!item) return false;
-    if (this.host.out(item.entity)) return true;
+    // Knocked over, it gets up first.
+    if (this.host.out(item.entity) || item.state.asked?.side) return true;
     item.state.asked = { gesture, seconds: 0, lasts: seconds ?? COMPANION_GESTURES[gesture].seconds };
     return true;
   }
@@ -104,7 +127,11 @@ export class Companions {
       if (state.held && item.free > CLEAR) state.held = false;
       if (state.asked) {
         moved = true;
-        if ((state.asked.seconds += seconds) >= state.asked.lasts - 1e-9) delete state.asked;
+        if ((state.asked.seconds += seconds) >= state.asked.lasts - 1e-9) {
+          const rises = state.asked.side && state.asked.gesture === 'fall';
+          delete state.asked;
+          if (rises) this.host.event(entity.id, 'rises');
+        }
       }
     }
     return moved;
