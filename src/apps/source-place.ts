@@ -1,3 +1,6 @@
+import { roomAtPoint } from '../content/floor-plan';
+import { tallRoomOf } from '../content/floor-plan-storeys';
+import { levelPassages, startRoom } from '../content/level-passages';
 import type { Entity, Room } from '../content/room';
 import { placeOn, surfaceHit } from '../runtime/placement';
 
@@ -14,11 +17,27 @@ type Vec3 = [number, number, number];
 const ways: readonly Vec3[] = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]];
 
 /**
+ * The rooms R-01 gets to while `target` stays shut (NOUVEL-AUTEUR, docs/190): the control of a door
+ * goes on this side of it, never behind it. Undefined without a plan, or when the start is in no room.
+ */
+export function roomsBefore(room: Pick<Room, 'entities' | 'floorPlan' | 'spawn'>, target: Entity): ReadonlySet<string> | undefined {
+  const start = startRoom(room);
+  if (!start) return undefined;
+  const ways = levelPassages(room).filter(way => !way.gates.some(gate => gate.entity === target.id));
+  const found = new Set([start]);
+  for (const place of found) for (const way of ways) {
+    if (way.from === place) found.add(way.to);
+    else if (way.to === place && !way.oneWay) found.add(way.from);
+  }
+  return found;
+}
+
+/**
  * LIENS-39 (docs/140): where a control goes when it is asked for from what it commands (an exit, a
  * door, a lamp): on the nearest wall, or on the floor, on the side R-01 starts from. The object
  * that is commanded may stand in a wall (a door) or in the middle of the room (an exit).
  */
-export function placeSource(room: Pick<Room, 'entities' | 'spawn'>, control: Entity, target: Entity, mount: 'wall' | 'floor', grid: number): Entity | undefined {
+export function placeSource(room: Pick<Room, 'entities' | 'spawn' | 'floorPlan'>, control: Entity, target: Entity, mount: 'wall' | 'floor', grid: number): Entity | undefined {
   const [tx, ty, tz] = target.position;
   const near = Math.max(target.size[0], target.size[2]) / 2 + Math.max(control.size[0], control.size[2]) / 2 + 0.25;
   const points: { x: number; z: number; away: number }[] = [];
@@ -35,9 +54,15 @@ export function placeSource(room: Pick<Room, 'entities' | 'spawn'>, control: Ent
     const hit = surfaceHit(room, eye, [dx / far, dy / far, dz / far], target.id);
     return !hit || Math.hypot(hit.point[0] - eye[0], hit.point[1] - eye[1], hit.point[2] - eye[2]) > far - 0.05;
   };
+  const before = roomsBefore(room, target);
+  /** Behind the door it opens, a control is of no use to R-01: such a point comes after every other. */
+  const behind = (x: number, y: number, z: number) => {
+    const here = before && room.floorPlan && roomAtPoint(room.floorPlan, x, y, z)?.id;
+    return Boolean(here && !before.has(tallRoomOf(room.floorPlan!, here)?.id ?? here));
+  };
   const floors = points.flatMap(point => {
     const ground = surfaceHit(room, [point.x, ty + 0.1, point.z], [0, -1, 0], target.id);
-    return ground && isFloor(ground.entity) ? [{ ...point, ground, side: seen(point.x, ground.point[1], point.z) ? 0 : 10 }] : [];
+    return ground && isFloor(ground.entity) ? [{ ...point, ground, side: (seen(point.x, ground.point[1], point.z) ? 0 : 10) + (behind(point.x, ground.point[1], point.z) ? 20 : 0) }] : [];
   }).sort((a, b) => a.side + a.away - b.side - b.away);
   // R-01 never starts on a plate.
   const clear = (entity: Entity) => Math.hypot(entity.position[0] - room.spawn[0], entity.position[2] - room.spawn[2]) > Math.max(entity.size[0], entity.size[2]) / 2 + STAND;
