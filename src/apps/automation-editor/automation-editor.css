@@ -1061,3 +1061,35 @@
 .studio-shell[data-automate] .sandbox-editor [data-links] { display: none; }
 .studio-shell[data-automate] .studio-left-tabs { flex-wrap: nowrap; }
 .studio-shell[data-automate] .studio-left-tabs button { padding: 5px 3px; font-size: .78rem; }
+
+/* ORCH-GLOBAL (docs/239): on arrival, one card per group of sentences; « Quand » amber, « → » blue. */
+.stories { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 9px; }
+.story { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #344a56; border-radius: 9px; background: #1a2933; text-align: left; white-space: normal; }
+.story:hover, .story:focus-visible { background: #1f3340; border-color: #f0b45a; }
+.story-name { display: flex; align-items: baseline; gap: 8px; }
+.story-name strong { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 600; }
+.story-name small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
+.story-name .phrase-warned { color: #f0d070; }
+.story-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; font-size: .92rem; line-height: 1.3; }
+.story-flow > i { font-style: normal; color: var(--muted); }
+.story-flow > span { min-width: 0; padding: 5px 9px; border: 1px solid; border-radius: 7px; overflow-wrap: break-word; }
+.story-when { background: #3a2d1b; border-color: #80602f; color: #ffc681; }
+.story-do { background: #1b3247; border-color: #3b6a92; color: #a5d3ff; }
+.story-head { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; font-size: 1.08rem; }
+.phrase-section[data-story-open] > summary { display: none; }
+.phrase-list { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.phrase-list > * { flex: 1 1 100%; min-width: 0; }
+/* What the sentences share, closed: small labels side by side. */
+.phrase-list > .phrase-section[data-part]:not([open]) { flex: 0 0 auto; padding: 0 10px; border: 1px solid #344a56; border-radius: 14px; }
+.phrase { padding-block: 9px; font-size: 1rem; align-items: stretch; }
+.phrase :is(.phrase-when, .phrase-do) { padding: 5px 9px; border: 1px solid; border-radius: 7px; }
+.phrase .phrase-when { background: #2c2619; border-color: #6b5230; }
+.phrase .phrase-do { background: #182b3c; border-color: #33597a; }
+.phrase .phrase-tags { align-items: center; }
+.phrase-name { font-size: .86rem; }
+.logic-sommaire-row { padding-block: 5px; font-size: .95rem; }
+.logic-sommaire-row[data-summary-story] { padding-left: 22px; font-size: .9rem; }
+.logic-sommaire h4 { font-size: .76rem; }
+/* What « À vérifier » above the sentences says is not said again at the right; the other checks stay. */
+.studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks :is([data-review-logic], h4 > span) { display: none; }
+.studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks:not(:has(li:not([data-review-logic]))) > :is(h4, ul) { display: none; }

@@ -42,6 +42,7 @@ test('Orchestrer · sommaire, arrivée depuis Construire sans grisage, clic sans
   expect(await graph.locator('[data-graph-lane]').count()).toBeGreaterThan(2);
   // Une énigme (le groupe des réactions) : sa feuille, un onglet de plus.
   const topic = summary.locator('[data-summary-topic="ZIA"]');
+  await summary.locator('[data-summary-puzzles] > summary').click();
   await topic.click();
   await expect(topic).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[data-sheet-tab="topic:ZIA"]')).toHaveAttribute('aria-selected', 'true');

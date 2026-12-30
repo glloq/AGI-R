@@ -49,7 +49,7 @@ const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
 /** ORCH-CLAIR (docs/174): the level said in sentences, or drawn as nodes. */
 export type LogicMode = 'phrases' | 'schema';
 
-export type LogicTarget = { kind: 'overview' } | { kind: 'journey' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'line'; id: string } | { kind: 'object' };
+export type LogicTarget = { kind: 'overview' } | { kind: 'journey' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'line'; id: string } | { kind: 'object' } | { kind: 'story'; piece: string; id: string };
 export interface LogicSummary {
   readonly total: number;
   readonly pieces: readonly { id: string; label: string; count: number; builtin: number }[];
@@ -59,6 +59,8 @@ export interface LogicSummary {
   readonly lines: readonly { id: string; label: string; count: number }[];
   readonly sheets: readonly { id: string; label: string; count: number }[];
   readonly object?: { id: string; label: string; piece?: string | undefined; count: number; shown: boolean } | undefined;
+  /** ORCH-GLOBAL (docs/239): the groups of sentences of the room shown, and the one opened. */
+  readonly stories?: { readonly piece: string; readonly open?: string | undefined; readonly list: readonly { id: string; label: string; count: number; warned: boolean }[] } | undefined;
   readonly shown: { piece: string; topic?: string | undefined; sheet: string; line?: string | undefined; overview?: boolean | undefined; journey?: boolean | undefined };
 }
 
@@ -313,7 +315,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const members = new Map((planRoomGroups(level)?.groups ?? []).flatMap(piece => piece.members.map(id => [id, piece.id] as const)));
     const only = activeTab.startsWith('piece:') ? activeTab.slice(6) : undefined;
     const chosen = selected ? level.entities.find(item => item.id === selected) : undefined;
-    phrases.draw({ room: level, logic, lines: inside ? lines.filter(line => inside.has(line)) : lines, pieces: scope.pieces(), narrow: !!activeTab,
+    phrases.draw({ room: level, logic, lines: inside ? lines.filter(line => inside.has(line)) : lines, pieces: scope.pieces(), narrow: !!activeTab, cards: !activeTab || !!only,
       pieceOf: id => only ?? members.get(id), selected: chosen && { id: chosen.id, label: chosen.label }, card });
   }
   function drawTabs() {
@@ -700,8 +702,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const entity = selected ? room.entities.find(item => item.id === selected) : undefined;
     const roles = entity ? objectLogic(current, entity.id) : undefined;
     const pieceOf = entity && (planRoomGroups(room)?.groups.find(item => item.members.includes(entity.id))?.label);
+    const said = root.hasAttribute('data-phrases-on');
+    const open = said ? phrases.story : undefined;
+    const home = open?.piece ?? (said && activeTab.startsWith('piece:') ? activeTab.slice(6) : undefined);
     return {
       total: chains.length,
+      stories: home === undefined ? undefined : { piece: home, open: open?.id, list: phrases.stories(home).map(item => ({ id: item.id, label: item.label, count: item.phrases.length, warned: item.phrases.some(phrase => phrase.warnings.length > 0) })) },
       pieces,
       topics: [...topics].map(([name, count]) => ({ name, count, wired: !written.has(name) })),
       lines: production.map(line => ({ id: line.id, label: line.label, count: line.sections.reduce((sum, section) => sum + section.steps.length, 0) })),
@@ -714,6 +720,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   function show(target: LogicTarget) {
     lit = undefined;
     if (target.kind === 'object') { quiet = false; activeTab = ''; draw(); return; }
+    if (target.kind === 'story') { presentation?.close(); phrases.openStory(target.piece, target.id); root.scrollTop = 0; return; }
     phrases.clear();
     if (selected) quiet = true;
     // ORCH-G3: a piece, a puzzle or a sheet opens as a tab of nodes; « Tout le niveau » is the map.
