@@ -208,7 +208,8 @@ export function paintMarking(marking: Decal, color: string, extent: [number, num
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const g = canvas.getContext('2d');
+  // A Lab tile (64 px at most) is read back at once: kept off the graphics card, or the read waits for the room's picture.
+  const g = canvas.getContext('2d', { willReadFrequently: resolution <= 64 });
   if (!g) return canvas;
   // A board behind (lot AF-6): its frame, then what is written on it, inside the frame.
   const border = marking.board ? paintBoard(g, marking.board, marking.frame, width, height) : 0;

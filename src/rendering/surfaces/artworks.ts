@@ -347,7 +347,8 @@ export function paintArtwork(artwork: Artwork, extent: [number, number], frame: 
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const g = canvas.getContext('2d');
+  // A Lab tile (64 px at most) is read back at once: kept off the graphics card, or the read waits for the room's picture.
+  const g = canvas.getContext('2d', { willReadFrequently: resolution <= 64 });
   if (!g) return canvas;
   const border = frame === 'none' ? 0 : Math.round(Math.min(width, height) * (frame === 'paper' ? 0.08 : 0.06));
   if (border) {

@@ -69,6 +69,11 @@ export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
         session.applyModels(result.library);
       }).catch(() => undefined);
     },
+    /** Starts loading what a room names, before its view exists: never waited for. */
+    prepare(room: Pick<Room, 'entities'>) {
+      const ids = visualIdsOf(room);
+      if (ids.length) void ensure(ids).catch(() => undefined);
+    },
     /** The library of the visit, if loaded (room GLB export). */
     get current() {
       return library;

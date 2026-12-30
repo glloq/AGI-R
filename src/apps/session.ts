@@ -121,7 +121,7 @@ const PIVOT_LINGER = 1000;
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = robotPhoto(),
   options: {
-    kit?: KitPack; continuous?: boolean; editable?: boolean;
+    kit?: KitPack; models?: ImportedModels; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
     robotBoot?: boolean;
     /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
@@ -205,7 +205,7 @@ export function startSession(
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, (id, small) => import('../loading/pictures').then(pictures => pictures.pictureImage(id, small)),
-    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
+    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile), options.models);
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (world.room.routes?.length && !visuals.loaded('lines')) {
