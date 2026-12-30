@@ -1,4 +1,5 @@
 import './character-editor.css';
+import { momentSections, natureSections, natureWord, type BehaviourHost } from './behaviour';
 import { clipStarters, type ClipStarter } from '../../content/animation/clip-starters';
 import { addClip, duplicateClip, newClip, updateClip } from '../../content/animation/edit';
 import type { AnimationClip } from '../../content/animation/schema';
@@ -25,6 +26,8 @@ import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
 
+/** Lines of the list that are no movement: how it behaves, and what it plays at each moment. */
+const NATURE = '@nature', MOMENTS = '@moments';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 /** Fewer characters than this are all in sight: nothing to look for. */
 const FEW = 8;
@@ -333,6 +336,19 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       }
     }
     const parts: Node[] = [el('h3', {}, subject === undefined ? 'Ses formes' : 'Humeur'), chips];
+    if (entity) {
+      const line = (id: string, label: string, tag: string, title: string) => {
+        const item = button('', () => { move = id; refusal = undefined; animation?.close(); render(); }, title);
+        item.className = 'char-row';
+        item.dataset.characterBehaviour = id;
+        item.setAttribute('aria-pressed', String(move === id));
+        item.append(el('strong', {}, label), el('small', {}, tag));
+        return item;
+      };
+      const moments = momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length > 0;
+      parts.push(el('h3', {}, 'Comportement'), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
+        ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
+    }
     const starters = clipStarters(room), built = entity ? builtMoves(entity) : [];
     const own = new Set(built.map(({ id }) => ownOf(entity!, id)));
     const stands = new Set(entity ? [entity.moves, ...Object.values(entity.modeTraits ?? {}).map(traits => traits.moves)].flatMap(moves => Object.values(moves ?? {})) : []);
@@ -694,10 +710,29 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     return box;
   }
 
+  const behaviours = (entity: Entity): BehaviourHost => ({
+    update,
+    edit: change => { const now = editor.document; if (now) editor.commit(change(now), entity.id); },
+    open: clip => animate(clip),
+  });
+  /** The mode its reactions are chosen for. */
+  const momentMode = (room: Room, entity: Entity) => { const modes = mode === undefined ? undefined : modesOf(room, entity); return modes && { memory: modes.memory, name: mode! }; };
+  /** « Comportement »: the settings of « Construire » that place nothing in the level. */
+  function behaviourSheet(entity: Entity, room: Room): Node[] {
+    const host = behaviours(entity), nature = move === NATURE;
+    const box = el('div', { className: 'char-behaviour' });
+    box.dataset.characterBehaviourSheet = move!;
+    const sections = nature ? natureSections(entity, room, host) : momentSections(entity, room, host, momentMode(room, entity));
+    const own = nature && mode !== undefined && modesOf(room, entity) ? [modeSection(entity, room, mode)] : [];
+    box.append(el('h2', {}, `${nature ? 'Son caractère' : 'Ses réactions'}${mode === undefined ? '' : `, « ${mode} »`}`), ...own, ...(own.length && sections.length ? [el('h3', { className: 'char-shared' }, 'Dans toutes ses humeurs')] : []),
+      ...sections, ...(sections.length || own.length ? [] : [hint('Il ne fait rien de lui-même : ajoutez-lui un mouvement, puis choisissez dans Construire ce qui le déclenche.')]));
+    return [box];
+  }
+
   function sheetOf(entity: Entity): Node[] {
     const character = characterOf(entity), room = editor.document!;
     if (!character) return [el('h2', {}, entity.label), hint('Cet objet n’est pas un personnage : il se règle dans Construire.')];
-    return moveSection(entity, room);
+    return move === NATURE || move === MOMENTS ? behaviourSheet(entity, room) : moveSection(entity, room);
   }
   /** Under its pose: what is set once for the character. */
   function moreOf(entity: Entity): Node[] {
@@ -709,7 +744,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     form.className = 'link-button';
     form.dataset.characterMesh = '';
     return [
-      ...(mode !== undefined && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
+      ...(mode !== undefined && move !== NATURE && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
       fold('freedom', 'Jusqu’où vont ses pièces', freedomSection(entity)),
       ways, ...(mesh && !mesh.hidden ? [form] : []),
     ];

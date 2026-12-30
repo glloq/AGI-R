@@ -494,7 +494,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   pivotButton.onclick = () => {
     setEditPivotShown(!editPivotShown());
     syncPivot();
-    host.session().edit.pivot(editPivotShown());
+    host.session().edit.pivot(editPivotShown() && !portrait());
   };
   const snapSelect = tools<HTMLSelectElement>('[data-edit-snap]');
   const turnSelect = tools<HTMLSelectElement>('[data-edit-turn]');
@@ -955,6 +955,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     boxTool.sync(editing() && !extra.size ? selected : undefined);
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(portrait() ? undefined : groupBox(group()));
+    host.session().edit.pivot(editPivotShown() && !portrait());
     followZones();
     updateGizmo();
     label.value = current?.label ?? '';
@@ -3033,6 +3034,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     refreshSelection() {
       if (!editing()) return;
       host.session().edit.select(portrait() ? undefined : groupBox(group()));
+      host.session().edit.pivot(editPivotShown() && !portrait());
       updateGizmo();
     },
     /** Called after every selection or document change (contextual panels). */

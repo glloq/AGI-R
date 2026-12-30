@@ -511,8 +511,8 @@ const TASKS: Record<Task, { label: string; icon: string; title: string }> = {
   ask: { label: 'Sur demande', icon: '<rect x="3" y="13" width="9" height="6"/><path d="M14 4h7v6h-4l-3 2z"/>', title: 'Il attend qu’une réaction d’Orchestrer lui dise de suivre ou de porter' },
 };
 
-/** « Suivre et porter » of a mobile robot (lot ROBOTS-3, docs/229): what it does from the start; Orchestrer gives it the other orders. */
-function courierFold(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
+/** « Suivre et porter » of a mobile robot (lot ROBOTS-3, docs/229): what it does from the start; Orchestrer gives it the other orders. `places`: what it carries, and where, too. */
+export function courierFold(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, places = true): HTMLElement {
   const { courier } = entity;
   const task: Task = !courier ? 'none' : courier.start ?? 'ask';
   const box = platformFold('platform-movement', 'Suivre et porter', Boolean(courier));
@@ -560,6 +560,7 @@ function courierFold(entity: Entity, update: Update, room: Room | undefined, red
   };
   if (task !== 'carry') slider('S’arrête à', 'gap', COURIER_GAPS, courier.gap ?? COURIER_GAP, '');
   slider('Vitesse', 'speed', COURIER_SPEEDS, courier.speed ?? entity.route?.speed ?? mobileRobot(entity)!.speed, '/s');
+  if (!places) return box;
   const pick = (label: string, key: 'load' | 'to', options: readonly (readonly [string, string])[]) => {
     const select = el('select', {}, ...options.map(([value, text]) => {
       const option = el('option', { value }, text);

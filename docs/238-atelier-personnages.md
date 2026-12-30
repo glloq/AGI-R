@@ -17,9 +17,23 @@ Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les
 Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, tous leurs petits mouvements, rien du monde où ils se déplacent.
 
 - Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse. Niveau d'essai : `scene=personnages` (un de chaque, et un boss en trois phases).
-- **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. « d'origine » : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
+- **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis son **comportement** (« Son caractère » : ce qu'il voit, son allure, comment il réagit à R-01, sa voix ; « Ses réactions » : le mouvement joué à chaque moment), et **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. « d'origine » : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
 - **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Les pistes d'Animer, limitées à ses pièces, restent dessous pour les réglages fins.
 - **À droite** : le mouvement choisi. Quand il est joué, **Modifier ce mouvement**, **Rythme**, **Ampleur**, la pose de l'étape pièce par pièce, **Revenir à l'original**. Repliés : l'humeur choisie, et jusqu'où vont ses pièces. Un lien mène à ses trajets et à ses déclencheurs dans Construire. R-01 garde tous ses réglages.
+
+### Comportement
+
+`src/apps/character-editor/behaviour.ts` reprend les mêmes réglages que l'inspecteur de Construire, sans ce qui place le personnage dans le niveau (patrouille, trajet, caisse portée, portes ouvertes).
+
+| Personnage | Son caractère | Ses réactions |
+| --- | --- | --- |
+| Slime, boss | curieux ou chasseur, vue, vitesse, sauts, canons, endormi au début | voit R-01, le perd de vue, le touche… |
+| Robot chien | réagit ou non, distance, le suit de la tête, l'attend, vitesse | approche, départ, arrêt sur son trajet |
+| CLERK | distance d'accueil, attend E, texte du refus, code, referme | chaque moment du contrôle |
+| Z-PET | distance, bavard ou non, hauteur, débit et grain de la voix | réveil, contact, départ… |
+| Robots mobiles | vitesse, suit R-01, sur demande | rejoint R-01, dépose sa caisse |
+
+Avec une humeur choisie, ce qui lui est propre vient d'abord, puis ce qui vaut dans toutes.
 
 ### Mouvements d'origine
 

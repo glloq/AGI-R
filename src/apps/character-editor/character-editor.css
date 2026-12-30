@@ -69,3 +69,9 @@
 .studio-shell[data-characters] .char-right .link-button { min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: .86rem; text-align: left; text-decoration: underline; }
 .char-more { margin-top: 10px !important; }
 .anim-dock[data-anim-visit="npc"] .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Une étape, puis les curseurs de droite.'; }
+/* « Comportement »: the sections of « Construire », one under the other. */
+.char-behaviour { display: grid; gap: 10px; }
+.char-behaviour h2 { margin: 0; }
+.char-behaviour > section { border-top: 1px solid #3d535e; padding-top: 8px; margin: 0; }
+.char-behaviour .char-shared { color: var(--muted); font-size: .78rem; text-transform: uppercase; }
+.studio-shell[data-characters] .char-behaviour label.checkbox { display: flex; align-items: center; gap: 6px; }

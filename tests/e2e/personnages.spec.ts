@@ -130,6 +130,14 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   const list = page.locator('[data-character-list]'), sheet = page.locator('[data-character-more]'), modes = page.locator('[data-character-moves] [data-character-mode]');
   await expect(list.locator('[data-character="@robot"]')).toBeVisible({ timeout: 40_000 });
 
+  // How it behaves and what it plays at each moment, here too; nothing of its way.
+  await list.locator('[data-character="clerk-guichet"]').click();
+  await page.locator('[data-character-behaviour="@nature"]').click();
+  await page.locator('[data-character-field="range"]').fill('2');
+  await expect(page.locator('[data-character-field="range"]')).toHaveValue('2');
+  await page.locator('[data-character-behaviour="@moments"]').click();
+  await expect(page.locator('[data-character-behaviour-sheet="@moments"] [data-puppet-moment]')).not.toHaveCount(0);
+
   // The dog of the level has two: what it plays in one is shown there alone.
   await list.locator(`[data-character="${DOG}"]`).click();
   await expect(modes).toHaveCount(3);
