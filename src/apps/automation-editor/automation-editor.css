@@ -971,6 +971,8 @@
 /* LIENS-6 (docs/140): the first steps of an empty level, in place of an empty graph. */
 .mixed-first { max-width: 760px; padding: 12px 6px; }
 .mixed-first h4 { margin: 0 0 4px; }
+.mixed-first h5 { margin: 16px 0 0; }
+.mixed-first summary { margin-top: 16px; cursor: pointer; }
 .mixed-first p { margin: 0 0 10px; color: var(--muted); }
 .mixed-first-new { padding: 7px 14px; border-color: #3e7c6c; background: #183a31; }
 .mixed-first-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 12px; }
@@ -1069,6 +1071,7 @@
 .story-name strong { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 600; }
 .story-name small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
 .story-name .phrase-warned { color: #f0d070; }
+.story:only-child { grid-column: 1 / -1; }
 .story-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; font-size: .92rem; line-height: 1.3; }
 .story-flow > i { font-style: normal; color: var(--muted); }
 .story-flow > span { min-width: 0; padding: 5px 9px; border: 1px solid; border-radius: 7px; overflow-wrap: break-word; }
