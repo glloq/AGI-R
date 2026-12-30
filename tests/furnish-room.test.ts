@@ -95,6 +95,23 @@ describe('meubler une pièce par thème', () => {
     expect(untouched(made.room, drawn, ids => ids.has(cabinet.id)).has(cabinet.id)).toBe(false);
   });
 
+  it('dans tous les thèmes, retire aussi ce qui porte un autre meuble du tirage, mais garde ce qui porte un objet de l’auteur', () => {
+    const { room, id } = level(8, 6);
+    let stacked = 0;
+    for (const theme of Object.values(FURNISH_THEMES)) for (let seed = 1; seed <= 12; seed++) {
+      const made = furnishRoom(room, id, theme, seed);
+      if ('reason' in made) continue;
+      const drawn = new Set(drawnGroups(made.room, made.added));
+      expect(untouched(made.room, drawn)).toEqual(new Set(made.added));
+      const on = made.room.entities.find(item => item.parent && made.added.includes(item.id) && made.room.entities.some(under => under.id === item.parent && under.assembly !== item.assembly));
+      if (!on) continue;
+      stacked++;
+      const moved = { ...made.room, entities: made.room.entities.map(item => (item.id === on.id ? { ...item, position: [item.position[0] + 0.02, item.position[1], item.position[2]] as [number, number, number] } : item)) };
+      expect(untouched(moved, drawn).has(on.parent!)).toBe(false);
+    }
+    expect(stacked).toBeGreaterThan(0);
+  });
+
   it('reconnaît ses meubles après un rechargement du Lab, sans confondre deux niveaux', () => {
     const { room, id } = level(8, 6);
     const made = draw(room, id, 5);

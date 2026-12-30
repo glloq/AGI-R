@@ -377,12 +377,17 @@ export function untouched(room: Pick<Room, 'entities'>, drawn: ReadonlySet<strin
   if (!drawn.size) return ids;
   const carrying = new Map<string, string[]>();
   for (const entity of room.entities) if (entity.parent) carrying.set(entity.parent, [...carrying.get(entity.parent) ?? [], entity.id]);
-  for (const group of groupsOf(room.entities).values()) {
-    if (!drawn.has(markOf(group))) continue;
-    const mine = new Set(group.map(entity => entity.id));
-    // Something of the author's stands on it, or the logic uses it: it stays.
-    if (group.some(entity => (carrying.get(entity.id) ?? []).some(id => !mine.has(id))) || used(mine)) continue;
-    for (const id of mine) ids.add(id);
+  let groups = [...groupsOf(room.entities).values()].filter(group => drawn.has(markOf(group)) && !used(new Set(group.map(entity => entity.id))));
+  for (const group of groups) for (const { id } of group) ids.add(id);
+  // Something of the author's stands on it: it stays, and so does what carries it. What the draw itself put on it goes along.
+  for (let found = true; found;) {
+    found = false;
+    groups = groups.filter(group => {
+      if (!group.some(({ id }) => carrying.get(id)?.some(on => !ids.has(on)))) return true;
+      for (const { id } of group) ids.delete(id);
+      found = true;
+      return false;
+    });
   }
   return ids;
 }
