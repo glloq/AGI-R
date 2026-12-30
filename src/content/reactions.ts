@@ -731,7 +731,7 @@ export interface ReactionRoom {
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string }[] | undefined;
-  /** The robot modes the level allows (ADR 0255): what « Mode du robot » may lock or unlock. */
+  /** The robot modes the level allows (ADR 0255): what « Forme du robot » may lock or unlock. */
   readonly settings?: { readonly robotModes?: RobotModes | undefined } | undefined;
 }
 /** A terminal as Orchestrer sees it: its id and the ids of what it holds. */
@@ -960,7 +960,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         case 'robot-mode':
           if (step.mode === 'compact') issue([...at, 'mode'], 'Le tank compact existe partout : il ne se verrouille pas.');
-          else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Ce mode n’est pas autorisé dans ce niveau (Robot, « Modes »).');
+          else if (!allowedRobotModes(room.settings?.robotModes).includes(step.mode)) issue([...at, 'mode'], 'Cette forme n’est pas autorisée dans ce niveau (Robot, « Formes du robot »).');
           break;
         case 'place-block':
           if (entities.get(step.entity)?.mechanism?.type !== 'push-block') issue([...at, 'entity'], 'Cette action replace un bloc à pousser absent du niveau.');

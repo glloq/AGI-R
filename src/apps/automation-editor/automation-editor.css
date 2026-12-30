@@ -163,7 +163,7 @@
 .auto-dock[data-collapsed="true"] .auto-body, .auto-dock[data-collapsed="true"] .auto-status { display: none; }
 .auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
 /* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
-.auto-dock { container-type: inline-size; }
+.auto-dock { container: dock / inline-size; }
 /*
  * The sentence has its own row under the tools, whatever the width: left to wrap by itself, the
  * bar changed height with the length of a name or with what is selected, and the graph moved
@@ -1020,6 +1020,12 @@
 .mode-new { border-color: #3e9c7c; background: #1f5a47; font-weight: 600; }
 .phrase-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 2px 8px; background: #141f29; }
 .phrase-bar > button[hidden] { display: none; }
+/* « + Quand… faire… » and « Schéma » stay at hand; too narrow for one line, only the filters do. */
+@container dock (min-width: 720px) {
+  [data-phrases-on] > .mode-bar { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; height: 50px; box-sizing: border-box; background: #141f29; }
+  [data-phrases-on] .phrase-bar { top: 50px; }
+  .rx-picker, .phrase { scroll-margin-top: 102px; }
+}
 .phrase-bar input { flex: 1; min-width: 12rem; height: 32px; }
 :is(.phrase-bar, .auto-reaction-slot) input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { padding: 3px 8px; border: 1px solid #3a4d5c; border-radius: 6px; background: #0f1921; color: inherit; font: inherit; }
 .phrase-section { margin-bottom: 8px; }
