@@ -144,5 +144,5 @@ Le 2026-12-30, un niveau de deux pièces a été fait et joué jusqu'à « Nivea
 - **Sons** : la fiche d'un haut-parleur qui a une musique commence par la musique. « Évolue avec le joueur » a un bouton vers les objectifs du niveau. « Musique de fond » ne laisse plus croire qu'il faut un fichier .mid.
 - **Réglages du niveau › Objectifs** : « Ajouter une étape » prend un objet pas encore suivi, et la place avant la fin du niveau.
 - **Animer** : deux aides parlaient encore du « panneau du bas ». Inspecteur : un personnage est dit « Personnage », pas « Décor du kit ».
-- **Reste, au choix de greg** : la fin du niveau est invisible en jeu ; « Meubler » ne change ni le nom ni les sols et murs de la pièce ; « Avec R-01 » se règle dans Construire et dans Personnages.
+- **Reste, au choix de greg** : « Meubler » ne change ni le nom ni les sols et murs de la pièce ; « Avec R-01 » se règle dans Construire et dans Personnages.
 - **Tests** : `tests/e2e/nouvel-auteur.spec.ts`, `room-recovery.spec.ts`, `sons-musique.spec.ts`, `zia-ux.spec.ts`, `tests/liens-39.test.ts`, `tests/reaction-words.test.ts`.
