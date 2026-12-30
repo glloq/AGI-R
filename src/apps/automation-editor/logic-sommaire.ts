@@ -15,43 +15,42 @@ export function mountLogicSummary(root: HTMLElement, host: { show(target: LogicT
     if (current) item.setAttribute('aria-current', 'true');
     return item;
   };
-  let wiredOpen: boolean | undefined;
+  /** What the author folded or unfolded. */
+  const folds = new Map<string, boolean>();
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
   return {
     fill(summary: LogicSummary | undefined) {
       if (!summary) { root.replaceChildren(); return; }
       const { shown } = summary;
       const whole = !shown.overview && !shown.journey && !shown.piece && !shown.topic && !shown.sheet && !shown.line;
+      const { stories } = summary;
+      const nested = (piece: string) => stories?.piece !== piece ? [] : stories.list.map(item => row((item.warned ? '⚠ ' : '') + item.label, String(item.count),
+        { 'data-summary-story': item.id }, { kind: 'story', piece, id: item.id }, stories.open === item.id, 'Les phrases de ce groupe'));
+      // ORCH-GLOBAL (docs/239): where first, with the groups of the room shown; then the maps of the whole level.
       const parts: HTMLElement[] = [
-        el('h3', { text: 'Sommaire' }),
-        row('Vue d’ensemble', String(summary.pieces.length), { 'data-summary': 'overview' }, { kind: 'overview' }, !!shown.overview, 'Le plan des pièces : ce qui s’y déclenche et ce qui passe de l’une à l’autre'),
-        row('Parcours du joueur', '⇢', { 'data-summary': 'journey' }, { kind: 'journey' }, !!shown.journey, 'Les pièces dans l’ordre du joueur, et ce qui ouvre chaque passage'),
-        row('Tout le niveau', String(summary.total), { 'data-summary': 'level' }, { kind: 'level' }, whole, 'Toute la logique du niveau dans le graphe'),
+        el('h3', { text: 'Où ?' }),
+        row('Tout le niveau', String(summary.total), { 'data-summary': 'level' }, { kind: 'level' }, whole && !stories?.open, 'Toute la logique du niveau'),
+        ...nested(''),
       ];
-      if (summary.lines.length) {
-        parts.push(el('h4', { text: 'Production' }));
-        for (const line of summary.lines) parts.push(row(line.label, plural(line.count, 'étape'), { 'data-summary-line': line.id }, { kind: 'line', id: line.id }, shown.line === line.id, 'Le chemin des pièces, machine après machine, et ce qui les met en marche'));
-      }
-      if (summary.pieces.length) {
-        parts.push(el('h4', { text: 'Pièces' }));
-        for (const piece of summary.pieces) parts.push(row(piece.label, piece.count + (piece.builtin ? ` · ⚙ ${piece.builtin}` : ''),
-          { 'data-summary-piece': piece.id }, { kind: 'piece', id: piece.id }, shown.piece === piece.id,
-          `${plural(piece.count, 'réaction ou lien')}${piece.builtin ? `, ${piece.builtin} intégré(s) aux objets` : ''} : seulement cette pièce dans le graphe`));
-      }
-      if (summary.topics.length) {
-        const topicRow = (topic: LogicSummary['topics'][number]) => row(topic.name, String(topic.count), { 'data-summary-topic': topic.name },
-          { kind: 'topic', name: topic.name }, shown.topic === topic.name, 'Les réactions de cette énigme, et les messages, mémoires et dialogues qu’elles partagent');
-        const puzzles = summary.topics.filter(topic => !topic.wired);
-        const circuits = summary.topics.filter(topic => topic.wired);
-        if (puzzles.length) parts.push(el('h4', { text: 'Énigmes' }), ...puzzles.map(topicRow));
-        // LOGIQUE-1 (docs/163): plain wires (each automatic door makes one) stay folded under their count.
-        if (circuits.length) {
-          const box = el('details', { class: 'logic-sommaire-wired', 'data-summary-wired': String(circuits.length) }, el('summary', { text: `Objets reliés par un fil (${circuits.length})` }), ...circuits.map(topicRow));
-          box.open = wiredOpen ?? circuits.length <= 6;
-          box.ontoggle = () => { if (box.isConnected) wiredOpen = box.open; };
-          parts.push(box);
-        }
-      }
+      for (const piece of summary.pieces) parts.push(row(piece.label, String(piece.count),
+        { 'data-summary-piece': piece.id }, { kind: 'piece', id: piece.id }, shown.piece === piece.id && !stories?.open,
+        `${plural(piece.count, 'réaction ou lien')}${piece.builtin ? `, ${piece.builtin} intégré(s) aux objets` : ''} : seulement cette pièce`), ...nested(piece.id));
+      parts.push(el('h4', { text: 'D’un coup d’œil' }),
+        row('Parcours du joueur', '⇢', { 'data-summary': 'journey' }, { kind: 'journey' }, !!shown.journey, 'Les pièces dans l’ordre du joueur, et ce qui ouvre chaque passage'),
+        row('Vue d’ensemble', String(summary.pieces.length), { 'data-summary': 'overview' }, { kind: 'overview' }, !!shown.overview, 'Le plan des pièces : ce qui s’y déclenche et ce qui passe de l’une à l’autre'));
+      for (const line of summary.lines) parts.push(row(line.label, plural(line.count, 'étape'), { 'data-summary-line': line.id }, { kind: 'line', id: line.id }, shown.line === line.id, 'Le chemin des pièces, machine après machine, et ce qui les met en marche'));
+      const topicRow = (topic: LogicSummary['topics'][number]) => row(topic.name, String(topic.count), { 'data-summary-topic': topic.name },
+        { kind: 'topic', name: topic.name }, shown.topic === topic.name, 'Les réactions de cette énigme, et les messages, mémoires et dialogues qu’elles partagent');
+      // Folded under their count: the cards of each room already say them (a puzzle may run through several rooms).
+      const fold = (key: 'puzzles' | 'wired', title: string, topics: LogicSummary['topics']) => {
+        if (!topics.length) return;
+        const box = el('details', { class: 'logic-sommaire-wired', [`data-summary-${key}`]: String(topics.length) }, el('summary', { text: `${title} (${topics.length})` }), ...topics.map(topicRow));
+        box.open = folds.get(key) ?? topics.some(topic => topic.name === shown.topic);
+        box.querySelector('summary')!.onclick = () => folds.set(key, !box.open);
+        parts.push(box);
+      };
+      fold('puzzles', 'Énigmes, toutes pièces', summary.topics.filter(topic => !topic.wired));
+      fold('wired', 'Objets reliés par un fil', summary.topics.filter(topic => topic.wired));
       parts.push(el('h4', { text: 'Feuilles' }));
       for (const sheet of summary.sheets) parts.push(row(sheet.label, String(sheet.count), { 'data-summary-sheet': sheet.id },
         { kind: 'sheet', id: sheet.id }, shown.sheet === sheet.id, 'Votre feuille : les réactions et liens que vous y avez rangés'));

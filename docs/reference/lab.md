@@ -54,7 +54,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Orchestrer
 
-- Arrivée en **Phrases** : une ligne « Quand… faire… » par réaction, rangée par pièce. **Schéma** montre la même logique en nœuds. Survoler une phrase ou un nœud éclaire ses objets dans la vue 3D.
+- Arrivée en **cartes** : une par énigme, personnage ou objet, sous sa pièce, avec ce qui la lance et ce qui se passe. Un clic montre ses phrases « Quand… faire… » ; « Toutes les phrases » les montre toutes ([docs/239](../239-orchestrer-en-cartes.md)). **Schéma** montre la même logique en nœuds. Survoler une phrase ou un nœud éclaire ses objets dans la vue 3D.
 - « + Quand… faire… » crée une réaction en deux choix. « + Énigme, autre… » pose une énigme prête.
 - Famille **Pièces** du déclencheur : R-01 entre dans une pièce, ou en sort. La zone est posée en même temps, sur toute la pièce, même en L ([docs/219](../219-niveau-d-essai-complet.md)).
 - Les réglages s'ouvrent sous la phrase, au centre, jamais dans l'inspecteur.

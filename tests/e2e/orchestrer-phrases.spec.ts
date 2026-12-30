@@ -6,6 +6,9 @@ import { fixtureRoom, openTestRoom, selectEntity, untilPlayable } from './helper
 async function openComplexe(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  // ORCH-GLOBAL (docs/239) : l'arrivée est en cartes, les phrases à un clic.
+  await expect(page.locator('[data-story]').first()).toBeVisible({ timeout: 30_000 });
+  await page.locator('[data-phrase-filter="all"]').click();
   await expect(page.locator('[data-phrase]').first()).toBeVisible({ timeout: 30_000 });
 }
 
@@ -146,4 +149,35 @@ test('Orchestrer · survoler un nœud du Schéma éclaire ses objets', async ({ 
   await expect(light).toHaveAttribute('data-lit', /^node:line:/);
   await expect(light.locator(`[data-light-object="${await step.getAttribute('data-entity')}"]`)).toHaveCount(1);
   await away();
+});
+
+// ORCH-GLOBAL (docs/239, greg 2026-12-29) : l'arrivée en cartes, une par groupe de phrases.
+test('Orchestrer · une carte par groupe, ses phrases à un clic, le Sommaire suit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  const doors = page.locator('[data-story="accueil/group:Portes"]');
+  await expect(doors).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-phrase]')).toHaveCount(0);
+  await expect(page.locator('[data-phrase-section="part:memory"]')).toBeVisible();
+  // La carte ouverte : ses phrases seules, et son groupe dans le Sommaire.
+  await doors.click();
+  const row = page.locator('[data-phrase="reaction:bouton-rouge"]');
+  await expect(row).toBeVisible();
+  const story = page.locator('[data-summary-story="group:Portes"]');
+  await expect(story).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-phrase]')).toHaveCount(Number(await story.locator('small').textContent()));
+  // Réglée au centre, sous la phrase ; un autre groupe referme la fiche.
+  await row.click();
+  await expect(page.locator('[data-phrases] .auto-reaction-slot [data-block="when"]')).toBeVisible();
+  await page.locator('[data-summary-story="group:Programme"]').click();
+  await expect(page.locator('.auto-reaction-slot [data-block="when"]')).toBeHidden();
+  await expect(row).toHaveCount(0);
+  await page.locator('[data-story-back]').click();
+  await expect(doors).toBeVisible();
+  // Chercher traverse les groupes ; effacer ramène les cartes.
+  await page.locator('[data-phrase-search]').fill('levier mural essaye');
+  await expect(page.locator('[data-phrase]')).toHaveCount(1);
+  await page.locator('[data-phrase-search]').fill('');
+  await expect(doors).toBeVisible();
 });
