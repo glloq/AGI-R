@@ -157,6 +157,17 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await sheet.locator('[data-character-mode-name]').fill('Furieux');
   await sheet.locator('[data-character-mode-name]').press('Enter');
   await expect(page.locator('[data-character-moves] [data-character-mode="Furieux"]')).toHaveAttribute('aria-pressed', 'true');
+  // SOUVENIR-1: its mood found again in the next level, under a name; what a test left can be forgotten.
+  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
+  await sheet.locator('[data-character-mode-carry]').check();
+  await sheet.locator('[data-character-mode-carry-name]').fill('Bras');
+  await page.evaluate(() => { localStorage.setItem('agi-r.carried', '{"Bras":"Furieux","Rex":"Ami"}'); });
+  await sheet.locator('[data-character-mode-carry-name]').press('Enter');
+  await sheet.locator('[data-character-mode-forget]').click();
+  await expect(sheet.locator('[data-character-mode-forget]')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('agi-r.carried'))).toBe('{"Rex":"Ami"}');
+  await sheet.locator('[data-character-mode-carry]').uncheck();
+  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
   const limit = sheet.locator('[data-character-limit="coude-droit:to"]');
   await limit.fill('60');
   await limit.press('Enter');

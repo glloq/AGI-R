@@ -95,4 +95,34 @@ describe('mémoire du joueur entre les parties (lot Z-11)', () => {
     openPlayerHistory(room.id, new World(room))!.end('restart');
     expect(openPlayerHistory(room.id, new World(room))!.history()).toMatchObject({ plays: 2, restarts: 1 });
   });
+
+  it('SOUVENIR-1 : une humeur retrouvée au niveau suivant sous le même nom, et rien d’écrit sans cela', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } });
+    const level = (id: string, values: string[], carry?: string) => ({
+      ...complexeRoom(), id,
+      memories: [...(complexeRoom().memories ?? []), { id: 'humeur', label: 'Humeur', kind: 'steps' as const, values, ...(carry ? { carry } : {}) }],
+    });
+    const plain = new World(level('sans', ['Neutre', 'Méfiant']));
+    openPlayerHistory('sans', plain).update();
+    expect(plain.carriedMemories()).toBeUndefined();
+    expect(store.has('agi-r.carried')).toBe(false);
+    store.set('agi-r.carried', '{"Autre":3}');
+    const first = new World(level('un', ['Neutre', 'Méfiant', 'Ami'], 'Rex'));
+    const play = openPlayerHistory('un', first);
+    first.reactions!.writeMemory('humeur', 'Ami', 'set');
+    play.end('won');
+    expect(JSON.parse(store.get('agi-r.carried')!)).toEqual({ Autre: 3, Rex: 'Ami' });
+    // The next level lists its moods in another order.
+    const second = new World(level('deux', ['Ami', 'Méfiant', 'Neutre'], 'Rex'));
+    openPlayerHistory('deux', second);
+    expect(second.carriedMemories()).toEqual({ Rex: 'Ami' });
+    // A mood this level does not have, or something unreadable: it starts as the author wrote it.
+    const third = new World(level('trois', ['Calme', 'Vexé'], 'Rex'));
+    openPlayerHistory('trois', third);
+    expect(third.carriedMemories()).toEqual({ Rex: 'Calme' });
+    store.set('agi-r.carried', 'illisible');
+    openPlayerHistory('deux', new World(level('deux', ['Ami', 'Neutre'], 'Rex'))).update();
+    expect(JSON.parse(store.get('agi-r.carried')!)).toEqual({ Rex: 'Ami' });
+  });
 });

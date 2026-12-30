@@ -80,6 +80,13 @@ export function startMode(room: Room, entity: string, mode: string): Room {
   return modes ? withMemory(room, modes.memory, memory => ({ ...memory, initial: mode })) : room;
 }
 
+/** SOUVENIR-1: its mood found again in the other levels where a character's moods bear this name; undefined: each level on its own. */
+export function carryMode(room: Room, entity: string, name: string | undefined): Room {
+  const modes = modesOf(room, room.entities.find(item => item.id === entity));
+  return modes ? withMemory(room, modes.memory, ({ carry: _old, ...memory }) => { void _old; return name ? { ...memory, carry: name } : memory; }) : room;
+}
+export const carriedAs = (room: Pick<Room, 'memories'>, entity: Pick<Entity, 'modes'>) => steps(room, entity.modes)?.carry;
+
 // ---- What the ateliers write --------------------------------------------------------------------
 
 export const inMode = (memory: string, mode: string): Condition => ({ mode: 'all', terms: [{ memory, step: mode }] });
