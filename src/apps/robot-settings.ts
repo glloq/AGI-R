@@ -44,6 +44,8 @@ export interface RobotSettingsHost {
   placeStart?(): void;
   /** Puts a recharge station (a capsule R-01 does not start in) in the view, chosen. */
   addStation?(): void;
+  /** « Personnages »: a gesture is made there, on the spot; `animate` then opens it in that same tab. */
+  addGesture?(): void;
   /** « Animer », on this clip (or on its library to make one). */
   animate?(clip?: string): void;
   /** Rebuilds the panel at once (a ticked box keeps the focus, which holds the panel otherwise). */
@@ -261,7 +263,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       };
       const item = el('li', {}, el('label', { className: 'inline' }, on, ` ${clip.label}${clip.autoplay ? ' (dès le début)' : ''}`));
       if (host.animate) {
-        const open = button('Animer ›', () => host.animate!(clip.id), 'Ouvrir cette animation dans l’atelier « Animer »');
+        const open = button(host.addGesture ? 'Ouvrir ›' : 'Animer ›', () => host.animate!(clip.id), host.addGesture ? 'Ouvrir cette animation ici' : 'Ouvrir cette animation dans l’atelier « Animer »');
         open.className = 'link-button';
         open.dataset.robotAnimationOpen = clip.id;
         item.append(open);
@@ -269,7 +271,11 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       list.append(item);
     }
     const body: Node[] = clips.length ? [list] : [hint('Aucune animation ne fait agir R-01 dans ce niveau (aller à un point, regarder, réagir, actionner).')];
-    if (host.animate) {
+    if (host.addGesture) {
+      const add = button('+ Nouveau geste', () => host.addGesture!(), 'Un geste de R-01, à faire ici');
+      add.dataset.robotGestureNew = '';
+      body.push(add);
+    } else if (host.animate) {
       const open = button(clips.length ? 'Ouvrir « Animer »' : '+ Créer une animation du robot (Animer)', () => host.animate!(), 'L’atelier « Animer », onglet des animations du robot');
       open.dataset.robotAnimationNew = '';
       body.push(open);

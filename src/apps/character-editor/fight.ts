@@ -61,10 +61,11 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
     for (const side of bodySides) {
       const input = el('input', { type: 'checkbox', checked: !armor.sides || armor.sides.includes(side) });
       input.dataset.characterFightSide = side;
+      // One side at least: a character nothing reaches is one that is not solid.
+      input.disabled = input.checked && armor.sides?.length === 1;
+      if (input.disabled) input.title = 'Un tir doit pouvoir le toucher quelque part';
       input.onchange = () => {
         const left = bodySides.filter(item => (item === side ? input.checked : !armor.sides || armor.sides.includes(item)));
-        // One side at least: a character nothing reaches is one that is not solid.
-        if (!left.length) { input.checked = true; return; }
         armed({ sides: left.length === bodySides.length ? undefined : left });
       };
       ticks.append(el('label', { className: 'char-check' }, input, SIDES[side]));

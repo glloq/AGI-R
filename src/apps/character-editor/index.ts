@@ -980,6 +980,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       refresh: () => renderSheet(),
       addStation,
       animate,
+      addGesture: () => robot.add(),
     }));
     else if (entity && trial.on) { right.replaceChildren(...trial.sheet()); more.hidden = true; }
     else if (entity) { right.replaceChildren(...sheetOf(entity)); more.replaceChildren(...(characterOf(entity) ? moreOf(entity) : [])); }

@@ -167,12 +167,14 @@ export function amplify(clip: AnimationClip, entity: string, rests: Rests, facto
 export function placeNear(room: Pick<Room, 'entities' | 'floorPlan' | 'spawn'>, made: Entity): Entity['position'] | undefined {
   const [sx, sy, sz] = room.spawn, [w, h, d] = made.size;
   const rooms = room.floorPlan?.rooms ?? [];
-  const free = (x: number, z: number) => (!rooms.length || rooms.some(item => x - w / 2 > item.x + 0.2 && x + w / 2 < item.x + item.width - 0.2 && z - d / 2 > item.z + 0.2 && z + d / 2 < item.z + item.depth - 0.2))
-    && Math.hypot(x - sx, z - sz) > 1 + Math.max(w, d) / 2
+  // A metre all round R-01 when there is room; a big truck in a small room only leaves him the way out.
+  const clear = (x: number, z: number, wide: boolean) => (wide ? Math.hypot(x - sx, z - sz) > 1 + Math.max(w, d) / 2 : Math.max(Math.abs(x - sx) - w / 2, Math.abs(z - sz) - d / 2) > 0.7);
+  const free = (x: number, z: number, wide: boolean) => (!rooms.length || rooms.some(item => x - w / 2 > item.x + 0.2 && x + w / 2 < item.x + item.width - 0.2 && z - d / 2 > item.z + 0.2 && z + d / 2 < item.z + item.depth - 0.2))
+    && clear(x, z, wide)
     && !room.entities.some(({ solid, position: at, size }) => solid && Math.abs(at[0] - x) < (size[0] + w) / 2 + 0.15 && Math.abs(at[2] - z) < (size[2] + d) / 2 + 0.15 && at[1] + size[1] / 2 > sy + 0.05 && at[1] - size[1] / 2 < sy + h);
-  for (let ring = 3; ring <= 24; ring++) for (let k = 0; k < 16; k++) {
+  for (const wide of [true, false]) for (let ring = 3; ring <= 24; ring++) for (let k = 0; k < 16; k++) {
     const x = Math.round((sx + Math.cos(k * Math.PI / 8) * ring / 2) * 10) / 10, z = Math.round((sz + Math.sin(k * Math.PI / 8) * ring / 2) * 10) / 10;
-    if (free(x, z)) return [x, made.position[1] + sy, z];
+    if (free(x, z, wide)) return [x, made.position[1] + sy, z];
   }
   return undefined;
 }
