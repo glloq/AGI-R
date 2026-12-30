@@ -6,6 +6,7 @@ import { KitLibrary, TURNING_PART } from '../src/rendering/kit/scene';
 
 // The controls of « Actionneurs » are drawn by a decor lot (lot ACT-2): the game loads it with the room.
 beforeAll(loadAllKitAssets);
+import { decorInk } from '../src/rendering/ink-classes';
 import { NO_OUTLINE, OUTLINE_NORMAL, OUTLINE_WHOLE, OUTLINE_WIDTH, Outlines, outlinedEntity, outlineNormals, unionHull } from '../src/rendering/outline';
 
 const hullsOf = (mesh: Mesh) => mesh.children.filter(child => child.userData.agirOutlineHull) as Mesh[];
@@ -220,4 +221,15 @@ test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque 
   expect(still.userData[TURNING_PART]).toBeUndefined();
   expect(still.children.filter(child => (child as Mesh).isMesh)).toHaveLength(1);
   kit.dispose();
+});
+
+test('the merged decor of two rooms never shares a number: a prop behind a wall cuts no line in front of it (TRAIT-1)', () => {
+  const outlines = new Outlines();
+  const crate = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  const number = (hull: Mesh) => {
+    hull.onBeforeRender(...([undefined, undefined, undefined, hull.geometry, hull.material] as unknown as Parameters<Mesh['onBeforeRender']>));
+    return (hull.material as MeshBasicMaterial).stencilRef;
+  };
+  const [here, next] = outlines.decor(new Group(), [0, 1].map(zone => ({ key: decorInk(zone, 0), batches: [crate()] })));
+  expect(number(here!)).not.toBe(number(next!));
 });

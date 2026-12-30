@@ -29,6 +29,12 @@ export const INK_NEAR = 1.2;
  */
 export const INK_CLASSES = 1;
 
+/**
+ * Assembly of a class of the decor of one room. Never the same number in two rooms: a wall writes none, so a prop drawn
+ * before the wall that hides it leaves its own there, and a prop of the same number in front of that wall lost its line.
+ */
+export const decorInk = (zone: number, index: number) => `decor:${zone}:${index}`;
+
 const gap = (a: InkBox, b: InkBox) => {
   let squared = 0;
   for (let axis = 0; axis < 3; axis++) {
