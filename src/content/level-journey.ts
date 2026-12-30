@@ -83,13 +83,13 @@ export function levelJourney(room: Room): LevelJourney | undefined {
 /** A door of the plan that opens as R-01 comes near stops nobody. */
 const opensAlone = (room: Room, gate: PassageGate) => gate.on === undefined && room.links.some(link => link.to === gate.entity && /^plan-(?:zone-.+|duct-.+-approach-\d+)$/.test(link.from));
 
-function read(room: Room): LevelJourney | undefined {
+/** The rooms R-01 enters and what opens, step by step; `lost`: an object nothing ever touches nor loads. */
+function explore(room: Room, lost?: string) {
   const plan = room.floorPlan;
   const start = startRoom(room);
   if (!plan?.rooms.length || start === undefined) return undefined;
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const places = placesOf(room);
-  const rooms = new Map(plan.rooms.map(item => [item.id, item]));
 
   // The ways out of each place. A doubtful one only counts for a room with no other way in.
   const all = levelPassages(room);
@@ -109,7 +109,7 @@ function read(room: Room): LevelJourney | undefined {
   const trace = tracer(room, means, places);
   const touch = () => {
     for (const entity of room.entities) {
-      if (means.touched.has(entity.id)) continue;
+      if (means.touched.has(entity.id) || entity.id === lost) continue;
       const at = places.get(entity.id);
       // In no room at all: never held against the level.
       if (!at || at.some(id => reached.has(id))) means.touched.add(entity.id);
@@ -143,6 +143,53 @@ function read(room: Room): LevelJourney | undefined {
     if (!more) break;
     step++;
   }
+  return { plan, entities, places, all, ways, means, reached, opened, free, trace, gates, exits };
+}
+
+/**
+ * The level when R-01 never has the use of `lost` (docs/240): whether it still ends, and the way he may
+ * take for good while `lost` stays behind. `undefined`: no plan, or a level nothing here can end.
+ */
+export function levelWithout(room: Room, lost: string): { readonly ends: boolean; readonly leaves?: LevelPassage } | undefined {
+  const [whole, less] = [explore(room), explore(room, lost)];
+  if (!whole || !less || !ending(room, whole)) return undefined;
+  const { reached, free, places, all } = less;
+  const home = places.get(lost) ?? [];
+  if (!home.some(id => reached.has(id))) return { ends: ending(room, less) };
+  /** Whether R-01 may still come back to it: every doubtful way counts, but beside a sure one that goes one way. */
+  const ways = all.filter(item => !item.unsure || !all.some(sure => sure.oneWay && !sure.unsure && sure.kind === item.kind && [sure.from, sure.to].sort().join('>') === [item.from, item.to].sort().join('>')));
+  const back = (from: string) => {
+    const found = new Set([from]);
+    for (const at of found) {
+      if (home.includes(at)) return true;
+      for (const { from: a, to: b, oneWay, gates } of ways) {
+        if (!gates.every(free)) continue;
+        if (a === at) found.add(b);
+        else if (b === at && !oneWay) found.add(a);
+      }
+    }
+    return false;
+  };
+  // Up a duct is in doubt unless told; a hole with a rail round it is not fallen into.
+  const railed = room.floorPlan!.wells?.some(well => well.rail);
+  const leaves = all.find(({ kind, from, to, oneWay, noReturn, unsure, gates }) => !unsure && (noReturn || (oneWay && kind !== 'duct' && !(kind === 'hole' && railed))) && reached.has(from) && gates.every(free) && !back(to));
+  return { ends: ending(room, less), ...(leaves ? { leaves } : {}) };
+}
+
+/** Whether an exit may be taken; without any, whether every objective may be met. */
+function ending(room: Room, { exits, places, reached, opened, means }: NonNullable<ReturnType<typeof explore>>): boolean {
+  if (exits.length) return exits.some(({ id, mechanism }) => (places.get(id)?.some(at => reached.has(at)) ?? true) && !(mechanism?.type === 'exit' && mechanism.locked && !opened.has(id)));
+  const memories = new Set((room.memories ?? []).map(memory => memory.id));
+  const wanted = room.objectives?.steps ?? [];
+  return wanted.length > 0 && wanted.every(({ signal, expected }) => expected !== true
+    || means.conditionMay({ terms: [memories.has(signal) ? { memory: signal, is: true } : { entity: signal, is: true }] } as Parameters<typeof means.conditionMay>[0]));
+}
+
+function read(room: Room): LevelJourney | undefined {
+  const explored = explore(room);
+  if (!explored) return undefined;
+  const { plan, entities, places, all, ways, means, reached, opened, free, trace, gates, exits } = explored;
+  const rooms = new Map(plan.rooms.map(item => [item.id, item]));
   const steps = Math.max(...[...reached.values()].map(item => item.step));
 
   // What stays shut, and why.
