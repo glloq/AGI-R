@@ -47,7 +47,7 @@ import type { Reactions } from './reactions';
 import { playedReactions } from '../content/reaction-blocks';
 import { commandedInputs, type RobotState, type SayStyle, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
-import type { HistoryReader, PlayerHistory } from '../content/player-history';
+import type { CarriedMemories, HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
 import { PlayStats } from './play-stats';
 import { SCORE_RANGE, scoreRows } from '../content/score-board';
@@ -1391,6 +1391,15 @@ export class World {
   /** Z-11: the memories kept between plays, as they are now (for the session to store). */
   keptMemories() {
     return this.reactions?.keptMemories() ?? {};
+  }
+
+  /** SOUVENIR-1: the memories found again from one level to another; undefined when the level has none. */
+  carriedMemories() {
+    return this.reactions?.carriedMemories();
+  }
+  useCarried(values: Readonly<CarriedMemories>) {
+    this.reactions?.restoreCarried(values);
+    this.changes++;
   }
 
   snapshot(): WorldSnapshot {
@@ -3081,7 +3090,7 @@ export class World {
   readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
   private clerkHost(): ClerkHost {
     return {
-      player: this.player, out: this.out,
+      player: this.player, out: this.out, hears: this.hears,
       input: (id, port) => this.inputValue(id, port),
       signal: id => this.signals.get(id),
       event: (entity, event) => {

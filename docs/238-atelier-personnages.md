@@ -70,7 +70,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
 - **Dans Personnages**, un mode s'appelle une **humeur** : « + Humeur », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ce qu'il a en propre (`entity.modeTraits`) : degrés de liberté, vitesse (robot mobile, slime), comportement et canons (slime). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
 - **Modes tout prêts** : « Calme, puis en colère » et « Boss en trois phases » (un tir laser reçu, une phase de plus ; R-01 reçoit le tir laser). Tout se change ensuite.
-- **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes, le trajet et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
+- **Dans Construire**, « Humeurs » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes, le trajet et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
 - **Trajet d'un mode** (`modeTraits[mode].way`, robot mobile et slime) : celui de tous ses modes, le sien (aller et retour, ou en boucle) ou « il reste à sa place ». On choisit le mode dans Construire, puis ses points se tracent et se tirent dans la vue. Le robot finit son tour, revient à sa place, puis prend l'autre trajet ; un slime en change tout de suite. Pas pour un robot qui suit ou porte.
 - **Mode de départ** : ses animations et ses passages « après un certain temps » partent du début du niveau.
 - **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
@@ -109,8 +109,9 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 
 - **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET, de CLERK ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
 - **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
-- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
-- **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
+- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer. CLERK, dérangé dans son travail, tape sur le comptoir et réclame le silence (moment « entend R-01 faire du bruit »).
+- **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde.
+- **D'un niveau à l'autre** (SOUVENIR-1, `memory.carry`) : case « Il garde son humeur au niveau suivant » dans une humeur du personnage, éteinte au départ. Cochez-la dans chaque niveau où il revient, avec le même nom : l'humeur du même nom y revient. Une humeur que l'autre niveau n'a pas est ignorée. Vaut pour toute mémoire dans Orchestrer (« retrouvée dans les autres niveaux »). Gardé sur la machine du joueur ; recommencer un niveau ne l'efface pas.
 - **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
 - **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux. ▶ montre ce fondu depuis la pose de repos ; une étape choisie se voit telle quelle.
 - **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
@@ -137,7 +138,3 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
 - **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
 - **Une copie faite dans Meshs** garde tout cela : son trajet, ses quatre articulations, et ses roues ou ses hélices qui tournent quand il avance (`rendering/kit/copy-travel.ts`). « Ouvrir dans Meshs », puis « Publier », la met à la place du robot, même quand il a un trajet. Avant ROBOTS-6, une copie posée sur un trajet glissait sans se tourner : elle fait maintenant face à sa route.
-
-## 11. Pas encore fait
-
-Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

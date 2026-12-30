@@ -151,7 +151,7 @@ import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
 import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
-import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
+import { decorInk, inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
@@ -180,8 +180,9 @@ import { acrossDark, ductBoxesFor, RoomLightMask, roomMaskUniforms } from './roo
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
-import { hasRoomSight } from '../content/room-sight-rule';
+import { hasRoomSight, wallsHide } from '../content/room-sight-rule';
 import type { RoomSight } from '../content/room-sight';
+import type { WallShade } from './wall-shade';
 import { capsuleScale } from '../content/capsule';
 import { standing } from '../content/parts';
 import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
@@ -529,7 +530,7 @@ export class View {
     for (const zone of new Set(zones.values())) {
       const parent = parentOf(zone);
       const near = new Map([...boxes].filter(([key]) => zones.get(key) === zone));
-      inkClasses(near).forEach((keys, index) => groups.push({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid), parent }));
+      inkClasses(near).forEach((keys, index) => groups.push({ key: decorInk(zone, index), batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid), parent }));
       for (const [key, list] of turned) if (zones.get(key) === zone) groups.push({ key, batches: this.kit.buildStatic(list, grid), parent });
     }
     for (const { batches, parent } of groups) {
@@ -597,6 +598,15 @@ export class View {
   }
 
   private pieceRooms?: readonly number[];
+
+  /** What the full walls hide from the camera, left out of the picture (docs/141); never in the editor. */
+  private shade?: WallShade | undefined;
+
+  /** Holds the picture against the walls of the merged decor, once their module is there. */
+  followWalls() {
+    const module = visuals.loaded('shade');
+    this.shade = module && !this.editable && wallsHide(this.world?.room.floorPlan) ? new module.WallShade(this.statics, this.world!.room.entities) : undefined;
+  }
 
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
   /** Pose of the robot when its lamp's shadow was last drawn. */
@@ -882,6 +892,7 @@ export class View {
     this.statics = statics;
     this.followSight(world.room);
     this.buildStatics();
+    this.followWalls();
     this.routes = world.room.routes ?? [];
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
     this.buildLines(world.room.entities);
@@ -1067,7 +1078,20 @@ export class View {
     setProjectionClip(this.projection.clips, this.camera);
     if (this.reflectionsDirty) this.applyReflections();
     if (this.projections.size) this.shadeProjections();
+    const { shade } = this;
+    if (shade) {
+      // The matrices of this frame, worked out once: here rather than by the render.
+      this.scene.updateMatrixWorld();
+      this.scene.matrixWorldAutoUpdate = false;
+      shade.follow(leaf => this.leaves.get(leaf.id) === 0 && world.visible(leaf));
+      shade.hide(this.scene, this.camera, this.renderer.domElement.height, this.renderer.shadowMap.needsUpdate, this.renderer.clippingPlanes.length ? this.storeyCut.constant : Infinity);
+    }
     this.renderer.render(this.scene, this.camera);
+    if (shade) {
+      this.scene.matrixWorldAutoUpdate = true;
+      shade.restore();
+      this.expose('wallShade', String(shade.hidden));
+    }
     for (const picture of this.projections.values()) picture.light(this.renderer, this.camera);
     if (this.editable && this.inset && !look.cinematic) this.drawInset(this.inset);
     if (this.environmentLater) this.buildEnvironmentLater();
@@ -2144,6 +2168,7 @@ export class View {
     if (kept.length !== this.statics.length) {
       this.statics = kept;
       this.buildStatics();
+      this.followWalls();
     }
     this.shadowsDirty = true;
     this.contactDirty = true;

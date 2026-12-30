@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 import { gameCssPlugin } from './tools/game-css.ts';
 import { gameChunks, headsetPlugin } from './tools/game-chunks.ts';
 import { engineFilesPlugin } from './tools/engine-files.ts';
+import { labOnlyPlugin } from './tools/lab-only.ts';
 import { kitObjectsPlugin } from './tools/kit-objects.ts';
 import { levelFolders, levelPagesPlugin } from './tools/level-pages.ts';
 
@@ -65,7 +66,7 @@ export default defineConfig(({ command, isPreview, mode }) => ({
   // The G.H.O.S.T. notice to AIs (AI_README.md, greg) at the root of every build and in its game/
   // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
   // (nothing added to its bundle).
-  plugins: [...(mode === 'game' ? [headsetPlugin, gameCssPlugin(import.meta.dirname), kitObjectsPlugin(import.meta.dirname), engineFilesPlugin(import.meta.dirname), levelPagesPlugin()] : []), {
+  plugins: [...(mode === 'game' ? [headsetPlugin, labOnlyPlugin(import.meta.dirname), gameCssPlugin(import.meta.dirname), kitObjectsPlugin(import.meta.dirname), engineFilesPlugin(import.meta.dirname), levelPagesPlugin()] : []), {
     name: 'agi-r-lab-addresses',
     configureServer: server => { server.middlewares.use(labAddresses); },
     configurePreviewServer: server => { server.middlewares.use(labAddresses); },

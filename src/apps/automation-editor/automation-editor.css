@@ -163,7 +163,7 @@
 .auto-dock[data-collapsed="true"] .auto-body, .auto-dock[data-collapsed="true"] .auto-status { display: none; }
 .auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
 /* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
-.auto-dock { container-type: inline-size; }
+.auto-dock { container: dock / inline-size; }
 /*
  * The sentence has its own row under the tools, whatever the width: left to wrap by itself, the
  * bar changed height with the length of a name or with what is selected, and the graph moved
@@ -971,6 +971,8 @@
 /* LIENS-6 (docs/140): the first steps of an empty level, in place of an empty graph. */
 .mixed-first { max-width: 760px; padding: 12px 6px; }
 .mixed-first h4 { margin: 0 0 4px; }
+.mixed-first h5 { margin: 16px 0 0; }
+.mixed-first summary { margin-top: 16px; cursor: pointer; }
 .mixed-first p { margin: 0 0 10px; color: var(--muted); }
 .mixed-first-new { padding: 7px 14px; border-color: #3e7c6c; background: #183a31; }
 .mixed-first-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 12px; }
@@ -1018,6 +1020,12 @@
 .mode-new { border-color: #3e9c7c; background: #1f5a47; font-weight: 600; }
 .phrase-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 2px 8px; background: #141f29; }
 .phrase-bar > button[hidden] { display: none; }
+/* « + Quand… faire… » and « Schéma » stay at hand; too narrow for one line, only the filters do. */
+@container dock (min-width: 720px) {
+  [data-phrases-on] > .mode-bar { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; height: 50px; box-sizing: border-box; background: #141f29; }
+  [data-phrases-on] .phrase-bar { top: 50px; }
+  .rx-picker, .phrase { scroll-margin-top: 102px; }
+}
 .phrase-bar input { flex: 1; min-width: 12rem; height: 32px; }
 :is(.phrase-bar, .auto-reaction-slot) input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { padding: 3px 8px; border: 1px solid #3a4d5c; border-radius: 6px; background: #0f1921; color: inherit; font: inherit; }
 .phrase-section { margin-bottom: 8px; }
@@ -1069,6 +1077,7 @@
 .story-name strong { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 600; }
 .story-name small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
 .story-name .phrase-warned { color: #f0d070; }
+.story:only-child { grid-column: 1 / -1; }
 .story-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; font-size: .92rem; line-height: 1.3; }
 .story-flow > i { font-style: normal; color: var(--muted); }
 .story-flow > span { min-width: 0; padding: 5px 9px; border: 1px solid; border-radius: 7px; overflow-wrap: break-word; }

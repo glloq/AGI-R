@@ -1,3 +1,4 @@
+import { niveau1Room } from '../src/content/maps/niveau-1';
 import { describe, expect, it } from 'vitest';
 import { levelLogic } from '../src/content/level-logic';
 import { logicPhrase, phraseGroups, phraseObjects, phraseStories, phraseWarnings } from '../src/content/logic-phrases';
@@ -84,4 +85,14 @@ describe('the stories of a room (ORCH-GLOBAL)', () => {
     expect(list.some(story => story.id.startsWith('object:'))).toBe(true);
     expect(list.length).toBeLessThan(groups.find(group => group.id === 'accueil')!.phrases.length / 2);
   });
+});
+
+it('says on a card what happens, not the wait before it, and tells two zones apart (ORCH-SIMPLE)', () => {
+  const room = niveau1Room();
+  const lines = levelLogic(room).sections.flatMap(section => section.lines).filter(line => line.system === 'reaction');
+  const cards = phraseStories(room, phraseGroups(room, lines, [], () => undefined).flatMap(group => group.phrases));
+  const said = cards.flatMap(card => [...card.starts, ...card.effects]);
+  expect(said.filter(text => /^Attendre \d/.test(text))).toEqual([]);
+  expect(said).not.toContain('Zone');
+  expect(said.some(text => text.startsWith('Zone · '))).toBe(true);
 });

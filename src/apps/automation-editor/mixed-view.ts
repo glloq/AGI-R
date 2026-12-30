@@ -373,9 +373,11 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     root.toggleAttribute('data-phrases-on', said);
     document.querySelector('[data-logic-index]')?.toggleAttribute('data-phrases-on', mode() === 'phrases');
     phrases.element.hidden = !said;
-    tabsBar.hidden = said;
+    // Nothing to filter nor to read as a graph yet: the first steps alone.
+    const first = !activeTab && unlinked() && !!make && !!room;
+    tabsBar.hidden = said || first;
     partTitle.textContent = activeTab === OVERVIEW ? 'Vue d’ensemble' : activeTab === JOURNEY ? 'Parcours du joueur' : activeTab ? tabName(activeTab) : 'Tout le niveau';
-    for (const item of modes) item.setAttribute('aria-pressed', String(item.dataset.logicMode === (said ? 'phrases' : isMap(activeTab) || activeTab.startsWith('line:') ? '' : 'schema')));
+    for (const item of modes) item.setAttribute('aria-pressed', String(item.dataset.logicMode === (said || (first && mode() === 'phrases') ? 'phrases' : isMap(activeTab) || activeTab.startsWith('line:') ? '' : 'schema')));
     if (!said) presentation?.light();
     if (!said && card && card.slot.parentElement !== root.parentElement) root.after(card.slot);
     if (said) {
@@ -395,6 +397,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     sheetActions.hidden = !activeTab.startsWith('sheet:');
     if (!sheetActions.hidden) sheetNote.textContent = sheets.note(activeTab.slice(6));
     for (const part of [filters, result, sheets.bar]) part.hidden = !!activeTab;
+    if (first) filters.hidden = sheets.bar.hidden = true;
     if (activeTab) {
       context.hidden = litBar.hidden = groupBar.hidden = true;
       if (activeTab === OVERVIEW) drawOverview();
@@ -472,22 +475,31 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     // ORCH-G1 (docs/131): no jump back to the top on a redraw (a click on a node); the graph keeps its place.
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
+  let waitingOpen = false;
   /** LIENS-6 (docs/140): an empty level starts from a reaction or a ready-made puzzle, each saying what is still to place. */
   function firstSteps(level: Room, start: (what: string) => void) {
     const box = el('div', { class: 'mixed-first', 'data-mixed-first': '' },
       el('h4', { text: 'Rien n’est encore relié dans ce niveau' }),
-      el('p', { text: 'Écrivez une réaction, ou partez d’une énigme toute prête : elle prend les objets déjà posés, et tout s’y change ensuite.' }),
-      button('+ Réaction', { class: 'mixed-first-new', 'data-mixed-first-new': '' }, () => start('reaction')));
-    const grid = el('div', { class: 'mixed-first-grid' });
+      el('p', { text: 'Écrivez votre première phrase : ce qui la lance, puis ce qui se passe. Ou partez d’un modèle : il prend les objets déjà posés, et tout s’y change ensuite.' }),
+      button('+ Quand… faire…', { class: 'mixed-first-new', 'data-mixed-first-new': '' }, () => start('reaction')));
+    const ready = el('div', { class: 'mixed-first-grid' }), waiting = el('div', { class: 'mixed-first-grid' });
     reactionModels.forEach((model, index) => {
       const missing = missingForModel(level, model);
       const card = button('', { 'data-mixed-first-model': model.id, ...(missing.length ? { 'data-missing': '' } : {}) }, () => start(`model:${index}`));
       card.disabled = missing.length > 0;
       card.append(el('strong', { text: model.label }), el('span', { text: model.hint }),
         ...(missing.length ? [el('small', { text: `À poser d’abord dans Construire : ${missing.join(', ')}` })] : []));
-      grid.append(card);
+      if (model.id === 'intro') ready.prepend(card); // The simplest one first.
+      else (missing.length ? waiting : ready).append(card);
     });
-    box.append(grid);
+    if (ready.childElementCount) box.append(el('h5', { text: 'Prêts à l’emploi' }), ready);
+    // What cannot be used yet does not hide what can: folded, under its count.
+    if (waiting.childElementCount) {
+      const rest = el('details', { 'data-mixed-first-waiting': '' }, el('summary', { text: `Il manque encore des objets (${waiting.childElementCount})` }), waiting);
+      rest.open = waitingOpen;
+      rest.ontoggle = () => { waitingOpen = rest.open; };
+      box.append(rest);
+    }
     return box;
   }
   /** ORCH-3 (docs/125): the colour of the atelier that writes the node, and a jump to each other atelier it touches. */

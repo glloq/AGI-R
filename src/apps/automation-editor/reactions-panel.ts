@@ -182,7 +182,7 @@ const pickGroups: readonly { readonly id: string; readonly label: string; readon
   ] },
   ...motionPickGroups.map(group => ({ ...group, id: group.label === 'Mouvement' ? 'motion' : 'robot', icon: (group.label === 'Mouvement' ? 'move' : 'camera') as IconName,
     picks: group.label === 'Mouvement' ? group.picks : [...group.picks, { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot' as IconName, family: 'robot' as StepFamily },
-      { id: 'robot-mode', label: 'Mode du robot', hint: 'débloquer ou verrouiller le tank debout, l’humanoïde', icon: 'robot' as IconName, family: 'robot' as StepFamily }] })),
+      { id: 'robot-mode', label: 'Forme du robot', hint: 'débloquer ou verrouiller le tank debout, l’humanoïde', icon: 'robot' as IconName, family: 'robot' as StepFamily }] })),
   { id: 'memory', label: 'Mémoires et messages', icon: 'memory', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
     { id: 'calc', label: 'Calculer', hint: 'un compteur = deux valeurs, ou un tirage au hasard', icon: 'memory', family: 'memory' },
@@ -1065,7 +1065,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (room && isMotionPick(id)) { const made = motionStep(room, id, host.selected()); return 'refusal' in made ? made.refusal : undefined; }
     if ((id === 'repeat' || id === 'if' || id === 'choose') && depth >= REACTION_LIMITS.depth) return `${REACTION_LIMITS.depth} niveaux au plus`;
     if (id === 'call' && reactions().length < 2) return 'aucune autre réaction dans le niveau';
-    if (id === 'robot-mode' && !lockableModes().length) return 'seul le tank compact est autorisé ici (Robot, « Modes »)';
+    if (id === 'robot-mode' && !lockableModes().length) return 'seul le tank compact est autorisé ici (Robot, « Formes du robot »)';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans le niveau';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
     if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « ZIA »)';
@@ -1357,7 +1357,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       ...motionSubjectGroups,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores'], ['lose', 'Faire perdre la partie']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
-      { group: 'Modes du robot', options: lockableModes().map(mode => [`r:${mode}`, robotModeLabels[mode]] as const) },
+      { group: 'Formes du robot', options: lockableModes().map(mode => [`r:${mode}`, robotModeLabels[mode]] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
       { group: 'Les IA', options: [['zia', 'Une IA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['call', 'Lancer une réaction'], ['stop-reaction', 'Arrêter une réaction']] },
@@ -1978,6 +1978,17 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       return next as Memory;
     });
     start.append(el('label', { class: 'rx-check', title: 'Sa valeur revient à la partie suivante de ce niveau (gardée sur la machine du joueur) : un compteur d’essais, un « déjà vu »…' }, keepBox, 'gardée entre les parties du joueur'));
+    // SOUVENIR-1: found again in the other levels, under a shared name.
+    const carryBox = el('input', { type: 'checkbox', 'data-key': 'carry', 'data-rx-memory-carry': '' });
+    carryBox.checked = memory.carry !== undefined;
+    const carried = (name: string | undefined) => changeMemory(item => {
+      const { carry: _old, ...next } = item;
+      void _old;
+      return (name ? { ...next, carry: name } : next) as Memory;
+    });
+    carryBox.onchange = () => carried(carryBox.checked ? memory.label : undefined);
+    start.append(el('label', { class: 'rx-check', title: 'Tous les niveaux où une mémoire du même genre porte ce nom partagent sa valeur, sur la machine du joueur' }, carryBox, 'retrouvée dans les autres niveaux'));
+    if (memory.carry !== undefined) start.append(el('label', { class: 'auto-field' }, 'sous le nom : ', textField('carry', memory.carry, name => carried(name.trim() || memory.carry), { label: 'Nom commun aux niveaux', max: 60 })));
     fieldset.append(start);
     const users = reactions().filter(item => reactionMemories(item).has(memory.id));
     const used = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Utilisée par' }), el('small', { text: users.length ? `${users.length} réaction${users.length > 1 ? 's' : ''}` : 'aucune réaction' })));

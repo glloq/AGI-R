@@ -14,7 +14,7 @@ import { liveText } from '../content/live-text';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import type { ZiaMood, ZiaNetwork } from '../content/zia';
-import type { HistoryReader } from '../content/player-history';
+import type { CarriedMemories, HistoryReader } from '../content/player-history';
 import type { StatId } from '../content/play-stats';
 import type { Countdown } from './announcements';
 import { commandSource, type ReactionState } from './reaction-state';
@@ -433,6 +433,32 @@ export class Reactions {
       const memory = this.memories.get(id);
       if (!memory?.keep || (memory.kind === 'flag') !== (typeof value === 'boolean')) continue;
       this.remember(id, value, updates);
+    }
+    this.flush(updates);
+  }
+
+  /** SOUVENIR-1: the memories found again in the other levels, by their shared name; undefined without any. */
+  carriedMemories(): CarriedMemories | undefined {
+    let carried: CarriedMemories | undefined;
+    for (const memory of this.memories.values()) {
+      const value = this.state.memories[memory.id];
+      // A step goes by its name: the levels need not list the same ones, nor in the same order.
+      const said = memory.kind === 'steps' ? memory.values[Number(value) - 1] : value;
+      if (memory.carry !== undefined && said !== undefined) (carried ??= {})[memory.carry] = said;
+    }
+    return carried;
+  }
+
+  /** SOUVENIR-1: what another level left under these names, put back before the level starts. */
+  restoreCarried(values: Readonly<CarriedMemories>) {
+    const updates = new Map<string, Signal>();
+    for (const memory of this.memories.values()) {
+      if (memory.carry === undefined || !Object.hasOwn(values, memory.carry)) continue;
+      const said = values[memory.carry];
+      if (memory.kind === 'steps') {
+        const step = typeof said === 'string' ? memory.values.indexOf(said) + 1 : 0;
+        if (step) this.remember(memory.id, step, updates);
+      } else if (typeof said === (memory.kind === 'flag' ? 'boolean' : 'number')) this.remember(memory.id, said as Signal, updates);
     }
     this.flush(updates);
   }

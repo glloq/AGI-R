@@ -10,6 +10,7 @@ import {
 import { plainSolid } from '../../content/animation/turning';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
+import { characterOf } from '../../content/characters';
 import { puppetOf } from '../../content/puppets';
 import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
@@ -93,6 +94,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     // FINITION-9: an articulated character shows its gestures and joints first; its place, colour
     // and visibility wait below, folded until the author opens them.
     const joints = entities.length === 1 ? articulations(entities[0]!, clip) : undefined;
+    const character = entities.length === 1 && !bench.characterVisit && characterOf(entities[0]!) ? entities[0]! : undefined;
+    if (character) {
+      const go = button('Ses mouvements dans Personnages ›', () => bench.openLogic({ at: 'character', entity: character.id }), 'Son caractère, ses humeurs et tous ses mouvements, un par un');
+      go.classList.add('link-button');
+      go.dataset.openCharacter = character.id;
+      box.append(go);
+    }
     const rest = joints ? el('details', { className: 'anim-more' }) : box;
     if (joints) {
       rest.dataset.animSelectionMore = '';

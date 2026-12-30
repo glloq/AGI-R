@@ -64,6 +64,11 @@ test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est d
 
   await page.locator(hooks.atelier.orchestrer).click();
   const first = page.locator('[data-mixed-first]');
+  // Ce qui sert tout de suite est devant, sans les filtres du graphe ; le reste est replié sous son nombre.
+  await expect(page.locator('[data-logic-legend]')).toBeHidden();
+  await expect(first.locator('[data-mixed-first-model="count-presses"]')).toBeHidden();
+  await first.locator('[data-mixed-first-waiting] summary').click();
+  await expect(first.locator('[data-mixed-first-model="count-presses"]')).toBeVisible();
   await expect(first.locator('[data-mixed-first-model="count-presses"]')).toBeDisabled();
   await expect(first.locator('[data-mixed-first-model="count-presses"]')).toContainText('Porte');
   await first.locator('[data-mixed-first-model="intro"]').click();

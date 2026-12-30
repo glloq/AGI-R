@@ -7,9 +7,9 @@ import type { Entity, Mechanism, Room } from './room';
  */
 export type ClerkMechanism = Extract<Mechanism, { type: 'clerk' }>;
 /** What it tells the reactions; that it opened or shut is its output. */
-export const clerkEvents = ['arrives', 'checks', 'stamps', 'denied', 'pestered', 'leaves', 'passed'] as const;
+export const clerkEvents = ['arrives', 'checks', 'stamps', 'denied', 'pestered', 'leaves', 'passed', 'hears'] as const;
 export type ClerkEvent = (typeof clerkEvents)[number];
-export const clerkEventWords: Readonly<Record<ClerkEvent, string>> = { arrives: 'reçoit R-01 à son guichet', checks: 'commence le contrôle', stamps: 'tamponne', denied: 'refuse le dossier', pestered: 'est dérangé pendant le contrôle', leaves: 'voit R-01 quitter le guichet', passed: 'a vu R-01 passer une sortie' };
+export const clerkEventWords: Readonly<Record<ClerkEvent, string>> = { arrives: 'reçoit R-01 à son guichet', checks: 'commence le contrôle', stamps: 'tamponne', denied: 'refuse le dossier', pestered: 'est dérangé pendant le contrôle', leaves: 'voit R-01 quitter le guichet', passed: 'a vu R-01 passer une sortie', hears: 'entend R-01 faire du bruit' };
 
 /** Exits one counter may have, named A to D in the order of their wires. */
 export const CLERK_EXITS = 4;

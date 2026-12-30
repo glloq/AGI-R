@@ -157,6 +157,17 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await sheet.locator('[data-character-mode-name]').fill('Furieux');
   await sheet.locator('[data-character-mode-name]').press('Enter');
   await expect(page.locator('[data-character-moves] [data-character-mode="Furieux"]')).toHaveAttribute('aria-pressed', 'true');
+  // SOUVENIR-1: its mood found again in the next level, under a name; what a test left can be forgotten.
+  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
+  await sheet.locator('[data-character-mode-carry]').check();
+  await sheet.locator('[data-character-mode-carry-name]').fill('Bras');
+  await page.evaluate(() => { localStorage.setItem('agi-r.carried', '{"Bras":"Furieux","Rex":"Ami"}'); });
+  await sheet.locator('[data-character-mode-carry-name]').press('Enter');
+  await sheet.locator('[data-character-mode-forget]').click();
+  await expect(sheet.locator('[data-character-mode-forget]')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('agi-r.carried'))).toBe('{"Rex":"Ami"}');
+  await sheet.locator('[data-character-mode-carry]').uncheck();
+  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
   const limit = sheet.locator('[data-character-limit="coude-droit:to"]');
   await limit.fill('60');
   await limit.press('Enter');
@@ -175,7 +186,7 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await build.locator('[data-character-passage-field="figure"]').fill('3');
   await build.locator('[data-character-passage-field="figure"]').press('Enter');
   await build.locator('[data-character-mode="Furieux"]').click();
-  await expect(build.locator('[data-puppet-moment]').first().locator('option').first()).toHaveText('Comme dans tous les modes');
+  await expect(build.locator('[data-puppet-moment]').first().locator('option').first()).toHaveText('Comme dans toutes les humeurs');
   await build.locator('[data-open-character]').click();
   await page.locator('[data-character-moves] [data-character-mode="Furieux"]').click();
   await expect(sheet.locator('[data-character-mode-ways]')).toContainText('au bout de 3 s, depuis « Normal »');
@@ -192,7 +203,7 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
   await expect(page.locator('[data-character-cast="slime"]')).toHaveCount(0);
   await page.locator('[data-character-mode-ready]').selectOption('boss');
   const chips = page.locator('[data-character-moves] [data-character-mode]');
-  await expect(chips).toHaveText(['Tous', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
+  await expect(chips).toHaveText(['Toutes', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
   await expect(page.locator('[data-character-mode-speed]')).toHaveValue('1.4');
   await chips.last().click();
   // Beaten, it is out of action: nothing of its speed is left to set.
@@ -415,6 +426,12 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   await sheet.locator('[data-character-figure="hears"]').fill('4');
   await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '10:4');
   await expect(sheet.locator('[data-character-temper]')).toHaveValue('');
+  // CLERK hears too, and may play something else than its call for silence.
+  await page.locator('[data-character="clerk"]').click();
+  await list.locator('[data-character-behaviour="@nature"]').click();
+  await sheet.locator('[data-character-temper]').selectOption('guard');
+  await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '3:5');
+  await page.locator('[data-character="boss"]').click();
   // A movement of the last phase: a sound on a step, then a copy for the other slime.
   await list.locator('.char-modes button', { hasText: 'Phase 3' }).click();
   await list.locator('[data-character-built="rests"]').click();

@@ -9,7 +9,7 @@ L'auteur veut meubler une pièce par thème, jamais deux fois pareil, puis retou
 ## Décision
 
 1. Le tirage écrit des objets ordinaires du kit. Ni thème, ni graine, ni lien entre les meubles dans le schéma.
-2. Le Lab retient, le temps de la visite, l'état exact de ce qu'il a posé. Un autre tirage ne reprend que ce qui est resté identique et que rien n'utilise.
+2. Le navigateur retient une courte empreinte de chaque meuble posé, jamais le niveau. Un autre tirage ne reprend que ce qui est resté identique et que rien n'utilise.
 3. Tout le calcul est dans le Lab ; le jeu ne charge rien.
 4. Un thème est une donnée (groupes de meubles, quantités, palettes), jamais du code de placement.
 

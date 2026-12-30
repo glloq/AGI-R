@@ -1,7 +1,9 @@
 // Meubler une pièce par thème (docs/241) : règles de placement, tirages tous différents, ce que l'auteur a touché reste.
+import { forgetMarks, keepMarks, keptMarks } from '../src/apps/furnish-marks';
 import { describe, expect, it } from 'vitest';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { FURNISH_THEMES, PASSAGE, drawnGroups, furnishRoom, untouched } from '../src/content/furnish-room';
+import type { FurnishTheme } from '../src/content/furnish-themes';
 import { applyFloorPlan, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
 import { complexeRoom } from '../src/content/maps/complexe';
@@ -21,8 +23,8 @@ function level(width: number, depth: number): { room: Room; id: string } {
   return { room: currentRoomSchema.parse(applyFloorPlan({ ...buildTemplate('empty', { width: 4, depth: 4, height: 2.6 }), entities: [] }, linkRoom(floorPlanSchema.parse(made.plan), made.id, 'door').plan)) as Room, id: first.id };
 }
 const seeds = Array.from({ length: 12 }, (_, k) => k * 7919 + 1);
-const draw = (room: Room, id: string, seed: number) => {
-  const made = furnishRoom(room, id, office, seed);
+const draw = (room: Room, id: string, seed: number, theme: FurnishTheme = office) => {
+  const made = furnishRoom(room, id, theme, seed);
   if ('reason' in made) throw new Error(made.reason);
   return made;
 };
@@ -43,16 +45,16 @@ function walk(room: Room, from: readonly [number, number], width: number) {
   return (x: number, z: number) => seen.has(key(Math.round(x * 10), Math.round(z * 10)));
 }
 
-describe('meubler une pièce en bureau', () => {
-  for (const [width, depth] of [[3, 3], [5, 4], [8, 6], [12, 9]] as const) it(`respecte la pièce de ${width} × ${depth} m à chaque tirage`, () => {
+describe('meubler une pièce par thème', () => {
+  for (const theme of Object.values(FURNISH_THEMES)) for (const [width, depth] of [[3, 3], [5, 4], [8, 6], [12, 9]] as const) it(`${theme.label} : respecte la pièce de ${width} × ${depth} m à chaque tirage`, () => {
     const { room, id } = level(width, depth);
     const target = room.floorPlan!.rooms.find(item => item.id === id)!;
     const door = room.floorPlan!.doors[0]!;
     for (const seed of seeds) {
-      const made = draw(room, id, seed);
+      const made = draw(room, id, seed, theme);
       expect(currentRoomSchema.safeParse(made.room).success).toBe(true);
       const added = made.room.entities.filter(item => made.added.includes(item.id));
-      expect(added.length).toBeLessThanOrEqual(office.most);
+      expect(added.length).toBeLessThanOrEqual(theme.most);
       expect(new Set(made.room.entities.map(item => item.id)).size).toBe(made.room.entities.length);
       for (const item of added) {
         expect(inRoom(target, item.position[0], item.position[2]), item.id).toBe(true);
@@ -91,6 +93,43 @@ describe('meubler une pièce en bureau', () => {
     const kept = made.room.entities.filter(item => item.assembly === cabinet.assembly).map(item => item.id);
     expect([...made.added].filter(item => !untouched(moved, drawn).has(item)).sort()).toEqual(kept.sort());
     expect(untouched(made.room, drawn, ids => ids.has(cabinet.id)).has(cabinet.id)).toBe(false);
+  });
+
+  it('dans tous les thèmes, retire aussi ce qui porte un autre meuble du tirage, mais garde ce qui porte un objet de l’auteur', () => {
+    const { room, id } = level(8, 6);
+    let stacked = 0;
+    for (const theme of Object.values(FURNISH_THEMES)) for (let seed = 1; seed <= 12; seed++) {
+      const made = furnishRoom(room, id, theme, seed);
+      if ('reason' in made) continue;
+      const drawn = new Set(drawnGroups(made.room, made.added));
+      expect(untouched(made.room, drawn)).toEqual(new Set(made.added));
+      const on = made.room.entities.find(item => item.parent && made.added.includes(item.id) && made.room.entities.some(under => under.id === item.parent && under.assembly !== item.assembly));
+      if (!on) continue;
+      stacked++;
+      const moved = { ...made.room, entities: made.room.entities.map(item => (item.id === on.id ? { ...item, position: [item.position[0] + 0.02, item.position[1], item.position[2]] as [number, number, number] } : item)) };
+      expect(untouched(moved, drawn).has(on.parent!)).toBe(false);
+    }
+    expect(stacked).toBeGreaterThan(0);
+  });
+
+  it('reconnaît ses meubles après un rechargement du Lab, sans confondre deux niveaux', () => {
+    const { room, id } = level(8, 6);
+    const made = draw(room, id, 5);
+    const store = new Map<string, string>();
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
+    forgetMarks();
+    keepMarks(id, drawnGroups(made.room, made.added), storage);
+    forgetMarks();
+    // The file read again: other field order, other object identities.
+    const flip = (value: unknown): unknown => (Array.isArray(value) ? value.map(flip) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, flip(item)])) : value);
+    const again = flip(JSON.parse(JSON.stringify(made.room))) as Room;
+    expect(untouched(again, keptMarks(id, storage))).toEqual(new Set(made.added));
+    expect(untouched(draw(room, id, 6).room, keptMarks(id, storage)).size).toBe(0);
+    expect(store.get('agi-r-meubler')!.length).toBeLessThan(2000);
+    store.set('agi-r-meubler', '{abîmé');
+    forgetMarks();
+    expect(keptMarks(id, storage).size).toBe(0);
+    forgetMarks();
   });
 
   it('meuble une pièce déjà occupée sans rien toucher de ce qui s’y trouve', () => {

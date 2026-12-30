@@ -9,8 +9,8 @@ import type { LifeHost } from './life';
  * « Ce qu'il voit et entend » (docs/238 § 8), drawn from above with what stands around it: the reach of its sight, that
  * of its hearing, and the solids that hide R-01. Read from the settings of the game, nothing is written.
  */
-/** Characters that go by what they hear (`entity.hears`): a counter only sees who comes before it. */
-export const canHear = (entity: Entity) => entity.slime !== undefined || entity.companion !== undefined || entity.mechanism?.type === 'z-pet';
+/** Characters that go by what they hear (`entity.hears`). */
+export const canHear = (entity: Entity) => entity.slime !== undefined || entity.companion !== undefined || entity.mechanism?.type === 'z-pet' || entity.mechanism?.type === 'clerk';
 const metres = (value: number) => `${String(Math.round(value * 10) / 10).replace('.', ',')} m`;
 const SVG = 'http://www.w3.org/2000/svg';
 const shape = (tag: string, attributes: Readonly<Record<string, string | number>>, ...children: Node[]) => {
@@ -57,7 +57,7 @@ export function sensesSection(entity: Entity, room: Room, host: Pick<LifeHost, '
     const { hears: _old, ...rest } = item;
     void _old;
     return value < 1 ? rest : { ...rest, hears: value };
-  })), hint(`R-01 fait du bruit à pleine vitesse (Maj), en tombant et en se cognant. Le bruit passe derrière les murs${entity.slime ? ' : il va voir, sans pouvoir tirer.' : '.'}`));
+  })), hint(`R-01 fait du bruit à pleine vitesse (Maj), en tombant et en se cognant. Le bruit passe derrière les murs${entity.slime ? ' : il va voir, sans pouvoir tirer.' : entity.mechanism?.type === 'clerk' ? '. Dérangé dans son travail, il réclame le silence.' : '.'}`));
   if (entity.slime) box.append(hint(`Une fois R-01 vu, il le suit jusqu’à ${metres((entity.slime.sight ?? SLIME_FOLLOW_DEFAULTS.detectionRange) + 2)}.`));
   return box;
 }

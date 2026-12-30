@@ -123,3 +123,12 @@ Retour de greg le 2026-12-28 : un message disait encore de régler une pièce da
 - **Correction** (`roomsOutOfReach`) : une pente trop raide ne se parcourt que vers le bas, et une sortie à plus de 1,5 m du sol ne se prend qu'en sortant du conduit, sauf si un ascenseur, une plateforme, un tremplin ou une rampe sert la pièce.
 - **Limite voulue** : un conduit relié à d'autres (embranchement, téléporteur, ouverture qui mène à un autre) reste compté dans les deux sens, pour ne jamais donner de fausse alerte.
 - **Tests** : `tests/duct-high.test.ts`.
+
+## FINITION-13 : les mêmes mots et des liens entre Personnages, Animer, Orchestrer et Construire
+
+- **Humeur** : l'inspecteur de Construire disait « Modes » là où Personnages dit « Humeur ». Il dit maintenant « Humeurs », « + Humeur… », « Toutes », et « mouvement » pour ce qui se fait dans Personnages. Les données ne changent pas (`entity.modes`).
+- **Animer** : un personnage choisi a un lien « Ses mouvements dans Personnages › ». Dans « Logique », ce qui joue une animation sur un trajet mène à Construire, et à la place d'un mouvement mène à Personnages (les deux menaient à Orchestrer).
+- **« À vérifier »** : une animation jouée sur un trajet, au repos ou à la place d'un mouvement (« Vaincu », « En panne »…) n'est plus dite « lancée par rien » (`level-logic.ts` lit aussi `clipStarters`).
+- **Adresses** : `atelier=orchestrer` et `atelier=zia` ouvrent ces ateliers. `automatiser` et `terminaux` marchent encore.
+- **Reste** : « Avec R-01 » et le caractère du slime se règlent dans Construire et dans Personnages (même code, même donnée). « Modes du robot » reste à dire « formes » partout à la fois.
+- **Tests** : `tests/level-logic.test.ts`, `tests/e2e/coherence-personnages.spec.ts`.

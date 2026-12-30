@@ -46,11 +46,13 @@ const ATELIERS = {
   construire: '[data-atelier-build]',
   animer: '[data-animate-mode]',
   personnages: '[data-characters-mode]',
-  automatiser: '[data-automate-mode]',
-  terminaux: '[data-terminals-mode]',
+  orchestrer: '[data-automate-mode]',
+  zia: '[data-terminals-mode]',
   meshs: '[data-meshes-mode]',
   sons: '[data-sounds-mode]',
 } as const;
+/** Names of before, still in links already sent. */
+const OLD_ATELIERS: Readonly<Record<string, keyof typeof ATELIERS>> = { automatiser: 'orchestrer', terminaux: 'zia' };
 
 /**
  * The room of a scene: the one already asked for with the page, else its own request. It says which
@@ -747,8 +749,9 @@ export function mount(host: HTMLElement) {
     if (!started || !mounted) return;
     const edit = host.querySelector<HTMLButtonElement>('[data-edit-mode]')!;
     if (!openedInEditor && edit.getAttribute('aria-pressed') !== 'true') edit.click();
-    const name = params('atelier');
-    if (!name) return;
+    const asked = params('atelier');
+    if (!asked) return;
+    const name = Object.hasOwn(OLD_ATELIERS, asked) ? OLD_ATELIERS[asked]! : asked;
     const control = Object.hasOwn(ATELIERS, name) ? ATELIERS[name as keyof typeof ATELIERS] : undefined;
     if (!control) {
       editStatus.textContent = `Atelier « ${name} » inconnu : ${Object.keys(ATELIERS).join(', ')}.`;

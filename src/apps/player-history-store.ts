@@ -1,4 +1,4 @@
-import { parseHistory, startPlay, type PlayerHistory } from '../content/player-history';
+import { CARRIED_KEY as CARRIED, parseCarried, parseHistory, startPlay, type PlayerHistory } from '../content/player-history';
 import { betterStat, PLAY_STATS, recordedStats, type StatId, type StatSpec } from '../content/play-stats';
 import type { World } from '../runtime/world';
 
@@ -16,12 +16,18 @@ export type PlayEnding = 'won' | 'battery' | 'restart';
 
 export function openPlayerHistory(level: string, world: World) {
   const key = `${KEY}${level}`;
+  const recall = (name: string) => {
+    let text: string | null = null;
+    try { text = localStorage.getItem(name); } catch { /* storage refused */ }
+    return text ?? unsaved.get(name) ?? null;
+  };
+  const save = (name: string, text: string) => { try { localStorage.setItem(name, text); } catch { unsaved.set(name, text); } };
   let written = '';
+  let shared = '';
   let ended: PlayEnding | undefined;
-  let kept: string | null = null;
-  try { kept = localStorage.getItem(key); } catch { /* storage refused */ }
-  const { read, stored: start } = startPlay(parseHistory(kept ?? unsaved.get(key) ?? null));
+  const { read, stored: start } = startPlay(parseHistory(recall(key)));
   world.useHistory(read);
+  if (world.carriedMemories()) world.useCarried(parseCarried(recall(CARRIED)));
   let stored: PlayerHistory = start;
   const base = { falls: stored.falls, disconnections: stored.disconnections, totals: { ...stored.totals }, records: { ...stored.records }, wins: stored.wins, best: stored.best };
   /** The level's statistics over every play: this play's added (or the highest kept). */
@@ -34,9 +40,13 @@ export function openPlayerHistory(level: string, world: World) {
   };
   const write = () => {
     const text = JSON.stringify(stored);
-    if (text === written) return;
-    written = text;
-    try { localStorage.setItem(key, text); } catch { unsaved.set(key, text); }
+    if (text !== written) save(key, written = text);
+    // SOUVENIR-1: a level that shares no memory reads and writes nothing more.
+    const carried = world.carriedMemories();
+    if (!carried) return;
+    const mine = JSON.stringify(carried);
+    // What the other levels share under other names stays.
+    if (mine !== shared) { shared = mine; save(CARRIED, JSON.stringify({ ...parseCarried(recall(CARRIED)), ...carried })); }
   };
   /** What this play changed, folded into the stored history. */
   const refresh = () => {

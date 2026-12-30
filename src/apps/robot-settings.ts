@@ -304,7 +304,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       radio.dataset.robotModeStart = mode.id;
       radio.onchange = () => { if (radio.checked) setRobotMode(mode.id, 'start'); };
       grid.append(el('span', { className: 'robot-settings-mode' }, icon, ` ${mode.label}`),
-        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline', title: 'Verrouillé au départ : une réaction le débloque (action « Mode du robot »)' }, lock, ' À débloquer'), el('label', { className: 'inline' }, radio, ' Au départ'));
+        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline', title: 'Verrouillé au départ : une réaction le débloque (action « Forme du robot »)' }, lock, ' À débloquer'), el('label', { className: 'inline' }, radio, ' Au départ'));
     }
     // ES-4 (greg 2026-12-10, q. 166): E folds R-01 in front of a duct or a stairwell; off for a puzzle.
     const fold = el('input', { type: 'checkbox', checked: room.settings?.robotModes?.autoFold !== false, disabled: !allowed.includes('compact') });
@@ -353,7 +353,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       busy, ' Les mains prises n’actionnent rien');
     const apprentice = el('label', { className: 'inline', title: 'Les bras sont pris dans une camisole marquée TRAINEE / SUPERVISED TRAINING au dos : la pince est refusée (G), et R-01 appuie sur les boutons avec la tête, levée (tank debout) ; le reste marche (saut, modes, lampe).' },
       trainee, ' Robot stagiaire (sans pince)');
-    return group('modes', 'Modes du robot',
+    return group('modes', 'Formes du robot',
       'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 45° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',
       grid, folding, leaning, taken, apprentice, ...(room.settings?.trainee ? [freeing] : []));
   }

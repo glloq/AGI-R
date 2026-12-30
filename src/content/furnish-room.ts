@@ -214,11 +214,12 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   let pieces = 0;
   const budget = Math.min(ROOM_LIMITS.entities - all.length, theme.most);
   const palette = pick(theme.palettes);
+  if (budget < 1) return { reason: `Ce niveau a déjà ses ${ROOM_LIMITS.entities} objets : retirez-en avant de meubler.` };
 
   /** The objects of a part standing at `x`, `z` (the middle of its foot), facing `yaw`. */
-  function make(part: UnitPart, x: number, z: number, yaw: number): Entity[] {
+  function make(part: UnitPart, x: number, z: number, yaw: number, under?: Entity): Entity[] {
     const size = part.size;
-    const color = part.tint ? palette[part.tint] : undefined;
+    const color = part.color ?? (part.tint ? palette[part.tint] : undefined);
     if (part.garnish) {
       const key = `dressed-${part.model}`;
       let serial = 1;
@@ -231,6 +232,8 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     let piece = createPiece({ entities: [...ids].map(id => ({ id })) as Entity[] }, `kit:${part.model}`);
     piece = rotateEntity({ ...piece, size: [...size], ...(color ? { color } : {}) }, yaw);
     if (part.lean) piece = turnEntity(piece, Math.round(between(-part.lean, part.lean)));
+    // What is set on another object is decor: it has no surface of its own to walk or push on.
+    if (part.up !== undefined && under) return [{ ...piece, physics: undefined, solid: false, castShadow: true, parent: under.id, position: [round(x), round(floor + part.up + size[1] / 2), round(z)] }];
     const y = part.wall === undefined ? floor + size[1] / 2 : Math.min(floor + part.wall, ceiling - size[1] / 2 - 0.1);
     return [{ ...piece, position: [round(x), round(y), round(z)] }];
   }
@@ -244,10 +247,10 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     for (const part of parts) {
       const slack = part.slack ?? 0;
       const [dx, dz] = turned(part.at[0] + between(-slack, slack), part.at[1] + (slack ? between(0, slack) : 0), yaw);
-      const objects = make(part, x + dx, z + dz, (yaw + (part.yaw ?? 0)) % 4);
+      const objects = make(part, x + dx, z + dz, (yaw + (part.yaw ?? 0)) % 4, made[0]);
       for (const item of objects) for (const id of [item.id, item.assembly]) if (id && !ids.has(id)) { ids.add(id); fresh.push(id); if (id === item.assembly) assemblies.add(id); }
       made.push(...objects);
-      for (const item of objects) if (item.solid && !item.parent) boxes.push(boxOfBody(item));
+      for (const item of objects) if (item.solid) boxes.push(boxOfBody(item));
     }
     if (made.length + added.length > budget) return undo();
     const inside = (box: Box) => [[box.min[0], box.min[2]], [box.max[0], box.min[2]], [box.min[0], box.max[2]], [box.max[0], box.max[2]]].every(([px, pz]) => inRoom(target!, px!, pz!));
@@ -278,10 +281,12 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   /** Where the last furniture against a wall ended: the next one often stands beside it. */
   const ends: { readonly stretch: Stretch; readonly at: number; readonly way: 1 | -1 }[] = [];
   function placeUnit(unit: FurnishUnit): boolean {
-    const parts = unit.parts(random);
-    const floorParts = parts.map(part => ({ part, half: (part.yaw ?? 0) % 2 ? [part.size[2] / 2, part.size[0] / 2] : [part.size[0] / 2, part.size[2] / 2] }));
+    const drawn = unit.parts(random);
+    const floorParts = drawn.filter(part => part.wall === undefined || unit.place === 'wall-mounted').map(part => ({ part, half: (part.yaw ?? 0) % 2 ? [part.size[2] / 2, part.size[0] / 2] : [part.size[0] / 2, part.size[2] / 2] }));
     const left = Math.min(...floorParts.map(({ part, half }) => part.at[0] - half[0]!)), right = Math.max(...floorParts.map(({ part, half }) => part.at[0] + half[0]!));
     const back = Math.min(...floorParts.map(({ part, half }) => part.at[1] - half[1]!));
+    // What hangs over the furniture of a unit is fixed on the wall itself.
+    const parts = unit.place === 'wall' ? drawn.map(part => (part.wall === undefined ? part : { ...part, at: [part.at[0], back - OFF_WALL + part.size[2] / 2 + 0.002] as const })) : drawn;
     for (let attempt = 0; attempt < TRIES; attempt++) {
       if (unit.place === 'middle') {
         const rect = pick(ground.rects), yaw = Math.floor(random() * 4);
@@ -341,23 +346,48 @@ const groupsOf = (entities: readonly Entity[]) => {
   return groups;
 };
 
-/** What a draw left, to know later what the author has not touched. */
+/** The same text whatever the order of the fields: a level reopened may write them in another one. */
+const canonical = (value: unknown): string => (Array.isArray(value) ? `[${value.map(canonical).join()}]`
+  : value && typeof value === 'object' ? `{${Object.entries(value).filter(([, item]) => item !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => `${key}:${canonical(item)}`).join()}}`
+    : JSON.stringify(value) ?? '');
+
+/** A short mark of a piece of furniture with what is on it, exactly as it stands (53 bits, cyrb53). */
+function markOf(group: readonly Entity[]): string {
+  const text = canonical([...group].sort((a, b) => (a.id < b.id ? -1 : 1)));
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let k = 0; k < text.length; k++) {
+    const code = text.charCodeAt(k);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** The marks of what a draw left, to know later what the author has not touched. */
 export const drawnGroups = (room: Pick<Room, 'entities'>, added: readonly string[]): string[] => {
   const mine = new Set(added);
-  return [...groupsOf(room.entities.filter(entity => mine.has(entity.id))).values()].map(group => JSON.stringify(group));
+  return [...groupsOf(room.entities.filter(entity => mine.has(entity.id))).values()].map(markOf);
 };
 
 /** The objects of earlier draws still as they were drawn: another draw takes their place. The rest is the author's. */
 export function untouched(room: Pick<Room, 'entities'>, drawn: ReadonlySet<string>, used: (ids: ReadonlySet<string>) => boolean = () => false): Set<string> {
   const ids = new Set<string>();
+  if (!drawn.size) return ids;
   const carrying = new Map<string, string[]>();
   for (const entity of room.entities) if (entity.parent) carrying.set(entity.parent, [...carrying.get(entity.parent) ?? [], entity.id]);
-  for (const group of groupsOf(room.entities).values()) {
-    if (!drawn.has(JSON.stringify(group))) continue;
-    const mine = new Set(group.map(entity => entity.id));
-    // Something of the author's stands on it, or the logic uses it: it stays.
-    if (group.some(entity => (carrying.get(entity.id) ?? []).some(id => !mine.has(id))) || used(mine)) continue;
-    for (const id of mine) ids.add(id);
+  let groups = [...groupsOf(room.entities).values()].filter(group => drawn.has(markOf(group)) && !used(new Set(group.map(entity => entity.id))));
+  for (const group of groups) for (const { id } of group) ids.add(id);
+  // Something of the author's stands on it: it stays, and so does what carries it. What the draw itself put on it goes along.
+  for (let found = true; found;) {
+    found = false;
+    groups = groups.filter(group => {
+      if (!group.some(({ id }) => carrying.get(id)?.some(on => !ids.has(on)))) return true;
+      for (const { id } of group) ids.delete(id);
+      found = true;
+      return false;
+    });
   }
   return ids;
 }

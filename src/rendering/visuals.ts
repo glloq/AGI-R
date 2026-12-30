@@ -1,7 +1,7 @@
 import { Systems } from '../core/systems';
 import { PARTICLE_TEXT } from '../content/particles';
 import { PART_MECHANISM } from '../content/parts';
-import { roomsInSight } from '../content/room-sight-rule';
+import { roomsInSight, wallsHide } from '../content/room-sight-rule';
 import { robotTakesPhotos } from '../runtime/families';
 
 /**
@@ -30,6 +30,8 @@ export interface Visuals {
   readonly particles: typeof import('./particles/room');
   /** Which rooms are in sight, for a large plan (docs/162). */
   readonly sight: typeof import('../content/room-sight');
+  /** What a full wall hides is not drawn (docs/141). */
+  readonly shade: typeof import('./wall-shade');
   /** Belts that scroll, cones and mounts of cameras, sheets that come out (lot OPTIM-5). */
   readonly machines: typeof import('./machine-visuals');
   /** Screens of the consoles, flat screens and projectors: faces, pictures, scores (lot OPTIM-5). */
@@ -84,6 +86,12 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('../content/room-sight'),
     needs: ({ level }) => roomsInSight(level.floorPlan),
+  },
+  shade: {
+    label: 'ce que les murs cachent',
+    optional: true,
+    load: () => import('./wall-shade'),
+    needs: ({ level }) => wallsHide(level.floorPlan),
   },
   machines: {
     label: 'dessin des tapis, caméras et imprimantes',
