@@ -3,6 +3,7 @@ import { entityUses, withoutEntities } from '../content/entity-uses';
 import { drawnGroups, furnishRoom, untouched } from '../content/furnish-room';
 import { FURNISH_THEMES, type FurnishThemeId } from '../content/furnish-themes';
 import { el } from './dom';
+import { keepMarks, keptMarks } from './furnish-marks';
 
 /**
  * « Meubler » in the card of the chosen room (docs/241): one click on a theme fills the room, the
@@ -19,10 +20,11 @@ export interface FurnishHost {
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 export function mountFurnish(host: FurnishHost) {
-  /** What the draws of this visit left, by level and room: undoing brings an earlier one back, still known here. */
-  const drawn = new Map<string, Set<string>>();
-  const keyOf = (room: Room, id: string) => `${room.id}/${id}`;
-  const mine = (room: Room, id: string) => untouched(room, drawn.get(keyOf(room, id)) ?? new Set(), ids => entityUses(room, ids).length > 0);
+  /** What the draws left, by room, from one visit to the next: undoing brings an earlier one back, still known here. */
+  const mine = (room: Room, id: string) => untouched(room, keptMarks(id), ids => entityUses(room, ids).length > 0);
+  /** Asked at every change shown by the tool: worked out once per state of the level. */
+  let seen: { room: Room; id: string; any: boolean } | undefined;
+  const any = (room: Room, id: string) => (seen?.room === room && seen.id === id ? seen : seen = { room, id, any: mine(room, id).size > 0 }).any;
   /** Shows or hides what acts on the last draw (it may be undone, or changed by hand). */
   let refresh = () => {};
   const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -36,7 +38,7 @@ export function mountFurnish(host: FurnishHost) {
     let last: FurnishThemeId = 'office';
     const show = () => {
       const room = host.level();
-      again.hidden = clear.hidden = !room || !mine(room, id).size;
+      again.hidden = clear.hidden = !room || !any(room, id);
     };
     const furnish = (theme: FurnishThemeId) => {
       const room = host.level();
@@ -46,9 +48,8 @@ export function mountFurnish(host: FurnishHost) {
       if ('reason' in made) return host.say(made.reason);
       last = theme;
       if (!host.commit(made.room)) return;
-      const known = drawn.get(keyOf(room, id)) ?? new Set<string>();
-      for (const group of drawnGroups(host.level() ?? made.room, made.added)) known.add(group);
-      drawn.set(keyOf(room, id), known);
+      keepMarks(id, drawnGroups(host.level() ?? made.room, made.added));
+      seen = undefined;
       host.say(`Pièce meublée : ${plural(made.pieces, 'meuble')}, ${plural(made.added.length, 'objet')} en tout (Ctrl+Z pour revenir).`, 'info');
       show();
     };
