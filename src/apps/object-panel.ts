@@ -950,7 +950,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       line.dataset.reviewTodo = '';
       if (item.add && actions.addPiece) {
         const { piece, label } = item.add;
-        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau' }, label);
+        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée dans la dernière pièce où R-01 arrive, et choisie : glissez-la où vous voulez' }, label);
         add.dataset.reviewAdd = piece;
         add.onclick = () => actions.addPiece!(piece);
         line.append(' ', add);

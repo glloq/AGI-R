@@ -1,7 +1,9 @@
 import { roomAtPoint } from '../content/floor-plan';
-import { tallRoomOf } from '../content/floor-plan-storeys';
+import { storeyPlan, tallRoomOf } from '../content/floor-plan-storeys';
+import { levelJourney } from '../content/level-journey';
 import { levelPassages, startRoom } from '../content/level-passages';
 import type { Entity, Room } from '../content/room';
+import { roomFloorY, roomRects } from '../content/room-rects';
 import { placeOn, surfaceHit } from '../runtime/placement';
 
 /** Height (m) of a wall control over the floor: in front of R-01's arm. */
@@ -79,6 +81,52 @@ export function placeSource(room: Pick<Room, 'entities' | 'spawn' | 'floorPlan'>
     if (!wall) continue;
     const placed = placeOn(room, control, wall.hit, 'any', grid);
     if (placed.valid && !covers(room, placed.entity)) return { ...placed.entity, parent: wall.hit.entity.id };
+  }
+  return undefined;
+}
+
+/**
+ * Where the end of the level goes when the Lab is asked for one (« Poser la fin du niveau »): on the
+ * floor of the last room R-01 gets to, as far from his start as there is room, never beside him.
+ */
+export function placeEnd(room: Room, exit: Entity, grid: number): { readonly entity: Entity; readonly room: string } | undefined {
+  const plan = room.floorPlan;
+  const rooms = levelJourney(room)?.rooms.filter(item => item.step !== undefined) ?? [];
+  const last = rooms.reduce<(typeof rooms)[number] | undefined>((far, item) => (!far || item.step! > far.step! || (item.step === far.step && item.depth >= far.depth) ? item : far), undefined);
+  const target = last && plan?.rooms.find(item => item.id === last.id);
+  if (!plan || !last || !target) return undefined;
+  const y = roomFloorY(storeyPlan(plan, target.storey ?? 0).rooms.find(item => item.id === target.id) ?? target);
+  const margin = Math.max(exit.size[0], exit.size[2]) / 2 + 0.1;
+  const solids = room.entities.filter(entity => entity.solid && entity.mechanism?.type !== 'door' && !isFloor(entity)
+    && entity.position[1] - entity.size[1] / 2 < y + 0.5 && entity.position[1] + entity.size[1] / 2 > y + 0.05);
+  const open = (x: number, z: number, around: number) => !solids.some(({ position, size }) =>
+    Math.abs(position[0] - x) < size[0] / 2 + around && Math.abs(position[2] - z) < size[2] / 2 + around);
+  // Where he can stand in the room, by 25 cm steps; the largest part in one piece is the one he walks in.
+  const cells = new Map(roomRects(target).flatMap(({ x, z, width, depth }) => {
+    const found: [string, { x: number; z: number }][] = [];
+    for (let i = Math.ceil(x * 4); i <= (x + width) * 4; i++) for (let j = Math.ceil(z * 4); j <= (z + depth) * 4; j++) {
+      if (open(i / 4, j / 4, STAND)) found.push([`${i},${j}`, { x: i / 4, z: j / 4 }]);
+    }
+    return found;
+  }));
+  let walked: { x: number; z: number }[] = [];
+  while (cells.size) {
+    const part = [...cells.values()].slice(0, 1);
+    cells.delete(`${part[0]!.x * 4},${part[0]!.z * 4}`);
+    for (const at of part) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const key = `${at.x * 4 + dx},${at.z * 4 + dz}`;
+      const next = cells.get(key);
+      if (next && cells.delete(key)) part.push(next);
+    }
+    if (part.length > walked.length) walked = part;
+  }
+  const points = walked.filter(({ x, z }) => open(x, z, margin)).map(point => ({ ...point, away: Math.hypot(point.x - room.spawn[0], point.z - room.spawn[2]) }))
+    .filter(point => point.away > 1).sort((a, b) => b.away - a.away);
+  for (const { x, z } of points) {
+    const ground = surfaceHit(room, [x, y + 0.5, z], [0, -1, 0]);
+    if (!ground || !isFloor(ground.entity)) continue;
+    const placed = placeOn(room, exit, ground, 'any', grid);
+    if (placed.valid && !covers(room, placed.entity)) return { entity: { ...placed.entity, parent: ground.entity.id }, room: last.label };
   }
   return undefined;
 }
