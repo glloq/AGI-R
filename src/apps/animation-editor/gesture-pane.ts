@@ -17,7 +17,8 @@ import { exportLibrary } from '../../content/animation/edit';
 import { importAnimationFile } from './library-import';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
-import type { OwnMood } from '../../content/robot-moods';
+import { moodGesture, standingOnly } from '../../content/robot-moods';
+import { standingPose, standingSeconds } from '../../runtime/standing-moods';
 import type { Workbench } from './workbench';
 
 /**
@@ -41,6 +42,8 @@ export interface GesturePanel {
   perform(id: string): void;
   /** Plays one of R-01's moods (« Réagir » of the previewed animation, docs/36 § 12.8), then rest. */
   react(mood: MoodId): void;
+  /** « Personnages »: the shape of R-01 looked at (« Ses formes »), at rest too, until the pane is left; none: the level's, or what a gesture needs. */
+  stand(shape: RobotModeId | undefined): void;
   /** « Personnages »: the gesture and the key shown (none: R-01 at rest), and those shown now. */
   open(id: string | undefined, key?: number): void;
   readonly at: { readonly id: string | undefined; readonly key: number };
@@ -339,13 +342,14 @@ export function mountGestures(bench: Workbench): GesturePanel {
   const current = () => gestures().find(gesture => gesture.id === chosen);
   /** R-01's form in the view: the author's choice, else the one that shows the gesture (docs/202). */
   let form: typeof FORMS[number][0] = '';
+  let stance: RobotModeId | undefined;
   let formed: { session: ReturnType<Workbench['session']>; own: RobotModeId; shown: RobotModeId } | undefined;
-  function showForm(gesture: Pick<RobotGesture, 'keys'> | undefined) {
+  function showForm(gesture: Pick<RobotGesture, 'keys'> | undefined, asked?: RobotModeId) {
     const session = bench.session();
     const { mode } = session.world.body;
     if (formed?.session !== session || formed.shown !== mode) formed = { session, own: mode, shown: mode };
     const need = gesture && gestureForm(gesture);
-    const wanted = !gesture ? formed.own : form || (need === 'humanoid' || (need && formed.own === 'compact') ? need : formed.own);
+    const wanted = asked ?? stance ?? (!gesture ? formed.own : form || (need === 'humanoid' || (need && formed.own === 'compact') ? need : formed.own));
     if (wanted === mode) return;
     session.edit.robotForm(wanted === formed.own ? undefined : wanted);
     formed.shown = session.world.body.mode;
@@ -912,6 +916,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       curveFocus.restore();
     },
     rest() {
+      stance = undefined;
       stop();
       aiming?.();
       posing?.();
@@ -929,15 +934,26 @@ export function mountGestures(bench: Workbench): GesturePanel {
       key = at;
     },
     get at() { return { id: chosen, key }; },
+    stand(shape) {
+      if (shape === stance) return;
+      stop();
+      stance = shape;
+      const gesture = current();
+      if (gesture) showKey(gesture, key); else show(undefined);
+    },
     demo: gesture => play(gesture),
     pose(gesture, at) { stop(); showKey(gesture, at); },
     react(mood) {
-      // Its author's version, when it has one: what the game plays then.
-      const own = gestures().find(item => item.id === bench.room()?.settings?.robotMoods?.[mood as OwnMood]);
-      if (own) return play(own, 'rest');
-      const length = MOOD_DURATIONS[mood];
-      if (!length) return;
       stop();
+      // What only its two legs do is shown on them; the rest in the shape looked at.
+      const only = (standingOnly as readonly string[]).includes(mood);
+      showForm(undefined, only ? 'humanoid' : undefined);
+      const standing = bench.session().world.body.mode === 'humanoid';
+      // Its author's version, when it has one: what the game plays then.
+      const id = moodGesture(bench.room()?.settings, mood, standing), own = gestures().find(item => item.id === id);
+      if (own) return play(own, 'rest');
+      const length = MOOD_DURATIONS[mood] && ((standing && standingSeconds(mood)) || MOOD_DURATIONS[mood]);
+      if (!length) return;
       // The game's own pose of the mood, by time only, at the view's rate; then rest.
       const start = performance.now();
       const side = Math.random() < 0.5 ? -1 : 1;
@@ -948,7 +964,8 @@ export function mountGestures(bench: Workbench): GesturePanel {
           show(undefined);
           return;
         }
-        show(moodPose({ id: mood, start: 0, side }, seconds));
+        const pose = moodPose({ id: mood, start: 0, side }, seconds);
+        bench.session().edit.robotPose(standing ? standingPose(pose, mood, seconds, side, undefined, 'out') : pose);
       }, 50);
     },
   };

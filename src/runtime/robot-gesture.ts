@@ -27,7 +27,7 @@ function poseOf(key: GestureKey, arms: boolean, legs: boolean): MoodPose {
     lift: cm(key.lift), pitch: deg(key.pitch), roll: deg(key.roll), shift: cm(key.shift),
     tracks: [{ lift: cm(key.leftLift), pitch: deg(key.leftPitch) }, { lift: cm(key.rightLift), pitch: deg(key.rightPitch) }],
     neck: cm(key.neck), yaw: deg(key.yaw), headPitch: deg(key.headPitch), headRoll: deg(key.headRoll),
-    eyes: (key.eyes ?? 0) / 100,
+    eyes: (key.eyes ?? 0) / 100, ...((key.pitch || key.roll) && { standing: { pitch: deg(key.pitch), roll: deg(key.roll) } }),
     ...(arms && { arms: limbsOf(key, ARM_CHANNELS) }), ...(legs && { legs: limbsOf(key, LEG_CHANNELS) }),
   };
 }

@@ -51,7 +51,7 @@ test('miroir, « Pareil », « Poser » et la forme qui montre le geste', () => 
   expect(gestureForm({ keys: [{ t: 0, yaw: 10 }] })).toBeUndefined();
   expect(gestureForm({ keys: [{ t: 0, knees: 10 }] })).toBe('tall');
   expect(gestureForm({ keys: [{ t: 0 }, { t: 1, leftFoot: 2, leftRaise: 5 }] })).toBe('humanoid');
-  expect(gestureTemplates.filter(item => gestureForm({ keys: [...item.keys] })).map(item => item.id)).toEqual(['coucou', 'victoire', 's-accroupit', 'marche']);
+  expect(gestureTemplates.filter(item => gestureForm({ keys: [...item.keys] })).map(item => item.id)).toEqual(['coucou', 'victoire', 's-accroupit', 'marche', 'danse', 'reverence', 'hausse-les-epaules', 'montre-devant', 'coup-de-pied']);
 });
 
 const FLAT = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };

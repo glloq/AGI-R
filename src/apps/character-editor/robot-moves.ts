@@ -5,14 +5,19 @@ import { poseChannel } from '../../runtime/robot-gesture';
 import { MOOD_DURATIONS, moodPose } from '../../runtime/robot-mood';
 import { freshId, objectTriggers, reactionObjects, roomIds } from '../../content/reaction-words';
 import type { Reaction } from '../../content/reactions';
-import type { OwnMood } from '../../content/robot-moods';
+import { moodGesture, type OwnMood, type StandingMoodId } from '../../content/robot-moods';
+import { standingMoods, standingPose, standingSeconds } from '../../runtime/standing-moods';
 import type { Room } from '../../content/room';
 
 /*
  * What the body of R-01 does by itself (docs/238 § 4), as « Personnages » lists it: its reactions and its fidgets,
  * each replaced by a gesture of the level when its author changes it (`settings.robotMoods`). Ateliers only.
  */
-export interface RobotMove { readonly id: OwnMood; readonly label: string; readonly when: string; readonly group: MoveGroup }
+export interface RobotMove {
+  readonly id: StandingMoodId; readonly label: string; readonly when: string; readonly group: MoveGroup;
+  /** On its two legs only (docs/245). */
+  readonly standing?: true;
+}
 const reaction = (id: OwnMood, label: string, when: string): RobotMove => ({ id, label, when, group: 'reaction' });
 const idle = (id: OwnMood, label: string, when: string): RobotMove => ({ id, label, when, group: 'rest' });
 export const robotMoves: readonly RobotMove[] = [
@@ -20,6 +25,11 @@ export const robotMoves: readonly RobotMove[] = [
   idle('look-player', 'Regarde le joueur', 'Quand l’attente dure'),
   idle('sigh', 'Soupire', 'Quand l’attente dure encore'),
   idle('tap', 'Tape de la chenille', 'Quand l’attente dure encore'),
+  { ...idle('sigh', 'S’étire', 'Quand l’attente dure encore, s’il a les mains libres'), id: 'stretch', standing: true },
+  { ...idle('sigh', 'Regarde ses mains', 'Quand l’attente dure encore, s’il a les mains libres'), id: 'hands', standing: true },
+  { ...idle('sigh', 'Se gratte la tête', 'Quand l’attente dure encore, s’il a les mains libres'), id: 'scratch', standing: true },
+  { ...idle('sigh', 'Fait des flexions', 'Quand l’attente dure encore'), id: 'squats', standing: true },
+  { ...idle('sigh', 'Se dégourdit les jambes', 'Quand l’attente dure encore'), id: 'legs', standing: true },
   idle('perched', 'Regarde en bas', 'Quand il attend en hauteur'),
   reaction('yes', 'Oui', 'Quand une action réussit'),
   reaction('answer', 'Bonne réponse', 'Quand un code ou une réponse est juste'),
@@ -44,20 +54,22 @@ export const robotMoves: readonly RobotMove[] = [
 ];
 
 /** Keys written for one of its own reactions: few enough to be steps one can change. */
-const STEPS = 10;
+const STEPS = 10, STANDING_STEPS = 14;
 /** A gesture that does what R-01 does by itself: the pose of the game read all along, then its telling instants. */
-export function moodKeys(id: OwnMood): GestureKey[] {
-  const seconds = MOOD_DURATIONS[id]!, count = Math.round(seconds * 50);
+export function moodKeys(id: StandingMoodId, standing = false): GestureKey[] {
+  const seconds = (standing && standingSeconds(id)) || MOOD_DURATIONS[id]!, count = Math.round(seconds * 50);
   const at = (k: number) => (k / count) * seconds;
-  const rows = Array.from({ length: count + 1 }, (_, k) => { const pose = moodPose({ id, start: 0, side: 1 }, at(k)); return gestureChannels.map(({ id: channel }) => poseChannel(pose, channel)); });
+  const rows = Array.from({ length: count + 1 }, (_, k) => { const tank = moodPose({ id, start: 0, side: 1 }, at(k)), pose = standing ? standingPose(tank, id, at(k), 1, undefined, 'out') : tank; return gestureChannels.map(({ id: channel }) => poseChannel(pose, channel)); });
   const peaks = gestureChannels.map((_, c) => Math.max(...rows.map(row => Math.abs(row[c]!))));
   const used = gestureChannels.flatMap(({ step }, c) => (peaks[c]! > step / 5 ? [c] : []));
-  const kept = [0, count];
-  while (kept.length < STEPS) {
+  // Standing, the steps of its body are written already (docs/245): the others only follow its head.
+  const written = standing ? standingMoods[id]!.keys.map(({ t }) => Math.round((t / seconds) * count)) : [];
+  const kept = [...new Set([0, ...written, count])], ease = standing ? (share: number) => share * share * (3 - 2 * share) : (share: number) => share;
+  while (kept.length < (standing ? STANDING_STEPS : STEPS)) {
     let worst = 0, place = 0;
     for (let k = 1, right = 1; k < count; k++) {
       while (kept[right]! < k) right++;
-      const from = kept[right - 1]!, to = kept[right]!, share = (k - from) / (to - from);
+      const from = kept[right - 1]!, to = kept[right]!, share = ease((k - from) / (to - from));
       if (to === k) continue;
       for (const c of used) { const gap = Math.abs(rows[k]![c]! - rows[from]![c]! - share * (rows[to]![c]! - rows[from]![c]!)) / peaks[c]!; if (gap > worst) { worst = gap; place = k; } }
     }
@@ -66,7 +78,7 @@ export function moodKeys(id: OwnMood): GestureKey[] {
     kept.sort((a, b) => a - b);
   }
   return kept.map(k => {
-    const key: GestureKey = { t: Math.round(at(k) * 100) / 100, ...(k ? { ease: 'linear' as const } : {}) };
+    const key: GestureKey = { t: Math.round(at(k) * 100) / 100, ...(k && !standing ? { ease: 'linear' as const } : {}) };
     for (const c of used) {
       const { id: channel, min, max, step } = gestureChannels[c]!, fine = step / 10;
       const value = Math.round(Math.min(max, Math.max(min, Math.round(rows[k]![c]! / fine) * fine)) * 100) / 100;
@@ -92,36 +104,40 @@ function add(room: Room, label: string, keys: readonly GestureKey[]): Made {
   const id = gestureIdOf(label, new Set(list.map(gesture => gesture.id)));
   return { room: withGestures(room, [...list, { id, label: label.slice(0, 40), keys: keys.map(key => ({ ...key })) }]), id };
 }
-export const setMood = (room: Room, mood: OwnMood, gesture: string | undefined): Room => {
-  const { [mood]: _old, ...others } = room.settings?.robotMoods ?? {};
+/** `standing`: for the humanoid alone. */
+export const setMood = (room: Room, mood: StandingMoodId, gesture: string | undefined, standing = false): Room => {
+  const table = standing ? 'robotMoodsStanding' : 'robotMoods';
+  const { [mood as OwnMood]: _old, ...others } = room.settings?.[table] ?? {};
   void _old;
   const next = gesture === undefined ? others : { ...others, [mood]: gesture };
-  const { robotMoods: _moods, ...rest } = room.settings ?? {};
+  const { [table]: _moods, ...rest } = room.settings ?? {};
   void _moods;
-  const settings = Object.keys(next).length ? { ...rest, robotMoods: next } : rest;
+  const settings = Object.keys(next).length ? { ...rest, [table]: next } : rest;
   if (Object.keys(settings).length) return { ...room, settings };
   const { settings: _none, ...bare } = room;
   void _none;
   return bare;
 };
-/** The author's version of one of its reactions, from the original. */
-export function ownMood(room: Room, mood: OwnMood): Made {
-  const made = add(room, robotMoves.find(({ id }) => id === mood)!.label, moodKeys(mood));
-  return typeof made === 'string' ? made : { ...made, room: setMood(made.room, mood, made.id) };
+/** The author's version of one of its reactions, from what it does there now. */
+export function ownMood(room: Room, mood: StandingMoodId, standing = false): Made {
+  const move = robotMoves.find(({ id }) => id === mood)!, now = moodGesture(room.settings, mood, standing);
+  const made = add(room, standing && !move.standing ? `${move.label} (humanoïde)` : move.label, room.animations?.gestures?.find(({ id }) => id === now)?.keys ?? moodKeys(mood, standing));
+  return typeof made === 'string' ? made : { ...made, room: setMood(made.room, mood, made.id, standing) };
 }
 /** One more gesture: a ready-made one, or a pose to start from. */
 export function newGesture(room: Room, template?: string): Made {
   const model = gestureTemplates.find(({ id }) => id === template);
   return add(room, model?.label ?? 'Mon geste', model?.keys ?? [{ t: 0 }, { t: 0.5, headPitch: 15 }, { t: 1 }]);
 }
-/** The reactions a gesture stands for. */
-export const moodsOf = (room: Room, gesture: string): OwnMood[] => Object.entries(room.settings?.robotMoods ?? {}).flatMap(([mood, id]) => (id === gesture ? [mood as OwnMood] : []));
+/** The reactions a gesture stands for, those of the humanoid alone marked. */
+export const moodsOf = (room: Room, gesture: string): { readonly mood: StandingMoodId; readonly standing: boolean }[] => [false, true].flatMap(standing =>
+  Object.entries(room.settings?.[standing ? 'robotMoodsStanding' : 'robotMoods'] ?? {}).flatMap(([mood, id]) => (id === gesture ? [{ mood: mood as StandingMoodId, standing }] : [])));
 
 /** Takes a gesture away with the reactions it stood for; the names of what still plays it by hand, else. */
 export function removeGesture(room: Room, id: string): { readonly room: Room } | { readonly uses: string[] } {
   const uses = gestureUses(room, id);
   if (uses.length) return { uses };
-  const freed = moodsOf(room, id).reduce((next, mood) => setMood(next, mood, undefined), room);
+  const freed = moodsOf(room, id).reduce((next, { mood, standing }) => setMood(next, mood, undefined, standing), room);
   return { room: withGestures(freed, (freed.animations?.gestures ?? []).filter(gesture => gesture.id !== id)) };
 }
 

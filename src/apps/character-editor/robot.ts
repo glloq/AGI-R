@@ -3,7 +3,8 @@ import { copyArm, duplicateGesture, gestureTemplates, gestureUses, retimeGesture
 import type { MoveGroup } from '../../content/built-moves';
 import type { LogicOpen } from '../../content/level-logic';
 import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture, type RobotMove } from './robot-moves';
-import type { OwnMood } from '../../content/robot-moods';
+import { moodGesture, type StandingMoodId } from '../../content/robot-moods';
+import type { RobotModeId } from '../../content/robot-modes';
 import type { Room } from '../../content/room';
 import type { AnimationEditor } from '../animation-editor';
 import { button, el, hint } from '../dom';
@@ -13,9 +14,11 @@ import { button, el, hint } from '../dom';
  * movements of every other character. A gesture of the level is its version of a movement: name, length, width,
  * steps and pose; the pane « Gestes » of « Animer » keeps what is finer.
  */
-type Open = { readonly mood?: RobotMove; readonly template?: string; readonly gesture?: string | undefined };
+type Open = { readonly mood?: RobotMove; readonly template?: string; readonly gesture?: string | undefined; readonly shared?: RobotGesture | undefined };
 export interface RobotHost {
   room(): Room | undefined;
+  /** The one of « Ses formes » chosen; none: all of them. */
+  shape(): RobotModeId | undefined;
   commit(room: Room): boolean;
   animation(): AnimationEditor | undefined;
   openLogic(target: LogicOpen): void;
@@ -40,13 +43,19 @@ export function robotBody(host: RobotHost) {
 
   function read(room: Room): Open | undefined {
     const [kind, id] = open === undefined ? [] : [open.slice(0, open.indexOf(':')), open.slice(open.indexOf(':') + 1)];
-    if (kind === 'mood') { const mood = robotMoves.find(item => item.id === id); return mood && { mood, gesture: versionOf(room, mood.id)?.id }; }
+    if (kind === 'mood') { const mood = robotMoves.find(item => item.id === id); const version = mood && versionOf(room, mood); return mood && { mood, gesture: version && !version.shared ? version.gesture.id : undefined, shared: version?.shared ? version.gesture : undefined }; }
     if (kind === 'template') return { template: id! };
     if (kind === 'gesture' && gesturesOf(room).some(item => item.id === id)) return { gesture: id };
     return undefined;
   }
   const gesturesOf = (room: Room) => room.animations?.gestures ?? [];
-  const versionOf = (room: Room, mood: OwnMood) => { const id = room.settings?.robotMoods?.[mood]; return id === undefined ? undefined : gesturesOf(room).find(item => item.id === id); };
+  /** docs/245: the humanoid has its own movements, read and written apart when it is the shape chosen. */
+  const stands = (mood: RobotMove) => mood.standing === true || host.shape() === 'humanoid';
+  /** What the level plays in place of a movement, in the shape chosen; `shared`: that of all its shapes, seen from the humanoid. */
+  function versionOf(room: Room, mood: RobotMove) {
+    const id = moodGesture(room.settings, mood.id, stands(mood)), gesture = id === undefined ? undefined : gesturesOf(room).find(item => item.id === id);
+    return gesture && { gesture, shared: stands(mood) && room.settings?.robotMoodsStanding?.[mood.id] === undefined };
+  }
   const gestures = () => host.animation()?.gestures;
   const say = (made: { readonly room: Room } | string): made is { readonly room: Room } => {
     refusal = typeof made === 'string' ? made : undefined;
@@ -70,12 +79,12 @@ export function robotBody(host: RobotHost) {
     host.commit({ ...room, animations: { clips: [], cameras: [], ...room.animations, gestures: list } });
   }
   /** Its author's version of one of its reactions, with a first change made at once. */
-  function own(mood: OwnMood, first?: (gesture: RobotGesture) => RobotGesture | string) {
-    const room = host.room(), made = room && ownMood(room, mood);
+  function own(mood: RobotMove, first?: (gesture: RobotGesture) => RobotGesture | string) {
+    const room = host.room(), made = room && ownMood(room, mood.id, stands(mood));
     if (!made || !say(made) || typeof made === 'string') return;
     const changed = first ? updateGesture(gesturesOf(made.room), made.id, gesture => { const next = first(gesture); return typeof next === 'string' ? gesture : next; }) : undefined;
     widths.set(made.id, gestureWidth(gesturesOf(made.room).find(({ id }) => id === made.id)!));
-    if (host.commit(typeof changed === 'object' ? { ...made.room, animations: { ...made.room.animations!, gestures: changed } } : made.room)) choose(`mood:${mood}`);
+    if (host.commit(typeof changed === 'object' ? { ...made.room, animations: { ...made.room.animations!, gestures: changed } } : made.room)) choose(`mood:${mood.id}`);
   }
   function add(template?: string) {
     const room = host.room(), made = room && newGesture(room, template);
@@ -86,9 +95,9 @@ export function robotBody(host: RobotHost) {
   /** Its lines in one group of the list. */
   function lines(room: Room, group: MoveGroup): HTMLElement[] {
     const found: HTMLElement[] = [];
-    for (const mood of robotMoves.filter(item => item.group === group)) {
-      const mine = versionOf(room, mood.id);
-      const { line, name } = host.row(mood.label, mine ? 'modifié' : 'd’origine', open === `mood:${mood.id}`, () => { choose(`mood:${mood.id}`); gestures()?.react(mood.id); }, () => gestures()?.react(mood.id), `${mood.label}\n${mood.when}`);
+    for (const mood of robotMoves.filter(item => item.group === group && (!item.standing || (host.shape() ?? 'humanoid') === 'humanoid'))) {
+      const version = versionOf(room, mood), mine = version?.gesture;
+      const { line, name } = host.row(mood.label, mine ? (version!.shared ? 'modifié, toutes formes' : 'modifié') : mood.standing && !host.shape() ? 'humanoïde' : 'd’origine', open === `mood:${mood.id}`, () => { choose(`mood:${mood.id}`); gestures()?.react(mood.id); }, () => gestures()?.react(mood.id), `${mood.label}\n${mood.when}`);
       name.dataset.characterBuilt = mood.id;
       if (mine) name.dataset.own = mine.id;
       found.push(line);
@@ -114,7 +123,7 @@ export function robotBody(host: RobotHost) {
   function sheet(room: Room): HTMLElement[] | undefined {
     const now = read(room);
     if (!now) return undefined;
-    const { mood, template, gesture: id } = now, gesture = gesturesOf(room).find(item => item.id === id);
+    const { mood, template, shared, gesture: id } = now, gesture = gesturesOf(room).find(item => item.id === id);
     const box = el('section', { className: 'char-move' });
     box.dataset.characterMoveSheet = open!;
     const back = button('‹ Tous ses réglages', () => choose(undefined), 'Départ, formes, conduite, capacités');
@@ -123,8 +132,9 @@ export function robotBody(host: RobotHost) {
     box.append(back);
     const primary = (label: string, title: string, act: () => void) => { const node = button(label, act, title); node.className = 'primary'; node.dataset.characterModify = ''; box.append(node); };
     if (mood) {
-      box.append(el('h2', {}, mood.label), hint(`${mood.when}. ${gesture ? 'Votre version.' : 'Mouvement d’origine.'}`));
-      if (!gesture) primary('Modifier ce mouvement', 'Ouvre ses étapes : vous partez du mouvement d’origine', () => own(mood.id));
+      box.append(el('h2', {}, mood.label), hint(`${mood.when}. ${gesture ? 'Votre version.' : shared ? 'Votre version de toutes ses formes.' : 'Mouvement d’origine.'}`),
+        hint(stands(mood) ? 'Vaut pour l’humanoïde seul.' : 'Vaut pour toutes ses formes, sauf si l’humanoïde a sa version : choisissez « Humanoïde » dans « Ses formes ».'));
+      if (!gesture) primary('Modifier ce mouvement', 'Ouvre ses étapes : vous partez du mouvement d’origine', () => own(mood));
     } else if (template) {
       box.append(el('h2', {}, gestureTemplates.find(item => item.id === template)?.label ?? ''), hint('Un geste tout fait : ajoutez-le au niveau pour le régler et choisir quand R-01 le joue.'));
       primary('Ajouter ce geste', 'Il rejoint les gestes de R-01 dans ce niveau', () => add(template));
@@ -135,12 +145,12 @@ export function robotBody(host: RobotHost) {
       label.onchange = () => { const typed = label.value.trim(); if (typed) change(gesture.id, item => ({ ...item, label: typed })); else label.value = gesture.label; };
       box.append(label, ...when(room, gesture));
     }
-    const shown = gesture ?? (mood && { id: '', label: mood.label, keys: moodKeys(mood.id) });
+    const shown = gesture ?? (mood && { id: '', label: mood.label, keys: shared?.keys ?? moodKeys(mood.id, stands(mood)) });
     if (shown) {
       const length = gestureDuration(shown), wide = gestureWidth(shown);
-      if (gesture && wide && !widths.has(gesture.id)) widths.set(gesture.id, mood ? gestureWidth({ keys: moodKeys(mood.id) }) || wide : wide);
+      if (gesture && wide && !widths.has(gesture.id)) widths.set(gesture.id, mood ? gestureWidth({ keys: moodKeys(mood.id, stands(mood)) }) || wide : wide);
       const base = gesture ? widths.get(gesture.id) ?? wide : wide;
-      const write = (next: (item: RobotGesture) => RobotGesture | string) => (gesture ? change(gesture.id, next) : own(mood!.id, next));
+      const write = (next: (item: RobotGesture) => RobotGesture | string) => (gesture ? change(gesture.id, next) : own(mood!, next));
       if (length) box.append(host.figure('Durée', 'length', [0.2, Math.max(4, length), 0.1], length, value => `${tidy(value)} s`, value => write(item => retimeGesture(item, value))));
       if (wide) box.append(host.figure('Ampleur', 'width', [20, 200, 5], Math.round(wide / base * 100), value => `${value} %`, value => write(item => widenGesture(item, value / 100 * base / (gestureWidth(item) || 1)))));
     }
@@ -154,7 +164,7 @@ export function robotBody(host: RobotHost) {
       const remove = button(mood ? 'Revenir à l’original' : 'Supprimer', () => {
         const latest = host.room();
         if (!latest) return;
-        const freed = mood ? setMood(latest, mood.id, undefined) : latest, done = moodsOf(freed, gesture.id).length && mood ? { uses: [] } : removeGesture(freed, gesture.id);
+        const freed = mood ? setMood(latest, mood.id, undefined, stands(mood)) : latest, done = moodsOf(freed, gesture.id).length && mood ? { uses: [] } : removeGesture(freed, gesture.id);
         if ('uses' in done && !mood) { refusal = `Encore joué par : ${done.uses.slice(0, 3).join(', ')}.`; return host.render(); }
         // Played elsewhere too: it stays among his gestures.
         if (host.commit('uses' in done ? freed : done.room)) choose(mood ? open : undefined);
@@ -169,11 +179,11 @@ export function robotBody(host: RobotHost) {
   function when(room: Room, gesture: RobotGesture): HTMLElement[] {
     const uses = gestureUses(room, gesture.id), says = hint(uses.length ? `Joué par : ${uses.join(', ')}.` : 'Rien ne le joue encore.');
     says.dataset.characterMoveStarts = String(uses.length);
-    const free = robotMoves.filter(({ id }) => !room.settings?.robotMoods?.[id]);
+    const free = robotMoves.filter(item => (!item.standing || (host.shape() ?? 'humanoid') === 'humanoid') && !(stands(item) ? room.settings?.robotMoodsStanding : room.settings?.robotMoods as Partial<Record<StandingMoodId, string>> | undefined)?.[item.id]);
     const instead = el('select', {}, new Option('Le jouer à la place de…', ''), ...free.map(({ id, label }) => new Option(label, id)));
     instead.setAttribute('aria-label', 'Le jouer à la place d’une réaction');
     instead.dataset.characterInstead = '';
-    instead.onchange = () => { const latest = host.room(); if (latest && host.commit(setMood(latest, instead.value as OwnMood, gesture.id))) choose(`mood:${instead.value}`); };
+    instead.onchange = () => { const latest = host.room(), mood = robotMoves.find(({ id }) => id === instead.value); if (latest && mood && host.commit(setMood(latest, mood.id, gesture.id, stands(mood)))) choose(`mood:${instead.value}`); };
     const by = room.reactions?.find(reaction => JSON.stringify(reaction.do).includes(`"gesture":"${gesture.id}"`));
     const link = button(by ? `Voir « ${by.label} » ›` : 'À un autre moment ›', () => {
       if (by) return host.openLogic({ at: 'reaction', id: by.id });
@@ -231,13 +241,15 @@ export function robotBody(host: RobotHost) {
     follow() {
       const room = host.room(), id = gestures()?.at.id, now = room && read(room);
       if (!room || id === undefined || id === now?.gesture || !gesturesOf(room).some(item => item.id === id)) return;
-      const [mood] = moodsOf(room, id);
-      open = mood ? `mood:${mood}` : `gesture:${id}`;
+      const mood = moodsOf(room, id).find(item => item.standing === (host.shape() === 'humanoid' || robotMoves.find(({ id: move }) => move === item.mood)?.standing === true));
+      open = mood ? `mood:${mood.mood}` : `gesture:${id}`;
       refusal = undefined;
     },
     /** An animation of the level is opened in its place. */
     forget() { open = undefined; },
     /** The gesture found on the way back to R-01. */
-    show() { const room = host.room(); gestures()?.open(room && read(room)?.gesture, gestures()?.at.key ?? 0); },
+    show() { const room = host.room(); gestures()?.stand(host.shape()); gestures()?.open(room && read(room)?.gesture, gestures()?.at.key ?? 0); },
+    /** Another of its shapes is looked at: it takes it in the view, and the same movement shows its version there. */
+    reshape() { gestures()?.stand(host.shape()); if (open !== undefined) choose(open); },
   };
 }

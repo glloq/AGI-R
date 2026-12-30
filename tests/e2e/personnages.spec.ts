@@ -355,6 +355,18 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await expect(steps).toContainText('Coucou de la main');
   await sheet.locator('[data-character-instead]').selectOption('answer');
   await expect(list.locator('[data-character-built="answer"]')).toHaveAttribute('data-own', /coucou/);
+  // docs/245: the humanoid has its own movements; its version leaves the other shapes alone.
+  await page.locator('[data-character-mode="humanoid"]').click();
+  await expect(page.locator('canvas[data-edit-robot-form]')).toHaveAttribute('data-edit-robot-form', 'humanoid');
+  await list.locator('[data-character-built="stretch"]').click();
+  await sheet.locator('[data-character-modify]').click();
+  await expect(list.locator('[data-character-built="stretch"]')).toHaveAttribute('data-own', /.+/);
+  await list.locator('[data-character-built="no"]').click();
+  await sheet.locator('[data-character-modify]').click();
+  await expect(list.locator('[data-character-built="no"]')).toContainText('modifié');
+  await page.locator('[data-character-mode="tall"]').click();
+  await expect(list.locator('[data-character-built="no"]')).toContainText('d’origine');
+  await expect(list.locator('[data-character-built="stretch"]')).toHaveCount(0);
   // Its settings are one click away, and another character has its own movements.
   await sheet.locator('[data-character-robot-settings]').click();
   await expect(page.locator('[data-character-sheet] [data-robot-settings]')).toBeVisible();

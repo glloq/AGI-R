@@ -14,6 +14,7 @@ import { designProfileOf } from '../../content/resources/profile';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
+import type { RobotModeId } from '../../content/robot-modes';
 import { gestureDuration, type RobotGesture } from '../../content/animation/gesture';
 import { updateGesture } from '../../content/animation/gesture-edit';
 import type { MoodId } from '../../runtime/robot-mood';
@@ -2168,6 +2169,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       get at() { return robotPane.gestures.at; },
       demo: (gesture: RobotGesture) => { if (on) robotPane.gestures.demo(gesture); },
       react: (mood: MoodId) => { if (on) robotPane.gestures.react(mood); },
+      stand: (shape: RobotModeId | undefined) => { if (on) robotPane.gestures.stand(shape); },
       pose: (gesture: RobotGesture, key: number) => { if (on) robotPane.gestures.pose(gesture, key); },
       /** Told after each drawing of the panel: the key shown may have changed. */
       watch: (told: (() => void) | undefined) => { watched = told; },

@@ -336,6 +336,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       const own = ownOf(entity, move);
       if (own) animation?.open(own); else animation?.close();
     }
+    if (subject === undefined) robot.reshape();
     render();
     // R-01: what the level allows of this shape is among its settings.
     if (subject === undefined && id) {
@@ -381,6 +382,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   }
   const robot = robotBody({
     room: () => editor.document,
+    shape: () => (subject === undefined ? robotModeIds.find(id => id === mode) : undefined),
     commit: room => {
       const done = editor.commit(room);
       if (done && !editor.robotSelected) editor.selectRobot();
