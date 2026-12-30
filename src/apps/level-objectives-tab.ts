@@ -86,13 +86,21 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
     return row;
   });
 
-  const add = button('Ajouter une étape', () => {
-    const first = sources[0];
-    if (!first) return;
+  const ends = (id: string | undefined) => sources.some(entity => entity.id === id && entity.mechanism?.type === 'exit');
+  /** One more step: last, but before the end of the level when it closes the list (NOUVEL-AUTEUR). */
+  const watch = (signal: string) => {
     let number = current.steps.length + 1;
     while (current.steps.some(step => step.id === `etape-${number}`)) number++;
-    save({ ...current, steps: [...current.steps, { id: `etape-${number}`, signal: first.id, expected: kindOf(first.id) === 'number' ? 0 : true }] });
-  }, 'Une étape de plus à la fin');
+    const steps = [...current.steps];
+    steps.splice(ends(steps.at(-1)?.signal) && !ends(signal) ? steps.length - 1 : steps.length, 0,
+      { id: `etape-${number}`, signal, expected: kindOf(signal) === 'number' ? 0 : true });
+    save({ ...current, steps });
+  };
+  const add = button('Ajouter une étape', () => {
+    // Not one that a step already watches, as long as there is another.
+    const next = sources.find(entity => !current.steps.some(step => step.signal === entity.id)) ?? sources[0];
+    if (next) watch(next.id);
+  }, 'Une étape de plus, avant la fin du niveau si elle est la dernière');
   add.dataset.objectiveAdd = '';
   add.disabled = !sources.length || current.steps.length >= 24;
 
@@ -159,9 +167,7 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
           return;
         }
         if (current.steps.length >= 24) return;
-        let number = current.steps.length + 1;
-        while (current.steps.some(step => step.id === `etape-${number}`)) number++;
-        save({ ...current, steps: [...current.steps, { id: `etape-${number}`, signal: mark.id, expected: kindOf(mark.id) === 'number' ? 0 : true }] });
+        watch(mark.id);
       },
       tip(x, z, storey) {
         const mark = markAt(marks, storey, x, z);

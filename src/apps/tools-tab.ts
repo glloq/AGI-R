@@ -37,6 +37,14 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
   let family: ToolFamily = TOOL_GROUPS[0]!.key;
   /** The tool last opened in each family, opened again when the family is chosen. */
   const last = new Map<ToolFamily, ToolEntry>();
+  /** The tool that closed as the tab was left: the author finds it open on coming back. */
+  let again: ToolEntry | undefined;
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+    if (!again || !layout.getClientRects().length) return;
+    const tool = again;
+    again = undefined;
+    openTool(tool);
+  }).observe(layout);
   const tools = TOOL_GROUPS.flatMap(group => group.tools);
 
   /** The panel of the tools (the route tool's side), or a hint without the editor (tests). */
@@ -77,7 +85,17 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
   function sync(side: HTMLElement) {
     const shown = tools.find(tool => side.querySelector(railSelector(tool))?.getAttribute('aria-pressed') === 'true');
     for (const tile of home.querySelectorAll<HTMLElement>('[data-tool-tile]')) tile.setAttribute('aria-pressed', String(shown !== undefined && tile.dataset.toolTile === tileOf(shown)));
-    if (!shown) return;
+    if (!shown) {
+      // Closed with its panel (« Tester », another atelier, another tab): never the panel of a tool
+      // nobody chose in its place. It opens again when the tab is back.
+      // A line tool keeps its panel, and draws again only when the author asks for it.
+      const closed = last.get(family);
+      if (open.hidden || closed?.kind === 'route') return;
+      if (!layout.getClientRects().length) again = closed;
+      showHome();
+      return;
+    }
+    again = undefined;
     // Opened from elsewhere (key T, « Éditer en 3D » of a duct): its family follows.
     const owner = familyOf(shown);
     last.set(owner, tools.find(tool => tool.key === tileOf(shown))!);
@@ -96,8 +114,8 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
     if (next === family && !open.hidden) return;
     showFamily(next);
     // The family's tool last used opens again; the first time, its row waits for a choice.
-    const again = last.get(next);
-    if (again) openTool(again);
+    const used = last.get(next);
+    if (used) openTool(used);
     else showHome();
   };
   for (const tool of tools) {

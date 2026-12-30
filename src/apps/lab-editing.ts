@@ -160,7 +160,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => editor.selectRobot(),
     openLogic,
-    addPiece: value => catalogAdd(value),
+    addPiece,
   })));
   let disposed = false;
   const releasePresses = keepPresses(document);
@@ -224,7 +224,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
+  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic, openObjectives: () => void openLevel('objectives') })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
@@ -441,7 +441,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
-    addPiece: value => catalogAdd(value),
+    addPiece,
     // « Modifier les points » of a belt drawn by points (TAPIS-3): Outils › Plateformes › Tapis, that belt chosen.
     openBelt: line => {
       if (!editor.editing) return;
@@ -462,6 +462,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       return;
     }
     tools.add(value, ...tools.centre(value), tile);
+  }
+  /** A piece the review asks for: the end of the level goes to its last room, anything else to the centre of the view. */
+  function addPiece(value: string) {
+    if (value !== 'exit' || !editor.editing || !tools.addEnd()) catalogAdd(value);
   }
   let dragged: string | undefined;
   /** The dragged element comes from a tile of « Outils », whose name it takes. */

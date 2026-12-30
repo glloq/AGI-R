@@ -93,3 +93,40 @@ test('Lab : cartes du navigateur — badge sur « Charger », Ouvrir, Exporter, 
   await expect(badge).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('Lab : rouvrir le niveau d’origine n’efface pas la carte gardée, le modifier n’écrit pas par-dessus', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const badge = page.locator('[data-open-load] [data-room-drafts-count]');
+  const offer = page.locator('[data-room-draft]');
+  const change = async () => {
+    const section = page.locator('[data-anim-gestures]');
+    const before = Number(await section.getAttribute('data-anim-gestures'));
+    await page.locator('[data-anim-gesture-new]').click();
+    await expect(section).toHaveAttribute('data-anim-gestures', String(before + 1));
+  };
+  await open(page);
+  await gestures(page);
+  await change();
+  await change();
+  await expect(badge).toHaveText('1', { timeout: 5000 });
+  // The level opened from its source again, in the editor, untouched: longer than the pause that writes.
+  await open(page);
+  await gestures(page);
+  await page.waitForTimeout(2500);
+  await expect(badge).toHaveText('1');
+  // Changed: the first work keeps its own line.
+  await change();
+  await expect(badge).toHaveText('2', { timeout: 5000 });
+  await change();
+  await change();
+  await page.waitForTimeout(2500);
+  await expect(badge).toHaveText('2');
+  // The first one taken back: the other is still there.
+  const dialog = await openFiles(page, 'Charger');
+  await offer.filter({ hasNotText: 'ouverte' }).getByRole('button', { name: 'Ouvrir' }).click();
+  await expect(dialog).toBeHidden({ timeout: 25_000 });
+  await expect(page.locator('[data-anim-gestures]')).toHaveAttribute('data-anim-gestures', '2');
+  await page.waitForTimeout(2500);
+  await expect(badge).toHaveText('2');
+});

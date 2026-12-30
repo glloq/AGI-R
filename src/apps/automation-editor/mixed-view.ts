@@ -748,6 +748,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     newSheet: () => sheets.create(),
     /** Called after each drawing (the summary follows the filters). */
     listen(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    /** « Où ? » shows one room, and this object stands in another: a new reaction does not start from it. */
+    elsewhere(id: string): boolean {
+      const piece = activeTab.startsWith('piece:') ? activeTab.slice(6) : undefined;
+      const home = room && planRoomGroups(room)?.groups.find(item => item.members.includes(id))?.id;
+      return piece !== undefined && home !== undefined && home !== piece;
+    },
     /** The atelier opens again: the selection it finds is the one of « Construire » (ORCH-G1). */
     arrive() { arriving = true; },
     /** ORCH-CLAIR: « Ce qui le commande » (right click in the view): the sentences that name the object chosen. */

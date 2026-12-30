@@ -1,3 +1,4 @@
+import { characterOf } from './characters';
 import { HOLD_MAX } from './robot-modes';
 import { kitAssets } from './kit-catalog';
 import { ports, type Entity, type Mechanism } from './room';
@@ -61,6 +62,8 @@ export function entityKind(entity: Entity): string {
   if (mechanism && !(mechanism.type === 'lamp' && isProjector(entity.model))) return mechanismNames[mechanism.type];
   if (entity.structure) return structureNames[entity.structure];
   if (entity.form) return `Forme paramétrique · ${formLabel(entity.form.shape)}`;
+  const character = characterOf(entity);
+  if (character) return `Personnage · ${character.name}`;
   if (entity.model) return `Décor du kit · ${kitAssets[entity.model].label}`;
   if (entity.shape === 'ramp') return 'Rampe';
   if (entity.shape === 'stairs') return 'Escalier';
