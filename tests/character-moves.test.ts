@@ -5,6 +5,7 @@ import { amplify, amplitude, builtMoves, castable, moveClip, placeNear } from '.
 import { characterOf } from '../src/content/characters';
 import { personnagesRoom } from '../src/content/maps/personnages';
 import { entityMotions } from '../src/content/clerk-copy';
+import type { Room } from '../src/content/room';
 import { createPiece } from '../src/content/pieces';
 import { moveKeys } from '../src/apps/move-keys';
 import { addStep, nextStep, removeStep, stepAt, stepsOf } from '../src/apps/animation-editor/steps';
@@ -44,6 +45,15 @@ describe('mouvements d’un personnage', () => {
       expect(is(made), choice).toBe(true);
       const at = placeNear(room, made);
       expect(at, choice).toBeDefined();
+    }
+  });
+
+  it('trouve sa place même au plus gros, dans la pièce vide d’un niveau neuf', () => {
+    const small = { entities: [], spawn: [4, 0, 3], floorPlan: { rooms: [{ id: 'piece', label: 'Pièce', x: 0, z: 0, width: 8, depth: 6 }] } } as unknown as Room;
+    for (const { choice } of castable) {
+      const made = createPiece(small, choice, 4, 3), at = placeNear(small, made)!;
+      expect(at, choice).toBeDefined();
+      expect(Math.max(Math.abs(at[0] - 4) - made.size[0] / 2, Math.abs(at[2] - 3) - made.size[2] / 2), choice).toBeGreaterThan(0.5);
     }
   });
 });

@@ -10,6 +10,7 @@ import { slimeEventsOf, slimeEventWords } from '../content/reactions';
 import { routeStep, setRouteStep, type RouteStep } from '../content/route-steps';
 import type { Entity, Room } from '../content/room';
 import { button, el, hint } from './dom';
+import { readyGesture, readyOf, readyOptions } from './move-keys';
 
 /**
  * When a character of the level plays its animations (docs/238), in the sheet of « Construire »: at each stage
@@ -31,12 +32,14 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
     const listed = clips.filter(clip => moveRole(clip, starters.get(clip.id)) === id);
     if (listed.length) pick.append(el('optgroup', { label }, ...listed.map(clip => new Option(clip.label, clip.id))));
   }
-  pick.append(new Option('+ Nouveau mouvement…', '+'));
+  pick.append(new Option('+ Nouveau mouvement…', '+'), ...readyOptions(entity));
   // An animation deleted since: nothing plays.
   pick.value = clips.some(clip => clip.id === chosen) ? chosen! : '';
   pick.dataset.characterMoment = key;
   pick.setAttribute('aria-label', words);
   pick.onchange = () => {
+    const ready = readyOf(pick.value);
+    if (ready) return void readyGesture(entity, ready, role, mode?.name).then(make => host.edit(current => { const made = make(current); return made ? set({ ...current, animations: addClip(current.animations, made) }, made.id) : current; }));
     if (pick.value !== '+') return host.edit(current => set(current, pick.value || undefined));
     const made = newClip(room.animations, words, { end: 'reset', role, owner: entity.id, ...(mode ? { mode: mode.name } : {}) });
     host.edit(current => set({ ...current, animations: addClip(current.animations, made) }, made.id));
