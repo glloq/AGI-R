@@ -1,3 +1,4 @@
+import { driveShares } from './robot-drive';
 import { offeredCapabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
@@ -200,7 +201,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour les formes de R-01 permises dans ce niveau.`, entity: entity.id });
   }
   // PORTER-1: a thing none of them pushes.
-  for (const entity of room.entities) if (entity.mechanism?.type === 'push-block' && !entity.grippable && !modes.some(mode => pushes(entity, mode))) {
+  for (const entity of room.entities) if (entity.mechanism?.type === 'push-block' && !entity.grippable && !modes.some(mode => pushes(entity, mode, driveShares(room.settings?.robotDrive, mode).push))) {
     issues.push({ severity: 'warning', text: `« ${entity.label} » est trop lourd pour que R-01 le pousse, quelle que soit sa forme.`, entity: entity.id });
   }
   issues.push(...handIssues(room, modes));

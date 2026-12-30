@@ -255,6 +255,10 @@ test('Personnages : la conduite de R-01 se règle pour toutes ses formes ou pour
   const drive = page.locator('[data-robot-group="drive"]:visible'), speed = drive.locator('[data-robot-drive="speed"]');
   await expect(speed).toHaveValue('1');
   await expect(drive).toContainText('1,3 m/s');
+  await drive.locator('[data-robot-drive="push"]').fill('2');
+  await expect(drive).toContainText('80 kg');
+  await drive.locator('[data-robot-drive-reset="push"]').click();
+  await expect(drive).toContainText('40 kg');
   await drive.locator('[data-robot-drive-style]').selectOption('lively');
   await expect(speed).toHaveValue('1.3');
   await expect(drive).toContainText('1,69 m/s');

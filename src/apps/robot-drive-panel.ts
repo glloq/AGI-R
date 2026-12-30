@@ -20,12 +20,15 @@ const DIALS: readonly (readonly [dial: DriveDial, label: string, help: string])[
   ['boost', 'Boost', 'Vitesse que le boost (Maj) ajoute ; à 0, il s’élance seulement plus fort'],
   ['jump', 'Saut', 'Hauteur d’un appui sur Espace, puis d’un saut chargé'],
   ['climb', 'Perte en montée', 'Vitesse perdue dans une pente ; à 0, il monte aussi vite que sur le plat'],
+  ['grip', 'Adhérence', 'Comment il tient au sol dans les virages ; basse, il glisse partout, comme sur la glace'],
+  ['skid', 'Dérapage au boost', 'À quel point il chasse et part en toupie avec le boost ; à 0, jamais'],
+  ['push', 'Force de poussée', 'Ce qu’il peut pousser ou traîner sur un sol nu'],
 ];
 const said = (value: number, digits = 1) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits });
 
 /** What a dial gives, in the player's units (`mode`: the form it is read for). */
 function outcome(dial: DriveDial, shares: Required<DriveShares>, mode: RobotModeId, scale: number) {
-  const top = robotDimensions.speed * scale * shares.speed, { boost, climb } = ROBOT_MODES[mode].drive;
+  const top = robotDimensions.speed * scale * shares.speed, { boost, climb, push } = ROBOT_MODES[mode].drive;
   switch (dial) {
     case 'speed': return `${said(top, 2)} m/s`;
     case 'turn': return `${said(1.8 * shares.turn * 180 / Math.PI, 0)} °/s`;
@@ -33,6 +36,9 @@ function outcome(dial: DriveDial, shares: Required<DriveShares>, mode: RobotMode
     case 'brake': return `arrêt en ${said(top / (5 * shares.brake))} s`;
     case 'boost': return `× ${said(1 + (boost - 1) * shares.boost, 2)}`;
     case 'jump': return `${said(JUMP_HEIGHT * shares.jump * 100, 0)} à ${said(JUMP_CHARGE.max * shares.jump * 100, 0)} cm`;
+    case 'grip': return `${said(shares.grip * 100, 0)} %`;
+    case 'skid': return shares.skid ? `× ${said(shares.skid, 2)}` : 'jamais';
+    case 'push': return `${said(push * shares.push, 0)} kg`;
     // On a ramp of 20°, which is what an author sees.
     case 'climb': return `− ${said(climb * shares.climb * Math.sin(Math.PI / 9) * 100, 0)} % à 20°`;
   }

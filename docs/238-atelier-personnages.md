@@ -77,7 +77,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
 - **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
 - **Mouvements de R-01** (`src/apps/character-editor/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes.
-- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
+- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, adhérence, dérapage au boost et force de poussée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
 - Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
 
 ## 5. Essayer dans Complexe
@@ -107,7 +107,7 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 
 ## 8. Partager, entendre, se souvenir
 
-- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
+- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET, de CLERK ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
 - **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
 - **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
 - **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
@@ -140,4 +140,4 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 
 ## 11. Pas encore fait
 
-Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.
+Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

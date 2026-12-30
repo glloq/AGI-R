@@ -79,3 +79,19 @@ it('seul ce qui change est écrit, et une forme qui répète les autres dispara�
   expect(writtenShares(apart, 'humanoid')).toEqual({ speed: 0.6 });
   for (const [id, , shares] of DRIVE_STYLES) { expect(styleOf(shares)).toBe(id); expect(() => level(shares as RobotDrive)).not.toThrow(); }
 });
+
+it('l’adhérence, le dérapage et la force de poussée suivent leurs parts, sur un sol nu aussi', () => {
+  const skid = (drive?: RobotDrive, boost = false) => {
+    const world = new World(level(drive));
+    run(world, 40, 1, 0, boost);
+    let most = 0;
+    for (let tick = 0; tick < 20; tick++) { world.drive(1, 1, dt, boost); most = Math.max(most, Math.abs(world.motion.lateral)); }
+    return { most, lost: world.motion.lost };
+  };
+  expect(skid().most).toBeLessThan(0.01);
+  expect(skid({ grip: 0.25 }).most).toBeGreaterThan(0.3);
+  expect(skid({ skid: 2 }, true).most).toBeGreaterThan(skid(undefined, true).most);
+  expect(skid({ skid: 0 }, true).most).toBeLessThan(skid(undefined, true).most);
+  expect(new World(level({ push: 2 })).driving.push).toBe(80);
+  expect(new World(level()).driving.push).toBe(40);
+});

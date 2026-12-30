@@ -49,7 +49,7 @@ describe('Partager, écouter, se souvenir (docs/238 § 8)', () => {
 
   it('part d’un modèle de caractère, et sait lequel c’est encore', () => {
     const room = personnagesRoom();
-    for (const id of [CAST.slime, CAST.boss, CAST.dog, CAST.pet]) for (const [temper] of tempersOf(entityOf(room, id))) {
+    for (const id of [CAST.slime, CAST.boss, CAST.dog, CAST.pet, CAST.clerk]) for (const [temper] of tempersOf(entityOf(room, id))) {
       const laid = roomSchema.parse(layTemper(room, id, temper));
       expect(temperOf(laid, id), `${id} ${temper}`).toBe(temper);
     }
