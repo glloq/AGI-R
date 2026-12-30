@@ -36,6 +36,11 @@ Une piste qui attend ne prend aucune voix. Les instruments de toutes les pistes 
 
 Accueil, mur est : l'interrupteur `musique-couches-interrupteur` lance « Quart de nuit » avec la basse seule. Chaque objectif accompli (bouton rouge, bouton de la pièce sombre, code) ajoute une piste.
 
+## Mesures
+
+- Jeu au démarrage : 454,2 → 454,4 ko gzip. Rien d'autre à charger pour un niveau sans musique.
+- « Quart de nuit » : 2,3 ko dans le niveau.
+
 ## Limites
 
 - Quatre pistes par musique. Une piste entre à sa prochaine note, moins d'une seconde après l'étape, pas au début d'une mesure.
