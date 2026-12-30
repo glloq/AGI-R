@@ -248,6 +248,9 @@ const EYE_EASE_MS = 900;
 /** Where the small picture of a camera is drawn over the view (CSS pixels). */
 export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
+type VisualMaker = (entity: Entity) => { object: T.Object3D; rig?: ModelRig; model?: KitModel } | undefined;
+const modelVisual = (models: ImportedModels, entity: Entity) => entity.mechanism?.type === 'decal' ? undefined : models.instantiate(entity);
+
 export class View {
   readonly renderer: T.WebGLRenderer;
   readonly camera = new T.PerspectiveCamera(52, 1, 0.1, 100);
@@ -774,6 +777,8 @@ export class View {
      * view never builds the lights, shadow maps or reflections of another profile first.
      */
     profile?: GraphicsProfile,
+    /** Imported models already loaded: the fixed props wear them at once, the merged decor is built once. */
+    models?: ImportedModels,
   ) {
     if (profile) this.profile = profile;
     // The view also draws the lenses' layer (lot O3).
@@ -891,6 +896,7 @@ export class View {
     if (this.editable) this.scene.add(this.selection, this.ghost, this.gizmo.group, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts);
     this.statics = statics;
     this.followSight(world.room);
+    if (models) this.dressStatics(entity => modelVisual(models, entity), true);
     this.buildStatics();
     this.followWalls();
     this.routes = world.room.routes ?? [];
@@ -2051,7 +2057,7 @@ export class View {
    */
   applyModels(models: ImportedModels) {
     this.models = models;
-    const count = this.replaceVisuals(entity => entity.mechanism?.type === 'decal' ? undefined : models.instantiate(entity), true);
+    const count = this.replaceVisuals(entity => modelVisual(models, entity), true);
     this.renderer.domElement.dataset.importedModels = String(this.dynamic.filter(item => item.own).length + this.packed.filter(item => item.own).length);
     return count;
   }
@@ -2088,22 +2094,41 @@ export class View {
     return walker;
   }
 
-  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig; model?: KitModel } | undefined, own: boolean) {
+  private dressed(entity: Entity, object: T.Object3D) {
+    const replacement = this.lease.adopt(object);
+    replacement.traverse(node => {
+      if (!(node instanceof T.Mesh)) return;
+      node.castShadow = castsShadow(entity);
+      node.receiveShadow = receivesShadow(entity);
+    });
+    return replacement;
+  }
+
+  /** The fixed props that have a model leave the merged decor: each becomes its own object. Returns how many did. */
+  private dressStatics(make: VisualMaker, own: boolean) {
+    const before = this.statics.length;
+    this.statics = this.statics.filter(entity => {
+      const made = make(entity);
+      if (!made) return true;
+      const replacement = this.dressed(entity, made.object);
+      replacement.position.set(...entity.position);
+      if (entity.angle) replacement.rotation.y += entity.angle * Math.PI / 180;
+      this.packed.push({ entity, object: replacement, own });
+      this.scene.add(replacement);
+      if (outlinedEntity(entity)) this.outlines.add(replacement, this.inkKey(entity));
+      this.reflectionsDirty = true;
+      return false;
+    });
+    return before - this.statics.length;
+  }
+
+  private replaceVisuals(make: VisualMaker, own: boolean) {
     let count = 0;
-    const prepare = (entity: Entity, object: T.Object3D) => {
-      const replacement = this.lease.adopt(object);
-      replacement.traverse(node => {
-        if (!(node instanceof T.Mesh)) return;
-        node.castShadow = castsShadow(entity);
-        node.receiveShadow = receivesShadow(entity);
-      });
-      return replacement;
-    };
     for (const item of this.dynamic) {
       if (item.imported || (item.own && !own)) continue;
       const made = make(item.entity);
       if (!made) continue;
-      const replacement = prepare(item.entity, made.object);
+      const replacement = this.dressed(item.entity, made.object);
       replacement.position.copy(item.object.position);
       replacement.rotation.copy(item.object.rotation);
       replacement.visible = item.object.visible;
@@ -2139,7 +2164,7 @@ export class View {
       }
       this.outlines.forget(item.object);
       item.object.removeFromParent();
-      const replacement = prepare(item.entity, made.object);
+      const replacement = this.dressed(item.entity, made.object);
       replacement.position.set(...item.entity.position);
       if (item.entity.angle) replacement.rotation.y += item.entity.angle * Math.PI / 180;
       this.scene.add(replacement);
@@ -2149,24 +2174,9 @@ export class View {
       count++;
     }
     this.packed = packed;
-    const kept = [];
-    for (const entity of this.statics) {
-      const made = make(entity);
-      if (!made) {
-        kept.push(entity);
-        continue;
-      }
-      const replacement = prepare(entity, made.object);
-      replacement.position.set(...entity.position);
-      if (entity.angle) replacement.rotation.y += entity.angle * Math.PI / 180;
-      this.packed.push({ entity, object: replacement, own });
-      this.scene.add(replacement);
-      if (outlinedEntity(entity)) this.outlines.add(replacement, this.inkKey(entity));
-      this.reflectionsDirty = true;
-      count++;
-    }
-    if (kept.length !== this.statics.length) {
-      this.statics = kept;
+    const left = this.dressStatics(make, own);
+    count += left;
+    if (left) {
       this.buildStatics();
       this.followWalls();
     }
