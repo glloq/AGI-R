@@ -346,6 +346,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   const card = mountRoomCard({
     drawZone: () => element.querySelector<HTMLButtonElement>('[data-room-mode="zone"]')!.click(),
     level: () => host.room(),
+    commit: room => host.commitPlan(room),
+    say(text, kind) { say(text, kind); refresh(); },
     edit(make, done) {
       // The look of a pile is one look, unless its storey alone is asked for.
       const id = selected;
