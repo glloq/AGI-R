@@ -4392,6 +4392,230 @@
         }
       ],
       "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "contretemps",
+      "titre": "Contretemps",
+      "famille": "Couches · Duo de cordes et vents · 6/8",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/contretemps.mid",
+      "bpm": 135,
+      "temps": 144,
+      "pistes": 4,
+      "octets": 4310,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.2,
+      "arrangement": [
+        {
+          "instrument": "violoncelle",
+          "volume": 0.9
+        },
+        {
+          "instrument": "clarinette-basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        }
+      ]
+    },
+    {
+      "id": "declic",
+      "titre": "Déclic",
+      "famille": "Couches · Réflexion à quatre voix · 6/8",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/declic.mid",
+      "bpm": 135,
+      "temps": 144,
+      "pistes": 4,
+      "octets": 4707,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.2,
+      "arrangement": [
+        {
+          "instrument": "violoncelle",
+          "volume": 0.9
+        },
+        {
+          "instrument": "clarinette-basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        }
+      ]
+    },
+    {
+      "id": "bascule-entrainante",
+      "titre": "Bascule entraînante",
+      "famille": "Couches · Danse à trois temps · 6/8",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/bascule-entrainante.mid",
+      "bpm": 135,
+      "temps": 48,
+      "pistes": 4,
+      "octets": 2905,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.2,
+      "arrangement": [
+        {
+          "instrument": "violoncelle",
+          "volume": 0.9
+        },
+        {
+          "instrument": "clarinette-basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ]
+    },
+    {
+      "id": "luciole-normale",
+      "titre": "Luciole",
+      "famille": "Couches · Nocturne léger · 6/8",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/luciole-normale.mid",
+      "bpm": 120,
+      "temps": 48,
+      "pistes": 4,
+      "octets": 2334,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.25,
+      "arrangement": [
+        {
+          "instrument": "violoncelle",
+          "volume": 0.9
+        },
+        {
+          "instrument": "clarinette-basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ]
+    },
+    {
+      "id": "quart-de-nuit-z4",
+      "titre": "Quart de nuit",
+      "famille": "Couches · Fusion feutrée · 4/4",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/quart-de-nuit-z4.mid",
+      "bpm": 100,
+      "temps": 64,
+      "pistes": 4,
+      "octets": 4198,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        },
+        {
+          "instrument": "meneur",
+          "volume": 0.6
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ]
+    },
+    {
+      "id": "bureau-des-anomalies",
+      "titre": "Le Bureau des anomalies",
+      "famille": "Couches · Valse bancale · 3/4",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/bureau-des-anomalies.mid",
+      "bpm": 120,
+      "temps": 72,
+      "pistes": 4,
+      "octets": 4177,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "clarinette-basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.9
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.45
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ]
+    },
+    {
+      "id": "pause-reglementaire",
+      "titre": "Pause réglementaire",
+      "famille": "Couches · Salle d’attente · bossa",
+      "ambiance": "Évolutives, par couches",
+      "fichier": "16-couches/pause-reglementaire.mid",
+      "bpm": 92,
+      "temps": 64,
+      "pistes": 4,
+      "octets": 5518,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.8
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ]
     }
   ]
 }

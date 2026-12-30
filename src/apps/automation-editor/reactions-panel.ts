@@ -665,7 +665,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const users = reactions().filter(item => reactionMemories(item).has(id));
     if (users.length) return host.report(`« ${memory?.label} » est utilisée par ${users.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces réactions.`);
     const displays = memoryDisplays(room.entities, id);
-    if (displays.length) return host.report(`« ${memory?.label} » est affichée par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
+    if (displays.length) return host.report(`« ${memory?.label} » est affichée ou suivie par ${displays.map(item => `« ${item.label} »`).join(', ')} : retirez-la d’abord de ces objets.`);
     const spoken = spokenPlaces(room, id);
     if (spoken.length) return host.report(`« ${memory?.label} » est dite par une IA : ${spoken.join(', ')}. Retirez-la d’abord de ces textes, dans l’onglet ZIA.`);
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);

@@ -98,8 +98,8 @@ test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie e
   const panel = page.locator('[data-panel="right"] [data-music-panel]');
   const tunes = panel.locator('[data-tunes]');
   await tunes.locator(':scope > summary').click();
-  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
-  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('161');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(21);
   await expect(tunes.locator('[data-tune-pick]')).toHaveCount(0);
   await tunes.locator('[data-tune-search]').fill('ENIGME calcul');
   await expect(tunes.locator('[data-tune-pick]')).toHaveCount(1);
@@ -147,15 +147,15 @@ test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance,
   await left.locator(hooks.sons.musiques).click();
   const tunes = left.locator('[data-library-tunes]');
   await expect(left.locator('[data-library-search]')).toBeHidden();
-  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
-  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('161');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(21);
   await expect(tunes.locator('[data-tune-target]')).toContainText('un clic sur le plan');
   // The music of a place and the short answers to an event are two parts.
-  await expect(tunes.locator('[data-tune-part="boucle"] [data-tune-mood]')).toHaveCount(7);
+  await expect(tunes.locator('[data-tune-part="boucle"] [data-tune-mood]')).toHaveCount(8);
   await expect(tunes.locator('[data-tune-part="une-fois"] [data-tune-mood]')).toHaveCount(13);
   // Every file is there, by its mood.
   const counts = await tunes.locator('[data-tune-mood] > summary small').allTextContents();
-  expect(counts.reduce((sum, text) => sum + Number(text), 0)).toBe(154);
+  expect(counts.reduce((sum, text) => sum + Number(text), 0)).toBe(161);
   expect(asked).toEqual([]);
 
   // Heard with nothing chosen: one file asked, nothing in the level.

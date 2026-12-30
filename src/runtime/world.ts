@@ -3569,6 +3569,11 @@ export class World {
   /** Whether a speaker plays its music now (MUSIQUE-1, docs/136). */
   musicOn(id: string) { return this.speakers.musicOn(id, this.inputValue(id, 'in')); }
 
+  /** How far the player is for a music that follows (MUSIQUE-5, docs/243): its counter, else the objectives achieved. */
+  musicStage({ follow }: { readonly follow?: string | undefined }) {
+    return follow === undefined ? this.objectiveCheck?.proven.length ?? 0 : Number(this.reactions?.memory(follow) ?? 0);
+  }
+
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {
     if (!this.sayings.length) return this.speakers.current;
