@@ -25,20 +25,31 @@ export const hasPartsSection = ({ mechanism }: Entity) => ['part-source', 'part-
   // A zone of its own may watch for the pieces (docs/172), not one that belongs to a duct, a pit or a landing.
   || (mechanism?.type === 'zone' && !mechanism.pit && !mechanism.checkpoint && !mechanism.duct && !mechanism.fold);
 
+/** The numbers of the mechanism (time, reach, places), in the sheet of the machine, before its plugs (docs/246). */
+export function placeNumbers(section: HTMLElement, numbers: HTMLElement) {
+  numbers.dataset.partsNumbers = '';
+  const plugs = section.querySelector(':scope > [data-fittings]');
+  if (plugs) plugs.before(numbers);
+  else section.append(numbers);
+}
+
 /**
- * « Ligne de production » of the inspector (lot USINE-1, docs/161): what a machine makes, in which
+ * « Pièces » of the inspector (lot USINE-1, docs/161): what a machine makes, in which
  * colours, and which vehicles and which pile of pallets it works with. Its numbers (time, reach,
  * places) stay in the mechanism's own fields.
  */
 export function partsSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
   const mechanism = entity.mechanism as PartMechanism;
-  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, mechanism.type === 'zone' ? 'Zone' : 'Ligne de production'));
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, mechanism.type === 'zone' ? 'Zone de présence' : 'Pièces'));
   section.dataset.partsSettings = mechanism.type;
   /** Keys set to undefined are taken off. */
   const write = (change: Record<string, unknown>, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = { ...item, mechanism: Object.fromEntries(Object.entries({ ...item.mechanism, ...change }).filter(([, value]) => value !== undefined)) as unknown as Mechanism }), live);
-    if (!live && next) section.replaceWith(partsSection(next, update, room, edit));
+    if (live || !next) return;
+    const drawn = partsSection(next, update, room, edit), numbers = section.querySelector<HTMLElement>(':scope > [data-parts-numbers]');
+    if (numbers) placeNumbers(drawn, numbers);
+    section.replaceWith(drawn);
   };
   const hint = (text: string) => el('p', { className: 'hint' }, text);
   const pick = (label: string, key: string, now: string, options: readonly (readonly [string, string])[]) => {

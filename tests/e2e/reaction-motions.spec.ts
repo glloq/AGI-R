@@ -126,10 +126,10 @@ test('ambiance : dans « Construire », un objet reçoit un effet en boucle et d
   await page.locator('[data-edit-mode]').click();
   await selectEntity(page, 'free-crate');
   const box = page.locator('[data-object-ambiance]');
-  await expect(box).toBeVisible();
-  // Folded while the object has none; open once it has one.
-  await expect(box).not.toHaveAttribute('open', '');
-  await box.locator('summary').click();
+  // Offered by « Ajouter » while the object has none (docs/246).
+  await expect(box).toBeHidden();
+  await page.locator('[data-add-extra="object-ambiance"]').click();
+  await expect(box).toHaveAttribute('open', '');
   const preset = box.locator('[data-ambiance-preset]');
   const value = await preset.locator('option:not([disabled])').nth(1).getAttribute('value');
   await preset.selectOption(value!);

@@ -104,7 +104,7 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
 }
 
 /** Sections left open or closed by the author, kept from one showing of the robot to the next. */
-const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['battery', false], ['animations', false], ['idle', false]]);
+const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['drive', false], ['fall', false], ['battery', false], ['animations', false], ['idle', false]]);
 
 /** `help`: the long explanation, on hover of the title; the body keeps one line at most. */
 function group(key: string, title: string, help: string, ...children: (Node | string)[]) {

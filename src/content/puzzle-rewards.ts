@@ -1,6 +1,6 @@
 /*
- * Lot E-8 (docs/73, greg answer 217): the reward of a puzzle, chosen in its sheet. A puzzle solved
- * always changes something: it drives an actuator (open a door, light a lamp, start or show a
+ * Lot E-8 (docs/73, greg answer 217): what a puzzle, or any control, sets going, chosen in « Liens »
+ * (docs/246). A puzzle solved always changes something: it drives an actuator (open a door, light a lamp, start or show a
  * platform) and, if the author wants, notes its success as a state of the level's logic (a
  * memory, read by reactions and the « Logique » tab). Pure functions on the room: the sheet and the
  * tests share them; the game only sees ordinary links, routes, traps, memories and reactions.
@@ -18,8 +18,8 @@ export interface RewardTarget {
   readonly words: string;
 }
 
-/** The mechanisms whose yes/no output can be a puzzle solved (the « Énigmes » family). */
-export const REWARDED = ['terminal', 'sequence', 'weight-plate', 'light-sensor', 'switch', 'and', 'or', 'xor', 'not'] as const;
+/** The mechanisms whose yes/no output is a puzzle solved (the « Énigmes » family): their success may be noted. */
+export const REWARDED = ['terminal', 'sequence', 'weight-plate', 'light-sensor'] as const;
 export const rewardable = (entity: Pick<Entity, 'mechanism'>) => (REWARDED as readonly string[]).includes(entity.mechanism?.type ?? '');
 
 const quoted = (entity: Entity) => `« ${entity.label} »`;
@@ -46,6 +46,9 @@ function drive(entity: Entity): 'link' | 'trap' | 'route' {
   return entity.trap && entity.trap.kind !== 'collapse' ? 'trap' : 'route';
 }
 
+/** Whether a target follows a wire of the level (the others: the signal its trap or its trip follows). */
+export const wiredTarget = (entity: Entity) => isMachine(entity) || drive(entity) === 'link';
+
 /** What the puzzle may reward in this room: doors first, then lights, machines and platforms. */
 export function rewardTargets(room: Pick<Room, 'entities'>, puzzle: string): RewardTarget[] {
   const order: Record<RewardKind, number> = { door: 0, light: 1, machine: 2, platform: 3 };
@@ -69,49 +72,47 @@ export function rewardsOf(room: Pick<Room, 'entities' | 'links'>, puzzle: string
   return rewardTargets(room, puzzle).filter(target => rewardedBy(room, room.entities.find(entity => entity.id === target.id)!, puzzle)).map(target => target.id);
 }
 
-/**
- * The room with `puzzle` driving `target` only (none: nothing). Its other links, and what other
- * objects drive, are kept: a door opened by a keypad may also open with this puzzle.
- */
-export function withReward(whole: Room, puzzle: string, target: string | undefined): Room {
-  // A machine goes by its own command, straight or through a gate « ET »; the one kept is not touched.
-  let room = whole;
-  for (const machine of whole.entities) if (isMachine(machine) && machine.id !== target && supplied(room, machine.id, puzzle)) {
-    const freed = withoutSupply(room, machine.id, puzzle);
-    if (typeof freed !== 'string') room = freed;
+/** The room with `puzzle` driving `target` as well: what it already drives, and what other objects drive, are kept. */
+export function withReward(room: Room, puzzle: string, target: string): Room {
+  const chosen = rewardTargets(room, puzzle).some(item => item.id === target) ? room.entities.find(entity => entity.id === target) : undefined;
+  if (!chosen || rewardedBy(room, chosen, puzzle)) return room;
+  // A machine goes by its own command, straight or through a gate « ET ».
+  if (isMachine(chosen)) {
+    const started = withSupply(room, target, puzzle);
+    return typeof started === 'string' ? room : started;
   }
-  const machine = whole.entities.find(entity => entity.id === target && isMachine(entity));
-  if (machine) {
-    const started = withSupply(withReward(room, puzzle, undefined), machine.id, puzzle);
-    return typeof started === 'string' ? whole : started;
+  const how = drive(chosen);
+  if (how === 'link') return { ...room, links: [...room.links, { from: puzzle, to: target, input: 'in' }] };
+  return { ...room, entities: room.entities.map(entity => {
+    if (entity.id !== target) return entity;
+    if (how === 'trap') return { ...entity, trap: { ...entity.trap!, on: puzzle } };
+    // A platform started by the puzzle moves on its signal.
+    return { ...entity, route: { ...entity.route!, mode: 'signal' as const, on: puzzle } };
+  }) };
+}
+
+/** The room with `puzzle` no longer driving `target`. */
+export function withoutReward(room: Room, puzzle: string, target: string): Room {
+  const chosen = room.entities.find(entity => entity.id === target);
+  if (!chosen || !rewardedBy(room, chosen, puzzle)) return room;
+  if (isMachine(chosen)) {
+    const freed = withoutSupply(room, target, puzzle);
+    return typeof freed === 'string' ? room : freed;
   }
-  const targets = new Set(rewardTargets(room, puzzle).map(item => item.id));
-  const links = room.links.filter(link => !(link.from === puzzle && targets.has(link.to) && link.input === 'in'));
-  const entities = room.entities.map(entity => {
-    if (!targets.has(entity.id)) return entity;
-    const chosen = entity.id === target;
-    const how = drive(entity);
-    if (how === 'trap' && entity.trap) {
-      if (chosen) return { ...entity, trap: { ...entity.trap, on: puzzle } };
-      if (entity.trap.on !== puzzle) return entity;
-      // A trap on a signal needs one: no longer the puzzle's reward, it stays in place, fixed.
+  if (drive(chosen) === 'link') return { ...room, links: room.links.filter(link => !(link.from === puzzle && link.to === target && link.input === 'in')) };
+  return { ...room, entities: room.entities.map(entity => {
+    if (entity.id !== target) return entity;
+    if (drive(entity) === 'trap') {
+      // A trap on a signal needs one: no longer driven, it stays in place, fixed.
       const fixed = { ...entity };
       delete fixed.trap;
       return fixed;
     }
-    if (how === 'route' && entity.route) {
-      // A platform started by the puzzle moves on its signal.
-      if (chosen) return { ...entity, route: { ...entity.route, mode: 'signal' as const, on: puzzle } };
-      if (entity.route.on !== puzzle) return entity;
-      // No longer started by the puzzle: it goes back and forth by itself.
-      const route = { ...entity.route, mode: 'cycle' as const };
-      delete route.on;
-      return { ...entity, route };
-    }
-    return entity;
-  });
-  const chosen = target !== undefined && targets.has(target) ? room.entities.find(entity => entity.id === target) : undefined;
-  return { ...room, entities, links: chosen && drive(chosen) === 'link' ? [...links, { from: puzzle, to: chosen.id, input: 'in' }] : links };
+    // No longer started by the puzzle: it goes back and forth by itself.
+    const route = { ...entity.route!, mode: 'cycle' as const };
+    delete route.on;
+    return { ...entity, route };
+  }) };
 }
 
 /** The memory that notes the success of `puzzle`, and the reaction that writes it. */

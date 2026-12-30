@@ -13,10 +13,10 @@ test('particules : ajoutées à une chaise et à un mur, réglées, annulées', 
   const drawn = async () => Number(await canvas.getAttribute('data-particles') ?? 0);
 
   await selectEntity(page, 'accueil-chaise-2');
-  await expect(fold).toBeVisible();
-  await expect(fold).not.toHaveAttribute('open', '');
-  await fold.locator(':scope > summary').click();
-  await fold.locator('[data-particles-add]').click();
+  // None yet: one line « Ajouter », and the fold opens with its first jet (docs/246).
+  await expect(fold).toBeHidden();
+  await page.locator('[data-add-extra="object-particles"]').click();
+  await expect(fold).toHaveAttribute('open', '');
   await expect(fold.locator('[data-particles-jet]')).toHaveCount(1);
   await expect.poll(drawn).toBeGreaterThan(1);
   // Another kind, then more of them: seen in the view, kept by the level.
@@ -29,9 +29,9 @@ test('particules : ajoutées à une chaise et à un mur, réglées, annulées', 
   await expect(fold.locator('[data-particles-source] option')).not.toHaveCount(0);
   await expect(fold.locator('[data-particles-summary]')).toContainText('étincelles');
 
-  // A wall has the same fold; nothing plays once nothing is chosen.
+  // A wall offers them too; nothing plays once nothing is chosen.
   await selectEntity(page, 'plan-wall-1');
-  await expect(fold).toBeVisible();
+  await expect(page.locator('[data-add-extra="object-particles"]')).toBeVisible();
   await expect(fold.locator('[data-particles-jet]')).toHaveCount(0);
   await expect.poll(drawn).toBe(0);
 });

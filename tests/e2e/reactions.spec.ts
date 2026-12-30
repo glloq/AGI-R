@@ -273,9 +273,8 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await selectEntity(page, 'hall-door');
   const inspector = page.locator('[data-object-reactions]');
   await expect(inspector).toContainText('Ouvrir le sas — est commandé');
-  // Its input is held by the reaction: no wire is offered for it.
-  await expect(page.locator('[data-connection-input="in"]')).toContainText('← réaction « Ouvrir le sas »');
-  await expect(page.locator('[data-connection-input="in"] select')).toHaveCount(0);
+  // Its input is held by the reaction, named once: no wire is offered for it (docs/246).
+  await expect(page.locator('[data-connection-input="in"]')).toHaveCount(0);
   await shot(page, testInfo, 'reactions-inspecteur');
   await inspector.locator('[data-open-reaction="open-hall"]').click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });

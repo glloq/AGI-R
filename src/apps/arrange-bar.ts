@@ -52,7 +52,8 @@ export function mountArrangeBar(stage: HTMLElement, inspector: HTMLElement, edit
   const single = button('Remplacer…', swap.title, 'replace-one');
   single.classList.add('replace-open');
   single.hidden = true;
-  inspector.after(single);
+  // On the line of the kind, before the way to Meshs.
+  inspector.parentElement!.append(single);
 
   const chosen = (): Entity[] => {
     const room = editor.document;

@@ -15,7 +15,7 @@ test('d’Animer à Personnages, puis à Construire, pour le même personnage', 
   await selectEntity(page, 'slime');
   await page.locator('[data-atelier-build]').click();
   const moods = page.locator('[data-character-modes="slime"]');
-  await expect(moods.locator('h3')).toHaveText('Humeurs');
+  await expect(moods.locator('details > summary')).toContainText('Humeurs');
   await expect(moods.locator('[data-character-mode=""]')).toHaveText('Toutes');
 });
 
