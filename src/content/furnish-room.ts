@@ -214,6 +214,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   let pieces = 0;
   const budget = Math.min(ROOM_LIMITS.entities - all.length, theme.most);
   const palette = pick(theme.palettes);
+  if (budget < 1) return { reason: `Ce niveau a déjà ses ${ROOM_LIMITS.entities} objets : retirez-en avant de meubler.` };
 
   /** The objects of a part standing at `x`, `z` (the middle of its foot), facing `yaw`. */
   function make(part: UnitPart, x: number, z: number, yaw: number, under?: Entity): Entity[] {
@@ -248,7 +249,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
       const objects = make(part, x + dx, z + dz, (yaw + (part.yaw ?? 0)) % 4, made[0]);
       for (const item of objects) for (const id of [item.id, item.assembly]) if (id && !ids.has(id)) { ids.add(id); fresh.push(id); if (id === item.assembly) assemblies.add(id); }
       made.push(...objects);
-      for (const item of objects) if (item.solid && !item.parent) boxes.push(boxOfBody(item));
+      for (const item of objects) if (item.solid) boxes.push(boxOfBody(item));
     }
     if (made.length + added.length > budget) return undo();
     const inside = (box: Box) => [[box.min[0], box.min[2]], [box.max[0], box.min[2]], [box.min[0], box.max[2]], [box.max[0], box.max[2]]].every(([px, pz]) => inRoom(target!, px!, pz!));
@@ -279,10 +280,12 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   /** Where the last furniture against a wall ended: the next one often stands beside it. */
   const ends: { readonly stretch: Stretch; readonly at: number; readonly way: 1 | -1 }[] = [];
   function placeUnit(unit: FurnishUnit): boolean {
-    const parts = unit.parts(random);
-    const floorParts = parts.map(part => ({ part, half: (part.yaw ?? 0) % 2 ? [part.size[2] / 2, part.size[0] / 2] : [part.size[0] / 2, part.size[2] / 2] }));
+    const drawn = unit.parts(random);
+    const floorParts = drawn.filter(part => part.wall === undefined || unit.place === 'wall-mounted').map(part => ({ part, half: (part.yaw ?? 0) % 2 ? [part.size[2] / 2, part.size[0] / 2] : [part.size[0] / 2, part.size[2] / 2] }));
     const left = Math.min(...floorParts.map(({ part, half }) => part.at[0] - half[0]!)), right = Math.max(...floorParts.map(({ part, half }) => part.at[0] + half[0]!));
     const back = Math.min(...floorParts.map(({ part, half }) => part.at[1] - half[1]!));
+    // What hangs over the furniture of a unit is fixed on the wall itself.
+    const parts = unit.place === 'wall' ? drawn.map(part => (part.wall === undefined ? part : { ...part, at: [part.at[0], back - OFF_WALL + part.size[2] / 2 + 0.002] as const })) : drawn;
     for (let attempt = 0; attempt < TRIES; attempt++) {
       if (unit.place === 'middle') {
         const rect = pick(ground.rects), yaw = Math.floor(random() * 4);
