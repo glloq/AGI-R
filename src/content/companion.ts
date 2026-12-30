@@ -64,5 +64,5 @@ export const companionGestures = Object.keys(COMPANION_GESTURES) as [CompanionGe
 
 /** Whether an object has these gestures: the quadruped of the kit. */
 /** Whether an object may mind R-01: a quadruped, with its gestures; a robot on wheels or a drone, with the animations of its author (docs/238 § 10). */
-export const canMind = (entity: Pick<Entity, 'model' | 'importedModel'>) => canCompanion(entity) || (hasBodyJoints(entity.model) && !entity.importedModel);
+export const canMind = (entity: Pick<Entity, 'model'>) => canCompanion(entity) || hasBodyJoints(entity.model);
 export const canCompanion = (entity: Pick<Entity, 'model'>) => entity.model === COMPANION_MODEL;

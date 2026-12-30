@@ -8,6 +8,10 @@ const PASS = 0.3;
 const RAD = Math.PI / 180;
 const turn = new Matrix4();
 
+/** How a drone in the air (`air`: 0 to 1) holds itself: nose down as it goes (rad), and breathing a little while it hovers (m, at its own size). */
+export const flight = (air: number, speed: number, seconds: number) =>
+  ({ lean: air * Math.max(-0.3, Math.min(0.3, speed * 0.28)), rise: air * 0.01 * Math.sin(seconds * 2.4) });
+
 /** The body of a mobile robot an animation tilts, turns or lifts whole (docs/238 § 10), its lowest edge on the ground. */
 export class BodyDrive {
   private readonly goals = new Map<BodyJoint, number>();

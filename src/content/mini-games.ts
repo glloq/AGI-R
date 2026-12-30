@@ -10,7 +10,7 @@ import { PROFILES, type Generation } from './mini-game-generations';
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
 export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'crates', 'shooter', 'crossing', 'rhythm', 'detector', 'dodge', 'tunnel', 'paddle', 'snake', 'bricks'] as const;
-export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder', 'microcode', 'synchronizer', 'factory-flow', 'beams', 'inspection-cms', 'relay-bench'] as const;
+export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder', 'microcode', 'synchronizer', 'factory-flow', 'beams', 'inspection-cms', 'relay-bench', 'interlock'] as const;
 export type MiniGameId = typeof ALL_MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
@@ -37,6 +37,7 @@ export interface MiniGameInfo {
  * chosen with the game in the sheet. Bright for arcade, cooler for logic and memory.
  */
 export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
+  interlock: '#cfa357',
   'black-box': '#8dffc0', 'fault-finder': '#ffbf63',
   'microcode': '#65ffda',
   'synchronizer': '#64e8ff',
@@ -49,6 +50,7 @@ export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
 
 /** Rules and controls (rules, hints, results) are in mini-game-rules.ts, loaded with the window. */
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
+  interlock: { generation: 'g2', ready: true, label: 'INTERLOCK', kind: 'arcade', group: 'Logique', prompt: 'Reconstituer le panneau mécanique' },
   'black-box': { generation: 'g0', ready: true, label: 'Black Box', kind: 'arcade', group: 'Logique', prompt: 'Identifier la règle cachée' },
   'fault-finder': { generation: 'g2', ready: true, label: 'Fault Finder', kind: 'arcade', group: 'Logique', prompt: 'Localiser le module défaillant' },
   'microcode': { generation: 'g3', ready: true, label: 'Microcode', kind: 'arcade', group: 'Logique', prompt: 'Programmer le robot' },

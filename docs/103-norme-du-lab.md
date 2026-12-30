@@ -52,6 +52,8 @@ Test de garde : tests/e2e/inspecteur-ordre.spec.ts.
 | Orchestrer | Atelier du câblage et de la logique | « Automatiser », « Automatismes » |
 | Liens / Relier | Signaux entre objets | « Câblage » / « Connexions » mélangés |
 | Supprimer / Retirer | Détruire / enlever d'une liste | « Effacer » |
+| Humeur | Un état d'un personnage : calme, en colère, phase 2, vaincu | « Mode » d'un personnage |
+| Mouvement / Animation | Ce que fait le corps d'un personnage (Personnages, Construire) / une animation du niveau (Animer) | « Animation » dans la fiche d'un personnage |
 | Lampe / Lumière | L'objet / la lumière globale ou d'une pièce | « Lumière » pour un objet |
 | Réglages du niveau | La fenêtre à onglets | « Réglages niveau… » |
 | Physique et collisions | Le bloc 7 | « Config Mesh » |

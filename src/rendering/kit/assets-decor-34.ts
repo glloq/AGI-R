@@ -5,7 +5,8 @@ import { jointShare } from '../../content/kit-joints';
 import { QUADRUPED_PARTS } from '../../content/quadruped-parts';
 import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
 import { isBodyJoint } from '../../content/body-joints';
-import { BodyDrive } from './body-drive';
+import { BodyDrive, flight } from './body-drive';
+import { CopyTravel } from './copy-travel';
 import { JointDrive } from './joint-drive';
 import { Mesher, rgb, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
@@ -133,9 +134,8 @@ const drone: Model = {
     return [body, ...ROTORS.map(([sx, sz]) => blades(sx * sz))];
   },
   pose({ air, speed, seconds, turned }, out) {
-    // Nose down as it goes; it breathes a little while it hovers.
-    const lean = air * Math.max(-0.3, Math.min(0.3, speed * 0.28));
-    const root = place(whole, 0, air * 0.01 * Math.sin(seconds * 2.4), 0, X, lean);
+    const { lean, rise } = flight(air, speed, seconds);
+    const root = place(whole, 0, rise, 0, X, lean);
     out[0]!.copy(root);
     ROTORS.forEach(([sx, sz], index) => {
       const hand = sx * sz;
@@ -292,4 +292,4 @@ export const decorLot34Builders = {
   agv: still(agv), 'robot-vacuum': still(vacuum), quadruped: still(quadruped), drone: still(drone),
 } satisfies Partial<Record<KitAssetId, Builder>>;
 
-export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => new Rig(model, id === 'quadruped' ? [] : MACHINE_JOINTS[id as Exclude<keyof typeof models, 'quadruped'>], spec)]));
+export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => spec.model && id !== 'quadruped' ? new CopyTravel(id, spec) : new Rig(model, id === 'quadruped' ? [] : MACHINE_JOINTS[id as Exclude<keyof typeof models, 'quadruped'>], spec)]));

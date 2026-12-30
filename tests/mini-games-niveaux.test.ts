@@ -14,6 +14,7 @@ import { mazeGame } from '../src/apps/mini-games/maze';
 import { shooterGame } from '../src/apps/mini-games/shooter';
 import { rhythmGame } from '../src/apps/mini-games/rhythm';
 import { detectorGame } from '../src/apps/mini-games/detector';
+import { interlockGame } from '../src/apps/mini-games/interlock';
 import { cratesGame } from '../src/apps/mini-games/crates';
 import { crossingGame } from '../src/apps/mini-games/crossing';
 import { tunnelGame, sliceAt } from '../src/apps/mini-games/tunnel';
@@ -25,7 +26,7 @@ import { insertPrefab } from '../src/content/prefabs';
 const GAMES: Record<string, ArcadeGame<ArcadeState>> = {
   target: targetGame, pairs: pairsGame, sequence: sequenceGame, dodge: dodgeGame, paddle: paddleGame, snake: snakeGame,
   bricks: bricksGame, wheels: wheelsGame, maze: mazeGame, shooter: shooterGame, rhythm: rhythmGame, detector: detectorGame,
-  crates: cratesGame, crossing: crossingGame, tunnel: tunnelGame,
+  interlock: interlockGame, crates: cratesGame, crossing: crossingGame, tunnel: tunnelGame,
 } as unknown as Record<string, ArcadeGame<ArcadeState>>;
 
 describe('JEUX-3 : niveaux des mini-jeux', () => {

@@ -38,7 +38,7 @@ export interface Puppet {
   readonly note?: string;
 }
 
-const clerkMoments: Readonly<Record<ClerkEvent, ClerkGesture>> = { arrives: 'wave', checks: 'check', stamps: 'stamp', denied: 'refuse', pestered: 'patience', leaves: 'type', passed: 'type' };
+const clerkMoments: Readonly<Record<ClerkEvent, ClerkGesture>> = { arrives: 'wave', checks: 'check', stamps: 'stamp', denied: 'refuse', pestered: 'patience', leaves: 'type', passed: 'type', hears: 'knock' };
 /** Not its sleep nor its waking: a gesture asked then would wake it up again. */
 const zPetMoments: Readonly<Partial<Record<ZPetEvent, ZPetGesture>>> = { sees: 'hello', pressed: 'joy', annoyed: 'no', leaves: 'call' };
 

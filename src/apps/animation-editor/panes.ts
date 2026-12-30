@@ -328,7 +328,12 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     // Reactions and terminal programs that start it (ANIMER-2a): said too, each a way to its atelier.
     for (const starter of clipStarters(room).get(clip.id) ?? []) {
       const text = starter.kind === 'reaction' ? `La réaction « ${starter.label} » la lance` : starter.kind === 'route' ? `« ${starter.label} » la joue sur son trajet` : starter.kind === 'own' ? `« ${starter.label} » la joue à la place d’un de ses mouvements (Personnages)` : `Le programme « ${starter.label} » du terminal la lance`;
-      const go = button(starter.off ? `${text} (réaction désactivée)` : text, () => bench.automate(starter.entity), starter.kind === 'reaction' ? `Voir dans « Orchestrer »${starter.entity ? `, sur « ${bench.entityLabel(starter.entity)} » qui la déclenche` : ''}` : 'Ce programme se règle dans l’atelier du terminal');
+      const go = button(starter.off ? `${text} (réaction désactivée)` : text, () => {
+        if (starter.kind === 'reaction' && !starter.entity && starter.id) bench.openLogic({ at: 'reaction', id: starter.id });
+        else if (starter.kind === 'route') bench.openLogic({ at: 'object', entity: starter.id, part: 'plays' });
+        else if (starter.kind === 'own') bench.openLogic({ at: 'character', entity: starter.id, clip: clip.id });
+        else bench.automate(starter.entity);
+      }, starter.kind === 'reaction' ? `Voir dans « Orchestrer »${starter.entity ? `, sur « ${bench.entityLabel(starter.entity)} » qui la déclenche` : ''}` : starter.kind === 'route' ? 'Voir son trajet dans « Construire »' : starter.kind === 'own' ? 'Voir ce mouvement dans « Personnages »' : 'Ce programme se règle dans l’atelier du terminal');
       const item = el('li', {}, go);
       item.dataset.animRule = 'starter';
       item.dataset.animStarter = starter.kind;
@@ -363,7 +368,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         left.append(checkField('logic.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay })),
           'Cochée : l’animation part seule au début du niveau ; une commande peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend une commande ou une autre animation.'));
         const started = (clipStarters(room).get(clip.id) ?? []).some(starter => !starter.off);
-        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : une commande n’est utile que pour la relier à un bouton ou à un capteur.'));
+        if (!controllers.length && started) left.append(hint('Déjà lancée (voir les phrases ci-dessus) : une commande n’est utile que pour la relier à un bouton ou à un capteur.'));
         else if (!controllers.length) left.append(hint(clip.autoplay
           ? 'Rien ne l’arrête. Ajoutez une commande pour l’arrêter depuis un bouton ou un capteur.'
           : 'Rien ne la démarre. Ajoutez une commande et reliez « Démarrer » à un bouton ou à un capteur.'));

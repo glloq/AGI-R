@@ -163,7 +163,7 @@
 .auto-dock[data-collapsed="true"] .auto-body, .auto-dock[data-collapsed="true"] .auto-status { display: none; }
 .auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
 /* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
-.auto-dock { container-type: inline-size; }
+.auto-dock { container: dock / inline-size; }
 /*
  * The sentence has its own row under the tools, whatever the width: left to wrap by itself, the
  * bar changed height with the length of a name or with what is selected, and the graph moved
@@ -368,7 +368,7 @@
 .rx-block[data-block="if"] { --rx-color: var(--rx-if); }
 .rx-block[data-block="do"] { --rx-color: var(--rx-do); }
 .rx-block[data-block="memory"] { --rx-color: var(--rx-memory); }
-.rx-block[data-block="options"] { --rx-color: #5c6f7c; }
+.rx-block[data-block="times"], .rx-options { --rx-color: #8fa3b8; }
 .rx-block h5, .rx-options summary { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--rx-color); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .rx-block h5 .rx-ico { width: 20px; height: 20px; background: none; color: var(--rx-color); }
 .rx-block h5 small, .rx-options summary small { color: var(--muted); font-size: .74rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
@@ -830,7 +830,6 @@
 .auto-reaction-slot .rx-reaction > .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr); }
 .auto-reaction-slot .rx-reaction > .rx-fields > :is([data-block="when"], [data-block="if"]) { grid-column: 1; }
 .auto-reaction-slot .rx-sentence { order: 10; }
-.auto-reaction-slot .rx-options { order: 11; }
 .rx-work[data-docked] { display: block; flex: none; min-height: auto; }
 .rx-work[data-docked] .rx-card { padding-inline: 6px; overflow: visible; flex: none; }
 .rx-work[data-docked] [data-rx-list-toggle] { display: none; }
@@ -972,6 +971,8 @@
 /* LIENS-6 (docs/140): the first steps of an empty level, in place of an empty graph. */
 .mixed-first { max-width: 760px; padding: 12px 6px; }
 .mixed-first h4 { margin: 0 0 4px; }
+.mixed-first h5 { margin: 16px 0 0; }
+.mixed-first summary { margin-top: 16px; cursor: pointer; }
 .mixed-first p { margin: 0 0 10px; color: var(--muted); }
 .mixed-first-new { padding: 7px 14px; border-color: #3e7c6c; background: #183a31; }
 .mixed-first-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 12px; }
@@ -1019,6 +1020,12 @@
 .mode-new { border-color: #3e9c7c; background: #1f5a47; font-weight: 600; }
 .phrase-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 2px 8px; background: #141f29; }
 .phrase-bar > button[hidden] { display: none; }
+/* « + Quand… faire… » and « Schéma » stay at hand; too narrow for one line, only the filters do. */
+@container dock (min-width: 720px) {
+  [data-phrases-on] > .mode-bar { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; height: 50px; box-sizing: border-box; background: #141f29; }
+  [data-phrases-on] .phrase-bar { top: 50px; }
+  .rx-picker, .phrase { scroll-margin-top: 102px; }
+}
 .phrase-bar input { flex: 1; min-width: 12rem; height: 32px; }
 :is(.phrase-bar, .auto-reaction-slot) input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { padding: 3px 8px; border: 1px solid #3a4d5c; border-radius: 6px; background: #0f1921; color: inherit; font: inherit; }
 .phrase-section { margin-bottom: 8px; }
@@ -1070,6 +1077,7 @@
 .story-name strong { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 600; }
 .story-name small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
 .story-name .phrase-warned { color: #f0d070; }
+.story:only-child { grid-column: 1 / -1; }
 .story-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; font-size: .92rem; line-height: 1.3; }
 .story-flow > i { font-style: normal; color: var(--muted); }
 .story-flow > span { min-width: 0; padding: 5px 9px; border: 1px solid; border-radius: 7px; overflow-wrap: break-word; }
@@ -1093,3 +1101,26 @@
 /* What « À vérifier » above the sentences says is not said again at the right; the other checks stay. */
 .studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks :is([data-review-logic], h4 > span) { display: none; }
 .studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks:not(:has(li:not([data-review-logic]))) > :is(h4, ul) { display: none; }
+
+/* ORCH-FICHE (docs/239): the card under a sentence, as four lines: its word at the left, what is set at the right. */
+.rx-block > .rx-views { justify-self: end; width: fit-content; margin: 6px 0 0 auto; }
+.rx-times-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.rx-times-row > .rx-options[open] { flex: 1 1 100%; }
+.auto-reaction-slot { container-type: inline-size; }
+.auto-reaction-slot .rx-block { padding: 8px 2px; border: 0; border-top: 1px solid #263844; border-radius: 0; background: none; display: flex; flex-direction: column; }
+.auto-reaction-slot .rx-block h5 small { display: none; }
+.auto-reaction-slot .rx-row :is(select, input[type="text"], .rx-number) { height: 30px; font-size: .92rem; }
+.auto-reaction-slot .rx-add { font-size: .9rem; }
+@container (min-width: 560px) {
+  .auto-reaction-slot .rx-block { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: start; }
+  .auto-reaction-slot .rx-block > h5 { grid-row: 1 / span 9; margin: 6px 0 0; }
+  .auto-reaction-slot .rx-block > :not(h5) { grid-column: 2; }
+}
+/* Reached by Tab right after the heading, shown under the actions. */
+.auto-reaction-slot .rx-views { order: 1; }
+/* The sentence is said just above, and its bar holds nothing else than two buttons. */
+.phrases .auto-reaction-slot .rx-sentence { display: none; }
+.phrases .auto-reaction-slot { position: relative; }
+.phrases .auto-reaction-head { position: absolute; top: 9px; right: 10px; z-index: 1; padding: 0; border: 0; }
+.phrases .auto-reaction-head strong { display: none; }
+.phrases .auto-reaction-slot .rx-head { padding-right: 160px; }

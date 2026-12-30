@@ -98,8 +98,8 @@ test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie e
   const panel = page.locator('[data-panel="right"] [data-music-panel]');
   const tunes = panel.locator('[data-tunes]');
   await tunes.locator(':scope > summary').click();
-  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
-  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('161');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(21);
   await expect(tunes.locator('[data-tune-pick]')).toHaveCount(0);
   await tunes.locator('[data-tune-search]').fill('ENIGME calcul');
   await expect(tunes.locator('[data-tune-pick]')).toHaveCount(1);
@@ -147,15 +147,15 @@ test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance,
   await left.locator(hooks.sons.musiques).click();
   const tunes = left.locator('[data-library-tunes]');
   await expect(left.locator('[data-library-search]')).toBeHidden();
-  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
-  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('161');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(21);
   await expect(tunes.locator('[data-tune-target]')).toContainText('un clic sur le plan');
   // The music of a place and the short answers to an event are two parts.
-  await expect(tunes.locator('[data-tune-part="boucle"] [data-tune-mood]')).toHaveCount(7);
+  await expect(tunes.locator('[data-tune-part="boucle"] [data-tune-mood]')).toHaveCount(8);
   await expect(tunes.locator('[data-tune-part="une-fois"] [data-tune-mood]')).toHaveCount(13);
   // Every file is there, by its mood.
   const counts = await tunes.locator('[data-tune-mood] > summary small').allTextContents();
-  expect(counts.reduce((sum, text) => sum + Number(text), 0)).toBe(154);
+  expect(counts.reduce((sum, text) => sum + Number(text), 0)).toBe(161);
   expect(asked).toEqual([]);
 
   // Heard with nothing chosen: one file asked, nothing in the level.
@@ -190,4 +190,35 @@ test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance,
   await expect(speakers).toHaveCount(before);
   await page.locator('[data-edit-undo]').click();
   await expect(title).toHaveText('Calcul critique');
+});
+
+test('Sons › Musique : une musique par couches, ses pistes entrent avec un avancement que l’on écoute étape par étape', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
+  await addMusic(page);
+  const panel = page.locator('[data-panel="right"] [data-music-panel]');
+  await panel.locator('[data-tunes] > summary').click();
+  await panel.locator('[data-tune-search]').fill('Quart de nuit');
+  await panel.locator('[data-tune-pick="quart-de-nuit-z4"]').click();
+  await expect(panel.locator('.music-title')).toHaveText('Quart de nuit');
+  await expect(panel.locator('[data-music-from]')).toHaveCount(0);
+
+  // « noir » has three objectives: one more track at each.
+  await panel.locator('[data-music-follow]').selectOption('objectives');
+  await expect(panel.locator('[data-music-from]')).toHaveCount(4);
+  await expect(panel.locator('[data-music-from="0"]')).toHaveValue('');
+  await expect(panel.locator('[data-music-from="3"]')).toHaveValue('3');
+  await expect(panel.locator('[data-music-warning]')).toHaveCount(0);
+  await panel.locator('[data-music-stage="1"]').click();
+  await expect(panel.locator('[data-music-stage="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
+
+  // Too far for this level: it says so, and one undo takes it back.
+  const last = panel.locator('[data-music-from="3"]');
+  await last.fill('9');
+  await last.press('Tab');
+  await expect(panel.locator('[data-music-warning="3"]')).toContainText('3 objectifs');
+  await page.locator('[data-edit-undo]').click();
+  await expect(panel.locator('[data-music-warning]')).toHaveCount(0);
 });

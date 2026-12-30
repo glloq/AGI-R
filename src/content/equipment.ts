@@ -194,7 +194,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   furnishing: {
     name: 'Garniture',
     short: 'Meubles garnis ; leur garniture se choisit dans l’inspecteur.',
-    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
+    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi. Toute une pièce d’un coup : outil « Pièces », partie « Meubler ».',
     types: [],
     assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
     models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),
@@ -220,7 +220,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   enemy: {
     name: 'Personnages',
     short: 'Ceux que R-01 rencontre : ils le voient et réagissent.',
-    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet, les slimes et les robots mobiles. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs animations et leurs modes, dans « Personnages » ; ce qu’ils déclenchent, dans « Orchestrer ».',
+    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet, les slimes et les robots mobiles. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs mouvements et leurs humeurs, dans « Personnages » ; ce qu’ils déclenchent, dans « Orchestrer ».',
     types: ['z-pet', 'clerk'],
     assets: Object.keys(MOBILE_ROBOTS),
     models: [

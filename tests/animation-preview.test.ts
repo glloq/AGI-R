@@ -230,3 +230,32 @@ test('trajet barré dans la vue : la jambe qui traverse un solide fixe devient r
   // The same leg without obstacles given: drawn as before.
   expect(guides([goto(1, [0, -4])], []).some(item => item.color.join() === red)).toBe(false);
 });
+
+test('▶ montre le fondu depuis la pose de repos, une étape choisie la montre telle quelle', () => {
+  const nod = { id: 'oui', label: 'Oui', duration: 1, fade: 0.4, tracks: [
+    { id: 'cabre', type: 'keys', targets: ['chien'], property: 'model.part', part: 'corps-cabre', keys: [{ t: 0, v: 0.9 }, { t: 1, v: 0.9 }] },
+  ] };
+  const level = (fade?: number) => roomSchema.parse(animatedRoom({ entities: [{ ...prop('chien', [0, 0.25, 0], [0.56, 0.5, 0.56], true), model: 'quadruped' }], animations: { clips: [{ ...nod, fade }] } }));
+  const at = (preview: AnimationPreview) => preview.engine.evaluate(preview.engine.compiled.groups.find(group => group.part === 'corps-cabre')!, []) as number;
+  const preview = new AnimationPreview(level(0.4));
+  preview.seek('oui', 0, 'isolated');
+  expect(at(preview)).toBeCloseTo(0.9);
+  preview.play('oui', 'isolated');
+  run(preview, 1);
+  expect(at(preview)).toBeLessThan(0.55);
+  const before = preview.engine.revision;
+  run(preview, 5);
+  // The view draws again, though its keys stand still.
+  expect(preview.engine.revision).not.toBe(before);
+  expect(at(preview)).toBeGreaterThan(0.6);
+  run(preview, 8);
+  expect(at(preview)).toBeCloseTo(0.9);
+  preview.pause();
+  preview.play('oui', 'isolated');
+  run(preview, 1);
+  expect(at(preview)).toBeCloseTo(0.9);
+  const sharp = new AnimationPreview(level());
+  sharp.play('oui', 'isolated');
+  run(sharp, 1);
+  expect(at(sharp)).toBeCloseTo(0.9);
+});

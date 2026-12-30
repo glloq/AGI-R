@@ -90,7 +90,7 @@ describe('Remettre un bloc en place (ADR 0255)', () => {
     const own = objectActions(level, level.entities.find(item => item.id === 'b')!);
     expect(own.map(item => item.label)).toContain('Remettre à sa place');
     expect(stepText(level, { do: 'place-block', entity: 'b', at: 'repere' })).toBe('Remettre « Pièce b » à la place de « Repère »');
-    expect(stepText(level, { do: 'robot-mode', mode: 'tall', op: 'unlock' })).toBe('Débloquer le mode « Tank debout »');
+    expect(stepText(level, { do: 'robot-mode', mode: 'tall', op: 'unlock' })).toBe('Débloquer la forme « Tank debout »');
     const reaction = { id: 'r', label: 'R', when: [{ on: 'level-starts' }], do: [own[0]!.make()] } as unknown as Reaction;
     expect(reactionSentence(level, reaction)).toContain('Remettre');
   });

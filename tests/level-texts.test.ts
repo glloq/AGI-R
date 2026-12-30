@@ -62,7 +62,7 @@ const NOT_READ: readonly RegExp[] = [
   // Names given by the author, seen in the Lab.
   /^(reactions|dialogues|motions|objectGroups|logicSheets|terminals|terminalScenarios|routes|conveyorLines|factoryLines)\.\*\.(label|group|title|name|note)$/,
   /^ziaReplies\.\*\.label$/, /^ziaKeywords\.families\./, /^animations\./, /^reactions\.\*\.params\./,
-  /^dialogues\.\*\.nodes\.\*\.(outs|cases)\.\*\.label$/, /^memories\.\*\.(values\.\*|initial)$/,
+  /^dialogues\.\*\.nodes\.\*\.(outs|cases)\.\*\.label$/, /^memories\.\*\.(values\.\*|initial|carry)$/,
   // Followed in the Lab (« Pourquoi ? », « Contrôles du test »), not shown in play.
   /^objectives\./,
   // What the player types, or the logic compares.

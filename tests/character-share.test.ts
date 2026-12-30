@@ -85,6 +85,21 @@ describe('Partager, écouter, se souvenir (docs/238 § 8)', () => {
     expect(steps(hears, true)).toBeGreaterThan(0.1);
   });
 
+  it('CLERK, dérangé par un bruit de R-01, réclame le silence une fois par bruit', () => {
+    const loud = (hears: number | undefined, boost: boolean) => {
+      const room = change(personnagesRoom(), CAST.clerk, entity => ({ ...entity, ...(hears ? { hears } : {}) }));
+      const memories = [...room.memories ?? [], { id: 'bruits', label: 'Bruits', kind: 'counter' as const, min: 0, max: 99, initial: 0 }];
+      const w = new World(roomSchema.parse({ ...room, memories, reactions: [...room.reactions ?? [], { id: 'bruit', label: 'Bruit', when: [{ on: 'clerk', entity: CAST.clerk, event: 'hears' }], do: [{ do: 'add-memory', memory: 'bruits', value: 1 }] }] }));
+      w.player[0] = 4; w.player[2] = 2.6;
+      let said = false;
+      for (let k = 0; k < 40; k++) { w.drive(boost ? 1 : 0, 0, 1 / 30, boost); w.step(0, 0, 1 / 30); said ||= w.clerk(CAST.clerk)!.text === 'SILENCE'; }
+      return [said, w.reactions!.memory('bruits')];
+    };
+    expect(loud(undefined, true)).toEqual([false, 0]);
+    expect(loud(10, false)).toEqual([false, 0]);
+    expect(loud(10, true)).toEqual([true, 1]);
+  });
+
   it('se souvient d’un mauvais coup et d’une aide', () => {
     const base = personnagesRoom();
     const w = new World(roomSchema.parse(layModes(base, CAST.pet, 'remembers')));

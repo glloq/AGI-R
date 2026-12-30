@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGI-R · INTERLOCK V3</title><style>body{margin:0;padding:16px;background:#0e171d}main{max-width:1050px;margin:auto}.cursor-interaction{cursor:pointer}</style></head><body><main>
+<div id="camlock-v3">
+<style>
+#camlock-v3{--bg:#0e171d;--case:#1d2b34;--edge:#42545d;--ink:#eef5f6;--muted:#a9bac0;--gold:#e6b353;--good:#88d9ad;font:14px/1.35 system-ui,sans-serif;color:var(--ink)}
+#camlock-v3 *{box-sizing:border-box}
+#camlock-v3 .console{background:var(--case);border:1px solid #536872;border-radius:12px;overflow:hidden}
+#camlock-v3 .head{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#24353e;border-bottom:1px solid var(--edge)}
+#camlock-v3 h2{margin:0;font:700 22px/1.15 system-ui;letter-spacing:-.04em}
+#camlock-v3 .sub{font-size:12px;color:var(--muted);margin-top:5px}
+#camlock-v3 .lamp{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#f0b968;font-size:12px;font-weight:650}
+#camlock-v3 .lamp:before{content:"";width:9px;height:9px;border-radius:100%;background:currentColor;box-shadow:0 0 11px currentColor}
+#camlock-v3 .lamp.ok{color:var(--good)}
+#camlock-v3 .tabs{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+#camlock-v3 button{color:var(--ink);background:#253943;border:1px solid #53656e;border-radius:6px;padding:8px 10px;font:inherit;min-height:36px;touch-action:manipulation}
+#camlock-v3 button:hover{border-color:var(--gold)}#camlock-v3 button:focus-visible{outline:2px solid #ffc96e;outline-offset:3px}
+#camlock-v3 button:disabled{opacity:.45}
+#camlock-v3 button[aria-pressed=true]{background:var(--gold);color:#142029;border-color:var(--gold);font-weight:700}
+#camlock-v3 .tabs button{flex:1;min-width:85px;font-size:13px;font-weight:600}
+#camlock-v3 .tabs small{display:block;font-weight:400;font-size:11px;opacity:.82}
+#camlock-v3 .body{display:grid;grid-template-columns:minmax(0,1fr) 205px;align-items:start}
+#camlock-v3 .boardbox{background:#111c24;padding:8px;min-width:0}
+#camlock-v3 canvas{width:100%;height:auto;display:block;touch-action:manipulation;aspect-ratio:9.55/7.55}
+#camlock-v3 .legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 6px 3px;color:var(--muted);font-size:11px}
+#camlock-v3 .legend span{display:inline-flex;align-items:center;gap:5px}
+#camlock-v3 .legend i{width:12px;height:12px;border-radius:2px;display:inline-block}
+#camlock-v3 .panel{border-left:1px solid var(--edge);padding:14px 12px;min-height:100%}
+#camlock-v3 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px}
+#camlock-v3 .metric span{display:block;color:var(--muted);font-size:11px}
+#camlock-v3 .metric b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#camlock-v3 .track{height:5px;margin:12px 0;background:#0e1920;border-radius:5px;overflow:hidden}
+#camlock-v3 .track b{height:100%;display:block;background:var(--good);transition:width .2s}
+#camlock-v3 .axis-title{margin:12px 0 7px;font-size:12px;font-weight:650}
+#camlock-v3 .axes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#camlock-v3 .axes button{padding:6px 2px;min-height:43px;position:relative;font-size:12px;color:#eef6f5;background:#162630;border-top:3px solid var(--p)}
+#camlock-v3 .axes button small{display:block;font-size:10px;opacity:.72}
+#camlock-v3 .axes button.blocked{border-top-color:#e35e57;background:#402b2e}
+#camlock-v3 .axes button.selected{outline:2px solid #f3c46a;outline-offset:0}
+#camlock-v3 .axes button.hint{box-shadow:inset 0 0 0 2px #8ce2b3}
+#camlock-v3 .info{color:var(--muted);font-size:12px;margin:11px 0 0}
+#camlock-v3 .toolbar{padding:10px 12px;border-top:1px solid var(--edge);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#camlock-v3 .toolbar button{font-size:12px}
+#camlock-v3 .dir{display:flex;gap:3px;padding-right:6px;border-right:1px solid var(--edge)}
+#camlock-v3 .foot{border-top:1px solid var(--edge);background:#101b22;padding:11px 14px;min-height:44px;color:#c5d2d7;font-size:12px}
+#camlock-v3 .foot.warn{color:#ffb18e}#camlock-v3 .foot.win{color:var(--good)}
+@media(max-width:640px){#camlock-v3 .body{grid-template-columns:1fr}#camlock-v3 .panel{border-left:0;border-top:1px solid var(--edge);padding:11px}#camlock-v3 .metrics{grid-template-columns:repeat(4,1fr);gap:8px}#camlock-v3 .metric b{font-size:18px}#camlock-v3 .axes{grid-template-columns:repeat(6,1fr)}#camlock-v3 .head{padding:12px}#camlock-v3 h2{font-size:19px}}
+@media(max-width:370px){#camlock-v3 .tabs button{font-size:11px;padding:6px 3px}#camlock-v3 .axes{grid-template-columns:repeat(4,1fr)}}
+</style>
+<div class="console">
+ <header class="head"><div><h2>AGI-R · INTERLOCK</h2><div class="sub">Aligner les plaques dans l'empreinte du mécanisme, sans les superposer.</div></div><div class="lamp" data-k="lamp">VERROUILLÉ</div></header>
+ <div class="tabs" data-k="tabs"></div>
+ <div class="body">
+  <div class="boardbox"><canvas data-k="board" width="764" height="604" class="cursor-interaction" aria-label="Panneau rotatif. Les boutons des axes permettent aussi de tourner les plaques."></canvas>
+   <div class="legend"><span><i style="border:2px dashed #e6b353"></i> Cible vide</span><span><i style="background:#5e898f"></i> Plaque</span><span><i style="background:repeating-linear-gradient(45deg,#b77b35 0 2px,#26333b 2px 5px)"></i> Dégagement</span><span><i style="border:2px solid #ed7668"></i> Blocage</span></div>
+  </div>
+  <aside class="panel">
+   <div class="metrics"><div class="metric"><span>Cible couverte</span><b data-k="covered">0/0</b></div><div class="metric"><span>Actions</span><b data-k="moves">0</b></div><div class="metric"><span>Minimum initial</span><b data-k="optimal">44</b></div><div class="metric"><span>Axes mobiles</span><b data-k="free">0/12</b></div></div>
+   <div class="track" role="progressbar" aria-label="Couverture de la cible" aria-valuemin="0" aria-valuemax="100"><b data-k="bar"></b></div>
+   <div class="axis-title">Axes de rotation</div><div class="axes" data-k="axes"></div>
+   <p class="info">Clique une plaque ou un axe. Clic droit : sens inverse. Les plaques ne peuvent pas occuper une même case.</p>
+   <p class="info" data-k="challenge"></p>
+  </aside>
+ </div>
+ <div class="toolbar"><div class="dir"><button class="cursor-interaction" data-k="cw" aria-pressed="true">↻ +90°</button><button class="cursor-interaction" data-k="ccw" aria-pressed="false">↺ −90°</button></div><button class="cursor-interaction" data-k="target" aria-pressed="false">Plan cible</button><button class="cursor-interaction" data-k="undo">Annuler</button><button class="cursor-interaction" data-k="reset">Recommencer</button><button class="cursor-interaction" data-k="shuffle">Autre départ</button><button class="cursor-interaction" data-k="hint">Indice</button></div>
+ <div class="foot" data-k="message" aria-live="polite"></div>
+</div>
+<script id="interlock-core">
+const interlockCore=(()=>{
+ const W=9,H=7,N=12, ABC="ABCDEFGHIJKL", mod=n=>(n+4)&3;
+ const shapes=[[[0,0],[1,0]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,1]],[[0,0],[1,0],[1,1],[0,1]],[[0,0],[1,0],[-1,0],[0,1]],[[0,0],[1,0],[1,1],[1,-1]],[[0,0],[1,0],[1,1],[2,1]],[[0,0],[1,0],[0,1],[-1,1]]];
+ const specs=[
+  {name:"Pressage",sh:[5,0,8,0,5,8,6,6,5,3,0,7],target:11025516,start:12767958,expected:28},
+  {name:"Dégagement",sh:[3,2,3,8,0,6,0,4,7,3,2,7],target:9896773,start:10234211,expected:32},
+  {name:"Interférence",sh:[8,6,3,3,4,4,4,7,6,8,6,8],target:13408540,start:13408572,expected:44}
+ ];
+ function rotate(x,y,r){for(let i=0;i<mod(r);i++){const t=x;x=-y;y=t;}return[x,y];}
+ const radians=r=>r*Math.PI/2,angle=(k,i)=>(k>>>(2*i))&3, cell=(x,y)=>x+y*W;
+ function build(index){
+  const sp=specs[index],pieces=sp.sh.map((s,i)=>({x:1+2*(i%4),y:1+2*Math.floor(i/4),s:shapes[s]}));
+  const pts=pieces.map(p=>Array.from({length:4},(_,r)=>p.s.map(([x,y])=>{const [u,v]=rotate(x,y,r);return [u+p.x,v+p.y]})));
+  const valid=pts.map((p,i)=>p.map(a=>a.every(([x,y])=>x>=0&&x<W&&y>=0&&y<H&&!pieces.some((q,j)=>i!==j&&q.x===x&&q.y===y))));
+  const cells=pts.map(p=>p.map(a=>a.map(([x,y])=>cell(x,y))));
+  const links=Array.from({length:N},()=>[]);
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+   const a=[0,0,0,0],b=[0,0,0,0];let touches=false;
+   for(let r=0;r<4;r++)for(let s=0;s<4;s++)if(cells[i][r].some(x=>cells[j][s].includes(x))){a[r]|=1<<s;b[s]|=1<<r;touches=true;}
+   if(touches){links[i].push([j,a]);links[j].push([i,b]);}
+  }
+  function move(k,i,d){const r=mod(angle(k,i)+d);if(!valid[i][r])return -1;for(const [j,m] of links[i])if(m[r]&(1<<angle(k,j)))return -1;return (k&~(3<<(2*i)))|(r<<(2*i));}
+  function occupancy(k){const a=new Int8Array(W*H);a.fill(-1);for(let i=0;i<N;i++)for(const p of cells[i][angle(k,i)])a[p]=i;return a;}
+  const goalOccupancy=occupancy(sp.target),target=new Set();for(let j=0;j<W*H;j++)if(goalOccupancy[j]>=0)target.add(j);
+  function covered(k){const occ=occupancy(k);let n=0;for(const p of target)if(occ[p]>=0)n++;return n;}
+  function won(k){return covered(k)===target.size;}
+  function detail(k,i,d){const r=mod(angle(k,i)+d),occ=occupancy(k),blockers=new Set(),hits=[];let edge=false;for(const [x,y] of pts[i][r]){if(x<0||x>=W||y<0||y>=H){edge=true;continue;}const j=occ[cell(x,y)];if(j>=0&&j!==i){blockers.add(j);hits.push([x,y]);}}return {r,blockers:[...blockers],edge,hits};}
+  function bfs(starts){const dist=new Map(starts.map(k=>[k,0])),q=starts.slice();for(let h=0;h<q.length;h++){const k=q[h],d=dist.get(k);for(let i=0;i<N;i++)for(let v of [1,-1]){const next=move(k,i,v);if(next>=0&&!dist.has(next)){dist.set(next,d+1);q.push(next)}}}return {dist,q};}
+  const component=bfs([sp.target]),goals=component.q.filter(won),solver=bfs(goals);
+  function hint(k){const old=solver.dist.get(k);if(old<=0||old===undefined)return null;for(let i=0;i<N;i++)for(let d of [1,-1]){const n=move(k,i,d);if(n>=0&&solver.dist.get(n)===old-1)return[i,d];}return null;}
+  function scramble(){const candidates=solver.q.filter(k=>solver.dist.get(k)>=sp.expected-3);return candidates[Math.floor(Math.random()*candidates.length)]??sp.start;}
+  return {sp,pieces,pts,cells,valid,target,move,occupancy,covered,won,detail,solver,hint,scramble};
+ }
+ return {W,H,N,ABC,angle,cell,radians,build,specs};
+})();
+</script>
+<script>
+(()=>{
+const root=document.getElementById("camlock-v3"),$=k=>root.querySelector('[data-k="'+k+'"]'),C=interlockCore;
+const canvas=$("board"),ctx=canvas.getContext("2d"),S=76,margin=21,W=canvas.width=9*S+margin*2,H=canvas.height=7*S+margin*2;
+const palette=["#cfa357","#639ba6","#9cae78","#ad8dba","#c78b69","#7798b3","#bda26f","#82abb0","#aba27c","#c69882","#8aaca3","#9b9aba"];
+let level=2,m=null,k=0,initial=0,history=[],dir=1,selected=-1,blocked=null,hint=null,plan=false,anim=null,frame=0,cache=new Map();
+const lab=i=>C.ABC[i];
+const pos=(x,y)=>[margin+x*S,margin+y*S],center=(x,y)=>pos(x+.5,y+.5);
+const make=(word,action)=>{const b=document.createElement("button");b.type="button";b.className="cursor-interaction";b.textContent=word;b.onclick=action;return b;};
+const tabs=C.specs.map((sp,i)=>{const b=make(sp.name,()=>load(i,false));const s=document.createElement("small");s.textContent=sp.expected+" coups min.";b.append(s);$("tabs").append(b);return b;});
+const axes=Array.from({length:C.N},(_,i)=>{const b=make("",()=>drive(i));b.style.setProperty("--p",palette[i]);b.innerHTML='<b>'+lab(i)+'</b><small></small>';b.setAttribute("aria-label","Tourner axe "+lab(i));b.oncontextmenu=e=>{e.preventDefault();drive(i,-dir);};$("axes").append(b);return b;});
+function shade(hex,k){const v=parseInt(hex.slice(1),16);return "#"+[v>>16,(v>>8)&255,v&255].map(n=>Math.max(0,Math.min(255,Math.round(n*k))).toString(16).padStart(2,"0")).join("");}
+function pathShape(s,inset=0){const edges=new Map();for(const [x,y] of s){const l=(x-.5)*S,t=(y-.5)*S,r=l+S,b=t+S;for(const [u,v] of [[[l,t],[r,t]],[[r,t],[r,b]],[[r,b],[l,b]],[[l,b],[l,t]]]){const k=u.join(",")+"|"+v.join(","),rev=v.join(",")+"|"+u.join(",");if(edges.has(rev))edges.delete(rev);else edges.set(k,[u,v]);}}
+ const remaining=[...edges.values()];ctx.beginPath();while(remaining.length){const [start,end]=remaining.pop();let v=end;ctx.moveTo(...start);ctx.lineTo(...end);while(v.join(",")!==start.join(",")){const j=remaining.findIndex(([u])=>u.join(",")===v.join(","));if(j<0)break;const e=remaining.splice(j,1)[0];v=e[1];ctx.lineTo(...v);}ctx.closePath();}
+}
+function roundrect(x,y,w,h,r,fill,stroke=null){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
+function circle(x,y,r,fill,stroke=null,lw=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
+function hatch(x,y,color){ctx.save();ctx.beginPath();ctx.rect(x+3,y+3,S-6,S-6);ctx.clip();ctx.strokeStyle=color;ctx.lineWidth=2;for(let o=-S;o<S*2;o+=11){ctx.beginPath();ctx.moveTo(x+o,y);ctx.lineTo(x+o+S,y+S);ctx.stroke();}ctx.restore();}
+function base(){
+ const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,"#354952");grad.addColorStop(1,"#23333d");roundrect(2,2,W-4,H-4,14,grad,"#72838a");
+ roundrect(margin-7,margin-7,9*S+14,7*S+14,6,"#0e1a21","#84949b");
+ for(let y=0;y<C.H;y++)for(let x=0;x<C.W;x++){const [px,py]=pos(x,y),target=m.target.has(C.cell(x,y));roundrect(px+1,py+1,S-2,S-2,3,target?"#3b3426":"#13232c",target?"#8b7041":"#2d434d");
+  if(target){ctx.setLineDash([6,6]);ctx.strokeStyle="#dcb467";ctx.lineWidth=1.5;ctx.strokeRect(px+5,py+5,S-10,S-10);ctx.setLineDash([]);}else{ctx.strokeStyle="#334a54";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+S/2-3,py+S/2);ctx.lineTo(px+S/2+3,py+S/2);ctx.stroke();}
+ }
+ for(const [x,y] of [[11,11],[W-11,11],[11,H-11],[W-11,H-11]]){circle(x,y,5,"#293840","#aebdc1",1);ctx.strokeStyle="#c6d0d3";ctx.beginPath();ctx.moveTo(x-3,y+2);ctx.lineTo(x+3,y-2);ctx.stroke();}
+}
+function plate(i,r,lift=0){
+ const p=m.pieces[i],[x,y]=center(p.x,p.y),color=palette[i];ctx.save();ctx.translate(x,y);ctx.rotate(r);
+ // One continuous machined outline, with bevel and subtle face details.
+ const dx=lift*4,dy=2+lift*6;ctx.save();ctx.translate(dx,dy);pathShape(p.s);ctx.fillStyle="#030b1090";ctx.strokeStyle="#040c12";ctx.lineWidth=5+lift*3;ctx.fill();ctx.stroke();ctx.restore();
+ pathShape(p.s);ctx.lineJoin="round";ctx.lineWidth=5;ctx.strokeStyle="#0b151a";ctx.stroke();const g=ctx.createLinearGradient(-S,-S,S,S);g.addColorStop(0,shade(color,1.22));g.addColorStop(.52,color);g.addColorStop(1,shade(color,.74));ctx.fillStyle=g;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=shade(color,1.5);ctx.stroke();
+ ctx.save();pathShape(p.s);ctx.clip();ctx.globalAlpha=.12;ctx.strokeStyle="#ffffff";ctx.lineWidth=1;for(let a=-3*S;a<3*S;a+=9){ctx.beginPath();ctx.moveTo(-3*S,a);ctx.lineTo(3*S,a);ctx.stroke();}ctx.restore();
+ for(const [u,v] of p.s){if(u===0&&v===0)continue;const xx=u*S,yy=v*S;roundrect(xx-12,yy-5,24,10,5,shade(color,.63),shade(color,1.3));}
+ ctx.restore();
+}
+function outlinePiece(i,r,color){const p=m.pieces[i],[x,y]=center(p.x,p.y);ctx.save();ctx.translate(x,y);ctx.rotate(C.radians(r));pathShape(p.s);ctx.strokeStyle=color;ctx.lineWidth=5;ctx.setLineDash([8,5]);ctx.stroke();ctx.restore();}
+function hub(i){const p=m.pieces[i],[x,y]=center(p.x,p.y),c=palette[i],a=C.angle(k,i),bad=blocked&&blocked.blockers.includes(i);circle(x,y,23,"#14232c",bad?"#ff796f":selected===i?"#ffe09b":shade(c,.78),selected===i||bad?4:2);circle(x,y,18,"#31444f","#738991",1.3);ctx.save();ctx.translate(x,y);ctx.rotate(C.radians(a));ctx.fillStyle=bad?"#ff796f":shade(c,1.25);ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(-5,-10);ctx.lineTo(5,-10);ctx.closePath();ctx.fill();ctx.restore();ctx.fillStyle="#f2f7f7";ctx.font="700 18px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(lab(i),x,y+2);}
+function draw(now=0){
+ ctx.clearRect(0,0,W,H);base();const occ=m.occupancy(k);
+ if(!plan){
+  for(let i=0;i<C.N;i++)if(!anim||anim.i!==i)plate(i,C.radians(C.angle(k,i)));
+  if(anim){const t=Math.min(1,(now-anim.t)/230),ease=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;plate(anim.i,C.radians(anim.start+ease*anim.d),Math.sin(t*Math.PI));if(t>=1)anim=null;else frame=setTimeout(()=>draw(performance.now()),33);}
+  // Parking positions are allowed but never count toward the goal.
+  for(let y=0;y<C.H;y++)for(let x=0;x<C.W;x++){const p=C.cell(x,y);if(occ[p]>=0&&!m.target.has(p)){const [px,py]=pos(x,y);hatch(px,py,"#ffce7540");ctx.strokeStyle="#e8b451";ctx.lineWidth=2;ctx.strokeRect(px+4,py+4,S-8,S-8);}}
+  if(blocked){outlinePiece(blocked.i,blocked.r,"#ff8377");for(const [x,y]of blocked.hits){const [px,py]=pos(x,y);hatch(px,py,"#ff8173a0");ctx.strokeStyle="#ff796d";ctx.lineWidth=3;ctx.strokeRect(px+4,py+4,S-8,S-8);}}
+  if(hint)outlinePiece(hint[0],(C.angle(k,hint[0])+hint[1]+4)&3,"#a2efbd");
+ }
+ for(let i=0;i<C.N;i++)hub(i);
+}
+function load(i,random){if(frame)clearTimeout(frame);anim=null;level=i;if(!cache.has(i))cache.set(i,C.build(i));m=cache.get(i);initial=random?m.scramble():m.sp.start;k=initial;history=[];selected=-1;blocked=null;hint=null;plan=false;dir=1;update("Reconstitue la cible. Les zones de dégagement permettent de déplacer les obstacles temporairement.");}
+function update(message="",type=""){
+ const n=m.covered(k),total=m.target.size,win=m.won(k);$("covered").textContent=n+"/"+total;$("moves").textContent=history.length;$("optimal").textContent=m.solver.dist.get(initial);$("free").textContent=axes.filter((_,i)=>m.move(k,i,1)>=0||m.move(k,i,-1)>=0).length+"/12";
+ $("bar").style.width=Math.round(n*100/total)+"%";$("bar").parentElement.setAttribute("aria-valuenow",Math.round(n*100/total));$("lamp").textContent=win?"DÉVERROUILLÉ":"VERROUILLÉ";$("lamp").classList.toggle("ok",win);
+ $("challenge").textContent=m.solver.q.length.toLocaleString("fr-FR")+" positions accessibles. Une seule couverture complète dans ce mécanisme.";
+ tabs.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===level)));axes.forEach((b,i)=>{b.classList.toggle("selected",selected===i);b.classList.toggle("blocked",!!blocked&&blocked.blockers.includes(i));b.classList.toggle("hint",!!hint&&hint[0]===i);b.querySelector("small").textContent=C.angle(k,i)*90+"°";});
+ $("cw").setAttribute("aria-pressed",String(dir===1));$("ccw").setAttribute("aria-pressed",String(dir===-1));$("target").setAttribute("aria-pressed",String(plan));$("undo").disabled=!history.length;$("hint").disabled=win;
+ $("message").textContent=win?"Surface reconstituée en "+history.length+" coups. Minimum pour ce départ : "+m.solver.dist.get(initial)+".":message||"Libère les plaques dans le bon ordre.";
+ $("message").className="foot "+(win?"win":type);if(frame)clearTimeout(frame);draw(performance.now());
+}
+function drive(i,d=dir){if(anim||m.won(k))return;plan=false;selected=i;hint=null;const next=m.move(k,i,d);
+ if(next<0){blocked={i,...m.detail(k,i,d)};const list=blocked.blockers.map(lab).join(", ");update("Axe "+lab(i)+" bloqué"+(list?" par "+list:"")+(blocked.edge?" · butée du cadre":"")+". Dégage d’abord le passage.","warn");return;}
+ blocked=null;history.push(k);const start=C.angle(k,i);k=next;anim={i,start,d,t:performance.now()};update("Axe "+lab(i)+" tourné de "+(d>0?"+90°":"−90°")+".");}
+canvas.onpointerdown=e=>{if(e.button!==0&&e.button!==2)return;const r=canvas.getBoundingClientRect(),x=Math.floor(((e.clientX-r.left)*W/r.width-margin)/S),y=Math.floor(((e.clientY-r.top)*H/r.height-margin)/S);if(x<0||x>=C.W||y<0||y>=C.H)return;const pivot=m.pieces.findIndex(p=>p.x===x&&p.y===y),i=pivot>=0?pivot:m.occupancy(k)[C.cell(x,y)];if(i>=0)drive(i,e.button===2?-dir:dir);};canvas.oncontextmenu=e=>e.preventDefault();
+$("cw").onclick=()=>{dir=1;update("Sens horaire.");};$("ccw").onclick=()=>{dir=-1;update("Sens antihoraire.");};
+$("target").onclick=()=>{if(frame)clearTimeout(frame);anim=null;plan=!plan;blocked=null;hint=null;update(plan?"Empreinte cible : toutes les cellules dorées doivent être recouvertes.":"Vue du mécanisme.");};
+$("undo").onclick=()=>{if(!history.length)return;if(frame)clearTimeout(frame);anim=null;k=history.pop();blocked=null;hint=null;plan=false;update("Dernière rotation annulée.");};
+$("reset").onclick=()=>{if(frame)clearTimeout(frame);anim=null;k=initial;history=[];blocked=null;hint=null;selected=-1;plan=false;update("État initial restauré.");};
+$("shuffle").onclick=()=>load(level,true);
+$("hint").onclick=()=>{if(anim)return;const v=m.hint(k);if(!v)return;hint=v;blocked=null;selected=v[0];dir=v[1];plan=false;update("Indice : tourne "+lab(v[0])+" de "+(v[1]>0?"+90°":"−90°")+".");};
+load(2,false);
+})();
+</script>
+</div>
+
+</main></body></html>

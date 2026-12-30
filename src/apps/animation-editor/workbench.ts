@@ -10,6 +10,7 @@ import type { CameraChange } from './camera-tool';
 import type { AnimationClip, Animations, AnimationTrack, CameraView } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
 import type { ModelMotion } from '../../content/model-manifest';
+import type { LogicOpen } from '../../content/level-logic';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
@@ -134,6 +135,8 @@ export interface Workbench {
   previewMood(mood: MoodId): void;
   /** Leaves for the atelier « Orchestrer », with this entity selected in its graph. */
   automate(select?: string): void;
+  /** Goes to the very line of another atelier (docs/140). */
+  openLogic(target: LogicOpen): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */
   forced(): ReadonlyMap<string, boolean | number>;
   force(key: string, value: boolean | number | undefined): void;

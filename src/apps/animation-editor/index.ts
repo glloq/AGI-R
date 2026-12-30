@@ -1,3 +1,4 @@
+import type { LogicOpen } from '../../content/level-logic';
 import type { ZPetGesture } from '../../content/z-pet';
 import type { AnimationCue } from '../../content/animation/cues';
 import { gesturePose } from '../../runtime/robot-gesture';
@@ -79,6 +80,8 @@ export interface AnimationEditorHost {
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** Leaves for the atelier « Orchestrer », with this entity selected there (the controller of an animation). */
   automate(select?: string): void;
+  /** Goes to the very line of another atelier: a reaction, a character, an object. */
+  openLogic(target: LogicOpen): void;
   /** The manifest of an imported model, once loaded: the parts and clips « Pièce articulée » can drive. */
   modelManifest?(id: string): ModelManifest | undefined;
 }
@@ -1467,6 +1470,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     previewMood: mood => robotPane.react(mood),
     automate: select => lab.automate(select),
+    openLogic: target => lab.openLogic(target),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {
       if (!editor.editing) {

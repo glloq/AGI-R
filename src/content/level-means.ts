@@ -1,5 +1,5 @@
 import {
-  commandedObjects, compareValue, eachTrigger, memoryStart, operandValue, termNames, termObjects,
+  commandedObjects, compareValue, eachTrigger, memoryStart, outlives, operandValue, termNames, termObjects,
   type Condition, type Reaction, type Step, type Term, type Trigger,
 } from './reactions';
 import type { Entity, Room } from './room';
@@ -90,13 +90,13 @@ export function levelMeans(room: Room, { strict = false }: { readonly strict?: b
   const isSaid = (id: string) => said.has(id) || elsewhere.has(id);
   const raised = (id: string) => {
     const memory = memories.get(id);
-    return !memory || memory.kind !== 'flag' || memory.initial || memory.keep === true || isSaid(id);
+    return !memory || memory.kind !== 'flag' || memory.initial || outlives(memory) || isSaid(id);
   };
   /** Strict: a memory something writes, or kept from another play. */
-  const written = (id: string) => { const memory = memories.get(id); return !memory || memory.keep === true || isSaid(id) || said.has(`${id}=false`); };
+  const written = (id: string) => { const memory = memories.get(id); return !memory || outlives(memory) || isSaid(id) || said.has(`${id}=false`); };
   const stepMay = (id: string, step: string) => {
     const memory = memories.get(id);
-    if (!memory || memory.kind !== 'steps' || memory.keep) return true;
+    if (!memory || memory.kind !== 'steps' || outlives(memory)) return true;
     return memory.values.indexOf(step) + 1 === memoryStart(memory) || said.has(`${id}=${step}`) || said.has(`${id}=*`);
   };
   /** Strict: a condition that reads numbers holds from the start, or once something changes one of them. */

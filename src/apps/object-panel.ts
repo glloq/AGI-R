@@ -2292,7 +2292,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       // The whole sheet of a character, its moves and what the level does with it (docs/238).
       if (actions.openLogic && characterOf(entity)) {
-        const go = el('button', { type: 'button', className: 'link-button', title: 'Ses degrés de liberté et ses animations : déplacement, action, réaction, comportement' }, 'Ses animations dans Personnages ›');
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Son caractère, ses humeurs et tous ses mouvements' }, 'Ses mouvements dans Personnages ›');
         go.dataset.openCharacter = entity.id;
         go.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id });
         body.append(go);

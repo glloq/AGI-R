@@ -4,7 +4,8 @@ import { clipStarters } from '../../content/animation/clip-starters';
 import { addClip, duplicateClip, newClip, updateClip } from '../../content/animation/edit';
 import type { AnimationClip } from '../../content/animation/schema';
 import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type MoveRole } from '../../content/characters';
-import { addMode, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
+import { CARRIED_KEY, parseCarried } from '../../content/player-history';
+import { addMode, carriedAs, carryMode, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { addVariant, amplify, amplitude, builtMoves, castable, extraGestures, FADE, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
 import { canCompanion } from '../../content/companion';
 import { ENDS, layMoods, setEnd, type End } from '../../content/character-ends';
@@ -42,6 +43,10 @@ const NATURE = '@nature', MOMENTS = '@moments', LIFE = '@life', FIGHT = '@fight'
 type Editor = ReturnType<typeof mountSandboxEditor>;
 /** Fewer characters than this are all in sight: nothing to look for. */
 const FEW = 8;
+/** Two « Robot chien » of one level each keep their own mood. */
+const freeName = ({ memories = [] }: Room, label: string) => { let name = label; for (let k = 2; memories.some(item => item.carry === name); k++) name = `${label} ${k}`; return name; };
+/** SOUVENIR-1: what the last plays on this machine left to the levels. */
+const sharedNow = () => { try { return parseCarried(localStorage.getItem(CARRIED_KEY)); } catch { return {}; } };
 const SPEEDS: readonly (readonly [number, string])[] = [[0, 'Immobile'], [0.6, 'Lente (× 0,6)'], [1, 'Celle de sa fiche'], [1.4, 'Rapide (× 1,4)'], [1.6, 'Plus rapide (× 1,6)'], [1.8, 'Très rapide (× 1,8)'], [2.5, 'À fond (× 2,5)']];
 export interface CharacterEditorHost {
   readonly host: HTMLElement;
@@ -577,14 +582,39 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     start.dataset.characterModeStart = '';
     start.onchange = () => change(now => startMode(now, entity.id, name));
     section.append(el('label', { className: 'char-field' }, 'Nom', title), el('label', { className: 'inline' }, start, ' Il commence dans cette humeur'));
+    // SOUVENIR-1: the mood he leaves with is the one he has in the next level.
+    const shared = carriedAs(room, entity), carry = el('input', { type: 'checkbox', checked: shared !== undefined });
+    carry.dataset.characterModeCarry = '';
+    carry.onchange = () => change(now => carryMode(now, entity.id, carry.checked ? freeName(now, entity.label.slice(0, 57)) : undefined));
+    const carryLabel = el('label', { className: 'inline' }, carry, ' Il garde son humeur au niveau suivant');
+    carryLabel.title = 'Pour toutes ses humeurs. Dans l’autre niveau, cochez aussi la case et donnez le même nom : l’humeur du même nom revient.';
+    section.append(carryLabel);
+    if (shared !== undefined) {
+      const known = el('input', { type: 'text', value: shared, maxLength: 60 });
+      known.dataset.characterModeCarryName = '';
+      known.setAttribute('aria-label', 'Nom commun aux niveaux');
+      known.title = 'Le même dans chaque niveau où c’est lui';
+      known.onchange = () => { const typed = known.value.trim(); if (typed && typed !== shared) change(now => carryMode(now, entity.id, typed)); else known.value = shared; };
+      section.append(el('label', { className: 'char-field' }, 'Connu sous le nom', known));
+      // The tests of the Lab leave a memory too: the author starts again from nothing here.
+      const left = sharedNow()[shared];
+      if (left !== undefined) {
+        const forget = el('button', { type: 'button' }, 'Oublier');
+        forget.dataset.characterModeForget = '';
+        forget.title = 'Le prochain test repart de l’humeur de départ';
+        const line = el('p', { className: 'char-sub' }, `Souvenir du dernier test : ${String(left)}. `, forget);
+        forget.onclick = () => { const { [shared]: _gone, ...rest } = sharedNow(); void _gone; try { localStorage.setItem(CARRIED_KEY, JSON.stringify(rest)); } catch { /* storage refused */ } line.remove(); };
+        section.append(line);
+      }
+    }
     const play = modePlay(room, modes.memory, name);
     const clips = ownClips(room, entity.id);
     for (const [key, words] of [['enter', 'En y passant'], ['stay', 'Tant qu’il y reste']] as const) {
-      const pick = el('select', {}, new Option('Rien', ''), ...clips.map(clip => new Option(clip.label, clip.id)), new Option('+ Nouvelle animation…', '+'));
+      const pick = el('select', {}, new Option('Rien', ''), ...clips.map(clip => new Option(clip.label, clip.id)), new Option('+ Nouveau mouvement…', '+'));
       pick.value = clips.some(clip => clip.id === play[key]) ? play[key]! : '';
       pick.dataset.characterModePlay = key;
       pick.setAttribute('aria-label', words);
-      pick.title = key === 'enter' ? 'Jouée une fois, dès qu’il passe dans ce mode' : 'Jouée en boucle, jusqu’à ce qu’il change de mode';
+      pick.title = key === 'enter' ? 'Joué une fois, dès qu’il passe dans cette humeur' : 'Joué en boucle, jusqu’à ce qu’il change d’humeur';
       pick.onchange = () => {
         const set = (now: Room, clip: string | undefined) => setModePlay(now, entity.id, name, { ...play, [key]: clip } satisfies ModePlay);
         if (pick.value !== '+') return change(now => set(now, pick.value || undefined));
@@ -631,7 +661,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const list = el('div', { className: 'char-ways' }, el('p', { className: 'char-sub' }, 'Il y passe'), ...ways.map(way => el('p', {}, `• ${way}`)));
     if (!ways.length) list.append(hint(others.length ? 'Selon une réaction d’Orchestrer.' : name === modes.start ? 'Au début du niveau.' : 'Rien ne l’y amène encore.'));
     list.dataset.characterModeWays = String(ways.length);
-    const settle = button(entity.slime || (mobileRobot(entity) && !entity.courier) ? 'Régler ses passages et son trajet ›' : 'Régler ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer de mode, dans l’inspecteur de Construire');
+    const settle = button(entity.slime || (mobileRobot(entity) && !entity.courier) ? 'Régler ses passages et son trajet ›' : 'Régler ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer d’humeur, dans l’inspecteur de Construire');
     settle.dataset.characterModeBuild = '';
     const remove = button(modes.names.length <= 2 ? 'Retirer ses humeurs' : 'Supprimer cette humeur', () => {
       const now = editor.document, done = now && removeMode(now, entity.id, name);
@@ -639,7 +669,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       if ('uses' in done) refusal = `Encore utilisé dans Orchestrer : ${done.uses.slice(0, 3).map(use => `« ${use} »`).join(', ')}.`;
       else { refusal = undefined; mode = undefined; editor.commit(done.room, entity.id); }
       render();
-    }, modes.names.length <= 2 ? 'Il n’aurait plus qu’un mode : ses animations restent, valables tout le temps' : 'Ses animations restent, valables dans tous les modes');
+    }, modes.names.length <= 2 ? 'Il n’aurait plus qu’une humeur : ses mouvements restent, valables tout le temps' : 'Ses mouvements restent, valables dans toutes ses humeurs');
     remove.dataset.characterModeRemove = '';
     const give = copyTo(entity, room, 'Copier cette humeur', 'mood', (now, to) => copyMood(now, entity.id, to.id, name));
     section.append(list, settle, ...(give ? [give] : []), remove, ...(refusal ? [hint(refusal)] : []));

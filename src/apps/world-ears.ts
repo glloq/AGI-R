@@ -4,6 +4,7 @@ import { soundBarriers, soundPath } from '../audio/occlusion';
 import { loopPriority } from '../audio/priorities';
 import type { LoopLevel } from '../audio/sound-player';
 import type { MusicLevel } from '../audio/music/engine';
+import { evolves } from '../content/music';
 import type { Entity } from '../content/room';
 import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
@@ -115,6 +116,7 @@ export class WorldEars {
     });
     const heard = this.musics[Math.max(0, best)]!;
     const { entity: { id }, music } = heard;
-    return best < 0 ? { id, music, gain: 0, muffled: false, at: 0, light } : { id, music, gain: gains[best]!, muffled: muffled[best] === 1, at: this.world.seconds - heard.since, light };
+    const stage = evolves(music) ? this.world.musicStage(music) : undefined;
+    return best < 0 ? { id, music, gain: 0, muffled: false, at: 0, stage, light } : { id, music, gain: gains[best]!, muffled: muffled[best] === 1, at: this.world.seconds - heard.since, stage, light };
   }
 }

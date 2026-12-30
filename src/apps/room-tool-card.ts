@@ -16,6 +16,7 @@ import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { skirtingFields, skirtingText } from './skirting-fields';
 import { floorZoneFields, floorZoneText } from './floor-zone-fields';
 import { wallBaseFields, wallBaseText } from './wall-base-fields';
+import { mountFurnish } from './furnish-fields';
 import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -26,6 +27,9 @@ export interface RoomCardHost {
   edit(make: (storeyOnly: FloorPlan) => FloorPlan, done?: string): boolean;
   /** The level, for the surface pickers' previews. */
   level(): Room | undefined;
+  /** Records the level with the furniture of a room (one step of undo), and says so: « Meubler » (docs/241). */
+  commit(room: Room): boolean;
+  say(text: string, kind?: 'info'): void;
   /** Goes to the drawing of a zone of the floor, in the view. */
   drawZone?(): void;
 }
@@ -43,6 +47,7 @@ function withField<K extends keyof PlanRoom>(room: PlanRoom, key: K, value: Plan
 export function mountRoomCard(host: RoomCardHost) {
   const element = el('div', { className: 'room-card' });
   element.dataset.roomCard = '';
+  const furnish = mountFurnish(host);
   let shown = '';
   /** A part to open at the next drawing of the card, whatever the author left it. */
   let asked = '';
@@ -56,7 +61,7 @@ export function mountRoomCard(host: RoomCardHost) {
   /** Draws the card for the room (only when the room changed: a picker's window stays open). */
   function show(plan: FloorPlan | undefined, room: PlanRoom | undefined) {
     const key = plan && room ? JSON.stringify(room) : '';
-    if (key === shown) return;
+    if (key === shown) return furnish.refresh();
     // The parts left open or closed by the author stay so for the next room.
     const opened = new Map([...element.querySelectorAll<HTMLDetailsElement>('details[data-room-card-part]')].map(item => [item.dataset.roomCardPart!, item.open]));
     shown = key;
@@ -101,6 +106,7 @@ export function mountRoomCard(host: RoomCardHost) {
     network.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'ziaNetwork', network.value === '' ? undefined : Number(network.value))), 'Réseau de la pièce changé.');
     const parts: [string, string, boolean, (Node | string)[]][] = [
       ['style', 'Style (sol, murs, plafond)', true, [themes]],
+      ['furnish', 'Meubler', true, [furnish.fields(id)]],
       ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
       ['light', 'Lumière', false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
       ['skirting', `Plinthes : ${skirtingText(room)}`, false, [skirting]],
