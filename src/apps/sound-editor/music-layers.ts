@@ -59,7 +59,7 @@ type Keyed = <T extends HTMLElement>(control: T, key: string) => T;
 
 /** « Évolution »: what the music follows, and the steps to hear it at. */
 export function evolutionFields(music: Music, progress: Progress, set: (next: Music) => void,
-  listen: { readonly stage: number | undefined; hearAt(stage: number | undefined): void }, keyed: Keyed) {
+  listen: { readonly stage: number | undefined; hearAt(stage: number | undefined): void; /** « Réglages du niveau › Objectifs », over the atelier. */ openObjectives?(): void }, keyed: Keyed) {
   const on = evolves(music);
   const counters = progress.counters;
   const source = keyed(el('select', {},
@@ -79,6 +79,11 @@ export function evolutionFields(music: Music, progress: Progress, set: (next: Mu
     const none = el('p', { className: 'hint', role: 'status' }, 'Ce niveau n’a pas encore d’objectif : seules les pistes du début jouent.');
     none.dataset.musicNoObjective = '';
     box.append(none);
+  }
+  if (!music.follow && listen.openObjectives) {
+    const open = keyed(el('button', { type: 'button', onclick: () => listen.openObjectives!() }, progress.objectives ? 'Voir les objectifs…' : 'Ajouter des objectifs…'), 'music-objectives');
+    open.dataset.musicObjectives = '';
+    box.append(open);
   }
   const steps = stepsOf(music, progress);
   const hear = (stage: number | undefined, label: string) => {

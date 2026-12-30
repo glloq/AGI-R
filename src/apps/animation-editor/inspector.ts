@@ -85,7 +85,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const linked = new Set(room.links.map(link => link.to));
     const box = section(entities.length === 1 ? `Animer « ${entities[0]!.label} »` : `Animer ${entities.length} objets`);
     box.dataset.animSelection = '';
-    if (!clip) box.append(hint('Ouvrez ou créez une animation (panneau du bas) pour poser des clés.'));
+    if (!clip) box.append(hint('Ouvrez ou créez une animation (panneau du milieu) pour poser des clés.'));
     // What cannot be animated on this selection is not listed among the rest (ANIMER-1, docs/103):
     // it waits, folded, at the bottom, each line keeping its reason as a tooltip.
     const off = el('details', { className: 'anim-off' });
@@ -716,7 +716,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       keepFocus(root, () => {
         root.replaceChildren();
         if (!bench.room()) {
-          root.append(section('Test des animations', hint('Le niveau joue : le panneau du bas suit l’état des animations et permet de forcer des signaux. « Éditer » rouvre les réglages.')));
+          root.append(section('Test des animations', hint('Le niveau joue : le panneau du milieu suit l’état des animations et permet de forcer des signaux. « Éditer » rouvre les réglages.')));
           return;
         }
         const clip = bench.clip();
