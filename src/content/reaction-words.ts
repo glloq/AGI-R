@@ -1,7 +1,7 @@
 import { inputHeld, isSecondLeaf } from './approach-door';
 import { clerkEvents, clerkEventWords } from './clerk';
 import { CLERK_GESTURES, clerkGestures } from './clerk-gestures';
-import { COMPANION_GESTURES, companionEvents, companionEventWords, companionGestures } from './companion';
+import { canCompanion, COMPANION_GESTURES, companionEvents, companionEventWords, companionGestures } from './companion';
 import { carriable, courierEvents, courierEventWords, courierOrders, courierOrderWords, placeWords } from './couriers';
 import { zPetEvents, zPetEventWords, zPetOrders, zPetOrderWords, zPetGestures } from './z-pet';
 import { Z_PET_GESTURES } from './z-pet-gestures';
@@ -157,10 +157,10 @@ export const linkedInputs = (room: ReactionRoom, entity: Pick<Entity, 'id' | 'me
 export interface Choice<T> { readonly value: string; readonly label: string; make(): T }
 
 /** The actions an object offers, as the verbs of the game (« Ouvrir », « Fermer », « Basculer »…). */
-export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'companion' | 'courier'>): Choice<Step>[] {
+export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'model' | 'mechanism' | 'slime' | 'companion' | 'courier'>): Choice<Step>[] {
   const choices: Choice<Step>[] = [];
   if (entity.slime) for (const order of slimeOrders) choices.push({ value: `slime:${order}`, label: slimeOrderWords[order], make: () => ({ do: 'slime', entity: entity.id, order }) });
-  if (entity.companion) for (const gesture of companionGestures) choices.push({ value: `companion:${gesture}`, label: `Geste : ${COMPANION_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'companion', entity: entity.id, gesture }) });
+  if (entity.companion && canCompanion(entity)) for (const gesture of companionGestures) choices.push({ value: `companion:${gesture}`, label: `Geste : ${COMPANION_GESTURES[gesture].label.toLowerCase()}`, make: () => ({ do: 'companion', entity: entity.id, gesture }) });
   if (entity.courier) {
     const own = room.entities.find(item => item.id === entity.id), load = entity.courier.load ?? (own && carriable(own, room.entities)[0]?.id);
     for (const order of courierOrders) if (order === 'carry' ? load : order !== 'drop' || load) choices.push({ value: `courier:${order}`, label: courierOrderWords[order],
@@ -207,7 +207,7 @@ export function actionKey(step: Step): string {
 }
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
-export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid'>) {
+export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'model' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid'>) {
   const available = item.slime || item.companion || item.courier || (item.mechanism && !isLogic(item.mechanism.type));
   return {
     starts: available && startsReactions(item) ? objectTriggers(item)[0] : item.mechanism ? undefined : objectTriggers(item, room)[0],
@@ -216,7 +216,7 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 }
 
 /** What can trigger a reaction from an object, with the words of its family (§ 9.3); `room`: what the level adds. */
-export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid' | 'armor' | 'modeTraits'>, room?: ReactionRoom): Choice<Trigger>[] {
+export function objectTriggers(entity: Pick<Entity, 'id' | 'model' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid' | 'armor' | 'modeTraits'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
   if (isInteractive(entity) && !isExit(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
@@ -242,7 +242,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
     for (const event of clerkEvents) choices.push({ value: `clerk-${event}`, label: clerkEventWords[event], make: () => ({ on: 'clerk', entity: id, event }) });
   }
   if (entity.companion) {
-    for (const event of companionEvents) choices.push({ value: `companion-${event}`, label: companionEventWords[event], make: () => ({ on: 'companion', entity: id, event }) });
+    for (const event of companionEvents) if (canCompanion(entity) || !(event === 'staggers' || event === 'falls' || event === 'rises')) choices.push({ value: `companion-${event}`, label: companionEventWords[event], make: () => ({ on: 'companion', entity: id, event }) });
   }
   if (entity.courier) {
     for (const event of courierEvents) choices.push({ value: `courier-${event}`, label: courierEventWords[event], make: () => ({ on: 'courier', entity: id, event }) });

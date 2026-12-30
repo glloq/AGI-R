@@ -135,10 +135,9 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Quatre articulations** (`content/body-joints.ts`) : leur corps monte, se cabre, penche et tourne, par-dessus leur trajet. Son bord le plus bas reste au sol (`rendering/kit/body-drive.ts`), et son volume solide ne bouge pas.
 - **Neuf gestes tout faits** (`content/mobile-gestures.ts`) : saluer, oui, non, sursauter, sautiller, pirouette, regarder autour, trembler, bouder. « + Ajouter un geste tout fait » en fait une animation du niveau, à modifier étape par étape.
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
-- Une copie faite dans Meshs n'a pas ces articulations.
+- **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
+- Une copie faite dans Meshs n'a pas ces articulations, et ne remarque pas R-01.
 
 ## 11. Pas encore fait
-
-Les robots mobiles ne remarquent pas R-01 d'eux-mêmes : ils contournent, suivent ou portent.
 
 Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

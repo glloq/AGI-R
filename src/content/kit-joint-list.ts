@@ -1,4 +1,4 @@
-import { CLERK_JOINTS, QUADRUPED_JOINTS, SLIME_JOINTS, Z_PET_JOINTS, type KitJoint } from './kit-joints';
+import { CLERK_JOINTS, QUADRUPED_JOINTS, SLIME_JOINTS, Z_PET_JOINTS, jointTitle, type KitJoint } from './kit-joints';
 import { BODY_TRAVELS, hasBodyJoints } from './body-joints';
 import { MACHINE_JOINTS, type JointedMachine } from './machine-joints';
 
@@ -27,6 +27,9 @@ const machineJoints = (model: JointedMachine): KitJoint[] => MACHINE_JOINTS[mode
 /** The body of a mobile robot, moved whole over its wheels (docs/238 § 10). */
 export const BODY_JOINTS: readonly KitJoint[] = ([['corps-monte', 'Corps, monte', 'y', 'm'], ['corps-cabre', 'Corps, se cabre', 'x', '°'], ['corps-penche', 'Corps, penche', 'z', '°'], ['corps-tourne', 'Corps, tourne', 'y', '°']] as const)
   .map(([id, label, axis, unit]) => ({ id, label, group: 'Corps', axis, from: BODY_TRAVELS[id][0], to: BODY_TRAVELS[id][1], unit, rest: 0 }));
+
+/** The name of the track of one of them. */
+export const bodyTitle = (id: string) => jointTitle(BODY_JOINTS.find(joint => joint.id === id)!);
 
 const kitJointsOf = new Map<string, readonly KitJoint[]>([
   ['clerk-station', CLERK_JOINTS], ['quadruped', QUADRUPED_JOINTS], ['z-pet', Z_PET_JOINTS], ['slime', SLIME_JOINTS], ...(Object.keys(MACHINE_JOINTS) as JointedMachine[]).map(model => [model, hasBodyJoints(model) ? [...BODY_JOINTS, ...machineJoints(model)] : machineJoints(model)] as const),

@@ -450,3 +450,17 @@ test('Personnages : un geste tout fait du robot aspirateur s’ouvre étape par 
   await page.locator('[data-anim-step]').nth(1).click();
   await expect(page.locator('[data-anim-joint="corps-cabre"]:visible')).toHaveCount(1);
 });
+
+test('Personnages : le robot aspirateur remarque R-01, sans les réglages du chien, et l’essai le montre', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="aspirateur"]').click({ timeout: 60_000 });
+  await page.locator('[data-character-behaviour="@nature"]').click();
+  const sheet = page.locator('[data-companion="on"]:visible');
+  await expect(sheet.locator('[data-companion-range]')).toHaveValue('1');
+  await expect(sheet.locator('[data-companion-set="wait"]')).toHaveCount(1);
+  await expect(sheet.locator('[data-companion-set="watch"], [data-companion-set="knock"]')).toHaveCount(0);
+  await page.locator('[data-character-behaviour="@moments"]').click();
+  await expect(page.locator('[data-character-moment="arrives"]:visible').locator('option:checked')).toHaveText(/Sursauter/);
+  await page.locator('[data-character-trial="near"]').click();
+  await expect(page.getByText('Sursauter (Robot aspirateur)').first()).toBeVisible({ timeout: 30_000 });
+});
