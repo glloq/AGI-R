@@ -93,6 +93,7 @@ import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
+import type { OwnMood } from '../content/robot-moods';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
@@ -435,10 +436,14 @@ export function startSession(
     if (moods && reaction && !firstPerson) mood.react(reaction, seconds(), towards);
   };
   /** An author's gesture asked by an animation or a reaction (docs/36 § 12); unknown ids do nothing. */
+  const playOf = (id: string | undefined) => {
+    const made = id && world.room.animations?.gestures?.find(item => item.id === id);
+    return made ? { id: made.id, seconds: gestureDuration(made), pose: (at: number) => gesturePose(made, at), sounds: (from: number, to: number) => gestureSounds(made, from, to) } : undefined;
+  };
+  mood.own = id => playOf(world.room.settings?.robotMoods?.[id as OwnMood]);
   const gesture = (id: string) => {
-    if (!moods || firstPerson) return;
-    const made = world.room.animations?.gestures?.find(item => item.id === id);
-    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
+    const play = moods && !firstPerson && playOf(id);
+    if (play) mood.perform(play, seconds());
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
   let gestureHeard: HeardGesture | undefined;

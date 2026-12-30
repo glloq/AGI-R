@@ -268,3 +268,41 @@ test('Personnages : la conduite de R-01 se règle pour toutes ses formes ou pour
   await drive.locator('[data-robot-drive-reset="speed"]').click();
   await expect(speed).toHaveValue('1.3');
 });
+
+test('Personnages : les réactions et les gestes de R-01 se règlent comme les mouvements des autres', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="@robot"]').click();
+  await expect(page.locator('[data-character-sheet] [data-robot-settings]')).toBeVisible();
+  const list = page.locator('[data-character-moves]'), sheet = page.locator('[data-character-sheet]'), steps = page.locator('[data-anim-steps="gesture"]');
+  // One of its own reactions: the original, then the author's version, its steps and the pose of one.
+  const victory = list.locator('[data-character-built="victory"]');
+  await expect(victory).toContainText('d’origine');
+  await victory.click();
+  await expect(steps).toBeHidden();
+  await sheet.locator('[data-character-modify]').click();
+  await expect(victory).toContainText('modifié');
+  await steps.locator('[data-anim-step="2"]').click();
+  const pose = page.locator('[data-character-pose="2"]'), turn = pose.locator('[data-character-channel="yaw"]');
+  await turn.fill('45');
+  await expect(page.locator('canvas[data-edit-robot-pose]')).toHaveAttribute('data-edit-robot-pose', /^45,/);
+  await expect(turn).toHaveValue('45');
+  const count = await steps.locator('[data-anim-step]').count();
+  await steps.locator('[data-anim-step-add]').click();
+  await expect(steps.locator('[data-anim-step]')).toHaveCount(count + 1);
+  await sheet.locator('[data-character-figure="length"]').fill('3');
+  await expect(steps.locator('[data-anim-step]').last()).toContainText('3 s');
+  await sheet.locator('[data-character-move-remove]').click();
+  await expect(victory).toContainText('d’origine');
+  // A ready-made gesture, added, then played in place of a reaction.
+  await list.locator('[data-character-template="coucou"]').click();
+  await sheet.locator('[data-character-modify]').click();
+  await expect(steps).toContainText('Coucou de la main');
+  await sheet.locator('[data-character-instead]').selectOption('answer');
+  await expect(list.locator('[data-character-built="answer"]')).toHaveAttribute('data-own', /coucou/);
+  // Its settings are one click away, and another character has its own movements.
+  await sheet.locator('[data-character-robot-settings]').click();
+  await expect(page.locator('[data-character-sheet] [data-robot-settings]')).toBeVisible();
+});

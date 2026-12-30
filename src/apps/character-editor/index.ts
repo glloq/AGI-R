@@ -6,7 +6,6 @@ import type { AnimationClip } from '../../content/animation/schema';
 import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type MoveRole } from '../../content/characters';
 import { addMode, layModes, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { amplify, amplitude, builtMoves, castable, extraGestures, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
-import { addGesture, gestureTemplates } from '../../content/animation/gesture-edit';
 import { movesIn } from '../../content/own-moves';
 import { SLIME_GESTURES } from '../../content/slime-gestures';
 import { moveKeys } from '../move-keys';
@@ -22,6 +21,7 @@ import type { AnimationEditor } from '../animation-editor';
 import { removeMove } from '../../content/character-plays';
 import { modeChips, pickMode } from '../character-modes';
 import { withLaser } from '../robot-settings';
+import { robotBody } from './robot';
 import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
@@ -176,6 +176,9 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const own = first === undefined ? undefined : ownOf(entity!, first);
     await loaded.visit({ subject }, clip ?? own);
     if (request !== asked) return;
+    if (subject === undefined && clip === undefined) robot.show();
+    // Its steps are chosen under it: its pose follows here.
+    loaded.gestures.watch(() => { if (on && subject === undefined) robotSteps(); });
     move = clip === undefined ? first : subject === undefined ? undefined : standsFor(entity!, clip, mode)[0]?.id;
     render();
   }
@@ -187,6 +190,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   /** From a state or an animation of the sheet of R-01: its keys, here. The route of an object stays in « Animer ». */
   function animate(clip?: string) {
     if (clip?.startsWith('~')) return openAnimate(clip);
+    if (clip) robot.forget();
     const entity = editor.document?.entities.find(item => item.id === subject);
     if (clip) {
       move = entity && standsFor(entity, clip, mode)[0]?.id;
@@ -312,6 +316,26 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     name.append(el('strong', {}, label), el('small', {}, tag));
     return { line: el('div', { className: 'char-line' }, see, name), name };
   }
+  const robot = robotBody({
+    room: () => editor.document,
+    commit: room => {
+      const done = editor.commit(room);
+      if (done && !editor.robotSelected) editor.selectRobot();
+      return done;
+    },
+    animation: () => animation,
+    openLogic, row,
+    figure: (...args) => figure(...args),
+    render: () => render(),
+  });
+  let stepShown = '';
+  function robotSteps() {
+    robot.follow();
+    const at = animation?.gestures.at, now = `${robot.open}|${at?.id}|${at?.key}`;
+    if (now === stepShown) return;
+    stepShown = now;
+    renderSheet();
+  }
   /** Its moods, then everything its body does, the original movements and those of the author together. */
   function renderMoves() {
     const room = editor.document;
@@ -349,6 +373,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       parts.push(el('h3', {}, 'Comportement'), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
         ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
     }
+    if (!entity) {
+      const settings = button('', () => { if (animation?.clip) animation.close(); robot.choose(undefined); }, 'Départ, formes, conduite, capacités');
+      settings.className = 'char-row';
+      settings.dataset.characterBehaviour = '@settings';
+      settings.setAttribute('aria-pressed', String(robot.open === undefined && !animation?.clip));
+      settings.append(el('strong', {}, 'Ses réglages'), el('small', {}, 'conduite, formes…'));
+      parts.push(el('h3', {}, 'Comportement'), settings);
+    }
     const starters = clipStarters(room), built = entity ? builtMoves(entity) : [];
     const own = new Set(built.map(({ id }) => ownOf(entity!, id)));
     const stands = new Set(entity ? [entity.moves, ...Object.values(entity.modeTraits ?? {}).map(traits => traits.moves)].flatMap(moves => Object.values(moves ?? {})) : []);
@@ -374,13 +406,12 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         name.dataset.characterMove = clip.id;
         lines.push(line);
       }
-      if (!entity && group === 'gesture') for (const { id, label: words } of gestureTemplates) {
-        const { line, name } = row(words, 'd’origine', false, () => robotGesture(id, true), () => robotGesture(id, false), `${words}\nEn faire une animation de R-01`);
-        name.dataset.characterGesture = id;
-        lines.push(line);
+      if (!entity) {
+        lines.unshift(...robot.lines(room, group));
+        if (group === 'move' ? !lines.length : group !== 'gesture') { if (lines.length) parts.push(el('h3', {}, label), ...lines); continue; }
       }
       if (group === 'look' || (!lines.length && entity && !rolesOf(entity).includes(role))) { if (lines.length) parts.push(el('h3', {}, label), ...lines); continue; }
-      const plus = button('+', () => newMove(role), `Ajouter : ${label.toLowerCase()}`);
+      const plus = button('+', () => (entity ? newMove(role) : robot.add()), `Ajouter : ${label.toLowerCase()}`);
       plus.dataset.characterMoveNew = role;
       plus.setAttribute('aria-label', `Ajouter : ${label.toLowerCase()}`);
       parts.push(el('h3', { className: 'char-role' }, label, plus), ...lines);
@@ -400,16 +431,6 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       parts.push(pick);
     }
     moves.replaceChildren(...parts);
-  }
-  /** One of the ready-made gestures of R-01: tried, or laid in an animation of its own to change it. */
-  function robotGesture(id: string, open: boolean) {
-    const room = editor.document, template = gestureTemplates.find(item => item.id === id);
-    const added = room && addGesture(room.animations?.gestures, template);
-    if (!room || !template || !added || typeof added === 'string') return;
-    const made = newClip(room.animations, template.label, { duration: template.keys.at(-1)!.t, end: 'reset', role: 'action', owner: '@robot', tracks: [{ id: 'robot', type: 'robot', enabled: true, actions: [{ t: 0, do: 'gesture', gesture: added.id }] }] });
-    const animations = { ...addClip(room.animations, made), gestures: added.gestures };
-    if (!open) animation?.demo({ ...room, animations }, made.id);
-    else if (editor.commit({ ...room, animations })) animate(made.id);
   }
 
   // ---- The sheet ----
@@ -760,13 +781,16 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const same = key === shown;
     const active = right.contains(document.activeElement) || more.contains(document.activeElement) ? document.activeElement : null;
     // A figure being typed keeps its field: its own section already follows the change.
-    if (same && editor.robotSelected && active instanceof HTMLInputElement && (active.type === 'number' || active.type === 'text')) return;
+    if (same && editor.robotSelected && robot.open === undefined && active instanceof HTMLInputElement && (active.type === 'number' || active.type === 'text')) return;
     const focus = same && active ? signature(active) : undefined;
     const kept = new Map(same ? [...(editor.robotSelected ? right.querySelectorAll('details') : [])].map(fold => [fold.querySelector('summary')?.textContent ?? '', fold.open] as const) : []);
     const scroll = same ? right.scrollTop : 0;
     shown = key;
-    more.hidden = !on || editor.robotSelected;
-    if (editor.robotSelected) right.replaceChildren(robotSettings(room, {
+    const body = editor.robotSelected ? robot.sheet(room) : undefined;
+    more.hidden = !on || (editor.robotSelected && !body);
+    if (on) shell.dataset.characters = body ? 'body' : 'sheet';
+    if (body) { right.replaceChildren(...body); more.replaceChildren(...robot.pose(room)); }
+    else if (editor.robotSelected) right.replaceChildren(robotSettings(room, {
       document: () => editor.document,
       commit: next => {
         const done = editor.commit(next);
@@ -836,7 +860,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     toggle.setAttribute('aria-pressed', String(on));
     left.hidden = right.hidden = !on;
-    more.hidden = !on || editor.robotSelected;
+    more.hidden = !on || (editor.robotSelected && robot.open === undefined);
     if (on) shell.dataset.characters = 'sheet'; else delete shell.dataset.characters;
     if (on) await show(clip);
   }

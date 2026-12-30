@@ -75,3 +75,13 @@
 .char-behaviour > section { border-top: 1px solid #3d535e; padding-top: 8px; margin: 0; }
 .char-behaviour .char-shared { color: var(--muted); font-size: .78rem; text-transform: uppercase; }
 .studio-shell[data-characters] .char-behaviour label.checkbox { display: flex; align-items: center; gap: 6px; }
+/* R-01 (docs/238 § 4): the steps of its gesture alone; the pane « Gestes » behind « Réglages fins ». */
+.anim-dock[data-anim-gesture]:not([data-anim-gesture=""]) .anim-bar,
+.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="none"]) .anim-body { display: none !important; }
+.anim-dock[data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-gesture="none"] .anim-message::before { content: 'Choisissez un mouvement à gauche : ▶ le montre, son nom l’ouvre.'; }
+.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="fine"]) .anim-message:empty::before { content: 'Espace : voir le geste. Une étape, puis les curseurs de droite.'; }
+.studio-shell[data-characters="body"] .studio-right > .anim-inspector { display: none !important; }
+.anim-steps-head [data-anim-steps-fine] { margin-left: auto; }
+.char-pose .char-fold { display: grid; gap: 6px; }
+.char-pose .char-fold > .hint { margin: 0 0 4px; }
+.char-right .char-pose .char-figure { grid-template-columns: 88px minmax(0, 1fr) 52px; line-height: 1.15; margin: 5px 0; }

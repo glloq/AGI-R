@@ -1,6 +1,8 @@
 import { setKey } from '../../content/animation/edit';
 import type { AnimationClip } from '../../content/animation/schema';
 import { trackValueAt } from '../../runtime/animation/compile';
+import { insertGestureKey } from '../../content/animation/gesture-edit';
+import type { RobotGesture } from '../../content/animation/gesture';
 import { button, el } from '../dom';
 import { tidy } from './fields';
 
@@ -43,11 +45,11 @@ export const removeStep = (clip: AnimationClip, time: number): AnimationClip => 
   return track.type === 'keys' && keys.length && keys.length < track.keys.length ? { ...track, keys } : track;
 }) });
 
+const seconds = (t: number) => `${tidy(Math.round(t * 100) / 100).replace('.', ',')} s`;
 /** The steps of the movement open, as cards over its tracks. */
 export function stepsBar(host: { clip(): AnimationClip | undefined; time(): number; seek(time: number): void; play(): void; change(change: (clip: AnimationClip) => AnimationClip, text: string): boolean }) {
   const root = el('div', { className: 'anim-steps', hidden: true });
   root.dataset.animSteps = '';
-  const seconds = (t: number) => `${tidy(Math.round(t * 100) / 100).replace('.', ',')} s`;
   function mark() {
     const clip = host.clip(), at = clip ? stepAt(stepsOf(clip), host.time()) : -1;
     root.querySelectorAll<HTMLElement>('[data-anim-step]').forEach((card, index) => card.setAttribute('aria-pressed', String(index === at)));
@@ -86,6 +88,38 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
       root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${clip.label} »`), el('small', {}, clip.loop === 'none' ? 'une fois' : 'en boucle')),
         el('div', { className: 'anim-steps-cards' }, ...(cards.length ? cards : [el('small', {}, 'Aucune étape encore : bougez une pièce à droite, elle fait la première.')]), add, remove));
       mark();
+    },
+  };
+}
+
+/** The same cards for a gesture of R-01: its keys are its steps, its whole pane folded under them. */
+export function gestureBar(host: { seek(key: number): void; play(): void; change(next: RobotGesture | string, text: string, key: number): void; fine(): boolean; setFine(open: boolean): void }) {
+  const root = el('div', { className: 'anim-steps', hidden: true });
+  root.dataset.animSteps = 'gesture';
+  return {
+    root,
+    render(gesture: RobotGesture | undefined, key: number) {
+      root.hidden = !gesture;
+      if (!gesture) return root.replaceChildren();
+      const { keys } = gesture, at = Math.min(key, keys.length - 1);
+      const see = button('▶ Voir', () => host.play(), 'Jouer le geste (Espace)');
+      see.dataset.animStepsPlay = '';
+      const more = button(host.fine() ? 'Moins de réglages' : 'Réglages fins', () => host.setFine(!host.fine()), 'Les courbes, les sons, « Viser » et « Poser » dans la vue, l’échange de gestes');
+      more.dataset.animStepsFine = '';
+      more.setAttribute('aria-expanded', String(host.fine()));
+      const cards = keys.map(({ t, sound }, index) => {
+        const card = button('', () => host.seek(index), `Étape ${index + 1}, à ${seconds(t)} : sa pose se règle à droite`);
+        card.append(el('strong', {}, `${index + 1}${sound ? ' ♪' : ''}`), el('small', {}, seconds(t)));
+        card.dataset.animStep = String(index);
+        card.setAttribute('aria-pressed', String(index === at));
+        return card;
+      });
+      const add = button('+ Étape', () => { const made = insertGestureKey(gesture, at); if (typeof made === 'string') host.change(made, '', at); else host.change(made.gesture, `Étape ajoutée à ${seconds(made.gesture.keys[made.index]!.t)} : réglez sa pose à droite.`, made.index); }, 'Une étape de plus après celle-ci, dans la même pose');
+      add.dataset.animStepAdd = '';
+      const remove = button('Retirer', () => host.change({ ...gesture, keys: keys.filter((_, index) => index !== at) }, `Étape à ${seconds(keys[at]!.t)} retirée.`, Math.max(0, at - 1)), 'Retirer l’étape choisie');
+      remove.dataset.animStepRemove = '';
+      remove.disabled = keys.length < 3;
+      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${gesture.label} »`), more), el('div', { className: 'anim-steps-cards' }, ...cards, add, remove));
     },
   };
 }

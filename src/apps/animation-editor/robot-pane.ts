@@ -11,7 +11,7 @@ import { icon } from '../icons';
 import { iconButton, keepFocus, numberInput, selectField, tidy } from './fields';
 import { ROBOT_HINTS, ROBOT_LABELS, actionFields, actionSummary, defaultAction } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
-import { mountGestures } from './gesture-pane';
+import { mountGestures, type GesturePanel } from './gesture-pane';
 import { ports } from '../../content/room';
 import { routeMarks, type RouteMark } from './guides';
 
@@ -29,7 +29,7 @@ const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillé
  * the robot track is made when the animation has none. The data are the robot track's: the
  * timeline and the inspector show the same actions.
  */
-export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(): void; perform(gesture: string): void; react(mood: MoodId): void } {
+export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { readonly gestures: GesturePanel; rest(): void; perform(gesture: string): void; react(mood: MoodId): void } {
   const gestures = mountGestures(bench);
   let rareOpen = false;
   const robotTrack = (clip: AnimationClip | undefined) => clip?.tracks.find((track): track is RobotTrack => track.type === 'robot');
@@ -449,6 +449,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
   }
 
   return {
+    gestures,
     render() {
       dragDestinations();
       keepFocus(root, () => {
@@ -456,6 +457,8 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
         const room = bench.room();
         if (!room) return;
         const clip = bench.clip();
+        // « Personnages », a gesture of its body: its own pane, nothing of an animation.
+        if (!clip && bench.robotVisit) return gestures.render(root);
         if (!clip) {
           const create = button('Nouvelle animation du robot', () => bench.createClip('robot'), 'Une animation avec sa piste « Robot », prête à recevoir des actions.');
           create.dataset.animRobotNew = '';

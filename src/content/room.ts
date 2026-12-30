@@ -35,6 +35,7 @@ import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DEL
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { robotDriveSchema } from './robot-drive';
+import { robotMoodsSchema } from './robot-moods';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -1717,6 +1718,8 @@ export const roomDocumentSchema = z.strictObject({
     robotModes: z.optional(robotModesSchema),
     /** How R-01 drives here (docs/238 § 4). Absent: as always. */
     robotDrive: z.optional(robotDriveSchema),
+    /** The gestures of the level R-01 plays in place of its own reactions (docs/238 § 4). Absent: its own. */
+    robotMoods: z.optional(robotMoodsSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**

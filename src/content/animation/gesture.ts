@@ -12,7 +12,7 @@ import { animationCues } from './cues';
  * at rest there), and optionally a sound heard as the key is reached (presentation as well). Every channel is bounded so that no gesture can push the head into the hull or a
  * ceiling, or tip the robot further than its suspension does on a step.
  */
-export const GESTURE_LIMITS = { gestures: 16, keys: 16, duration: 10 } as const;
+export const GESTURE_LIMITS = { gestures: 32, keys: 16, duration: 10 } as const;
 
 export interface GestureChannel {
   readonly id: GestureChannelId;

@@ -185,7 +185,7 @@ interface Playing {
   readonly side: number;
   /** Surprise: head turn towards the source (radians, relative to the body). */
   readonly towards?: number;
-  /** `gesture`: the author's gesture being played. */
+  /** `gesture`: the author's gesture being played; on another mood, the gesture played in its place. */
   readonly gesture?: GesturePlay;
 }
 
@@ -216,7 +216,7 @@ const blink = (t: number, at: number, width = 0.08) => bell(clamp01((t - at) / w
  * (radians, relative to the body): a surprise turns it towards the source from there.
  */
 export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPose {
-  if (playing.id === 'gesture') return playing.gesture ? playing.gesture.pose(Math.min(seconds, playing.gesture.seconds)) : NEUTRAL_MOOD;
+  if (playing.gesture) return playing.gesture.pose(Math.min(seconds, playing.gesture.seconds));
   const duration = MOOD_DURATIONS[playing.id];
   const t = duration ? clamp01(seconds / duration) : 1;
   const side = playing.side;
@@ -413,6 +413,8 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     }
     case 'off':
       return OFF_POSE;
+    default:
+      return NEUTRAL_MOOD;
   }
 }
 
@@ -478,6 +480,8 @@ export class RobotMood {
   /** Instants of the recent failures (E3), and whether the next failure ends in discouragement. */
   private failures: number[] = [];
   private discouraging = false;
+  /** The gesture of the level played in place of a reaction (docs/238 § 4); none: its own. */
+  own?: (id: MoodId) => GesturePlay | undefined;
 
   constructor(public settings: MoodSettings, now = 0, seed = 1) {
     this.lastInput = now;
@@ -491,7 +495,7 @@ export class RobotMood {
 
   /** The author's gesture playing now, with its start (undefined: none, or cut short by another mood). */
   get gesture(): { play: GesturePlay; start: number } | undefined {
-    return this.playing?.id === 'gesture' && this.playing.gesture ? { play: this.playing.gesture, start: this.playing.start } : undefined;
+    return this.playing?.gesture ? { play: this.playing.gesture, start: this.playing.start } : undefined;
   }
 
   /**
@@ -654,7 +658,7 @@ export class RobotMood {
 
   private play(id: MoodId, now: number, towards?: number) {
     this.from = { pose: this.at(now), start: now };
-    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards };
+    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards, gesture: this.own?.(id) };
   }
 
   private stop(now: number) {
@@ -666,7 +670,7 @@ export class RobotMood {
   private finish(now: number) {
     const playing = this.playing;
     if (!playing) return;
-    const duration = playing.id === 'gesture' ? playing.gesture?.seconds ?? 0 : MOOD_DURATIONS[playing.id];
+    const duration = playing.gesture?.seconds ?? MOOD_DURATIONS[playing.id];
     if (duration === undefined || now - playing.start < duration) return;
     if (this.discouraging && FAILURES.has(playing.id)) {
       // The failure shown, the discouragement follows it (blended: it starts from the hung head).
@@ -680,7 +684,7 @@ export class RobotMood {
       this.playing = { ...playing, id: next, start: now };
     } else {
       // An author's gesture may end away from rest (an arm still up): the robot comes back from there.
-      const last = playing.id === 'gesture' ? this.at(now) : undefined;
+      const last = playing.gesture ? this.at(now) : undefined;
       this.playing = undefined;
       this.from = { pose: last ?? this.at(now), start: now };
     }

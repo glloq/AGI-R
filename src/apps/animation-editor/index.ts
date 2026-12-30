@@ -1,4 +1,4 @@
-import { stepsBar } from './steps';
+import { gestureBar, stepsBar } from './steps';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
 import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
@@ -9,7 +9,9 @@ import { designProfileOf } from '../../content/resources/profile';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
-import { gestureDuration } from '../../content/animation/gesture';
+import { gestureDuration, type RobotGesture } from '../../content/animation/gesture';
+import { updateGesture } from '../../content/animation/gesture-edit';
+import type { MoodId } from '../../runtime/robot-mood';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
@@ -212,6 +214,21 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** « Personnages »: the steps of the movement, over its tracks. */
   const steps = stepsBar({ clip: () => clip(), time: () => time, seek: at => { if (preview?.running) preview.pause(); seek(at); }, play: () => q<HTMLButtonElement>('[data-anim-go="play"]').click(), change: (change, text) => changeClip(change, text) });
   heads.parentElement!.before(steps.root);
+  /** The same for a gesture of R-01, over its pane. */
+  const gestureSteps = gestureBar({
+    seek: key => { robotPane.gestures.open(robotPane.gestures.at.id, key); render(); },
+    play: () => gesturePlay(),
+    change: (next, text, key) => {
+      if (typeof next === 'string') return report(next);
+      const id = robotPane.gestures.at.id, made = updateGesture(animations().gestures, id ?? '', () => next);
+      if (typeof made === 'string') return report(made);
+      robotPane.gestures.open(id, key);
+      changeAnimations({ ...animations(), gestures: made }, text);
+    },
+    fine: () => fine,
+    setFine: open => { fine = open; applyLayout(); render(); },
+  });
+  q('[data-anim-body]').before(gestureSteps.root);
   const addSelect = q<HTMLSelectElement>('[data-anim-add]');
   const lifetime = new AbortController();
   const ownPrefs = loadPrefs();
@@ -745,6 +762,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function play() {
+    if (robotVisit() && !clip()) return gesturePlay();
     setLive(false);
     if (demoing) rebuildPreview();
     const current = clip();
@@ -1201,7 +1219,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** The platform whose route is open in the library (lot PF-5). */
   let routeOpen: string | undefined;
 
+  // « Personnages », R-01: a gesture of its body in place of an animation (docs/238 § 4).
+  const robotVisit = () => visit !== undefined && visit.subject === undefined;
+  let watched: (() => void) | undefined;
+  /** The whole pane of the gesture (curves, sounds, « Viser », « Poser ») under its steps. */
+  let fine = false;
+  const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
+  function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
+
   function openClip(id: string | undefined) {
+    if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
     if (preview?.running) preview.pause();
     if (pending.size) pending.clear();
     cameraDraft = undefined;
@@ -1267,7 +1294,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const bench: Workbench = {
     editor,
     get characterVisit() { return visit?.subject !== undefined; },
-    get robotVisit() { return visit !== undefined && visit.subject === undefined; },
+    get robotVisit() { return robotVisit(); },
     session: lab.session,
     room, animations, clip, track,
     selection: () => selection,
@@ -1581,6 +1608,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function renderHeads() {
     heads.replaceChildren(goToField);
     steps.render(visit?.subject !== undefined);
+    gestureSteps.render(gestureOpen(), robotPane.gestures.at.key);
     const current = room();
     const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
@@ -1681,6 +1709,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else if (tab === 'diagnostic') diagnostics.render();
     cameraTool.refresh();
     drawGuides();
+    dock.dataset.animGesture = gestureOpen() ? fine ? 'fine' : 'steps' : robotVisit() && !clip() ? 'none' : '';
+    watched?.();
   }
 
   /** Follows the editor: document, selection, mode (edit or test) and session may have changed. */
@@ -1865,7 +1895,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const side = editor.editing && prefs.place === 'side' && !stacked;
     viewPlace.set(side ? 'side' : 'centre');
     shell.toggleAttribute('data-anim-side', side);
-    const dockHeight = side ? available : dockFolded() ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
+    const dockHeight = side ? available : dockFolded() ? 46 : robotVisit() && !clip() && !(fine && gestureOpen()) ? gestureOpen() ? 150 : 44 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
     shell.style.setProperty('--anim-dock', `${dockHeight}px`);
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);
@@ -2003,7 +2033,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       applyLayout();
       applyView();
       fitTimeline();
-      if (as) return tell(clip() ? '' : as.subject === undefined ? 'Composez un geste de R-01 plus bas, ou créez une animation (+).' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
+      if (as) return tell(clip() || as.subject === undefined ? '' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
       return;
@@ -2071,8 +2101,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (on && (!visit || visit.subject !== as.subject)) await setOn(false);
       if (!on) await setOn(true, as);
       // Of another character, the atelier chooses the movement shown.
-      const first = as.subject === undefined ? clipOf ?? clipId ?? visitClips()[0]?.id : clipOf;
-      openClip(first);
+      openClip(clipOf);
     },
     /** A new empty animation, opened. */
     create: () => q<HTMLButtonElement>('[data-anim-new]').click(),
@@ -2088,6 +2117,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       lab.session().edit.animation(preview.engine, onTick);
       preview.play(id, 'isolated');
       wasRunning = demoing = true;
+    },
+    /** The gestures of R-01, shown and tried on it alone. */
+    gestures: {
+      open(id: string | undefined, key?: number) {
+        if (!on) return;
+        robotPane.gestures.open(id, key);
+        if (clip()) openClip(undefined); else { applyLayout(); render(); }
+      },
+      get at() { return robotPane.gestures.at; },
+      demo: (gesture: RobotGesture) => { if (on) robotPane.gestures.demo(gesture); },
+      react: (mood: MoodId) => { if (on) robotPane.gestures.react(mood); },
+      pose: (gesture: RobotGesture, key: number) => { if (on) robotPane.gestures.pose(gesture, key); },
+      /** Told after each drawing of the panel: the key shown may have changed. */
+      watch: (told: (() => void) | undefined) => { watched = told; },
     },
     /** No animation open: the character as it stands. */
     close: () => { if (on) openClip(undefined); },
