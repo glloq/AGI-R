@@ -31,7 +31,7 @@ export function musicPanel(
   music: Music | undefined,
   light: boolean,
   change: (next: Music | undefined) => void,
-  listen: { readonly playing: boolean; toggle(music: Music): void; follow(music: Music): void; /** The player's progress it is heard at; undefined: every track. */ readonly stage: number | undefined; hearAt(stage: number | undefined): void },
+  listen: { readonly playing: boolean; toggle(music: Music): void; follow(music: Music): void; /** The player's progress it is heard at; undefined: every track. */ readonly stage: number | undefined; hearAt(stage: number | undefined): void; openObjectives?(): void },
   keyed: <T extends HTMLElement>(control: T, key: string) => T,
   /** The list of ready tunes, kept by the workshop from one drawing to the next. */
   tunes: HTMLElement,

@@ -4,7 +4,7 @@ import { roomSchema } from '../src/content/room-migrations';
 import type { Step } from '../src/content/reactions';
 import { applyModel, reactionModels } from '../src/content/reaction-models';
 import {
-  commandableInputs, freshId, objectActions, objectRoles, objectTriggers, reactionSentence, reactionsCommanding, reactionsOf, reactionWarnings, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+  commandableInputs, conditionText, freshId, objectActions, objectRoles, objectTriggers, reactionSentence, reactionsCommanding, reactionsOf, reactionWarnings, sentenceParts, stepFamily, stepText, toId, triggerFamily, triggerText,
 } from '../src/content/reaction-words';
 import { reactionsLabRoom } from './fixtures/scenes/reactions-lab';
 import { labObjectives, withLabObjectives } from './fixtures/scenes/sandbox-objectives';
@@ -39,6 +39,18 @@ test('choix : un interrupteur s’actionne, une plaque détecte ; une entrée re
   expect(objectActions(room, find('d')).map(item => item.label)).toEqual(['Ouvrir', 'Fermer', 'Basculer', 'Donner une impulsion']);
   const wired = base({}, [{ from: 's', to: 'd' }]);
   expect(commandableInputs(wired, wired.entities.find(item => item.id === 'd')!)).toEqual([]);
+});
+
+test('zone : la phrase dit où entre R-01, pas ce que la zone détecte', () => {
+  const zone = (id: string, label: string, mechanism: Record<string, unknown> = {}) => ({ id, label, position: [2, 0.5, 2], size: [1, 1, 1], color: '#888888', solid: false, mechanism: { type: 'zone', ...mechanism } });
+  const room = base({ entities: [zone('z', 'Pièce · Cuisine'), zone('y', 'Quai'), zone('v', 'Garage', { vehicle: 'any' })] });
+  const said = (trigger: Parameters<typeof triggerText>[1]) => triggerText(room, trigger);
+  expect(said({ on: 'turns-on', entity: 'z' })).toBe('R-01 entre dans « Cuisine »');
+  expect(said({ on: 'turns-off', entity: 'y' })).toBe('R-01 sort de « Quai »');
+  expect(said({ on: 'held', entity: 'y', seconds: 2 })).toBe('R-01 reste dans « Quai » depuis 2 s');
+  expect(said({ on: 'turns-on', entity: 'v' })).toBe('« Garage » détecte');
+  expect(conditionText(room, { mode: 'all', terms: [{ entity: 'z', is: false }] })).toBe('R-01 n’est pas dans « Cuisine »');
+  expect(objectTriggers(room.entities[0]!).map(item => item.label)).toEqual(['voit R-01 entrer', 'voit R-01 sortir', 'voit R-01 depuis…']);
 });
 
 test('identifiants : un nom devient un identifiant libre', () => {

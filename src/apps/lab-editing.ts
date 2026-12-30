@@ -224,7 +224,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
+  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic, openObjectives: () => void openLevel('objectives') })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
