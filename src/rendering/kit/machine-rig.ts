@@ -1,7 +1,9 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { isBodyJoint } from '../../content/body-joints';
 import type { MachineJoint } from '../../content/machine-joints';
 import type { PartShape } from '../../content/parts';
 import { beaconLamps, fittingsMesh } from './fittings';
+import { BodyDrive } from './body-drive';
 import { JointDrive } from './joint-drive';
 import { Mesher, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, shades, skin, type Builder } from './parts';
@@ -150,6 +152,8 @@ export class Machine implements KitRig {
   private readonly hand = new Vector3();
   /** The joints an animation holds, once one does (lot JOINTS-1). */
   private held: JointDrive | undefined;
+  /** The body of a mobile robot, once an animation moves it whole (docs/238 § 10). */
+  private whole: BodyDrive | undefined;
 
   constructor(private readonly model: Model, private readonly joints: readonly MachineJoint[], private readonly spec: KitRigSpec) {
     const parts = model.build(spec.color, spec.shape);
@@ -171,6 +175,7 @@ export class Machine implements KitRig {
   }
 
   pose(id: string, share: number) {
+    if (this.model.does === 'travels' && isBodyJoint(id)) { (this.whole ??= new BodyDrive(this.spec.size)).drive(id, share, this.spec.limits); return; }
     if (!this.held && this.joints.length) {
       const rest = this.frames.map(() => new Matrix4());
       this.model.pose(REST, rest);
@@ -180,6 +185,7 @@ export class Machine implements KitRig {
   }
 
   release(id: string) {
+    if (this.whole && isBodyJoint(id)) this.whole.drive(id, undefined, undefined);
     this.held?.drive(id);
   }
 
@@ -215,11 +221,12 @@ export class Machine implements KitRig {
       if (work.hand && this.model.does === 'reaches') moved = this.reach(object, work.hand, passed) || moved;
     }
     moved = this.held?.step(passed) || moved;
+    moved = this.whole?.step(passed) || moved;
     if (!moved) return false;
     this.body.settle();
     this.model.pose(state, this.frames);
     this.held?.apply(this.frames);
-    for (const frame of this.frames) frame.premultiply(this.fit.matrix);
+    for (const frame of this.frames) { frame.premultiply(this.fit.matrix); if (this.whole) frame.premultiply(this.whole.matrix); }
     this.body.draw();
     return true;
   }

@@ -2,6 +2,8 @@ import { addClip, layParts, newClip, type PartKeys } from './animation/edit';
 import type { AnimationClip } from './animation/schema';
 import type { MoveRole } from './characters';
 import { withTraits } from './character-modes';
+import { hasBodyJoints } from './body-joints';
+import { MOBILE_GESTURES } from './mobile-gestures';
 import { mobileRobot } from './mobile-robots';
 import { GOES, movesIn, RESTS } from './own-moves';
 import { puppetOf } from './puppets';
@@ -73,8 +75,9 @@ export function builtMoves(entity: Entity): BuiltMove[] {
   return found;
 }
 
-/** Gestures of no moment of its own, to make an animation from: those of a slime. */
-export const extraGestures = (entity: Entity): readonly (readonly [id: string, label: string])[] => (entity.slime ? Object.entries(SLIME_GESTURES).map(([id, { label }]) => [id, label] as const) : []);
+/** Gestures of no moment of its own, to make an animation from: those of a slime, of a robot on wheels. */
+export interface ExtraGesture { readonly label: string; readonly seconds: number; readonly loop?: true }
+export const extraGestures = (entity: Entity): readonly (readonly [id: string, gesture: ExtraGesture])[] => (entity.slime ? Object.entries(SLIME_GESTURES) : mobileRobot(entity) && hasBodyJoints(entity.model) ? Object.entries(MOBILE_GESTURES) : []);
 
 /** The movements an animation stands for on this character, in the mode shown (undefined: in every mode). */
 export const standsFor = (entity: Entity, clip: string, mode?: string): BuiltMove[] => {

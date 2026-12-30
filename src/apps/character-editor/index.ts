@@ -12,7 +12,6 @@ import { lives } from '../../content/character-life';
 import { layTemper, temperOf, tempersOf, type TemperId } from '../../content/character-tempers';
 import { clipUses } from '../../content/clip-uses';
 import { movesIn, standIns } from '../../content/own-moves';
-import { SLIME_GESTURES } from '../../content/slime-gestures';
 import { moveKeys } from '../move-keys';
 import { entityMotions } from '../../content/clerk-copy';
 import type { LogicOpen } from '../../content/level-logic';
@@ -496,11 +495,11 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     const extras = entity ? extraGestures(entity) : [];
     if (entity && extras.length) {
-      const pick = el('select', {}, new Option('+ Ajouter un geste tout fait…', ''), ...extras.map(([id, label]) => new Option(label, id)));
+      const pick = el('select', {}, new Option('+ Ajouter un geste tout fait…', ''), ...extras.map(([id, { label }]) => new Option(label, id)));
       pick.setAttribute('aria-label', 'Ajouter un geste tout fait');
       pick.dataset.characterMoveFrom = '';
       pick.onchange = () => void (async () => {
-        const id = pick.value, gesture = SLIME_GESTURES[id as keyof typeof SLIME_GESTURES] as { readonly label: string; readonly seconds: number; readonly loop?: true };
+        const id = pick.value, gesture = extras.find(([key]) => key === id)![1];
         pick.value = '';
         const keys = await moveKeys(entity, id), now = editor.document;
         const made = now && moveClip(now, entity, { ...gesture, role: 'action' }, keys, mode);
