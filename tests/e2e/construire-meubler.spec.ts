@@ -53,6 +53,12 @@ test('les meubles d’un tirage sont reconnus dans le Lab rouvert', async ({ pag
   await page.goto('about:blank');
   await openTestRoom(page, saved, { atelier: 'construire' });
   await chooseRoom();
+  // The other theme takes the place of the first, known again: no desk is left.
+  await part.locator('[data-room-furnish="break"]').click();
+  await expect(message(page)).toHaveText(/^Pièce meublée/);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: test.info().outputPath('pause.png') });
   await part.locator('[data-room-furnish-clear]').click();
   await expect(message(page)).toHaveText(/^Meubles retirés/);
+  await expect(page.locator('[data-room-furnish-clear]')).toBeHidden();
 });

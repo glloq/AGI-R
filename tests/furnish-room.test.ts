@@ -3,6 +3,7 @@ import { forgetMarks, keepMarks, keptMarks } from '../src/apps/furnish-marks';
 import { describe, expect, it } from 'vitest';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { FURNISH_THEMES, PASSAGE, drawnGroups, furnishRoom, untouched } from '../src/content/furnish-room';
+import type { FurnishTheme } from '../src/content/furnish-themes';
 import { applyFloorPlan, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
 import { complexeRoom } from '../src/content/maps/complexe';
@@ -22,8 +23,8 @@ function level(width: number, depth: number): { room: Room; id: string } {
   return { room: currentRoomSchema.parse(applyFloorPlan({ ...buildTemplate('empty', { width: 4, depth: 4, height: 2.6 }), entities: [] }, linkRoom(floorPlanSchema.parse(made.plan), made.id, 'door').plan)) as Room, id: first.id };
 }
 const seeds = Array.from({ length: 12 }, (_, k) => k * 7919 + 1);
-const draw = (room: Room, id: string, seed: number) => {
-  const made = furnishRoom(room, id, office, seed);
+const draw = (room: Room, id: string, seed: number, theme: FurnishTheme = office) => {
+  const made = furnishRoom(room, id, theme, seed);
   if ('reason' in made) throw new Error(made.reason);
   return made;
 };
@@ -44,16 +45,16 @@ function walk(room: Room, from: readonly [number, number], width: number) {
   return (x: number, z: number) => seen.has(key(Math.round(x * 10), Math.round(z * 10)));
 }
 
-describe('meubler une pièce en bureau', () => {
-  for (const [width, depth] of [[3, 3], [5, 4], [8, 6], [12, 9]] as const) it(`respecte la pièce de ${width} × ${depth} m à chaque tirage`, () => {
+describe('meubler une pièce par thème', () => {
+  for (const theme of Object.values(FURNISH_THEMES)) for (const [width, depth] of [[3, 3], [5, 4], [8, 6], [12, 9]] as const) it(`${theme.label} : respecte la pièce de ${width} × ${depth} m à chaque tirage`, () => {
     const { room, id } = level(width, depth);
     const target = room.floorPlan!.rooms.find(item => item.id === id)!;
     const door = room.floorPlan!.doors[0]!;
     for (const seed of seeds) {
-      const made = draw(room, id, seed);
+      const made = draw(room, id, seed, theme);
       expect(currentRoomSchema.safeParse(made.room).success).toBe(true);
       const added = made.room.entities.filter(item => made.added.includes(item.id));
-      expect(added.length).toBeLessThanOrEqual(office.most);
+      expect(added.length).toBeLessThanOrEqual(theme.most);
       expect(new Set(made.room.entities.map(item => item.id)).size).toBe(made.room.entities.length);
       for (const item of added) {
         expect(inRoom(target, item.position[0], item.position[2]), item.id).toBe(true);

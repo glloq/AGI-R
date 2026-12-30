@@ -216,9 +216,9 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   const palette = pick(theme.palettes);
 
   /** The objects of a part standing at `x`, `z` (the middle of its foot), facing `yaw`. */
-  function make(part: UnitPart, x: number, z: number, yaw: number): Entity[] {
+  function make(part: UnitPart, x: number, z: number, yaw: number, under?: Entity): Entity[] {
     const size = part.size;
-    const color = part.tint ? palette[part.tint] : undefined;
+    const color = part.color ?? (part.tint ? palette[part.tint] : undefined);
     if (part.garnish) {
       const key = `dressed-${part.model}`;
       let serial = 1;
@@ -231,6 +231,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     let piece = createPiece({ entities: [...ids].map(id => ({ id })) as Entity[] }, `kit:${part.model}`);
     piece = rotateEntity({ ...piece, size: [...size], ...(color ? { color } : {}) }, yaw);
     if (part.lean) piece = turnEntity(piece, Math.round(between(-part.lean, part.lean)));
+    if (part.up !== undefined && under) return [{ ...piece, solid: false, castShadow: true, parent: under.id, position: [round(x), round(floor + part.up + size[1] / 2), round(z)] }];
     const y = part.wall === undefined ? floor + size[1] / 2 : Math.min(floor + part.wall, ceiling - size[1] / 2 - 0.1);
     return [{ ...piece, position: [round(x), round(y), round(z)] }];
   }
@@ -244,7 +245,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     for (const part of parts) {
       const slack = part.slack ?? 0;
       const [dx, dz] = turned(part.at[0] + between(-slack, slack), part.at[1] + (slack ? between(0, slack) : 0), yaw);
-      const objects = make(part, x + dx, z + dz, (yaw + (part.yaw ?? 0)) % 4);
+      const objects = make(part, x + dx, z + dz, (yaw + (part.yaw ?? 0)) % 4, made[0]);
       for (const item of objects) for (const id of [item.id, item.assembly]) if (id && !ids.has(id)) { ids.add(id); fresh.push(id); if (id === item.assembly) assemblies.add(id); }
       made.push(...objects);
       for (const item of objects) if (item.solid && !item.parent) boxes.push(boxOfBody(item));

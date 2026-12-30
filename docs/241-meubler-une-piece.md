@@ -1,12 +1,12 @@
 # Meubler une pièce par thème
 
-30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Un seul thème pour commencer : Bureau.
+30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Deux thèmes : Bureau et Salle de pause.
 
 ## Gestes
 
 Outils › Pièces, choisir une pièce, partie « Meubler » de l'inspecteur.
 
-- **Bureau** remplit la pièce. **Autre tirage** la dispose autrement. **Retirer ces meubles** la vide. Chaque clic s'annule d'un Ctrl+Z.
+- **Bureau** ou **Salle de pause** remplit la pièce ; l'autre thème prend la place du premier. **Autre tirage** la dispose autrement. **Retirer ces meubles** la vide. Chaque clic s'annule d'un Ctrl+Z.
 - Les meubles sont des objets ordinaires : déplacer, garnir, remplacer, supprimer un par un.
 - Un autre tirage, ou le retrait, garde ce que l'auteur a déplacé ou changé, et ce que la logique utilise.
 - Une pièce déjà occupée est complétée autour de ce qui s'y trouve : ses bureaux et rangements comptent dans la quantité.
