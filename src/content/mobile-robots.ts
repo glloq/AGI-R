@@ -30,15 +30,14 @@ export const MOBILE_ROBOTS: Readonly<Record<string, MobileRobot>> = {
 
 interface Placed {
   readonly model?: string | undefined;
-  readonly importedModel?: string | undefined;
   readonly yaw?: number | undefined;
   readonly angle?: number | undefined;
   readonly tilt?: unknown;
 }
 
-/** The mobile robot an object is, if it stands upright and wears the kit's own model, or that of a quadruped changed in Meshs (it still walks, docs/201 § 8). */
+/** The mobile robot an object is, if it stands upright and wears the kit's own model or a copy of it changed in Meshs (it still goes its way, docs/238 § 10). */
 export function mobileRobot(entity: Placed): MobileRobot | undefined {
-  return entity.model !== undefined && (!entity.importedModel || entity.model === 'quadruped') && !entity.tilt && Object.hasOwn(MOBILE_ROBOTS, entity.model) ? MOBILE_ROBOTS[entity.model] : undefined;
+  return entity.model !== undefined && !entity.tilt && Object.hasOwn(MOBILE_ROBOTS, entity.model) ? MOBILE_ROBOTS[entity.model] : undefined;
 }
 
 /** Where its front points as placed (degrees about y, 0 towards +z, 90 towards +x). */

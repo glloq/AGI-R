@@ -1,5 +1,7 @@
 import type { RobotStart } from '../../content/animation/robot-start';
 import { TICK_SECONDS } from '../../core/clock';
+import { entityMotions } from '../../content/clerk-copy';
+import { knownModel } from '../../content/model-pieces';
 import type { Room } from '../../content/room';
 import type { RobotAction } from '../../content/animation/schema';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
@@ -40,6 +42,9 @@ export class AnimationPreview {
   private readonly sources = new Map<string, string>();
   private readonly start: { position: Vec3; heading: number };
   private playing = false;
+  /** When ▶ last left the rest pose: the joints take their `fade` to follow, as in the game; undefined: placed by hand. */
+  private begun: number | undefined;
+  private readonly rests = new Map<PropertyGroup, number>();
   private readonly groups = new Map<string, PropertyGroup>();
   private readonly scratch: number[] = [];
 
@@ -84,6 +89,15 @@ export class AnimationPreview {
     };
     this.engine = new AnimationEngine(room.animations, room.entities, host, true);
     this.engine.tracing = true;
+    const evaluate = this.engine.evaluate.bind(this.engine);
+    this.engine.evaluate = (group, out, base) => {
+      const value = evaluate(group, out, base);
+      if (this.begun === undefined || !this.playing || group.part === undefined || !group.fade || typeof value !== 'number') return value;
+      const done = (this.seconds - this.begun) / group.fade;
+      if (done >= 1) return value;
+      const rest = this.rest(group);
+      return rest + (value - rest) * done * done * (3 - 2 * done);
+    };
     for (const group of this.engine.compiled.groups) if (group.part === undefined) this.groups.set(`${group.target}\n${group.property}`, group);
   }
 
@@ -96,6 +110,17 @@ export class AnimationPreview {
     if (!group || !this.engine.written(group)) return undefined;
     const value = this.engine.evaluate(group, this.scratch);
     return typeof value === 'object' ? [...value] : value;
+  }
+
+  /** Where a joint stands when nothing moves it (share of its travel). */
+  private rest(group: PropertyGroup) {
+    let rest = this.rests.get(group);
+    if (rest === undefined) {
+      const entity = this.room.entities.find(({ id }) => id === group.target);
+      rest = (entity && entityMotions(entity, entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined)?.find(({ id }) => id === group.part)?.rest) ?? 0;
+      this.rests.set(group, rest);
+    }
+    return rest;
   }
 
   /** Signal of an entity as the preview knows it. */
@@ -121,6 +146,7 @@ export class AnimationPreview {
   play(clip: string, mode: PreviewMode) {
     const state = this.state(clip);
     if (!state) return;
+    if (state.status !== 'playing') this.begun = state.status !== 'paused' || state.time < 1e-6 ? this.seconds : undefined;
     if (state.status === 'paused') this.engine.pause(clip, false);
     else if (state.status !== 'playing') this.engine.play(clip);
     if (mode === 'synchronised') {
@@ -159,6 +185,7 @@ export class AnimationPreview {
   /** Shows `clip` at `time` seconds of its play, paused; `synchronised` puts the level's clips at the same instant. */
   seek(clip: string, time: number, mode: PreviewMode) {
     this.playing = false;
+    this.begun = undefined;
     this.engine.seek(clip, time);
     if (mode === 'synchronised') for (const other of this.companions(clip)) this.engine.seek(other, time);
     this.engine.step(0);

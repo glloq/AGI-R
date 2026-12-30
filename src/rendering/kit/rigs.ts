@@ -60,6 +60,10 @@ export interface RigWork {
 /** A model made in Meshs drawn in place of the kit's (lot CLERK-3): where it stands in its object, its parts. */
 export interface KitModel {
   readonly matrix: Matrix4;
+  /** Its clips that go round and round. */
+  readonly loops?: readonly string[];
+  /** What `matrix` places. */
+  readonly body: Object3D;
   readonly parts: readonly { readonly id: string; readonly travel: number; readonly min?: number | undefined; readonly rest?: number | undefined }[];
   pose(id: string, share: number): void;
 }

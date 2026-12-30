@@ -57,6 +57,7 @@ const ROBOT_ARRIVAL_MS = 1500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
+import { hasBodyJoints } from '../content/body-joints';
 import { COMPANION_MARK } from '../content/companion';
 import { kitRigs, type KitModel, type KitRig, type RigWork } from './kit/rigs';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
@@ -74,6 +75,8 @@ type DebugModule = typeof import('./debug-layers');
 /** A machine of a production line (docs/161): its parts follow what it does. */
 const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
 /** A character of the kit whose rig follows what the world makes it do: CLERK (docs/197), the Z-PET (docs/199). */
+/** A robot that starts on the ground, then flies. */
+const takesOff = (entity: Entity) => entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05;
 const isPuppet = (entity: Entity) => entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet';
 /** Further than this from the camera (m), it moves less often. */
 const PUPPET_FAR = 6;
@@ -1450,7 +1453,7 @@ export class View {
         // Diagnostic for tests (OUTILS-3): the cameras whose cone is drawn.
         this.renderer.domElement.dataset.viewCones = String(this.dynamic.filter(other => other.cone?.mesh.visible).length);
       }
-      if (item.rig && !item.posed && !(puppet && item.walker)) {
+      if (item.rig && !item.posed && !(item.walker && (puppet || hasBodyJoints(entity.model)))) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
         const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds, workOf(entity, world));
@@ -2051,9 +2054,9 @@ export class View {
 
   /** Lot CLERK-3: a counter drawn by a copy of CLERK made in Meshs. The game's CLERK moves its parts, and adds what it holds and its display. A copy of the Z-PET is moved the same way. */
   private puppetCopy(entity: Entity, object: T.Object3D, model: KitModel | undefined): KitRig | undefined {
-    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : model?.parts.some(part => part.id === 'bascule') ? kitRigs['z-pet'] : model?.parts.some(part => part.id === COMPANION_MARK) ? kitRigs.quadruped : undefined;
+    const make = model?.parts.some(part => part.id === 'buste-tourne') ? kitRigs['clerk-station'] : model?.parts.some(part => part.id === 'bascule') ? kitRigs['z-pet'] : model?.parts.some(part => part.id === COMPANION_MARK) ? kitRigs.quadruped : model && hasBodyJoints(entity.model) ? kitRigs[entity.model!] : undefined;
     if (!make) return undefined;
-    const walker = make({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: false, model });
+    const walker = make({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: takesOff(entity), model });
     if (!walker.geometry.getAttribute('position')) return walker;
     const added = this.kit.instantiate(entity).object.children[0] as T.Mesh;
     added.geometry = walker.geometry;
@@ -2631,7 +2634,7 @@ export class View {
     const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || entity.courier || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const view = this;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, get limits() { return view.limitsNow(entity); } });
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: takesOff(entity), ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, get limits() { return view.limitsNow(entity); } });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);

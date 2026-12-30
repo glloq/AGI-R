@@ -1,5 +1,6 @@
 import type { PartKeys } from './animation/edit';
 import type { Animations } from './animation/schema';
+import { hasBodyJoints, isBodyJoint } from './body-joints';
 import { CLERK_PARTS, partShareOf, type KitPart } from './clerk-parts';
 import { jointTitle, jointValue } from './kit-joints';
 import { kitMotions, modelMotions, type ModelManifest, type ModelMotion } from './model-manifest';
@@ -16,6 +17,8 @@ export function entityMotions(entity: Pick<Entity, 'model' | 'mechanism' | 'slim
   // Its cannons are an option of its sheet.
   if (entity.slime) return kitMotions('slime')!.filter(({ id }) => id !== 'canons' || entity.slime!.laser);
   if (!manifest) return kitMotions(entity.model);
+  // The game moves the body of a mobile robot whole, whatever draws it.
+  if (hasBodyJoints(entity.model)) return [...kitMotions(entity.model)!.filter(({ id }) => isBodyJoint(id)), ...modelMotions(manifest)];
   const puppet = puppetOf(entity), copy = puppet && puppetIn(manifest.parts);
   const kits = new Map<string, KitPart>(copy?.puppet === puppet ? copy?.parts.map(({ part, kit }) => [part.id, kit]) : []);
   const motions = modelMotions(manifest).map(motion => {
