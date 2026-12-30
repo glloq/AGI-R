@@ -1090,5 +1090,6 @@
 .logic-sommaire-row { padding-block: 5px; font-size: .95rem; }
 .logic-sommaire-row[data-summary-story] { padding-left: 22px; font-size: .9rem; }
 .logic-sommaire h4 { font-size: .76rem; }
-/* The checks of the level are said once here, by « À vérifier » above the sentences. */
-.studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks { display: none; }
+/* What « À vérifier » above the sentences says is not said again at the right; the other checks stay. */
+.studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks :is([data-review-logic], h4 > span) { display: none; }
+.studio-shell[data-automate]:has(.phrases:not([hidden])) .room-checks:not(:has(li:not([data-review-logic]))) > :is(h4, ul) { display: none; }

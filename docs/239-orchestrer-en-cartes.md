@@ -13,7 +13,7 @@ Demande de greg (2026-12-29) : « on reviendra sur l'affichage global de toutes 
 - **« Toutes les phrases »** rend la liste entière ; la recherche et « À vérifier » la traversent aussi.
 - **Sommaire** : où (le niveau, les pièces, les groupes de la pièce montrée), puis le parcours du joueur, la vue d'ensemble et les lignes de production. Énigmes et objets reliés par un fil sont repliés sous leur nombre.
 - Mémoires, messages, dialogues, animations… : des étiquettes sous les cartes, qui s'ouvrent d'un clic.
-- « À vérifier » n'est plus répété à droite tant que les phrases sont affichées.
+- Ce que dit « À vérifier » au centre n'est plus répété à droite. Les autres contrôles du niveau (porte qui ne s'ouvrira jamais, passage trop petit…) y restent.
 - Huit phrases ou moins : pas de cartes, les phrases tout de suite. « Schéma » ne change pas.
 
 ## Comment les phrases se groupent

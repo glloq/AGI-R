@@ -1,6 +1,6 @@
 # ADR 0311 · Orchestrer arrive en cartes, groupées par le Lab
 
-Date : 2026-12-30. Statut : proposé (à essayer par greg avant la fusion). Complète l'[ADR 0246](0246-orchestrer-en-phrases.md).
+Date : 2026-12-30. Statut : accepté (cartes choisies par greg sur maquette). Complète l'[ADR 0246](0246-orchestrer-en-phrases.md).
 
 ## Contexte
 
