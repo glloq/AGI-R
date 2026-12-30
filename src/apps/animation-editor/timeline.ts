@@ -10,6 +10,8 @@ import type { AnimationClip, AnimationTrack } from '../../content/animation/sche
 export type TimelineRow = { readonly kind: 'group'; readonly name: string; readonly collapsed: boolean } | { readonly kind: 'track'; readonly track: AnimationTrack };
 
 export interface TimelineHost {
+  /** What the timeline says while no animation is open; undefined: how to make one. */
+  empty?(): string | undefined;
   clip(): AnimationClip | undefined;
   rows(): readonly TimelineRow[];
   time(): number;
@@ -296,7 +298,7 @@ export class Timeline {
     context.textBaseline = 'middle';
     if (!clip) {
       context.fillStyle = COLOURS.dim;
-      context.fillText('Aucune animation : créez-en une avec « + », ou choisissez un comportement.', PAD, RULER + ROW / 2);
+      context.fillText(this.host.empty?.() ?? 'Aucune animation : créez-en une avec « + », ou choisissez un comportement.', PAD, RULER + ROW / 2);
       return;
     }
     const selection = this.host.selection();

@@ -2,7 +2,7 @@ import { CLERK_EXITS, clerkExits, exitCondition, exitLetter, isClerk } from '../
 import { addExit, exitConditions, freeExits, removeExit, setExitCondition } from '../content/clerk-exits';
 import { gestureKeysFor } from '../content/clerk-copy';
 import { knownModel } from '../content/model-pieces';
-import { gestureClip, momentChoice, puppetClips, setMoment, type MomentChoice } from '../content/clerk-moments';
+import { gestureClip, momentChoice, puppetClips, setMoment, type MomentChoice, type MomentMode } from '../content/clerk-moments';
 import { puppetIn, puppetOf, type Puppet } from '../content/puppets';
 import { puppetGestureKeys } from './puppet-keys';
 import type { Entity, Room } from '../content/room';
@@ -50,7 +50,7 @@ export function clerkExitsSection(entity: Entity, room: Room, edit: (change: (ro
  * its own way, a ready-made gesture or an animation of the level. ✎ copies the gesture into « Animer »,
  * joint by joint.
  */
-export function puppetGesturesSection(entity: Entity, room: Room, edit: (change: (room: Room) => Room) => void, animate?: (clip: string) => void): HTMLElement | undefined {
+export function puppetGesturesSection(entity: Entity, room: Room, edit: (change: (room: Room) => Room) => void, animate?: (clip: string) => void, mode?: MomentMode): HTMLElement | undefined {
   const puppet: Puppet | undefined = puppetOf(entity);
   // A quadruped that does not mind R-01 has no moment (lot CHIEN-1).
   if (!puppet || (puppet.id === 'companion' && !entity.companion)) return undefined;
@@ -63,8 +63,8 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
   const clips = puppetClips(room, id);
   for (const { event, words: what, gesture: usual, route } of puppet.moments) {
     if (route && !entity.route) continue;
-    const chosen = momentChoice(room, id, event, puppet);
-    const pick = el('select', {}, new Option(usual ? 'À sa façon' : 'Rien', ''));
+    const chosen = momentChoice(room, id, event, puppet, mode);
+    const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : usual ? 'À sa façon' : 'Rien', ''));
     pick.append(el('optgroup', { label: 'Gestes tout faits' }, ...Object.entries(puppet.gestures).map(([gesture, { label }]) => new Option(label, `g:${gesture}`))));
     const listed = [...clips, ...(room.animations?.clips ?? []).filter(clip => chosen === `c:${clip.id}` && !clips.includes(clip))];
     if (listed.length) pick.append(el('optgroup', { label: 'Animations du niveau' }, ...listed.map(clip => new Option(clip.label, `c:${clip.id}`))));
@@ -72,12 +72,12 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     pick.dataset.puppetMoment = event;
     const words = `Quand il ${what}`;
     pick.setAttribute('aria-label', words);
-    pick.onchange = () => edit(current => setMoment(current, id, event, (pick.value || undefined) as MomentChoice | undefined, puppet));
+    pick.onchange = () => edit(current => setMoment(current, id, event, (pick.value || undefined) as MomentChoice | undefined, puppet, mode));
     const row = el('div', { className: 'clerk-gesture' }, el('span', {}, words), pick);
     if (animate && (chosen ?? usual)) {
-      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Animer' : 'En faire une animation à vous, modifiable dans Animer' }, '✎');
+      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Personnages' : 'En faire une animation à vous, modifiable dans Personnages' }, '✎');
       open.dataset.puppetAnimate = event;
-      open.setAttribute('aria-label', `${words} : modifier dans Animer`);
+      open.setAttribute('aria-label', `${words} : modifier dans Personnages`);
       open.onclick = () => void (async () => {
         if (chosen?.startsWith('c:')) { animate(chosen.slice(2)); return; }
         const gesture = chosen ? chosen.slice(2) : usual!;
@@ -87,7 +87,7 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
           const made = gestureClip(current, entity, gesture, keys, puppet);
           clip = made?.clip;
           // The gesture chosen first keeps its voice under its new moves.
-          return made ? setMoment(setMoment(made.room, id, event, `g:${gesture}`, puppet), id, event, `c:${made.clip}`, puppet) : current;
+          return made ? setMoment(setMoment(made.room, id, event, `g:${gesture}`, puppet, mode), id, event, `c:${made.clip}`, puppet, mode) : current;
         });
         if (clip) animate(clip);
       })();
@@ -95,6 +95,6 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     }
     section.append(row);
   }
-  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Animer : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
+  section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Personnages : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
   return section;
 }

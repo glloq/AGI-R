@@ -42,7 +42,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
     // « Animer »: the alarm lamp of the red room, CLERK looking for the next in line (CLERK-2), the goodbye of the Z-PET (docs/199) the orange arm (JOINTS-1), and the barrier and the blade of the room set high (docs/224).
-    expect(room.animations?.clips).toHaveLength(6);
+    // The dog that listens at the end of its way and the vacuum cleaner that shakes itself (docs/238).
+    expect(room.animations?.clips).toHaveLength(9);
     // R-01 leaves its capsule with free arms: the unboxing station is validated (docs/178).
     expect(room.settings?.trainee).toBeUndefined();
     expect(room.settings?.capabilities?.gripper).toBe('start');

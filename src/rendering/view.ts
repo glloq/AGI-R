@@ -77,16 +77,21 @@ const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source'
 const isPuppet = (entity: Entity) => entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet';
 /** Further than this from the camera (m), it moves less often. */
 const PUPPET_FAR = 6;
+/** What a character looks at instead of R-01 (docs/238 § 4). */
+const lookedAt = (world: World, life: Life | undefined) => {
+  const goal = life?.watch === undefined ? undefined : world.room.entities.find(({ id }) => id === life.watch);
+  return goal && world.position(goal);
+};
 const puppetSphere = new T.Sphere(), puppetFrustum = new T.Frustum(), puppetMatrix = new T.Matrix4();
-function puppetWork(entity: Entity, world: World, camera: T.Camera, object: T.Object3D, still: boolean): RigWork | undefined {
+function puppetWork(entity: Entity, world: World, camera: T.Camera, object: T.Object3D, still: boolean, life: Life | undefined): RigWork | undefined {
   const clerk = world.clerk(entity.id), pet = clerk ? undefined : world.zPet(entity.id);
   if (!clerk && !pet) return undefined;
   puppetSphere.set(object.position, Math.hypot(...entity.size) / 2);
   puppetFrustum.setFromProjectionMatrix(puppetMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const seen = { robot: world.player, still, far: camera.position.distanceTo(object.position) > PUPPET_FAR, hidden: !puppetFrustum.intersectsSphere(puppetSphere) };
-  return { on: true, ...(clerk ? { clerk: { ...clerk, ...seen } } : { pet: { ...pet!, ...seen } }) };
+  const goal = still ? undefined : lookedAt(world, life), seen = { robot: goal ?? world.player, still, far: camera.position.distanceTo(object.position) > PUPPET_FAR, hidden: !puppetFrustum.intersectsSphere(puppetSphere) };
+  return { on: true, ...(clerk ? { clerk: { ...clerk, ...seen } } : { pet: { ...pet!, ...seen, ...(goal ? { near: true } : {}), reach: life?.reach } }) };
 }
-function workOf(entity: Entity, world: World): RigWork | undefined {
+function workOf(entity: Entity, world: World, life?: Life): RigWork | undefined {
   if (entity.mechanism?.type === 'count') {
     // A memory of the level is a signal too; one shown in tenths on the screen is read in tenths here.
     const { memory } = entity.mechanism, shown = Number(world.signalValue(memory ?? entity.id) ?? 0);
@@ -94,7 +99,10 @@ function workOf(entity: Entity, world: World): RigWork | undefined {
     return { on: false, value: tenths ? shown / 10 : shown };
   }
   const companion = entity.companion && world.companions?.show(entity.id);
-  if (companion) return { on: true, companion: { ...companion, robot: world.player } };
+  if (companion) {
+    const goal = lookedAt(world, life);
+    return { on: true, companion: { ...companion, ...(goal ? { watch: true } : {}), robot: goal ?? world.player, life } };
+  }
   const { parts } = world;
   if (!parts || !lineMachine(entity)) return undefined;
   const { id } = entity;
@@ -151,6 +159,8 @@ import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { surfacePreviewOptions } from './surfaces/surface-preview';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
+import type { Life } from '../content/character-life';
+import { limitsIn, modeNow } from '../content/mode-traits';
 import type { Entity } from '../content/room';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
 import { ZIA_MOODS } from '../content/zia';
@@ -278,8 +288,8 @@ export class View {
     mount?: CameraMount;
     /** Wheels, legs or propellers of a mobile robot that travels (lot ROBOTS-1). */
     walker?: KitRig | undefined;
-    /** A slime (docs/147): drawn by the room's lot, not by its object. */
-    slime?: true;
+    /** A slime (docs/147), with the joints an animation drives: drawn by the room's lot, not by its object. */
+    slime?: Map<string, number>;
     /** Share of its particles an animation lets out (docs/175). */
     flow?: number | undefined;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
@@ -1402,7 +1412,8 @@ export class View {
         this.shadowMoved(entity, object);
         this.changes++;
       }
-      if (item.slime && this.slimes?.pose(entity, object, this.still ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.still)) this.changes++;
+      const life = item.slime ? this.lifeNow(entity) : undefined;
+      if (item.slime && this.slimes?.pose(entity, object, this.still ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.still, item.slime, item.slime.size ? this.limitsNow(entity) : undefined, life, world.seconds, this.still ? undefined : lookedAt(world, life))) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
         if (pose && item.capsule.update(pose)) {
@@ -1414,7 +1425,7 @@ export class View {
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.still ? 0 : world.beltTravel(entity.id), object.visible);
       const puppet = isPuppet(entity);
-      if (object.visible && item.walker?.update(object, world.seconds, puppet ? puppetWork(entity, world, this.camera, object, this.still) : this.still && entity.companion ? undefined : workOf(entity, world))) {
+      if (object.visible && item.walker?.update(object, world.seconds, puppet ? puppetWork(entity, world, this.camera, object, this.still, this.lifeNow(entity)) : this.still && entity.companion ? undefined : workOf(entity, world, this.lifeNow(entity)))) {
         this.changes++;
         // The gestures of CLERK or of a Z-PET leave its shadow as it is: drawn again with each picture, it would cost more than it shows.
         if (!puppet) this.shadowMoved(entity, object);
@@ -1608,9 +1619,10 @@ export class View {
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
     // Without sun, the closest lit lamp does it: R-01's soft shadow stretches away from the bulb.
     const { scale: size } = world.size;
-    this.contact.follow(world.player, world.heading, this.sunOn
+    const away = this.hiddenIds.has('@robot');
+    this.contact.follow(world.player, world.heading, away ? undefined : this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player), size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
+      : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -1745,7 +1757,7 @@ export class View {
     this.wasShot = Boolean(look.cinematic);
     const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
-    const hideRobot = look.firstPerson && progress > 0.8;
+    const hideRobot = (look.firstPerson && progress > 0.8) || this.hiddenIds.has('@robot');
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
     this.expose('viewMode', look.cinematic ? 'cinematic' : look.firstPerson ? 'robot' : 'orbit');
@@ -2501,7 +2513,7 @@ export class View {
         object.add(new T.Mesh(geometry, none));
       }
       this.drawSlimes();
-      this.dynamic.push({ entity, object, slime: true });
+      this.dynamic.push({ entity, object, slime: new Map() });
       this.scene.add(object);
       return true;
     }
@@ -2616,7 +2628,9 @@ export class View {
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
     const rig = !source && entity.model && !entity.surface && (entity.route || entity.companion || entity.courier || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count' || isPuppet(entity)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const view = this;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: entity.courier !== undefined || (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings, get limits() { return view.limitsNow(entity); } });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
@@ -3196,6 +3210,23 @@ export class View {
       this.renderer.domElement.dataset.robotGhosts = '0';
     }
     this.changes++;
+  }
+
+  /** Edit mode: the mode « Personnages » shows of a character, in place of the one it starts in (docs/238 § 4). */
+  shownMode: { readonly entity: string; readonly mode?: string | undefined } | undefined;
+  /** How far its joints go in the mode it is in. */
+  private limitsNow(entity: Entity) {
+    return entity.modeTraits ? limitsIn(entity, this.modeOf(entity)) : entity.limits;
+  }
+  /** Its look and its rest there. */
+  private lifeNow(entity: Entity): Life | undefined {
+    const mode = entity.modeTraits && this.modeOf(entity), traits = mode === undefined ? undefined : entity.modeTraits![mode], own = traits?.life;
+    // Out of action it looks at nobody; asleep it breathes.
+    if (traits?.out) return traits.out === 'asleep' ? { breath: Math.max(1, own?.breath ?? entity.life?.breath ?? 0) } : undefined;
+    return own ? { ...entity.life, ...own } : entity.life;
+  }
+  private modeOf(entity: Entity) {
+    return this.shownMode?.entity === entity.id ? this.shownMode.mode : this.world && modeNow(this.world.room, entity, this.world.signalValue(entity.modes!));
   }
 
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */

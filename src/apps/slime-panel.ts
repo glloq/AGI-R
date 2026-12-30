@@ -11,15 +11,15 @@ const TEMPERS: Record<Slime['temper'], { label: string; title: string }> = {
 };
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
-/** « Slime » (SLIME-1, docs/147): how it behaves, how far it sees, how fast it goes. */
-export function slimeSection(entity: Entity, update: Update): HTMLElement {
+/** « Slime » (SLIME-1, docs/147): how it behaves, how far it sees, how fast it goes; `patrols`: where it walks too. */
+export function slimeSection(entity: Entity, update: Update, patrols = true): HTMLElement {
   const slime = entity.slime!;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Slime'));
   section.dataset.slimeSettings = slime.temper;
   const write = (change: Partial<Slime>, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = { ...item, slime: Object.fromEntries(Object.entries({ ...item.slime!, ...change }).filter(([, value]) => value !== undefined)) as Slime }), live);
-    if (!live && next) section.replaceWith(slimeSection(next, update));
+    if (!live && next) section.replaceWith(slimeSection(next, update, patrols));
   };
   /** A row of buttons, one pressed. */
   const choices = (name: string, key: string, now: string, options: readonly (readonly [string, string, string, () => void])[]) => {
@@ -61,13 +61,14 @@ export function slimeSection(entity: Entity, update: Update): HTMLElement {
     ['stun', 'Sonne R-01', 'Touché, R-01 perd le contrôle une seconde', () => write({ laser: 'stun' })],
     ['deadly', 'Ultra hard core', 'Un seul tir reçu et la partie est perdue', () => write({ laser: 'deadly' })],
   ]));
-  if (slime.laser) section.append(el('p', { className: 'hint' }, 'Il s’arrête et vise 1,2 s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.'));
+  if (slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
 
   // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.
   section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [
     ['awake', 'Éveillé', 'Guette R-01 dès le début', () => write({ asleep: undefined })],
     ['asleep', 'Endormi', 'Ne bouge pas tant qu’une réaction d’Orchestrer ne le réveille pas', () => write({ asleep: true })],
   ]));
+  if (!patrols) return section;
   const patrol = slime.patrol;
   const points = patrol?.points ?? [[2, 0]];
   section.append(el('h3', {}, 'Patrouille'), choices('Patrouille', 'slimePatrol', patrol ? (patrol.closed ? 'closed' : 'back') : 'none', [

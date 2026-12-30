@@ -1,3 +1,4 @@
+import { remapMoves } from '../own-moves';
 import { placeView } from './camera-view';
 import { properties, type AnimationValue, type PropertyId } from './properties';
 import { GESTURE_LIMITS, type RobotGesture } from './gesture';
@@ -102,7 +103,7 @@ export function removeClip<R extends AnimatedRoom>(room: R, id: string): { room:
   return {
     room: {
       ...room, animations: cleaned,
-      entities: room.entities.filter(entity => !gone.has(entity.id)).map(entity => (entity.parent !== undefined && gone.has(entity.parent) ? { ...entity, parent: undefined } : entity)),
+      entities: room.entities.filter(entity => !gone.has(entity.id)).map(entity => (entity.parent !== undefined && gone.has(entity.parent) ? { ...entity, parent: undefined } : entity)).map(entity => remapMoves(entity, id, undefined)),
       links: room.links.filter(link => !gone.has(link.from) && !gone.has(link.to)),
     },
     removed,
@@ -123,7 +124,7 @@ export function renameClip<R extends AnimatedRoom>(room: R, id: string, next: st
   }));
   return {
     ...room, animations: { ...animations, clips },
-    entities: room.entities.map(entity => (entity.mechanism?.clip === id ? { ...entity, mechanism: { ...entity.mechanism, clip: next } } : entity)),
+    entities: room.entities.map(entity => (entity.mechanism?.clip === id ? { ...entity, mechanism: { ...entity.mechanism, clip: next } } : entity)).map(entity => remapMoves(entity, id, next)),
   };
 }
 

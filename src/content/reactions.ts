@@ -354,8 +354,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('clerk'), entity: id, event: z.enum(clerkEvents), ...several }),
   /** Z-PET-1 (docs/199): a Z-PET wakes up, sees R-01, is touched, sees it leave, falls asleep. */
   z.strictObject({ on: z.literal('z-pet'), entity: id, event: z.enum(zPetEvents), ...several }),
-  /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
-  z.strictObject({ on: z.literal('shot'), entity: id, ...several }),
+  /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). Docs/238 § 8: with an armour, the last one it takes; `hit`: each one that counts; `parried`: one that does not. */
+  z.strictObject({ on: z.literal('shot'), entity: id, how: z.optional(z.enum(['hit', 'parried'])), ...several }),
   /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
   z.strictObject({ on: z.literal('becomes-true'), if: conditionSchema }),
 ]);

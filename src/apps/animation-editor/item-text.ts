@@ -1,4 +1,5 @@
 import { cueLabels } from '../../content/animation/words';
+import { Z_PET_GESTURES } from '../../content/z-pet-gestures';
 import type { AnimationEvent, RobotAction } from '../../content/animation/schema';
 import { MOODS } from './robot-actions';
 
@@ -32,6 +33,7 @@ export function itemText(item: { readonly do: string }, names: ItemNames): strin
     case 'arms': return action.out ? 'Bras sortis' : 'Bras rangés';
     case 'carried': return `Porté, cap ${action.heading}°`;
     case 'sound': return cueLabels[action.cue];
+    case 'voice': return `Voix : ${Z_PET_GESTURES[action.says].label.toLowerCase()}`;
     case 'play': return `Lance « ${names.clip(action.clip)} »`;
     case 'stop': return `Arrête « ${names.clip(action.clip)} »`;
     case 'pause': return `Pause « ${names.clip(action.clip)} »`;

@@ -220,13 +220,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   enemy: {
     name: 'Personnages',
     short: 'Ceux que R-01 rencontre : ils le voient et réagissent.',
-    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet et les slimes. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs mouvements, dans « Animer » ; ce qu’ils déclenchent, dans « Orchestrer ».',
+    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet, les slimes et les robots mobiles. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs animations et leurs modes, dans « Personnages » ; ce qu’ils déclenchent, dans « Orchestrer ».',
     types: ['z-pet', 'clerk'],
-    assets: ['quadruped'],
+    assets: Object.keys(MOBILE_ROBOTS),
     models: [
       ...under('Compagnons', [['z-pet', 'Z-PET'], ['kit:quadruped', 'Robot chien']]),
       ...under('Contrôle', [['clerk', 'Guichet de CLERK']]),
       ...under('Ennemis', [['slime', 'Slime']]),
+      // Also in « Plateformes »: one looks for them here too (docs/238).
+      ...under('Robots mobiles', [['kit:robot-vacuum', 'Aspirateur'], ['kit:drone', 'Drone'], ['kit:agv', 'AGV'], ['kit:pallet-agv', 'AGV porte-palette'], ['kit:pallet-truck', 'Camion autonome']]),
     ],
     next: 'when',
     unlinked: 'Ne déclenche rien encore',
@@ -410,7 +412,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
       : entity.jacks ? `, ${entity.jacks.count} vérins (${entity.jacks.angle}°)` : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
-    const robot = family !== 'robot' ? undefined : entity.courier ? courierWords(entity.courier, room.entities as readonly Entity[]) : entity.route ? `${{ cycle: 'Roule tout seul', signal: 'Part sur signal', auto: 'Part quand R-01 est dessus' }[entity.route.mode]}, ${entity.route.points?.length ?? 1} point${(entity.route.points?.length ?? 1) > 1 ? 's' : ''}` : 'À l’arrêt, sans trajet';
+    const robot = family !== 'robot' && !(family === 'enemy' && entity.model !== undefined && entity.model in MOBILE_ROBOTS && entity.model !== 'quadruped') ? undefined : entity.courier ? courierWords(entity.courier, room.entities as readonly Entity[]) : entity.route ? `${{ cycle: 'Roule tout seul', signal: 'Part sur signal', auto: 'Part quand R-01 est dessus' }[entity.route.mode]}, ${entity.route.points?.length ?? 1} point${(entity.route.points?.length ?? 1) > 1 ? 's' : ''}` : 'À l’arrêt, sans trajet';
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const slime = entity.slime ? `${entity.slime.temper === 'hunter' ? 'Chasseur' : 'Curieux'}${entity.slime.asleep ? ', endormi' : ''}${entity.slime.patrol ? ', patrouille' : ''}${entity.slime.laser ? ', canons laser' : ''}` : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
@@ -419,7 +421,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const alone = mechanism.type === 'conveyor' ? (mechanism.on === false ? 'À l’arrêt, sans commande' : 'Tourne seul, sans commande')
       : mechanism.type === 'elevator' ? { signal: 'Attend une commande', cycle: 'Va et vient seul', auto: 'Part quand R-01 est dessus' }[mechanism.mode ?? 'cycle'] : undefined;
     // FINITION-9: a character acts by itself; nothing to tie before it is worth placing.
-    const reacts = family !== 'enemy' || entity.slime ? undefined : entity.model !== 'quadruped' || entity.companion ? 'Réagit seul à R-01' : 'Ne réagit pas à R-01';
+    const reacts = family !== 'enemy' || entity.slime || robot ? undefined : entity.model !== 'quadruped' || entity.companion ? 'Réagit seul à R-01' : 'Ne réagit pas à R-01';
     const shoots = entity.slime?.laser ? (entity.slime.laser === 'deadly' ? 'Touché, R-01 perd la partie' : 'Touché, R-01 est sonné') : undefined;
     const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? robot ?? platform ?? spring ?? slime)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };

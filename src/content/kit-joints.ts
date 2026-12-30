@@ -1,3 +1,5 @@
+import { SLIME_TRAVELS, type SlimeJoint } from './slime-joints';
+
 /**
  * Objects of the kit whose joints an animation drives (lot CLERK-2, docs/197 § 6): the same
  * « Pièce articulée » tracks as an articulated model (docs/105), a share of the travel from 0 to 1.
@@ -83,6 +85,17 @@ export const Z_PET_JOINTS: readonly KitJoint[] = [
     ['bec', 'Bec, s’ouvre', 'x', 0, 36.7, '°', 0],
   ]),
   ...joints('Corps', [['bascule', 'Bascule en avant', 'x', -9.2, 9.2, '°', 0]]),
+];
+
+const slime = (id: SlimeJoint, label: string, axis: KitJoint['axis'], unit: KitJoint['unit']): Row => { const [from, to, rest] = SLIME_TRAVELS[id]; return [id, label, axis, from, to, unit, rest]; };
+/** A slime (docs/238 § 6): a ball that squashes, its lids, its eyes, its track, and its cannons when it has them. */
+export const SLIME_JOINTS: readonly KitJoint[] = [
+  ...joints('Corps', [
+    slime('corps-hauteur', 'Hauteur', 'y', '%'), slime('corps-largeur', 'Largeur', 'x', '%'), slime('corps-monte', 'Décolle du sol', 'y', 'm'),
+    slime('corps-bascule', 'Bascule en avant', 'x', '°'), slime('corps-penche', 'Penche', 'z', '°'), slime('corps-tourne', 'Tourne', 'y', '°'),
+  ]),
+  ...joints('Yeux', [slime('paupieres', 'Paupières, se ferment', 'y', '%'), slime('regard-cote', 'Regard, vers sa gauche', 'x', '%'), slime('regard-haut', 'Regard, vers le haut', 'y', '%')]),
+  ...joints('Chenille et canons', [slime('chenille', 'Chenille, tourne', 'x', '°'), slime('canons', 'Canons, sortent', 'x', '%')]),
 ];
 
 /** Where a value stands in the travel of its joint. */

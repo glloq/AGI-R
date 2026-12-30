@@ -1,12 +1,12 @@
 // Lot CHIEN-1 (greg, 2026-12-27 ; docs/201) : le quadrupède s'anime comme CLERK. Depuis sa fiche, un
-// geste à l'approche de R-01 ; dans « Animer », ce geste en clés et une articulation au curseur.
+// geste à l'approche de R-01 ; dans « Personnages », ce geste en clés et une articulation au curseur.
 import { expect, test } from '@playwright/test';
 import { openTestRoom, fixtureRoom } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
-test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par articulation dans Animer', async ({ page }) => {
+test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par articulation dans Personnages', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const room = fixtureRoom('salles/switch');
   const dog = { id: 'chien', label: 'Robot chien', position: [0, 0.25, -1.2], size: [0.56, 0.5, 0.56], color: '#e2b13c', solid: true, model: 'quadruped' };
@@ -28,7 +28,7 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await shot('chien-fiche');
 
   await page.locator('[data-puppet-gestures="companion"] [data-puppet-animate="arrives"]').click();
-  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await expect(page.locator('[data-characters-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="chien"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(20);
   const canvas = page.locator('canvas[data-robot-model]');
@@ -39,6 +39,8 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
   await shot('chien-animer-tete');
 
+  // The instants to the hundredth are in the timeline, folded until it is asked for.
+  await page.locator('[data-anim-steps-fine]').click();
   const time = page.locator('[data-anim-goto]');
   await time.fill('4');
   await time.press('Enter');

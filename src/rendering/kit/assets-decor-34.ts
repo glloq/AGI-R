@@ -183,7 +183,7 @@ class Rig implements KitRig {
     this.copied = spec.model && (kitPartsIn(QUADRUPED_PARTS, spec.model.parts) ?? []);
     const parts = model.build(spec.color);
     this.frames = parts.map(() => new Matrix4());
-    this.joints = model === quadruped ? new QuadrupedBody(this.copied && new Set(this.copied.map(({ part }) => part.id))) : undefined;
+    this.joints = model === quadruped ? new QuadrupedBody(this.copied && new Set(this.copied.map(({ part }) => part.id)), () => spec.limits) : undefined;
     this.motion = { ...REST, air: spec.takesOff ? 0 : 1 };
     this.scale = scaleOf(model, spec.size);
     this.fit.makeScale(this.scale, this.scale, this.scale).setPosition(0, -spec.size[1] / 2, 0);
@@ -207,7 +207,7 @@ class Rig implements KitRig {
       this.model.pose(REST, rest);
       this.held = new JointDrive(this.turning, rest);
     }
-    this.held.drive(id, share);
+    this.held.drive(id, share, this.spec.limits);
   }
 
   private added(id: string, share?: number) {
@@ -254,7 +254,7 @@ class Rig implements KitRig {
     // R-01 in its own frame, the ground at 0, metres at the size it is modelled.
     const robot = companion?.watch ? this.robot.fromArray(companion.robot).sub(object.position).applyAxisAngle(Y, -heading).divideScalar(this.scale) : undefined;
     if (robot) robot.y += this.spec.size[1] / 2 / this.scale;
-    const lively = this.joints?.update(motion, passed, robot, companion?.gesture) || this.held?.step(passed);
+    const lively = this.joints?.update(motion, passed, robot, companion?.gesture, companion?.life) || this.held?.step(passed);
     if (!going && !settling && !hovers && !lively) return false;
     this.draw();
     return true;

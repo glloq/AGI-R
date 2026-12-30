@@ -18,7 +18,10 @@ export interface Route {
   /** ROBOTS-2 (docs/217): a mobile robot goes round what bars its way, over this many metres at most; absent: it waits. */
   readonly around?: number | undefined;
   /** For each point, the speed to reach it and the wait there (v94, lot P-2b). */
-  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined }[] | undefined;
+  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined; readonly play?: string | undefined }[] | undefined;
+  /** Animations of the level (PERS-A, docs/238): at its place, and while it rolls. */
+  readonly play?: string | undefined;
+  readonly move?: string | undefined;
 }
 
 /** Speed to reach point `index` (0 = first point after its place) and the wait there. */
@@ -56,7 +59,7 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
  */
 export function routeClip(entity: string, route: Route, traveller?: Traveller): AnimationClip {
   const robot = traveller && mobileRobot(traveller);
-  if (robot) return robotClip(entity, route, robot, placedHeading(traveller)).clip;
+  if (robot) return robotClip(entity, route, robot, placedHeading(traveller), modeWays(traveller, route)).clip;
   const stops = routeStops(route);
   const commanded = route.mode !== 'cycle';
   const pingPong = !commanded && !route.closed;
@@ -105,22 +108,27 @@ const RAMP = 0.5;
  * it in reverse). Commanded, it backs up to its place: the world plays the clip backwards. Its
  * heading is a rotation of its picture, from the way it was placed; its collision box never turns.
  */
-function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number): { clip: AnimationClip; rests: (readonly [number, number])[] } {
+function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number, ways: readonly ModeWay[]): { clip: AnimationClip; rests: (readonly [number, number])[]; tours: Tour[] } {
+  const tours: Tour[] = [];
   const rests: (readonly [number, number])[] = [];
   const commanded = route.mode !== 'cycle';
-  const out = routeStops(route);
-  // Each leg: where it ends, how fast, and the wait there.
-  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : { ...routeLeg(route, index), on: route.legs?.[index]?.on }) } as { to: [number, number, number]; speed: number; wait: number; on?: string | undefined }));
-  if (!commanded && !route.closed) {
-    for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0 });
-  }
+  /** The legs of one way: where each ends, how fast, and the wait there. */
+  const legsOf = (route: Route) => {
+    const out = routeStops(route);
+    const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : { ...routeLeg(route, index), on: route.legs?.[index]?.on, play: route.legs?.[index]?.play }) } as { to: [number, number, number]; speed: number; wait: number; on?: string | undefined; play?: string | undefined }));
+    if (!commanded && !route.closed) {
+      for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0, play: route.legs?.[index - 1]?.play });
+    }
+    return legs;
+  };
+  const legs = legsOf(route);
   const gates: { t: number; signal: string }[] = [];
   const offsets: { t: number; v: number[]; ease?: 'ease-in' | 'ease-out' }[] = [];
   const turns: { t: number; v: number[]; ease?: 'smoothstep' }[] = [];
   const flat = (from: readonly number[], to: readonly number[]) => Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!) > 0.01;
   const way = (from: readonly number[], to: readonly number[]) => Math.atan2(to[0]! - from[0]!, to[2]! - from[2]!) * 180 / Math.PI - placed;
   const shortest = (angle: number) => ((angle % 360) + 540) % 360 - 180;
-  let at: readonly number[] = out[0]!;
+  let at: readonly number[] = [0, 0, 0];
   let time = 0;
   const first = legs.findIndex((leg, index) => flat(index ? legs[index - 1]!.to : at, leg.to));
   // By itself it starts facing its way; commanded, as it was placed (on its dock, along a wall).
@@ -139,49 +147,91 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     hold(Math.max(0.15, Math.abs(by) / robot.turn));
     turns.push({ t: round(time), v: [0, round(heading), 0], ease: 'smoothstep' });
   };
+  // What it plays on its way (PERS-A): at a point, and from one stop to the next.
+  const cues: { t: number; do: 'play' | 'stop'; clip: string }[] = [];
+  const cue = (what: 'play' | 'stop', clip: string | undefined) => { if (clip && !commanded) cues.push({ t: round(time), do: what, clip }); };
   offsets.push({ t: 0, v: [0, 0, 0] });
   turns.push({ t: 0, v: [0, round(start), 0] });
-  if (!commanded) hold(route.dwell);
-  legs.forEach((leg, index) => {
-    const from = at;
-    const length = Math.hypot(...leg.to.map((value, axis) => value - from[axis]!) as [number, number, number]);
-    if (length < 1e-6) return;
-    if (flat(from, leg.to)) face(way(from, leg.to));
-    // A cubic ease leaves at 3 d / t: over a third of speed × time, it meets the cruise without a jolt.
-    const share = Math.min(1 / 3, leg.speed * RAMP / 3 / length);
-    const ramp = 3 * share * length / leg.speed;
-    const point = (part: number) => leg.to.map((value, axis) => from[axis]! + (value - from[axis]!) * part);
-    move(ramp, point(share), 'ease-in');
-    move((1 - 2 * share) * length / leg.speed, point(1 - share));
-    move(ramp, leg.to, 'ease-out');
-    at = leg.to;
-    const arrival = time;
-    if (!(commanded && index === legs.length - 1)) hold(leg.wait);
-    if (time > arrival || leg.on || index === legs.length - 1) rests.push([round(arrival), round(time)]);
-    if (leg.on && !commanded) gates.push({ t: round(time), signal: leg.on });
-  });
-  // Round again: facing as it started, so that the loop closes without a jump.
-  if (!commanded) face(start);
+  let still = true;
+  /** Once round, from its place back to it, facing as it started: the loop closes without a jump, and so does the passage to another way. */
+  const tour = (legs: ReturnType<typeof legsOf>, mode?: string) => {
+    const from = round(time);
+    cue('play', route.play);
+    if (!commanded) hold(legs.length ? route.dwell : Math.max(1, route.dwell));
+    legs.forEach((leg, index) => {
+      const from = at;
+      const length = Math.hypot(...leg.to.map((value, axis) => value - from[axis]!) as [number, number, number]);
+      if (length < 1e-6) return;
+      if (still) cue('play', route.move);
+      if (flat(from, leg.to)) face(way(from, leg.to));
+      // A cubic ease leaves at 3 d / t: over a third of speed × time, it meets the cruise without a jolt.
+      const share = Math.min(1 / 3, leg.speed * RAMP / 3 / length);
+      const ramp = 3 * share * length / leg.speed;
+      const point = (part: number) => leg.to.map((value, axis) => from[axis]! + (value - from[axis]!) * part);
+      move(ramp, point(share), 'ease-in');
+      move((1 - 2 * share) * length / leg.speed, point(1 - share));
+      move(ramp, leg.to, 'ease-out');
+      at = leg.to;
+      const arrival = time;
+      still = leg.wait > 0 || leg.on !== undefined || leg.play !== undefined || index === legs.length - 1;
+      if (still) cue('stop', route.move);
+      cue('play', leg.play);
+      if (!(commanded && index === legs.length - 1)) hold(leg.wait);
+      if (time > arrival || leg.on || leg.play || index === legs.length - 1) rests.push([round(arrival), round(time)]);
+      if (leg.on && !commanded) gates.push({ t: round(time), signal: leg.on });
+    });
+    if (!commanded) face(start);
+    tours.push({ mode, from, to: round(time) });
+  };
+  tour(legs);
+  // The ways of its modes, one after the other in the same clip: the world goes from one to another at its place.
+  for (const { mode, points, closed } of ways) {
+    // A way like the others, without what is said point by point of the common one.
+    const { legs: _legs, closed: _closed, ...common } = route;
+    void _legs; void _closed;
+    tour(legsOf({ ...common, points, ...(closed ? { closed } : {}) }), mode);
+  }
   // Two keys never share a time (a turn that starts where the last one ended).
   const keys = turns.filter((key, index) => index === 0 || key.t > turns[index - 1]!.t);
-  return { rests, clip: {
+  return { rests, tours, clip: {
     id: routeClipId(entity), label: `Trajet de ${entity}`, duration: Math.max(0.05, round(time)), delay: 0, speed: 1,
     loop: commanded ? 'none' : 'loop', end: 'hold', autoplay: !commanded, phase: 0, priority: 0,
     tracks: [
       { id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: offsets },
       { id: 'cap', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys },
       ...greenLights(gates),
+      ...(cues.length ? [{ id: 'gestes', type: 'events' as const, enabled: true, events: cues }] : []),
     ],
   } };
 }
 /** When a mobile robot stands at a point of its route (it waits there, or the route ends): it never skips one. */
 export function robotRests(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }): readonly (readonly [number, number])[] {
   const robot = mobileRobot(entity);
-  return robot && entity.route ? robotClip(entity.id, entity.route, robot, placedHeading(entity)).rests : [];
+  return robot && entity.route ? robotClip(entity.id, entity.route, robot, placedHeading(entity), modeWays(entity, entity.route)).rests : [];
+}
+/** The ways chained in the clip of a robot whose modes have their own (docs/238 § 4), the common one first; none: nothing to choose. */
+export function robotTours(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }): readonly Tour[] {
+  const robot = mobileRobot(entity), ways = entity.route && modeWays(entity, entity.route);
+  return robot && ways?.length ? robotClip(entity.id, entity.route!, robot, placedHeading(entity), ways).tours : [];
+}
+/** Where a clip that chains several ways goes on, once its robot is at its place: undefined while it goes on by itself. */
+export function nextTour(tours: readonly Tour[], mode: string | undefined, at: number, step: number, dwell: number): number | undefined {
+  const now = Math.max(0, tours.filter(({ from }) => at >= from - 1e-6).length - 1);
+  const wanted = Math.max(0, tours.findIndex(tour => tour.mode === mode && mode !== undefined));
+  const { from, to } = tours[now]!;
+  // Over in this tick, or not yet left: the last instant of the way before is the same place, facing the same.
+  const over = at + step >= to - 1e-6 && (now + 1) % tours.length !== wanted;
+  if (!over && !(now !== wanted && at <= from + dwell && at + step < to)) return undefined;
+  return (tours[wanted]!.from || tours.at(-1)!.to) - 1e-4;
 }
 
 /** What of an object says how it goes along its route: a mobile robot of the kit, else a platform. */
-type Traveller = Parameters<typeof mobileRobot>[0];
+type Traveller = Parameters<typeof mobileRobot>[0] & { readonly courier?: unknown; readonly modeTraits?: Readonly<Record<string, { readonly way?: Omit<ModeWay, 'mode'> | undefined }>> | undefined };
+interface ModeWay { readonly mode: string; readonly points: Route['points']; readonly closed?: true | undefined }
+/** One way in the clip of a robot: the mode it is for (undefined: all the others), when it starts and ends. */
+export interface Tour { readonly mode: string | undefined; readonly from: number; readonly to: number }
+/** The ways its modes have of their own: only one that goes by itself, and that nobody sends elsewhere. */
+const modeWays = (entity: Traveller, route: Route): ModeWay[] => (route.mode !== 'cycle' || entity.courier ? [] : Object.entries(entity.modeTraits ?? {}).flatMap(([mode, { way }]) => (way ? [{ mode, ...way }] : [])));
 
 /** A trap platform (v97, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
 export interface Trap {

@@ -93,6 +93,7 @@ import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
+import type { OwnMood } from '../content/robot-moods';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
@@ -435,10 +436,14 @@ export function startSession(
     if (moods && reaction && !firstPerson) mood.react(reaction, seconds(), towards);
   };
   /** An author's gesture asked by an animation or a reaction (docs/36 § 12); unknown ids do nothing. */
+  const playOf = (id: string | undefined) => {
+    const made = id && world.room.animations?.gestures?.find(item => item.id === id);
+    return made ? { id: made.id, seconds: gestureDuration(made), pose: (at: number) => gesturePose(made, at), sounds: (from: number, to: number) => gestureSounds(made, from, to) } : undefined;
+  };
+  mood.own = id => playOf(world.room.settings?.robotMoods?.[id as OwnMood]);
   const gesture = (id: string) => {
-    if (!moods || firstPerson) return;
-    const made = world.room.animations?.gestures?.find(item => item.id === id);
-    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
+    const play = moods && !firstPerson && playOf(id);
+    if (play) mood.perform(play, seconds());
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
   let gestureHeard: HeardGesture | undefined;
@@ -1715,6 +1720,11 @@ export function startSession(
       for (const cue of animation.cues) {
         if (cue.type === 'react') react(cue.mood);
         else if (cue.type === 'gesture') gesture(cue.gesture);
+        else if (cue.type === 'voice') {
+          // Said by the Z-PET the clip moves (docs/238 § 8).
+          const tracks = JSON.stringify(world.room.animations?.clips.find(({ id }) => id === cue.clip)?.tracks);
+          for (const pet of world.room.entities) if (isZPet(pet) && tracks?.includes(`"${pet.id}"`)) world.zPetCues.push({ entity: pet.id, gesture: cue.says });
+        }
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
@@ -1816,7 +1826,7 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], leap: world.jumpRise(), empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
       perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
       low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()) });
     // T10: driving from a lit place into the dark, lamp off; the neck pulls in, the head sweeps.
@@ -2722,6 +2732,7 @@ export function startSession(
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>, floors?: ReadonlySet<string>) => view.setHidden(ids, floors),
+      mode: (shown: View['shownMode']) => { view.shownMode = shown; },
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
       /** Jump aid of the selection (lot P-1): coloured lines, and their labels placed at each drawn frame. */
       jumps(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {
@@ -2798,6 +2809,33 @@ export function startSession(
         previewTick = engine ? tick : undefined;
         previewClock.pause();
         wake();
+      },
+      /**
+       * A small picture of the edited view through `camera`, taken between `before` and `after`, in one go: the
+       * page itself never shows it (the steps of a movement, docs/238).
+       */
+      picture(camera: CameraPose, target: HTMLCanvasElement, before: () => void, after: () => void) {
+        const { domElement: canvas } = view.renderer, { clientWidth, clientHeight } = canvas;
+        if (unavailable || !drawnFrames || clientWidth < target.width || clientHeight < target.height) return false;
+        const shoot = () => {
+          view.animate(world);
+          view.draw(world, seen(orbit), terminalFov ?? 60, scale * resolution.factor, clock.ticks, world.body.lamp, look());
+        };
+        const [x, y] = [canvas.width / clientWidth, canvas.height / clientHeight], pose = editPose;
+        before();
+        view.setInset(camera, { left: 0, top: 0, width: target.width, height: target.height });
+        try {
+          shoot();
+          target.getContext('2d')?.drawImage(canvas, 0, 0, target.width * x, target.height * y, 0, 0, target.width, target.height);
+        } finally {
+          view.setInset();
+          after();
+          this.robotPose(pose);
+          shoot();
+          drawnSignature = undefined;
+          wake();
+        }
+        return true;
       },
       /** Shows a level that runs in the edit view, as in play; `tick` advances it. None: the document again. */
       live(running?: () => World, tick?: () => void) {

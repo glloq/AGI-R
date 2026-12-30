@@ -1,0 +1,139 @@
+/* Atelier « Personnages » (docs/238): its list and its sheet take the place of the side panels' own content; the view stays. */
+.studio-shell[data-characters] .studio-left > :not(.char-left),
+.studio-shell[data-characters] .studio-right > :not(.char-right, .anim-inspector) { display: none !important; }
+/* « Animer », lent, hides what is not its own on the right. */
+.studio-shell[data-characters][data-animate] .studio-right > .char-right:not([hidden]) { display: grid; }
+.studio-shell[data-characters] .editor-tools,
+.studio-shell[data-characters] .editor-topbar { display: none !important; }
+.char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.char-right > section { border-top: 1px solid #3d535e; padding-top: 8px; }
+.char-right h3 { margin: 0 0 6px; font-size: .95rem; }
+.char-joint { display: grid; grid-template-columns: minmax(0, 1fr) 54px 54px 1.1em 30px; gap: 4px; align-items: center; margin: 2px 0; font-size: .85rem; }
+.char-joint > span { line-height: 1.15; overflow-wrap: anywhere; }
+.char-joint > small:not(:nth-last-child(2)) { grid-column: 2 / span 2; }
+.char-right .char-joint input[type="number"] { width: 100%; min-width: 0; padding: 3px 4px; appearance: textfield; }
+.char-right .char-joint input::-webkit-inner-spin-button { display: none; }
+.char-joint button { padding: 3px 7px; }
+.char-joint[data-limited] > span { color: #d7a464; }
+.char-joint small { color: var(--muted); }
+.char-left .char-role { display: flex; justify-content: space-between; align-items: center; }
+.char-role button { padding: 0 8px; }
+.char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }
+.char-moves { display: grid; gap: 4px; border-top: 1px solid #3d535e; }
+.char-moves h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-right > p.hint { margin: 0; }
+.char-right > h2 { margin: 4px 0 0; }
+/* Three boxes on a line, whatever the font: they wrap inside their column. */
+.char-right .robot-settings-modes { grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 6px; }
+.char-right .robot-settings-modes label { min-width: 0; font-size: .82rem; }
+/* The characters, side by side. */
+.char-left h2 { margin: 0; }
+.char-list { display: grid; gap: 4px; max-height: 40vh; overflow: auto; align-content: start; }
+.char-list h3 { margin: 4px 0 0; }
+.char-cast { display: flex; flex-wrap: wrap; gap: 4px; }
+.char-who { padding: 4px 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.char-others .char-who { border-style: dashed; background: transparent; color: var(--muted); }
+.char-who[aria-pressed="true"], .char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.char-moves { display: grid; gap: 3px; border-top: 1px solid #3d535e; }
+.char-moves select { padding: 5px 8px; font-size: .88rem; min-width: 0; width: 100%; }
+/* A movement: ▶ tries it, its name opens it. */
+.char-line { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 3px; }
+.char-see { padding: 0; font-size: .75rem; }
+.char-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 9px; text-align: left; font-size: .9rem; }
+.char-row strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-row small { flex: none; color: var(--muted); }
+.char-row[data-own] small { color: #d7a464; }
+.char-row[aria-pressed="true"] small { color: inherit; }
+.char-check { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
+.char-left .char-check input, .char-right .char-check input { width: auto; flex: none; margin: 0; }
+/* The movement chosen. */
+.studio-shell[data-characters] .studio-right .char-right { margin: 0; padding: 0; border: 0; }
+.char-right .char-move { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
+.char-move h2, .char-move .hint { margin: 0; }
+.char-right .char-move :is(input[type="text"], select) { width: 100%; min-width: 0; margin: 0; padding: 4px 6px; }
+.char-right .char-figure { display: grid; grid-template-columns: 64px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: .88rem; }
+.char-right .char-figure input { width: 100%; min-width: 0; margin: 0; }
+.char-figure output { text-align: right; font-variant-numeric: tabular-nums; }
+.char-open-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.char-open-actions button { padding: 4px 6px; font-size: .85rem; }
+.char-fold > summary { cursor: pointer; font-weight: 600; font-size: .9rem; padding: 5px 0; }
+.char-fold { border-top: 1px solid #3d535e; }
+.char-right .link-button { justify-self: start; }
+/* Of the panel of « Animer », what serves one character: the steps of its movement, nothing of the level. */
+.anim-dock[data-anim-visit] .anim-tabs,
+.anim-dock[data-anim-visit] :is([data-anim-clip], [data-anim-new], [data-anim-clip-edit], [data-anim-budget]) { display: none !important; }
+.anim-dock[data-anim-visit="npc"] :is([data-anim-add], [data-anim-preview-mode], [data-anim-speed], [data-anim-wide]) { display: none !important; }
+.studio-shell[data-characters] .char-check { display: flex; grid-template-columns: none; }
+.studio-shell[data-characters] .char-left .char-check input { width: auto; margin: 0 4px 0 0; }
+.studio-shell[data-characters] .char-right .link-button { min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: .86rem; text-align: left; text-decoration: underline; }
+.char-more { margin-top: 10px !important; }
+.anim-dock[data-anim-visit="npc"] .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Une étape, puis les curseurs de droite.'; }
+/* « Comportement »: the sections of « Construire », one under the other. */
+.char-behaviour { display: grid; gap: 10px; }
+.char-behaviour h2 { margin: 0; }
+.char-behaviour > section { border-top: 1px solid #3d535e; padding-top: 8px; margin: 0; }
+.char-behaviour .char-shared { color: var(--muted); font-size: .78rem; text-transform: uppercase; }
+.studio-shell[data-characters] .char-behaviour label.checkbox { display: flex; align-items: center; gap: 6px; }
+/* R-01 (docs/238 § 4): the steps of its gesture alone; the pane « Gestes » behind « Réglages fins ». */
+.anim-dock[data-anim-gesture]:not([data-anim-gesture=""]) .anim-bar,
+.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="none"]) .anim-body { display: none !important; }
+.anim-dock[data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-gesture="none"] .anim-message::before { content: 'Choisissez un mouvement à gauche : ▶ le montre, son nom l’ouvre.'; }
+.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="fine"]) .anim-message:empty::before { content: 'Espace : voir le geste. Une étape, puis les curseurs de droite.'; }
+.studio-shell[data-characters="body"] .studio-right > .anim-inspector { display: none !important; }
+.anim-steps-head [data-anim-steps-fine] { margin-left: auto; }
+.char-pose .char-fold { display: grid; gap: 6px; }
+.char-pose .char-fold > .hint { margin: 0 0 4px; }
+.char-right .char-pose .char-figure { grid-template-columns: 88px minmax(0, 1fr) 52px; line-height: 1.15; margin: 5px 0; }
+/* « Essayer »: the buttons of the list, then what happened, line by line. */
+.char-trials { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.char-trials button { padding: 4px 9px; font-size: .85rem; border-color: #4f8f86; }
+.char-trials button[aria-pressed="true"] { background: #2d6b62; }
+.char-right .char-trial { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
+.char-trial h2, .char-trial h3, .char-trial p { margin: 0; }
+/* « Variantes »: a number each; « Regard et repos ». */
+.char-variants { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .88rem; }
+.char-variants span { margin-right: auto; color: var(--muted); }
+.studio-shell[data-characters] .char-variants button { width: auto; min-height: 28px; padding: 2px 9px; }
+.char-variants button[aria-pressed="true"] { background: #5a8da8; color: #0c151b; font-weight: 700; }
+.char-life { display: grid; gap: 8px; }
+.char-life h3, .char-life .char-sub { margin: 4px 0 0; }
+.char-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message::before { content: '« Modifier ce mouvement », à droite, ouvre ses étapes ici.'; }
+/* « Schéma de ses humeurs ». */
+.char-map { display: grid; gap: 8px; }
+.char-map h2, .char-map .hint { margin: 0; }
+.char-map svg { width: 100%; max-width: 330px; justify-self: center; overflow: visible; }
+.char-map-mood { cursor: pointer; }
+.char-map-mood rect { fill: #22333d; stroke: #5b7886; }
+.char-map-mood:is(:hover, :focus-visible) rect { stroke: var(--accent); stroke-width: 2; }
+.char-map-mood.is-shown rect { fill: var(--accent); }
+.char-map-mood.is-out rect { stroke-dasharray: 4 3; }
+.char-map-mood text, .char-map-way text { fill: #e8eef1; font-size: 12px; text-anchor: middle; }
+.char-map-mood.is-shown text { fill: #0c151b; font-weight: 700; }
+.char-map-way path { fill: none; stroke: #8fd0c4; stroke-width: 1.6; }
+.char-map-way circle { fill: #16242c; stroke: #8fd0c4; }
+.char-map-way text { font-size: 10px; }
+#char-map-tip path { fill: #8fd0c4; stroke: none; }
+.char-map-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: .86rem; }
+.char-right .char-map-list .link-button { vertical-align: top; }
+/* Sounds of a step; « Utilisé dans »; « Ce qu'il voit et entend »; its cost. */
+.char-fold .char-mode > h3 { display: none; }
+.anim-steps [data-anim-step-sound] { width: auto; max-width: 190px; font-size: .85rem; }
+.char-uses { display: grid; gap: 3px; justify-items: start; }
+.char-uses .char-sub, .char-uses .hint { margin: 0; }
+.char-senses { display: grid; gap: 6px; }
+.char-senses .hint, .char-senses h3, .senses-key { margin: 0; }
+.char-senses svg { width: 100%; max-width: 230px; aspect-ratio: 1; justify-self: center; background: #101b22; border-radius: 6px; }
+.senses-room { fill: #1b2a33; stroke: #5b7886; }
+.senses-solid { fill: #5b6d77; stroke: none; }
+.senses-sight { fill: rgb(143 208 196 / .22); stroke: #8fd0c4; }
+.senses-hearing { fill: none; stroke: #d7a464; }
+.senses-body { fill: #e8eef1; stroke: none; }
+.senses-front { fill: #e8eef1; stroke: none; }
+.senses-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; }
+.senses-key span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; background: #5b6d77; }
+.senses-key .key-sight::before { background: #8fd0c4; }
+.senses-key .key-hearing::before { background: #d7a464; }
+.char-cost { display: grid; gap: 4px; }
+.char-cost p { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: .86rem; }

@@ -8,6 +8,7 @@ import { place, smooth, X, Z } from './machine-rig';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import type { Builder } from './parts';
 import { bake, PosedParts } from './posed';
+import { within } from './joint-drive';
 import type { KitModel, KitRig, KitRigSpec, RigWork } from './rigs';
 import { Z_PET_BODY, type ZPetColor, type ZPetPiece } from './z-pet-body';
 
@@ -116,7 +117,7 @@ class ZPetRig implements KitRig {
   private readonly turned = new Quaternion();
   private readonly robot = new Vector3();
 
-  constructor(spec: KitRigSpec) {
+  constructor(private readonly spec: KitRigSpec) {
     this.model = spec.model;
     this.parts = spec.model && kitPartsIn(Z_PET_PARTS, spec.model.parts);
     this.matrix = spec.model ? spec.model.matrix.clone().multiply(new Matrix4().makeTranslation(0, 0, Z_PET_BACK)) : fit(spec.size);
@@ -178,7 +179,8 @@ class ZPetRig implements KitRig {
     robot.z -= EYES[2];
     const aside = Math.atan2(robot.x, robot.z);
     if (Math.abs(aside) > BEHIND) return;
-    this.wanted.set('regard-cote', 100 * clamp(aside / ASIDE)).set('regard-haut', 100 * clamp(Math.atan2(robot.y, Math.hypot(robot.x, robot.z)) / UP));
+    const reach = 100 * Math.min(1, (pet.reach ?? 90) * DEGREE / ASIDE);
+    this.wanted.set('regard-cote', Math.min(reach, Math.max(-reach, 100 * aside / ASIDE))).set('regard-haut', 100 * clamp(Math.atan2(robot.y, Math.hypot(robot.x, robot.z)) / UP));
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {
@@ -196,8 +198,9 @@ class ZPetRig implements KitRig {
     const share = pet?.still ? 1 : smooth((seconds - this.passing) / PASS);
     let moved = this.touched;
     this.touched = false;
+    const { limits } = this.spec;
     for (const [id, value] of wanted) {
-      const next = driven.get(id) ?? this.from.get(id)! + (value - this.from.get(id)!) * share;
+      const next = within(limits, id, driven.get(id) ?? this.from.get(id)! + (value - this.from.get(id)!) * share);
       if (Math.abs(next - values.get(id)!) > 0.05) { values.set(id, next); moved = true; }
     }
     if (!moved) return false;

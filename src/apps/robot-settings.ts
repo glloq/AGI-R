@@ -10,6 +10,8 @@ import { createPiece } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
 import { button, el, field, hint } from './dom';
+import './character-modes.css';
+import { drivePanel } from './robot-drive-panel';
 
 type Settings = NonNullable<Room['settings']>;
 
@@ -122,7 +124,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
   section.append(el('h2', { title: 'Réglages du robot pour ce niveau' }, 'Robot R‑01'),
-    startGroup(), stationsGroup(), modesGroup(), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
+    startGroup(), stationsGroup(), modesGroup(), driveGroup(), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----
@@ -376,6 +378,12 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const autoFold = level.settings?.robotModes?.autoFold;
     commit(withSettings(level, { robotModes: plain ? undefined : { allowed: modes, start, ...(locks.size ? { locked: [...locks] } : {}), ...(autoFold === false ? { autoFold } : {}) } }));
     host.refresh();
+  }
+
+  // ---- Conduite ----
+  function driveGroup() {
+    return group('drive', 'Conduite', 'Comment R-01 roule, tourne, freine et saute dans ce niveau, dans toutes ses formes ou dans une seule',
+      ...drivePanel(room, change => commit(change(latest())), () => host.refresh()));
   }
 
   // ---- Capacités ----

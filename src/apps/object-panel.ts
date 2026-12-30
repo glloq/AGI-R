@@ -48,6 +48,9 @@ import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelReview, reviewCount, withHold, withLowered } from '../content/level-review';
+import { characterOf } from '../content/characters';
+import { modesSection, pickedMode, playsSection } from './character-modes';
+import { behaviourMomentsSection, routeMomentsSection } from './character-moments';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { GIVEN, robotSettings, withCapability } from './robot-settings';
@@ -2180,7 +2183,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (room && editor.robotSelected) return `robot:${entity?.id ?? ''}|${documentStamp(room)}`;
     if (room && !entity && lightShown !== undefined) return `light:${lightShown}|${documentStamp(room)}|${JSON.stringify(room.lighting)}|${JSON.stringify(room.floorPlan?.rooms ?? [])}`;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
-    return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
+    return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}${entity && characterOf(entity) ? `|${room.animations?.clips.map(clip => `${clip.id}:${clip.label}:${clip.role ?? ''}:${clip.tracks.length}`).join() ?? ''}|${JSON.stringify([room.reactions, room.memories])}` : ''}` : '';
   }
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
@@ -2286,12 +2289,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
+      // The whole sheet of a character, its moves and what the level does with it (docs/238).
+      if (actions.openLogic && characterOf(entity)) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ses degrés de liberté et ses animations : déplacement, action, réaction, comportement' }, 'Ses animations dans Personnages ›');
+        go.dataset.openCharacter = entity.id;
+        go.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id });
+        body.append(go);
+      }
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
       const minds = companionSection(entity, room, change => { editRoom(change); void render(true); });
       if (minds) body.append(minds);
-      const gestures = puppetGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.animate ? clip => actions.animate!(clip) : undefined);
-      if (gestures) body.append(gestures);
+      const mode = characterOf(entity) && pickedMode(room, entity);
+      if (characterOf(entity)) body.append(modesSection(entity, room, { edit: change => { editRoom(change); void render(true); }, redraw: () => void render(true), openLogic: actions.openLogic }));
+      // Everything that plays its animations, for « Personnages » to come straight to.
+      const plays = el('div', {});
+      plays.dataset.characterPlays = entity.id;
+      if (characterOf(entity)) body.append(plays);
+      const gestures = puppetGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.openLogic ? clip => actions.openLogic!({ at: 'character', entity: entity.id, clip }) : undefined, mode);
+      if (gestures) (characterOf(entity) ? plays : body).append(gestures);
+      // What it plays along its way and as it behaves (docs/238); the animations themselves are made in « Personnages ».
+      if (characterOf(entity)) {
+        const moments = { edit: (change: (room: Room) => Room) => { editRoom(change); void render(true); }, open: (clip: string) => actions.openLogic?.({ at: 'character', entity: entity.id, clip }) };
+        for (const part of [routeMomentsSection(entity, room, moments), behaviourMomentsSection(entity, room, moments, mode)]) if (part) plays.append(part);
+        if (actions.openLogic) plays.append(playsSection(entity, room, { ...moments, redraw: () => void render(true), openLogic: actions.openLogic }));
+      }
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));

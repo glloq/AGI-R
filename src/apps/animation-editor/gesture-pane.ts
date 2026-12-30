@@ -17,6 +17,7 @@ import { exportLibrary } from '../../content/animation/edit';
 import { importAnimationFile } from './library-import';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
+import type { OwnMood } from '../../content/robot-moods';
 import type { Workbench } from './workbench';
 
 /**
@@ -40,6 +41,13 @@ export interface GesturePanel {
   perform(id: string): void;
   /** Plays one of R-01's moods (« Réagir » of the previewed animation, docs/36 § 12.8), then rest. */
   react(mood: MoodId): void;
+  /** « Personnages »: the gesture and the key shown (none: R-01 at rest), and those shown now. */
+  open(id: string | undefined, key?: number): void;
+  readonly at: { readonly id: string | undefined; readonly key: number };
+  /** Plays any gesture once, in the level or not, then shows the key chosen again. */
+  demo(gesture: RobotGesture): void;
+  /** A pose being set by a slider: shown, not written. */
+  pose(gesture: RobotGesture, key: number): void;
 }
 
 const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles'], ['leftArm', 'Bras et main gauches'], ['rightArm', 'Bras et main droits'], ['legs', 'Jambes']] as const;
@@ -801,7 +809,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     render(root) {
       const list = gestures();
       if (chosen !== undefined && !list.some(gesture => gesture.id === chosen)) chosen = undefined;
-      chosen ??= list[0]?.id;
+      if (!bench.robotVisit) chosen ??= list[0]?.id;
       const gesture = current();
       if (gesture) key = Math.min(key, gesture.keys.length - 1);
       const section = el('section', { className: 'anim-gestures' });
@@ -914,7 +922,19 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const gesture = gestures().find(item => item.id === id);
       if (gesture) play(gesture, 'rest');
     },
+    open(id, at = 0) {
+      if (id !== chosen) { posing?.(); aiming?.(); }
+      stop();
+      chosen = id;
+      key = at;
+    },
+    get at() { return { id: chosen, key }; },
+    demo: gesture => play(gesture),
+    pose(gesture, at) { stop(); showKey(gesture, at); },
     react(mood) {
+      // Its author's version, when it has one: what the game plays then.
+      const own = gestures().find(item => item.id === bench.room()?.settings?.robotMoods?.[mood as OwnMood]);
+      if (own) return play(own, 'rest');
       const length = MOOD_DURATIONS[mood];
       if (!length) return;
       stop();

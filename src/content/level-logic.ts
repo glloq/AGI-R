@@ -38,7 +38,10 @@ export type LogicOpen =
   /** A typical reply of the level (ZIA's tab, « Répliques types »). */
   | { readonly at: 'reply'; readonly id: string }
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
-  | { readonly at: 'object'; readonly entity: string };
+  /** `part`: the lines of a character to show at once (docs/238). */
+  | { readonly at: 'object'; readonly entity: string; readonly part?: 'modes' | 'plays' }
+  /** A character of the level, R-01 without `entity`: its sheet in « Personnages » (docs/238). */
+  | { readonly at: 'character'; readonly entity?: string; /** One of its animations, open on its keys. */ readonly clip?: string };
 
 /** What a line does with an object it names. */
 export type LogicRole = 'commands' | 'listens' | 'reads';
@@ -161,7 +164,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   const programs = room.terminals ?? [];
   const steps = room.objectives?.steps ?? [];
   const memoryIds = new Set(memories.map(memory => memory.id));
-  const builtins = builtinBehaviours(room.entities, name);
+  const builtins = builtinBehaviours(room.entities, name, id => room.animations?.clips.find(clip => clip.id === id)?.label ?? id);
 
   const refsOf = new Map<Reaction, Refs>();
   const reactionLines: LogicLine[] = reactions.map(reaction => {

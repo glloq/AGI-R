@@ -17,6 +17,9 @@ export interface SlimeRenderState {
   z: number;
   yaw: number;
   lean: number;
+  /** Forward tilt (rad), and tiles its track is turned by besides its way: from an animation alone. */
+  pitch?: number;
+  turned?: number;
   sx: number;
   sy: number;
   phase: number;
@@ -191,7 +194,7 @@ export class SlimeBatch {
       const index = b.count++;
       b.ids[index] = e.id;
       this.position.set(e.x,e.y,e.z);
-      this.rotation.set(0,e.yaw,e.lean,'YXZ');
+      this.rotation.set(e.pitch ?? 0,e.yaw,e.lean,'YXZ');
       this.quaternion.setFromEuler(this.rotation);
       const radius = e.radius ?? this.radius;
       this.scale.set(radius*e.sx,radius*e.sy,radius*e.sx);
@@ -205,7 +208,7 @@ export class SlimeBatch {
       b.matrixDirty ||= changed;
       const state = b.state.array;
       const offset = index*4;
-      const phase = Math.fround(e.phase-Math.floor(e.phase));
+      const phase = Math.fround(e.phase+(e.turned ?? 0)-Math.floor(e.phase+(e.turned ?? 0)));
       const gx = Math.fround(e.gazeX), gy = Math.fround(e.gazeY), blink = Math.fround(e.blink);
       if (state[offset]!==phase || state[offset+1]!==gx || state[offset+2]!==gy || state[offset+3]!==blink) {
         state[offset]=phase; state[offset+1]=gx; state[offset+2]=gy; state[offset+3]=blink;

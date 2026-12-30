@@ -1,5 +1,6 @@
 import type { BufferGeometry, Matrix4, Object3D } from 'three';
 import type { Fitting } from '../../content/fitting-place';
+import type { Life } from '../../content/character-life';
 import type { ClerkPhase } from '../../content/clerk';
 import type { ClerkGesture } from '../../content/clerk-gestures';
 import type { CompanionGesture } from '../../content/companion';
@@ -44,9 +45,11 @@ export interface RigWork {
     readonly gesture?: { readonly id: ClerkGesture; readonly seconds: number } | undefined; readonly exit?: readonly number[] | undefined; readonly still?: boolean;
   };
   /** A quadruped that minds R-01 (lot CHIEN-1): whether its head stays on it, where it is in the room, the gesture asked, how long it has been at it and lasts. */
-  readonly companion?: { readonly watch: boolean; readonly robot: readonly number[]; readonly gesture?: AskedGesture | undefined } | undefined;
+  readonly companion?: { readonly life?: Life | undefined; readonly watch: boolean; readonly robot: readonly number[]; readonly gesture?: AskedGesture | undefined } | undefined;
   /** What a Z-PET does (docs/199): awake or not, R-01 within its sight or not, its gesture; the rest as for CLERK. */
   readonly pet?: {
+    /** How far aside its eyes go (°); absent: as far as they are made to. */
+    readonly reach?: number | undefined;
     readonly awake: boolean; readonly near: boolean; readonly gesture?: { readonly id: ZPetGesture; readonly seconds: number } | undefined;
     readonly robot: readonly number[]; readonly far: boolean; readonly hidden: boolean; readonly still?: boolean;
   };
@@ -71,6 +74,8 @@ export interface KitRigSpec {
   readonly shape?: PartShape;
   /** Its cabinet and its points to plug cables and pipes in (docs/172). */
   readonly fittings?: readonly Fitting[] | undefined;
+  /** How far its joints may go (docs/238). */
+  readonly limits?: Readonly<Record<string, readonly [number, number]>> | undefined;
   /** What it moves instead of drawing its own body; its geometry is then what the game adds to it. */
   readonly model?: KitModel | undefined;
 }

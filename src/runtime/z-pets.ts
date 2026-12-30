@@ -26,6 +26,10 @@ export interface ZPetHost {
   readonly player: readonly number[];
   /** Where the toy is, live. */
   position(id: string): readonly number[];
+  /** Out of action in the mode it is in: asleep to everything. */
+  out(entity: Entity): boolean;
+  /** R-01 made a noise near enough for it. */
+  hears(entity: Entity, at: readonly number[]): boolean;
   event(entity: string, event: ZPetEvent): void;
   /** It starts a gesture, heard by the page; undefined: it goes quiet at once. */
   sound(entity: string, gesture: ZPetGesture | undefined): void;
@@ -72,7 +76,7 @@ export class ZPets {
     this.host.event(item.entity.id, 'sleeps');
   }
 
-  private allowed({ entity, state }: Item) { return !state.held && this.host.input(entity.id, 'in') !== false; }
+  private allowed({ entity, state }: Item) { return !state.held && !this.host.out(entity) && this.host.input(entity.id, 'in') !== false; }
 
   /** A reaction asks for a gesture, or puts it to sleep or wakes it up. Asleep on order, it does nothing else. */
   order(id: string, { gesture, order }: { readonly gesture?: ZPetGesture | undefined; readonly order?: (typeof zPetOrders)[number] | undefined }) {
@@ -99,13 +103,16 @@ export class ZPets {
   /** Whether E does something: not while something keeps it asleep. */
   receives(id: string) {
     const item = this.find(id);
-    return item !== undefined && this.allowed(item);
+    return item !== undefined && (this.allowed(item) || this.host.out(item.entity));
   }
 
   /** E: it answers, one thing after the other; pressed again and again, it has had enough. */
   call(id: string) {
     const item = this.find(id);
-    if (!item || !this.allowed(item)) return false;
+    if (!item) return false;
+    // Out of action, it is touched all the same: a reaction may repair it.
+    if (this.host.out(item.entity)) return true;
+    if (!this.allowed(item)) return false;
     const { state } = item;
     if (!state.awake) this.wake(item);
     state.pressed = state.pressed ? state.pressed + 1 : 1;
@@ -123,13 +130,13 @@ export class ZPets {
 
   private sees({ entity, config }: Item) {
     const { player } = this.host, at = this.host.position(entity.id);
-    return Math.hypot(player[0]! - at[0]!, player[2]! - at[2]!) < config.range && Math.abs(player[1]! - at[1]!) < 1.2;
+    return (Math.hypot(player[0]! - at[0]!, player[2]! - at[2]!) < config.range && Math.abs(player[1]! - at[1]!) < 1.2) || this.host.hears(entity, at);
   }
 
   step(seconds: number) {
     let moved = false;
     for (const item of this.items) {
-      const { state, config, entity } = item, near = this.sees(item);
+      const { state, config, entity } = item, near = !this.host.out(entity) && this.sees(item);
       const was = `${state.awake} ${state.doing?.gesture}`;
       const came = near && !state.near, left = !near && state.near;
       state.near = near;

@@ -73,7 +73,8 @@ function jetWords(jet: ParticleJet, quoted: (id: string) => string) {
   }
 }
 
-export function builtinBehaviours(entities: readonly Entity[], name: (id: string) => string): BuiltinBehaviour[] {
+export function builtinBehaviours(entities: readonly Entity[], name: (id: string) => string, clipLabel: (id: string) => string = id => id): BuiltinBehaviour[] {
+  const clipName = (id: string) => `« ${clipLabel(id)} »`;
   const quoted = (id: string) => `« ${name(id)} »`;
   const out: BuiltinBehaviour[] = [];
   const loads = new Set(entities.flatMap(entity => entity.mechanism?.type === 'part-arm' ? armPlaces(entity.mechanism) : []));
@@ -103,6 +104,11 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       else if (route.mode === 'auto') sentences.push(`Quand R-01 monte dessus : va au dernier point ; revient ${s(route.dwell)} après son départ`);
       else if (route.on) { source = route.on; sentences.push(`Tant que ${quoted(route.on)} est actif : va au dernier point ; sinon revient`); }
       else sentences.push('Attend un objet qui la commande (aucun choisi)');
+      if (route.mode === 'cycle') {
+        if (route.move) sentences.push(`Quand il roule : joue ${clipName(route.move)}`);
+        if (route.play) sentences.push(`À sa place : joue ${clipName(route.play)}`);
+        route.legs?.forEach((leg, index) => { if (leg.play) sentences.push(`Au point ${index + 1} : joue ${clipName(leg.play)}`); });
+      }
       route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
       if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }

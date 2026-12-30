@@ -46,6 +46,8 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
       // Orchestrer and the terminal name it too (ANIMER-5): said before it goes.
       ...(clipStarters(bench.room() ?? {}).get(clip.id) ?? []).map(starter => (starter.kind === 'reaction'
         ? `La réaction « ${starter.label} » d’Orchestrer la lance : elle nommera une animation absente.`
+        : starter.kind === 'route' ? `« ${starter.label} » la joue sur son trajet : il n’y jouera plus rien.`
+        : starter.kind === 'own' ? `« ${starter.label} » la joue à la place d’un de ses mouvements : il refera celui d’origine.`
         : `Le programme « ${starter.label} » du terminal la lance : il nommera une animation absente.`)),
     ].filter(Boolean);
     const go = () => {
@@ -76,7 +78,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     // Started from Orchestrer or the terminal (ANIMER-5): seen in the list, its tab « Logique » says by what.
     const starters = (starters_ ??= clipStarters(bench.room() ?? {})).get(clip.id);
     if (starters?.length) {
-      const badge = el('small', { className: 'anim-badge', title: `${starters.map(starter => `${starter.kind === 'reaction' ? 'Réaction' : 'Terminal'} « ${starter.label} »`).join('\n')}\nLancée depuis Orchestrer ou le terminal (onglet « Logique »).` }, '⚡');
+      const badge = el('small', { className: 'anim-badge', title: `${starters.map(starter => `${starter.kind === 'reaction' ? 'Réaction' : starter.kind === 'route' ? 'Trajet de' : starter.kind === 'own' ? 'Mouvement de' : 'Terminal'} « ${starter.label} »`).join('\n')}\nLancée depuis Orchestrer, le terminal ou un trajet (onglet « Logique »).` }, '⚡');
       badge.dataset.animStartedBy = String(starters.length);
       badges.append(badge);
     }

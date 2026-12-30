@@ -240,7 +240,7 @@ describe('outils d’animation des gestes', () => {
     expect(retimeGesture({ ...lean, keys: [{ t: 0, yaw: 10 }] }, 1)).toMatch(/une seule clé/);
   });
 
-  test('dupliquer : une copie juste après, nouvel identifiant, mêmes clés ; 16 au plus', () => {
+  test('dupliquer : une copie juste après, nouvel identifiant, mêmes clés ; un nombre borné', () => {
     const list = [nod, lean];
     const made = duplicateGesture(list, 'nod');
     if (typeof made === 'string') throw new Error(made);
@@ -248,7 +248,7 @@ describe('outils d’animation des gestes', () => {
     expect(made.gestures[1]).toEqual({ id: 'hoche-copie', label: 'Hoche (copie)', keys: nod.keys });
     expect(made.gestures[1]!.keys).not.toBe(nod.keys);
     const full = Array.from({ length: GESTURE_LIMITS.gestures }, (_, k) => ({ ...nod, id: `g${k}` }));
-    expect(duplicateGesture(full, 'g0')).toMatch(/16/);
+    expect(duplicateGesture(full, 'g0')).toMatch(new RegExp(String(GESTURE_LIMITS.gestures)));
     expect(duplicateGesture(list, 'absent')).toMatch(/existe plus/);
   });
 

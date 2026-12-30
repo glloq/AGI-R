@@ -24,6 +24,7 @@ export const hooks = {
   atelier: {
     construire: '[data-atelier-build]',
     animer: '[data-animate-mode]',
+    personnages: '[data-characters-mode]',
     orchestrer: '[data-automate-mode]',
     zia: '[data-terminals-mode]',
     meshs: '[data-meshes-mode]',

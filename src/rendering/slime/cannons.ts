@@ -62,7 +62,7 @@ export class SlimeCannons {
 
   private draw(slime: SlimeRenderState, open: number, charge: number) {
     const radius = slime.radius ?? 0.35;
-    this.body.compose(this.at.set(slime.x, slime.y, slime.z), this.turn.setFromEuler(this.angles.set(0, slime.yaw, slime.lean, 'YXZ')), this.size.set(radius * slime.sx, radius * slime.sy, radius * slime.sx));
+    this.body.compose(this.at.set(slime.x, slime.y, slime.z), this.turn.setFromEuler(this.angles.set(slime.pitch ?? 0, slime.yaw, slime.lean, 'YXZ')), this.size.set(radius * slime.sx, radius * slime.sy, radius * slime.sx));
     const lift = ease(open / 0.7) * 1.9, out = ease((open - 0.35) / 0.65);
     const reach = SHAPE.inside + (SHAPE.out - SHAPE.inside) * out;
     for (const side of [-1, 1] as const) {

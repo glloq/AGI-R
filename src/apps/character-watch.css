@@ -1,0 +1,13 @@
+/* What a character does, line by line: « Essayer » of « Personnages », « Personnages » of the test controls. */
+.watch-now { margin: 0; font-weight: 600; }
+.watch-log { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 38vh; overflow: auto; }
+.watch-log li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; align-items: baseline; font-size: .88rem; }
+.watch-log small { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.studio-shell .watch-log button { width: 100%; min-height: 0; padding: 2px 6px; text-align: left; border-color: transparent; background: none; }
+.studio-shell .watch-log button:hover { border-color: var(--line); }
+.watch-log [data-kind="mood"] :is(button, span) { color: #d7a464; }
+.watch-log [data-kind="plays"] :is(button, span) { color: var(--accent); }
+.watch-log [data-kind="refuses"] :is(button, span) { color: #e8a08a; }
+.watch-waits { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+.watch-waits :is(h3, p), .watch-quiet { margin: 0; }
+.watch-quiet { color: #d7a464; font-size: .88rem; }

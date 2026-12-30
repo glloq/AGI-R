@@ -1,0 +1,122 @@
+# 238 · L'atelier Personnages
+
+Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les réactions des personnages, ennemis ou non, et de R-01, qui puisse grandir : plusieurs modes comme R-01, l'évolution d'un boss. Le cadrage complet (cahier des charges, étude, maquette, plan) est dans [docs/personnages](personnages/plan-de-travail.md). Ce document dit ce qui existe.
+
+## 1. Qui fait quoi
+
+| Atelier | Ce qui s'y règle |
+| --- | --- |
+| **Personnages** | Le corps du personnage : tous ses mouvements, d'origine ou modifiés, ses humeurs, jusqu'où va chaque pièce. **Aucun déplacement dans le niveau** |
+| **Construire** (inspecteur) | Ses points de déplacement, ce qui déclenche chaque animation, ce qui le fait changer de mode |
+| **Orchestrer** | Les mêmes déclenchements, écrits comme des réactions du niveau : rien n'est caché |
+| **Animer** | Les mêmes animations, au milieu de celles du niveau. Jamais un passage obligé |
+| **Meshs** | La forme, et les limites des pièces d'un modèle qu'on a fait soi-même |
+
+## 2. L'écran
+
+Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, tous leurs petits mouvements, rien du monde où ils se déplacent.
+
+- Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse. Niveau d'essai : `scene=personnages` (un de chaque, et un boss en trois phases).
+- **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis son **comportement** (« Son caractère » : ce qu'il voit, son allure, comment il réagit à R-01, sa voix ; « Ses réactions » : le mouvement joué à chaque moment), et **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. « d'origine » : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
+- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Chaque carte montre **l'image du personnage** à cet instant (`step-pictures.ts` : la vue de l'atelier, une petite image à la fois, R-01 compris). **Timeline** déplie les pistes d'Animer, limitées à ses pièces, pour les réglages fins.
+- **À droite** : le mouvement choisi. Quand il est joué, **Modifier ce mouvement**, **Rythme**, **Ampleur**, la pose de l'étape pièce par pièce, **Revenir à l'original**. Repliés : l'humeur choisie, et jusqu'où vont ses pièces. Un lien mène à ses trajets et à ses déclencheurs dans Construire. Pour R-01, « Ses réglages » garde le départ, les formes, la conduite et les capacités.
+
+### Comportement
+
+`src/apps/character-editor/behaviour.ts` reprend les mêmes réglages que l'inspecteur de Construire, sans ce qui place le personnage dans le niveau (patrouille, trajet, caisse portée, portes ouvertes).
+
+| Personnage | Son caractère | Ses réactions |
+| --- | --- | --- |
+| Slime, boss | curieux ou chasseur, vue, vitesse, sauts, canons, endormi au début | voit R-01, le perd de vue, le touche… |
+| Robot chien | réagit ou non, distance, le suit de la tête, l'attend, vitesse | approche, départ, arrêt sur son trajet |
+| CLERK | distance d'accueil, attend E, texte du refus, code, referme | chaque moment du contrôle |
+| Z-PET | distance, bavard ou non, hauteur, débit et grain de la voix | réveil, contact, départ… |
+| Robots mobiles | vitesse, suit R-01, sur demande | rejoint R-01, dépose sa caisse |
+
+Avec une humeur choisie, ce qui lui est propre vient d'abord, puis ce qui vaut dans toutes.
+
+### Regard, repos et variantes
+
+- **Regard et repos** (`character-editor/life.ts`, `entity.life`, ou `modeTraits[mode].life` pour une humeur) : ce qu'il regarde (R-01 ou un objet), la vivacité et l'angle de son regard, sa respiration, ses clignements, et ses petits mouvements faits de temps en temps. Chacun ne propose que ce que son corps sait montrer (`content/character-life.ts`). « Le laisser vivre » le montre, R-01 au loin.
+- **Variantes** (`entity.variants`) : jusqu'à quatre versions de plus d'un mouvement. Le jeu en tire une au hasard à chaque fois, l'originale comprise. Le tirage ne dépend que de la partie : la même partie donne les mêmes mouvements.
+- **Pas calés sur la vitesse** : la version de l'auteur d'un déplacement va plus vite ou plus lentement avec le personnage, pour tous ceux qui se déplacent.
+- Ce qui lui arrive passe avant ses petits mouvements.
+
+### Essayer, et comprendre
+
+- **Essayer ici** (`stage.ts`, `trial.ts`) : R-01 approche, s'en va, le touche (E) ou lui tire dessus, dans la vue de l'atelier. C'est le vrai monde du jeu, 14 secondes, dans l'humeur montrée ; seul R-01 est conduit, et un personnage qui a un trajet reste à sa place. Rien n'est écrit dans le niveau.
+- À droite : ce qu'il fait, s'il voit R-01 et sinon pourquoi, chaque mouvement et changement d'humeur avec sa cause, ce qui retient ses réactions. Si rien ne répond, l'essai le dit et dit où le régler. Un clic sur une ligne ouvre le mouvement ou la réaction.
+- **Suivre pendant le test…** : lance le niveau et ouvre « Personnages » dans les Contrôles du test (docs/203), avec la même lecture (`src/apps/character-watch.ts`), pour ce personnage ou le plus proche de R-01. « Régler ce personnage » ramène à l'atelier.
+
+### Mouvements d'origine
+
+`builtMoves(entity)` (`src/content/built-moves.ts`) liste ce que le personnage fait de lui-même : la marche du chien, les gestes de CLERK, le saut d'un slime. `entity.moves` associe à un mouvement l'animation qui le remplace, `entity.modeTraits[mode].moves` dans une humeur seulement. Le jeu joue cette version quand le mouvement d'origine aurait joué (`src/runtime/own-moves.ts`, chargé à la demande) ; une pièce que la version ne bouge pas garde le mouvement d'origine. Bouger « Rythme » ou « Ampleur » sur un mouvement d'origine en crée la version modifiée. L'ampleur se mesure autour de la pose au repos et s'arrête à la course des pièces.
+
+Un slime a des pièces à lui (hauteur, largeur, bascule, paupières, regard, chenille, canons : `src/content/slime-joints.ts`). Animé, il reste dessiné sur son corps (`src/rendering/slime/place.ts`).
+
+## 3. Animations et degrés de liberté
+
+- **Quatre types** : déplacement, action, réaction, comportement (`clip.role`, facultatif). Sans choix, le type se lit dans ce qui lance l'animation.
+- **À chaque étape d'un trajet** (en avançant, au départ, à chaque point) : `route.move`, `route.play`, `route.legs[].play`. Le robot s'arrête à un point au moins le temps de l'animation. Pour un trajet « Tout seul ».
+- **Selon ce qu'il fait** : gestes de CLERK, du Z-PET et du chien ; événements d'un robot qui porte ou d'un slime. Ce sont des réactions.
+- **Autres déclenchements** : n'importe laquelle de ses animations quand un bouton, une porte, une zone ou un autre objet fait quelque chose, dans tous ses modes ou dans un seul (`content/character-plays.ts`). « Choisir quand il le joue › » de Personnages mène droit à ces lignes.
+- **Un mouvement ajouté** se nomme, change de type ou d'humeur, se duplique et se supprime à droite. La supprimer retire ce que les ateliers ont écrit pour la jouer ; une réaction faite à la main l'empêche et est nommée. Une animation encore vide reste à son personnage (`clip.owner`).
+- **Degrés de liberté** : `entity.limits`, par pièce, dans son unité. Animations et gestes s'y arrêtent. ▶ montre la course. Une roue ou une brosse n'est bornée que dans ses animations. Un modèle fait dans Meshs garde ses limites là-bas.
+
+## 4. Les modes
+
+Un personnage peut avoir de deux à douze modes : calme puis en colère, plié puis debout, phases d'un boss.
+
+- **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
+- **Dans Personnages**, un mode s'appelle une **humeur** : « + Humeur », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ce qu'il a en propre (`entity.modeTraits`) : degrés de liberté, vitesse (robot mobile, slime), comportement et canons (slime). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
+- **Modes tout prêts** : « Calme, puis en colère » et « Boss en trois phases » (un tir laser reçu, une phase de plus ; R-01 reçoit le tir laser). Tout se change ensuite.
+- **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes, le trajet et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
+- **Trajet d'un mode** (`modeTraits[mode].way`, robot mobile et slime) : celui de tous ses modes, le sien (aller et retour, ou en boucle) ou « il reste à sa place ». On choisit le mode dans Construire, puis ses points se tracent et se tirent dans la vue. Le robot finit son tour, revient à sa place, puis prend l'autre trajet ; un slime en change tout de suite. Pas pour un robot qui suit ou porte.
+- **Mode de départ** : ses animations et ses passages « après un certain temps » partent du début du niveau.
+- **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
+- **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
+- **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
+- **Mouvements de R-01** (`src/apps/character-editor/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes.
+- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
+- Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
+
+## 5. Essayer dans Complexe
+
+Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 approche, il donne la patte. Quand R-01 s'en va, il se vexe : il boude, tourne à peine la tête, et si R-01 revient trop vite, il refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
+
+Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester », X pour tirer. Dans un niveau vide : « Pas encore dans ce niveau », Slime, « Toutes prêtes… », « Boss en trois phases ».
+
+## 6. Règles
+
+- **Rien n'est copié** : un seul document, un seul historique.
+- **Un personnage se reconnaît à ce que le moteur sait jouer**, jamais à son nom.
+- **R-01 n'est pas un objet du niveau** : il se choisit par `selectRobot()`.
+- **Un seul atelier ouvert** : le dernier demandé gagne (`leaveAteliers`, `lab-editing.ts`).
+- Champs facultatifs seulement : pas de montée de schéma.
+
+## 7. Combat et fin
+
+Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des champs facultatifs.
+
+- **Avant de tirer** (`slime.aim`, `modeTraits[mode].aim`, `slime.rest`) : combien de temps un slime vise avant de tirer (1,2 s d'origine), et son repos entre deux tirs. Le mouvement « Viser » joue pendant ce temps.
+- **Points faibles** (`entity.armor.sides`, ou `modeTraits[mode].armor`) : devant, derrière, à gauche, à droite, dessus, vus de l'avant du personnage. Ailleurs, il pare.
+- **Encaisse** (`armor.hits`) : combien de tirs avant que « reçoit un tir laser » arrive. Deux déclencheurs de plus : « encaisse un tir » (chacun) et « pare un tir ». « Ses réactions » choisit le mouvement de chacun. Les tirs déjà encaissés sont gardés dans la sauvegarde.
+- **Il est** (`modeTraits[mode].out`) : en action, **vaincu**, **en panne** ou **endormi** dans cette humeur. Hors d'action, il ne voit plus R-01, ne bouge plus, ne tire plus. Sa pose est une animation ordinaire du niveau, posée à la place de son repos (`content/character-ends.ts`) et modifiable. Un robot sans pièce mobile s'arrête, sans pose.
+- **Réparé, réveillé** : c'est un passage d'humeur. CLERK et le Z-PET hors d'action répondent encore à E, pour cela. « En marche, puis en panne » est tout prêt.
+- **Schéma** (`character-editor/mood-map.ts`) : les humeurs, une flèche numérotée par passage, et la phrase de chacun. Un clic sur une humeur l'ouvre ; un clic sur une phrase ouvre ses passages dans Construire.
+
+## 8. Partager, entendre, se souvenir
+
+- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
+- **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
+- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
+- **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
+- **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
+- **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux.
+- **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
+- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Les passages d'une humeur ne suivent pas : ils parlent des objets autour du premier.
+- **Son coût** : triangles du corps, clés de ses mouvements, place dans le fichier du niveau.
+
+## 9. Pas encore fait
+
+Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

@@ -12,7 +12,9 @@ import type { Entity } from './room';
  */
 
 /** What « Animer » moves on an entity: the parts of its model, else the joints of the kit's. */
-export function entityMotions(entity: Pick<Entity, 'model' | 'mechanism'>, manifest: ModelManifest | undefined): ModelMotion[] | undefined {
+export function entityMotions(entity: Pick<Entity, 'model' | 'mechanism' | 'slime'>, manifest: ModelManifest | undefined): ModelMotion[] | undefined {
+  // Its cannons are an option of its sheet.
+  if (entity.slime) return kitMotions('slime')!.filter(({ id }) => id !== 'canons' || entity.slime!.laser);
   if (!manifest) return kitMotions(entity.model);
   const puppet = puppetOf(entity), copy = puppet && puppetIn(manifest.parts);
   const kits = new Map<string, KitPart>(copy?.puppet === puppet ? copy?.parts.map(({ part, kit }) => [part.id, kit]) : []);

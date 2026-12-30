@@ -5,10 +5,12 @@
  * node of a program has `type: 'animation'`. Without it, « Animer » said « elle ne jouera jamais »
  * of an animation a reaction plays (Complexe › « Sortie de boîte »). Editor code only.
  */
+import { standIns } from '../own-moves';
 
 export interface ClipStarter {
-  readonly kind: 'reaction' | 'terminal';
-  /** Id of the reaction, or of the terminal program. */
+  /** `route`: a character plays it on its way (docs/238); `own`: in place of a movement of its own. */
+  readonly kind: 'reaction' | 'terminal' | 'route' | 'own';
+  /** Id of the reaction, of the terminal program, or of the character. */
   readonly id: string;
   readonly label: string;
   /** The first object its trigger listens to (a zone, a button): where « Orchestrer » opens on it. */
@@ -17,7 +19,12 @@ export interface ClipStarter {
   readonly off?: boolean;
 }
 
+interface RouteMoves { readonly play?: string | undefined; readonly move?: string | undefined; readonly legs?: readonly { readonly play?: string | undefined }[] | undefined }
+/** The animations a character plays along its route, each once. */
+export const routeMoves = (route: RouteMoves | undefined): string[] => [...new Set([route?.move, route?.play, ...route?.legs?.map(leg => leg.play) ?? []].filter(clip => clip !== undefined))];
+
 interface StarterRoom {
+  readonly entities?: readonly { readonly id: string; readonly label: string; readonly route?: RouteMoves | undefined; readonly moves?: Readonly<Record<string, string>> | undefined; readonly variants?: Readonly<Record<string, string[]>> | undefined; readonly life?: { readonly plays?: string[] | undefined } | undefined; readonly modeTraits?: Readonly<Record<string, { readonly moves?: Readonly<Record<string, string>> | undefined; readonly life?: { readonly plays?: string[] | undefined } | undefined }>> | undefined }[] | undefined;
   readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined; readonly when?: readonly unknown[] }[] | undefined;
   readonly terminals?: readonly { readonly id?: string; readonly label?: string }[] | undefined;
 }
@@ -49,6 +56,11 @@ export function clipStarters(room: StarterRoom): Map<string, ClipStarter[]> {
     const found = new Set<string>();
     walk(program, found);
     for (const clip of found) add(clip, { kind: 'terminal', id: program.id ?? '', label: program.label ?? program.id ?? '' });
+  }
+  for (const { id, label, route } of room.entities ?? []) for (const clip of routeMoves(route)) add(clip, { kind: 'route', id, label, entity: id });
+  for (const { id, label, moves, modeTraits, variants, life } of room.entities ?? []) {
+    const own = new Set([...standIns({ moves, modeTraits, variants }), ...[life, ...Object.values(modeTraits ?? {}).map(traits => traits.life)].flatMap(of => of?.plays ?? [])]);
+    for (const clip of own) add(clip, { kind: 'own', id, label, entity: id });
   }
   return out;
 }

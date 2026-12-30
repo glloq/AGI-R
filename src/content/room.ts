@@ -34,6 +34,8 @@ import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES,
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
+import { robotDriveSchema } from './robot-drive';
+import { robotMoodsSchema } from './robot-moods';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -94,6 +96,18 @@ const flag = (value: boolean) => z._default(z.boolean(), value);
 const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+/** What a character looks at and does by itself (PERS-B, docs/238 § 4). */
+const lifeSchema = z.strictObject({
+  /** The object it looks at instead of R-01; how fast its look turns (1: as made), how far aside (°). */
+  watch: z.optional(id), turn: z.optional(num(0.2, 4)), reach: z.optional(num(0, 90)),
+  /** How much it breathes (1: a little), and whether it blinks. */
+  breath: z.optional(num(0, 3)), blink: z.optional(z.literal(true)),
+  /** About how long between two of its little movements (s), and which ones: gestures of its own, or animations. */
+  every: z.optional(num(2, 120)), plays: z.optional(list(id, 1, 8)),
+});
+/** Where a laser shot counts on a character, and how many of them make a blow (docs/238 § 7); every side, one shot, when absent. */
+export const bodySides = ['front', 'back', 'left', 'right', 'top'] as const;
+const armorSchema = z.strictObject({ sides: z.optional(list(z.enum(bodySides), 1, 5)), hits: z.optional(z.int().check(z.gte(2), z.lte(20))) });
 /** What a « Calculer » block does with its two numbers (v31). */
 export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as const;
 /** How a timer answers its input (v31). */
@@ -1714,6 +1728,10 @@ export const roomDocumentSchema = z.strictObject({
      * Absent: the tall tank only, as before v44.
      */
     robotModes: z.optional(robotModesSchema),
+    /** How R-01 drives here (docs/238 § 4). Absent: as always. */
+    robotDrive: z.optional(robotDriveSchema),
+    /** The gestures of the level R-01 plays in place of its own reactions (docs/238 § 4). Absent: its own. */
+    robotMoods: z.optional(robotMoodsSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**
@@ -2004,7 +2022,12 @@ export const roomDocumentSchema = z.strictObject({
        */
       legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)),
         /** Lot USINE-1: once the wait is over, it goes on only when this object says yes (`cycle` only). */
-        on: z.optional(id) }), 1, ROUTE_POINTS)),
+        on: z.optional(id),
+        /** PERS-A (docs/238): the animation of the level a mobile robot plays once there (`cycle` only). */
+        play: z.optional(id) }), 1, ROUTE_POINTS)),
+      /** PERS-A: the same at its own place, and the one it plays while it rolls. */
+      play: z.optional(id),
+      move: z.optional(id),
     })),
     /**
      * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
@@ -2017,7 +2040,40 @@ export const roomDocumentSchema = z.strictObject({
       jump: z.optional(z.enum(['low', 'high', 'random'])),
       // SLIME-4: laser cannons on its sides, and what a hit does to R-01; absent: none.
       laser: z.optional(z.enum(['stun', 'deadly'])),
+      /** How long it aims before it fires (s): the warning; and how long it rests after. Absent: 1.2 s, 2.5 to 4 s. */
+      aim: z.optional(num(0.4, 4)), rest: z.optional(num(0.5, 10)),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
+    /** How far its joints may go, in their own unit (docs/238, the robot dog of the kit); absent: as far as they are made for. */
+    limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
+    /** Its modes (docs/238 § 4): the memory of steps that says which one it is in (`character-modes.ts`). */
+    modes: z.optional(id),
+    /** Its own version of the movements it has by itself: the animation played in place of each (`own-moves.ts`). */
+    moves: z.optional(z.record(id, id)),
+    /** Other versions of a movement: each time it does it, one of them or its first version, at random. */
+    variants: z.optional(z.record(id, list(id, 1, 4))),
+    /** Its look and its rest (docs/238 § 4, `character-life.ts`). */
+    life: z.optional(lifeSchema),
+    armor: z.optional(armorSchema),
+    /** How near it hears R-01 at full speed, falling or bumping, whatever stands between them (m; docs/238 § 8); absent: it hears nothing. */
+    hears: z.optional(num(1, 15)),
+    /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */
+    modeTraits: z.optional(z.record(text(1, 30), z.strictObject({
+      /** How far its joints go; those left out as in `limits`. */
+      limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
+      moves: z.optional(z.record(id, id)),
+      life: z.optional(lifeSchema),
+      armor: z.optional(armorSchema),
+      /** Out of action: it minds nobody and does nothing by itself until it leaves this mode (docs/238 § 7). */
+      out: z.optional(z.enum(['beaten', 'broken', 'asleep'])),
+      /** Its speed, times that of its sheet, on its route or after R-01; 0: it stays where it is. */
+      speed: z.optional(num(0, 3)),
+      /** A slime: another temper than that of its sheet; its cannons shut. */
+      temper: z.optional(z.enum(['curious', 'hunter'])),
+      laser: z.optional(z.literal(false)),
+      aim: z.optional(num(0.4, 4)),
+      /** A way of its own, from its place as `route` (a robot that goes by itself) or `patrol` (a slime); no point: a robot waits at its place. */
+      way: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-10, 10), num(-20, 20)]), 0, ROUTE_POINTS), closed: z.optional(z.literal(true)) })),
+    }))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),
     /** A mobile robot that follows R-01 or carries a crate (lot ROBOTS-3, docs/229, optional, no schema bump): see `couriers.ts`. */

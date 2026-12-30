@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { setAmbiance, ambiancePresets, ambianceRefusal } from '../src/content/ambiance';
 import { addCamera, exportLibrary, importLibrary, reassignEntity, removeCamera, removeClip, removeEntityReferences, retargetClip } from '../src/content/animation/edit';
-import type { RobotGesture } from '../src/content/animation/gesture';
+import { GESTURE_LIMITS, type RobotGesture } from '../src/content/animation/gesture';
 import { animationLibrarySchema, type AnimationClip, type Animations } from '../src/content/animation/schema';
 import { roomSchema } from '../src/content/room-migrations';
 import { animatedRoom, light, prop } from './animation-helpers';
@@ -101,11 +101,11 @@ describe('Fichier d’échange des animations v2 : les gestes voyagent avec les 
     expect(kept.clips[0]!.tracks.map(track => track.type)).toEqual(['keys', 'robot']);
   });
 
-  test('jamais plus de 16 gestes dans la salle : le surplus est signalé, pas importé', () => {
-    const many = Array.from({ length: 15 }, (_, index): RobotGesture => ({ id: `g${index}`, label: `G${index}`, keys: [{ t: 0 }, { t: 1, yaw: index }] }));
+  test('jamais plus de gestes que la limite dans la salle : le surplus est signalé, pas importé', () => {
+    const many = Array.from({ length: GESTURE_LIMITS.gestures - 1 }, (_, index): RobotGesture => ({ id: `g${index}`, label: `G${index}`, keys: [{ t: 0 }, { t: 1, yaw: index }] }));
     const library = exportLibrary({ clips: [], cameras: [], gestures: [nod, wave] }, [], ['nod', 'wave']);
     const { animations, report } = importLibrary({ clips: [], cameras: [], gestures: many }, library, new Set());
-    expect(animations.gestures).toHaveLength(16);
+    expect(animations.gestures).toHaveLength(GESTURE_LIMITS.gestures);
     expect(report.gestures).toEqual(['nod']);
     expect(report.dropped.join(' ')).toContain('« Salut »');
   });

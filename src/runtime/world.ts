@@ -1,9 +1,11 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { JackDecks } from './jacks';
+import type { OwnMoves, OwnMovesHost } from './own-moves';
 import type { Detours } from './detours';
 import type { CourierLifts } from './courier-lifts';
 import type { Couriers } from './couriers';
 import type { Slimes, SlimeHost } from './slimes';
+import { modeNow } from '../content/mode-traits';
 import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
 import { mobileRobot } from '../content/mobile-robots';
@@ -33,6 +35,8 @@ import type { CLERK_SOUNDS } from '../content/sound-cues';
 import type { Companions } from './companions';
 import type { ClerkHost, Clerks } from './clerks';
 import type { ZPetHost, ZPets } from './z-pets';
+import type { ClerkGesture } from '../content/clerk-gestures';
+import type { CompanionGesture } from '../content/companion';
 import type { ZPetGesture } from '../content/z-pet';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
@@ -72,7 +76,8 @@ import type { Air } from './flight';
 import { canThrow, handGesture, handGets, headGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
+import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody, type RobotDriveProfile } from './robot-body';
+import { driveShares, type DriveShares, type RobotDrive } from '../content/robot-drive';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
 import { BASE_FLOOR, curveNormal, curves, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -81,8 +86,8 @@ import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { homeYaw, ridersOf } from '../content/riders';
-import { turnedAbout } from './facing';
-import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
+import { frontYaw, turnedAbout } from './facing';
+import { carriedByRoutes, nextTour, robotTours, routeClipId, routeClips, type Tour, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
@@ -260,6 +265,8 @@ const FIERCE_BUMP = 1.1;
 const LANDING_SPEED = 2.8;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
+/** How long a noise of R-01 is heard (s), and through how many floors (m). */
+const NOISE_SECONDS = 1, NOISE_HEIGHT = 2.5;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
 /** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
@@ -371,6 +378,8 @@ export class World {
   private readonly animatedBodies = new Map<string, Entity[]>();
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
+  /** Characters whose route goes at the speed of their mode (docs/238 § 4). */
+  private readonly paced: { readonly entity: Entity; readonly tours: readonly Tour[] }[];
   /** Round platforms that turn on themselves. */
   private readonly turntables: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
@@ -781,6 +790,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
+    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity) }));
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
@@ -970,7 +980,7 @@ export class World {
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
-      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height, out: this.out, hears: this.hears,
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
     if (this.animation && this.room.entities.some(entity => entity.route?.around)) this.detours = new (family('detours'))(this.room.entities, this.animation, {
@@ -981,7 +991,7 @@ export class World {
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
       layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,
-      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity),
+      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity), pace: entity => this.paceOf(entity),
       riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
       ground: (x, z, below) => groundAt(this.layers.ground, this.locate, x, z, 0.01, below, this.barred),
@@ -992,6 +1002,7 @@ export class World {
       moved: () => { this.commitOutputs(this.blocks.signals(), true); this.changes++; },
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
+    if (this.animation && familyLoaded('moves')) this.ownMoves = new (family('moves'))(this.room.entities, this.moveHost(this.animation));
     if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.findRests();
     this.touch();
@@ -1206,7 +1217,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
-      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds)) this.changes++; },
+      companion: (order: Extract<Step, { do: 'companion' }>) => { if (this.companions?.order(order.entity, order.gesture, order.seconds ?? this.ownMoves?.lasts(order.entity, order.gesture))) this.changes++; },
       courier: (order: Extract<Step, { do: 'courier' }>) => { if (this.couriers?.order(order.entity, order.order, order.load, order.to)) this.changes++; },
       clerk: (order: Extract<Step, { do: 'clerk' }>) => { if (this.clerks.order(order.entity, order)) this.changes++; },
       zPet: (order: Extract<Step, { do: 'z-pet' }>) => { if (this.zPets.order(order.entity, order)) this.changes++; },
@@ -1543,6 +1554,7 @@ export class World {
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.jacks && !this.jacks?.restore(state.jacks)) return false;
+    this.ownMoves?.resume();
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     if (!(this.companions?.restore(state.companions) ?? !state.companions)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
@@ -2911,6 +2923,23 @@ export class World {
     this.changes++;
   }
 
+  /** How the level has R-01 drive in its form (docs/238 § 4); undefined: as always. */
+  private get tuned() {
+    const drive = this.room.settings?.robotDrive, { mode } = this.body;
+    if (!drive) return undefined;
+    if (this.tuning?.drive !== drive || this.tuning.mode !== mode) {
+      const shares = driveShares(drive, mode), usual = ROBOT_MODES[mode].drive;
+      this.tuning = { drive, mode, shares, profile: { ...usual, climb: usual.climb * shares.climb, boost: 1 + (usual.boost - 1) * shares.boost } };
+    }
+    return this.tuning;
+  }
+  private tuning: { drive: RobotDrive; mode: RobotModeId; shares: Required<DriveShares>; profile: RobotDriveProfile } | undefined;
+
+  /** How high a jump of that power takes R-01 in this level, in its form (m). */
+  jumpRise(power = 0) {
+    return jumpHeight(power) * (this.tuned?.shares.jump ?? 1);
+  }
+
   /** R-01's size in the level: its body, eyes, arm and speed at once. */
   private resize(scale?: number) {
     this.size = robotSize(scale);
@@ -3045,7 +3074,7 @@ export class World {
   readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
   private clerkHost(): ClerkHost {
     return {
-      player: this.player,
+      player: this.player, out: this.out,
       input: (id, port) => this.inputValue(id, port),
       signal: id => this.signals.get(id),
       event: (entity, event) => {
@@ -3063,7 +3092,7 @@ export class World {
   readonly zPetCues: { readonly entity: string; readonly gesture: ZPetGesture | undefined }[] = [];
   private zPetHost(): ZPetHost {
     return {
-      player: this.player,
+      player: this.player, out: this.out, hears: this.hears,
       input: (id, port) => this.inputValue(id, port),
       position: id => this.position(this.entities.get(id)!),
       event: (entity, event) => this.reactions?.zPet(entity, event),
@@ -3079,12 +3108,53 @@ export class World {
   zPet(id: string) {
     return this.zPets.show(id);
   }
+  /** The robots whose modes have a speed or a way of their own, before their clips go on (docs/238 § 4). */
+  private stepModes(seconds: number) {
+    for (const { entity, tours } of this.paced) {
+      const id = routeClipId(entity.id), speed = this.paceOf(entity), clip = this.animation!.route(id);
+      this.animation!.pace(id, speed);
+      if (!clip || !tours.length) continue;
+      const loops = Math.floor(clip.head / clip.duration) * clip.duration;
+      const mode = modeNow(this.room, entity, this.signals.get(entity.modes!));
+      const next = nextTour(tours, mode, clip.head - loops, seconds * speed, entity.route!.dwell);
+      if (next !== undefined) this.animation!.stray(id, undefined, loops + next);
+    }
+  }
+
+  private moveHost(animation: AnimationEngine): OwnMovesHost {
+    const seconds = () => this.seconds;
+    return {
+      room: this.room, animation, companions: this.companions, slimes: this.slimes, get seconds() { return seconds(); },
+      clerk: id => this.clerks.show(id), zPet: id => this.zPets.show(id), traits: entity => this.traits(entity),
+      locate: entity => this.slimes?.actor(entity.id)?.at ?? this.position(entity),
+      gesture: ({ id }, gesture) => (this.companions?.order(id, gesture as CompanionGesture, this.ownMoves?.lasts(id, gesture)) ?? false) || this.clerks.order(id, { gesture: gesture as ClerkGesture }) || this.zPets.order(id, { gesture: gesture as ZPetGesture }),
+    };
+  }
+
+  /** What a character has of its own in the mode it is in (docs/238 § 4). */
+  private traits(entity: Entity) {
+    const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
+    return mode === undefined ? undefined : entity.modeTraits![mode];
+  }
+
+  /** Times its own speed; 0: it stays where it is. */
+  private paceOf(entity: Entity) { const traits = this.traits(entity); return traits?.out ? 0 : traits?.speed ?? 1; }
+  /** Beaten, broken down or asleep in the mode it is in (docs/238 § 7). */
+  private readonly out = (entity: Entity) => this.traits(entity)?.out !== undefined;
+  /** When R-01 last made a noise (world s): the boost, a hard landing, a shock (docs/238 § 8). */
+  private noise = -Infinity;
+  /** Whether a character that hears was near enough of it. */
+  private readonly hears = ({ hears }: Entity, at: readonly number[]) => {
+    const since = this.seconds - this.noise;
+    return hears !== undefined && since >= 0 && since < NOISE_SECONDS && Math.hypot(this.player[0] - at[0]!, this.player[2] - at[2]!) < hears && Math.abs(this.player[1] - at[1]!) < NOISE_HEIGHT;
+  };
+
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
-      layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits,
+      layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits, hears: this.hears,
       playerHeight: () => body.height,
-      locate: entity => this.where(entity, this.slimeScratch),
+      locate: entity => this.where(entity, this.slimeScratch), traits: entity => this.traits(entity),
       event: (entity, event) => {
         this.reactions?.slime(entity, event);
         if (this.slimeCues.length < MAX_KNOCKS) this.slimeCues.push({ entity, event });
@@ -3134,9 +3204,19 @@ export class World {
     const lit = lasers.lit.size;
     const shot = lasers.fire(order);
     this.changes++;
-    for (const { entity } of shot.ends) if (entity !== undefined) this.reactions?.shot(entity);
+    for (const { entity, at } of shot.ends) if (entity !== undefined) this.takeShot(entity, at);
     if (lasers.lit.size > lit) this.relight();
     return shot;
+  }
+
+  /** A shot stops on an object: its weak points and what it can take say what it is told (docs/238 § 7). `at` unknown: on a weak point. */
+  takeShot(id: string, at?: readonly [number, number, number]) {
+    const entity = this.entities.get(id), traits = entity && this.traits(entity), armor = traits?.armor ?? entity?.armor;
+    if (!entity || !armor || !this.lasers || traits?.out) return this.reactions?.shot(id);
+    const slime = this.slimes?.actor(id), yaw = slime?.yaw ?? frontYaw(entity) + (this.animation?.turn(id) ?? 0);
+    const done = this.lasers.blow(id, armor, at && family('laser').sideOf(slime?.at ?? this.position(entity), entity.size, yaw, at));
+    this.reactions?.shot(id, done === 'parried' ? done : 'hit');
+    if (done === 'blow') this.reactions?.shot(id);
   }
 
   /** R-01 fires from the side of its head at what is in the centre of the player's view. */
@@ -3749,7 +3829,7 @@ export class World {
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_ROOM)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_ROOM;
-    for (const goal = jumpHeight(power); height < goal - 1e-9;) {
+    for (const goal = this.jumpRise(power); height < goal - 1e-9;) {
       const next = Math.min(goal, height + 0.04);
       if (this.collides(x, z, floor + next)) break;
       height = next;
@@ -3800,6 +3880,7 @@ export class World {
     this.grounded();
     if (falling < -LANDING_SPEED && this.fall === 0) {
       this.landings++;
+      this.noise = this.seconds;
       this.landingSpeed = -falling;
       this.landedEntity = this.contact.entity;
     }
@@ -3807,6 +3888,8 @@ export class World {
 
   /** The platforms on jacks of the level (docs/195); undefined: it has none. */
   jacks: JackDecks | undefined;
+  /** The author's versions of the movements of its characters (docs/238 § 6); undefined: none has any. */
+  private ownMoves: OwnMoves | undefined;
   /** The body of the deck on jacks R-01 stands on. */
   private get deck(): Entity | undefined {
     const support = this.contact.entity;
@@ -4085,7 +4168,7 @@ export class World {
       if (along >= run) continue;
       // Before the flight: a step's depth. Further only while it falls off the first step, backing
       // down (as far as half a second takes it): the drawing holds its feet on the floor until it lands.
-      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.size.speed / 2))) continue;
+      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.traction.top / 2))) continue;
       if (Math.abs(axis === 0 ? z - at[2] : x - at[0]) > (axis === 0 ? size[2] : size[0]) / 2) continue;
       const height = y - (at[1] - size[1] / 2);
       // Where the game holds a robot that stands there: on the tread under the leading edge of its
@@ -4200,7 +4283,7 @@ export class World {
       this.driveBoost = boosting;
       this.changes++;
     }
-    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds, eyes);
+    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds, eyes, directed ? undefined : this.tuned);
     const battery = this.room.battery;
     if (battery && !empty) {
       const percent = Math.ceil(this.body.level * 100);
@@ -4461,10 +4544,11 @@ export class World {
     return true;
   }
 
-  private driveStep(throttle: number, steering: number, seconds: number, eyes = false) {
+  private driveStep(throttle: number, steering: number, seconds: number, eyes = false, tuned?: World['tuned']) {
     // The pose of the first step is the level's start (PL-21: where a « déconnexion » sends R-01 back).
     this.start ??= { position: [...this.player], heading: this.heading };
-    const profile = ROBOT_MODES[this.body.mode].drive;
+    const profile = tuned?.profile ?? ROBOT_MODES[this.body.mode].drive;
+    const top = this.traction.top = this.size.speed * (tuned?.shares.speed ?? 1);
     const surface = this.surface;
     const neutral = surface === NEUTRAL_SURFACE;
     const airborne = this.fall !== 0;
@@ -4476,10 +4560,10 @@ export class World {
     }
     if (this.driveBoost) factor *= profile.boost;
     else if (this.gripper.heavy) factor *= this.gripper.pace;
-    const { speed, turn: asked } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
-      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held && !this.gripper.drag ? ARMS_AGILITY : 1) * this.spinAgility);
+    const { speed, turn: asked } = this.traction.advance(throttle, steering, seconds, factor, (this.driveBoost ? BOOST_PULL : 1) * (tuned?.shares.pull ?? 1),
+      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held && !this.gripper.drag ? ARMS_AGILITY : 1) * this.spinAgility * (tuned?.shares.turn ?? 1), tuned?.shares.brake);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
-    const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
+    const fast = Math.abs(speed) > top + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > top + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
     // Off balance on a leaning deck (docs/195), it slides down it.
     this.traction.rub = this.traction.lost > 0 && this.deck ? 0.35 : 1;
@@ -4537,6 +4621,7 @@ export class World {
     motion.sliding = this.traction.sliding;
     motion.lost = this.traction.lost > 0;
     motion.boost = this.driveBoost;
+    if (this.driveBoost) this.noise = this.seconds;
     motion.teeter = this.teeter;
     motion.tipping = this.tip !== undefined;
     motion.grip = neutral ? 1 : surface.grip * profile.grip;
@@ -4553,6 +4638,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
+    if (this.paced.length) this.stepModes(seconds);
     if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
@@ -4577,6 +4663,7 @@ export class World {
     if (this.jacks?.step(seconds)) this.changes++;
     if (this.slimes?.step(seconds)) this.changes++;
     if (this.companions?.step(seconds)) this.changes++;
+    this.ownMoves?.step(seconds);
     if (this.lasers) this.stepLasers(this.lasers);
     this.borne[0] = this.player[0] - startX;
     this.borne[1] = this.player[2] - startZ;
@@ -4630,6 +4717,7 @@ export class World {
       const lost = way > 0 ? Math.min(1, Math.hypot(lostX, lostZ) / way) : 0;
       if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= this.size.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
+        this.noise = this.seconds;
         this.stats.add('bumps');
         this.sinceBump = 0;
         this.bumpStrength = Math.min(1, 0.3 + 0.7 * lost);

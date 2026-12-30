@@ -195,3 +195,37 @@ test('une piste « pièce articulée » pose la pièce et le clip d’un modèle
   binder.dispose();
   rig.dispose();
 });
+
+test('une articulation passe en fondu d’un mouvement à l’autre, puis revient à son repos', () => {
+  const part = (id: string, value: number, more: Record<string, unknown> = {}) => clip(id, [keys(`k-${id}`, 'boule', 'model.part', [[0, value]], { part: 'corps-monte' })], { duration: 4, end: 'reset', fade: 0.4, ...more });
+  const world = new World(animatedRoom({ entities: [prop('boule', [0, 0.5, 0], [0.5, 0.5, 0.5], true, { slime: { temper: 'curious' } })], animations: { clips: [part('a', 1), part('b', 0.5), part('net', 0, { fade: undefined })] } }));
+  const { items, binder } = stage(world, ['boule']);
+  items[0]!.slime = new Map();
+  const at = () => { binder.update(world.seconds); return items[0]!.slime!.get('corps-monte'); };
+  expect(at()).toBeUndefined();
+  world.animation!.play('a');
+  ticks(world, 1);
+  expect(at()).toBeLessThan(0.1);
+  ticks(world, 6);
+  expect(at()).toBeGreaterThan(0.3);
+  expect(at()).toBeLessThan(0.7);
+  ticks(world, 10);
+  expect(at()).toBeCloseTo(1, 6);
+  // Another takes it: from where it is, even in the middle.
+  world.animation!.play('b');
+  ticks(world, 1);
+  expect(at()).toBeGreaterThan(0.95);
+  ticks(world, 14);
+  expect(at()).toBeCloseTo(0.5, 6);
+  world.animation!.stop('b');
+  world.animation!.stop('a');
+  ticks(world, 1);
+  expect(at()).toBeGreaterThan(0.4);
+  ticks(world, 14);
+  expect(at()).toBeUndefined();
+  // Without a fade: at once.
+  world.animation!.play('net');
+  ticks(world, 1);
+  expect(at()).toBe(0);
+  binder.dispose();
+});

@@ -35,6 +35,8 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/camisole').then(module => module.camisoleRoom()) },
   { key: 'conduits', label: 'Conduits', roomId: 'conduits', guide: 'Tous les conduits, chacun nommé au-dessus de son entrée. Dans l’atelier : les trappes (bouton, automatique, niveaux d’accès 1 à 3 donnés par les bornes du mur), les pentes, les deux gabarits, le tapis, les branches, les culs-de-sac et le trou noir. Dans la réserve : la grille, le piège et le trou. À l’étage, par l’escalier ou le conduit à tapis : la chute droite, le toboggan et le conduit le plus large. « 1 » change la posture : le grand gabarit laisse passer R-01 levé.',
     load: () => import('./maps/conduits').then(module => module.conduitsRoom()) },
+  { key: 'personnages', label: 'Personnages', roomId: 'personnages', guide: 'Un exemplaire de chaque personnage, pour l’atelier « Personnages » : robot chien, CLERK, Z-PET, aspirateur et slime dans l’accueil ; un boss en trois phases dans l’arène (un tir laser par phase).',
+    load: () => import('./maps/personnages').then(module => module.personnagesRoom()) },
   { key: 'sons-r01', label: 'Sons de R-01', roomId: 'sons-r01', guide: 'Pour écouter R-01. Pièce « Roulement » : une rangée avec les treize sols, une avec tout ce qui se pose par terre (tapis, grilles, plaques), une avec les tapis roulants, l’ascenseur, la rampe et les marches. Pièce « Chocs », par le passage ou le conduit : un panneau par matière, des objets à heurter, une caisse à pousser sur sept sols, une vraie chute et un élan au boost.',
     load: () => import('./maps/sons-r01').then(module => module.sonsR01Room()) },
   // The bench of the sound engine (audio v2), last of the example maps.
@@ -89,7 +91,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'conduits', 'sons-r01', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'conduits', 'personnages', 'sons-r01', 'acoustic-lab', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;
