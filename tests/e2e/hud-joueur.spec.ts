@@ -49,10 +49,17 @@ test('Game over (greg, 2026-12-12) : batterie à 0 %, écran noir « LOW BATTERY
   test.setTimeout(180_000);
   // Empty in about 5 s standing still (the robot starts at 20 %, folding halves the last 5 %).
   const room = { ...fixtureRoom('salles/lighting'), battery: { capacity: 10, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0.5, startPercent: 20 } };
+  // A frozen zone lasts a fraction of a second, in the two last seconds of the battery: it is noted when
+  // it shows, a slow computer would look between two of them.
+  await page.addInitScript(() => {
+    new MutationObserver(records => {
+      if (records.some(({ target }) => target instanceof HTMLElement && target.className === 'player-lag' && target.style.display === 'block')) document.documentElement.dataset.lagSeen = '';
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  });
   await openTestRoom(page, room, { start: 'sandbox' });
   // Under 5 % (greg, 2026-12-12): the worst artefacts, zones of the view frozen now and then.
   await expect(page.locator('[data-battery-critical]')).toHaveCount(1, { timeout: 60_000 });
-  await expect(page.locator('.player-lag')).toHaveCSS('display', 'block', { timeout: 10_000 });
+  await expect(page.locator('html[data-lag-seen]')).toHaveCount(1, { timeout: 10_000 });
   const over = page.locator('[data-game-over]');
   // The charge, as the session publishes it, down to 0 (said with its history if it stalls).
   const seen: string[] = [];
