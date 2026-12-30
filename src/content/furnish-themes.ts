@@ -1,4 +1,5 @@
 import { breakRoom } from './furnish/break-room';
+import { changingRoom } from './furnish/changing-room';
 import { office } from './furnish/office';
 import { storage } from './furnish/storage';
 import type { FurnishTheme } from './furnish/unit';
@@ -9,6 +10,7 @@ export const FURNISH_THEMES = {
   office,
   break: breakRoom,
   storage,
+  changing: changingRoom,
 } as const satisfies Readonly<Record<string, FurnishTheme>>;
 
 export type FurnishThemeId = keyof typeof FURNISH_THEMES;

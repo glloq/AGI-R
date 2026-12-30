@@ -1,6 +1,6 @@
 # Meubler une pièce par thème
 
-30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Thèmes : Bureau, Salle de pause, Réserve.
+30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Thèmes : Bureau, Salle de pause, Réserve, Vestiaire.
 
 ## Gestes
 
