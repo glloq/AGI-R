@@ -1,4 +1,5 @@
 import { CLERK_JOINTS, QUADRUPED_JOINTS, SLIME_JOINTS, Z_PET_JOINTS, type KitJoint } from './kit-joints';
+import { BODY_TRAVELS, hasBodyJoints } from './body-joints';
 import { MACHINE_JOINTS, type JointedMachine } from './machine-joints';
 
 /* The joints of every model of the kit with their names, for the ateliers (lots CLERK-2, CHIEN-1, JOINTS-1). */
@@ -23,8 +24,12 @@ const machineJoints = (model: JointedMachine): KitJoint[] => MACHINE_JOINTS[mode
   id, label: machineJointLabel(id), group: 'Pièces mobiles', axis, from, to, unit: kind === 'turn' ? '°' : 'm', rest: 0,
 }));
 
+/** The body of a mobile robot, moved whole over its wheels (docs/238 § 10). */
+export const BODY_JOINTS: readonly KitJoint[] = ([['corps-monte', 'Corps, monte', 'y', 'm'], ['corps-cabre', 'Corps, se cabre', 'x', '°'], ['corps-penche', 'Corps, penche', 'z', '°'], ['corps-tourne', 'Corps, tourne', 'y', '°']] as const)
+  .map(([id, label, axis, unit]) => ({ id, label, group: 'Corps', axis, from: BODY_TRAVELS[id][0], to: BODY_TRAVELS[id][1], unit, rest: 0 }));
+
 const kitJointsOf = new Map<string, readonly KitJoint[]>([
-  ['clerk-station', CLERK_JOINTS], ['quadruped', QUADRUPED_JOINTS], ['z-pet', Z_PET_JOINTS], ['slime', SLIME_JOINTS], ...(Object.keys(MACHINE_JOINTS) as JointedMachine[]).map(model => [model, machineJoints(model)] as const),
+  ['clerk-station', CLERK_JOINTS], ['quadruped', QUADRUPED_JOINTS], ['z-pet', Z_PET_JOINTS], ['slime', SLIME_JOINTS], ...(Object.keys(MACHINE_JOINTS) as JointedMachine[]).map(model => [model, hasBodyJoints(model) ? [...BODY_JOINTS, ...machineJoints(model)] : machineJoints(model)] as const),
 ]);
 /** The joints of a model of the kit; undefined when an animation can only move it whole. */
 export const kitJoints = (model: string | undefined): readonly KitJoint[] | undefined => (model === undefined ? undefined : kitJointsOf.get(model));

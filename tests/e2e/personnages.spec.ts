@@ -441,3 +441,12 @@ test('Personnages : R-01 fonce dans le flanc du chien, il tombe ; la force et le
   await expect(page.locator('[data-companion-knock]:visible')).toHaveCount(0);
   await expect(page.locator('[data-character-trial="ram"]')).toHaveCount(0);
 });
+
+test('Personnages : un geste tout fait du robot aspirateur s’ouvre étape par étape, son corps se règle', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="aspirateur"]').click({ timeout: 60_000 });
+  await page.locator('[data-character-move-from]').selectOption('hello');
+  await expect(page.locator('[data-anim-step]')).toHaveCount(5);
+  await page.locator('[data-anim-step]').nth(1).click();
+  await expect(page.locator('[data-anim-joint="corps-cabre"]:visible')).toHaveCount(1);
+});

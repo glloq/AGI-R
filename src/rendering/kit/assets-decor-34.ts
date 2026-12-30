@@ -4,6 +4,8 @@ import { kitPartsIn, partShareOf, partValueOf } from '../../content/clerk-parts'
 import { jointShare } from '../../content/kit-joints';
 import { QUADRUPED_PARTS } from '../../content/quadruped-parts';
 import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
+import { isBodyJoint } from '../../content/body-joints';
+import { BodyDrive } from './body-drive';
 import { JointDrive } from './joint-drive';
 import { Mesher, rgb, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
@@ -178,6 +180,8 @@ class Rig implements KitRig {
   private readonly robot = new Vector3();
   /** The wheels, propellers… an animation holds, once one does (lot JOINTS-1). */
   private held: JointDrive | undefined;
+  /** Its body, once an animation moves it whole (docs/238 § 10). */
+  private whole: BodyDrive | undefined;
 
   constructor(private readonly model: Model, private readonly turning: readonly MachineJoint[], private readonly spec: KitRigSpec) {
     this.copied = spec.model && (kitPartsIn(QUADRUPED_PARTS, spec.model.parts) ?? []);
@@ -202,6 +206,7 @@ class Rig implements KitRig {
       this.joints.drive(id, own ? jointShare(own.kit.joint, partValueOf(own.kit, own.part, share)) : share);
       return;
     }
+    if (isBodyJoint(id)) { (this.whole ??= new BodyDrive(this.spec.size)).drive(id, share, this.spec.limits); return; }
     if (!this.held) {
       const rest = this.frames.map(() => new Matrix4());
       this.model.pose(REST, rest);
@@ -218,7 +223,8 @@ class Rig implements KitRig {
   release(id: string) {
     if (this.copied && !this.copied.some(({ part }) => part.id === id)) this.added(id);
     this.joints?.drive(id);
-    this.held?.drive(id);
+    if (!this.joints && isBodyJoint(id)) this.whole?.drive(id, undefined, undefined);
+    else this.held?.drive(id);
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {
@@ -254,7 +260,7 @@ class Rig implements KitRig {
     // R-01 in its own frame, the ground at 0, metres at the size it is modelled.
     const robot = companion?.watch ? this.robot.fromArray(companion.robot).sub(object.position).applyAxisAngle(Y, -heading).divideScalar(this.scale) : undefined;
     if (robot) robot.y += this.spec.size[1] / 2 / this.scale;
-    const lively = this.joints?.update(motion, passed, robot, companion?.gesture, companion?.life) || this.held?.step(passed);
+    const lively = this.joints?.update(motion, passed, robot, companion?.gesture, companion?.life) || [this.held?.step(passed), this.whole?.step(passed)].some(Boolean);
     if (!going && !settling && !hovers && !lively) return false;
     this.draw();
     return true;
@@ -273,7 +279,7 @@ class Rig implements KitRig {
       this.model.pose(this.motion, this.frames);
       this.held?.apply(this.frames);
     }
-    for (const frame of this.frames) frame.premultiply(this.fit);
+    for (const frame of this.frames) { frame.premultiply(this.fit); if (this.whole) frame.premultiply(this.whole.matrix); }
     this.body?.draw();
   }
 
