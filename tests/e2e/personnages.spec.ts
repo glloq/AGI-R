@@ -195,7 +195,9 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
   await expect(chips).toHaveText(['Tous', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
   await expect(page.locator('[data-character-mode-speed]')).toHaveValue('1.4');
   await chips.last().click();
-  await expect(page.locator('[data-character-mode-speed]')).toHaveValue('0');
+  // Beaten, it is out of action: nothing of its speed is left to set.
+  await expect(page.locator('[data-character-mode-end]')).toHaveValue('beaten');
+  await expect(page.locator('[data-character-mode-speed]')).toHaveCount(0);
 
   // A new animation, named on the spot, that nothing plays yet; the way there opens the right lines.
   await page.locator('[data-character-move-new="reaction"]').click();

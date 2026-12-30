@@ -17,7 +17,7 @@ describe('Carte « Personnages » (docs/238)', () => {
   it('le boss vaincu reste à plat', () => {
     const w = new World(room), boss = room.entities.find(({ id }) => id === CAST.boss)!, { names } = modesOf(room, boss)!;
     expect(names).toEqual(['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
-    const clip = boss.modeTraits!.Vaincu!.moves!.rests!;
+    const clip = boss.modeTraits!.Vaincu!.moves!.sleep!;
     run(w, 1);
     expect(w.animation!.status(clip)).toBe('idle');
   });
