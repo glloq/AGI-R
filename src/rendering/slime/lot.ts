@@ -5,7 +5,7 @@ import { aimTicks, GUN, type SlimeActor, type SlimeHop } from '../../runtime/sli
 import { SlimeBatch, type SlimeRenderState } from './batch';
 import { projectedSlimeDiameter, SLIME_JUMPS } from './motion';
 import { SlimeCannons } from './cannons';
-import { driveSlime, slimeJoint, type SlimeShares } from './joints';
+import { driveSlime, slimeJoint, turnSlime, type SlimeShares } from './joints';
 import { createSlimePose, updateSlimePose } from './pose';
 
 /** Seconds of its jump for its squash and stretch: a flight longer than on flat ground stays at its end. */
@@ -53,7 +53,7 @@ export class SlimeLot {
     const { x, y, z } = object.position;
     // An animation makes it grow or shrink (docs/238), on the ground all the same.
     const radius = entity.size[0] / 2 * object.scale.y;
-    const yaw = actor?.yaw ?? ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180;
+    const front = ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180, yaw = actor?.yaw ?? front;
     // Its eyes lead its body: they turn first towards R-01 while it is awake.
     const awake = actor !== undefined && actor.steering.mode !== 'sleep';
     // On patrol or on its way home (SLIME-2): eyes open, straight ahead.
@@ -86,6 +86,7 @@ export class SlimeLot {
     }
     state.pitch = state.turned = 0;
     if (shares?.size) driveSlime(state, shares, limits, radius, diameter >= 36);
+    turnSlime(state, object, front, radius);
     state.color = entity.color;
     state.radius = radius;
     if (actor) actor.travel = 0;
