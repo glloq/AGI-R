@@ -86,7 +86,7 @@ import { sampleTracks, type TrackSamples } from './suspension';
 import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { homeYaw, ridersOf } from '../content/riders';
-import { turnedAbout } from './facing';
+import { frontYaw, turnedAbout } from './facing';
 import { carriedByRoutes, nextTour, robotTours, routeClipId, routeClips, type Tour, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
@@ -978,7 +978,7 @@ export class World {
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
-      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height,
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height, out: this.out,
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
     if (this.animation && this.room.entities.some(entity => entity.route?.around)) this.detours = new (family('detours'))(this.room.entities, this.animation, {
@@ -989,7 +989,7 @@ export class World {
     });
     if (this.animation && this.room.entities.some(entity => entity.courier)) this.couriers = new (family('couriers'))(this.room.entities, this.animation, {
       layers: this.layers, holes: this.pits, blocks: this.blocks, lifts: this.courierLifts(), player: this.player, radius: this.size.radius,
-      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity), pace: entity => this.traits(entity)?.speed ?? 1,
+      height: () => this.body.height, entity: id => this.entities.get(id), locate: entity => this.position(entity), pace: entity => this.paceOf(entity),
       riding: entity => this.animatedBodies.get(entity.id)?.some(body => this.ridesOn(body)) ?? false,
       stays: id => this.companions?.stays(id) === true || this.parts?.carries(id) === true,
       ground: (x, z, below) => groundAt(this.layers.ground, this.locate, x, z, 0.01, below, this.barred),
@@ -3072,7 +3072,7 @@ export class World {
   readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
   private clerkHost(): ClerkHost {
     return {
-      player: this.player,
+      player: this.player, out: this.out,
       input: (id, port) => this.inputValue(id, port),
       signal: id => this.signals.get(id),
       event: (entity, event) => {
@@ -3090,7 +3090,7 @@ export class World {
   readonly zPetCues: { readonly entity: string; readonly gesture: ZPetGesture | undefined }[] = [];
   private zPetHost(): ZPetHost {
     return {
-      player: this.player,
+      player: this.player, out: this.out,
       input: (id, port) => this.inputValue(id, port),
       position: id => this.position(this.entities.get(id)!),
       event: (entity, event) => this.reactions?.zPet(entity, event),
@@ -3109,7 +3109,7 @@ export class World {
   /** The robots whose modes have a speed or a way of their own, before their clips go on (docs/238 § 4). */
   private stepModes(seconds: number) {
     for (const { entity, tours } of this.paced) {
-      const id = routeClipId(entity.id), speed = this.traits(entity)?.speed ?? 1, clip = this.animation!.route(id);
+      const id = routeClipId(entity.id), speed = this.paceOf(entity), clip = this.animation!.route(id);
       this.animation!.pace(id, speed);
       if (!clip || !tours.length) continue;
       const loops = Math.floor(clip.head / clip.duration) * clip.duration;
@@ -3134,6 +3134,11 @@ export class World {
     const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
     return mode === undefined ? undefined : entity.modeTraits![mode];
   }
+
+  /** Times its own speed; 0: it stays where it is. */
+  private paceOf(entity: Entity) { const traits = this.traits(entity); return traits?.out ? 0 : traits?.speed ?? 1; }
+  /** Beaten, broken down or asleep in the mode it is in (docs/238 § 7). */
+  private readonly out = (entity: Entity) => this.traits(entity)?.out !== undefined;
 
   private slimeHost(): SlimeHost {
     const body = this.body;
@@ -3190,9 +3195,19 @@ export class World {
     const lit = lasers.lit.size;
     const shot = lasers.fire(order);
     this.changes++;
-    for (const { entity } of shot.ends) if (entity !== undefined) this.reactions?.shot(entity);
+    for (const { entity, at } of shot.ends) if (entity !== undefined) this.takeShot(entity, at);
     if (lasers.lit.size > lit) this.relight();
     return shot;
+  }
+
+  /** A shot stops on an object: its weak points and what it can take say what it is told (docs/238 § 7). `at` unknown: on a weak point. */
+  takeShot(id: string, at?: readonly [number, number, number]) {
+    const entity = this.entities.get(id), traits = entity && this.traits(entity), armor = traits?.armor ?? entity?.armor;
+    if (!entity || !armor || !this.lasers || traits?.out) return this.reactions?.shot(id);
+    const slime = this.slimes?.actor(id), yaw = slime?.yaw ?? frontYaw(entity) + (this.animation?.turn(id) ?? 0);
+    const done = this.lasers.blow(id, armor, at && family('laser').sideOf(slime?.at ?? this.position(entity), entity.size, yaw, at));
+    this.reactions?.shot(id, done === 'parried' ? done : 'hit');
+    if (done === 'blow') this.reactions?.shot(id);
   }
 
   /** R-01 fires from the side of its head at what is in the centre of the player's view. */

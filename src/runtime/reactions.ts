@@ -307,8 +307,8 @@ export class Reactions {
   }
 
   /** Docs/165: a laser shot, of R-01 or of another object, stopped on it. */
-  shot(entity: string) {
-    this.activated.add(`shot:${entity}`);
+  shot(entity: string, how?: 'hit' | 'parried') {
+    this.activated.add(`shot:${entity}${how ? `:${how}` : ''}`);
   }
 
   activate(entity: string) {
@@ -519,7 +519,7 @@ export class Reactions {
     switch (trigger.on) {
       case 'activated': return activated.has(entity);
       case 'slime': return activated.has(`slime:${entity}:${trigger.event}`);
-      case 'shot': return activated.has(`shot:${entity}`);
+      case 'shot': return activated.has(`shot:${entity}${trigger.how ? `:${trigger.how}` : ''}`);
       case 'courier': return activated.has(`courier:${entity}:${trigger.event}`);
       case 'companion': return activated.has(`companion:${entity}:${trigger.event}`);
       case 'clerk': return activated.has(`clerk:${entity}:${trigger.event}`);

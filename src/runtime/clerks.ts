@@ -26,6 +26,8 @@ export interface ClerkHost {
   signal(id: string): boolean | number | undefined;
   /** Where R-01 is, live. */
   readonly player: readonly number[];
+  /** Out of action in the mode it is in: it sees nobody. */
+  out(entity: Entity): boolean;
   event(entity: string, event: ClerkEvent): void;
   /** Words the player reads. */
   say(text: string): void;
@@ -95,7 +97,7 @@ export class Clerks {
     const open = item.exits.length > 1 ? item.exits.map((exit, index) => (this.isOpen(item, exit) ? exitLetter(index) : '')).join('') : '';
     const exit = this.openings(item).at(-1)?.door.position;
     return {
-      phase, seconds, text: asked?.text ?? clerkText(phase, seconds, item.config.code, open, item.config.call), exit,
+      phase, seconds, text: this.host.out(item.entity) ? 'FERME' : asked?.text ?? clerkText(phase, seconds, item.config.code, open, item.config.call), exit,
       ...(asked?.gesture ? { gesture: { id: asked.gesture, seconds: asked.seconds } } : {}),
     };
   }
@@ -104,6 +106,7 @@ export class Clerks {
   order(id: string, { gesture, text, seconds }: { readonly gesture?: ClerkGesture | undefined; readonly text?: string | undefined; readonly seconds?: number | undefined }) {
     const item = this.items.find(({ entity }) => entity.id === id);
     if (!item) return false;
+    if (this.host.out(item.entity)) return true;
     item.state.asked = { ...(gesture ? { gesture } : {}), ...(text ? { text } : {}), seconds: 0, lasts: seconds ?? (gesture ? CLERK_GESTURES[gesture].seconds : 3) };
     return true;
   }
@@ -111,13 +114,15 @@ export class Clerks {
   /** Whether E does something here: R-01 stands before it, and it is not stamping. */
   receives(id: string) {
     const item = this.items.find(({ entity }) => entity.id === id);
-    return item !== undefined && item.state.phase !== 'stamp' && this.sees(item);
+    return item !== undefined && item.state.phase !== 'stamp' && this.before(item);
   }
 
   /** E: the file is presented, or again; the way out shown again; pressed during the check, it loses patience. */
   call(id: string) {
     if (!this.receives(id)) return false;
-    const { state } = this.items.find(({ entity }) => entity.id === id)!;
+    const { state, entity } = this.items.find(item => item.entity.id === id)!;
+    // Out of action, it is touched all the same: a reaction may repair it.
+    if (this.host.out(entity)) return true;
     const answer = (gesture: ClerkGesture, text?: string) => { state.asked = { gesture, ...(text ? { text } : {}), seconds: 0, lasts: CLERK_GESTURES[gesture].seconds, own: true }; };
     if (state.phase === 'open') {
       state.seconds = 0;
@@ -130,8 +135,9 @@ export class Clerks {
     return true;
   }
 
+  private sees(item: Item) { return !this.host.out(item.entity) && this.before(item); }
   /** R-01 stands before the counter, on its floor. */
-  private sees({ entity, config }: Item) {
+  private before({ entity, config }: Item) {
     const { player } = this.host;
     const yaw = frontYaw(entity), sin = Math.sin(yaw), cos = Math.cos(yaw);
     const dx = player[0]! - entity.position[0], dz = player[2]! - entity.position[2];

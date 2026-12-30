@@ -59,7 +59,7 @@ export function trialPanel(host: TrialHost) {
     line(entity: Entity, room: Room, mode: string | undefined): HTMLElement {
       const box = el('div', { className: 'char-trials' });
       box.dataset.characterTrials = '';
-      for (const { id, label, title } of trialsOf(entity)) {
+      for (const { id, label, title } of trialsOf(entity, mode)) {
         const item = button(label, () => start(entity, room, mode, id), `${title}, ici, sans lancer le niveau`);
         item.dataset.characterTrial = id;
         item.setAttribute('aria-pressed', String(now?.id === id && now.entity.id === entity.id));

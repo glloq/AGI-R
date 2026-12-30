@@ -61,7 +61,7 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
     ['stun', 'Sonne R-01', 'Touché, R-01 perd le contrôle une seconde', () => write({ laser: 'stun' })],
     ['deadly', 'Ultra hard core', 'Un seul tir reçu et la partie est perdue', () => write({ laser: 'deadly' })],
   ]));
-  if (slime.laser) section.append(el('p', { className: 'hint' }, 'Il s’arrête et vise 1,2 s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.'));
+  if (slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
 
   // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.
   section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [

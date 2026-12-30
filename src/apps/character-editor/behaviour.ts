@@ -3,7 +3,7 @@ import type { MomentMode } from '../../content/clerk-moments';
 import { mechanismFields, type Field } from '../../content/mechanism-fields';
 import { mobileRobot } from '../../content/mobile-robots';
 import type { Entity, Room } from '../../content/room';
-import { behaviourMomentsSection } from '../character-moments';
+import { behaviourMomentsSection, shotMomentsSection } from '../character-moments';
 import { puppetGesturesSection } from '../clerk-panel';
 import { companionSection } from '../companion-panel';
 import { el } from '../dom';
@@ -83,7 +83,7 @@ export function natureSections(entity: Entity, room: Room, host: BehaviourHost):
 
 /** « Ce qu'il joue, et quand »: its movement at each moment of its own; undefined for one that has none. */
 export function momentSections(entity: Entity, room: Room, host: BehaviourHost, mode?: MomentMode): HTMLElement[] {
-  return [puppetGesturesSection(entity, room, host.edit, host.open, mode), behaviourMomentsSection(entity, room, host, mode)].filter(section => section !== undefined);
+  return [puppetGesturesSection(entity, room, host.edit, host.open, mode), behaviourMomentsSection(entity, room, host, mode), shotMomentsSection(entity, room, host, mode)].filter(section => section !== undefined);
 }
 
 /** In a word, on its line of the list. */

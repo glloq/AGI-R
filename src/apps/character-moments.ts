@@ -4,6 +4,7 @@ import { ownClips, moveRole, moveRoles, type MoveRole } from '../content/charact
 import { momentChoice, setMoment, type MomentActor, type MomentMode } from '../content/clerk-moments';
 import { courierEvents, courierEventWords } from '../content/couriers';
 import { mobileRobot } from '../content/mobile-robots';
+import { objectTriggers } from '../content/reaction-words';
 import { slimeEventsOf, slimeEventWords } from '../content/reactions';
 import { routeStep, setRouteStep, type RouteStep } from '../content/route-steps';
 import type { Entity, Room } from '../content/room';
@@ -63,6 +64,18 @@ export function routeMomentsSection(entity: Entity, room: Room, host: MomentsHos
   const steps: [RouteStep, string][] = [['move', 'Quand il avance'], ['home', 'À son départ'], ...route.points.map((_, index): [RouteStep, string] => [index, `Arrivé au point ${index + 1}`])];
   section.append(...steps.map(([step, words]) => row(entity, room, String(step), words, 'move', routeStep(route, step), (current, clip) => setRouteStep(current, id, step, clip), host)),
     hint('À un point, il s’arrête au moins le temps de l’animation. « Tester » la montre sur son trajet.'));
+  return section;
+}
+
+/** What a shot does to it, in a level with a laser: any solid character (docs/238 § 7). */
+export function shotMomentsSection(entity: Entity, room: Room, host: MomentsHost, mode?: MomentMode): HTMLElement | undefined {
+  const events = objectTriggers(entity, room).filter(({ value }) => value.startsWith('shot'));
+  if (!events.length) return undefined;
+  const actor: MomentActor = { id: entity.slime ? 'slime' : 'courier', name: entity.label, gestures: {}, moments: [], voiced: false };
+  const section = el('section', {}, el('h3', {}, 'Quand on lui tire dessus'));
+  section.dataset.characterShots = '';
+  const words: Readonly<Record<string, string>> = events.length > 1 ? { 'shot-hit': 'À chaque tir encaissé', 'shot-parried': 'Quand il pare un tir', shot: 'Au dernier tir encaissé' } : { shot: 'Quand il reçoit un tir' };
+  section.append(...Object.keys(words).map(event => row(entity, room, event, words[event]!, 'reaction', momentChoice(room, entity.id, event, actor, mode)?.slice(2), (current, clip) => setMoment(current, entity.id, event, clip ? `c:${clip}` : undefined, actor, mode), host, mode)));
   return section;
 }
 

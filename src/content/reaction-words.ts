@@ -85,6 +85,7 @@ export function ziaNetworkChoices(room: ReactionRoom, step: Extract<Step, { do: 
 export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => !isSecondLeaf(item.id) && (item.slime || item.companion || item.courier || (item.mechanism && !isLogic(item.mechanism.type))));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
+export const shotWords = { hit: 'encaisse un tir', parried: 'pare un tir' } as const;
 export const firesLaser = (room: Pick<ReactionRoom, 'settings'> & Partial<Pick<ReactionRoom, 'entities'>>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off') || Boolean(room.entities?.some(item => item.slime?.laser));
 /** The plain solid things of a level with a laser: they do nothing, but a reaction may start when one is shot. */
 export const laserTargets = (room: ReactionRoom) => (firesLaser(room) ? room.entities.filter(item => item.solid && !item.slime && !item.mechanism) : []);
@@ -215,7 +216,7 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 }
 
 /** What can trigger a reaction from an object, with the words of its family (§ 9.3); `room`: what the level adds. */
-export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
+export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'companion' | 'courier' | 'solid' | 'armor' | 'modeTraits'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
   if (isInteractive(entity) && !isExit(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
@@ -256,12 +257,14 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   // Docs/165: anything solid, in a level with a laser (or already named so by a reaction).
   if (room && ((entity.solid && firesLaser(room)) || room.reactions?.some(reaction => reaction.when.some(when => when.on === 'shot' && triggerObjects(when).includes(id))))) {
     choices.push({ value: 'shot', label: 'reçoit un tir laser', make: () => ({ on: 'shot', entity: id }) });
+    // Docs/238 § 8: with weak points or several shots to take, each of them tells.
+    if (entity.armor || Object.values(entity.modeTraits ?? {}).some(({ armor }) => armor)) for (const how of ['hit', 'parried'] as const) choices.push({ value: `shot-${how}`, label: shotWords[how], make: () => ({ on: 'shot', entity: id, how }) });
   }
   return choices;
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'shot' ? (trigger.how ? `shot-${trigger.how}` : 'shot') : trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The choice of `objectTerms` a state read on objects is. */
 export const termChoice = (term: Extract<Term, { entity: string }>) => ('is' in term ? (term.is ? 'yes' : 'no') : term.compare);
@@ -348,7 +351,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'stat-reaches': return `le compteur « ${PLAY_STATS[trigger.stat].label} » ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'slime': return `${who()} ${slimeEventWords[trigger.event]}`;
-    case 'shot': return `${who()} reçoit un tir laser`;
+    case 'shot': return `${who()} ${trigger.how ? shotWords[trigger.how] : 'reçoit un tir laser'}`;
     case 'capsule': return `${who()} ${capsuleEventWords[trigger.event]}`;
     case 'courier': return `${who()} ${courierEventWords[trigger.event]}`;
     case 'companion': return `${who()} ${companionEventWords[trigger.event]}`;

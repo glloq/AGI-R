@@ -358,3 +358,39 @@ test('Personnages : son regard et son repos, une variante tirée au hasard, et l
   await life.locator('[data-character-life-see]').click();
   await expect(page.locator('[data-character-trial-sheet]')).toBeVisible({ timeout: 30_000 });
 });
+
+test('Personnages : combat, fin du personnage et schéma de ses humeurs', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="boss"]').click();
+  // Its weak points: one side left out, and a trial that shows the shot turned away.
+  const fight = page.locator('[data-character-behaviour="@fight"]'), sheet = page.locator('[data-character-fight]');
+  await fight.click();
+  await expect(page.locator('[data-character-trial="parry"]')).toHaveCount(0);
+  await sheet.locator('[data-character-fight-side="front"]').uncheck();
+  await expect(fight).toContainText('point faible');
+  await expect(page.locator('[data-character-trial="parry"]')).toBeVisible();
+  await sheet.locator('[data-character-figure="hits"]').fill('3');
+  await expect(fight).toContainText('3 tirs');
+  await sheet.locator('[data-character-figure="aim"]').fill('2');
+  await expect(fight).toContainText('vise 2 s');
+  await sheet.locator('[data-character-fight-reactions]').click();
+  await expect(page.locator('[data-character-shots] [data-character-moment]')).toHaveCount(3);
+  // Its moods at a glance; one opens, and it may be out of action there.
+  await page.locator('[data-character-behaviour="@map"]').click();
+  const map = page.locator('[data-character-map]');
+  await expect(map.locator('[data-character-map-mood]')).toHaveCount(4);
+  await expect(map).toHaveAttribute('data-character-map', '3');
+  await map.locator('[data-character-map-mood="Phase 1"]').click();
+  await expect(page.locator('[data-character-moves] [data-character-mode="Phase 1"]')).toHaveAttribute('aria-pressed', 'true');
+  const end = page.locator('[data-character-mode-end]');
+  await expect(end).toHaveValue('');
+  await end.selectOption('asleep');
+  await expect(end).toHaveValue('asleep');
+  await expect(page.locator('[data-character-built="sleep"]')).toHaveAttribute('data-own', /.+/);
+  await page.locator('[data-edit-undo]').click();
+  await expect(end).toHaveValue('');
+  await expect(page.locator('[data-character-built="sleep"]')).not.toHaveAttribute('data-own', /.+/);
+});

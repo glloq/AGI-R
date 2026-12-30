@@ -236,19 +236,20 @@ export function withTraits(entity: Entity, mode: string, change: { readonly [K i
 /** Whole sets of modes to start from: names, passages and speeds, all changed afterwards like any other. */
 export const readyModes = {
   angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
+  broken: { label: 'En marche, puis en panne', title: 'Un événement le met en panne ; il se répare avec E, ou au bout de 10 s' },
   boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Donne aussi le tir laser à R-01' },
 } as const;
 export type ReadyModes = keyof typeof readyModes;
 export function layModes(room: Room, id: string, ready: ReadyModes): Room {
   const entity = room.entities.find(item => item.id === id);
   if (!entity || modesOf(room, entity)) return room;
-  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ['Calme', 'En colère'];
+  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ready === 'broken' ? ['En marche', 'En panne'] : ['Calme', 'En colère'];
   const made = addMode(room, id);
   if (!made) return room;
   let next = withMemory(made.room, modesOf(made.room, made.room.entities.find(item => item.id === id))!.memory, memory => ({ ...memory, values: names }));
   const traits = (mode: string, change: Parameters<typeof withTraits>[2]) => { next = withEntity(next, id, item => withTraits(item, mode, change)); };
   // A blow: a laser shot where the level has one, else what it notices first.
-  const own = objectTriggers(entity, room), blow = (ready === 'boss' ? own.find(({ value }) => value === 'shot') ?? own.find(({ value }) => value === 'slime-touches') : undefined) ?? own[0];
+  const own = objectTriggers(entity, room), blow = (ready !== 'angry' ? own.find(({ value }) => value === 'shot') ?? own.find(({ value }) => value === 'slime-touches') : undefined) ?? own[0];
   names.slice(1).forEach((to, index) => { next = setPassage(next, id, { from: names[index]!, to, when: blow ? blow.make() : { after: 8 } }); });
   if (ready === 'angry') {
     next = setPassage(next, id, { from: 'En colère', to: 'Calme', when: { after: 8 } });
@@ -256,9 +257,16 @@ export function layModes(room: Room, id: string, ready: ReadyModes): Room {
     if (entity.slime) traits('Calme', { temper: 'curious', ...(entity.slime.laser ? { laser: false as const } : {}) });
     return next;
   }
+  if (ready === 'broken') {
+    // Touched with E while it is out of order: what has something to touch is repaired so.
+    const touch = entity.mechanism ? own.find(({ value }) => value === 'activated') : undefined;
+    next = setPassage(next, id, { from: 'En panne', to: 'En marche', when: touch ? touch.make() : { after: 10 } });
+    traits('En panne', { out: 'broken' });
+    return next;
+  }
   if (entity.slime?.laser) traits('Phase 1', { laser: false });
   traits('Phase 2', { speed: 1.4 });
   traits('Phase 3', { speed: 1.8, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
-  traits('Vaincu', { speed: 0, ...(entity.slime?.laser ? { laser: false as const } : {}) });
+  traits('Vaincu', { speed: 0, out: 'beaten', ...(entity.slime?.laser ? { laser: false as const } : {}) });
   return next;
 }

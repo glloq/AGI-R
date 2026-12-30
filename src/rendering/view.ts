@@ -3220,7 +3220,9 @@ export class View {
   }
   /** Its look and its rest there. */
   private lifeNow(entity: Entity): Life | undefined {
-    const mode = entity.modeTraits && this.modeOf(entity), own = mode === undefined ? undefined : entity.modeTraits![mode]?.life;
+    const mode = entity.modeTraits && this.modeOf(entity), traits = mode === undefined ? undefined : entity.modeTraits![mode], own = traits?.life;
+    // Out of action it looks at nobody; asleep it breathes.
+    if (traits?.out) return traits.out === 'asleep' ? { breath: Math.max(1, own?.breath ?? entity.life?.breath ?? 0) } : undefined;
     return own ? { ...entity.life, ...own } : entity.life;
   }
   private modeOf(entity: Entity) {

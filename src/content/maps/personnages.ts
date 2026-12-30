@@ -1,11 +1,11 @@
 import { ownVersion, builtMoves } from '../built-moves';
-import type { PartKeys } from '../animation/edit';
-import { layModes, modesOf } from '../character-modes';
+import { layMoods } from '../character-ends';
+import { modesOf, withTraits } from '../character-modes';
 import { board, content, demoRoom } from '../demos/demo-kit';
 import { ROOM_THEMES } from '../floor-plan-data';
 import type { Entity, FloorPlanInput, Room } from '../room';
 import { roomSchema } from '../room-migrations';
-import { SLIME_GESTURES, SLIME_MOVES, slimeKeys } from '../slime-gestures';
+import { SLIME_GESTURES, slimeKeys } from '../slime-gestures';
 
 /*
  * « Personnages » (docs/238): one of each character of the kit, near the start, and a boss in three
@@ -26,14 +26,12 @@ export function personnagesPlan(): FloorPlanInput {
   };
 }
 
-/** The boss shows its phase on its body: it trembles when it has had enough, and lies flat once beaten. */
+/** The boss shows its last phase on its body: it trembles, warns for less time and takes two shots. */
 function dressBoss(room: Room): Room {
-  const boss = room.entities.find(({ id }) => id === CAST.boss)!;
-  const [, , third, beaten] = modesOf(room, boss)!.names;
+  const boss = room.entities.find(({ id }) => id === CAST.boss)!, third = modesOf(room, boss)!.names[2]!;
   const rests = builtMoves(boss).find(({ id }) => id === 'rests')!;
-  const own = (from: Room, mode: string, seconds: number, keys: readonly PartKeys[]) => ownVersion(from, from.entities.find(({ id }) => id === CAST.boss)!, { ...rests, seconds }, keys, mode)!.room;
-  const angry = own(room, third!, SLIME_GESTURES.angry.seconds, slimeKeys(SLIME_GESTURES.angry));
-  return own(angry, beaten!, SLIME_MOVES.sleep.seconds, slimeKeys({ label: 'Vaincu', seconds: SLIME_MOVES.sleep.seconds, tracks: { 'corps-hauteur': [[0, 52], [2, 58], [4, 52]], 'corps-largeur': [[0, 130], [2, 126], [4, 130]], paupieres: [[0, 100]] } }));
+  const armed = { ...room, entities: room.entities.map(entity => (entity === boss ? withTraits(entity, third, { aim: 0.8, armor: { hits: 2 } }) : entity)) };
+  return ownVersion(armed, armed.entities.find(({ id }) => id === CAST.boss)!, { ...rests, seconds: SLIME_GESTURES.angry.seconds }, slimeKeys(SLIME_GESTURES.angry), third)!.room;
 }
 
 export function personnagesRoom(): Room {
@@ -58,5 +56,5 @@ export function personnagesRoom(): Room {
   });
   const dog = (event: 'arrives' | 'leaves', gesture: 'paw' | 'search', label: string) => ({ id: `chien-${event}`, label: `Robot chien : ${label}`, when: [{ on: 'companion', entity: CAST.dog, event }], do: [{ do: 'companion', entity: CAST.dog, gesture }] });
   const minded = { ...room, reactions: [...(room.reactions ?? []), dog('arrives', 'paw', 'donner la patte'), dog('leaves', 'search', 'chercher du regard')] } as Room;
-  return roomSchema.parse(dressBoss(layModes(layModes(minded, CAST.slime, 'angry'), CAST.boss, 'boss')));
+  return roomSchema.parse(dressBoss(layMoods(layMoods(layMoods(minded, CAST.slime, 'angry'), CAST.boss, 'boss'), CAST.vacuum, 'broken')));
 }

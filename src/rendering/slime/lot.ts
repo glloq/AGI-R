@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Life } from '../../content/character-life';
 import type { Entity } from '../../content/room';
-import { GUN, type SlimeActor, type SlimeHop } from '../../runtime/slimes';
+import { aimTicks, GUN, type SlimeActor, type SlimeHop } from '../../runtime/slimes';
 import { SlimeBatch, type SlimeRenderState } from './batch';
 import { projectedSlimeDiameter, SLIME_JUMPS } from './motion';
 import { SlimeCannons } from './cannons';
@@ -95,7 +95,7 @@ export class SlimeLot {
       this.cannons ??= new SlimeCannons(this.batch.root);
       const gun = actor?.gun, out = shares && slimeJoint(shares, limits, 'canons');
       // In the editor its sides stay open: the author sees what the slime carries.
-      armed = this.cannons.pose(state, out !== undefined ? out / 100 : (editing ? 1 : (gun?.open ?? 0) / GUN.open), (gun?.charge ?? 0) / GUN.charge);
+      armed = this.cannons.pose(state, out !== undefined ? out / 100 : (editing ? 1 : (gun?.open ?? 0) / GUN.open), actor && gun ? gun.charge / aimTicks(actor) : 0);
     }
     return armed || before !== pictureOf(state);
   }

@@ -105,6 +105,9 @@ const lifeSchema = z.strictObject({
   /** About how long between two of its little movements (s), and which ones: gestures of its own, or animations. */
   every: z.optional(num(2, 120)), plays: z.optional(list(id, 1, 8)),
 });
+/** Where a laser shot counts on a character, and how many of them make a blow (docs/238 § 7); every side, one shot, when absent. */
+export const bodySides = ['front', 'back', 'left', 'right', 'top'] as const;
+const armorSchema = z.strictObject({ sides: z.optional(list(z.enum(bodySides), 1, 5)), hits: z.optional(z.int().check(z.gte(2), z.lte(20))) });
 /** What a « Calculer » block does with its two numbers (v31). */
 export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as const;
 /** How a timer answers its input (v31). */
@@ -2037,6 +2040,8 @@ export const roomDocumentSchema = z.strictObject({
       jump: z.optional(z.enum(['low', 'high', 'random'])),
       // SLIME-4: laser cannons on its sides, and what a hit does to R-01; absent: none.
       laser: z.optional(z.enum(['stun', 'deadly'])),
+      /** How long it aims before it fires (s): the warning; and how long it rests after. Absent: 1.2 s, 2.5 to 4 s. */
+      aim: z.optional(num(0.4, 4)), rest: z.optional(num(0.5, 10)),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /** How far its joints may go, in their own unit (docs/238, the robot dog of the kit); absent: as far as they are made for. */
     limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
@@ -2048,17 +2053,22 @@ export const roomDocumentSchema = z.strictObject({
     variants: z.optional(z.record(id, list(id, 1, 4))),
     /** Its look and its rest (docs/238 § 4, `character-life.ts`). */
     life: z.optional(lifeSchema),
+    armor: z.optional(armorSchema),
     /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */
     modeTraits: z.optional(z.record(text(1, 30), z.strictObject({
       /** How far its joints go; those left out as in `limits`. */
       limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
       moves: z.optional(z.record(id, id)),
       life: z.optional(lifeSchema),
+      armor: z.optional(armorSchema),
+      /** Out of action: it minds nobody and does nothing by itself until it leaves this mode (docs/238 § 7). */
+      out: z.optional(z.enum(['beaten', 'broken', 'asleep'])),
       /** Its speed, times that of its sheet, on its route or after R-01; 0: it stays where it is. */
       speed: z.optional(num(0, 3)),
       /** A slime: another temper than that of its sheet; its cannons shut. */
       temper: z.optional(z.enum(['curious', 'hunter'])),
       laser: z.optional(z.literal(false)),
+      aim: z.optional(num(0.4, 4)),
       /** A way of its own, from its place as `route` (a robot that goes by itself) or `patrol` (a slime); no point: a robot waits at its place. */
       way: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-10, 10), num(-20, 20)]), 0, ROUTE_POINTS), closed: z.optional(z.literal(true)) })),
     }))),

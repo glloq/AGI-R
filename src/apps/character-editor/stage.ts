@@ -1,4 +1,5 @@
 import { startMode } from '../../content/character-modes';
+import { armorIn } from '../../content/mode-traits';
 import type { Entity, Room } from '../../content/room';
 import { TICK_SECONDS } from '../../core/clock';
 import { frontYaw } from '../../runtime/facing';
@@ -9,22 +10,23 @@ import { CharacterWatch, noticesAt } from '../character-watch';
  * « Essayer » (docs/238 § 2): what a character does when R-01 comes, goes, touches it or fires at it. The very world
  * of the game, run in the view: R-01 alone is led by hand, and a character that travels stays at its place.
  */
-export type TrialId = 'near' | 'away' | 'press' | 'shot' | 'calm';
+export type TrialId = 'near' | 'away' | 'press' | 'shot' | 'parry' | 'calm';
 export interface Trial { readonly id: TrialId; readonly label: string; readonly title: string }
 const TRIALS: readonly Trial[] = [
   { id: 'near', label: 'R-01 approche', title: 'R-01 arrive devant lui et y reste' },
   { id: 'away', label: 'R-01 s’en va', title: 'R-01 est devant lui, puis s’éloigne' },
   { id: 'press', label: 'R-01 le touche (E)', title: 'R-01 est devant lui et appuie sur E' },
   { id: 'shot', label: 'Touché par un tir', title: 'Un tir laser de R-01 l’atteint' },
+  { id: 'parry', label: 'Touché ailleurs', title: 'Un tir laser l’atteint hors de ses points faibles' },
   { id: 'calm', label: 'Laissé tranquille', title: 'R-01 est au loin : ce qu’il fait de lui-même, au repos' },
 ];
 export const trialLabel = (trial: TrialId) => TRIALS.find(({ id }) => id === trial)!.label;
-export const trialsOf = (entity: Entity): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'calm' ? false : id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
+export const trialsOf = (entity: Entity, mode?: string): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'calm' ? false : id === 'parry' ? entity.solid && armorIn(entity, mode)?.sides !== undefined : id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
 
 /** How long a trial lasts (s): long enough for what comes of it. */
 export const TRIAL_SECONDS = 14;
 /** R-01 in the trial (m/s), and when it starts to do something (s). */
-const PACE = 1.1, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5, calm: Infinity } as const;
+const PACE = 1.1, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5, parry: 1.5, calm: Infinity } as const;
 
 /** The level as the trial has it: the character stays at its place, in the mode shown. */
 function staged(room: Room, entity: Entity, mode: string | undefined): Room {
@@ -92,6 +94,7 @@ export class Stage extends LiveRun {
     const { trial, entity } = this.source, waited = this.world.seconds - CUE[trial];
     if (!this.acted || waited < (trial === 'near' || trial === 'away' ? 4 : 1.5) || this.watch.revision > this.before) return undefined;
     if (trial === 'press') return this.pressed ? 'Il ne répond pas à E.' : 'E n’a rien fait : il ne peut pas être touché d’ici.';
+    if (trial === 'parry') return 'Le tir est paré, et rien ne le montre : choisissez un mouvement pour « Quand il pare un tir » dans « Ses réactions ».';
     if (trial === 'shot') return 'Un tir ne lui fait rien. Pour qu’il réagisse : « Ses réactions », ou un passage d’humeur « reçoit un tir laser » dans Construire.';
     return noticesAt(entity) === undefined ? 'Il ne regarde pas R-01 : ce personnage n’a pas de réaction à son approche.' : 'Il le voit, mais aucun mouvement n’est choisi pour ce moment. Choisissez-en un dans « Ses réactions ».';
   }
@@ -109,7 +112,8 @@ export class Stage extends LiveRun {
         this.acted = true;
         this.before = this.watch.revision;
         if (trial === 'press') this.pressed = this.world.interact(entity.id);
-        if (trial === 'shot') this.world.reactions?.shot(entity.id);
+        if (trial === 'shot') this.world.takeShot(entity.id);
+        if (trial === 'parry') this.world.reactions?.shot(entity.id, 'parried');
       }
     }
     this.world.step(0, 0, TICK_SECONDS);

@@ -1,4 +1,4 @@
-import type { Entity } from '../content/room';
+import type { bodySides, Entity } from '../content/room';
 import { opticalScene, type OpticalElement } from './optics/elements';
 import { traceOptics, type BeamSegment } from './optics/trace';
 import { hasOptics } from './optics/has-optics';
@@ -13,6 +13,7 @@ import type { Signal } from './signals';
  * thing, a closed door included. It is worked out once, when fired; nothing runs between shots.
  */
 
+type Armor = NonNullable<Entity['armor']>;
 /** A shot asked for, in the metres of the world. */
 export interface LaserOrder {
   /** The object that fires, never in its own way; none: R-01. */
@@ -78,6 +79,18 @@ export interface LaserHost {
 export interface LaserState {
   readonly wait: number;
   readonly lit: Readonly<Record<string, number>>;
+  /** Shots a character has taken towards its next blow. */
+  readonly taken?: Readonly<Record<string, number>> | undefined;
+}
+
+/** The side of a body a point of it is on; `yaw`: where its front is. */
+export function sideOf(centre: ReadVec3, size: ReadVec3, yaw: number, at: ReadVec3): (typeof bodySides)[number] {
+  const x = at[0] - centre[0], z = at[2] - centre[2], up = (at[1] - centre[1]) / size[1] * 2;
+  // Its box never turns: the biggest share of the way to its faces, seen from its front.
+  const flat = Math.max(Math.abs(x) / size[0], Math.abs(z) / size[2]) * 2;
+  if (up > 0.98 && up >= flat) return 'top';
+  const ahead = x * Math.sin(yaw) + z * Math.cos(yaw), aside = x * Math.cos(yaw) - z * Math.sin(yaw);
+  return Math.abs(ahead) >= Math.abs(aside) ? (ahead > 0 ? 'front' : 'back') : aside > 0 ? 'left' : 'right';
 }
 
 export class Lasers {
@@ -87,6 +100,7 @@ export class Lasers {
   readonly lit = new Map<string, number>();
   /** Ticks before R-01 can fire again. */
   wait = 0;
+  private readonly taken = new Map<string, number>();
   private fired = 0;
 
   constructor(private readonly host: LaserHost) {}
@@ -105,6 +119,14 @@ export class Lasers {
     this.shots.push(shot);
     if (this.shots.length > LASER.shots) this.shots.shift();
     return shot;
+  }
+
+  /** What a shot does to a character that has weak points or takes several (docs/238 § 7); `side` unknown: on a weak point. */
+  blow(entity: string, { sides, hits = 1 }: Armor, side?: (typeof bodySides)[number]): 'blow' | 'hit' | 'parried' {
+    if (sides && side && !sides.includes(side)) return 'parried';
+    const taken = (this.taken.get(entity) ?? 0) + 1;
+    if (taken >= hits) this.taken.delete(entity); else this.taken.set(entity, taken);
+    return taken >= hits ? 'blow' : 'hit';
   }
 
   /** The first thing met from `from` along `direction`, where the shot of a player who looks there has to go. */
@@ -128,7 +150,7 @@ export class Lasers {
   }
 
   get state(): LaserState | undefined {
-    return this.wait || this.lit.size ? { wait: this.wait, lit: Object.fromEntries(this.lit) } : undefined;
+    return this.wait || this.lit.size || this.taken.size ? { wait: this.wait, lit: Object.fromEntries(this.lit), ...(this.taken.size ? { taken: Object.fromEntries(this.taken) } : {}) } : undefined;
   }
 
   restore(state: LaserState | undefined) {
@@ -136,6 +158,8 @@ export class Lasers {
     this.lit.clear();
     this.wait = state?.wait ?? 0;
     for (const [id, left] of Object.entries(state?.lit ?? {})) this.lit.set(id, left);
+    this.taken.clear();
+    for (const [id, count] of Object.entries(state?.taken ?? {})) this.taken.set(id, count);
   }
 
   private trace(order: LaserOrder, range: number) {

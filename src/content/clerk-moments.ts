@@ -20,11 +20,16 @@ export type MomentActor = Pick<Puppet, 'name' | 'gestures' | 'moments' | 'voiced
 /** A mode of the character (docs/238 § 4): what it does at a moment then, in place of what it does in the others. */
 export interface MomentMode { readonly memory: string; readonly name: string }
 
+/** A moment as a trigger: an event of its kind, or a shot that reaches it (`shot`, `shot-hit`, `shot-parried`, docs/238 § 7). */
+const triggerOf = (puppet: MomentActor, entity: string, event: string) => (event === 'shot' ? { on: 'shot', entity } : event.startsWith('shot-') ? { on: 'shot', entity, how: event.slice(5) } : { on: puppet.id, entity, event }) as Reaction['when'][number];
+
 /** The reaction the sheet writes for a moment: this event alone, one gesture, or one animation (with the voice of a gesture). */
 const momentReaction = (room: Pick<Room, 'reactions'>, entity: string, event: string, puppet: MomentActor, mode?: MomentMode): Reaction | undefined => room.reactions?.find(({ when, if: only, do: steps }) => {
   const [first] = when, [step, second] = steps;
   const asked = !only || (mode ? askedMode(only, mode.memory) === mode.name : isLeftOut(only));
-  if (when.length !== 1 || !asked || (mode && !only) || first!.on !== puppet.id || !('entity' in first!) || first.entity !== entity || !('event' in first) || first.event !== event) return false;
+  if (when.length !== 1 || !asked || (mode && !only)) return false;
+  const asks = triggerOf(puppet, entity, event) as unknown as Record<string, unknown>, has = first as unknown as Record<string, unknown>;
+  if (Object.keys(has).length !== Object.keys(asks).length || Object.keys(asks).some(key => has[key] !== asks[key])) return false;
   if (steps.length === 2) return puppet.voiced && step!.do === 'play' && stepGesture(puppet, entity, second!) !== undefined;
   return steps.length === 1 && (step!.do === 'play' || stepGesture(puppet, entity, step!) !== undefined);
 });
@@ -63,7 +68,7 @@ function writeMoment(room: Room, entity: string, event: string, choice: MomentCh
   const what = gesture ? puppet.gestures[name]!.label : room.animations?.clips.find(clip => clip.id === name)?.label ?? name;
   const label = `${puppet.name}${mode ? ` (${mode.name})` : ''} : ${what}`.slice(0, 80);
   if (old) return { ...room, reactions: others.map(reaction => (reaction === old ? { ...old, label, do: steps } : reaction)) };
-  return { ...room, reactions: [...others, { id: freshId(`${entity}-${event}`, roomIds(room)), label, when: [{ on: puppet.id, entity, event } as Reaction['when'][number]], ...(mode ? { if: inMode(mode.memory, mode.name) } : {}), do: steps, rerun: 'restart' }] };
+  return { ...room, reactions: [...others, { id: freshId(`${entity}-${event}`, roomIds(room)), label, when: [triggerOf(puppet, entity, event)], ...(mode ? { if: inMode(mode.memory, mode.name) } : {}), do: steps, rerun: 'restart' }] };
 }
 
 /** An animation of the level made of the keys of a gesture, ready to change; the character goes back to what it did at its end. */

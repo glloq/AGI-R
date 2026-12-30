@@ -111,6 +111,9 @@ export interface SlimeHop {
  */
 export const GUN = { open: 10, charge: 36, fixed: 9, rest: 75, whim: 45, near: 0.7, side: 1.22, forward: 0.45 } as const;
 
+/** How long it aims before it fires: as made, or the warning of its sheet or of its mode. */
+export const aimTicks = ({ entity, traits }: Pick<SlimeActor, 'entity' | 'traits'>) => { const seconds = traits?.aim ?? entity.slime!.aim; return seconds === undefined ? GUN.charge : Math.round(seconds * 30); };
+
 /** Highest drop a slime accepts on its own (m): a step down, not a ledge. */
 const DROP = 0.15;
 /** Steepest rise a probe accepts ahead (m per m): the ramps R-01 climbs. */
@@ -209,6 +212,7 @@ export class Slimes {
   /** A reaction's order; returns whether it changed anything. */
   order(id: string, order: SlimeOrder) {
     const actor = this.byId.get(id);
+    if (actor?.traits?.out && order !== 'sleep') return false;
     if (order === 'hop' || order === 'leap') {
       // Whatever it does, even asleep: on the spot when it was not walking.
       if (!actor || actor.hop || actor.fall !== 0) return false;
@@ -521,7 +525,10 @@ export class Slimes {
       const traits = this.host.traits(actor.entity);
       if (traits !== actor.traits) {
         // Another mode (docs/238 § 4): it goes on from what it was doing.
+        const out = traits?.out !== undefined, was = actor.traits?.out !== undefined;
         actor.traits = traits;
+        // Out of action it is asleep; back in action it is awake.
+        if (out !== was) this.order(actor.entity.id, out ? 'sleep' : 'wake');
         actor.config = { ...SLIME_FOLLOW_DEFAULTS, ...slimeConfig(actor.entity, traits) };
         actor.walk = { ...actor.config, ...WALK };
         // Another round: from its first point, wherever it stands.
@@ -654,7 +661,9 @@ export class Slimes {
     const { at, entity } = actor;
     const sees = actor.order === 'free' && actor.steering.detected && actor.traits?.laser !== false;
     if (gun.wait > 0) gun.wait--;
-    const fixed = gun.charge >= GUN.charge - GUN.fixed;
+    // The warning its author gave it (docs/238 § 7).
+    const charge = aimTicks(actor);
+    const fixed = gun.charge >= charge - GUN.fixed;
     // Out of sight before the last moment, asleep or in the air: it gives the shot up.
     if (gun.charge && ((!sees && !fixed) || actor.order !== 'free' || actor.recoil > 0 || actor.hop)) gun.charge = 0;
     gun.open = Math.max(0, Math.min(GUN.open, gun.open + (sees || gun.charge ? 1 : -1)));
@@ -668,10 +677,11 @@ export class Slimes {
     const heading = Math.atan2(gun.aim[0] - at[0], gun.aim[2] - at[2]);
     actor.yaw = turnSlimeToward(actor.yaw, heading, actor.config.turnRate * seconds);
     // It settles its aim only once it faces it.
-    if (fixed || gun.charge + 1 < GUN.charge - GUN.fixed || Math.abs(turnSlimeToward(0, heading - actor.yaw, 9)) < 0.05) gun.charge++;
-    if (gun.charge >= GUN.charge) {
+    if (fixed || gun.charge + 1 < charge - GUN.fixed || Math.abs(turnSlimeToward(0, heading - actor.yaw, 9)) < 0.05) gun.charge++;
+    if (gun.charge >= charge) {
       gun.charge = 0;
-      gun.wait = GUN.rest + Math.floor(chance(slimeSeed(entity.id), this.tick) * GUN.whim);
+      const { rest } = entity.slime!;
+      gun.wait = rest === undefined ? GUN.rest + Math.floor(chance(slimeSeed(entity.id), this.tick) * GUN.whim) : Math.round(rest * 30);
       this.shoot(actor, gun.aim);
     }
     return true;

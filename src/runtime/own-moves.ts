@@ -108,7 +108,7 @@ export class OwnMoves {
     const { entity } = item, life = lifeIn(entity, this.host.traits(entity));
     if (item.tic && (item.tic.left -= seconds) <= 0) item.tic = undefined;
     // What happens to it comes first.
-    if (!life?.plays || !(CALM.has(id) || (id === 'sleep' && this.host.slimes?.actor(entity.id)?.order === 'free'))) { item.idle = 0; item.tic = undefined; return; }
+    if (!life?.plays || this.host.traits(entity)?.out || !(CALM.has(id) || (id === 'sleep' && this.host.slimes?.actor(entity.id)?.order === 'free'))) { item.idle = 0; item.tic = undefined; return; }
     if (!item.idle) item.due = (life.every ?? EVERY) * (0.6 + 0.8 * this.chance(item));
     if (item.tic || (item.idle += seconds) < item.due) return;
     item.idle = 0;

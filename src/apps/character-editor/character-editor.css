@@ -100,3 +100,20 @@
 .char-life h3, .char-life .char-sub { margin: 4px 0 0; }
 .char-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
 .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message::before { content: '« Modifier ce mouvement », à droite, ouvre ses étapes ici.'; }
+/* « Schéma de ses humeurs ». */
+.char-map { display: grid; gap: 8px; }
+.char-map h2, .char-map .hint { margin: 0; }
+.char-map svg { width: 100%; max-width: 330px; justify-self: center; overflow: visible; }
+.char-map-mood { cursor: pointer; }
+.char-map-mood rect { fill: #22333d; stroke: #5b7886; }
+.char-map-mood:is(:hover, :focus-visible) rect { stroke: var(--accent); stroke-width: 2; }
+.char-map-mood.is-shown rect { fill: var(--accent); }
+.char-map-mood.is-out rect { stroke-dasharray: 4 3; }
+.char-map-mood text, .char-map-way text { fill: #e8eef1; font-size: 12px; text-anchor: middle; }
+.char-map-mood.is-shown text { fill: #0c151b; font-weight: 700; }
+.char-map-way path { fill: none; stroke: #8fd0c4; stroke-width: 1.6; }
+.char-map-way circle { fill: #16242c; stroke: #8fd0c4; }
+.char-map-way text { font-size: 10px; }
+#char-map-tip path { fill: #8fd0c4; stroke: none; }
+.char-map-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: .86rem; }
+.char-right .char-map-list .link-button { vertical-align: top; }

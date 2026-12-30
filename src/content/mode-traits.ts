@@ -7,6 +7,8 @@ export function modeNow({ memories }: Pick<Room, 'memories'>, { modes }: Pick<En
   const memory = memories?.find(item => item.id === modes);
   return memory?.kind === 'steps' ? memory.values[Number(signal) - 1] : undefined;
 }
+/** Its weak points and how many shots it takes, in this mode (docs/238 § 7). */
+export const armorIn = (entity: Pick<Entity, 'armor' | 'modeTraits'>, mode: string | undefined) => (mode === undefined ? undefined : entity.modeTraits?.[mode]?.armor) ?? entity.armor;
 /** How far the joints of a character go, in this mode (undefined: in every mode). */
 export function limitsIn(entity: Pick<Entity, 'limits' | 'modeTraits'>, mode: string | undefined) {
   const own = mode === undefined ? undefined : entity.modeTraits?.[mode]?.limits;

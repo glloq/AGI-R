@@ -94,6 +94,17 @@ Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester �
 - **Un seul atelier ouvert** : le dernier demandé gagne (`leaveAteliers`, `lab-editing.ts`).
 - Champs facultatifs seulement : pas de montée de schéma.
 
-## 7. Pas encore fait
+## 7. Combat et fin
+
+Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des champs facultatifs.
+
+- **Avant de tirer** (`slime.aim`, `modeTraits[mode].aim`, `slime.rest`) : combien de temps un slime vise avant de tirer (1,2 s d'origine), et son repos entre deux tirs. Le mouvement « Viser » joue pendant ce temps.
+- **Points faibles** (`entity.armor.sides`, ou `modeTraits[mode].armor`) : devant, derrière, à gauche, à droite, dessus, vus de l'avant du personnage. Ailleurs, il pare.
+- **Encaisse** (`armor.hits`) : combien de tirs avant que « reçoit un tir laser » arrive. Deux déclencheurs de plus : « encaisse un tir » (chacun) et « pare un tir ». « Ses réactions » choisit le mouvement de chacun. Les tirs déjà encaissés sont gardés dans la sauvegarde.
+- **Il est** (`modeTraits[mode].out`) : en action, **vaincu**, **en panne** ou **endormi** dans cette humeur. Hors d'action, il ne voit plus R-01, ne bouge plus, ne tire plus. Sa pose est une animation ordinaire du niveau, posée à la place de son repos (`content/character-ends.ts`) et modifiable. Un robot sans pièce mobile s'arrête, sans pose.
+- **Réparé, réveillé** : c'est un passage d'humeur. CLERK et le Z-PET hors d'action répondent encore à E, pour cela. « En marche, puis en panne » est tout prêt.
+- **Schéma** (`character-editor/mood-map.ts`) : les humeurs, une flèche numérotée par passage, et la phrase de chacun. Un clic sur une humeur l'ouvre ; un clic sur une phrase ouvre ses passages dans Construire.
+
+## 8. Pas encore fait
 
 Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

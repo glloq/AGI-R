@@ -4,8 +4,9 @@ import { clipStarters, type ClipStarter } from '../../content/animation/clip-sta
 import { addClip, duplicateClip, newClip, updateClip } from '../../content/animation/edit';
 import type { AnimationClip } from '../../content/animation/schema';
 import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type MoveRole } from '../../content/characters';
-import { addMode, layModes, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
+import { addMode, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { addVariant, amplify, amplitude, builtMoves, castable, extraGestures, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
+import { ENDS, layMoods, setEnd, type End } from '../../content/character-ends';
 import { lives } from '../../content/character-life';
 import { movesIn, standIns } from '../../content/own-moves';
 import { SLIME_GESTURES } from '../../content/slime-gestures';
@@ -23,14 +24,16 @@ import { removeMove } from '../../content/character-plays';
 import { modeChips, pickMode } from '../character-modes';
 import { withLaser } from '../robot-settings';
 import { robotBody } from './robot';
+import { fights, fightSheet, fightWord } from './fight';
 import { lifeSheet, lifeWord } from './life';
+import { moodMap } from './mood-map';
 import { trialPanel } from './trial';
 import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
 
 /** Lines of the list that are no movement: how it behaves, and what it plays at each moment. */
-const NATURE = '@nature', MOMENTS = '@moments', LIFE = '@life';
+const NATURE = '@nature', MOMENTS = '@moments', LIFE = '@life', FIGHT = '@fight', MAP = '@map';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 /** Fewer characters than this are all in sight: nothing to look for. */
 const FEW = 8;
@@ -373,6 +376,12 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       const plus = button('+ Humeur', newMode, 'Une humeur de plus : en colère, fatigué, deuxième phase… Chacune a ses mouvements');
       plus.dataset.characterModeAdd = '';
       chips.append(plus);
+      if (names.length) {
+        const map = button('Schéma', () => { move = MAP; refusal = undefined; animation?.close(); render(); }, 'Ses humeurs et ce qui le fait passer de l’une à l’autre, d’un coup d’œil');
+        map.dataset.characterBehaviour = MAP;
+        map.setAttribute('aria-pressed', String(move === MAP));
+        chips.append(map);
+      }
       if (!names.length) {
         const ready = el('select', {}, new Option('Toutes prêtes…', ''), ...Object.entries(readyModes).map(([id, { label, title }]) => { const option = new Option(label, id); option.title = title; return option; }));
         ready.dataset.characterModeReady = '';
@@ -380,7 +389,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         ready.onchange = () => {
           const now = editor.document;
           folds.add('mode');
-          if (now && ready.value && editor.commit(layModes(ready.value === 'boss' ? withLaser(now) : now, entity.id, ready.value as ReadyModes), entity.id)) chooseMode(modesOf(editor.document!, editor.document!.entities.find(item => item.id === entity.id))?.names[1]);
+          if (now && ready.value && editor.commit(layMoods(ready.value !== 'angry' ? withLaser(now) : now, entity.id, ready.value as ReadyModes), entity.id)) chooseMode(modesOf(editor.document!, editor.document!.entities.find(item => item.id === entity.id))?.names[1]);
         };
         chips.append(ready);
       }
@@ -398,6 +407,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       const moments = momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length > 0;
       parts.push(el('h3', {}, 'Comportement'), el('p', { className: 'char-sub' }, 'Essayer ici'), trial.line(entity, room, mode), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
         ...(lives(entity) ? [line(LIFE, 'Regard et repos', lifeWord(entity, mode), 'Ce qu’il suit des yeux, comment il respire, ce qu’il fait quand il ne se passe rien')] : []),
+        ...(fights(entity, room) ? [line(FIGHT, 'Combat', fightWord(entity, mode), 'L’avertissement avant qu’il tire, ses points faibles, combien de tirs il encaisse')] : []),
         ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
     }
     if (!entity) {
@@ -545,8 +555,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     // Its own ways of the mode: only what this character can do.
     const traits = entity.modeTraits?.[name];
+    const state = el('select', {}, new Option('En action', ''), ...Object.entries(ENDS).map(([id, { label, title }]) => { const option = new Option(label, id); option.title = title; return option; }));
+    state.value = traits?.out ?? '';
+    state.dataset.characterModeEnd = '';
+    state.title = 'Hors d’action, il ne voit plus R-01, ne bouge plus et ne tire plus, jusqu’à ce qu’il change d’humeur';
+    state.onchange = () => change(now => setEnd(now, entity.id, name, (state.value || undefined) as End | undefined));
+    section.append(el('label', { className: 'char-field' }, 'Il est', state));
     const own = (next: Parameters<typeof withTraits>[2]) => update(entity.id, item => withTraits(item, name, next));
-    if (mobileRobot(entity) || entity.slime) {
+    if (!traits?.out && (mobileRobot(entity) || entity.slime)) {
       const speed = el('select', {}, ...SPEEDS.map(([value, label]) => new Option(label, String(value))));
       const now = traits?.speed ?? 1;
       if (!SPEEDS.some(([value]) => value === now)) speed.append(new Option(`× ${String(now).replace('.', ',')}`, String(now)));
@@ -556,7 +572,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       speed.onchange = () => own({ speed: speed.value === '1' ? undefined : Number(speed.value) });
       section.append(el('label', { className: 'char-field' }, 'Vitesse', speed));
     }
-    if (entity.slime) {
+    if (!traits?.out && entity.slime) {
       const temper = el('select', {}, new Option('Comme dans sa fiche', ''), new Option('Curieux : suit R-01 et le regarde', 'curious'), new Option('Chasseur : va toucher R-01', 'hunter'));
       temper.value = traits?.temper ?? '';
       temper.dataset.characterModeTemper = '';
@@ -817,6 +833,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const character = characterOf(entity), room = editor.document!;
     if (!character) return [el('h2', {}, entity.label), hint('Cet objet n’est pas un personnage : il se règle dans Construire.')];
     if (move === LIFE) return [el('h2', {}, `Regard et repos${mode === undefined ? '' : `, « ${mode} »`}`), lifeSheet(entity, room, mode, { update, figure, watch: () => trial.start(entity, room, mode, 'calm') })];
+    if (move === FIGHT) return [el('h2', {}, `Combat${mode === undefined ? '' : `, « ${mode} »`}`), fightSheet(entity, room, mode, { update, figure, move: id => chooseMove(entity, id), reactions: () => { move = MOMENTS; render(); } })];
+    if (move === MAP && modesOf(room, entity)) return [moodMap(entity, room, mode, { mood: name => { folds.add('mode'); mode = name; render(); }, passages: () => build(entity.id, 'modes'), reaction: id => openLogic({ at: 'reaction', id }) })];
     return move === NATURE || move === MOMENTS ? behaviourSheet(entity, room) : moveSection(entity, room);
   }
   /** Under its pose: what is set once for the character. */
@@ -829,7 +847,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     form.className = 'link-button';
     form.dataset.characterMesh = '';
     return [
-      ...(mode !== undefined && move !== NATURE && move !== LIFE && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
+      ...(mode !== undefined && move !== NATURE && move !== LIFE && move !== FIGHT && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
       fold('freedom', 'Jusqu’où vont ses pièces', freedomSection(entity)),
       ways, ...(mesh && !mesh.hidden ? [form] : []),
     ];
