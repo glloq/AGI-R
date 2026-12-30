@@ -16,7 +16,7 @@ import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runti
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower, throwPower } from '../runtime/terrain';
-import { hasRoomSight } from '../content/room-sight-rule';
+import { hasRoomSight, wallsHide } from '../content/room-sight-rule';
 import { visuals } from '../rendering/visuals';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import type { DiskRecord } from '../rendering/robot-photo';
@@ -214,6 +214,10 @@ export function startSession(
   // Only the rooms in sight are drawn (docs/162): same rule, the whole level until it is there.
   if (!options.editable && hasRoomSight(world.room) && !visuals.loaded('sight')) {
     void visuals.loadOne('sight').then(() => { if (!signal.aborted) view.followSight(world.room); }, () => undefined);
+  }
+  // What the walls hide is not drawn (docs/141): same rule.
+  if (!options.editable && wallsHide(world.room.floorPlan) && !visuals.loaded('shade')) {
+    void visuals.loadOne('shade').then(() => { if (!signal.aborted) view.followWalls(); }, () => undefined);
   }
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
