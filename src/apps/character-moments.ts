@@ -26,12 +26,12 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
   const own = new Set(ownClips(room, entity.id).map(({ id }) => id));
   const clips = (room.animations?.clips ?? []).filter(clip => clip.id === chosen || own.has(clip.id));
   const starters = clipStarters(room);
-  const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : 'Rien', ''));
+  const pick = el('select', {}, new Option(mode ? 'Comme dans toutes les humeurs' : 'Rien', ''));
   for (const [id, [label]] of Object.entries(moveRoles)) {
     const listed = clips.filter(clip => moveRole(clip, starters.get(clip.id)) === id);
     if (listed.length) pick.append(el('optgroup', { label }, ...listed.map(clip => new Option(clip.label, clip.id))));
   }
-  pick.append(new Option('+ Nouvelle animation…', '+'));
+  pick.append(new Option('+ Nouveau mouvement…', '+'));
   // An animation deleted since: nothing plays.
   pick.value = clips.some(clip => clip.id === chosen) ? chosen! : '';
   pick.dataset.characterMoment = key;
@@ -44,9 +44,9 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
   };
   const line = el('div', { className: 'clerk-gesture' }, el('span', {}, words), pick);
   if (pick.value) {
-    const change = button('✎', () => host.open(chosen!), 'Modifier cette animation dans Personnages');
+    const change = button('✎', () => host.open(chosen!), 'Modifier ce mouvement dans Personnages');
     change.dataset.characterMomentOpen = key;
-    change.setAttribute('aria-label', `${words} : modifier l’animation`);
+    change.setAttribute('aria-label', `${words} : modifier le mouvement`);
     line.append(change);
   }
   return line;
@@ -56,7 +56,7 @@ function row(entity: Entity, room: Room, key: string, words: string, role: MoveR
 export function routeMomentsSection(entity: Entity, room: Room, host: MomentsHost): HTMLElement | undefined {
   const { route, id } = entity;
   if (!route || !mobileRobot(entity)) return undefined;
-  const section = el('section', {}, el('h3', {}, 'Animations pendant son trajet'));
+  const section = el('section', {}, el('h3', {}, 'Mouvements pendant son trajet'));
   section.dataset.characterRoute = '';
   if (route.mode !== 'cycle') {
     section.append(hint('Commandé par un objet, il ne joue rien en chemin. Réglez son déplacement sur « Tout seul » pour choisir ce qu’il joue à chaque étape.'));
@@ -64,7 +64,7 @@ export function routeMomentsSection(entity: Entity, room: Room, host: MomentsHos
   }
   const steps: [RouteStep, string][] = [['move', 'Quand il avance'], ['home', 'À son départ'], ...route.points.map((_, index): [RouteStep, string] => [index, `Arrivé au point ${index + 1}`])];
   section.append(...steps.map(([step, words]) => row(entity, room, String(step), words, 'move', routeStep(route, step), (current, clip) => setRouteStep(current, id, step, clip), host)),
-    hint('À un point, il s’arrête au moins le temps de l’animation. « Tester » la montre sur son trajet.'));
+    hint('À un point, il s’arrête au moins le temps du mouvement. « Tester » le montre sur son trajet.'));
   return section;
 }
 
@@ -89,7 +89,7 @@ export function behaviourMomentsSection(entity: Entity, room: Room, host: Moment
   const events: readonly (readonly [MomentActor, string, string])[] = slime ? slimeEventsOf(slime).map(event => [actorOf('slime'), event, slimeEventWords[event]])
     : [...minds, ...(courier ? courierEvents.map(event => [actorOf('courier'), event, courierEventWords[event]] as const) : [])];
   if (!events.length) return undefined;
-  const section = el('section', {}, el('h3', {}, 'Animations selon ce qu’il fait'));
+  const section = el('section', {}, el('h3', {}, 'Mouvements selon ce qu’il fait'));
   section.dataset.characterBehaviour = events[0]![0].id;
   section.append(...events.map(([actor, event, words]) => row(entity, room, event, `Quand il ${words}`, 'behaviour', momentChoice(room, id, event, actor, mode)?.slice(2), (current, clip) => setMoment(current, id, event, clip ? `c:${clip}` : undefined, actor, mode), host, mode)),
     hint('Chaque choix est une réaction visible dans Orchestrer.'));

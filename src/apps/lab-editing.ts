@@ -240,6 +240,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       await mode.setOn(true);
       if (select !== undefined) editor.select(select);
     })(),
+    openLogic,
   })));
   let asked = 0;
   /**

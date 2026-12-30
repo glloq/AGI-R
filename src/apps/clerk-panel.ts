@@ -64,7 +64,7 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
   for (const { event, words: what, gesture: usual, route, knock } of puppet.moments) {
     if ((route && !entity.route) || (knock && !entity.companion?.knock)) continue;
     const chosen = momentChoice(room, id, event, puppet, mode);
-    const pick = el('select', {}, new Option(mode ? 'Comme dans tous les modes' : usual ? 'À sa façon' : 'Rien', ''));
+    const pick = el('select', {}, new Option(mode ? 'Comme dans toutes les humeurs' : usual ? 'À sa façon' : 'Rien', ''));
     pick.append(el('optgroup', { label: 'Gestes tout faits' }, ...Object.entries(puppet.gestures).map(([gesture, { label }]) => new Option(label, `g:${gesture}`))));
     const listed = [...clips, ...(room.animations?.clips ?? []).filter(clip => chosen === `c:${clip.id}` && !clips.includes(clip))];
     if (listed.length) pick.append(el('optgroup', { label: 'Animations du niveau' }, ...listed.map(clip => new Option(clip.label, `c:${clip.id}`))));
@@ -75,7 +75,7 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
     pick.onchange = () => edit(current => setMoment(current, id, event, (pick.value || undefined) as MomentChoice | undefined, puppet, mode));
     const row = el('div', { className: 'clerk-gesture' }, el('span', {}, words), pick);
     if (animate && (chosen ?? usual)) {
-      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir cette animation dans Personnages' : 'En faire une animation à vous, modifiable dans Personnages' }, '✎');
+      const open = el('button', { type: 'button', title: chosen?.startsWith('c:') ? 'Ouvrir ce mouvement dans Personnages' : 'En faire un mouvement à vous, modifiable dans Personnages' }, '✎');
       open.dataset.puppetAnimate = event;
       open.setAttribute('aria-label', `${words} : modifier dans Personnages`);
       open.onclick = () => void (async () => {

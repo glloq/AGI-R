@@ -7,6 +7,7 @@ import type { Reaction } from './reactions';
 import { reactionSummary } from './reaction-words';
 import { isLogic, quoted, ruleSentences, type Sentence } from './wiring-reading';
 import { clipUsage, type ClipUsage } from './animation/usage';
+import { clipStarters } from './animation/clip-starters';
 import { builtinBehaviours } from './builtin-logic';
 import { dialogueLinks } from './dialogues';
 import { idleMechanisms } from './level-play-checks';
@@ -229,6 +230,8 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     if (track.type === 'sub') startedBy(track.clip, `animation ${quoted(clip.label)}`);
     if (track.type === 'events') for (const item of track.events) if (item.do === 'play') startedBy(item.clip, `animation ${quoted(clip.label)}`);
   }
+  // A character plays it on its way, or in place of one of its movements (docs/238).
+  for (const [clip, by] of clipStarters(room)) for (const { kind, label } of by) if (kind === 'route' || kind === 'own') startedBy(clip, `${quoted(label)}, ${kind === 'route' ? 'sur son trajet' : 'dans ses mouvements'}`);
   const usages = new Map<string, ClipUsage>(clips.map(clip => [clip.id, clipUsage(room as Parameters<typeof clipUsage>[0], clip)]));
   const animationLines: LogicLine[] = clips.map(clip => {
     const objects = new Map<string, Set<LogicRole>>();

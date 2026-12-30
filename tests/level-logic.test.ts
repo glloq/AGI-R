@@ -162,3 +162,13 @@ test('dialogue de ZIA (DG-1) : section Dialogues, envoyeur des messages, alerte 
   const alone = { ...room, reactions: (room.reactions ?? []).filter(reaction => reaction.id !== 'ia-roux-oui') };
   expect(levelLogic(alone).warnings.some(item => item.text === 'Le dialogue « Roux veut une caisse » n’est lancé par aucune réaction.')).toBe(true);
 });
+
+test('un mouvement qu’un personnage joue de lui-même est lancé : niveau « Personnages » sans fausse alerte (FINITION-13)', async () => {
+  const { personnagesRoom } = await import('../src/content/maps/personnages');
+  const { levelLogic } = await import('../src/content/level-logic');
+  const room = personnagesRoom();
+  expect(levelLogic(room).warnings.filter(item => item.open?.at === 'animation')).toEqual([]);
+  // Taken from its mood, the same animation has nothing to play it.
+  const bare = { ...room, entities: room.entities.map(entity => ({ ...entity, modeTraits: undefined })) } as unknown as typeof room;
+  expect(levelLogic(bare).warnings.some(item => item.text.startsWith('L’animation « Vaincu'))).toBe(true);
+});

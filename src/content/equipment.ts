@@ -220,7 +220,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   enemy: {
     name: 'Personnages',
     short: 'Ceux que R-01 rencontre : ils le voient et réagissent.',
-    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet, les slimes et les robots mobiles. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs animations et leurs modes, dans « Personnages » ; ce qu’ils déclenchent, dans « Orchestrer ».',
+    help: 'Z-PET le jouet, le robot chien, CLERK à son guichet, les slimes et les robots mobiles. Ce qu’ils font quand R-01 arrive, les touche ou s’en va se règle dans l’inspecteur ; leurs mouvements et leurs humeurs, dans « Personnages » ; ce qu’ils déclenchent, dans « Orchestrer ».',
     types: ['z-pet', 'clerk'],
     assets: Object.keys(MOBILE_ROBOTS),
     models: [
