@@ -137,11 +137,12 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.companion) {
-      kind ||= 'Robot chien';
+      const dog = entity.model === 'quadruped';
+      if (dog) kind ||= 'Robot chien';
       const { range, watch, wait, knock } = entity.companion;
-      sentences.push(`Quand R-01 est à moins de ${n(range)} m : ${[watch && 'le suit de la tête', wait && 's’arrête sur son trajet et l’attend'].filter(Boolean).join(', ') || 'le voit, sans rien faire de lui-même'} ; une réaction peut lui demander un geste`);
+      sentences.push(`Quand R-01 est à moins de ${n(range)} m : ${[watch && 'le suit de la tête', wait && 's’arrête sur son trajet et l’attend'].filter(Boolean).join(', ') || 'le voit, sans rien faire de lui-même'} ; une réaction peut ${dog ? 'lui demander un geste' : 'y jouer une de ses animations'}`);
       if (knock) sentences.push(`Quand R-01 le heurte sur le côté : perd l’équilibre ; à ${n(knock.falls)} m/s ou plus, tombe, reste ${s(knock.down)} au sol, puis se relève`);
-      if (entity.route) sentences.push('Pendant un geste qui demande ses pattes : s’arrête sur son trajet, puis repart');
+      if (dog && entity.route) sentences.push('Pendant un geste qui demande ses pattes : s’arrête sur son trajet, puis repart');
     }
     if (entity.slime) {
       kind ||= 'Slime';

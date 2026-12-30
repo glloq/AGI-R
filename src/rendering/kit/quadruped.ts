@@ -264,17 +264,19 @@ export class QuadrupedBody {
     out[HEAD] = this.watching * this.look[0]!;
     out[HEAD + 1] = this.watching * this.look[1]!;
     const tracks = gesture ? Object.entries(GESTURES[gesture].tracks) : [];
+    // Thrown to its other side, what an animation asks is turned over too: its author made one side.
+    const driven = side < 0 ? new Map([...this.driven].map(([k, value]) => [MIRROR[k]!, TURNED[k] ? -value : value])) : this.driven;
     const lay = (legs: boolean) => {
       for (const [id, track] of tracks) {
         const known = INDEX.get(id)!, index = side < 0 ? MIRROR[known]! : known, sign = side < 0 && TURNED[known] ? -1 : 1;
         if (index >= LEG === legs) out[index] = sign * valueAt(track, t, sign * out[index]!);
       }
-      for (const [index, value] of this.driven) if (index >= LEG === legs) {
+      for (const [index, value] of driven) if (index >= LEG === legs) {
         out[index] = value;
         // A leg an animation takes hangs straight from its hip, unless it opens it too.
         if (!legs) continue;
         const open = index - (index - LEG) % PER_LEG + 2;
-        if (!this.driven.has(open)) out[open] = 0;
+        if (!driven.has(open)) out[open] = 0;
       }
     };
     lay(false);

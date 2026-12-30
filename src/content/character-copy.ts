@@ -1,8 +1,9 @@
 import { retargetClip, updateClip } from './animation/edit';
 import { setOwnMove } from './built-moves';
 import { characterOf, movesCharacter } from './characters';
-import { addMode, modePlay, modesOf, renameMode, setModePlay, withTraits } from './character-modes';
+import { addMode, modePassages, modePlay, modesOf, renameMode, setModePlay, setPassage, withTraits } from './character-modes';
 import { puppetOf } from './puppets';
+import { objectTriggers } from './reaction-words';
 import type { Entity, Room } from './room';
 
 /*
@@ -38,8 +39,8 @@ export function copyMove(room: Room, from: string, to: string, clip: string, mov
 }
 
 /**
- * Gives a mood to `to`: its name, what is its own there, its movements and what it plays. What makes it pass from one to
- * another speaks of the objects around the first one: it is left to choose. Undefined: `to` has as many moods as it may.
+ * Gives a mood to `to`: its name, what is its own there, its movements and what it plays, and what leads to it or out of it
+ * when that speaks of the character itself or of time. What speaks of the objects around the first one is left to choose. Undefined: `to` has as many moods as it may.
  */
 export function copyMood(room: Room, from: string, to: string, mode: string): Room | undefined {
   const source = entityIn(room, from), modes = source && modesOf(room, source);
@@ -74,5 +75,19 @@ export function copyMood(room: Room, from: string, to: string, mode: string): Ro
     const bare = Object.keys(others).length ? { ...rest, modeTraits: others } : rest;
     return withTraits(bare, mode, { ...structuredClone(traits), moves: stands.length ? Object.fromEntries(stands) : undefined, life: lives && Object.keys(lives).length ? lives : undefined });
   }) };
-  return setModePlay(next, to, mode, play);
+  return passagesFor(setModePlay(next, to, mode, play), from, to, mode);
+}
+/** The passages of a mood, between moods the other one has too, at the instants it has too. */
+function passagesFor(room: Room, from: string, to: string, mode: string): Room {
+  const source = modesOf(room, entityIn(room, from))!.memory, target = entityIn(room, to)!, { memory, names } = modesOf(room, target)!;
+  const known = new Set(objectTriggers(target, room).map(item => JSON.stringify(item.make())));
+  let next = room;
+  for (const { from: left, to: come, when } of modePassages(room, source).passages) {
+    if ((left !== mode && come !== mode) || !names.includes(come) || (left !== undefined && !names.includes(left))) continue;
+    const own = 'entity' in when && when.entity === from ? { ...when, entity: to } : when;
+    if (!('after' in own) && !known.has(JSON.stringify(own))) continue;
+    const same = modePassages(next, memory).passages.some(item => item.from === left && item.to === come && JSON.stringify(item.when) === JSON.stringify(own));
+    if (!same) next = setPassage(next, to, { from: left, to: come, when: own });
+  }
+  return next;
 }

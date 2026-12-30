@@ -4,6 +4,7 @@ import { CharacterWatch } from '../src/apps/character-watch';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { CAST, personnagesRoom } from '../src/content/maps/personnages';
 import type { Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { TICK_SECONDS } from '../src/core/clock';
 import { World } from '../src/runtime/world';
 
@@ -46,7 +47,20 @@ describe('Essayer un personnage sans lancer le niveau (docs/238 § 2)', () => {
     expect(stage.silence).toBeUndefined();
     expect(run(room, CAST.boss, 'shot', 'Phase 2', 4).texts).toContain('Passe en « Phase 3 » : il reçoit un tir laser');
     expect(run(room, CAST.dog, 'shot', undefined, 4).stage.silence).toContain('Un tir ne lui fait rien');
-    expect(run(room, CAST.vacuum, 'near', undefined, 9).stage.silence).toContain('Il ne regarde pas R-01');
+    const { companion: _companion, ...blind } = entityOf(room, CAST.vacuum);
+    void _companion;
+    expect(run({ ...room, reactions: room.reactions!.filter(({ id }) => id !== 'aspirateur-arrives'), entities: room.entities.map(entity => (entity.id === CAST.vacuum ? blind : entity)) }, CAST.vacuum, 'near', undefined, 9).stage.silence).toContain('Il ne regarde pas R-01');
+  });
+  it('un robot mobile voit R-01 approcher, joue l’animation choisie, et l’attend sur son trajet', () => {
+    expect(run(room, CAST.vacuum, 'near', undefined, 9).texts).toContain('Sursauter (Robot aspirateur)');
+    const waits = { ...room, entities: room.entities.map(entity => (entity.id === CAST.vacuum ? { ...entity, companion: { range: 2, wait: true as const } } : entity)) }, w = new World(waits), place = () => [...w.position(entityOf(room, CAST.vacuum))];
+    const go = (seconds: number) => { const from = place(); for (let t = 0; t < seconds * 30; t++) w.step(0, 0, 1 / 30); const to = place(); return Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!); };
+    w.player[0] = 1.2; w.player[2] = 1;
+    expect(go(2.5)).toBeGreaterThan(0.2);
+    [w.player[0], , w.player[2]] = [place()[0]!, 0, place()[2]! - 1];
+    go(0.5);
+    expect(go(1)).toBeLessThan(0.02);
+    expect(roomSchema.safeParse({ ...room, entities: room.entities.map(entity => (entity.id === CAST.vacuum ? { ...entity, companion: { range: 2, knock: { falls: 1, down: 2 } } } : entity)) }).success).toBe(false);
   });
   it('l’humeur montrée est celle de l’essai, et ce qui est refusé dit pourquoi', () => {
     const complexe = complexeRoom();

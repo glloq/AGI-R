@@ -1,4 +1,4 @@
-import { canCompanion, KNOCK_LIMITS, NEW_COMPANION, NEW_KNOCK, type Companion, type Knock } from '../content/companion';
+import { canCompanion, canMind, KNOCK_LIMITS, NEW_COMPANION, NEW_KNOCK, type Companion, type Knock } from '../content/companion';
 import { companionUsed } from '../content/companion-moments';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -10,7 +10,8 @@ const metres = (value: number) => `${String(value).replace('.', ',')} m`;
  * does by itself. Its gestures are under it, as for CLERK (`clerk-panel.ts`).
  */
 export function companionSection(entity: Entity, room: Room, edit: (change: (room: Room) => Room) => void): HTMLElement | undefined {
-  if (!canCompanion(entity)) return undefined;
+  if (!canMind(entity)) return undefined;
+  const dog = canCompanion(entity);
   const { id, companion } = entity;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Avec R-01'));
   section.dataset.companion = companion ? 'on' : 'off';
@@ -26,7 +27,7 @@ export function companionSection(entity: Entity, room: Room, edit: (change: (roo
     box.onchange = () => change(box.checked);
     return { box, row: el('label', { className: 'checkbox', title }, box, label) };
   };
-  const minds = tick('on', 'Réagit à R-01', 'Le voit approcher et partir ; ses gestes se choisissent plus bas et dans Orchestrer', Boolean(companion), on => write(on ? { ...NEW_COMPANION } : undefined));
+  const minds = tick('on', 'Réagit à R-01', 'Le voit approcher et partir ; ce qu’il fait alors se choisit dans « Ses réactions » et dans Orchestrer', Boolean(companion), on => write(on ? dog ? { ...NEW_COMPANION } : { range: NEW_COMPANION.range } : undefined));
   section.append(minds.row);
   if (!companion) return section;
   if (companionUsed(room, id)) {
@@ -40,9 +41,10 @@ export function companionSection(entity: Entity, room: Room, edit: (change: (roo
   range.oninput = () => { reading.textContent = metres(range.valueAsNumber); };
   range.onchange = () => write({ ...companion, range: range.valueAsNumber });
   const flag = (key: 'watch' | 'wait', on: boolean) => { const { [key]: _old, ...rest } = companion; void _old; write(on ? { ...rest, [key]: true } : rest); };
-  section.append(el('label', { className: 'settings-slider form-param' }, 'Le voit à moins de', range, reading),
-    tick('watch', 'Le suit de la tête', 'Tourne la tête vers R-01 tant qu’il est près', companion.watch === true, on => flag('watch', on)).row);
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Le voit à moins de', range, reading));
+  if (dog) section.append(tick('watch', 'Le suit de la tête', 'Tourne la tête vers R-01 tant qu’il est près', companion.watch === true, on => flag('watch', on)).row);
   if (entity.route) section.append(tick('wait', 'S’arrête et l’attend', 'Reste sur place tant que R-01 est près, puis reprend son trajet', companion.wait === true, on => flag('wait', on)).row);
+  if (!dog) return section;
   const { knock } = companion;
   const feels = tick('knock', 'Perd l’équilibre quand R-01 le heurte', 'Sur le côté : un choc le fait tituber, un choc plus fort le renverse, puis il se relève', knock !== undefined, on => { const { knock: _old, ...rest } = companion; void _old; write(on ? { ...rest, knock: NEW_KNOCK } : rest); });
   section.append(feels.row);

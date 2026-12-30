@@ -77,7 +77,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
 - **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
 - **Mouvements de R-01** (`src/apps/character-editor/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes.
-- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
+- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, adhérence, dérapage au boost et force de poussée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
 - Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
 
 ## 5. Essayer dans Complexe
@@ -107,14 +107,14 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 
 ## 8. Partager, entendre, se souvenir
 
-- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
+- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET, de CLERK ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
 - **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
 - **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
 - **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
 - **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
 - **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux.
 - **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
-- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Les passages d'une humeur ne suivent pas : ils parlent des objets autour du premier.
+- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Ce qui mène à une humeur suit quand cela parle du personnage lui-même (un tir reçu, R-01 qu'il voit) ou du temps ; ce qui parle d'autres objets reste à choisir.
 - **Son coût** : triangles du corps, clés de ses mouvements, place dans le fichier du niveau.
 
 ## 9. Le robot chien heurté par R-01
@@ -123,7 +123,7 @@ Demande de greg (2026-12-30) : un choc sur le côté lui fait perdre l'équilibr
 
 - **Réglages** (`companion.knock`, dans « Son caractère ») : la vitesse de choc qui le renverse (0,7 à 2,5 m/s) et le temps au sol (1 à 8 s). Un choc plus faible le fait tituber. Un chien neuf les a : 1,4 m/s et 1,5 s, donc R-01 qui roule (1,3 m/s) le bouscule et R-01 au boost le renverse. Un chien d'un niveau déjà fait ne change pas : une case à cocher.
 - **Seulement sur ses côtés** : pris de face ou de dos, il tient. Il tombe du côté opposé au choc (`runtime/companions.ts`, `knocked`), et reste sur sa place : son volume solide ne bouge pas.
-- **Deux gestes de plus**, « Perdre l'équilibre » et « Tomber sur le côté », modifiables comme les autres et demandés aussi par une réaction. Une version de l'auteur se joue telle quelle : elle n'est pas retournée selon le côté.
+- **Deux gestes de plus**, « Perdre l'équilibre » et « Tomber sur le côté », modifiables comme les autres et demandés aussi par une réaction. Une version de l'auteur est retournée elle aussi selon le côté du choc : elle se règle d'un seul côté.
 - **Une articulation de plus**, « Corps, bascule sur le côté » (±90°). Une copie faite avant dans Meshs ne l'a pas : elle fait le reste du geste sans basculer.
 - **Trois déclencheurs** : « est bousculé », « est renversé », « se relève ». Tant qu'il est à terre, il ne fait aucun autre geste ; sa réponse se choisit sur « se relève ». « Se souvient de R-01 » compte une chute comme un mauvais coup.
 - **Essayer ici** : « R-01 le bouscule » et « R-01 lui fonce dedans ».
@@ -135,10 +135,9 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Quatre articulations** (`content/body-joints.ts`) : leur corps monte, se cabre, penche et tourne, par-dessus leur trajet. Son bord le plus bas reste au sol (`rendering/kit/body-drive.ts`), et son volume solide ne bouge pas.
 - **Neuf gestes tout faits** (`content/mobile-gestures.ts`) : saluer, oui, non, sursauter, sautiller, pirouette, regarder autour, trembler, bouder. « + Ajouter un geste tout fait » en fait une animation du niveau, à modifier étape par étape.
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
-- Une copie faite dans Meshs n'a pas ces articulations.
+- **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
+- Une copie faite dans Meshs n'a pas ces articulations, et ne remarque pas R-01.
 
 ## 11. Pas encore fait
 
-Les robots mobiles ne remarquent pas R-01 d'eux-mêmes : ils contournent, suivent ou portent.
-
-Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.
+Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

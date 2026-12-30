@@ -2929,11 +2929,18 @@ export class World {
     if (!drive) return undefined;
     if (this.tuning?.drive !== drive || this.tuning.mode !== mode) {
       const shares = driveShares(drive, mode), usual = ROBOT_MODES[mode].drive;
-      this.tuning = { drive, mode, shares, profile: { ...usual, climb: usual.climb * shares.climb, boost: 1 + (usual.boost - 1) * shares.boost } };
+      this.tuning = { drive, mode, shares, profile: { ...usual, climb: usual.climb * shares.climb, boost: 1 + (usual.boost - 1) * shares.boost,
+        grip: usual.grip * shares.grip, push: usual.push * shares.push, drift: shares.skid ? Math.min(1, usual.drift / shares.skid) : 1, spinOut: shares.skid ? usual.spinOut / shares.skid : Infinity } };
     }
     return this.tuning;
   }
   private tuning: { drive: RobotDrive; mode: RobotModeId; shares: Required<DriveShares>; profile: RobotDriveProfile } | undefined;
+
+  /** What it drives with now: the usual figures while a cinematic drives it. */
+  get driving(): RobotDriveProfile {
+    const tuned = this.tuned;
+    return tuned && !this.animation?.robotDrive() ? tuned.profile : ROBOT_MODES[this.body.mode].drive;
+  }
 
   /** How high a jump of that power takes R-01 in this level, in its form (m). */
   jumpRise(power = 0) {
@@ -3618,7 +3625,7 @@ export class World {
     const extra = beside || ahead.length ? this.blocks.loadOf(beside ? [...beside, ...ahead] : ahead, this.locate) : 0;
     // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower;
     // on a slippery floor the tracks spin before they push their full load.
-    const drive = ROBOT_MODES[this.body.mode].drive;
+    const drive = this.driving;
     const share = this.blocks.dynamicCount
       ? this.blocks.effort(block, drive.push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * drive.grip), this.pushing?.block === block, this.locate, extra)
       : 1;
@@ -4592,6 +4599,8 @@ export class World {
       }
     }
     const sign = Math.sign(speed);
+    // A level that sets its adherence has it on bare floors too.
+    const bare = neutral && (tuned?.shares.grip ?? 1) === 1;
     const bumps = this.bumps;
     const fx = -Math.sin(middle);
     const fz = -Math.cos(middle);
@@ -4599,8 +4608,8 @@ export class World {
     const z = this.player[2];
     // On level concrete, tracks and ground agree: the robot goes where its tracks point, as before
     // ADR 0132. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
-    if ((neutral && !airborne && !this.traction.sliding && !fast) ||
-        !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, neutral, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
+    if ((bare && !airborne && !this.traction.sliding && !fast) ||
+        !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, bare, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
       this.step(fx * sign, fz * sign, seconds, false, Math.abs(speed));
     } else {
       const vx = this.traction.velocityX;
@@ -4619,7 +4628,7 @@ export class World {
     motion.turn = turn / seconds;
     if (Math.abs(speed - motion.forward) > 1e-6 && this.fall === 0) motion.spin += (speed - motion.forward) * seconds;
     // Too fast and skidding too far sideways: the tank spins out, the humanoid stumbles (lot ROBOT).
-    if (fast && !airborne && this.traction.sliding && this.traction.loseControl(motion.lateral, profile, neutral ? 1 : surface.grip * profile.grip, eyes)) {
+    if (fast && !airborne && this.traction.sliding && this.traction.loseControl(motion.lateral, profile, bare ? 1 : surface.grip * profile.grip, eyes)) {
       this.controlLosses++;
       this.changes++;
     }
@@ -4629,7 +4638,7 @@ export class World {
     if (this.driveBoost) this.noise = this.seconds;
     motion.teeter = this.teeter;
     motion.tipping = this.tip !== undefined;
-    motion.grip = neutral ? 1 : surface.grip * profile.grip;
+    motion.grip = bare ? 1 : surface.grip * profile.grip;
     motion.friction = surface.friction;
     motion.rough = surface.rough;
     motion.damping = surface.damping;
@@ -5046,7 +5055,7 @@ export class World {
 
   /** What share of the push speed the dragged block goes at under R-01 as it stands: 0, too heavy. */
   private haulShare(block: Entity) {
-    const { push, grip } = ROBOT_MODES[this.body.mode].drive;
+    const { push, grip } = this.driving;
     return this.blocks.effort(block, push * Math.min(1, this.surface === NEUTRAL_SURFACE ? 1 : this.surface.grip * grip), this.pushing?.block === block, this.locate);
   }
 
@@ -5615,7 +5624,7 @@ export class World {
    * (exits and terminals are handled by the session UI).
    */
   private readonly interactions: { [K in Mechanism['type']]?: Interaction<K> } = {
-    'push-block': entity => (!this.blocks.dynamicCount || this.blocks.effort(entity, ROBOT_MODES[this.body.mode].drive.push, false, this.locate) > 0) && this.blocks.push(entity, this.player, item => this.position(item),
+    'push-block': entity => (!this.blocks.dynamicCount || this.blocks.effort(entity, this.driving.push, false, this.locate) > 0) && this.blocks.push(entity, this.player, item => this.position(item),
       () => this.commitOutputs(this.blocks.signals(), true)),
     'photo-projector': entity => this.useSlideProjector(entity),
     item: ({ id }) => {

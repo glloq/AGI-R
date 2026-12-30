@@ -38,6 +38,18 @@ describe('Partager, écouter, se souvenir (docs/238 § 8)', () => {
     expect(entityOf(mood, CAST.boss)).toEqual(boss);
   });
 
+  it('une humeur copiée emporte ce qui y mène, quand cela parle du personnage ou du temps', () => {
+    let room = layModes(change(personnagesRoom(), CAST.slime, entity => ({ ...Object.fromEntries(Object.entries(entity).filter(([key]) => key !== 'modes' && key !== 'modeTraits')) as unknown as Entity })), CAST.slime, 'boss');
+    const passages = (of: Room, id: string) => modePassages(of, modesOf(of, entityOf(of, id))!.memory).passages.map(({ from, to, when }) => [from, to, 'on' in when && 'entity' in when ? when.entity : when]);
+    const only = modesOf(room, entityOf(room, CAST.boss))!.memory;
+    room = { ...room, reactions: room.reactions!.filter(({ id }) => !modePassages(room, only).passages.some(({ reaction }) => reaction.id === id)) };
+    expect(passages(room, CAST.boss)).toEqual([]);
+    const given = roomSchema.parse(copyMood(room, CAST.slime, CAST.boss, 'Phase 2')!);
+    expect(passages(given, CAST.boss)).toEqual([['Phase 1', 'Phase 2', CAST.boss], ['Phase 2', 'Phase 3', CAST.boss]]);
+    expect(passages(given, CAST.slime)).toEqual(passages(room, CAST.slime));
+    expect(passages(copyMood(given, CAST.slime, CAST.boss, 'Phase 2')!, CAST.boss)).toHaveLength(2);
+  });
+
   it('dit où une animation est utilisée', () => {
     const room = personnagesRoom(), clip = entityOf(room, CAST.boss).modeTraits!['Phase 3']!.moves!.rests!;
     expect(clipUses(room, clip)).toEqual([expect.objectContaining({ at: 'move', id: 'rests', entity: CAST.boss })]);
@@ -49,7 +61,7 @@ describe('Partager, écouter, se souvenir (docs/238 § 8)', () => {
 
   it('part d’un modèle de caractère, et sait lequel c’est encore', () => {
     const room = personnagesRoom();
-    for (const id of [CAST.slime, CAST.boss, CAST.dog, CAST.pet]) for (const [temper] of tempersOf(entityOf(room, id))) {
+    for (const id of [CAST.slime, CAST.boss, CAST.dog, CAST.pet, CAST.clerk]) for (const [temper] of tempersOf(entityOf(room, id))) {
       const laid = roomSchema.parse(layTemper(room, id, temper));
       expect(temperOf(laid, id), `${id} ${temper}`).toBe(temper);
     }

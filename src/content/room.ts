@@ -47,7 +47,7 @@ import { ANIMATION_LIMITS, animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, objectGroupsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
-import { canCompanion, KNOCK_LIMITS } from './companion';
+import { canCompanion, canMind, KNOCK_LIMITS } from './companion';
 import { carryRefusal, COURIER_GAPS, COURIER_SPEEDS } from './couriers';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
@@ -2485,8 +2485,8 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'slime'], message: 'Un slime est un objet solide, droit et sans autre rôle : ni mécanisme, ni trajet, ni piège, ni tremplin.' });
       }
     }
-    if (room.entities[index]!.companion && !canCompanion(room.entities[index]!)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot chien réagit ainsi à R-01.' });
+    if (room.entities[index]!.companion && !(room.entities[index]!.companion.knock ? canCompanion : canMind)(room.entities[index]!)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'companion'], message: 'Seul un robot chien ou un robot mobile réagit ainsi à R-01 ; seul un robot chien tombe.' });
     }
     const courier = room.entities[index]!.courier;
     if (courier) {

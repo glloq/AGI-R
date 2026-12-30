@@ -1,3 +1,4 @@
+import { hasBodyJoints } from './body-joints';
 import type { Entity } from './room';
 
 /**
@@ -62,4 +63,6 @@ export type CompanionGesture = keyof typeof COMPANION_GESTURES;
 export const companionGestures = Object.keys(COMPANION_GESTURES) as [CompanionGesture, ...CompanionGesture[]];
 
 /** Whether an object has these gestures: the quadruped of the kit. */
+/** Whether an object may mind R-01: a quadruped, with its gestures; a robot on wheels or a drone, with the animations of its author (docs/238 § 10). */
+export const canMind = (entity: Pick<Entity, 'model' | 'importedModel'>) => canCompanion(entity) || (hasBodyJoints(entity.model) && !entity.importedModel);
 export const canCompanion = (entity: Pick<Entity, 'model'>) => entity.model === COMPANION_MODEL;

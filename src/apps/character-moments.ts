@@ -1,6 +1,7 @@
 import { addClip, newClip } from '../content/animation/edit';
 import { clipStarters } from '../content/animation/clip-starters';
 import { ownClips, moveRole, moveRoles, type MoveRole } from '../content/characters';
+import { canCompanion, companionEventWords } from '../content/companion';
 import { momentChoice, setMoment, type MomentActor, type MomentMode } from '../content/clerk-moments';
 import { courierEvents, courierEventWords } from '../content/couriers';
 import { mobileRobot } from '../content/mobile-robots';
@@ -81,13 +82,16 @@ export function shotMomentsSection(entity: Entity, room: Room, host: MomentsHost
 
 /** « Quand il… » of a robot that follows or carries, and of a slime: reactions of the level, seen in Orchestrer. */
 export function behaviourMomentsSection(entity: Entity, room: Room, host: MomentsHost, mode?: MomentMode): HTMLElement | undefined {
-  const { slime, courier, id } = entity;
-  const events: readonly (readonly [string, string])[] = slime ? slimeEventsOf(slime).map(event => [event, slimeEventWords[event]]) : courier ? courierEvents.map(event => [event, courierEventWords[event]]) : [];
+  const { slime, courier, companion, id } = entity;
+  const actorOf = (kind: MomentActor['id']): MomentActor => ({ id: kind, name: entity.label, gestures: {}, moments: [], voiced: false });
+  // A quadruped has its own list, with its gestures (`clerk-panel.ts`).
+  const minds = companion && !canCompanion(entity) ? (['arrives', 'leaves', ...(entity.route && !companion.wait ? ['blocked' as const] : [])] as const).map(event => [actorOf('companion'), event, companionEventWords[event]] as const) : [];
+  const events: readonly (readonly [MomentActor, string, string])[] = slime ? slimeEventsOf(slime).map(event => [actorOf('slime'), event, slimeEventWords[event]])
+    : [...minds, ...(courier ? courierEvents.map(event => [actorOf('courier'), event, courierEventWords[event]] as const) : [])];
   if (!events.length) return undefined;
-  const actor: MomentActor = { id: slime ? 'slime' : 'courier', name: entity.label, gestures: {}, moments: [], voiced: false };
   const section = el('section', {}, el('h3', {}, 'Animations selon ce qu’il fait'));
-  section.dataset.characterBehaviour = actor.id;
-  section.append(...events.map(([event, words]) => row(entity, room, event, `Quand il ${words}`, 'behaviour', momentChoice(room, id, event, actor, mode)?.slice(2), (current, clip) => setMoment(current, id, event, clip ? `c:${clip}` : undefined, actor, mode), host, mode)),
+  section.dataset.characterBehaviour = events[0]![0].id;
+  section.append(...events.map(([actor, event, words]) => row(entity, room, event, `Quand il ${words}`, 'behaviour', momentChoice(room, id, event, actor, mode)?.slice(2), (current, clip) => setMoment(current, id, event, clip ? `c:${clip}` : undefined, actor, mode), host, mode)),
     hint('Chaque choix est une réaction visible dans Orchestrer.'));
   return section;
 }

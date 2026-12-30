@@ -33,7 +33,13 @@ const PET: Readonly<Partial<Record<TemperId, Answers>>> = {
   playful: { range: 3, hears: 4, moments: { sees: 'dance', pressed: 'laugh', leaves: 'call' } },
   guard: { range: 5, hears: undefined, moments: { sees: 'look', pressed: 'no', leaves: 'chat' } },
 };
-const answersOf = (entity: Entity) => { const id = puppetOf(entity)?.id; return id === 'companion' ? DOG : id === 'z-pet' ? PET : undefined; };
+/** A counter: it only sees who comes before it, so it hears nothing. */
+const CLERK: Readonly<Partial<Record<TemperId, Answers>>> = {
+  shy: { range: 1, hears: undefined, moments: { arrives: 'search', denied: 'shrug', pestered: 'facepalm', leaves: 'stretch' } },
+  playful: { range: 2.4, hears: undefined, moments: { arrives: 'wave', denied: 'facepalm', pestered: 'shrug', leaves: 'dance' } },
+  guard: { range: 3, hears: undefined, moments: { arrives: 'nod', denied: 'shoo', pestered: 'knock', leaves: 'search' } },
+};
+const answersOf = (entity: Entity) => { const id = puppetOf(entity)?.id; return id === 'companion' ? DOG : id === 'z-pet' ? PET : id === 'clerk' ? CLERK : undefined; };
 /** The models this character may start from; none: its body shows none of them. */
 export const tempersOf = (entity: Entity): readonly (readonly [TemperId, Temper])[] => (Object.keys(NAMES) as TemperId[]).filter(id => entity.slime ?? answersOf(entity)?.[id]).map(id => [id, NAMES[id]] as const);
 
