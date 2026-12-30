@@ -32,7 +32,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const room = valid(angry());
     expect(modesOf(room, dog(room))).toEqual({ memory: 'chien-modes', names: ['Normal', 'Furieux'], start: 'Normal' });
     expect(modesOf(kennel(), dog(kennel()))).toBeUndefined();
-    expect(addMode(room, 'chien')!.mode).toBe('Mode 3');
+    expect(addMode(room, 'chien')!.mode).toBe('Humeur 3');
     expect(copyEntities([dog(room)], new Set(['chien']), 1).copies[0]!.modes).toBeUndefined();
   });
 
@@ -80,7 +80,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const held = { ...room, reactions: [...room.reactions!, { id: 'main', label: 'À la main', when: [{ on: 'level-starts' as const }], do: [{ do: 'set-memory' as const, memory: 'chien-modes', value: 'Enragé' }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const }] };
     expect(removeMode(held, 'chien', 'Enragé')).toEqual({ uses: ['À la main'] });
     const three = removeMode(valid(addMode(room, 'chien')!.room), 'chien', 'Enragé');
-    expect('room' in three && modesOf(valid(three.room), dog(three.room))!.names).toEqual(['Normal', 'Mode 3']);
+    expect('room' in three && modesOf(valid(three.room), dog(three.room))!.names).toEqual(['Normal', 'Humeur 3']);
   });
 
   it('un degré de liberté d’un mode suit le mode pendant le jeu', () => {
