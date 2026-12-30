@@ -20,7 +20,7 @@ export interface ClerkState {
   asked?: { gesture?: ClerkGesture | undefined; text?: string | undefined; seconds: number; lasts: number; own?: true | undefined } | undefined;
 }
 interface Exit { readonly door: Entity; readonly source: string; readonly when: string | undefined }
-interface Item { readonly entity: Entity; readonly config: ClerkMechanism; readonly exits: readonly Exit[]; state: ClerkState; /** The exits open now, the one that opened last at the end: that is the one it shows. */ opened: readonly Exit[] }
+interface Item { readonly entity: Entity; readonly config: ClerkMechanism; readonly exits: readonly Exit[]; state: ClerkState; /** The exits open now, the one that opened last at the end: that is the one it shows. */ opened: readonly Exit[]; /** The noise it hears now is told already. */ heard?: boolean }
 export interface ClerkHost {
   input(id: string, port: string): boolean | number | undefined;
   signal(id: string): boolean | number | undefined;
@@ -28,6 +28,8 @@ export interface ClerkHost {
   readonly player: readonly number[];
   /** Out of action in the mode it is in: it sees nobody. */
   out(entity: Entity): boolean;
+  /** R-01 just made a noise near enough of it (`entity.hears`, docs/238 § 8). */
+  hears(entity: Entity, at: readonly number[]): boolean;
   event(entity: string, event: ClerkEvent): void;
   /** Words the player reads. */
   say(text: string): void;
@@ -135,6 +137,18 @@ export class Clerks {
     return true;
   }
 
+  /** A noise while it works at nobody's file: it asks for silence, once for each. */
+  private listen(item: Item) {
+    const { entity, state } = item, [x, y, z] = entity.position;
+    const heard = entity.hears !== undefined && !this.host.out(entity) && this.host.hears(entity, [x, y - entity.size[1] / 2, z]);
+    const fresh = heard && !item.heard;
+    item.heard = heard;
+    if (!fresh || state.asked || (state.phase !== 'work' && state.phase !== 'next')) return false;
+    state.asked = { gesture: 'knock', text: 'SILENCE', seconds: 0, lasts: CLERK_GESTURES.knock.seconds, own: true };
+    this.host.event(entity.id, 'hears');
+    return true;
+  }
+
   private sees(item: Item) { return !this.host.out(item.entity) && this.before(item); }
   /** R-01 stands before the counter, on its floor. */
   private before({ entity, config }: Item) {
@@ -172,6 +186,7 @@ export class Clerks {
       state.seconds += seconds;
       if (state.asked && (state.asked.seconds += seconds) >= state.asked.lasts) { delete state.asked; moved = true; }
       const over = (phase: keyof typeof CLERK_SECONDS) => state.seconds >= CLERK_SECONDS[phase] - 1e-9;
+      if (this.listen(item)) moved = true;
       switch (state.phase) {
         case 'work': case 'next':
           if (seen) {

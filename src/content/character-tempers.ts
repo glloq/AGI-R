@@ -33,11 +33,11 @@ const PET: Readonly<Partial<Record<TemperId, Answers>>> = {
   playful: { range: 3, hears: 4, moments: { sees: 'dance', pressed: 'laugh', leaves: 'call' } },
   guard: { range: 5, hears: undefined, moments: { sees: 'look', pressed: 'no', leaves: 'chat' } },
 };
-/** A counter: it only sees who comes before it, so it hears nothing. */
+/** A counter only sees who comes before it; a noise around it bothers its work. */
 const CLERK: Readonly<Partial<Record<TemperId, Answers>>> = {
-  shy: { range: 1, hears: undefined, moments: { arrives: 'search', denied: 'shrug', pestered: 'facepalm', leaves: 'stretch' } },
+  shy: { range: 1, hears: 6, moments: { arrives: 'search', denied: 'shrug', pestered: 'facepalm', leaves: 'stretch', hears: 'search' } },
   playful: { range: 2.4, hears: undefined, moments: { arrives: 'wave', denied: 'facepalm', pestered: 'shrug', leaves: 'dance' } },
-  guard: { range: 3, hears: undefined, moments: { arrives: 'nod', denied: 'shoo', pestered: 'knock', leaves: 'search' } },
+  guard: { range: 3, hears: 5, moments: { arrives: 'nod', denied: 'shoo', pestered: 'knock', leaves: 'search', hears: 'shoo' } },
 };
 const answersOf = (entity: Entity) => { const id = puppetOf(entity)?.id; return id === 'companion' ? DOG : id === 'z-pet' ? PET : id === 'clerk' ? CLERK : undefined; };
 /** The models this character may start from; none: its body shows none of them. */
