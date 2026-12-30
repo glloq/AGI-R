@@ -1,6 +1,5 @@
 import { wholeOf } from '../content/collision-bodies';
 import type { Entity } from '../content/room';
-import { ROBOT_MODES } from './robot-body';
 import { TRACKS } from './suspension';
 import type { World } from './world';
 
@@ -70,7 +69,7 @@ export function probePhysics(world: World): PhysicsProbe {
   const heading = world.heading;
   const fx = -Math.sin(heading);
   const fz = -Math.cos(heading);
-  const profile = ROBOT_MODES[world.body.mode].drive;
+  const profile = world.driving;
   const motion = world.motion;
   const footing = world.footing;
   const samples = world.trackSamples();

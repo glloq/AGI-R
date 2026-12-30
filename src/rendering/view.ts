@@ -98,7 +98,8 @@ function workOf(entity: Entity, world: World, life?: Life): RigWork | undefined 
     const tenths = memory !== undefined && world.room.memories?.some(item => item.id === memory && item.kind === 'counter' && item.hud === 'tenths');
     return { on: false, value: tenths ? shown / 10 : shown };
   }
-  const companion = entity.companion && world.companions?.show(entity.id);
+  // The other robots that mind R-01 have no gesture of their own (docs/238 § 10).
+  const companion = entity.companion && entity.model === 'quadruped' && world.companions?.show(entity.id);
   if (companion) {
     const goal = lookedAt(world, life);
     return { on: true, companion: { ...companion, ...(goal ? { watch: true } : {}), robot: goal ?? world.player, life } };

@@ -1,9 +1,12 @@
-import { ownVersion, builtMoves } from '../built-moves';
+import { addClip } from '../animation/edit';
+import { ownVersion, builtMoves, moveClip } from '../built-moves';
 import { layMoods } from '../character-ends';
 import { modesOf, withTraits } from '../character-modes';
 import { NEW_KNOCK } from '../companion';
 import { board, content, demoRoom } from '../demos/demo-kit';
 import { ROOM_THEMES } from '../floor-plan-data';
+import { bodyTitle } from '../kit-joint-list';
+import { MOBILE_GESTURES, mobileKeys } from '../mobile-gestures';
 import type { Entity, FloorPlanInput, Room } from '../room';
 import { roomSchema } from '../room-migrations';
 import { SLIME_GESTURES, slimeKeys } from '../slime-gestures';
@@ -46,7 +49,7 @@ export function personnagesRoom(): Room {
       put('kit:quadruped', CAST.dog, 'Robot chien', [4, 4.6], { companion: { range: 1.8, watch: true, knock: NEW_KNOCK }, life: { breath: 1, plays: ['shake', 'sniff'], every: 10 }, route: { points: [[2.2, 0, 0]], speed: 0.6, dwell: 2, mode: 'cycle' } });
       put('clerk', CAST.clerk, 'CLERK', [2.4, 1.1]);
       put('z-pet', CAST.pet, 'Z-PET', [5.6, 1.1]);
-      put('kit:robot-vacuum', CAST.vacuum, 'Robot aspirateur', [4, 6.9], { route: { points: [[3, 0, 0]], speed: 0.4, dwell: 1, mode: 'cycle' } });
+      put('kit:robot-vacuum', CAST.vacuum, 'Robot aspirateur', [4, 6.9], { companion: { range: 1 }, route: { points: [[3, 0, 0]], speed: 0.4, dwell: 1, mode: 'cycle' } });
       add(
         slime(CAST.slime, 'Slime', [7.6, 2.6], 0.5, { temper: 'curious', sight: 3 }),
         slime(CAST.boss, 'Boss', [WIDTH + 6.5, 3], 1, { temper: 'curious', laser: 'stun' }, '#8d3cc9'),
@@ -56,6 +59,9 @@ export function personnagesRoom(): Room {
     },
   });
   const dog = (event: 'arrives' | 'leaves', gesture: 'paw' | 'search', label: string) => ({ id: `chien-${event}`, label: `Robot chien : ${label}`, when: [{ on: 'companion', entity: CAST.dog, event }], do: [{ do: 'companion', entity: CAST.dog, gesture }] });
-  const minded = { ...room, reactions: [...(room.reactions ?? []), dog('arrives', 'paw', 'donner la patte'), dog('leaves', 'search', 'chercher du regard')] } as Room;
+  const startled = MOBILE_GESTURES.start, vacuum = room.entities.find(({ id }) => id === CAST.vacuum)!;
+  const start = moveClip(room, vacuum, { ...startled, role: 'reaction' }, mobileKeys(startled, bodyTitle))!;
+  const minded = { ...room, animations: addClip(room.animations, start), reactions: [...(room.reactions ?? []), dog('arrives', 'paw', 'donner la patte'), dog('leaves', 'search', 'chercher du regard'),
+    { id: 'aspirateur-arrives', label: 'Robot aspirateur : sursauter', when: [{ on: 'companion', entity: CAST.vacuum, event: 'arrives' }], do: [{ do: 'play', clip: start.id }] }] } as Room;
   return roomSchema.parse(dressBoss(layMoods(layMoods(layMoods(minded, CAST.slime, 'angry'), CAST.boss, 'boss'), CAST.vacuum, 'broken')));
 }

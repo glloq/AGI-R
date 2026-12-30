@@ -181,10 +181,10 @@ export const leftBehind = (room: Pick<Room, 'entities'>, id: string) => {
   return room.entities.filter(entity => on.has(entity.id) && entity.mechanism && entity.mechanism.type !== 'push-block' && !entity.grippable && !ridable(entity));
 };
 
-/** Whether `mode` moves a block of the level on a bare floor: what it takes to start it (`PushBlocks.effort`). */
-export function pushes(entity: Entity, mode: RobotModeId) {
+/** Whether `mode` moves a block of the level on a bare floor: what it takes to start it (`PushBlocks.effort`); `share`: of its usual force, in this level. */
+export function pushes(entity: Entity, mode: RobotModeId, share = 1) {
   const surface = combineSurfaces(resolveSurface(entity.physics), NEUTRAL_SURFACE);
-  return (entity.physics?.mass ?? 0) * surface.grip + (entity.physics?.threshold ?? 0) <= PUSH_CAPACITY[mode];
+  return (entity.physics?.mass ?? 0) * surface.grip + (entity.physics?.threshold ?? 0) <= PUSH_CAPACITY[mode] * share;
 }
 
 /** Which form of R-01 does what with it, in a few words. */

@@ -6,6 +6,7 @@ import type { AnimationClip } from '../../content/animation/schema';
 import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type MoveRole } from '../../content/characters';
 import { addMode, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { addVariant, amplify, amplitude, builtMoves, castable, extraGestures, FADE, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
+import { canCompanion } from '../../content/companion';
 import { ENDS, layMoods, setEnd, type End } from '../../content/character-ends';
 import { copyMood, copyMove, twins } from '../../content/character-copy';
 import { lives } from '../../content/character-life';
@@ -472,7 +473,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         if (mine) name.dataset.own = mine;
         lines.push(line);
       }
-      if (group === 'look' && entity?.companion) {
+      if (group === 'look' && entity?.companion && canCompanion(entity)) {
         const watch = el('input', { type: 'checkbox', checked: entity.companion.watch === true });
         watch.dataset.characterWatch = '';
         watch.onchange = () => update(entity.id, item => { const { watch: _watch, ...rest } = item.companion!; void _watch; return { ...item, companion: watch.checked ? { ...rest, watch: true } : rest }; });
