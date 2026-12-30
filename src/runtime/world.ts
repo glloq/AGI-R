@@ -142,7 +142,7 @@ function place(out: Position | undefined, x: number, y: number, z: number): Posi
 }
 const ORIGIN: Readonly<Position> = [0, 0, 0];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
-const INVENTORY_CAPACITY = 4;
+export const INVENTORY_CAPACITY = 4;
 /**
  * A room without pushed blocks nor weight plates: what the world asks of them, answered empty,
  * without their code (ADR 0151). Nothing else is ever called: there is no block to push or carry.
