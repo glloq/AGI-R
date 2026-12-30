@@ -194,7 +194,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   furnishing: {
     name: 'Garniture',
     short: 'Meubles garnis ; leur garniture se choisit dans l’inspecteur.',
-    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
+    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi. Toute une pièce d’un coup : outil « Pièces », partie « Meubler ».',
     types: [],
     assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
     models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),

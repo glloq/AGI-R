@@ -249,6 +249,12 @@
 .room-side .room-card-part { border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 4px; }
 .room-side .room-card-part > summary { cursor: pointer; font-size: 12px; font-weight: 700; padding: 2px 0; }
 .room-side .room-card-part[open] > summary { margin-bottom: 4px; }
+.room-furnish { display: grid; gap: 6px; }
+.room-furnish-themes, .room-furnish-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.room-furnish-themes button { flex: 1 1 90px; font-weight: 700; }
+.room-furnish-actions button { flex: 1 1 auto; }
+.room-furnish-actions:not(:has(button:not([hidden]))) { display: none; }
+.room-furnish .hint { margin: 0; }
 .room-side .room-card-part > b { display: block; font-size: 12px; margin: 6px 0 2px; }
 .room-side .room-card, .room-side .room-card-part, .room-side .room-card-part > * { min-width: 0; max-width: 100%; }
 .room-side .floor-plan-theme-cards { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
