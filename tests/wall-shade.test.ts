@@ -7,7 +7,7 @@ import { loadKitAssets } from '../src/rendering/kit/decor-lots';
 
 const room = complexeRoom();
 const walls = joinWalls(fullWalls(room.entities).filter(wall => !wall.leaves));
-const hides = (eye: number[], centre: readonly number[], half: number | number[], cut?: number) => walls.some(wall => behind(wall, eye, centre, typeof half === 'number' ? [half, half, half] : half, 0, cut));
+const hides = (eye: number[], centre: readonly number[], half: number | number[], cut?: number) => walls.some(wall => behind(wall, eye, centre, typeof half === 'number' ? [half, half, half] : half, cut));
 
 describe('ce que les murs cachent (docs/141)', () => {
   it('la guirlande du grand hall est cachée depuis l’accueil, pas depuis le grand hall ni par le passage', () => {

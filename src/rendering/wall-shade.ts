@@ -76,21 +76,35 @@ export function joinWalls(walls: readonly Wall[]): Wall[] {
     .map(wall => ({ ...wall, low: wall.low + EDGE, high: wall.high - EDGE, bottom: wall.bottom + EDGE, top: wall.top - EDGE }));
 }
 
-/** Whether a wall hides a whole box (`half`: its half sides, `around`: a margin) from the eye, the walls being cut above `cut`. */
-export function behind(wall: Wall, eye: readonly number[], centre: readonly number[], half: readonly number[], around = 0, cut = Infinity): boolean {
-  const { axis, at, low, high, bottom } = wall;
-  const along = axis ? 0 : 2;
-  const away = at - eye[axis]!;
-  const far = Math.abs(away);
-  if (far < wall.half + LENS) return false;
-  const deep = away > 0 ? centre[axis]! - eye[axis]! : eye[axis]! - centre[axis]!;
-  if (deep - far < half[axis]! + around) return false;
-  // Each side of the cone goes through the eye and an edge of the wall.
-  const within = (edge: number, side: 0 | 1 | 2, way: 1 | -1) => {
-    const slope = (edge - eye[side]!) / far;
-    return way * (centre[side]! - eye[side]! - slope * deep) >= half[side]! + Math.abs(slope) * half[axis]! + around * Math.sqrt(1 + slope * slope);
-  };
-  return within(low, along, 1) && within(high, along, -1) && within(bottom, 1, 1) && within(Math.min(wall.top, cut - EDGE), 1, -1);
+/** A wall seen from one eye: how far (m), on which side, and the slope of each side of its cone with its length. */
+interface Cone { readonly axis: 0 | 2; readonly along: 0 | 2; readonly side: 1 | -1; readonly far: number; readonly slopes: readonly [number, number, number, number]; readonly lengths: readonly [number, number, number, number] }
+
+/** The cone behind a wall, cut above `cut`; none from an eye too close to it, whose near plane may go through it. */
+function coneOf(wall: Wall, eye: readonly number[], cut: number): Cone | undefined {
+  const { axis } = wall, along = axis ? 0 : 2;
+  const away = wall.at - eye[axis]!, far = Math.abs(away);
+  if (far < wall.half + LENS) return undefined;
+  // Each side goes through the eye and an edge of the wall.
+  const slopes = [(wall.low - eye[along]!) / far, (wall.high - eye[along]!) / far, (wall.bottom - eye[1]!) / far, (Math.min(wall.top, cut - EDGE) - eye[1]!) / far] as const;
+  const length = (slope: number) => Math.sqrt(1 + slope * slope);
+  return { axis, along, side: away > 0 ? 1 : -1, far, slopes, lengths: [length(slopes[0]), length(slopes[1]), length(slopes[2]), length(slopes[3])] };
+}
+
+/** Whether a whole box is in the cone: `from` goes from the eye to its middle, `half` its half sides, `around` a margin. */
+function inCone({ axis, along, side, far, slopes, lengths }: Cone, from: readonly number[], half: readonly number[], around: number): boolean {
+  const deep = side * from[axis]!, thick = half[axis]!;
+  if (deep - far < thick + around) return false;
+  const across = from[along]!, wide = half[along]!, up = from[1]!, tall = half[1]!;
+  return across - slopes[0] * deep >= wide + Math.abs(slopes[0]) * thick + around * lengths[0]
+    && slopes[1] * deep - across >= wide + Math.abs(slopes[1]) * thick + around * lengths[1]
+    && up - slopes[2] * deep >= tall + Math.abs(slopes[2]) * thick + around * lengths[2]
+    && slopes[3] * deep - up >= tall + Math.abs(slopes[3]) * thick + around * lengths[3];
+}
+
+/** Whether a wall hides a whole box (`half`: its half sides) from the eye, the walls being cut above `cut`. */
+export function behind(wall: Wall, eye: readonly number[], centre: readonly number[], half: readonly number[], cut = Infinity): boolean {
+  const cone = coneOf(wall, eye, cut);
+  return cone !== undefined && inCone(cone, centre.map((value, k) => value - eye[k]!), half, 0);
 }
 
 interface Bounds { readonly position: BufferAttribute | InterleavedBufferAttribute; readonly version: number; readonly box: Box3 }
@@ -140,7 +154,8 @@ export class WallShade {
     const eye = [at[12]!, at[13]!, at[14]!];
     // A drawn pixel, one metre away (m).
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / camera.zoom / Math.max(1, lines);
-    const centre = [0, 0, 0], half = [0, 0, 0];
+    const cones = this.walls.flatMap(wall => coneOf(wall, eye, cut) ?? []);
+    const from = [0, 0, 0], half = [0, 0, 0];
     scene.traverseVisible(object => {
       const mesh = object as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean; isBatchedMesh?: boolean };
       if (!mesh.isMesh || !mesh.frustumCulled || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.isBatchedMesh || (shadows && mesh.castShadow)) return;
@@ -157,15 +172,18 @@ export class WallShade {
       const [x, y, z] = [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2];
       const [a, b, c] = [(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2];
       for (let k = 0; k < 3; k++) {
-        centre[k] = m[k]! * x + m[k + 4]! * y + m[k + 8]! * z + m[k + 12]!;
+        from[k] = m[k]! * x + m[k + 4]! * y + m[k + 8]! * z + m[k + 12]! - eye[k]!;
         half[k] = Math.abs(m[k]!) * a + Math.abs(m[k + 4]!) * b + Math.abs(m[k + 8]!) * c;
       }
-      const reach = Math.hypot(centre[0]! - eye[0]!, centre[1]! - eye[1]!, centre[2]! - eye[2]!) + Math.hypot(half[0]!, half[1]!, half[2]!);
+      const size = Math.sqrt(half[0]! ** 2 + half[1]! ** 2 + half[2]! ** 2);
+      // Behind the camera (its axis −z): Three.js leaves it out already.
+      if (from[0]! * at[8]! + from[1]! * at[9]! + from[2]! * at[10]! > size) return;
+      const reach = Math.sqrt(from[0]! ** 2 + from[1]! ** 2 + from[2]! ** 2) + size;
       // The ink line of an object is pushed out on the screen (outline.ts): its width there, and a pixel more.
       const around = AROUND + pixel * reach * (1 + Math.max(1, inkWidth.value * Math.min(1, Math.max(INK_FAR, INK_FULL / reach))));
       // The cut leaves alone the shaders that do not read the clip planes.
-      const gone = centre[1]! - half[1]! - around > cut && !(material as Material & { isShaderMaterial?: boolean }).isShaderMaterial;
-      if (!gone && !this.walls.some(wall => behind(wall, eye, centre, half, around, cut))) return;
+      const gone = eye[1]! + from[1]! - half[1]! - around > cut && !(material as Material & { isShaderMaterial?: boolean }).isShaderMaterial;
+      if (!gone && !cones.some(cone => inCone(cone, from, half, around))) return;
       this.left.push({ mesh, mask: mesh.layers.mask });
       mesh.layers.mask = 0;
     });
