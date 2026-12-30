@@ -171,3 +171,22 @@ Pour activer :
 - **« À vérifier »** propose en un clic la capacité qu’un objet attend : pince (objet à saisir), lampe (salle sombre, capteur, indice à la lampe), appareil photo, projecteur, mémoire photo, comme le laser.
 
 Une disquette ou une réaction qui donne une capacité désactivée ne fait rien : c’est maintenant signalé aussi. Dans une campagne, le niveau l’emporte : un nouveau niveau y remet « Défaut » pour suivre la campagne.
+
+## OPTIM-10 : le code que seul le Lab appelle reste hors du jeu (2026-12-30)
+
+Avec les lots de la semaine, le démarrage du jeu était remonté à 455,0 ko, au-dessus de la cible de 450. La vue (`view.ts`), la session et le monde servent au jeu et au Lab : le bundler retire une fonction que personne n'importe, jamais une méthode que personne n'appelle. Le jeu emportait donc les flèches de déplacement, la sélection, les guides de saut, l'édition des lampes sur place, etc.
+
+`tools/lab-only.ts`, dans le build du jeu seulement :
+
+1. lit les modules que le jeu peut charger, `import()` compris ;
+2. retire les méthodes de nos classes, et les fonctions de l'objet rendu par une fonction exportée (comme `edit` de la session), dont **aucun module du jeu ne lit le nom** ; puis celles que seules les retirées lisaient ;
+3. remplace `this.editable` (vue) et `options.editable` (session) par `false` : le jeu n'ouvre jamais une vue d'édition.
+
+Dans le doute, un membre reste : nom lu sur n'importe quel objet, écrit dans une chaîne, ou lu par Three.js ; classe qui hérite d'une autre ; donnée. Rien à déclarer quand on ajoute une méthode : si le jeu l'appelle, elle y est. Seule écriture à éviter : fabriquer le nom d'une méthode par morceaux (`vue['set' + nom]()`), que l'outil ne peut pas voir ; aucun module du jeu ne le fait.
+
+| Démarrage hors Neural Boot (gzip) | Avant | Après |
+|---|---|---|
+| Moteur | 203,6 ko | 196,5 ko |
+| Total | 455,0 ko | **447,8 ko** |
+
+Même nombre de fichiers au démarrage (7), mêmes systèmes à la demande. Le build du jeu dure environ 6 s de plus. Le Lab n'est pas touché. Test : `tests/lab-only.test.ts`.
