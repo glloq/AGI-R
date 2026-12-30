@@ -214,7 +214,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (!image) return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
-    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    canvas.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0, 48, 48);
     pickers[4]!.setPicture(id, canvas.toDataURL('image/png'));
   }
   /** Bundled images and imported textures: their own picture, read when first shown. */
@@ -224,7 +224,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (!image) return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
-    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    canvas.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0, 48, 48);
     pickers[0]!.setPicture(id, canvas.toDataURL('image/png'));
   }
 

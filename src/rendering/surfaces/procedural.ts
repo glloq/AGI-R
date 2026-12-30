@@ -608,7 +608,8 @@ export function paintSurface(id: ProceduralMaterialId, size = 256): HTMLCanvasEl
 function paint(id: ProceduralMaterialId, size: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
+  // A Lab tile (64 px at most) is read back at once: kept off the graphics card, or the read waits for the room's picture.
+  const context = canvas.getContext('2d', { willReadFrequently: size <= 64 });
   if (context) painters[id](context, size, random(id));
   return canvas;
 }

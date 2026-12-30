@@ -113,6 +113,19 @@ async function build(value: string, kit: KitLibrary, shells: { dispose(): void }
 }
 
 /**
+ * Resolves once the graphics card has drawn what it was given. Reading a picture waits for that, the page frozen: the
+ * first one, asked while the room's own programs were being finished, held the Lab three seconds at its opening.
+ */
+async function drawn(renderer: WebGLRenderer) {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  gl.flush();
+  while (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(resolve => { setTimeout(resolve, 8); });
+  gl.deleteSync(fence);
+}
+
+/**
  * Renders catalogue pictures in small batches with one temporary WebGL context, released at the
  * end. `ready` is called per picture so the catalogue fills progressively. Returns the pictures
  * already known synchronously through `pictureOf`.
@@ -188,6 +201,8 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       camera.updateProjectionMatrix();
       camera.lookAt(centre);
       renderer.render(scene, camera);
+      await drawn(renderer);
+      if (signal.aborted) return;
       const url = canvas.toDataURL('image/png');
       scene.remove(object);
       // A form owns its geometry and material (the kit's stay shared). Its material is released

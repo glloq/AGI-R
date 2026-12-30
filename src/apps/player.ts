@@ -238,6 +238,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     }
     if (lifecycle.signal.aborted) return;
     options.boot?.step('Décor et modèles du niveau');
+    models.prepare(journey.active.room);
     // What the visit's rooms are drawn with, before the first one: entering a room never waits.
     try {
       await loadRoomLots(journey.roomDocuments, true);
@@ -254,7 +255,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     try {
       // A kept choice builds the first room in its profile (OP-5); a first visit learns it below.
       const kept = graphicsProfile(undefined, viewPixels());
-      session = startSession(stage, journey.active, undefined, transition, photo, { ...sessionOptions, ...(kept ? { profile: kept.profile } : {}), ...(options.boot ? { held: true } : {}) });
+      session = startSession(stage, journey.active, undefined, transition, photo, { ...sessionOptions, models: models.current, ...(kept ? { profile: kept.profile } : {}), ...(options.boot ? { held: true } : {}) });
       if (options.boot) {
         const first = session;
         // The player entered the cube: this room starts, the view takes the keyboard.
@@ -294,11 +295,12 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     opening = true;
     left.leaving(true);
     await nextPaint();
+    models.prepare(world.room);
     if (bootPacing()) await prepaintRoom(world.room, sliceGap);
     await breathe();
     let replacement: ReturnType<typeof startSession>;
     try {
-      replacement = startSession(stage, world, undefined, transition, photo, { ...sessionOptions, profile: profile.value, held: true });
+      replacement = startSession(stage, world, undefined, transition, photo, { ...sessionOptions, models: models.current, profile: profile.value, held: true });
     } catch {
       undo();
       gate.fail();
@@ -342,7 +344,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   function openDirectly(next: NonNullable<ReturnType<Journey['enter']>>, previous: Journey['active']) {
     if (!session) return;
     try {
-      const replacement = startSession(stage, next, undefined, transition, photo, { ...sessionOptions, profile: profile.value });
+      const replacement = startSession(stage, next, undefined, transition, photo, { ...sessionOptions, models: models.current, profile: profile.value });
       session.dispose();
       session = replacement;
       const pack = activeKit();
@@ -379,7 +381,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (!session) return;
     let replacement: ReturnType<typeof startSession>;
     try {
-      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, { ...sessionOptions, profile: profile.value });
+      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, { ...sessionOptions, models: models.current, profile: profile.value });
     } catch {
       // Keep the room as it was: the visit must never lose state on a failed restart.
       journey.restore(before);

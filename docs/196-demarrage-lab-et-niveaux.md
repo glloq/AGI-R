@@ -49,3 +49,32 @@ Un programme de shader n'est fini par la carte graphique qu'à son premier dessi
 | Jeu (N1), plus long gel après l'entrée | 0,7 à 0,8 s | 0,08 s |
 
 Il reste en général un gel de 0,4 à 0,8 s au début, sous les paupières noires. La cadence en jeu, lampe éteinte, est la même avec et sans la lumière noire. Le jeu démarre plus tard quand on passe le boot aussitôt : la préparation est devant lui, plus dessous. Non mesuré : Firefox et le PC de greg.
+
+## Gels à l'ouverture (OUVERTURE-1, 2026-12-30)
+
+Rien ne change à l'image : seul le moment du travail change.
+
+### Causes mesurées
+
+- Relire une image juste après l'avoir dessinée (`toDataURL`, `getImageData`) attend tout le travail en cours de la carte graphique. À l'ouverture du Lab, la première vignette attendait donc le dessin de la pièce entière.
+- L'inspecteur peignait à l'ouverture toutes les tuiles d'images, même repliées ou cachées.
+- Le décor fusionné était construit deux fois : une première fois avec les objets du kit, puis encore quand les modèles importés arrivaient.
+
+### Changements
+
+- `src/rendering/thumbnails.ts` : la vignette n'est relue que lorsque la carte graphique dit l'avoir finie (`drawn`).
+- `src/apps/image-picker.ts` : une tuile est peinte quand elle arrive à l'écran.
+- Les petites toiles 2D relues aussitôt restent en mémoire centrale (`willReadFrequently`).
+- `src/apps/active-models.ts` (`prepare`) et `src/rendering/view.ts` (`dressStatics`) : les modèles se chargent pendant que la pièce se prépare. S'ils sont là à temps, le décor n'est construit qu'une fois ; sinon rien n'attend, ils arrivent après, comme avant.
+
+### Mesures (Chromium sans carte graphique, 1366×768, première visite ; pas mesuré sur un vrai PC)
+
+| Lab, en édition | gel le plus long | temps bloqué total |
+| --- | --- | --- |
+| Complexe | 3,5 → 0,8 s | 7,2 → 2,5 s |
+| Niveau 2 | 2,4 → 0,9 s | 6,1 → 3,0 s |
+| Usine | 3,2 → 1,0 s | 6,0 → 3,0 s |
+
+- Onglet Meshs, première ouverture : Complexe 1,6 → 0,8 s, niveau 2 1,2 → 0,6 s. Les autres onglets restent sous 0,7 s et changent peu.
+- Jeu, niveau 1 prêt : 12,4 → 11,6 s (deux passes). Complexe et Usine : pas de gain net.
+- Reste côté jeu : 5 s et plus à terminer les programmes de lumière un par un (`payWarmDraws`). C'est le travail du rendu logiciel ; à mesurer sur un PC avec carte graphique avant d'y toucher.
