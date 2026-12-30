@@ -114,7 +114,7 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 - **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
 - **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux.
 - **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
-- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Les passages d'une humeur ne suivent pas : ils parlent des objets autour du premier.
+- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Ce qui mène à une humeur suit quand cela parle du personnage lui-même (un tir reçu, R-01 qu'il voit) ou du temps ; ce qui parle d'autres objets reste à choisir.
 - **Son coût** : triangles du corps, clés de ses mouvements, place dans le fichier du niveau.
 
 ## 9. Le robot chien heurté par R-01
