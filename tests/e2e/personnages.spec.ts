@@ -175,7 +175,7 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await build.locator('[data-character-passage-field="figure"]').fill('3');
   await build.locator('[data-character-passage-field="figure"]').press('Enter');
   await build.locator('[data-character-mode="Furieux"]').click();
-  await expect(build.locator('[data-puppet-moment]').first().locator('option').first()).toHaveText('Comme dans tous les modes');
+  await expect(build.locator('[data-puppet-moment]').first().locator('option').first()).toHaveText('Comme dans toutes les humeurs');
   await build.locator('[data-open-character]').click();
   await page.locator('[data-character-moves] [data-character-mode="Furieux"]').click();
   await expect(sheet.locator('[data-character-mode-ways]')).toContainText('au bout de 3 s, depuis « Normal »');
@@ -192,7 +192,7 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
   await expect(page.locator('[data-character-cast="slime"]')).toHaveCount(0);
   await page.locator('[data-character-mode-ready]').selectOption('boss');
   const chips = page.locator('[data-character-moves] [data-character-mode]');
-  await expect(chips).toHaveText(['Tous', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
+  await expect(chips).toHaveText(['Toutes', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
   await expect(page.locator('[data-character-mode-speed]')).toHaveValue('1.4');
   await chips.last().click();
   // Beaten, it is out of action: nothing of its speed is left to set.
