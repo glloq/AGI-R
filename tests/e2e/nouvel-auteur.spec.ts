@@ -8,6 +8,9 @@ test('Outils : l’outil Pièces est encore là après l’arborescence, un autr
   await page.goto('./?page=studio&scene=vide&edit=1');
   const rooms = page.locator('[data-tool-tile="rooms"]');
   const opened = page.locator('[data-tools-open]');
+  await expect(editMode(page)).toBeVisible({ timeout: 30_000 });
+  // The suite starts on the catalogue (playwright.config.ts).
+  await page.locator(hooks.leftTab.outils).click();
   await expect(rooms).toBeVisible({ timeout: 30_000 });
   await rooms.click();
   const kept = async () => {
