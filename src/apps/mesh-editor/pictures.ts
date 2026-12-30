@@ -1,5 +1,5 @@
-import { CanvasTexture, MirroredRepeatWrapping, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
-import { pictureBytes, pictureExtents, pictureKey, pictureSize, textLayout } from '../../content/mesh-asset-pictures';
+import { CanvasTexture, MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { pictureBytes, pictureExtents, pictureKey, pictureSize, reliefKey, textLayout } from '../../content/mesh-asset-pictures';
 import type { AssetMaterial, AssetResolver, MeshAsset } from '../../content/mesh-asset';
 import type { PictureMaps } from '../../rendering/mesh-asset/three-asset';
 import { textureImage } from '../../loading/texture-store';
@@ -73,13 +73,21 @@ export async function drawPicture(material: AssetMaterial, extent: { u: number; 
   return { canvas, mime: 'image/webp' as const };
 }
 
-function textureOf(drawn: { canvas: HTMLCanvasElement; mime: 'image/png' | 'image/webp' }, material: AssetMaterial) {
+/** The relief of one material, reduced like a picture. */
+async function drawRelief(relief: NonNullable<AssetMaterial['relief']>, extent: { u: number; v: number } | undefined, whole = false) {
+  const source = await sourceOf(relief.texture);
+  if (!source) return undefined;
+  const size = pictureSize(extent, relief.density, [source.width, source.height]);
+  return { canvas: whole || source.width === size.width && source.height === size.height ? source : shrink(source, size.width, size.height), mime: whole ? 'image/png' as const : 'image/webp' as const };
+}
+
+function textureOf(drawn: { canvas: HTMLCanvasElement; mime: 'image/png' | 'image/webp' }, material: AssetMaterial, part?: 'relief') {
   const texture = new CanvasTexture(drawn.canvas);
-  texture.colorSpace = SRGBColorSpace;
+  texture.colorSpace = part ? NoColorSpace : SRGBColorSpace;
   // GLTFExporter writes the image in this format (EXT_texture_webp for WebP).
   texture.userData.mimeType = drawn.mime;
   texture.anisotropy = 4;
-  const repeat = material.picture?.kind === 'image' ? material.picture.repeat : undefined;
+  const repeat = part ? material.relief?.repeat : material.picture?.kind === 'image' ? material.picture.repeat : undefined;
   if (repeat) texture.wrapS = texture.wrapT = repeat === 'mirror' ? MirroredRepeatWrapping : RepeatWrapping;
   return texture;
 }
@@ -88,29 +96,40 @@ function textureOf(drawn: { canvas: HTMLCanvasElement; mime: 'image/png' | 'imag
 export async function preparePictures(asset: MeshAsset, resolve?: AssetResolver, whole = false) {
   const extents = pictureExtents(asset, resolve);
   const made = new Map<AssetMaterial, Texture>();
+  const reliefs = new Map<AssetMaterial, Texture>();
   const missing: string[] = [];
   for (const [material, extent] of extents) {
-    const drawn = await drawPicture(material, extent, whole);
-    if (drawn) made.set(material, textureOf(drawn, material)); else missing.push(material.label);
+    if (material.picture) {
+      const drawn = await drawPicture(material, extent, whole);
+      if (drawn) made.set(material, textureOf(drawn, material)); else missing.push(material.label);
+    }
+    if (material.relief) {
+      const drawn = await drawRelief(material.relief, extent, whole);
+      if (drawn) reliefs.set(material, textureOf(drawn, material, 'relief')); else missing.push(`${material.label} (relief)`);
+    }
   }
-  const maps: PictureMaps = material => made.get(material);
-  const sizes = [...made.values()].map(texture => ({ width: (texture.image as HTMLCanvasElement).width, height: (texture.image as HTMLCanvasElement).height }));
-  return { maps, sizes, missing, dispose: () => { for (const texture of made.values()) texture.dispose(); } };
+  const maps: PictureMaps = (material, part) => (part ? reliefs : made).get(material);
+  const sizes = [...made.values(), ...reliefs.values()].map(texture => ({ width: (texture.image as HTMLCanvasElement).width, height: (texture.image as HTMLCanvasElement).height }));
+  return { maps, sizes, missing, dispose: () => { for (const texture of [...made.values(), ...reliefs.values()]) texture.dispose(); } };
 }
 
 /** What the asset's pictures cost (pixels drawn, memory once uploaded), measured as published. */
 let lastCost: { asset: MeshAsset; known: number; cost: { bytes: number; sizes: { width: number; height: number }[] } } | undefined;
 
 export function pictureCost(asset: MeshAsset, resolve?: AssetResolver) {
-  if (!asset.materials.some(material => material.picture) && !asset.nodes.some(node => node.asset)) return { bytes: 0, sizes: [] };
+  if (!asset.materials.some(material => material.picture || material.relief) && !asset.nodes.some(node => node.asset)) return { bytes: 0, sizes: [] };
   if (lastCost?.asset === asset && lastCost.known === sourceSizes.size) return lastCost.cost;
   let bytes = 0;
   const sizes: { width: number; height: number }[] = [];
   for (const [material, extent] of pictureExtents(asset, resolve)) {
-    const picture = material.picture!;
-    const size = pictureSize(extent, picture.density, picture.kind === 'image' ? sourceSize(picture.texture) : undefined);
-    sizes.push(size);
-    bytes += pictureBytes(size);
+    const { picture, relief } = material;
+    for (const size of [
+      ...(picture ? [pictureSize(extent, picture.density, picture.kind === 'image' ? sourceSize(picture.texture) : undefined)] : []),
+      ...(relief ? [pictureSize(extent, relief.density, sourceSize(relief.texture))] : []),
+    ]) {
+      sizes.push(size);
+      bytes += pictureBytes(size);
+    }
   }
   lastCost = { asset, known: sourceSizes.size, cost: { bytes, sizes } };
   return lastCost.cost;
@@ -130,25 +149,28 @@ export class PictureCache {
   constructor(private readonly ready: () => void) {}
 
   provider(asset: MeshAsset, resolve?: AssetResolver): PictureMaps | undefined {
-    if (!asset.materials.some(material => material.picture) && !asset.nodes.some(node => node.asset)) return undefined;
-    return material => {
-      if (!material.picture) return undefined;
+    if (!asset.materials.some(material => material.picture || material.relief) && !asset.nodes.some(node => node.asset)) return undefined;
+    return (material, part) => {
+      const relief = part && material.relief;
+      if (!(part ? relief : material.picture)) return undefined;
       if (this.memo?.asset !== asset) this.memo = { asset, extents: pictureExtents(asset, resolve) };
       const extent = this.memo.extents.get(material);
-      const source = material.picture.kind === 'image' ? sourceSize(material.picture.texture) : undefined;
-      const key = pictureKey(material, pictureSize(extent, material.picture.density, source));
+      const id = relief ? relief.texture : material.picture?.kind === 'image' ? material.picture.texture : undefined;
+      const source = id ? sourceSize(id) : undefined;
+      const size = pictureSize(extent, relief ? relief.density : material.picture?.density, source);
+      const key = relief ? reliefKey(relief, size) : pictureKey(material, size);
       const found = this.drawn.get(key);
       if (found === 'pending' || found === 'missing') return undefined;
       if (found) return found;
       this.drawn.set(key, 'pending');
-      void drawPicture(material, extent).then(drawn => {
-        if (!source && material.picture?.kind === 'image' && sourceSize(material.picture.texture)) {
+      void (relief ? drawRelief(relief, extent) : drawPicture(material, extent)).then(drawn => {
+        if (!source && id && sourceSize(id)) {
           // The key holds the image's own size, known now: drawn again under its real key.
           this.drawn.delete(key);
           this.ready();
           return;
         }
-        this.drawn.set(key, drawn ? textureOf(drawn, material) : 'missing');
+        this.drawn.set(key, drawn ? textureOf(drawn, material, part) : 'missing');
         // A text typed letter by letter leaves pictures behind: the oldest are freed.
         while (this.drawn.size > PictureCache.KEPT) {
           const [oldest, value] = this.drawn.entries().next().value!;

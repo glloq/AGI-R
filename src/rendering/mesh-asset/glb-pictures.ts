@@ -29,8 +29,8 @@ export interface PictureKeeper {
   /** Mean of the raw red, green and blue values, 0..1 (roughness and metalness images). */
   mean(bytes: Uint8Array): Promise<readonly [number, number, number]>;
   has(texture: string): Promise<boolean>;
-  /** Keeps under its old id an image read back from a published model (written upside down there). */
-  restore(texture: string, bytes: Uint8Array, label: string): Promise<void>;
+  /** Keeps under its old id an image read back from a published model (written upside down there, a relief's green too). */
+  restore(texture: string, bytes: Uint8Array, label: string, relief?: boolean): Promise<void>;
 }
 
 interface TextureInfo { index: number; texCoord?: number; extensions?: Record<string, { offset?: number[]; rotation?: number; scale?: number[]; texCoord?: number } | undefined> }
@@ -39,7 +39,7 @@ interface JsonMaterial {
   alphaMode?: string;
   doubleSided?: boolean;
   pbrMetallicRoughness?: { baseColorTexture?: TextureInfo; baseColorFactor?: number[]; metallicRoughnessTexture?: TextureInfo; roughnessFactor?: number; metallicFactor?: number };
-  normalTexture?: TextureInfo;
+  normalTexture?: TextureInfo & { scale?: number };
   occlusionTexture?: TextureInfo;
   emissiveTexture?: TextureInfo;
   emissiveFactor?: number[];
@@ -54,12 +54,16 @@ interface Json {
 export interface MaterialPictures {
   /** The image shown, if any. */
   readonly shown: { readonly info: TextureInfo; readonly tint: readonly [number, number, number]; readonly glowing: boolean } | undefined;
+  /** What lays the zone's UVs: its image, else its relief. */
+  readonly main: TextureInfo | undefined;
   readonly alpha: GlbPicture['alpha'];
   /** Geometry attribute of its UVs. */
   readonly attribute: string;
   /** How the image goes on beyond its edges. */
   readonly wrap: 'tile' | 'mirror' | undefined;
   readonly shine: { readonly info: TextureInfo; readonly roughness: number; readonly metalness: number } | undefined;
+  /** Relief (normal map), when the file lays it by the image's own UVs. */
+  readonly relief: { readonly info: TextureInfo; readonly strength: number } | undefined;
   readonly emissiveImage: boolean;
   readonly doubleSided: boolean;
   /** Images of the file Meshs has no use for. */
@@ -83,18 +87,23 @@ export function materialPictures(gltf: GLTF, material: Material): MaterialPictur
   const shown = pbr.baseColorTexture ? { info: pbr.baseColorTexture, tint: rgb(pbr.baseColorFactor), glowing: false }
     // A screen lit by its image alone: that image is what one sees.
     : source.emissiveTexture ? { info: source.emissiveTexture, tint: rgb(source.emissiveFactor), glowing: true } : undefined;
-  const sampler = shown ? jsonOf(gltf).samplers?.[jsonOf(gltf).textures?.[shown.info.index]?.sampler ?? -1] : undefined;
+  // One set of UVs per zone: a relief laid otherwise than the image would slide on it.
+  const normal = source.normalTexture;
+  const laid = (info: TextureInfo) => JSON.stringify([info.extensions?.KHR_texture_transform?.texCoord ?? info.texCoord ?? 0, info.extensions?.KHR_texture_transform?.offset ?? [0, 0], info.extensions?.KHR_texture_transform?.scale ?? [1, 1], info.extensions?.KHR_texture_transform?.rotation ?? 0]);
+  const relief = normal && (!shown || laid(shown.info) === laid(normal)) ? { info: normal, strength: Math.min(4, Math.max(0, normal.scale ?? 1)) } : undefined;
+  const main = shown?.info ?? relief?.info;
+  const sampler = main ? jsonOf(gltf).samplers?.[jsonOf(gltf).textures?.[main.index]?.sampler ?? -1] : undefined;
   const modes = [sampler?.wrapS, sampler?.wrapT];
   return {
-    shown,
+    shown, relief, main,
     alpha: source.alphaMode === 'MASK' ? 'mask' : source.alphaMode === 'BLEND' ? 'blend' : undefined,
-    attribute: (set => (set ? `uv${set}` : 'uv'))(shown?.info.extensions?.KHR_texture_transform?.texCoord ?? shown?.info.texCoord ?? 0),
+    attribute: (set => (set ? `uv${set}` : 'uv'))(main?.extensions?.KHR_texture_transform?.texCoord ?? main?.texCoord ?? 0),
     wrap: modes.includes(MIRROR) ? 'mirror' : modes.every(mode => mode === CLAMP) ? undefined : 'tile',
     shine: pbr.metallicRoughnessTexture ? { info: pbr.metallicRoughnessTexture, roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1 } : undefined,
     emissiveImage: !!source.emissiveTexture,
     doubleSided: !!source.doubleSided,
     dropped: [
-      ...(source.normalTexture ? ['relief (normal map)'] : []), ...(source.occlusionTexture ? ['ombres (occlusion)'] : []),
+      ...(normal && !relief ? ['relief posé autrement que l’image'] : []), ...(source.occlusionTexture ? ['ombres (occlusion)'] : []),
       ...(source.emissiveTexture && !shown?.glowing ? ['lumière (emission)'] : []),
     ],
   };
@@ -131,8 +140,8 @@ export function labUvs(uvs: ArrayLike<number>, info?: TextureInfo): number[] {
 }
 
 /** Image shown by the only material of that name, for a published model opened again elsewhere. */
-export async function namedImage(gltf: GLTF, name: string) {
+export async function namedImage(gltf: GLTF, name: string, relief = false) {
   const found = (jsonOf(gltf).materials ?? []).filter(material => material.name === name);
-  const info = found.length === 1 ? found[0]!.pbrMetallicRoughness?.baseColorTexture : undefined;
+  const info = found.length === 1 ? (relief ? found[0]!.normalTexture : found[0]!.pbrMetallicRoughness?.baseColorTexture) : undefined;
   return info ? imageBytes(gltf, info) : undefined;
 }

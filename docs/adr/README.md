@@ -282,3 +282,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0311](0311-orchestrer-en-cartes.md) | Orchestrer arrive en cartes, groupées par le Lab |
 | [0315](0315-musique-par-couches.md) | La musique évolue par pistes qui entrent et sortent selon un seul nombre |
 | [0313](0313-meubler-sans-trace.md) | Meubler une pièce écrit des objets ordinaires : ni thème ni tirage gardés dans le niveau |
+| [0321](0321-squelette-garde-a-cote-de-la-forme.md) | Le squelette d'un GLB est gardé à côté de la forme, reliée à la publication |

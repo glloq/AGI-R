@@ -1,13 +1,13 @@
 import { History } from '../../core/history';
 import {
-  ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
+  ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetSkinClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
 import { clipDuration, clipShares, modelledShare, partOfNode, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   attachTo, booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
-  colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
+  colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf, withoutSkin,
 } from '../../content/mesh-asset-edit';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS, type ModelRole } from '../../content/model-manifest';
@@ -2163,10 +2163,20 @@ export class MeshEditorModel {
    * needs no UV work: the zone's faces without UVs are laid flat, the picture whole on each piece.
    */
   setPicture(index: number, picture: AssetMaterial['picture'], key?: string) {
-    return this.apply(picture ? 'Modifier le panneau' : 'Retirer l’image', asset => {
-      let next = updateMaterial(asset, index, { picture });
+    return this.lay(picture ? 'Modifier le panneau' : 'Retirer l’image', index, { picture }, key);
+  }
+
+  /** The relief of a zone (docs/225): an image laid by the same UVs, or nothing. */
+  setRelief(index: number, relief: AssetMaterial['relief'], key?: string) {
+    return this.lay(relief ? 'Régler le relief' : 'Retirer le relief', index, { relief }, key);
+  }
+
+  private lay(label: string, index: number, patch: Pick<Partial<AssetMaterial>, 'picture' | 'relief'>, key?: string) {
+    return this.apply(label, asset => {
+      let next = updateMaterial(asset, index, patch);
       let laid = false;
-      if (picture && !asset.materials[index]?.picture) {
+      const before = asset.materials[index];
+      if ((patch.picture || patch.relief) && !before?.picture && !before?.relief) {
         for (const node of asset.nodes) {
           if (!node.mesh || node.locked || node.collider) continue;
           const bare = node.mesh.faces.filter(face => face.material === index && !face.uvs).map(face => face.id);
@@ -2446,7 +2456,7 @@ export class MeshEditorModel {
     }
     const base = node.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 24) || 'piece';
     let id = base;
-    for (let n = 2; this.asset.config.parts.some(part => part.id === id); n++) id = `${base}-${n}`;
+    for (let n = 2; [...this.asset.config.parts, ...this.asset.skin?.clips ?? []].some(item => item.id === id); n++) id = `${base}-${n}`;
     const part: AssetPart = { id, node: node.id, kind: 'turn', axis: 'y', travel: 90, input: 'in', seconds: 0.4 };
     const ok = this.setParts('Pièce mobile', [...this.asset.config.parts, part]);
     if (ok) this.report(`« ${node.label} » devient la pièce mobile « ${id} » : elle tourne autour de son origine (le pivot). Placez le pivot, puis essayez.`);
@@ -2482,6 +2492,25 @@ export class MeshEditorModel {
     return this.asset.config.parts.filter(part => !used.has(part.id));
   }
 
+  /** What plays an animation of the skeleton (docs/225). */
+  updateSkinClip(id: string, patch: Partial<Pick<AssetSkinClip, 'input' | 'positions'>>) {
+    return this.apply('Régler l’animation', asset => {
+      if (!asset.skin) return asset;
+      const clips = asset.skin.clips.map(clip => (clip.id === id ? Object.fromEntries(Object.entries({ ...clip, ...patch }).filter(([, value]) => value !== undefined)) as AssetSkinClip : clip));
+      const next = { ...asset, skin: { ...asset.skin, clips } };
+      checkMeshAsset(next);
+      return next;
+    });
+  }
+
+  removeSkinClip(id: string) {
+    return this.apply('Retirer l’animation', asset => (asset.skin ? { ...asset, skin: { ...asset.skin, clips: asset.skin.clips.filter(clip => clip.id !== id) } } : asset));
+  }
+
+  removeSkin() {
+    return this.apply('Retirer le squelette', asset => ({ asset: withoutSkin(asset), message: 'Squelette retiré : la forme reste au repos, sans animation.' }));
+  }
+
   /** A new clip moving every free part: from rest at 0 s to full travel at 1 s. */
   addClip() {
     const parts = this.freeParts();
@@ -2489,11 +2518,11 @@ export class MeshEditorModel {
       this.report(this.asset.config.parts.length ? 'Chaque pièce mobile est déjà dans un clip : retirez-la d’un clip, ou ajoutez une pièce.' : 'Un clip anime des pièces mobiles : rendez d’abord un élément mobile.');
       return false;
     }
-    if (this.asset.config.clips.length >= ASSET_CLIP_LIMIT) {
+    if (this.asset.config.clips.length + (this.asset.skin?.clips.length ?? 0) >= ASSET_CLIP_LIMIT) {
       this.report(`Au plus ${ASSET_CLIP_LIMIT} clips par asset (limite des modèles importés).`);
       return false;
     }
-    const taken = new Set([...this.asset.config.parts.map(part => part.id), ...this.asset.config.clips.map(clip => clip.id)]);
+    const taken = new Set([...this.asset.config.parts, ...this.asset.config.clips, ...this.asset.skin?.clips ?? []].map(item => item.id));
     let id = 'clip';
     for (let n = 2; taken.has(id); n++) id = `clip-${n}`;
     const clip: AssetClip = { id, input: 'in', parts: parts.map(part => part.id), keys: [{ at: 0, shares: parts.map(() => 0) }, { at: 1, shares: parts.map(() => 1), ease: 'smooth' }] };
