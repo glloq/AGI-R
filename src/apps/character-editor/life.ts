@@ -14,6 +14,8 @@ export interface LifeHost {
   /** « Laissé tranquille »: seen live. */
   watch(): void;
 }
+/** What nobody looks at: the shell of the rooms, whose many walls all bear the same name. */
+const SHELL: ReadonlySet<Entity['structure']> = new Set(['floor', 'wall', 'ceiling', 'lintel'] as const);
 const share = (value: number) => (value === 0 ? 'non' : `${Math.round(value * 100)} %`);
 
 /** The movements it may make by itself now and then: gestures of its model that need nobody, and animations of its own. */
@@ -46,7 +48,7 @@ export function lifeSheet(entity: Entity, room: Room, mode: string | undefined, 
   /** As made is no setting, unless every mood has another one. */
   const given = <T,>(value: T, made: T) => (value === made && own === undefined ? undefined : value);
   if (can.watch) {
-    const pick = el('select', {}, new Option('R-01, quand il le voit', ''), ...room.entities.filter(({ id }) => id !== entity.id).map(({ id, label }) => new Option(label, id)));
+    const pick = el('select', {}, new Option('R-01, quand il le voit', ''), ...room.entities.filter(item => item.id !== entity.id && (item.id === life.watch || !SHELL.has(item.structure))).map(({ id, label }) => new Option(label, id)));
     // Taken out of the level since: R-01 again, as in play.
     pick.value = room.entities.some(({ id }) => id === life.watch) ? life.watch! : '';
     pick.dataset.characterLifeWatch = '';

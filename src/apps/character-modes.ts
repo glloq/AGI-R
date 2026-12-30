@@ -1,14 +1,15 @@
 import './character-modes.css';
-import { addMode, firstPassage, modePassages, modesOf, setPassage, withTraits, type ModePassage, type Passage } from '../content/character-modes';
+import { addMode, firstPassage, modePassages, nextPassage, modesOf, setPassage, withTraits, type ModePassage, type Passage } from '../content/character-modes';
 import { clipStarters } from '../content/animation/clip-starters';
 import { firstPlay, playsOf, playTriggers, setPlay, type Play } from '../content/character-plays';
 import { ownClips } from '../content/characters';
 import { mobileRobot } from '../content/mobile-robots';
 import type { LogicOpen } from '../content/level-logic';
-import { objectTriggers, reactionObjects, triggerChoice, triggerText } from '../content/reaction-words';
+import { firesLaser, objectTriggers, reactionObjects, triggerChoice, triggerText } from '../content/reaction-words';
 import type { Trigger } from '../content/reactions';
 import type { Entity, Room } from '../content/room';
 import { button, el, hint } from './dom';
+import { withLaser } from './robot-settings';
 import { wayTracing } from './way-tool';
 
 /*
@@ -66,6 +67,11 @@ const picker = (card: string, name: string): Picker => (key, label, options, val
   select.onchange = () => set(select.value);
   return select;
 };
+/** What this character tells, and the shot it could take: chosen in a level without a laser, R-01 is given it. */
+function passageTriggers(entity: Entity, room: Room): ReturnType<typeof objectTriggers> {
+  const own = objectTriggers(entity, room);
+  return entity.solid && !own.some(({ value }) => value === 'shot') ? [...own, { value: 'shot', label: 'reçoit un tir laser (donne ce tir à R-01)', make: () => ({ on: 'shot', entity: entity.id }) }] : own;
+}
 const line = (words: string, ...nodes: Node[]) => el('label', { className: 'char-passage-line' }, el('span', {}, words), ...nodes);
 
 /** « quand… »: who (the character, another object, one of its animations, the time), what, and the figure that goes with it. */
@@ -107,19 +113,36 @@ function whenLines(entity: Entity, room: Room, when: When, own: ReturnType<typeo
   return lines;
 }
 
-function passageCard(entity: Entity, room: Room, names: readonly string[], passage: ModePassage, index: number, host: ModesHost) {
+function passageCard(entity: Entity, room: Room, names: readonly string[], passage: ModePassage, index: number, host: ModesHost, fixed = false) {
   const { reaction, when, from, to } = passage, name = `Passage ${index + 1}`;
   const card = el('div', { className: 'char-passage' });
   card.dataset.characterPassage = reaction.id;
-  const write = (next: Partial<Passage>) => host.edit(current => setPassage(current, entity.id, { from, to, when, ...next }, reaction.id));
+  const write = (next: Partial<Passage>) => host.edit(current => setPassage(next.when && 'on' in next.when && next.when.on === 'shot' && !firesLaser(current) ? withLaser(current) : current, entity.id, { from, to, when, ...next }, reaction.id));
   const pick = picker('characterPassageField', name);
   const remove = button('✕', () => host.edit(current => setPassage(current, entity.id, undefined, reaction.id)), 'Retirer ce passage');
   remove.setAttribute('aria-label', `Retirer le passage ${index + 1}`);
   remove.dataset.characterPassageRemove = reaction.id;
-  card.append(el('div', { className: 'char-passage-head' }, line('Devient', pick('to', 'humeur d’arrivée', names.map(name => [name, name]), to, value => write({ to: value, ...(from === value ? { from: names.find(name => name !== value) } : {}) }))), remove),
-    line('depuis', pick('from', 'humeur de départ', [...('after' in when ? [] : [['', 'n’importe quelle humeur'] as const]), ...names.filter(name => name !== to).map(name => [name, name] as const)], from ?? '', value => write({ from: value || undefined }))),
-    ...whenLines(entity, room, when, objectTriggers(entity, room), true, 'characterPassageField', name, next => write({ when: next })));
+  const start = line('depuis', pick('from', 'humeur de départ', [...('after' in when ? [] : [['', 'n’importe quelle humeur'] as const]), ...names.filter(name => name !== to).map(name => [name, name] as const)], from ?? '', value => write({ from: value || undefined })));
+  const reached = fixed ? [] : [line('Devient', pick('to', 'humeur d’arrivée', names.map(name => [name, name]), to, value => write({ to: value, ...(from === value ? { from: names.find(name => name !== value) } : {}) })))];
+  card.append(el('div', { className: 'char-passage-head' }, reached[0] ?? start, remove), ...(fixed ? [] : [start]),
+    ...whenLines(entity, room, when, passageTriggers(entity, room), true, 'characterPassageField', name, next => write({ when: next })));
   return card;
+}
+
+/** What brings it to one of its moods, in its sheet of « Personnages »: the same cards as here, for that mood alone. */
+export function passagesInto(entity: Entity, room: Room, name: string, host: ModesHost): HTMLElement {
+  const modes = modesOf(room, entity)!, { passages, others } = modePassages(room, modes.memory), into = passages.filter(({ to }) => to === name);
+  const section = el('div', { className: 'char-ways' }, el('p', { className: 'char-sub' }, 'Il y passe'));
+  section.dataset.characterModeWays = String(into.length);
+  if (!into.length) section.append(hint(others.length ? 'Selon une réaction d’Orchestrer.' : name === modes.start ? 'Au début du niveau.' : 'Rien ne l’y amène encore.'));
+  section.append(...into.map((passage, index) => passageCard(entity, room, modes.names, passage, index, host, true)));
+  const add = button('+ Ce qui l’y amène', () => host.edit(current => {
+    const now = current.entities.find(item => item.id === entity.id), own = now && modesOf(current, now);
+    return own ? setPassage(current, entity.id, nextPassage(current, now!, own, name)) : current;
+  }), 'Un tir reçu, R-01 qui approche, un bouton du niveau, quelques secondes…');
+  add.dataset.characterPassageAdd = '';
+  section.append(add);
+  return section;
 }
 
 /** « Autres déclenchements »: any of its animations, at any instant of the level (docs/238 § 3). */
