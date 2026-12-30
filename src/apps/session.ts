@@ -2833,6 +2833,8 @@ export function startSession(
         };
         const [x, y] = [canvas.width / clientWidth, canvas.height / clientHeight], pose = editPose;
         before();
+        // A picture never catches R-01 between two of its shapes.
+        view.settleRobot(world);
         view.setInset(camera, { left: 0, top: 0, width: target.width, height: target.height });
         try {
           shoot();

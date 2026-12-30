@@ -361,6 +361,7 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await list.locator('[data-character-built="stretch"]').click();
   await sheet.locator('[data-character-modify]').click();
   await expect(list.locator('[data-character-built="stretch"]')).toHaveAttribute('data-own', /.+/);
+  await expect(page.locator('canvas[data-edit-robot-form]')).toHaveAttribute('data-edit-robot-form', 'humanoid');
   await list.locator('[data-character-built="no"]').click();
   await sheet.locator('[data-character-modify]').click();
   await expect(list.locator('[data-character-built="no"]')).toContainText('modifié');

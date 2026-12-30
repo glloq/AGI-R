@@ -1,7 +1,6 @@
 import type { LogicOpen } from '../../content/level-logic';
 import type { ZPetGesture } from '../../content/z-pet';
 import type { AnimationCue } from '../../content/animation/cues';
-import { gesturePose } from '../../runtime/robot-gesture';
 import { modelOf, stepPictures } from './step-pictures';
 import { gestureBar, stepsBar } from './steps';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
@@ -238,7 +237,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     fine: () => fine, sound: cue => bench.sound(cue),
     picture: (gesture, at) => {
       const { player, heading, size } = lab.session().world;
-      return pictures({ key: '@robot', at: [player[0], player[1] + 0.24, player[2]], size: [0.4, 0.5 * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => lab.session().edit.robotPose(gesturePose(gesture, at)));
+      const shape = robotPane.gestures.shapeOf(gesture), tall = shape === 'humanoid' ? 1.15 : 0.5;
+      return pictures({ key: `@robot ${shape}`, at: [player[0], player[1] + tall * 0.48, player[2]], size: [0.4, tall * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => robotPane.gestures.picture(gesture, at));
     },
     setFine: open => { fine = open; applyLayout(); render(); },
   });
@@ -657,7 +657,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const start = visit && visit.subject === undefined ? robotObject(current) ?? entityOf(robotObjectId(current)) : undefined;
     if (start && prefs.view === 'robot') {
       // « Personnages »: R-01 where the view draws it, seen from its front.
-      const placed = frame(boundsOf([{ position: start.position, size: [0.45, 0.5, 0.45] }])!, false, stage.clientWidth / Math.max(1, stage.clientHeight));
+      // Standing, there is room over its head for its arms (docs/245).
+      const stands = session.world.body.mode === 'humanoid', [x, y, z] = start.position;
+      const placed = frame(boundsOf([{ position: [x, y + (stands ? 0.2 : 0), z], size: [0.45, stands ? 0.95 : 0.5, 0.45] }])!, false, stage.clientWidth / Math.max(1, stage.clientHeight));
       session.edit.focus(placed.focus);
       session.orbit = { yaw: session.orbit.yaw, pitch: 0.35, distance: placed.distance * 0.75, tilt: 0 };
       return;
@@ -1258,6 +1260,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     ready: () => on && preview !== undefined && !preview.running && !live && !demoing && !waiting(),
     back: () => { if (clip()) preview?.seek(clipId!, time, prefs.mode); },
   });
+  /** The view of R-01 follows its height, when what is shown puts it in another shape. */
+  function reframed(show: () => void) {
+    const before = lab.session().world.body.mode;
+    show();
+    if (robotVisit() && lab.session().world.body.mode !== before) applyView();
+  }
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
@@ -2163,13 +2171,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     gestures: {
       open(id: string | undefined, key?: number) {
         if (!on) return;
-        robotPane.gestures.open(id, key);
-        if (clip()) openClip(undefined); else { applyLayout(); render(); }
+        reframed(() => { robotPane.gestures.open(id, key); if (clip()) openClip(undefined); else { applyLayout(); render(); } });
       },
       get at() { return robotPane.gestures.at; },
       demo: (gesture: RobotGesture) => { if (on) robotPane.gestures.demo(gesture); },
-      react: (mood: MoodId) => { if (on) robotPane.gestures.react(mood); },
-      stand: (shape: RobotModeId | undefined) => { if (on) robotPane.gestures.stand(shape); },
+      react: (mood: MoodId) => { if (on) reframed(() => robotPane.gestures.react(mood)); },
+      stand: (shape: RobotModeId | undefined) => { if (on) reframed(() => robotPane.gestures.stand(shape)); },
       pose: (gesture: RobotGesture, key: number) => { if (on) robotPane.gestures.pose(gesture, key); },
       /** Told after each drawing of the panel: the key shown may have changed. */
       watch: (told: (() => void) | undefined) => { watched = told; },

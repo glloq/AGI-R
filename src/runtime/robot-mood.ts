@@ -767,7 +767,7 @@ export class RobotMood {
     if (idle >= 1.5 * delay && !this.lookedAtPlayer) {
       this.lookedAtPlayer = true;
       this.play('look-player', start);
-    } else this.play(idle >= (this.standing && this.legs ? 1.5 : 2) * delay ? this.pastime() : 'glance', start);
+    } else this.play(idle >= (this.standing && this.legs ? 1.25 : 2) * delay ? this.pastime() : 'glance', start);
     this.nextEpisode = start + 8 + this.random() * 7;
   }
 

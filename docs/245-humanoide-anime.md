@@ -9,7 +9,7 @@ Les 38 humeurs de R-01 (oui, victoire, peur, choc, sommeil…) étaient écrites
 ## Ce que fait R-01 debout
 
 - **Chaque humeur** a sa version de tout le corps : buste, bras, mains, genoux, pieds.
-- **Cinq façons de plus de passer le temps**, à l'humanoïde seul : il s'étire, regarde ses mains, se gratte la tête, fait des flexions, se dégourdit les jambes. Avec « Soupire » et « Tape de la chenille », sept au total, jamais deux fois la même de suite. Elles viennent après son regard au joueur, soit environ une minute sans rien toucher au délai d’origine.
+- **Cinq façons de plus de passer le temps**, à l'humanoïde seul : il s'étire, regarde ses mains, se gratte la tête, fait des flexions, se dégourdit les jambes. Avec « Soupire » et « Tape de la chenille », sept au total, jamais deux fois la même de suite. Elles viennent plus tôt que celles du tank : après 40 s environ sans rien toucher, au délai d’origine.
 - **Les bras** : rangés, ils sortent d'eux-mêmes pour les humeurs qui en ont besoin (victoire, peur, erreur…), pas pour les petites. Une main qui tient, la camisole, un niveau sans pince : le corps joue, les bras non. Sur un escalier, sa marche garde la main.
 - Un choc par derrière le jette vers l'avant. Changer de forme en pleine humeur ne fait pas de saut.
 

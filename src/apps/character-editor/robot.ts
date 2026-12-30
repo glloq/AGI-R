@@ -121,6 +121,7 @@ export function robotBody(host: RobotHost) {
 
   /** The movement open: what it is, when it is played, its length and its width. */
   function sheet(room: Room): HTMLElement[] | undefined {
+    gestures()?.stand(host.shape());
     const now = read(room);
     if (!now) return undefined;
     const { mood, template, shared, gesture: id } = now, gesture = gesturesOf(room).find(item => item.id === id);

@@ -49,6 +49,9 @@ export interface GesturePanel {
   readonly at: { readonly id: string | undefined; readonly key: number };
   /** Plays any gesture once, in the level or not, then shows the key chosen again. */
   demo(gesture: RobotGesture): void;
+  /** The shape a gesture is seen in, and R-01 put in a pose of it: for the pictures of its steps. */
+  shapeOf(gesture: RobotGesture): RobotModeId;
+  picture(gesture: RobotGesture, seconds: number): void;
   /** A pose being set by a slider: shown, not written. */
   pose(gesture: RobotGesture, key: number): void;
 }
@@ -344,13 +347,16 @@ export function mountGestures(bench: Workbench): GesturePanel {
   let form: typeof FORMS[number][0] = '';
   let stance: RobotModeId | undefined;
   let formed: { session: ReturnType<Workbench['session']>; own: RobotModeId; shown: RobotModeId } | undefined;
-  function showForm(gesture: Pick<RobotGesture, 'keys'> | undefined, asked?: RobotModeId) {
+  function formOf(gesture: Pick<RobotGesture, 'keys'> | undefined, asked?: RobotModeId): RobotModeId {
     const session = bench.session();
     const { mode } = session.world.body;
     if (formed?.session !== session || formed.shown !== mode) formed = { session, own: mode, shown: mode };
     const need = gesture && gestureForm(gesture);
-    const wanted = asked ?? stance ?? (!gesture ? formed.own : form || (need === 'humanoid' || (need && formed.own === 'compact') ? need : formed.own));
-    if (wanted === mode) return;
+    return asked ?? stance ?? (!gesture ? formed.own : form || (need === 'humanoid' || (need && formed.own === 'compact') ? need : formed.own));
+  }
+  function showForm(gesture: Pick<RobotGesture, 'keys'> | undefined, asked?: RobotModeId) {
+    const session = bench.session(), wanted = formOf(gesture, asked);
+    if (wanted === session.world.body.mode || !formed) return;
     session.edit.robotForm(wanted === formed.own ? undefined : wanted);
     formed.shown = session.world.body.mode;
   }
@@ -935,13 +941,16 @@ export function mountGestures(bench: Workbench): GesturePanel {
     },
     get at() { return { id: chosen, key }; },
     stand(shape) {
-      if (shape === stance) return;
+      // Asked again after a change of the level: its robot is a new one, in its own shape.
+      if (shape === stance && (shape === undefined || bench.session().world.body.mode === shape)) return;
       stop();
       stance = shape;
       const gesture = current();
       if (gesture) showKey(gesture, key); else show(undefined);
     },
     demo: gesture => play(gesture),
+    shapeOf: gesture => formOf(gesture),
+    picture(gesture, seconds) { show(gesturePose(gesture, seconds), gesture); },
     pose(gesture, at) { stop(); showKey(gesture, at); },
     react(mood) {
       stop();
