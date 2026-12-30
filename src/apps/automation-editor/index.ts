@@ -885,6 +885,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const createReaction = (mode?: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => {
     // In the graph (AUTO-4c): the new reaction's card opens at the right, the graph kept.
     if (currentView() === 'mixed' && rightBelow.isConnected) {
+      if (!mode && !chosen && editor.selection && mixed?.elsewhere(editor.selection.id)) editor.select(undefined);
       const ask = mode || chosen ? undefined : reactionsPanel.compose();
       if (!ask) reactionsPanel.create(mode, chosen);
       if (dockReaction(undefined) && ask) reactionsPanel.ask(ask);
@@ -1273,6 +1274,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const least = editor.selection?.mechanism?.type === 'or' ? editor.selection.mechanism.atLeast ?? 1 : 1;
       combineSelect.value = gate === 'or' && least > 1 ? `or:${Math.min(3, least)}` : gate;
     }
+    // The reaction or the memory of the open card is gone (undone, deleted): its card goes with it.
+    if (docked?.id && (docked.kind === 'reaction' ? !editor.document?.reactions?.some(item => item.id === docked!.id)
+      : docked.kind === 'memory' && !editor.document?.memories?.some(item => item.id === docked!.id))) undockReaction();
     bar.sync();
     syncCut();
     const chosen = editing ? editor.selection?.id : undefined;

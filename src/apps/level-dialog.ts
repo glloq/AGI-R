@@ -672,7 +672,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       }
       if (issue.add && actions.addPiece) {
         const { piece, label } = issue.add;
-        const add = button(label, () => { dialog.close(); actions.addPiece!(piece); }, 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau');
+        const add = button(label, () => { dialog.close(); actions.addPiece!(piece); }, 'Posée dans la dernière pièce où R-01 arrive, et choisie : glissez-la où vous voulez');
         add.dataset.reviewAdd = piece;
         item.append(add);
       }

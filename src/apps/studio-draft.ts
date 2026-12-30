@@ -59,16 +59,20 @@ export interface RoomDraft {
   /** When it was written (ISO). */
   readonly at: string;
 }
+/** A draft as it is listed, with its key: the room's id, or that id and a date for an older one set aside. */
+export interface KeptRoomDraft extends RoomDraft { readonly key: string }
 
 export const ROOM_DRAFT_LIMIT = 8;
 
 /** The room drafts kept, newest first (a record without a date is skipped). */
-export async function listRoomDrafts(): Promise<RoomDraft[]> {
+export async function listRoomDrafts(): Promise<KeptRoomDraft[]> {
   if (typeof indexedDB === 'undefined') return [];
   try {
+    const keys = await useStore('readonly', objectStore => objectStore.getAllKeys(), rooms);
     const values: unknown[] = await useStore('readonly', objectStore => objectStore.getAll(), rooms);
     return values
-      .filter((value): value is RoomDraft => typeof (value as Partial<RoomDraft> | undefined)?.at === 'string' && !Number.isNaN(Date.parse((value as RoomDraft).at)))
+      .map((value, index): unknown => (value && typeof value === 'object' ? { ...value, key: String(keys[index]) } : undefined))
+      .filter((value): value is KeptRoomDraft => typeof (value as Partial<KeptRoomDraft> | undefined)?.at === 'string' && !Number.isNaN(Date.parse((value as KeptRoomDraft).at)))
       .sort((a, b) => b.at.localeCompare(a.at));
   } catch {
     return [];
@@ -83,6 +87,14 @@ export async function storeRoomDraft(id: string, room: unknown, at: string) {
   const values: unknown[] = await useStore('readonly', objectStore => objectStore.getAll(), rooms);
   const dated = keys.map((key, index) => ({ key, at: String((values[index] as Partial<RoomDraft> | undefined)?.at ?? '') })).sort((a, b) => b.at.localeCompare(a.at));
   for (const old of dated.slice(ROOM_DRAFT_LIMIT)) await clearRoomDraft(String(old.key));
+}
+
+/** Keeps a draft under another key: an older one set aside, or one taken back. */
+export async function moveRoomDraft(from: string, to: string) {
+  const draft: unknown = await useStore('readonly', objectStore => objectStore.get(from), rooms);
+  if (draft === undefined) return;
+  await useStore('readwrite', objectStore => objectStore.put(draft, to), rooms);
+  await clearRoomDraft(from);
 }
 
 export function clearRoomDraft(id: string) {
