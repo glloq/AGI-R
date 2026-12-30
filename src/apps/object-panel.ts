@@ -950,7 +950,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       line.dataset.reviewTodo = '';
       if (item.add && actions.addPiece) {
         const { piece, label } = item.add;
-        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau' }, label);
+        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée dans la dernière pièce où R-01 arrive, et choisie : glissez-la où vous voulez' }, label);
         add.dataset.reviewAdd = piece;
         add.onclick = () => actions.addPiece!(piece);
         line.append(' ', add);
@@ -2177,6 +2177,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   /** The light shown in the inspector (LUMIERE-PIECE): `''` the level's, a room's id, undefined none. */
   let lightShown: string | undefined;
   /** What the panel shows: the entity (or the room) as it is now. */
+  /** What commands the chosen object, as its card says it: « S’ouvre quand… », « S’ouvre à l’approche ». */
+  let wired: { room?: Room; id?: string; key: string } = { key: '' };
+  const wiring = (room: Room, { id }: Entity) => {
+    if (wired.room !== room || wired.id !== id) {
+      const door = room.floorPlan?.doors.find(item => id === `plan-door-${item.id}` || id === `plan-leaf-${item.id}`);
+      wired = { room, id, key: JSON.stringify([
+        room.links.filter(link => link.to === id).map(link => [link.input, room.entities.find(item => item.id === link.from)?.label]),
+        (room.reactions ?? []).filter(item => commandedInputs([item]).has(`${id}/in`)).map(item => item.label), door,
+      ]) };
+    }
+    return wired.key;
+  };
   function currentKey() {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
@@ -2184,7 +2196,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (room && editor.robotSelected) return `robot:${entity?.id ?? ''}|${documentStamp(room)}`;
     if (room && !entity && lightShown !== undefined) return `light:${lightShown}|${documentStamp(room)}|${JSON.stringify(room.lighting)}|${JSON.stringify(room.floorPlan?.rooms ?? [])}`;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
-    return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}${entity && characterOf(entity) ? `|${room.animations?.clips.map(clip => `${clip.id}:${clip.label}:${clip.role ?? ''}:${clip.tracks.length}`).join() ?? ''}|${JSON.stringify([room.reactions, room.memories])}` : ''}` : '';
+    return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}${entity ? `|${wiring(room, entity)}` : ''}${entity && characterOf(entity) ? `|${room.animations?.clips.map(clip => `${clip.id}:${clip.label}:${clip.role ?? ''}:${clip.tracks.length}`).join() ?? ''}|${JSON.stringify([room.reactions, room.memories])}` : ''}` : '';
   }
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;

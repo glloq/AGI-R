@@ -132,3 +132,17 @@ Retour de greg le 2026-12-28 : un message disait encore de régler une pièce da
 - **Adresses** : `atelier=orchestrer` et `atelier=zia` ouvrent ces ateliers. `automatiser` et `terminaux` marchent encore.
 - **Reste** : « Avec R-01 » et le caractère du slime se règlent dans Construire et dans Personnages (même code, même donnée). « Modes du robot » reste à dire « formes » partout à la fois.
 - **Tests** : `tests/level-logic.test.ts`, `tests/e2e/coherence-personnages.spec.ts`.
+
+## NOUVEL-AUTEUR : un petit niveau refait de zéro, dans tous les onglets
+
+Le 2026-12-30, un niveau de deux pièces a été fait et joué jusqu'à « Niveau terminé », comme par quelqu'un qui découvre le Lab. Seules les gênes sûres à corriger l'ont été.
+
+- **Sauvegarde du navigateur** : ouvrir la pièce vide du Lab effaçait en deux secondes le travail précédent fait dans cette même pièce. Il est maintenant mis de côté et reste dans « Charger » (docs/39 § 10.6).
+- **Construire** : l'outil ouvert (Pièces, Conduits, Portes…) est encore là après « Tester », l'arborescence ou un autre atelier. « Fin du niveau » se pose dans la dernière pièce atteinte ; la commande d'une porte, du côté d'où vient R-01. La fiche d'une porte suit ses liens. Échap désélectionne même juste après un clic sur « Éditer ».
+- **Orchestrer** : « + Quand… faire… » ne part plus d'un objet choisi dans une autre pièce que celle affichée. Annuler une réaction ferme sa fiche. Une zone se lit « R-01 entre dans « Cuisine » », pas « Pièce · Cuisine détecte ».
+- **ZIA** : passer à « texte libre » garde la phrase affichée, sélectionnée dans son champ.
+- **Sons** : la fiche d'un haut-parleur qui a une musique commence par la musique. « Évolue avec le joueur » a un bouton vers les objectifs du niveau. « Musique de fond » ne laisse plus croire qu'il faut un fichier .mid.
+- **Réglages du niveau › Objectifs** : « Ajouter une étape » prend un objet pas encore suivi, et la place avant la fin du niveau.
+- **Animer** : deux aides parlaient encore du « panneau du bas ». Inspecteur : un personnage est dit « Personnage », pas « Décor du kit ».
+- **Reste, au choix de greg** : « Meubler » ne change ni le nom ni les sols et murs de la pièce ; « Avec R-01 » se règle dans Construire et dans Personnages.
+- **Tests** : `tests/e2e/nouvel-auteur.spec.ts`, `room-recovery.spec.ts`, `sons-musique.spec.ts`, `zia-ux.spec.ts`, `tests/liens-39.test.ts`, `tests/reaction-words.test.ts`.
