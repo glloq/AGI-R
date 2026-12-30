@@ -21,6 +21,8 @@ export interface ReviewItem extends Omit<LevelIssue, 'severity'> {
   readonly severity: LevelIssue['severity'] | 'todo';
   /** The atelier and the line that settle it, when it is not a setting of the level or an object. */
   readonly open?: LogicOpen;
+  /** Also said by « À vérifier » above the sentences of Orchestrer, which then says it alone (docs/239). */
+  readonly logic?: true;
   /** What the author may add in one click to settle it (a value of the catalogue). */
   readonly add?: { readonly piece: string; readonly label: string };
   /** A timed button given more time in one click (LIENS-41). */
@@ -68,7 +70,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     items.push({ severity: 'warning', text: `R-01 à ${size} % ne passe pas non plus par ${more} autre${more > 1 ? 's' : ''} passage${more > 1 ? 's' : ''} : pour les passer tous, ${largestText(small[0]!)}.`, tab: 'robot' });
   }
   for (const { text, open } of levelLogic(room).warnings) {
-    items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
+    items.push({ severity: 'warning', text, logic: true, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
   }
   // docs/230: a key behind its own door, or behind another one that stays shut.
   for (const { label, why } of (levelJourney(room)?.stuck ?? []).slice(0, STUCK_ISSUES)) items.push({ severity: 'warning', text: `« ${label} » ne s’ouvrira jamais : ${why}.`, open: { at: 'journey' } });

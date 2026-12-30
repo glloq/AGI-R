@@ -966,10 +966,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'), ...todo);
       return part;
     }
-    part.append(el('h4', {}, `À vérifier (${issues.length}${errors ? `, dont ${errors} erreur${errors > 1 ? 's' : ''}` : ''})`));
+    part.append(el('h4', {}, 'À vérifier ', el('span', {}, `(${issues.length}${errors ? `, dont ${errors} erreur${errors > 1 ? 's' : ''}` : ''})`)));
     const list = el('ul', { className: 'room-list' });
     for (const issue of issues.slice(0, ROOM_CHECKS)) {
       const item = el('li', { className: issue.severity === 'error' ? 'is-error' : '' }, el('span', {}, issue.text));
+      if (issue.logic) item.dataset.reviewLogic = '';
       if (issue.entity && room.entities.some(entity => entity.id === issue.entity)) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Choisir l’objet concerné' }, 'Choisir');
         go.onclick = () => editor.select(issue.entity);
