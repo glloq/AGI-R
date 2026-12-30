@@ -5,8 +5,9 @@ import { addClip, duplicateClip, newClip, updateClip } from '../../content/anima
 import type { AnimationClip } from '../../content/animation/schema';
 import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownClips, rolesOf, type MoveRole } from '../../content/characters';
 import { addMode, layModes, MODE_NAME, modePassages, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
-import { amplify, amplitude, builtMoves, castable, extraGestures, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
-import { movesIn } from '../../content/own-moves';
+import { addVariant, amplify, amplitude, builtMoves, castable, extraGestures, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
+import { lives } from '../../content/character-life';
+import { movesIn, standIns } from '../../content/own-moves';
 import { SLIME_GESTURES } from '../../content/slime-gestures';
 import { moveKeys } from '../move-keys';
 import { entityMotions } from '../../content/clerk-copy';
@@ -22,13 +23,14 @@ import { removeMove } from '../../content/character-plays';
 import { modeChips, pickMode } from '../character-modes';
 import { withLaser } from '../robot-settings';
 import { robotBody } from './robot';
+import { lifeSheet, lifeWord } from './life';
 import { trialPanel } from './trial';
 import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
 
 /** Lines of the list that are no movement: how it behaves, and what it plays at each moment. */
-const NATURE = '@nature', MOMENTS = '@moments';
+const NATURE = '@nature', MOMENTS = '@moments', LIFE = '@life';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 /** Fewer characters than this are all in sight: nothing to look for. */
 const FEW = 8;
@@ -204,11 +206,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     render();
   }
+  /** The version of the movement shown, when it is not its first one (docs/238 § 4). */
+  let variant: string | undefined;
   const traitsOf = (entity: Entity) => (mode === undefined ? undefined : entity.modeTraits?.[mode]);
   /** The author's version of a movement in the mode shown; undefined: the original. */
   const ownOf = (entity: Entity, id: string) => movesIn(entity, traitsOf(entity))?.[id];
   function chooseMove(entity: Entity, id: string) {
     move = id;
+    variant = undefined;
     refusal = undefined;
     const own = ownOf(entity, id);
     if (own) animation?.open(own); else animation?.close();
@@ -269,6 +274,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   }
   function chooseMode(id: string | undefined) {
     mode = id;
+    variant = undefined;
     refusal = undefined;
     const room = editor.document, entity = room?.entities.find(item => item.id === subject), modes = room && modesOf(room, entity);
     const open = room?.animations?.clips.find(clip => clip.id === animation?.clip);
@@ -391,6 +397,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       };
       const moments = momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length > 0;
       parts.push(el('h3', {}, 'Comportement'), el('p', { className: 'char-sub' }, 'Essayer ici'), trial.line(entity, room, mode), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
+        ...(lives(entity) ? [line(LIFE, 'Regard et repos', lifeWord(entity, mode), 'Ce qu’il suit des yeux, comment il respire, ce qu’il fait quand il ne se passe rien')] : []),
         ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
     }
     if (!entity) {
@@ -403,14 +410,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     const starters = clipStarters(room), built = entity ? builtMoves(entity) : [];
     const own = new Set(built.map(({ id }) => ownOf(entity!, id)));
-    const stands = new Set(entity ? [entity.moves, ...Object.values(entity.modeTraits ?? {}).map(traits => traits.moves)].flatMap(moves => Object.values(moves ?? {})) : []);
+    const stands = entity ? standIns(entity) : new Set<string>();
     const clips = (room.animations?.clips ?? []).filter(clip => !own.has(clip.id) && !stands.has(clip.id) && movesCharacter(clip, subject) && (mode === undefined || clip.mode === undefined || clip.mode === mode));
     for (const group of Object.keys(moveGroups) as MoveGroup[]) {
       const [label, role] = moveGroups[group];
       const lines: Node[] = [];
       for (const item of built.filter(other => groupOf(other) === group)) {
         const mine = ownOf(entity!, item.id);
-        const { line, name } = row(item.label, mine ? 'modifié' : 'd’origine', move === item.id, () => chooseMove(entity!, item.id), () => void tryMove(entity!, item.id), `${item.label}\n${item.when}`);
+        const { line, name } = row(item.label, entity!.variants?.[item.id] ? `${entity!.variants[item.id]!.length + 1} au hasard` : mine ? 'modifié' : 'd’origine', move === item.id, () => chooseMove(entity!, item.id), () => void tryMove(entity!, item.id), `${item.label}\n${item.when}`);
         name.dataset.characterBuilt = item.id;
         if (mine) name.dataset.own = mine;
         lines.push(line);
@@ -647,7 +654,9 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   const restsOf = (entity: Entity) => new Map((jointsOf(entity) ?? []).map(({ id, rest = 0 }) => [id, rest]));
   /** The movement chosen: when it is played, its pace, its width; its pose follows, by part of its body. */
   function moveSection(entity: Entity, room: Room): Node[] {
-    const built = builtMoves(entity).find(item => item.id === move), own = built && ownOf(entity, built.id);
+    const built = builtMoves(entity).find(item => item.id === move), first = built && ownOf(entity, built.id), others = built ? entity.variants?.[built.id] ?? [] : [];
+    if (variant !== undefined && !others.includes(variant)) variant = undefined;
+    const own = variant ?? first;
     const open = built ? room.animations?.clips.find(item => item.id === own) : room.animations?.clips.find(item => item.id === animation?.clip && movesCharacter(item, entity.id));
     if (!built && !open) return [hint('Choisissez un mouvement à gauche : ▶ le montre, son nom l’ouvre.')];
     const box = el('section', { className: 'char-move' });
@@ -655,8 +664,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const change = (next: (clip: AnimationClip) => AnimationClip) => { const now = editor.document; if (now?.animations && open) editor.commit({ ...now, animations: updateClip(now.animations, open.id, next) }, entity.id); };
     const starters = clipStarters(room).get(open?.id ?? '') ?? [], names = modeNames(room);
     if (built) {
-      const elsewhere = own !== undefined && mode !== undefined && traitsOf(entity)?.moves?.[built.id] === undefined;
-      box.append(el('h2', {}, `${built.label}${mode === undefined ? '' : `, « ${mode} »`}`), hint(`${built.when}. ${!open ? 'Mouvement d’origine.' : elsewhere ? 'Votre version, la même dans toutes ses humeurs.' : 'Votre version.'}`));
+      const elsewhere = variant === undefined && own !== undefined && mode !== undefined && traitsOf(entity)?.moves?.[built.id] === undefined;
+      box.append(el('h2', {}, `${built.label}${mode === undefined ? '' : `, « ${mode} »`}`), hint(`${built.when}. ${variant !== undefined ? 'Une de ses variantes.' : !open ? 'Mouvement d’origine.' : elsewhere ? 'Votre version, la même dans toutes ses humeurs.' : 'Votre version.'}`));
       const make = !open ? ['Modifier ce mouvement', built.keys ? 'Ouvre ses étapes dans la timeline : vous partez du mouvement d’origine' : 'Son corps ne bouge pas à ce moment-là : vous partez d’une timeline vide'] as const
         : elsewhere ? [`Une version pour « ${mode} »`, 'Elle ne change que dans cette humeur, à partir de celle de toutes ses humeurs'] as const : undefined;
       if (make) {
@@ -665,6 +674,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         modifyIt.dataset.characterModify = '';
         box.append(modifyIt);
       }
+      box.append(variantsLine(entity, built.id, first, others));
     } else {
       const label = el('input', { type: 'text', value: open!.label, maxLength: 60 });
       label.dataset.characterMoveName = '';
@@ -721,12 +731,12 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         if (copied && editor.commit({ ...now, animations: updateClip(copied.animations, copied.id, clip => ({ ...clip, role: clip.role ?? 'action' })) }, entity.id)) animate(copied.id);
       }, 'Un mouvement de plus à partir de celui-ci, que rien ne joue encore');
       copy.dataset.characterMoveCopy = '';
-      const remove = button(built ? 'Revenir à l’original' : 'Supprimer', () => {
+      const remove = button(variant !== undefined ? 'Retirer cette variante' : built ? 'Revenir à l’original' : 'Supprimer', () => {
         const now = editor.document, one = now?.entities.find(item => item.id === entity.id);
         if (!now || !one) return;
-        const back = built ? setOwnMove(now, entity.id, built.id, undefined, elsewhereMode(one, built.id)) : now;
+        const back = variant !== undefined ? now : built ? setOwnMove(now, entity.id, built.id, undefined, elsewhereMode(one, built.id)) : now;
         const done = removeMove(back, back.entities.find(item => item.id === entity.id)!, open.id);
-        if ('uses' in done && !built) { refusal = `Encore utilisé : ${done.uses.slice(0, 3).map(use => `« ${use} »`).join(', ')}.`; return render(); }
+        if ('uses' in done && (!built || variant !== undefined)) { refusal = `Encore utilisé : ${done.uses.slice(0, 3).map(use => `« ${use} »`).join(', ')}.`; return render(); }
         // Used elsewhere too: it stays among the animations, out of this movement.
         if (editor.commit('uses' in done ? back : done.room, entity.id)) {
           refusal = undefined;
@@ -734,13 +744,46 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
           if (now_) animation?.open(now_); else animation?.close();
           render();
         }
-      }, built ? 'Le personnage refait ce mouvement comme avant' : 'Avec ce que Construire et ses humeurs ont réglé pour le jouer');
+      }, variant !== undefined ? 'Il ne la tire plus au hasard' : built ? 'Le personnage refait ce mouvement comme avant' : 'Avec ce que Construire et ses humeurs ont réglé pour le jouer');
       remove.dataset.characterMoveRemove = '';
       actions.append(copy, remove);
       box.append(actions);
     }
     if (refusal) box.append(hint(refusal));
     return [box];
+  }
+  /** « Variantes »: its versions, numbered, the one shown pressed; one of them is drawn each time it does it. */
+  function variantsLine(entity: Entity, id: string, first: string | undefined, others: readonly string[]) {
+    const line = el('div', { className: 'char-variants' }, el('span', { title: 'Chaque fois qu’il fait ce mouvement, une de ses versions est tirée au hasard' }, others.length ? 'Au hasard' : 'Variantes'));
+    line.dataset.characterVariants = String(others.length);
+    if (others.length) [undefined, ...others].forEach((clip, index) => {
+      const item = button(String(index + 1), () => {
+        variant = clip;
+        const shown = clip ?? first;
+        if (shown) animation?.open(shown); else animation?.close();
+        render();
+        const one = editor.document?.animations?.clips.find(other => other.id === shown);
+        if (one) tryClip(one); else void tryMove(entity, id);
+      }, index ? `Variante ${index + 1}` : first ? 'Votre première version' : 'Le mouvement d’origine');
+      item.dataset.characterVariant = String(index);
+      item.setAttribute('aria-pressed', String(variant === clip));
+      line.append(item);
+    });
+    const plus = button('+ Variante', () => void more_(), 'Une autre façon de le faire, à partir de celle-ci : le personnage tire au hasard entre elles');
+    plus.dataset.characterVariantAdd = '';
+    plus.disabled = others.length >= 4;
+    const more_ = async () => {
+      const built = builtMoves(entity).find(item => item.id === id)!, keys = await moveKeys(entity, id), now = editor.document;
+      if (!now) return;
+      const from = variant ?? first, copied = from !== undefined && now.animations ? duplicateClip(now.animations, from) : undefined;
+      const made = copied ? undefined : moveClip(now, entity, { ...built, label: `${built.label}, variante` }, keys);
+      if (!copied && !made) return;
+      const clip = copied?.id ?? made!.id, animations = copied ? updateClip(copied.animations, clip, ({ mode: _mode, ...rest }) => { void _mode; return rest; }) : addClip(now.animations, made!);
+      const next = addVariant({ ...now, animations }, entity.id, id, clip);
+      if (next && editor.commit(next, entity.id)) { variant = clip; animation?.open(clip); render(); }
+    };
+    line.append(plus);
+    return line;
   }
   /** Where the version shown is written: in the mode, when it has its own there. */
   const elsewhereMode = (entity: Entity, id: string) => (mode !== undefined && entity.modeTraits?.[mode]?.moves?.[id] !== undefined ? mode : undefined);
@@ -773,6 +816,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   function sheetOf(entity: Entity): Node[] {
     const character = characterOf(entity), room = editor.document!;
     if (!character) return [el('h2', {}, entity.label), hint('Cet objet n’est pas un personnage : il se règle dans Construire.')];
+    if (move === LIFE) return [el('h2', {}, `Regard et repos${mode === undefined ? '' : `, « ${mode} »`}`), lifeSheet(entity, room, mode, { update, figure, watch: () => trial.start(entity, room, mode, 'calm') })];
     return move === NATURE || move === MOMENTS ? behaviourSheet(entity, room) : moveSection(entity, room);
   }
   /** Under its pose: what is set once for the character. */
@@ -785,7 +829,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     form.className = 'link-button';
     form.dataset.characterMesh = '';
     return [
-      ...(mode !== undefined && move !== NATURE && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
+      ...(mode !== undefined && move !== NATURE && move !== LIFE && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
       fold('freedom', 'Jusqu’où vont ses pièces', freedomSection(entity)),
       ways, ...(mesh && !mesh.hidden ? [form] : []),
     ];

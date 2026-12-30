@@ -9,20 +9,22 @@ import { CharacterWatch, noticesAt } from '../character-watch';
  * « Essayer » (docs/238 § 2): what a character does when R-01 comes, goes, touches it or fires at it. The very world
  * of the game, run in the view: R-01 alone is led by hand, and a character that travels stays at its place.
  */
-export type TrialId = 'near' | 'away' | 'press' | 'shot';
+export type TrialId = 'near' | 'away' | 'press' | 'shot' | 'calm';
 export interface Trial { readonly id: TrialId; readonly label: string; readonly title: string }
 const TRIALS: readonly Trial[] = [
   { id: 'near', label: 'R-01 approche', title: 'R-01 arrive devant lui et y reste' },
   { id: 'away', label: 'R-01 s’en va', title: 'R-01 est devant lui, puis s’éloigne' },
   { id: 'press', label: 'R-01 le touche (E)', title: 'R-01 est devant lui et appuie sur E' },
   { id: 'shot', label: 'Touché par un tir', title: 'Un tir laser de R-01 l’atteint' },
+  { id: 'calm', label: 'Laissé tranquille', title: 'R-01 est au loin : ce qu’il fait de lui-même, au repos' },
 ];
-export const trialsOf = (entity: Entity): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
+export const trialLabel = (trial: TrialId) => TRIALS.find(({ id }) => id === trial)!.label;
+export const trialsOf = (entity: Entity): readonly Trial[] => TRIALS.filter(({ id }) => (id === 'calm' ? false : id === 'press' ? entity.mechanism?.type === 'clerk' || entity.mechanism?.type === 'z-pet' : id === 'shot' ? entity.solid : true));
 
 /** How long a trial lasts (s): long enough for what comes of it. */
 export const TRIAL_SECONDS = 14;
 /** R-01 in the trial (m/s), and when it starts to do something (s). */
-const PACE = 1.1, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5 } as const;
+const PACE = 1.1, CUE = { near: 0.8, away: 3, press: 2.5, shot: 1.5, calm: Infinity } as const;
 
 /** The level as the trial has it: the character stays at its place, in the mode shown. */
 function staged(room: Room, entity: Entity, mode: string | undefined): Room {
@@ -76,7 +78,7 @@ export class Stage extends LiveRun {
     const place = (d: number): [number, number] => (found ? [x + Math.sin(found.turn) * d, z + Math.cos(found.turn) * d] : [world.player[0], world.player[2]]);
     this.near = place(found?.near ?? 0);
     this.far = place(found?.far ?? 0);
-    this.along = trial === 'near' || trial === 'shot' ? 1 : 0;
+    this.along = trial === 'press' || trial === 'away' ? 0 : 1;
     this.put();
     this.watch = new CharacterWatch(world, world.room.entities.find(({ id }) => id === entity.id)!);
   }

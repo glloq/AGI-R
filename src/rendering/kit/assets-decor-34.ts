@@ -254,7 +254,7 @@ class Rig implements KitRig {
     // R-01 in its own frame, the ground at 0, metres at the size it is modelled.
     const robot = companion?.watch ? this.robot.fromArray(companion.robot).sub(object.position).applyAxisAngle(Y, -heading).divideScalar(this.scale) : undefined;
     if (robot) robot.y += this.spec.size[1] / 2 / this.scale;
-    const lively = this.joints?.update(motion, passed, robot, companion?.gesture) || this.held?.step(passed);
+    const lively = this.joints?.update(motion, passed, robot, companion?.gesture, companion?.life) || this.held?.step(passed);
     if (!going && !settling && !hovers && !lively) return false;
     this.draw();
     return true;

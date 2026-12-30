@@ -300,6 +300,8 @@ export function copyEntities(sources: readonly Entity[], taken: ReadonlySet<stri
     delete copy.modes;
     delete copy.modeTraits;
     delete copy.moves;
+    delete copy.variants;
+    if (copy.life?.plays) delete copy.life.plays;
     // Its movements on the way are keys of the original: the copy starts without any.
     if (copy.route) {
       delete copy.route.play;

@@ -146,7 +146,7 @@ export const families = new Systems<MechanismFamilies>({
   moves: {
     label: 'mouvements propres aux personnages',
     load: () => import('./own-moves').then(module => module.OwnMoves),
-    needs: ({ text }) => /"moves":\{/.test(text),
+    needs: ({ text }) => /"(moves|variants)":\{|"plays":\[/.test(text),
   },
   jacks: {
     label: 'plateformes à vérins',

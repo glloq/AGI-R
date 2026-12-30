@@ -113,6 +113,12 @@ export function ownVersion(room: Room, entity: Entity, move: BuiltMove, keys: re
   return made && { room: setOwnMove({ ...room, animations: addClip(room.animations, made) }, entity.id, move.id, made.id, mode), clip: made.id };
 }
 
+/** One more version of a movement, drawn at random with the others (docs/238 § 4); undefined: it has as many as it may. */
+export function addVariant(room: Room, id: string, move: string, clip: string): Room | undefined {
+  const now = room.entities.find(entity => entity.id === id)?.variants?.[move] ?? [];
+  return now.length >= 4 ? undefined : { ...room, entities: room.entities.map(entity => (entity.id === id ? { ...entity, variants: { ...entity.variants, [move]: [...now, clip] } } : entity)) };
+}
+
 /** Where the list of « Personnages » puts a movement (greg, 2026-12-30): its way of moving, its look, its rest, its gestures, what it answers. */
 export type MoveGroup = 'move' | 'look' | 'rest' | 'gesture' | 'reaction';
 export const moveGroups: Readonly<Record<MoveGroup, readonly [label: string, role: MoveRole]>> = {

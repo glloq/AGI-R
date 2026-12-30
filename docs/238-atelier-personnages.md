@@ -18,7 +18,7 @@ Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, to
 
 - Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse. Niveau d'essai : `scene=personnages` (un de chaque, et un boss en trois phases).
 - **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis son **comportement** (« Son caractère » : ce qu'il voit, son allure, comment il réagit à R-01, sa voix ; « Ses réactions » : le mouvement joué à chaque moment), et **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. « d'origine » : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
-- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Les pistes d'Animer, limitées à ses pièces, restent dessous pour les réglages fins.
+- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Chaque carte montre **l'image du personnage** à cet instant (`step-pictures.ts` : la vue de l'atelier, une petite image à la fois, R-01 compris). **Timeline** déplie les pistes d'Animer, limitées à ses pièces, pour les réglages fins.
 - **À droite** : le mouvement choisi. Quand il est joué, **Modifier ce mouvement**, **Rythme**, **Ampleur**, la pose de l'étape pièce par pièce, **Revenir à l'original**. Repliés : l'humeur choisie, et jusqu'où vont ses pièces. Un lien mène à ses trajets et à ses déclencheurs dans Construire. Pour R-01, « Ses réglages » garde le départ, les formes, la conduite et les capacités.
 
 ### Comportement
@@ -34,6 +34,13 @@ Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, to
 | Robots mobiles | vitesse, suit R-01, sur demande | rejoint R-01, dépose sa caisse |
 
 Avec une humeur choisie, ce qui lui est propre vient d'abord, puis ce qui vaut dans toutes.
+
+### Regard, repos et variantes
+
+- **Regard et repos** (`character-editor/life.ts`, `entity.life`, ou `modeTraits[mode].life` pour une humeur) : ce qu'il regarde (R-01 ou un objet), la vivacité et l'angle de son regard, sa respiration, ses clignements, et ses petits mouvements faits de temps en temps. Chacun ne propose que ce que son corps sait montrer (`content/character-life.ts`). « Le laisser vivre » le montre, R-01 au loin.
+- **Variantes** (`entity.variants`) : jusqu'à quatre versions de plus d'un mouvement. Le jeu en tire une au hasard à chaque fois, l'originale comprise. Le tirage ne dépend que de la partie : la même partie donne les mêmes mouvements.
+- **Pas calés sur la vitesse** : la version de l'auteur d'un déplacement va plus vite ou plus lentement avec le personnage, pour tous ceux qui se déplacent.
+- Ce qui lui arrive passe avant ses petits mouvements.
 
 ### Essayer, et comprendre
 

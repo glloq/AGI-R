@@ -370,3 +370,6 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-steps [data-anim-step] { display: grid; min-width: 58px; justify-items: center; border-width: 2px; }
 .anim-steps [data-anim-step] small { color: var(--muted); }
 .anim-steps [data-anim-step][aria-pressed="true"] { border-color: #d7a464; }
+/* The character at each step, over its number. */
+.anim-steps [data-anim-step] canvas { grid-column: 1 / -1; width: 76px; height: 64px; border-radius: 3px; background: #0c151c; }
+.anim-steps [data-anim-step]:has(canvas) { grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; padding: 3px 5px; }

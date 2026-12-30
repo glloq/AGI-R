@@ -47,7 +47,7 @@ export const removeStep = (clip: AnimationClip, time: number): AnimationClip => 
 
 const seconds = (t: number) => `${tidy(Math.round(t * 100) / 100).replace('.', ',')} s`;
 /** The steps of the movement open, as cards over its tracks. */
-export function stepsBar(host: { clip(): AnimationClip | undefined; time(): number; seek(time: number): void; play(): void; change(change: (clip: AnimationClip) => AnimationClip, text: string): boolean }) {
+export function stepsBar(host: { clip(): AnimationClip | undefined; time(): number; seek(time: number): void; play(): void; change(change: (clip: AnimationClip) => AnimationClip, text: string): boolean; /** The character at an instant of the movement. */ picture?(clip: AnimationClip, time: number): HTMLElement | undefined; fine(): boolean; setFine(open: boolean): void }) {
   const root = el('div', { className: 'anim-steps', hidden: true });
   root.dataset.animSteps = '';
   function mark() {
@@ -67,7 +67,8 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
       see.dataset.animStepsPlay = '';
       const cards = stepsOf(clip).map((t, index) => {
         const card = button('', () => host.seek(t), `Étape ${index + 1}, à ${seconds(t)} : sa pose se règle à droite`);
-        card.append(el('strong', {}, String(index + 1)), el('small', {}, seconds(t)));
+        const picture = host.picture?.(clip, t);
+        card.append(...(picture ? [picture] : []), el('strong', {}, String(index + 1)), el('small', {}, seconds(t)));
         card.dataset.animStep = String(index);
         return card;
       });
@@ -85,7 +86,10 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
         host.change(one => removeStep(one, t), `Étape à ${seconds(t)} retirée.`);
       }, 'Retirer l’étape choisie : le mouvement passe directement de la précédente à la suivante');
       remove.dataset.animStepRemove = '';
-      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${clip.label} »`), el('small', {}, clip.loop === 'none' ? 'une fois' : 'en boucle')),
+      const more = button(host.fine() ? 'Masquer la timeline' : 'Timeline', () => host.setFine(!host.fine()), 'Chaque pièce sur sa ligne, avec ses clés, pour régler plus finement');
+      more.dataset.animStepsFine = '';
+      more.setAttribute('aria-expanded', String(host.fine()));
+      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${clip.label} »`), el('small', {}, clip.loop === 'none' ? 'une fois' : 'en boucle'), more),
         el('div', { className: 'anim-steps-cards' }, ...(cards.length ? cards : [el('small', {}, 'Aucune étape encore : bougez une pièce à droite, elle fait la première.')]), add, remove));
       mark();
     },
@@ -93,7 +97,7 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
 }
 
 /** The same cards for a gesture of R-01: its keys are its steps, its whole pane folded under them. */
-export function gestureBar(host: { seek(key: number): void; play(): void; change(next: RobotGesture | string, text: string, key: number): void; fine(): boolean; setFine(open: boolean): void }) {
+export function gestureBar(host: { seek(key: number): void; play(): void; change(next: RobotGesture | string, text: string, key: number): void; picture?(gesture: RobotGesture, time: number): HTMLElement | undefined; fine(): boolean; setFine(open: boolean): void }) {
   const root = el('div', { className: 'anim-steps', hidden: true });
   root.dataset.animSteps = 'gesture';
   return {
@@ -109,7 +113,8 @@ export function gestureBar(host: { seek(key: number): void; play(): void; change
       more.setAttribute('aria-expanded', String(host.fine()));
       const cards = keys.map(({ t, sound }, index) => {
         const card = button('', () => host.seek(index), `Étape ${index + 1}, à ${seconds(t)} : sa pose se règle à droite`);
-        card.append(el('strong', {}, `${index + 1}${sound ? ' ♪' : ''}`), el('small', {}, seconds(t)));
+        const picture = host.picture?.(gesture, t);
+        card.append(...(picture ? [picture] : []), el('strong', {}, `${index + 1}${sound ? ' ♪' : ''}`), el('small', {}, seconds(t)));
         card.dataset.animStep = String(index);
         card.setAttribute('aria-pressed', String(index === at));
         return card;

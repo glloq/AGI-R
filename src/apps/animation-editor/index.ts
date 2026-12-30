@@ -1,3 +1,5 @@
+import { gesturePose } from '../../runtime/robot-gesture';
+import { modelOf, stepPictures } from './step-pictures';
 import { gestureBar, stepsBar } from './steps';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
 import { robotStartOf } from '../../content/animation/robot-start';
@@ -212,8 +214,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const goToField = el('label', { className: 'anim-head-ruler', title: 'Instant visé : tapez-le puis Entrée. Ou cliquez et glissez sur la règle, ou tirez le trait rouge.' }, 'Aller à ', goTo, ' s');
   const heads = q('[data-anim-heads]');
   /** « Personnages »: the steps of the movement, over its tracks. */
-  const steps = stepsBar({ clip: () => clip(), time: () => time, seek: at => { if (preview?.running) preview.pause(); seek(at); }, play: () => q<HTMLButtonElement>('[data-anim-go="play"]').click(), change: (change, text) => changeClip(change, text) });
-  heads.parentElement!.before(steps.root);
+  const steps = stepsBar({ clip: () => clip(), time: () => time, seek: at => { if (preview?.running) preview.pause(); seek(at); }, play: () => q<HTMLButtonElement>('[data-anim-go="play"]').click(), change: (change, text) => changeClip(change, text), picture: (current, at) => { const who = visit?.subject === undefined ? undefined : entityOf(visit.subject); return pictures(who && modelOf(who), [current.tracks, at], () => preview?.seek(current.id, at, prefs.mode)); },
+    fine: () => detail, setFine: open => { detail = open; applyLayout(); render(); } });
+  q('[data-anim-body]').before(steps.root);
   /** The same for a gesture of R-01, over its pane. */
   const gestureSteps = gestureBar({
     seek: key => { robotPane.gestures.open(robotPane.gestures.at.id, key); render(); },
@@ -226,6 +229,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       changeAnimations({ ...animations(), gestures: made }, text);
     },
     fine: () => fine,
+    picture: (gesture, at) => {
+      const { player, heading, size } = lab.session().world;
+      return pictures({ key: '@robot', at: [player[0], player[1] + 0.24, player[2]], size: [0.4, 0.5 * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => lab.session().edit.robotPose(gesturePose(gesture, at)));
+    },
     setFine: open => { fine = open; applyLayout(); render(); },
   });
   q('[data-anim-body]').before(gestureSteps.root);
@@ -1234,6 +1241,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let watched: (() => void) | undefined;
   /** The whole pane of the gesture (curves, sounds, « Viser », « Poser ») under its steps. */
   let fine = false;
+  /** The timeline of the movement of a character, under its steps: folded until it is asked for. */
+  let detail = false;
+  const npcVisit = () => visit?.subject !== undefined;
+  /** The character at each step, drawn one after the other once the view has nothing else to do. */
+  const pictures = stepPictures({
+    session: () => lab.session(),
+    ready: () => on && preview !== undefined && !preview.running && !live && !demoing && !waiting(),
+    back: () => { if (clip()) preview?.seek(clipId!, time, prefs.mode); },
+  });
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
@@ -1720,7 +1736,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else if (tab === 'diagnostic') diagnostics.render();
     cameraTool.refresh();
     drawGuides();
-    dock.dataset.animGesture = gestureOpen() ? fine ? 'fine' : 'steps' : robotVisit() && !clip() ? 'none' : '';
+    dock.dataset.animGesture = gestureOpen() ? fine ? 'fine' : 'steps' : npcVisit() ? clip() ? detail ? 'fine' : 'steps' : 'none' : robotVisit() && !clip() ? 'none' : '';
     watched?.();
   }
 
@@ -1906,7 +1922,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const side = editor.editing && prefs.place === 'side' && !stacked;
     viewPlace.set(side ? 'side' : 'centre');
     shell.toggleAttribute('data-anim-side', side);
-    const dockHeight = side ? available : dockFolded() ? 46 : robotVisit() && !clip() && !(fine && gestureOpen()) ? gestureOpen() ? 150 : 44 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
+    const dockHeight = side ? available : dockFolded() ? 46 : npcVisit() && !(clip() && detail) ? clip() ? 196 : 44 : robotVisit() && !clip() && !(fine && gestureOpen()) ? gestureOpen() ? 196 : 44 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
     shell.style.setProperty('--anim-dock', `${dockHeight}px`);
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);

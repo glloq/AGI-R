@@ -38,13 +38,13 @@ function dressBoss(room: Room): Room {
 
 export function personnagesRoom(): Room {
   const slime = (id: string, label: string, [x, z]: readonly [number, number], size: number, more: Entity['slime'], color = '#ef1b17') =>
-    ({ id, label, shape: 'box', position: [x, size / 2, z], size: [size, size, size], color, solid: true, slime: more }) as Entity;
+    ({ id, label, shape: 'box', position: [x, size / 2, z], size: [size, size, size], color, solid: true, slime: more, life: { breath: 1, blink: true } }) as Entity;
   const room = demoRoom(personnagesPlan(), 'personnages', 'Personnages', {
     spawn: [1.2, 0, 6],
     settings: { capabilities: { lamp: 'start', jump: 'start', laser: 'start' } },
     entities: structure => {
       const { put, add, entities } = content(structure);
-      put('kit:quadruped', CAST.dog, 'Robot chien', [4, 4.6], { companion: { range: 1.8, watch: true }, route: { points: [[2.2, 0, 0]], speed: 0.6, dwell: 2, mode: 'cycle' } });
+      put('kit:quadruped', CAST.dog, 'Robot chien', [4, 4.6], { companion: { range: 1.8, watch: true }, life: { breath: 1, plays: ['shake', 'sniff'], every: 10 }, route: { points: [[2.2, 0, 0]], speed: 0.6, dwell: 2, mode: 'cycle' } });
       put('clerk', CAST.clerk, 'CLERK', [2.4, 1.1]);
       put('z-pet', CAST.pet, 'Z-PET', [5.6, 1.1]);
       put('kit:robot-vacuum', CAST.vacuum, 'Robot aspirateur', [4, 6.9], { route: { points: [[3, 0, 0]], speed: 0.4, dwell: 1, mode: 'cycle' } });

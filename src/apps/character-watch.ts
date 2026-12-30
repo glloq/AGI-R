@@ -1,7 +1,7 @@
 import { builtMoves } from '../content/built-moves';
 import { askedMode, leftOut, modePassages, modesOf } from '../content/character-modes';
 import { ownClips } from '../content/characters';
-import { GOES, RESTS } from '../content/own-moves';
+import { GOES, RESTS, standIns } from '../content/own-moves';
 import { conditionText, reactionsOf, termText, triggerText } from '../content/reaction-words';
 import type { Condition, Reaction } from '../content/reactions';
 import type { Entity } from '../content/room';
@@ -57,7 +57,7 @@ export class CharacterWatch {
   constructor(readonly world: World, readonly entity: Entity) {
     const { room } = world, modes = modesOf(room, entity);
     this.names = new Map(builtMoves(entity).map(({ id, label }) => [id, label]));
-    const stands = new Set([entity.moves, ...Object.values(entity.modeTraits ?? {}).map(({ moves }) => moves)].flatMap(moves => Object.values(moves ?? {})));
+    const stands = standIns(entity);
     this.clips = new Map(ownClips(room, entity.id).filter(({ id }) => !stands.has(id)).map(({ id, label }) => [id, label]));
     this.about = new Set([
       ...reactionsOf(room, entity.id).map(({ reaction }) => reaction.id),

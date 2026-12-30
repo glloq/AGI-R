@@ -35,6 +35,8 @@ import type { CLERK_SOUNDS } from '../content/sound-cues';
 import type { Companions } from './companions';
 import type { ClerkHost, Clerks } from './clerks';
 import type { ZPetHost, ZPets } from './z-pets';
+import type { ClerkGesture } from '../content/clerk-gestures';
+import type { CompanionGesture } from '../content/companion';
 import type { ZPetGesture } from '../content/z-pet';
 import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
@@ -3123,6 +3125,7 @@ export class World {
       room: this.room, animation, companions: this.companions, slimes: this.slimes, get seconds() { return seconds(); },
       clerk: id => this.clerks.show(id), zPet: id => this.zPets.show(id), traits: entity => this.traits(entity),
       locate: entity => this.slimes?.actor(entity.id)?.at ?? this.position(entity),
+      gesture: ({ id }, gesture) => (this.companions?.order(id, gesture as CompanionGesture, this.ownMoves?.lasts(id, gesture)) ?? false) || this.clerks.order(id, { gesture: gesture as ClerkGesture }) || this.zPets.order(id, { gesture: gesture as ZPetGesture }),
     };
   }
 

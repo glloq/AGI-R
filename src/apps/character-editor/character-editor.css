@@ -91,3 +91,12 @@
 .char-trials button[aria-pressed="true"] { background: #2d6b62; }
 .char-right .char-trial { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
 .char-trial h2, .char-trial h3, .char-trial p { margin: 0; }
+/* « Variantes »: a number each; « Regard et repos ». */
+.char-variants { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .88rem; }
+.char-variants span { margin-right: auto; color: var(--muted); }
+.studio-shell[data-characters] .char-variants button { width: auto; min-height: 28px; padding: 2px 9px; }
+.char-variants button[aria-pressed="true"] { background: #5a8da8; color: #0c151b; font-weight: 700; }
+.char-life { display: grid; gap: 8px; }
+.char-life h3, .char-life .char-sub { margin: 4px 0 0; }
+.char-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message::before { content: '« Modifier ce mouvement », à droite, ouvre ses étapes ici.'; }

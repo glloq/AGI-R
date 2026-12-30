@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three';
+import type { Life } from '../../content/character-life';
 import { COMPANION_GESTURES, type CompanionGesture } from '../../content/companion';
 import { jointShare, jointTitle, jointValue, QUADRUPED_JOINTS } from '../../content/kit-joints';
 import type { PartKeys } from '../../content/animation/edit';
@@ -207,6 +208,8 @@ export class QuadrupedBody {
   /** How much of its look is on R-01, and where it looks (°). */
   private watching = 0;
   private readonly look = [0, 0];
+  /** How high its breath lifts it now (m). */
+  private air = 0;
 
   /** `has`: the joints a copy made in Meshs still has; its feet stay on the ground without the others. */
   constructor(private readonly has?: ReadonlySet<string>, private readonly limits: () => KitRigSpec['limits'] = () => undefined) { this.solve(REST, undefined, 0, this.values); }
@@ -223,7 +226,7 @@ export class QuadrupedBody {
 
   private solve(motion: Motion, gesture: CompanionGesture | undefined, t: number, out: number[]) {
     out.fill(0);
-    out[0] = walkBob(motion);
+    out[0] = walkBob(motion) + this.air * (1 - motion.going);
     out[HEAD] = this.watching * this.look[0]!;
     out[HEAD + 1] = this.watching * this.look[1]!;
     const tracks = gesture ? Object.entries(GESTURES[gesture].tracks) : [];
@@ -250,13 +253,14 @@ export class QuadrupedBody {
    * One instant; true when it has to be drawn again. `passed`: seconds since the last one (0 while a
    * clip is scrubbed: the pose follows at once); `robot`: where R-01 is when its head follows it.
    */
-  update(motion: Motion, passed: number, robot: Vector3 | undefined, asked: AskedGesture | undefined) {
-    const ease = passed > 0 ? 1 - Math.exp(-passed * 6) : 1;
+  update(motion: Motion, passed: number, robot: Vector3 | undefined, asked: AskedGesture | undefined, life?: Life) {
+    const ease = passed > 0 ? 1 - Math.exp(-passed * 6 * (life?.turn ?? 1)) : 1, reach = life?.reach ?? 80;
+    this.air = life?.breath ? Math.sin(motion.seconds * 2 * Math.PI / 3) * 0.006 * life.breath : 0;
     this.watching += ((robot ? 1 : 0) - this.watching) * ease;
     if (this.watching < 0.005) this.watching = 0;
     if (robot) {
       const away = Math.hypot(robot.x, robot.z - NECK[2]);
-      const yaw = clamp(Math.atan2(robot.x, robot.z - NECK[2]) * deg, -80, 80), pitch = clamp(Math.atan2(robot.y + EYES - NECK[1], Math.max(0.2, away)) * deg, -40, 40);
+      const yaw = clamp(Math.atan2(robot.x, robot.z - NECK[2]) * deg, -reach, reach), pitch = clamp(Math.atan2(robot.y + EYES - NECK[1], Math.max(0.2, away)) * deg, -40, 40);
       this.look[0]! += (yaw - this.look[0]!) * ease;
       this.look[1]! += (pitch - this.look[1]!) * ease;
     }

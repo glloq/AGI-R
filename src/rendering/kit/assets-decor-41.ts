@@ -179,7 +179,8 @@ class ZPetRig implements KitRig {
     robot.z -= EYES[2];
     const aside = Math.atan2(robot.x, robot.z);
     if (Math.abs(aside) > BEHIND) return;
-    this.wanted.set('regard-cote', 100 * clamp(aside / ASIDE)).set('regard-haut', 100 * clamp(Math.atan2(robot.y, Math.hypot(robot.x, robot.z)) / UP));
+    const reach = 100 * Math.min(1, (pet.reach ?? 90) * DEGREE / ASIDE);
+    this.wanted.set('regard-cote', Math.min(reach, Math.max(-reach, 100 * aside / ASIDE))).set('regard-haut', 100 * clamp(Math.atan2(robot.y, Math.hypot(robot.x, robot.z)) / UP));
   }
 
   update(object: Object3D, seconds: number, work?: RigWork) {

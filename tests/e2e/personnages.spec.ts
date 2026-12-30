@@ -329,3 +329,32 @@ test('Personnages : essayer une réaction sur place, puis suivre le personnage p
   await followed.locator('[data-test="character-edit"]').click();
   await expect(page.locator('[data-character="chien"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
 });
+
+test('Personnages : son regard et son repos, une variante tirée au hasard, et l’image de chaque étape', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="chien"]').click();
+  // Its walk of the author: a picture on each step, the timeline folded until it is asked for.
+  await page.locator('[data-character-modify]').click();
+  await page.locator('[data-character-variant-add]').click();
+  await expect(page.locator('[data-character-variants] [data-character-variant]')).toHaveCount(2);
+  await expect(page.locator('[data-anim-step-picture]').first()).toHaveAttribute('data-drawn', '', { timeout: 30_000 });
+  const body = page.locator('[data-anim-body]');
+  await expect(body).toBeHidden();
+  await page.locator('[data-anim-steps-fine]').click();
+  await expect(body).toBeVisible();
+  await page.locator('[data-anim-steps-fine]').click();
+  await expect(body).toBeHidden();
+  // What it does when nothing happens: chosen, then seen live.
+  await page.locator('[data-character-behaviour="@life"]').click();
+  const life = page.locator('[data-character-life]');
+  await expect(life.locator('[data-character-life-play="shake"]')).toBeChecked();
+  await life.locator('[data-character-life-play="shake"]').uncheck();
+  await expect(page.locator('[data-character-behaviour="@life"]')).toContainText('1 tic');
+  await life.locator('[data-character-life-watch]').selectOption('slime');
+  await expect(page.locator('[data-character-behaviour="@life"]')).toContainText('suit un objet');
+  await life.locator('[data-character-life-see]').click();
+  await expect(page.locator('[data-character-trial-sheet]')).toBeVisible({ timeout: 30_000 });
+});

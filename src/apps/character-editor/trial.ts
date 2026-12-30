@@ -2,7 +2,7 @@ import type { Entity, Room } from '../../content/room';
 import type { AnimationEditor } from '../animation-editor';
 import { watchView } from '../character-watch-view';
 import { button, el, hint } from '../dom';
-import { Stage, TRIAL_SECONDS, trialsOf, type TrialId } from './stage';
+import { Stage, TRIAL_SECONDS, trialLabel, trialsOf, type TrialId } from './stage';
 
 /** « Essayer » (docs/238 § 2): the trial running in the view, and what it says at the right. */
 export interface TrialHost {
@@ -54,6 +54,7 @@ export function trialPanel(host: TrialHost) {
   return {
     get on() { return now !== undefined || failed !== undefined; },
     stop: () => { failed = undefined; host.animation()?.stage(undefined); now = undefined; },
+    start,
     /** The buttons of the list. */
     line(entity: Entity, room: Room, mode: string | undefined): HTMLElement {
       const box = el('div', { className: 'char-trials' });
@@ -79,7 +80,7 @@ export function trialPanel(host: TrialHost) {
       const again = button('Recommencer', () => { const room = host.room(), one = room?.entities.find(item => item.id === entity.id); if (room && one) start(one, room, mode, id); }, 'Le même essai, depuis le début');
       again.className = 'primary';
       again.dataset.characterTrialAgain = '';
-      box.append(el('h2', {}, `Essai : ${trialsOf(entity).find(trial => trial.id === id)?.label ?? ''}${mode === undefined ? '' : `, « ${mode} »`}`), view.now, view.sees, el('div', { className: 'char-open-actions' }, again, quit), el('h3', {}, 'Ce qui s’est passé'), view.log, view.quiet, view.waits);
+      box.append(el('h2', {}, `Essai : ${trialLabel(id)}${mode === undefined ? '' : `, « ${mode} »`}`), view.now, view.sees, el('div', { className: 'char-open-actions' }, again, quit), el('h3', {}, 'Ce qui s’est passé'), view.log, view.quiet, view.waits);
       return [box];
     },
   };

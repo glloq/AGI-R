@@ -25,7 +25,8 @@ describe('Essayer un personnage sans lancer le niveau (docs/238 § 2)', () => {
     expect(JSON.stringify(room)).toBe(before);
   });
   it('R-01 approche : le chien donne la patte, le slime se met en colère et dit pourquoi', () => {
-    expect(run(room, CAST.dog, 'near').texts).toEqual(['Attendre', 'Donner la patte', 'Attendre']);
+    // Then its little movements, now and then.
+    expect(run(room, CAST.dog, 'near').texts.slice(0, 3)).toEqual(['Attendre', 'Donner la patte', 'Attendre']);
     const { texts } = run(room, CAST.slime, 'near', undefined, 6);
     expect(texts).toContain('Passe en « En colère » : il voit R-01');
     expect(texts).toContain('Toucher R-01');

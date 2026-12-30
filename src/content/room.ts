@@ -96,6 +96,15 @@ const flag = (value: boolean) => z._default(z.boolean(), value);
 const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+/** What a character looks at and does by itself (PERS-B, docs/238 § 4). */
+const lifeSchema = z.strictObject({
+  /** The object it looks at instead of R-01; how fast its look turns (1: as made), how far aside (°). */
+  watch: z.optional(id), turn: z.optional(num(0.2, 4)), reach: z.optional(num(0, 90)),
+  /** How much it breathes (1: a little), and whether it blinks. */
+  breath: z.optional(num(0, 3)), blink: z.optional(z.literal(true)),
+  /** About how long between two of its little movements (s), and which ones: gestures of its own, or animations. */
+  every: z.optional(num(2, 120)), plays: z.optional(list(id, 1, 8)),
+});
 /** What a « Calculer » block does with its two numbers (v31). */
 export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as const;
 /** How a timer answers its input (v31). */
@@ -2035,11 +2044,16 @@ export const roomDocumentSchema = z.strictObject({
     modes: z.optional(id),
     /** Its own version of the movements it has by itself: the animation played in place of each (`own-moves.ts`). */
     moves: z.optional(z.record(id, id)),
+    /** Other versions of a movement: each time it does it, one of them or its first version, at random. */
+    variants: z.optional(z.record(id, list(id, 1, 4))),
+    /** Its look and its rest (docs/238 § 4, `character-life.ts`). */
+    life: z.optional(lifeSchema),
     /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */
     modeTraits: z.optional(z.record(text(1, 30), z.strictObject({
       /** How far its joints go; those left out as in `limits`. */
       limits: z.optional(z.record(id, z.tuple([num(-360, 360), num(-360, 360)]))),
       moves: z.optional(z.record(id, id)),
+      life: z.optional(lifeSchema),
       /** Its speed, times that of its sheet, on its route or after R-01; 0: it stays where it is. */
       speed: z.optional(num(0, 3)),
       /** A slime: another temper than that of its sheet; its cannons shut. */
