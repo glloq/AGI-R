@@ -1,4 +1,4 @@
-import { musicSeconds, type Music, type MusicInstrument } from '../../content/music';
+import { musicSeconds, trackHeard, type Music, type MusicInstrument } from '../../content/music';
 import { readNotes, type MusicNote } from '../../content/music-notes';
 import type { PcmCache } from '../pcm-cache';
 import { FULL, LIGHT, makeSample, sampleShape, takeOf, type Grain, type Take } from './instruments';
@@ -12,12 +12,14 @@ export interface MusicLevel {
   readonly muffled: boolean;
   /** Seconds since the music began (a loop goes round by itself). */
   readonly at: number;
+  /** How far the player is (MUSIQUE-5): the tracks that wait for more are silent. Absent: all play. */
+  readonly stage?: number | undefined;
   /** Lighter instruments and fewer voices. */
   readonly light?: boolean;
 }
 
 interface Voice { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly start: number; readonly level: number; /** When the key is let go. */ off: number; end: number }
-interface Lane { readonly instrument: MusicInstrument; readonly notes: readonly MusicNote[]; readonly out: GainNode; next: number }
+interface Lane { readonly instrument: MusicInstrument; readonly notes: readonly MusicNote[]; readonly out: GainNode; next: number; /** Its notes are played: a track that waits takes no voice. */ heard: boolean }
 /** One piece being played: its tracks, its echo, its loudness. */
 interface Playing {
   readonly music: Music;
@@ -43,6 +45,8 @@ const EVERY = 250;
 /** A music that is no longer heard fades out over about this long (s). */
 const FADE = 0.8;
 const SILENT = 0.005;
+/** A track enters or leaves with the player's progress over about three times this (s). */
+const LAYER = 0.6;
 
 /** Place in the stereo field and share of the echo of a track. */
 const placeOf = (instrument: MusicInstrument, index: number) => instrument === 'batterie' ? { pan: 0, echo: 0.06 }
@@ -189,8 +193,8 @@ export class MusicEngine {
         nodes.push(echo);
       }
       nodes.push(lane);
-      lane.gain.value = 0;
-      return { instrument: track.instrument, notes: readNotes(track.notes), out: lane, next: 0 };
+      lane.gain.value = trackHeard(track, level.stage) ? track.gain ?? 1 : 0;
+      return { instrument: track.instrument, notes: readNotes(track.notes), out: lane, next: 0, heard: trackHeard(track, level.stage) };
     });
     const length = musicSeconds(music);
     const at = music.loop ? level.at % length : level.at;
@@ -208,7 +212,14 @@ export class MusicEngine {
     const now = this.context.currentTime;
     playing.out.gain.setTargetAtTime(level.gain * LOUDNESS, now, 0.12);
     playing.send.gain.setTargetAtTime(level.music.echo ?? 1, now, 0.05);
-    level.music.tracks.forEach((track, index) => playing.lanes[index]?.out.gain.setTargetAtTime(track.muted ? 0 : track.gain ?? 1, now, 0.02));
+    // A track that waits for the player fades; the author's own changes are heard at once.
+    level.music.tracks.forEach((track, index) => {
+      const lane = playing.lanes[index];
+      if (!lane) return;
+      lane.heard = trackHeard(track, level.stage);
+      const layered = level.stage !== undefined && (track.from !== undefined || track.until !== undefined);
+      lane.out.gain.setTargetAtTime(lane.heard ? track.gain ?? 1 : 0, now, layered ? LAYER : 0.02);
+    });
     if (playing.muffled !== level.muffled) {
       playing.muffled = level.muffled;
       playing.out.disconnect();
@@ -241,7 +252,7 @@ export class MusicEngine {
       if (at >= until) return;
       first.next++;
       // Too late (the page was asleep): better skipped than played off the beat.
-      if (at >= now - 0.02) this.play(first, note, Math.max(at, now), note.length * beat);
+      if (first.heard && at >= now - 0.02) this.play(first, note, Math.max(at, now), note.length * beat);
     }
   }
 

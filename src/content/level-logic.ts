@@ -280,7 +280,7 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   for (const item of spokenLines) for (const id of textMemories(item.text)) add(readers, id, item.where);
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
-  for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (affichée)`);
+  for (const entity of room.entities) for (const id of shownMemories(entity)) add(readers, id, `${quoted(entity.label)} (${entity.mechanism?.type === 'speaker' ? 'musique' : 'affichée'})`);
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
   const memoryLines: LogicLine[] = memories.map(memory => {
     const w = writers.get(memory.id) ?? [];

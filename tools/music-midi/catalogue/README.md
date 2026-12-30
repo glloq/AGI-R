@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-75 boucles et 79 signaux joués une fois. Les 154 fichiers originaux totalisent 353 097 octets, sans aucun échantillon audio. Ces sources sont hors du jeu. Le Lab les propose toutes : **Sons → un haut-parleur → Choisir une musique prête** ([docs/185](../../../docs/185-musiques-pretes.md)). Une entrée ajoutée à `catalogue.json`, avec son `ambiance`, y apparaît seule.
+82 boucles et 79 signaux joués une fois. Les 154 fichiers originaux totalisent 353 097 octets, sans aucun échantillon audio. Ces sources sont hors du jeu. Le Lab les propose toutes : **Sons → un haut-parleur → Choisir une musique prête** ([docs/185](../../../docs/185-musiques-pretes.md)). Une entrée ajoutée à `catalogue.json`, avec son `ambiance`, y apparaît seule.
 
 ## Importer à la main
 
@@ -69,6 +69,11 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [La Galerie neuronale](09-accueil-exposition/galerie-neuronale.mid) | Exposition · ambiance technologique | 90 | Salon + réglages | Boucle |
 
 **Le Bal des automates — Cadence** : arrangement dense en 6/8, même mélodie, basse syncopée, contre-accords d’orgue et batterie renforcée. Les quatre pistes restent compatibles avec le moteur, mais le profil Éco (8 voix) peut omettre des notes en cas de polyphonie ; comparer les deux profils à l’écoute. Les morceaux restent hors du bundle du jeu.
+
+
+## Évolutives, par couches (lot MUSIQUE-5)
+
+Sept morceaux de l'auteur, branche `MidiCompoCouche` : quatre pistes écrites pour tenir seules ou ensemble, à faire entrer une par une avec le joueur ([docs/243](../../../docs/243-musique-qui-evolue.md)). Leurs timbres d'origine n'existent pas tous dans le moteur : les instruments du catalogue sont les plus proches.
 
 
 ## Jingles MIDI de réaction (lot 1)
@@ -212,3 +217,10 @@ Deux boucles avec effet de Shepard discret intégré dans la progression harmoni
 | [Galop des pistons](15-bal-helicoidal/galop-pistons.mid) | Bal des automates · galop 6/8 | 156 | Boucle |
 | [Polka pneumatique](15-bal-helicoidal/polka-pneumatique.mid) | Bal des automates · polka 2/4 | 144 | Boucle |
 | [Tango des automates](15-bal-helicoidal/tango-automates.mid) | Bal des automates · tension dansante | 116 | Boucle |
+| [Contretemps](16-couches/contretemps.mid) | Couches · Duo de cordes et vents · 6/8 | 135 | Salon + réglages | Boucle |
+| [Déclic](16-couches/declic.mid) | Couches · Réflexion à quatre voix · 6/8 | 135 | Salon + réglages | Boucle |
+| [Bascule entraînante](16-couches/bascule-entrainante.mid) | Couches · Danse à trois temps · 6/8 | 135 | Salon + réglages | Boucle |
+| [Luciole](16-couches/luciole-normale.mid) | Couches · Nocturne léger · 6/8 | 120 | Salon + réglages | Boucle |
+| [Quart de nuit](16-couches/quart-de-nuit-z4.mid) | Couches · Fusion feutrée · 4/4 | 100 | Atelier + réglages | Boucle |
+| [Le Bureau des anomalies](16-couches/bureau-des-anomalies.mid) | Couches · Valse bancale · 3/4 | 120 | Salon + réglages | Boucle |
+| [Pause réglementaire](16-couches/pause-reglementaire.mid) | Couches · Salle d’attente · bossa | 92 | Salon + réglages | Boucle |

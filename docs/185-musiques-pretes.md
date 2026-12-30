@@ -6,8 +6,8 @@ Lots MUSIQUE-3 et MUSIQUE-4, demandes de greg du 2026-12-24 et du 2026-12-28. D�
 
 Atelier Sons, un haut-parleur choisi, bloc **Musique** → **Choisir une musique prête** :
 
-- les 154 musiques du [catalogue](../tools/music-midi/catalogue/README.md), rangées par ambiance (accueil, atelier, énigme, tension, fête… et 13 familles de signaux) ;
-- deux parties séparées, **Musiques d'ambiance** (75, en boucle, 7 ambiances) et **Petits sons de réaction** (79, joués une fois, moins de 4 secondes, 13 familles), chacune filtrable par **Tout / Ambiance / Réactions** ;
+- les 161 musiques du [catalogue](../tools/music-midi/catalogue/README.md), rangées par ambiance (accueil, atelier, énigme, tension, fête… et 13 familles de signaux) ;
+- deux parties séparées, **Musiques d'ambiance** (82, en boucle, 8 ambiances) et **Petits sons de réaction** (79, joués une fois, moins de 4 secondes, 13 familles), chacune filtrable par **Tout / Ambiance / Réactions** ;
 - une recherche sur le titre, l'ambiance et le genre, sans tenir compte des accents ;
 - le triangle fait écouter la musique sans rien changer au niveau ; un second clic l'arrête ;
 - un clic sur le titre la met dans le haut-parleur et la fait entendre, avec les instruments, les volumes, l'écho, le tempo et la lecture prévus par son auteur. « Annuler » la retire.

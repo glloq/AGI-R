@@ -54,9 +54,10 @@ export function fitLine(line: string, most: number): string {
   return next;
 }
 
-/** The memories an object of the level shows: a sign with a value in its text, a counter tied to one. */
+/** The memories an object of the level shows: a sign with a value in its text, a counter tied to one, a music that follows one. */
 export function shownMemories(entity: { readonly mechanism?: { readonly type: string } | undefined }): string[] {
-  const mechanism = entity.mechanism as { readonly type: string; readonly content?: string; readonly text?: string; readonly memory?: string } | undefined;
+  const mechanism = entity.mechanism as { readonly type: string; readonly content?: string; readonly text?: string; readonly memory?: string; readonly music?: { readonly follow?: string | undefined } } | undefined;
   if (mechanism?.type === 'count') return mechanism.memory ? [mechanism.memory] : [];
+  if (mechanism?.type === 'speaker') return mechanism.music?.follow ? [mechanism.music.follow] : [];
   return mechanism?.type === 'decal' && mechanism.content === 'text' ? textMemories(mechanism.text) : [];
 }

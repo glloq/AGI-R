@@ -781,6 +781,15 @@
 .music-track select:last-child:nth-child(5) { grid-column: 1 / -1; }
 .music-track input[type="range"] { width: 90px; }
 .music-track button { justify-content: center; }
+.music-track > :is(.music-layer, .hint) { grid-column: 1 / -1; margin: 0; }
+.music-layer { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.music-layer label { display: flex; align-items: center; gap: 6px; }
+.music-layer input { width: 64px; }
+.music-evolution { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.music-evolution > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.music-evolution select { min-width: 0; width: 100%; }
+.music-evolution > .hint { margin: 0; }
+.music-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* A long list of sources never squeezes the tabs above it (docs/140). */
 .sound-left > .studio-left-tabs { flex: none; }
 .music-library { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
