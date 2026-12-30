@@ -8,7 +8,6 @@ import type { MeshDraft } from '../../loading/mesh-asset-store';
 import type { MeshAsset } from '../../content/mesh-asset';
 import type { Entity } from '../../content/room';
 import { kitAssetFor, kitColors } from '../../content/asset-kit';
-import { mobileRobot } from '../../content/mobile-robots';
 import { kitEnds, publishedEnds, refitParts, type PartEnds } from '../../content/clerk-copy';
 import { puppetIn, puppetOf } from '../../content/puppets';
 import { knownModel } from '../../content/model-pieces';
@@ -939,12 +938,12 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         const made = machineAsset(kit, newAssetId(), nowIso(), {
           size: localSize(entity), color: entity.color, solid: entity.solid === true, ...(mechanism?.type === 'part-source' ? { shape: mechanism.shape } : {}),
         });
-        const follows = mechanism?.type === 'part-arm' || (!!entity.route && !!mobileRobot(entity) && kit !== 'quadruped');
+        const follows = mechanism?.type === 'part-arm';
         return opened(undefined, () => {
           model.open(made.asset, false);
           if (puppetIn(made.asset.config.parts)) return [puppetSaid(made.asset), ...made.notes, `« Publier » : « ${name} » prendra ce modèle, ${kit === 'clerk-station' ? 'son guichet, ' : kit === 'quadruped' ? 'sa marche, ' : ''}ses gestes et ses animations suivront.${forWhom}`].join(' ');
           return [`Copie éditable de « ${kitAssets[kit].label} » : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips).`, ...made.notes,
-            follows ? `« ${name} » garde son modèle : le jeu le fait suivre ${mechanism?.type === 'part-arm' ? 'les pièces de la ligne' : 'son trajet'}. « Publier » en fait un modèle du catalogue.` : `« Publier » : « ${name} » prendra le nouveau modèle et bougera comme avant.${forWhom}`].join(' ');
+            follows ? `« ${name} » garde son modèle : le jeu le fait suivre les pièces de la ligne. « Publier » en fait un modèle du catalogue.` : `« Publier » : « ${name} » prendra le nouveau modèle et bougera comme avant.${forWhom}`].join(' ');
         }, { follows });
       }
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);

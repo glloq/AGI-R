@@ -6,6 +6,7 @@ import { QUADRUPED_PARTS } from '../../content/quadruped-parts';
 import { MACHINE_JOINTS, type MachineJoint } from '../../content/machine-joints';
 import { isBodyJoint } from '../../content/body-joints';
 import { BodyDrive } from './body-drive';
+import { CopyTravel } from './copy-travel';
 import { JointDrive } from './joint-drive';
 import { Mesher, rgb, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
@@ -292,4 +293,4 @@ export const decorLot34Builders = {
   agv: still(agv), 'robot-vacuum': still(vacuum), quadruped: still(quadruped), drone: still(drone),
 } satisfies Partial<Record<KitAssetId, Builder>>;
 
-export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => new Rig(model, id === 'quadruped' ? [] : MACHINE_JOINTS[id as Exclude<keyof typeof models, 'quadruped'>], spec)]));
+export const decorLot34Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => spec.model && id !== 'quadruped' ? new CopyTravel(id, spec) : new Rig(model, id === 'quadruped' ? [] : MACHINE_JOINTS[id as Exclude<keyof typeof models, 'quadruped'>], spec)]));

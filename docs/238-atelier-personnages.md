@@ -136,7 +136,7 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Neuf gestes tout faits** (`content/mobile-gestures.ts`) : saluer, oui, non, sursauter, sautiller, pirouette, regarder autour, trembler, bouder. « + Ajouter un geste tout fait » en fait une animation du niveau, à modifier étape par étape.
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
 - **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
-- Une copie faite dans Meshs n'a pas ces articulations, et ne remarque pas R-01.
+- **Une copie faite dans Meshs** garde tout cela : son trajet, ses quatre articulations, et ses roues ou ses hélices qui tournent quand il avance (`rendering/kit/copy-travel.ts`). « Ouvrir dans Meshs », puis « Publier », la met à la place du robot, même quand il a un trajet. Avant ROBOTS-6, une copie posée sur un trajet glissait sans se tourner : elle fait maintenant face à sa route.
 
 ## 11. Pas encore fait
 
