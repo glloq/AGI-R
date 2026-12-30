@@ -272,7 +272,7 @@ export class Couriers {
 
   /** The way to (x, z): to that very place, or near enough to see R-01 (`loose`). */
   private path(actor: Actor, x: number, z: number, loose = false, from?: Vec3, far = false): Path | undefined {
-    const { entity, robot } = actor, at = from ?? this.host.locate(entity), walker = this.walker(actor, at, from?.[1], loose);
+    const { entity } = actor, at = from ?? this.host.locate(entity), walker = this.walker(actor, at, from?.[1], loose);
     const wide = far || Math.max(Math.abs(x - at[0]), Math.abs(z - at[2])) > SIGHT;
     const points: Point[] = [];
     let full = true;
@@ -737,8 +737,14 @@ export class Couriers {
 
   private home(actor: Actor, seconds: number) {
     const { entity, state, clip } = actor;
-    const { at: offset, turn } = this.engine.routeAt(clip, entity.id, state.head);
-    const [x, y, z] = entity.position;
+    const [x, y, z] = entity.position, whole = this.engine.route(clip)!.whole;
+    let { at: offset, turn } = this.engine.routeAt(clip, entity.id, state.head);
+    // Called off halfway up a ramp, it takes its route up again past it: none leads to the middle of one.
+    const beside = Math.max(entity.size[0], entity.size[2]) / 2 + 0.05;
+    for (let turns = 0; turns < 300 && !actor.robot.flies && leanOn(this.lines(actor), x + offset[0], z + offset[2], y + offset[1] - entity.size[1] / 2, beside); turns++) {
+      state.head = (state.head + 0.1) % whole;
+      ({ at: offset, turn } = this.engine.routeAt(clip, entity.id, state.head));
+    }
     const level = actor.robot.flies ? this.own(actor) : y + offset[1] - entity.size[1] / 2;
     if (this.approach(actor, [[x + offset[0], z + offset[2]]], seconds, { level, from: feet => Math.abs(feet - level) < 0.2 }) !== 'there') return;
     delete state.level;

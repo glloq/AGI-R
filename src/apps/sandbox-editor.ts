@@ -73,6 +73,7 @@ import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
 import { cameraAimSegments } from '../content/camera-aim';
+import { rollingStops } from '../content/rolling-stops';
 import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
@@ -819,17 +820,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
     const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale, driveShares(draft!.settings?.robotDrive, startRobotMode(draft!.settings?.robotModes)));
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const stops = way ? routeStops(way) : [];
+    const drawn = way ? routeStops(way) : [], rolled = way && !main!.slime ? rollingStops(main!, drawn, draft!.entities, way.closed) : drawn.slice(1).map(stop => [stop]);
+    const stops = [[0, 0, 0] as [number, number, number], ...rolled.map(part => part.at(-1)!)];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
-    const route = stops.slice(1).map((stop, index) => ({
-      from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      label: index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
-    }));
+    const route = rolled.flatMap((part, index) => part.map((stop, k) => ({
+      from: lift(k ? part[k - 1]! : stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
+      // Over a slope, one line for each part of the way; its name once.
+      label: k ? '' : index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}${k ? `-${k}` : ''}`,
+    })));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = way?.points ?? [];
     // None while the way is being traced: the clicks are for the next points.
-    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime) } : undefined);
+    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime), raised: points.map((point, index) => stops[index + 1]![1] - point[1]) } : undefined);
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -874,6 +877,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const wayTool = mountWayTool(stage, {
     ray: (x, y) => host.session().edit.ray(x, y),
     grid: () => Number(gridStep.value) || 0.05,
+    height: (id, points) => {
+      const item = draft?.entities.find(other => other.id === id), last = points.at(-1)?.[1] ?? 0;
+      return item && !item.slime ? rollingStops(item, [[0, 0, 0], ...points], draft!.entities).at(-1)?.at(-1)?.[1] ?? last : last;
+    },
     preview: (id, points) => {
       const item = draft?.entities.find(other => other.id === id);
       routeDrag = item && points ? { id, route: { points: [...points], ...(wayOf(item)?.closed ? { closed: true as const } : {}) } } : undefined;

@@ -104,33 +104,18 @@ const greenLights = (gates: readonly { t: number; signal: string }[]): Animation
 const RAMP = 0.5;
 
 /** The objects of the room, whose slopes its robots take. */
-type Around = readonly unknown[];
+export type Around = readonly unknown[];
 /** Where its wheels stand as placed, and the slopes they may take; one that flies has none. */
 interface Ground { readonly at: readonly [number, number, number]; readonly lines: readonly SlopeLine[] }
-function groundOf(traveller: Traveller, robot: MobileRobot, around: Around): Ground | undefined {
+export function groundOf(traveller: Traveller, robot: MobileRobot, around: Around): Ground | undefined {
   const { position, size } = traveller;
   if (robot.flies || !position || !size) return undefined;
   const lines = (around as readonly Entity[]).flatMap(entity => (entity.slope ? slopeLine(entity, robot.legs) ?? [] : []));
   return lines.length ? { at: [position[0]!, position[1]! - size[1]! / 2, position[2]!], lines } : undefined;
 }
 /** The slopes met from one point of a route to the next, both from its place: where along it, how high over its place. */
-const climbs = ({ at, lines }: Ground, from: readonly number[], to: readonly number[]) =>
+export const climbs = ({ at, lines }: Ground, from: readonly number[], to: readonly number[]) =>
   rolls(lines, [at[0] + from[0]!, at[2] + from[2]!], [at[0] + to[0]!, at[2] + to[2]!], at[1] + from[1]!).map(([part, height]) => [part, height - at[1]] as const);
-/**
- * The stops of a robot's route at the height its wheels are at (ROBOTS-7): over a ramp drawn flat, it goes
- * up all the same, and stays up there; between two stops, the points where a slope starts and ends.
- */
-export function rollingStops(traveller: Traveller, stops: readonly (readonly [number, number, number])[], around: Around, closed = false): [number, number, number][][] {
-  const robot = mobileRobot(traveller), ground = robot && groundOf(traveller, robot, around);
-  let at = stops[0]!;
-  return stops.slice(1).map((stop, index) => {
-    const from = at, found = ground ? climbs(ground, from, stop) : [];
-    const last = closed && index === stops.length - 2;
-    at = last ? stop : [stop[0], found.at(-1)?.[1] ?? from[1] + stop[1] - stops[index]![1], stop[2]];
-    return [...found.filter(([part]) => part > 1e-6 && part < 1 - 1e-6).map(([part, y]): [number, number, number] => [from[0] + (stop[0] - from[0]) * part, y, from[2] + (stop[2] - from[2]) * part]), [...at]];
-  });
-}
-
 /**
  * The clip of a mobile robot on its route (lot ROBOTS-1, docs/133): at each point it stops, turns
  * on the spot towards the next one, then speeds up, cruises and slows down. Going by itself, it
@@ -266,7 +251,7 @@ export function nextTour(tours: readonly Tour[], mode: string | undefined, at: n
 }
 
 /** What of an object says how it goes along its route: a mobile robot of the kit, else a platform. */
-type Traveller = Parameters<typeof mobileRobot>[0] & { readonly position?: readonly number[] | undefined; readonly size?: readonly number[] | undefined; readonly courier?: unknown; readonly modeTraits?: Readonly<Record<string, { readonly way?: Omit<ModeWay, 'mode'> | undefined }>> | undefined };
+export type Traveller = Parameters<typeof mobileRobot>[0] & { readonly position?: readonly number[] | undefined; readonly size?: readonly number[] | undefined; readonly courier?: unknown; readonly modeTraits?: Readonly<Record<string, { readonly way?: Omit<ModeWay, 'mode'> | undefined }>> | undefined };
 interface ModeWay { readonly mode: string; readonly points: Route['points']; readonly closed?: true | undefined }
 /** One way in the clip of a robot: the mode it is for (undefined: all the others), when it starts and ends. */
 export interface Tour { readonly mode: string | undefined; readonly from: number; readonly to: number }

@@ -92,7 +92,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 - la valeur d'une mémoire dans un document, un bouton de réponse ou le verso d'une affiche (elle va dans les messages, les affiches de texte et ce que dit une IA) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
-- un robot mobile qui prend une **rampe ou des marches**, ou choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit, par l'ascenseur s'il le faut ([229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) ;
+- un robot mobile qui choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit, par l'ascenseur, une rampe ou un escalier s'il le faut ([217](../217-robots-qui-contournent.md), [229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) ;
 - un tapis à angle libre : ses côtés suivent X ou Z, ses virages font un quart de tour ;
 - le dessin des boîtes de collision d'un mur, d'une rampe, d'un petit objet porté à une main ou d'un objet que R-01 actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;

@@ -17,7 +17,7 @@ Un robot qui suit ou porte (ADR 0301) cherche son chemin sur un seul niveau. À 
 
 - Un réglage de plus par robot ou par ascenseur serait à oublier : poser l'ascenseur suffit.
 - Écarté : une recherche de chemin en trois dimensions. Elle coûterait à chaque pas pour quelques ascenseurs par niveau.
-- Écarté : les rampes et les marches. Le modèle ne s'incline pas ; il flotterait.
+- Écarté : les rampes et les marches. Le modèle ne s'incline pas ; il flotterait. (Revu par l'[ADR 0318](0318-robots-sur-les-pentes.md) : il s'incline.)
 
 ## Conséquences
 

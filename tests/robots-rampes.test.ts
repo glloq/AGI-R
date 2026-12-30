@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { complexeRoom } from '../src/content/maps/complexe';
 import type { Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
-import { rolls, slopeLine } from '../src/content/slope-line';
+import { rollingStops } from '../src/content/rolling-stops';
+import { leanOn, rolls, slopeLine } from '../src/content/slope-line';
 import { World } from '../src/runtime/world';
 
 const box = (id: string, position: number[], size: number[], more: object = {}) => ({ id, label: id, solid: true, color: '#333333', position, size, ...more });
@@ -20,6 +21,7 @@ const place = (world: World, id = 'agv') => world.position(world.room.entities.f
 const run = (world: World, seconds: number, each?: (at: readonly number[]) => void) => { for (let tick = 0; tick < seconds * 30; tick++) { world.step(0, 0, 1 / 30); each?.(place(world)); } };
 const until = (world: World, done: () => boolean, most = 60) => { let time = 0; for (; time < most && !done(); time += 0.5) run(world, 0.5); return time; };
 const count = (world: World, event: string) => world.reactions!.memory(event);
+const orders = (world: World) => (id: string, order: 'follow' | 'return') => (world as unknown as { couriers: { order(id: string, order: string): void } }).couriers.order(id, order);
 const feet = (world: World) => place(world)[1] - 0.1;
 const go = (world: World, x: number, y: number, z: number) => { world.player.splice(0, 3, x, y, z); };
 
@@ -50,6 +52,19 @@ describe('trajet dessiné sur une rampe', () => {
     });
     expect(top).toBeCloseTo(2, 2);
   });
+  it('le Lab dessine ce trajet le long de la pente, et laisse celui d’une plateforme tel quel', () => {
+    const drawn = [[0, 0, 0], [10, 0, 0], [10, 0, 2]] as [number, number, number][], entities = [slope()];
+    const agv = robot({}) as unknown as Entity;
+    const parts = rollingStops(agv, drawn, entities);
+    expect(parts.map(part => part.map(point => point.map(value => +value.toFixed(3))))).toEqual([[[1.5, 0, 0], [8.5, 2, 0], [10, 2, 0]], [[10, 2, 2]]]);
+    expect(rollingStops({ ...agv, model: undefined } as unknown as Entity, drawn, entities)).toEqual([[[10, 0, 0]], [[10, 0, 2]]]);
+  });
+  it('penche dans la pente, peu à peu au pied et au sommet, à plat ailleurs', () => {
+    const lines = [slopeLine(slope() as unknown as Entity)!], lean = (x: number, feet: number) => leanOn(lines, x, 0, feet, 0.25)?.[0] ?? 0;
+    expect(lean(0, 1)).toBeCloseTo(2 / 7, 3);
+    expect(lean(-3.5, 0)).toBeCloseTo(1 / 7, 3);
+    expect([lean(-5, 0), lean(5, 2), lean(0, 0)]).toEqual([0, 0, 0]);
+  });
   it('un trajet qui donne déjà la hauteur du haut est inchangé', () => {
     const world = make([robot({ route: route([[1.5, 0, 0], [8.5, 2, 0], [10, 2, 0]]) }), slope()], [-6, 0, 3], { memories: [], reactions: [] });
     let top = 0;
@@ -67,6 +82,18 @@ describe('robot qui suit R-01 par une pente', () => {
     go(world, -6, 0, 2);
     until(world, () => count(world, 'joins') === 2);
     expect(feet(world)).toBeCloseTo(0, 2);
+  });
+  it('rappelé quand son trajet s’est arrêté en pleine pente, il le reprend plus loin, au bout de la rampe', () => {
+    const world = make([robot({ courier: {}, route: { points: [[10, 0, 0]], mode: 'cycle', speed: 1, dwell: 1 } }), slope()], [-6, 0, 3]);
+    until(world, () => feet(world) > 1);
+    orders(world)('agv', 'follow');
+    until(world, () => count(world, 'joins') === 1);
+    expect(feet(world)).toBeCloseTo(0, 2);
+    orders(world)('agv', 'return');
+    until(world, () => count(world, 'home') === 1);
+    expect(count(world, 'home')).toBe(1);
+    expect(feet(world)).toBeCloseTo(2, 2);
+    expect(until(world, () => feet(world) < 0.01)).toBeLessThan(30);
   });
   it('reprend sa montée après une sauvegarde', () => {
     const world = make([robot({ courier: { start: 'follow', speed: 1 } }), slope()], [6, 2, 1]);
