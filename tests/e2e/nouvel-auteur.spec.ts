@@ -12,8 +12,8 @@ test('Outils : l’outil Pièces est encore là après l’arborescence, un autr
   await rooms.click();
   const kept = async () => {
     await expect(rooms).toHaveAttribute('aria-pressed', 'true');
-    await expect(opened).toContainText('Nouvelle pièce');
-    await expect(opened).not.toContainText('Tracé libre');
+    await expect(opened.getByRole('button', { name: 'Nouvelle pièce' })).toBeVisible();
+    await expect(opened.getByRole('button', { name: 'Tracé libre' })).toBeHidden();
   };
   await kept();
   await page.locator(hooks.leftTab.arborescence).click();
