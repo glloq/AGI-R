@@ -63,6 +63,9 @@ export interface PropertyGroup {
   readonly writers: Writer[];
   /** Pivot of the track that won the last evaluation (rotation, scale). */
   pivot: Vec | undefined;
+  /** Which play won it, and how long its joints take to follow it (s). */
+  play?: number;
+  fade?: number | undefined;
 }
 
 export interface CompiledChannel {

@@ -22,6 +22,8 @@ export interface CompanionHost {
   clear(from: Position, to: Position, ignored: string): boolean;
   /** Out of action in the mode it is in: it minds nobody. */
   out(entity: Entity): boolean;
+  /** R-01 made a noise near enough for it. */
+  hears(entity: Entity, at: readonly number[]): boolean;
   event(entity: string, event: CompanionEvent): void;
 }
 
@@ -92,7 +94,7 @@ export class Companions {
       const away = Math.hypot(player[0]! - at[0]!, player[2]! - at[2]!), level = Math.abs(player[1]! - (at[1]! - entity.size[1] / 2)) < 0.8;
       const close = level && away < config.range + (state.near ? MARGIN : 0);
       item.hidden = close && this.sees(entity, at) ? 0 : item.hidden + seconds;
-      const near = close && (state.near ? item.hidden < LOST : item.hidden === 0);
+      const near = (close && (state.near ? item.hidden < LOST : item.hidden === 0)) || this.host.hears(entity, at);
       if (near !== state.near) {
         state.near = near;
         moved = true;

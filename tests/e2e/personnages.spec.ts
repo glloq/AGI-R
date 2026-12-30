@@ -396,3 +396,34 @@ test('Personnages : combat, fin du personnage et schéma de ses humeurs', async 
   await expect(end).toHaveValue('');
   await expect(page.locator('[data-character-built="sleep"]')).not.toHaveAttribute('data-own', /.+/);
 });
+
+test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape sonore, une copie et sa mémoire', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  const list = page.locator('[data-character-moves]'), sheet = page.locator('[data-character-sheet]');
+  await page.locator('[data-character="boss"]').click();
+  await list.locator('[data-character-behaviour="@nature"]').click();
+  await sheet.locator('[data-character-temper]').selectOption('fierce');
+  await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '10:10');
+  // Changed by hand, it is its author's again.
+  await sheet.locator('[data-character-figure="hears"]').fill('4');
+  await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '10:4');
+  await expect(sheet.locator('[data-character-temper]')).toHaveValue('');
+  // A movement of the last phase: a sound on a step, then a copy for the other slime.
+  await list.locator('.char-modes button', { hasText: 'Phase 3' }).click();
+  await list.locator('[data-character-built="rests"]').click();
+  const steps = page.locator('[data-anim-steps=""]');
+  await steps.locator('[data-anim-step="1"]').click();
+  await steps.locator('[data-anim-step-sound]').selectOption('s:thud');
+  await expect(steps.locator('[data-anim-step="1"]')).toContainText('♪');
+  await sheet.locator('[data-character-copy="move"]').selectOption({ index: 1 });
+  await page.locator('[data-character="slime"]').click();
+  await expect(list.locator('[data-character-built="rests"]')).toContainText('modifié');
+  // What it remembers of R-01: three moods and what leads to each.
+  await page.locator('[data-character="z-pet"]').click();
+  await list.locator('[data-character-mode-ready]').selectOption('remembers');
+  await list.locator('[data-character-behaviour="@map"]').click();
+  await expect(sheet.locator('[data-character-map-mood]')).toHaveCount(3);
+});

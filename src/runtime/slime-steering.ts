@@ -71,6 +71,8 @@ export interface SlimeDecisionInput {
 export interface SlimeDecisionHost {
   /** Called at most once per due decision, only inside range and same area. */
   seesPlayer(): boolean;
+  /** A noise of R-01 reaches it: it goes and looks there, without seeing it. */
+  hearsPlayer?(): boolean;
   /** Short conservative probe. No move or side effects. Include body margin/ground.
    * Position and actual full collision resolution remain the host's responsibility.
    */
@@ -145,6 +147,10 @@ export function updateSlimeSteering(
     s.targetX=playerX;s.targetZ=playerZ;
     const stop=s.mode==='observe'?config.resumeDistance:config.stopDistance;
     s.mode=d2<=stop*stop?'observe':'follow';
+  } else if (host.hearsPlayer?.()) {
+    s.lastSeenTick=tick;
+    s.targetX=playerX;s.targetZ=playerZ;
+    s.mode='search';
   } else if (remembered && distance2(s.targetX-x,s.targetZ-z)>.10*.10) {
     s.mode='search';
   } else {

@@ -1,3 +1,5 @@
+import type { ZPetGesture } from '../../content/z-pet';
+import type { AnimationCue } from '../../content/animation/cues';
 import { gesturePose } from '../../runtime/robot-gesture';
 import { modelOf, stepPictures } from './step-pictures';
 import { gestureBar, stepsBar } from './steps';
@@ -215,6 +217,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const heads = q('[data-anim-heads]');
   /** « Personnages »: the steps of the movement, over its tracks. */
   const steps = stepsBar({ clip: () => clip(), time: () => time, seek: at => { if (preview?.running) preview.pause(); seek(at); }, play: () => q<HTMLButtonElement>('[data-anim-go="play"]').click(), change: (change, text) => changeClip(change, text), picture: (current, at) => { const who = visit?.subject === undefined ? undefined : entityOf(visit.subject); return pictures(who && modelOf(who), [current.tracks, at], () => preview?.seek(current.id, at, prefs.mode)); },
+    sound: (cue, voice) => { if (voice) bench.voice(cue as ZPetGesture); else bench.sound(cue as AnimationCue); }, speaks: () => { const who = visit?.subject === undefined ? undefined : entityOf(visit.subject); return who?.mechanism?.type === 'z-pet'; },
     fine: () => detail, setFine: open => { detail = open; applyLayout(); render(); } });
   q('[data-anim-body]').before(steps.root);
   /** The same for a gesture of R-01, over its pane. */
@@ -228,7 +231,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       robotPane.gestures.open(id, key);
       changeAnimations({ ...animations(), gestures: made }, text);
     },
-    fine: () => fine,
+    fine: () => fine, sound: cue => bench.sound(cue),
     picture: (gesture, at) => {
       const { player, heading, size } = lab.session().world;
       return pictures({ key: '@robot', at: [player[0], player[1] + 0.24, player[2]], size: [0.4, 0.5 * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => lab.session().edit.robotPose(gesturePose(gesture, at)));
@@ -716,6 +719,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (cue.type === 'gesture') robotPane.perform(cue.gesture);
       else if (cue.type === 'react') robotPane.react(cue.mood);
       else if (cue.type === 'sound') bench.sound(cue.cue);
+      else if (cue.type === 'voice') bench.voice(cue.says);
     }
     const running = preview.running;
     if (!running && !wasRunning) return;
@@ -1456,6 +1460,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!sounds.play(cue, performance.now(), volume)) return;
       dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
       dock.dataset.animSoundVolume = String(Math.round(sounds.lastVolume * 100));
+    },
+    voice(says) {
+      if (!prefs.sounds) return;
+      void import('../../audio/z-pet-voice').then(({ zPetSamples, Z_PET_RATE }) => sounds.clip('z-pet', zPetSamples(says, {}, { voice: true, motors: false }), Z_PET_RATE), () => undefined);
     },
     previewMood: mood => robotPane.react(mood),
     automate: select => lab.automate(select),

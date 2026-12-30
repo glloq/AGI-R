@@ -238,16 +238,29 @@ export const readyModes = {
   angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
   broken: { label: 'En marche, puis en panne', title: 'Un événement le met en panne ; il se répare avec E, ou au bout de 10 s' },
   boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Donne aussi le tir laser à R-01' },
+  remembers: { label: 'Se souvient de R-01', title: 'Un mauvais coup le rend méfiant, une aide en fait un ami ; il s’en souvient jusqu’à la fin du niveau, sauvegarde comprise' },
 } as const;
 export type ReadyModes = keyof typeof readyModes;
 export function layModes(room: Room, id: string, ready: ReadyModes): Room {
   const entity = room.entities.find(item => item.id === id);
   if (!entity || modesOf(room, entity)) return room;
-  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ready === 'broken' ? ['En marche', 'En panne'] : ['Calme', 'En colère'];
+  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ready === 'broken' ? ['En marche', 'En panne'] : ready === 'remembers' ? ['Neutre', 'Méfiant', 'Ami'] : ['Calme', 'En colère'];
   const made = addMode(room, id);
   if (!made) return room;
   let next = withMemory(made.room, modesOf(made.room, made.room.entities.find(item => item.id === id))!.memory, memory => ({ ...memory, values: names }));
   const traits = (mode: string, change: Parameters<typeof withTraits>[2]) => { next = withEntity(next, id, item => withTraits(item, mode, change)); };
+  if (ready === 'remembers') {
+    // What R-01 does that hurts, and what helps, as far as this character can tell; the rest is chosen in « Construire ».
+    const known = objectTriggers(entity, room), first = (values: readonly string[]) => values.map(value => known.find(item => item.value === value)).find(item => item !== undefined);
+    const hurt = first(['shot', 'companion-blocked', 'clerk-pestered', 'z-pet-annoyed']), help = first(['clerk-stamps', 'activated', 'companion-leaves', 'courier-delivers', 'slime-loses']);
+    for (const from of ['Neutre', 'Ami']) if (hurt) next = setPassage(next, id, { from, to: 'Méfiant', when: hurt.make() });
+    if (help) next = setPassage(next, id, { from: 'Neutre', to: 'Ami', when: help.make() });
+    // Forgiven: it takes a help, then another to be a friend.
+    if (help) next = setPassage(next, id, { from: 'Méfiant', to: 'Neutre', when: help.make() });
+    traits('Méfiant', { speed: 1.4, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
+    if (entity.slime) for (const mode of ['Neutre', 'Ami']) traits(mode, { temper: 'curious', ...(entity.slime.laser ? { laser: false as const } : {}) });
+    return next;
+  }
   // A blow: a laser shot where the level has one, else what it notices first.
   const own = objectTriggers(entity, room), blow = (ready !== 'angry' ? own.find(({ value }) => value === 'shot') ?? own.find(({ value }) => value === 'slime-touches') : undefined) ?? own[0];
   names.slice(1).forEach((to, index) => { next = setPassage(next, id, { from: names[index]!, to, when: blow ? blow.make() : { after: 8 } }); });

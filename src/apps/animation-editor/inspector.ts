@@ -16,6 +16,7 @@ import { curveComponents, curveRange, trackCurves } from '../../runtime/animatio
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
 import { DRAWN_OPTION, easeField, easeOptions } from './ease-field';
+import { zPetVoices } from './voices';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { shotView } from '../../content/animation/camera-edit';
 import { cameraViewFields } from './camera-fields';
@@ -31,7 +32,7 @@ const SLIME_MOVES: ReadonlySet<string> = new Set(['motion.offset', 'transform.sc
 
 export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
   sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
-  reset: 'Remettre une animation au début', react: 'Réaction du robot', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
+  reset: 'Remettre une animation au début', react: 'Réaction du robot', voice: 'Faire parler un Z-PET', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
 };
 const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
@@ -559,6 +560,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     switch (kind) {
       case 'sound': return { t, do: 'sound', cue: 'click' };
       case 'react': return { t, do: 'react', mood: 'yes' };
+      case 'voice': return { t, do: 'voice', says: 'hello' };
       case 'wait': {
         const source = bench.selected().find(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean') ?? booleanSources()[0];
         return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet du niveau n’émet de signal oui/non à attendre.';
@@ -578,6 +580,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     }, '', locked));
     switch (event.do) {
       case 'sound': box.append(selectField('item.cue', 'Son', event.cue, animationCues.map(cue => [cue, cue] as const), cue => set({ ...event, cue }), '', locked)); break;
+      case 'voice': box.append(selectField('item.says', 'Il dit', event.says, zPetVoices, says => { set({ ...event, says }); bench.voice(says); }, 'La voix du Z-PET que cette animation bouge', locked)); break;
       case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => { set({ ...event, mood }); bench.previewMood(mood); }, '', locked)); break;
       case 'wait':
         box.append(

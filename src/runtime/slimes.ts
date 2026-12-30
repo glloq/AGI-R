@@ -28,6 +28,8 @@ export interface SlimeHost {
   locate(entity: Entity): Position;
   /** Whether a clear sight line joins the two points (the slime itself left out). */
   clear(from: Position, to: Position, ignored: string): boolean;
+  /** R-01 made a noise near enough for it. */
+  hears(entity: Entity, at: readonly number[]): boolean;
   /** Places a slime never enters (holes of the level). */
   readonly holes: readonly Entity[];
   /** SLIME-4: a laser shot of a slime; whether it reached R-01. */
@@ -457,6 +459,7 @@ export class Slimes {
       this.aim[0] = this.host.player[0]; this.aim[1] = this.host.player[1] + this.host.playerHeight() / 2; this.aim[2] = this.host.player[2];
       return this.host.clear(this.eye, this.aim, entity.id);
     },
+    hearsPlayer: () => this.host.hears(this.current.entity, this.current.at),
     canAdvance: (heading: number, distance: number) => {
       this.cost.probes++;
       const { at } = this.current;

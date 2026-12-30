@@ -1,3 +1,4 @@
+import type { ZPetGesture } from '../../content/z-pet';
 import type { RobotStart } from '../../content/animation/robot-start';
 import type { RouteDraft } from './guides';
 import type { ItemSelection } from '../../content/animation/edit';
@@ -127,6 +128,8 @@ export interface Workbench {
   /** Plays a sound cue of a preview (the clip's sounds, a gesture's keys) when sounds are on. */
   /** Plays a cue at a loudness from 0 to 1 (full when absent). */
   sound(cue: AnimationCue, volume?: number): void;
+  /** Has the voice of a Z-PET heard. */
+  voice(says: ZPetGesture): void;
   /** Plays one of R-01's moods once on the robot of the view (a « Réagir » just chosen). */
   previewMood(mood: MoodId): void;
   /** Leaves for the atelier « Orchestrer », with this entity selected in its graph. */

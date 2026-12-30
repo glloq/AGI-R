@@ -1720,6 +1720,11 @@ export function startSession(
       for (const cue of animation.cues) {
         if (cue.type === 'react') react(cue.mood);
         else if (cue.type === 'gesture') gesture(cue.gesture);
+        else if (cue.type === 'voice') {
+          // Said by the Z-PET the clip moves (docs/238 § 8).
+          const tracks = JSON.stringify(world.room.animations?.clips.find(({ id }) => id === cue.clip)?.tracks);
+          for (const pet of world.room.entities) if (isZPet(pet) && tracks?.includes(`"${pet.id}"`)) world.zPetCues.push({ entity: pet.id, gesture: cue.says });
+        }
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }

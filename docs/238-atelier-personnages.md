@@ -105,6 +105,18 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 - **Réparé, réveillé** : c'est un passage d'humeur. CLERK et le Z-PET hors d'action répondent encore à E, pour cela. « En marche, puis en panne » est tout prêt.
 - **Schéma** (`character-editor/mood-map.ts`) : les humeurs, une flèche numérotée par passage, et la phrase de chacun. Un clic sur une humeur l'ouvre ; un clic sur une phrase ouvre ses passages dans Construire.
 
-## 8. Pas encore fait
+## 8. Partager, entendre, se souvenir
+
+- **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
+- **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
+- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
+- **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde, pas d'un niveau à l'autre.
+- **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
+- **Enchaînement** : le fondu depuis la pose d'avant (`clip.fade`, 0,2 s pour un mouvement neuf) et la priorité entre deux mouvements (`clip.priority`). Les robots du kit reprennent déjà en douceur leur pose à eux.
+- **Utilisé dans** (`content/clip-uses.ts`) : chaque endroit qui joue le mouvement, ouvert d'un clic.
+- **Copier vers…** (`content/character-copy.ts`) : un mouvement ou une humeur, vers un personnage du niveau fait des mêmes pièces. Les passages d'une humeur ne suivent pas : ils parlent des objets autour du premier.
+- **Son coût** : triangles du corps, clés de ses mouvements, place dans le fichier du niveau.
+
+## 9. Pas encore fait
 
 Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

@@ -28,6 +28,8 @@ export interface ZPetHost {
   position(id: string): readonly number[];
   /** Out of action in the mode it is in: asleep to everything. */
   out(entity: Entity): boolean;
+  /** R-01 made a noise near enough for it. */
+  hears(entity: Entity, at: readonly number[]): boolean;
   event(entity: string, event: ZPetEvent): void;
   /** It starts a gesture, heard by the page; undefined: it goes quiet at once. */
   sound(entity: string, gesture: ZPetGesture | undefined): void;
@@ -128,7 +130,7 @@ export class ZPets {
 
   private sees({ entity, config }: Item) {
     const { player } = this.host, at = this.host.position(entity.id);
-    return Math.hypot(player[0]! - at[0]!, player[2]! - at[2]!) < config.range && Math.abs(player[1]! - at[1]!) < 1.2;
+    return (Math.hypot(player[0]! - at[0]!, player[2]! - at[2]!) < config.range && Math.abs(player[1]! - at[1]!) < 1.2) || this.host.hears(entity, at);
   }
 
   step(seconds: number) {

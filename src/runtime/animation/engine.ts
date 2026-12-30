@@ -1,3 +1,4 @@
+import type { ZPetGesture } from '../../content/z-pet';
 import { ease } from '../../content/animation/easing';
 import { properties, type AnimationValue } from '../../content/animation/properties';
 import { flowing, placeView, sight, sighted } from '../../content/animation/camera-view';
@@ -53,6 +54,7 @@ export interface AnimationHost {
 
 /** What the session plays for the player: never part of the simulation state. */
 export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string }
+  | { readonly type: 'voice'; readonly says: ZPetGesture; readonly clip: string }
   | { readonly type: 'gesture'; readonly gesture: string; readonly clip: string };
 
 /** Shortest turn from one heading to another (radians). */
@@ -750,6 +752,7 @@ export class AnimationEngine {
     switch (event.do) {
       case 'sound': this.cues.push({ type: 'sound', cue: event.cue, clip }); break;
       case 'react': this.cues.push({ type: 'react', mood: event.mood, clip }); break;
+      case 'voice': this.cues.push({ type: 'voice', says: event.says, clip }); break;
       case 'play': this.play(event.clip); break;
       case 'stop': this.stop(event.clip); break;
       case 'pause': this.pause(event.clip, true); break;
@@ -836,6 +839,8 @@ export class AnimationEngine {
       bestPriority = clip.priority;
       bestOrder = player.order;
       group.pivot = writer.track.pivot;
+      group.play = player.order;
+      group.fade = clip.fade;
       if (typeof value === 'object') {
         out.length = value.length;
         for (let axis = 0; axis < value.length; axis++) out[axis] = value[axis]!;

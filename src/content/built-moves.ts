@@ -103,7 +103,7 @@ export function moveClip(room: Pick<Room, 'animations'>, entity: Pick<Entity, 'i
   let words = `${label} (${name}${mode === undefined ? '' : `, ${mode}`})`;
   const base = words;
   for (let k = 2; room.animations?.clips.some(clip => clip.label === words); k++) words = `${base} ${k}`;
-  const made = newClip(room.animations, words.slice(0, 60), { duration: seconds, end: 'reset', role, owner: entity.id, ...(loop ? { loop: 'loop' as const } : {}), ...(mode === undefined ? {} : { mode }) });
+  const made = newClip(room.animations, words.slice(0, 60), { duration: seconds, end: 'reset', fade: FADE, role, owner: entity.id, ...(loop ? { loop: 'loop' as const } : {}), ...(mode === undefined ? {} : { mode }) });
   return layParts(made, entity.id, keys, seconds, 0, entity.label);
 }
 
@@ -135,6 +135,8 @@ export const castable: readonly { readonly choice: string; readonly name: string
 ];
 
 type Rests = ReadonlyMap<string, number>;
+/** From one movement to the next of a character (s), unless its author says otherwise. */
+export const FADE = 0.2;
 const partTracks = (clip: AnimationClip, entity: string) => clip.tracks.flatMap(track => (track.type === 'keys' && track.property === 'model.part' && track.targets.includes(entity) ? [track] : []));
 /** How far from its rest a movement takes the body, on the whole: what « Ampleur » compares. */
 export function amplitude(clip: AnimationClip, entity: string, rests: Rests): number {

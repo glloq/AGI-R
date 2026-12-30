@@ -265,6 +265,8 @@ const FIERCE_BUMP = 1.1;
 const LANDING_SPEED = 2.8;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
+/** How long a noise of R-01 is heard (s), and through how many floors (m). */
+const NOISE_SECONDS = 1, NOISE_HEIGHT = 2.5;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
 /** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
@@ -978,7 +980,7 @@ export class World {
       stumble: side => { if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++; },
     });
     if (this.room.entities.some(entity => entity.companion)) this.companions = new (family('companions'))(this.room.entities, {
-      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height, out: this.out,
+      player: this.player, locate: entity => this.where(entity, this.companionScratch), height: () => this.body.height, out: this.out, hears: this.hears,
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1, event: (entity, event) => this.reactions?.companion(entity, event),
     });
     if (this.animation && this.room.entities.some(entity => entity.route?.around)) this.detours = new (family('detours'))(this.room.entities, this.animation, {
@@ -3090,7 +3092,7 @@ export class World {
   readonly zPetCues: { readonly entity: string; readonly gesture: ZPetGesture | undefined }[] = [];
   private zPetHost(): ZPetHost {
     return {
-      player: this.player, out: this.out,
+      player: this.player, out: this.out, hears: this.hears,
       input: (id, port) => this.inputValue(id, port),
       position: id => this.position(this.entities.get(id)!),
       event: (entity, event) => this.reactions?.zPet(entity, event),
@@ -3139,11 +3141,18 @@ export class World {
   private paceOf(entity: Entity) { const traits = this.traits(entity); return traits?.out ? 0 : traits?.speed ?? 1; }
   /** Beaten, broken down or asleep in the mode it is in (docs/238 § 7). */
   private readonly out = (entity: Entity) => this.traits(entity)?.out !== undefined;
+  /** When R-01 last made a noise (world s): the boost, a hard landing, a shock (docs/238 § 8). */
+  private noise = -Infinity;
+  /** Whether a character that hears was near enough of it. */
+  private readonly hears = ({ hears }: Entity, at: readonly number[]) => {
+    const since = this.seconds - this.noise;
+    return hears !== undefined && since >= 0 && since < NOISE_SECONDS && Math.hypot(this.player[0] - at[0]!, this.player[2] - at[2]!) < hears && Math.abs(this.player[1] - at[1]!) < NOISE_HEIGHT;
+  };
 
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
-      layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits,
+      layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits, hears: this.hears,
       playerHeight: () => body.height,
       locate: entity => this.where(entity, this.slimeScratch), traits: entity => this.traits(entity),
       event: (entity, event) => {
@@ -3871,6 +3880,7 @@ export class World {
     this.grounded();
     if (falling < -LANDING_SPEED && this.fall === 0) {
       this.landings++;
+      this.noise = this.seconds;
       this.landingSpeed = -falling;
       this.landedEntity = this.contact.entity;
     }
@@ -4611,6 +4621,7 @@ export class World {
     motion.sliding = this.traction.sliding;
     motion.lost = this.traction.lost > 0;
     motion.boost = this.driveBoost;
+    if (this.driveBoost) this.noise = this.seconds;
     motion.teeter = this.teeter;
     motion.tipping = this.tip !== undefined;
     motion.grip = neutral ? 1 : surface.grip * profile.grip;
@@ -4706,6 +4717,7 @@ export class World {
       const lost = way > 0 ? Math.min(1, Math.hypot(lostX, lostZ) / way) : 0;
       if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= this.size.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
+        this.noise = this.seconds;
         this.stats.add('bumps');
         this.sinceBump = 0;
         this.bumpStrength = Math.min(1, 0.3 + 0.7 * lost);

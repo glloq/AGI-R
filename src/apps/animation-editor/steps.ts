@@ -1,5 +1,9 @@
 import { setKey } from '../../content/animation/edit';
-import type { AnimationClip } from '../../content/animation/schema';
+import type { AnimationClip, AnimationEvent, AnimationTrack } from '../../content/animation/schema';
+import { animationCues, type AnimationCue } from '../../content/animation/cues';
+import { cueLabels } from '../../content/animation/words';
+import { trackId } from '../../content/animation/edit';
+import { zPetVoices } from './voices';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { insertGestureKey } from '../../content/animation/gesture-edit';
 import type { RobotGesture } from '../../content/animation/gesture';
@@ -39,15 +43,45 @@ export function addStep(clip: AnimationClip, time: number): AnimationClip {
   }) };
 }
 
-/** The clip without the step at that instant; a joint keeps its only key. */
-export const removeStep = (clip: AnimationClip, time: number): AnimationClip => ({ ...clip, tracks: clip.tracks.map(track => {
+type Heard = Extract<AnimationEvent, { do: 'sound' | 'voice' }>;
+const heard = (event: AnimationEvent): event is Heard => event.do === 'sound' || event.do === 'voice';
+/** What is heard at an instant: a sound of the level, or the voice of a Z-PET. */
+export function soundAt(clip: AnimationClip, time: number): Heard | undefined {
+  for (const track of clip.tracks) if (track.type === 'events') { const found = track.events.find(event => heard(event) && Math.abs(event.t - time) <= SAME); if (found) return found as Heard; }
+  return undefined;
+}
+/** Writes it there, in place of what was; undefined: silence. */
+export function setSound(clip: AnimationClip, time: number, sound: { readonly cue: AnimationCue } | { readonly says: Extract<Heard, { do: 'voice' }>['says'] } | undefined): AnimationClip {
+  const tracks = clip.tracks.flatMap((track): AnimationTrack[] => {
+    if (track.type !== 'events') return [track];
+    const events = track.events.filter(event => !heard(event) || Math.abs(event.t - time) > SAME);
+    return events.length === track.events.length ? [track] : events.length ? [{ ...track, events }] : [];
+  });
+  if (!sound) return { ...clip, tracks };
+  const event = ('cue' in sound ? { t: time, do: 'sound', cue: sound.cue } : { t: time, do: 'voice', says: sound.says }) as AnimationEvent;
+  const own = tracks.find(track => track.type === 'events' && track.enabled && track.events.length < 64);
+  if (!own) return { ...clip, tracks: [...tracks, { id: trackId({ ...clip, tracks }, 'sons'), type: 'events', enabled: true, events: [event] }] };
+  return { ...clip, tracks: tracks.map(track => (track === own && track.type === 'events' ? { ...track, events: [...track.events, event].sort((a, b) => a.t - b.t) } : track)) };
+}
+/** « Son » of a step: silence, the sounds of the level, the voice of a character that has one. */
+function soundPick(value: string, voiced: boolean, change: (value: string) => void) {
+  const pick = el('select', { title: 'Le son joué à cette étape' }, new Option('Sans son', ''), el('optgroup', { label: 'Sons' }, ...animationCues.map(cue => new Option(cueLabels[cue], `s:${cue}`))), ...(voiced ? [el('optgroup', { label: 'Sa voix' }, ...zPetVoices.map(([id, label]) => new Option(label, `v:${id}`)))] : []));
+  pick.value = value;
+  pick.dataset.animStepSound = '';
+  pick.setAttribute('aria-label', 'Son de cette étape');
+  pick.onchange = () => change(pick.value);
+  return pick;
+}
+
+/** The clip without the step at that instant, nor what is heard then; a joint keeps its only key. */
+export const removeStep = (clip: AnimationClip, time: number): AnimationClip => ({ ...clip, tracks: setSound(clip, time, undefined).tracks.map(track => {
   const keys = track.type === 'keys' ? track.keys.filter(({ t }) => Math.abs(t - time) > SAME) : [];
   return track.type === 'keys' && keys.length && keys.length < track.keys.length ? { ...track, keys } : track;
 }) });
 
 const seconds = (t: number) => `${tidy(Math.round(t * 100) / 100).replace('.', ',')} s`;
 /** The steps of the movement open, as cards over its tracks. */
-export function stepsBar(host: { clip(): AnimationClip | undefined; time(): number; seek(time: number): void; play(): void; change(change: (clip: AnimationClip) => AnimationClip, text: string): boolean; /** The character at an instant of the movement. */ picture?(clip: AnimationClip, time: number): HTMLElement | undefined; fine(): boolean; setFine(open: boolean): void }) {
+export function stepsBar(host: { clip(): AnimationClip | undefined; time(): number; seek(time: number): void; play(): void; change(change: (clip: AnimationClip) => AnimationClip, text: string): boolean; /** The character at an instant of the movement. */ picture?(clip: AnimationClip, time: number): HTMLElement | undefined; /** Plays a sound, or the voice of a Z-PET. */ sound(id: string, voice: boolean): void; speaks(): boolean; fine(): boolean; setFine(open: boolean): void }) {
   const root = el('div', { className: 'anim-steps', hidden: true });
   root.dataset.animSteps = '';
   function mark() {
@@ -55,6 +89,8 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
     root.querySelectorAll<HTMLElement>('[data-anim-step]').forEach((card, index) => card.setAttribute('aria-pressed', String(index === at)));
     const remove = root.querySelector<HTMLButtonElement>('[data-anim-step-remove]');
     if (remove) remove.disabled = at < 0 || root.querySelectorAll('[data-anim-step]').length < 3;
+    const sound = root.querySelector<HTMLSelectElement>('[data-anim-step-sound]'), now = clip && at >= 0 ? soundAt(clip, stepsOf(clip)[at]!) : undefined;
+    if (sound) { sound.disabled = at < 0; sound.value = !now ? '' : now.do === 'sound' ? `s:${now.cue}` : `v:${now.says}`; }
   }
   return {
     root,
@@ -68,7 +104,7 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
       const cards = stepsOf(clip).map((t, index) => {
         const card = button('', () => host.seek(t), `Étape ${index + 1}, à ${seconds(t)} : sa pose se règle à droite`);
         const picture = host.picture?.(clip, t);
-        card.append(...(picture ? [picture] : []), el('strong', {}, String(index + 1)), el('small', {}, seconds(t)));
+        card.append(...(picture ? [picture] : []), el('strong', {}, `${index + 1}${soundAt(clip, t) ? ' ♪' : ''}`), el('small', {}, seconds(t)));
         card.dataset.animStep = String(index);
         return card;
       });
@@ -86,10 +122,15 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
         host.change(one => removeStep(one, t), `Étape à ${seconds(t)} retirée.`);
       }, 'Retirer l’étape choisie : le mouvement passe directement de la précédente à la suivante');
       remove.dataset.animStepRemove = '';
+      const sound = soundPick('', host.speaks(), value => {
+        const steps = stepsOf(host.clip() ?? clip), t = steps[stepAt(steps, host.time())], id = value.slice(2);
+        if (t === undefined) return;
+        if (host.change(one => setSound(one, t, !value ? undefined : value.startsWith('s:') ? { cue: id as AnimationCue } : { says: id as (typeof zPetVoices)[number][0] }), value ? `Son de l’étape à ${seconds(t)}.` : 'Étape sans son.') && value) host.sound(id, value.startsWith('v:'));
+      });
       const more = button(host.fine() ? 'Masquer la timeline' : 'Timeline', () => host.setFine(!host.fine()), 'Chaque pièce sur sa ligne, avec ses clés, pour régler plus finement');
       more.dataset.animStepsFine = '';
       more.setAttribute('aria-expanded', String(host.fine()));
-      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${clip.label} »`), el('small', {}, clip.loop === 'none' ? 'une fois' : 'en boucle'), more),
+      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${clip.label} »`), el('small', {}, clip.loop === 'none' ? 'une fois' : 'en boucle'), ...(cards.length ? [sound] : []), more),
         el('div', { className: 'anim-steps-cards' }, ...(cards.length ? cards : [el('small', {}, 'Aucune étape encore : bougez une pièce à droite, elle fait la première.')]), add, remove));
       mark();
     },
@@ -97,7 +138,7 @@ export function stepsBar(host: { clip(): AnimationClip | undefined; time(): numb
 }
 
 /** The same cards for a gesture of R-01: its keys are its steps, its whole pane folded under them. */
-export function gestureBar(host: { seek(key: number): void; play(): void; change(next: RobotGesture | string, text: string, key: number): void; picture?(gesture: RobotGesture, time: number): HTMLElement | undefined; fine(): boolean; setFine(open: boolean): void }) {
+export function gestureBar(host: { seek(key: number): void; play(): void; change(next: RobotGesture | string, text: string, key: number): void; picture?(gesture: RobotGesture, time: number): HTMLElement | undefined; sound(cue: AnimationCue): void; fine(): boolean; setFine(open: boolean): void }) {
   const root = el('div', { className: 'anim-steps', hidden: true });
   root.dataset.animSteps = 'gesture';
   return {
@@ -124,7 +165,12 @@ export function gestureBar(host: { seek(key: number): void; play(): void; change
       const remove = button('Retirer', () => host.change({ ...gesture, keys: keys.filter((_, index) => index !== at) }, `Étape à ${seconds(keys[at]!.t)} retirée.`, Math.max(0, at - 1)), 'Retirer l’étape choisie');
       remove.dataset.animStepRemove = '';
       remove.disabled = keys.length < 3;
-      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${gesture.label} »`), more), el('div', { className: 'anim-steps-cards' }, ...cards, add, remove));
+      const sound = soundPick(keys[at]?.sound ? `s:${keys[at].sound}` : '', false, value => {
+        const cue = value ? value.slice(2) as AnimationCue : undefined;
+        host.change({ ...gesture, keys: keys.map((item, index) => { if (index !== at) return item; const { sound: _sound, volume, ...rest } = item; void _sound; return cue ? { ...rest, sound: cue, ...(volume === undefined ? {} : { volume }) } : rest; }) }, cue ? `Son de l’étape à ${seconds(keys[at]!.t)}.` : 'Étape sans son.', at);
+        if (cue) host.sound(cue);
+      });
+      root.replaceChildren(el('div', { className: 'anim-steps-head' }, see, el('strong', {}, `Les étapes de « ${gesture.label} »`), sound, more), el('div', { className: 'anim-steps-cards' }, ...cards, add, remove));
     },
   };
 }

@@ -4,6 +4,7 @@ import type { PropertyGroup } from '../../runtime/animation/compile';
 import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { AnimationValue } from '../../content/animation/properties';
 import { hexColor } from '../../content/animation/easing';
+import { SLIME_TRAVELS, type SlimeJoint } from '../../content/slime-joints';
 import { followsParent } from '../../content/animation/validate';
 import type { ModelRig } from '../imported-model';
 import type { KitRig } from '../kit/rigs';
@@ -45,6 +46,9 @@ interface MaterialCopy {
   readonly glow: T.Color;
 }
 interface MeshCopy { readonly mesh: T.Mesh; applied: T.Material | T.Material[] }
+
+/** A joint on its way from the pose it had to that of the animation that took it, or back to its rest. */
+interface Fade { play: number | undefined; from: number; at: number; lasts: number; /** How long the last one that held it takes to let go. */ out: number }
 
 interface Bound {
   readonly item: AnimatedItem;
@@ -103,6 +107,9 @@ export class AnimationBinder {
   private dirty = false;
   private seenRevision = -1;
   private seenSeconds = -1;
+  /** Joints with an animation that takes its time (`fade`). */
+  private readonly fades = new Map<PropertyGroup, Fade>();
+  private fading = false;
   /** Values written during the last update (diagnostics). */
   written = 0;
   /** Updates that found nothing to do (the engine did not move and no clip follows world time). */
@@ -205,12 +212,13 @@ export class AnimationBinder {
     this.moved.clear();
     if (!engine || !this.bound.length) return { changed: false, shadows: false };
     // Nothing moved since the last picture: no clip advanced, and none follows world time.
-    if (engine.revision === this.seenRevision && (!engine.ambient || seconds === this.seenSeconds)) {
+    if (!this.fading && engine.revision === this.seenRevision && (!engine.ambient || seconds === this.seenSeconds)) {
       this.skipped++;
       return { changed: false, shadows: false };
     }
     this.seenRevision = engine.revision;
     this.seenSeconds = seconds;
+    this.fading = false;
     let changed = false;
     let shadows = false;
     for (const bound of this.bound) {
@@ -248,7 +256,7 @@ export class AnimationBinder {
       }
       const { walker, slime } = bound.item;
       if (walker?.pose || slime) for (const group of bound.parts) {
-        const written = engine.written(group), value = written ? engine.evaluate(group, this.out) : undefined;
+        const value = this.joint(bound, group, engine, seconds);
         if (value === undefined ? !bound.last.has(group) : same(bound.last.get(group), value)) continue;
         if (typeof value === 'number') { bound.last.set(group, value); walker?.pose?.(group.part ?? '', value); slime?.set(group.part ?? '', value); }
         else { bound.last.delete(group); walker?.release?.(group.part ?? ''); slime?.delete(group.part ?? ''); }
@@ -258,12 +266,12 @@ export class AnimationBinder {
       if (bound.parts.length && bound.item.rig) {
         let posed = false;
         for (const group of bound.parts) {
-          if (!engine.written(group)) {
+          const value = this.joint(bound, group, engine, seconds);
+          if (value === undefined) {
             bound.last.delete(group);
             continue;
           }
           posed = true;
-          const value = engine.evaluate(group, this.out);
           if (same(bound.last.get(group), value)) continue;
           bound.last.set(group, value);
           bound.item.rig.pose(group.part ?? '', typeof value === 'number' ? value : 0);
@@ -278,6 +286,30 @@ export class AnimationBinder {
       }
     }
     return { changed, shadows };
+  }
+
+  /** What an animation wants of a joint now, eased from the pose before when it takes its time; undefined: nothing. */
+  private joint(bound: Bound, group: PropertyGroup, engine: AnimationEngine, seconds: number): AnimationValue | undefined {
+    const written = engine.written(group), value = written ? engine.evaluate(group, this.out) : undefined, play = written ? group.play : undefined;
+    let fade = this.fades.get(group);
+    // Looked at instant by instant in the ateliers: the very keys.
+    if (this.preview || (!fade && !(written && group.fade))) return value;
+    if (!fade) this.fades.set(group, fade = { play: undefined, from: 0, at: 0, lasts: 0, out: 0 });
+    // A body of the kit takes up and leaves its joints smoothly by itself (`kit/joint-drive.ts`): only a slime needs its rest.
+    const travel = bound.item.slime && SLIME_TRAVELS[group.part as SlimeJoint] as readonly number[] | undefined, rest = travel && (travel[2]! - travel[0]!) / (travel[1]! - travel[0]!);
+    if (play !== fade.play) {
+      const last = bound.last.get(group), from = typeof last === 'number' ? last : rest;
+      fade.from = from ?? 0;
+      fade.at = seconds;
+      fade.lasts = from === undefined || (!written && rest === undefined) ? 0 : written ? group.fade ?? 0 : fade.out;
+      fade.out = written ? group.fade ?? 0 : 0;
+      fade.play = play;
+    }
+    const done = fade.lasts > 0 ? (seconds - fade.at) / fade.lasts : 1;
+    // A step back in time: a level taken up from a save.
+    if (done >= 1 || done < 0 || (written && typeof value !== 'number')) { fade.lasts = 0; return value; }
+    this.fading = true;
+    return fade.from + ((written ? value as number : rest ?? 0) - fade.from) * done * done * (3 - 2 * done);
   }
 
   /**
@@ -495,6 +527,8 @@ export class AnimationBinder {
       if (bound.intensity || bound.lightColor || bound.lightOn) this.lights.animate(bound.entity.id, undefined, undefined, undefined);
     }
     this.bound = [];
+    this.fades.clear();
+    this.fading = false;
   }
 
   dispose() {

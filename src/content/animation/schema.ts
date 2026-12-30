@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import { DRAWN, easings, turns, type DrawnCurve } from './easing';
 import { propertyIds } from './properties';
 import { animationCues } from './cues';
+import { zPetGestures } from '../z-pet';
 import { GESTURE_LIMITS, gestureSchema } from './gesture';
 
 /**
@@ -71,6 +72,8 @@ const event = z.discriminatedUnion('do', [
   z.strictObject({ t: time, do: z.literal('sound'), cue: z.enum(animationCues) }),
   z.strictObject({ t: time, do: z.enum(['play', 'stop', 'pause', 'resume', 'reset']), clip: id }),
   z.strictObject({ t: time, do: z.literal('react'), mood: z.enum(animationMoods) }),
+  /** What a Z-PET this clip moves says then: the words of one of its gestures (docs/238 § 8). */
+  z.strictObject({ t: time, do: z.literal('voice'), says: z.enum(zPetGestures) }),
   /** The clip holds at `t` until the signal of `signal` has `value`; after `timeout` seconds it goes on or stops. */
   z.strictObject({ t: time, do: z.literal('wait'), signal: id, value: z._default(z.boolean(), true), timeout: z.optional(num(0.1, 600)), otherwise }),
   /** The clip holds at `t` until clip `clip` is done. */
@@ -230,6 +233,8 @@ export const clipSchema = z.strictObject({
   phase: z._default(time, 0),
   /** Two clips writing one property: the higher priority wins, then the last started. */
   priority: z._default(int(-10, 10), 0),
+  /** Joints: seconds taken to come from the pose before, and to give it back (docs/238 § 6); absent: at once. */
+  fade: z.optional(num(0, 2)),
   /**
    * Clips of one `group` never play together. Starting one while another plays: `interrupt` stops
    * the other, `refuse` ignores the start, `queue` starts when the other is done.

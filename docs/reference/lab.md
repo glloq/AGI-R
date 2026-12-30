@@ -45,6 +45,8 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 - Un mouvement d'origine se modifie : rythme, ampleur, étape par étape et pièce par pièce, pour toutes les humeurs ou une seule. « Revenir à l'original » le rend.
 - **Regard et repos** : ce qu'il regarde, comment il respire, ses petits mouvements de temps en temps. Un mouvement peut avoir des **variantes**, tirées au hasard en jeu.
 - **Combat** : l'avertissement avant un tir, les points faibles, le nombre de tirs encaissés. Dans une humeur, un personnage peut être **vaincu, en panne ou endormi**. **Schéma** montre ses humeurs et ce qui mène de l'une à l'autre.
+- **Son caractère** : partir d'un modèle (peureux, joueur, gardien, agressif), voir de dessus ce qu'il **voit et entend**. Humeurs toutes prêtes, dont « Se souvient de R-01 ».
+- Chaque mouvement dit où il est **utilisé**, se **copie** vers un personnage de mêmes pièces, et chaque étape peut avoir un **son**.
 - **Essayer ici** : R-01 approche, s'en va, touche ou tire, sans lancer le niveau. **Suivre pendant le test…** : ce que fait le personnage, ce qu'il voit et ce qui le retient, à côté du jeu.
 - R-01 : ses réactions et ses gestes, étape par étape ; ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
 - Ce qui déclenche ses animations et le fait changer de mode se règle dans l'inspecteur de **Construire**, avec ses points de déplacement. **Orchestrer** montre tout.
