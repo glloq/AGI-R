@@ -54,7 +54,8 @@ const WARM_AHEAD_MS = 30_000;
 const HEAD_TOP = 0.5;
 /** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
 const ROBOT_ARRIVAL_MS = 1500;
-import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
+import { ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
+import { MovingContacts } from './moving-contacts';
 import { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
 import { hasBodyJoints } from '../content/body-joints';
@@ -430,7 +431,14 @@ export class View {
    */
   private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
+  /** The contact shadows of what moves (docs/244). */
+  private readonly moved = new MovingContacts(this.contact.material);
   private contactDirty = true;
+  /** The objects of the room by id, while some have a shadow that follows them. */
+  private contactItems: Map<string, { readonly object: T.Object3D }> | undefined;
+  private readonly contactTurn = new T.Quaternion();
+  /** What was seen away from its place in the room: its contact shadow follows it (docs/244). */
+  private readonly strayed = new Set<string>();
   /** Presses of the head already shown (ACTIONS-1). */
   private strikesSeen = 0;
   /** When a hand last worked a control (MAINS-6). */
@@ -815,7 +823,7 @@ export class View {
     this.projection = photoProjection(world.room, photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
-    this.scene.add(this.hemisphere, this.fill, this.contact.group);
+    this.scene.add(this.hemisphere, this.fill, this.contact.group.add(this.moved.group));
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
     // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
@@ -1364,6 +1372,11 @@ export class View {
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
+        if (!this.strayed.has(entity.id)) {
+          this.strayed.add(entity.id);
+          // Known to move from the start, in play: its shadow follows it already.
+          if (this.editable || (staysPut(entity) && !this.animated.has(entity.id))) this.contactDirty = true;
+        }
         // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
         if (!this.still && mechanism?.type === 'push-block') {
           if (castsShadow(entity)) this.pushedShadows.slid();
@@ -1627,21 +1640,28 @@ export class View {
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity).filter(entity => !this.hiddenIds.has(entity.id)) : world.room.entities.filter(drawnInPlay);
-      // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
+      // The Lab: what is back in its place joins the others again.
+      if (this.editable) for (const { entity, object } of this.dynamic) if (this.strayed.has(entity.id) && entity.position.every((value, axis) => value === object.position.getComponent(axis))) this.strayed.delete(entity.id);
+      // What moves has no merged patch (it would stay behind): characters, what is carried, pushed, animated or dragged.
+      const still = (entity: Entity) => !this.strayed.has(entity.id) && (this.editable || (staysPut(entity) && !this.animated.has(entity.id)));
       // Without sun, each standing object also stretches a light shadow away from its closest lit lamp (RENDU-2).
       const towards = this.sunOn ? undefined : (at: readonly [number, number, number]) => this.roomLights.towardsNearestLit(at, true);
-      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id)), towards));
-      // Play: blocks, lifts and doors keep a soft shadow that follows them.
-      this.contact.setMovers(this.editable ? [] : contactMovers(entities));
+      this.contact.setPatches(contactPatches(entities, still, towards));
+      this.moved.set(entities.filter(entity => !still(entity)), entities.filter(still));
+      this.contactItems = this.moved.count ? new Map(this.dynamic.map(item => [item.entity.id, item])) : undefined;
       this.contactDirty = false;
       this.renderer.domElement.dataset.contactShadows = String(this.contact.count);
+      this.expose('contactMoving', String(this.moved.count));
     }
-    if (this.contact.movingCount) {
-      this.contact.moveMovers(id => {
-        const entity = this.moving.get(id);
-        if (!entity) return undefined;
-        const [x, y, z] = world.position(entity);
-        return [x, y - entity.size[1] / 2, z, world.blockAngle(entity)];
+    if (this.contactItems) {
+      this.moved.follow(id => {
+        const object = this.contactItems!.get(id)?.object;
+        if (!object?.visible) return undefined;
+        const { x, y, z } = object.position;
+        const rest = object.userData.agiRest as T.Quaternion | undefined;
+        // As it is drawn: a leaf on its hinge, an animated turn, a thing turned with R-01.
+        const turn = rest ? this.contactTurn.copy(rest).invert().premultiply(object.quaternion) : object.quaternion;
+        return { x, y, z, yaw: Math.atan2(2 * (turn.w * turn.y + turn.x * turn.z), 1 - 2 * (turn.x * turn.x + turn.y * turn.y)) };
       });
     }
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
@@ -2114,6 +2134,7 @@ export class View {
       item.walker = this.puppetCopy(item.entity, replacement, made.model);
       const screen = this.screens.get(item.entity.id)?.screen ?? this.ziaScreens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
+      replacement.userData.agiRest = item.object.userData.agiRest;
       item.object = replacement;
       item.own = own;
       item.rig = made.rig;
@@ -2664,6 +2685,7 @@ export class View {
     const write = marking ? object.children[0]?.userData.write as ((text: string) => void) | undefined : undefined;
     const mover = walker ?? this.puppetCopy(entity, object, own?.model);
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(mover ? { walker: mover } : {}), ...(write && entity.mechanism?.type === 'decal' ? { words: { text: entity.mechanism.text!, shown: entity.mechanism.text!, write } } : {}) });
+    object.userData.agiRest = object.quaternion.clone();
     this.scene.add(object);
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
@@ -3967,6 +3989,7 @@ export class View {
     this.ghost.dispose();
     this.wires.geometry.dispose();
     this.gizmo.dispose();
+    this.moved.dispose();
     this.contact.dispose();
     this.wires.material.dispose();
     this.guides.geometry.dispose();
