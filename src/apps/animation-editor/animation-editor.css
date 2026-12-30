@@ -361,3 +361,12 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .cycle-steps li input { width: 4rem; margin-right: 4px; }
 .cycle-steps li > :is(em, button) { grid-column: 1 / -1; justify-self: start; color: #e8c15a; font-size: .78rem; text-align: left; }
 @media (max-width: 900px) { .anim-pane.anim-cycles:not([hidden]) { grid-template-columns: 1fr; overflow-y: auto; } }
+/* « Personnages »: the steps of the movement as cards, its tracks under them. */
+.anim-steps:not([hidden]) { display: grid; gap: 6px; padding: 6px 10px 8px; flex: none; border-top: 1px solid var(--line); }
+.anim-steps-head { display: flex; align-items: center; gap: 10px; }
+.anim-steps-head small { margin-left: auto; color: var(--muted); }
+.anim-steps-cards { display: flex; align-items: stretch; gap: 6px; overflow-x: auto; }
+.anim-steps button { flex: none; padding: 4px 10px; font-size: .85rem; }
+.anim-steps [data-anim-step] { display: grid; min-width: 58px; justify-items: center; border-width: 2px; }
+.anim-steps [data-anim-step] small { color: var(--muted); }
+.anim-steps [data-anim-step][aria-pressed="true"] { border-color: #d7a464; }

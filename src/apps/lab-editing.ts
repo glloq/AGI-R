@@ -404,7 +404,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (loaded) animation = loaded;
       return disposed ? undefined : loaded;
     },
-    addCharacter: () => void leaveAteliers().then(() => openTool('enemy')),
     addStation: () => catalogAdd('capsule-station'),
   })));
   async function charactersMode() {

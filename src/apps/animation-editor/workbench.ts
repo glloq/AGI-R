@@ -38,6 +38,8 @@ export interface Workbench {
   readonly editor: Editor;
   /** « Personnages » shows R-01 (docs/238). */
   readonly robotVisit: boolean;
+  /** « Personnages » shows another character: its joints alone, never its place in the level. */
+  readonly characterVisit: boolean;
   session(): Session;
   /** The edited room (undefined while the level plays). */
   room(): Room | undefined;

@@ -6,7 +6,7 @@ Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les
 
 | Atelier | Ce qui s'y règle |
 | --- | --- |
-| **Personnages** | Le personnage seul : ses modes, jusqu'où va chaque pièce, ses animations |
+| **Personnages** | Le corps du personnage : tous ses mouvements, d'origine ou modifiés, ses humeurs, jusqu'où va chaque pièce. **Aucun déplacement dans le niveau** |
 | **Construire** (inspecteur) | Ses points de déplacement, ce qui déclenche chaque animation, ce qui le fait changer de mode |
 | **Orchestrer** | Les mêmes déclenchements, écrits comme des réactions du niveau : rien n'est caché |
 | **Animer** | Les mêmes animations, au milieu de celles du niveau. Jamais un passage obligé |
@@ -14,20 +14,26 @@ Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les
 
 ## 2. L'écran
 
-- Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse.
-- **À gauche** : R-01, puis les personnages du niveau par pièce (recherche et famille à partir de neuf). Dessous, les modes du personnage choisi et ses animations par type.
-- **Au centre** : le personnage seul, sur la timeline d'Animer. « Montrer le décor » remet le niveau autour.
-- **À droite**, « Réglages » (ce qu'il sait faire, le mode choisi, ses degrés de liberté, ou tous les réglages de R-01) et « Animer ses pièces » (un curseur par pièce).
+Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, tous leurs petits mouvements, rien du monde où ils se déplacent.
 
-La fiche s'adapte au personnage : `abilitiesOf` et `rolesOf` (`src/content/characters.ts`) lisent son modèle et ses réglages. Un guichet qui ne bouge pas n'a pas d'animation de déplacement ; un modèle sans pièce mobile s'anime d'un bloc.
+- Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse. Niveau d'essai : `scene=personnages` (un de chaque, et un boss en trois phases).
+- **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. « d'origine » : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
+- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Les pistes d'Animer, limitées à ses pièces, restent dessous pour les réglages fins.
+- **À droite** : le mouvement choisi. Quand il est joué, **Modifier ce mouvement**, **Rythme**, **Ampleur**, la pose de l'étape pièce par pièce, **Revenir à l'original**. Repliés : l'humeur choisie, et jusqu'où vont ses pièces. Un lien mène à ses trajets et à ses déclencheurs dans Construire. R-01 garde tous ses réglages.
+
+### Mouvements d'origine
+
+`builtMoves(entity)` (`src/content/built-moves.ts`) liste ce que le personnage fait de lui-même : la marche du chien, les gestes de CLERK, le saut d'un slime. `entity.moves` associe à un mouvement l'animation qui le remplace, `entity.modeTraits[mode].moves` dans une humeur seulement. Le jeu joue cette version quand le mouvement d'origine aurait joué (`src/runtime/own-moves.ts`, chargé à la demande) ; une pièce que la version ne bouge pas garde le mouvement d'origine. Bouger « Rythme » ou « Ampleur » sur un mouvement d'origine en crée la version modifiée. L'ampleur se mesure autour de la pose au repos et s'arrête à la course des pièces.
+
+Un slime a des pièces à lui (hauteur, largeur, bascule, paupières, regard, chenille, canons : `src/content/slime-joints.ts`). Animé, il reste dessiné sur son corps (`src/rendering/slime/place.ts`).
 
 ## 3. Animations et degrés de liberté
 
 - **Quatre types** : déplacement, action, réaction, comportement (`clip.role`, facultatif). Sans choix, le type se lit dans ce qui lance l'animation.
 - **À chaque étape d'un trajet** (en avançant, au départ, à chaque point) : `route.move`, `route.play`, `route.legs[].play`. Le robot s'arrête à un point au moins le temps de l'animation. Pour un trajet « Tout seul ».
 - **Selon ce qu'il fait** : gestes de CLERK, du Z-PET et du chien ; événements d'un robot qui porte ou d'un slime. Ce sont des réactions.
-- **Autres déclenchements** : n'importe laquelle de ses animations quand un bouton, une porte, une zone ou un autre objet fait quelque chose, dans tous ses modes ou dans un seul (`content/character-plays.ts`). « Quand il les joue › » de Personnages mène droit à ces lignes.
-- **L'animation ouverte** se nomme, change de type ou de mode, se duplique et se supprime sous son nom, à gauche. La supprimer retire ce que les ateliers ont écrit pour la jouer ; une réaction faite à la main l'empêche et est nommée. Une animation encore vide reste à son personnage (`clip.owner`).
+- **Autres déclenchements** : n'importe laquelle de ses animations quand un bouton, une porte, une zone ou un autre objet fait quelque chose, dans tous ses modes ou dans un seul (`content/character-plays.ts`). « Choisir quand il le joue › » de Personnages mène droit à ces lignes.
+- **Un mouvement ajouté** se nomme, change de type ou d'humeur, se duplique et se supprime à droite. La supprimer retire ce que les ateliers ont écrit pour la jouer ; une réaction faite à la main l'empêche et est nommée. Une animation encore vide reste à son personnage (`clip.owner`).
 - **Degrés de liberté** : `entity.limits`, par pièce, dans son unité. Animations et gestes s'y arrêtent. ▶ montre la course. Une roue ou une brosse n'est bornée que dans ses animations. Un modèle fait dans Meshs garde ses limites là-bas.
 
 ## 4. Les modes
@@ -35,7 +41,7 @@ La fiche s'adapte au personnage : `abilitiesOf` et `rolesOf` (`src/content/chara
 Un personnage peut avoir de deux à douze modes : calme puis en colère, plié puis debout, phases d'un boss.
 
 - **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
-- **Dans Personnages** : « + Mode », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ce qu'il a en propre (`entity.modeTraits`) : degrés de liberté, vitesse (robot mobile, slime), comportement et canons (slime). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
+- **Dans Personnages**, un mode s'appelle une **humeur** : « + Humeur », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ce qu'il a en propre (`entity.modeTraits`) : degrés de liberté, vitesse (robot mobile, slime), comportement et canons (slime). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
 - **Modes tout prêts** : « Calme, puis en colère » et « Boss en trois phases » (un tir laser reçu, une phase de plus ; R-01 reçoit le tir laser). Tout se change ensuite.
 - **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes, le trajet et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
 - **Trajet d'un mode** (`modeTraits[mode].way`, robot mobile et slime) : celui de tous ses modes, le sien (aller et retour, ou en boucle) ou « il reste à sa place ». On choisit le mode dans Construire, puis ses points se tracent et se tirent dans la vue. Le robot finit son tour, revient à sa place, puis prend l'autre trajet ; un slime en change tout de suite. Pas pour un robot qui suit ou porte.
@@ -50,7 +56,7 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 
 Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 approche, il donne la patte. Quand R-01 s'en va, il se vexe : il boude, tourne à peine la tête, et si R-01 revient trop vite, il refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
 
-Un boss, dans un niveau vide : Personnages, « + », Slime, retour dans Personnages, « Modes tout prêts… », « Boss en trois phases », puis « Tester » et X pour tirer.
+Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester », X pour tirer. Dans un niveau vide : « Pas encore dans ce niveau », Slime, « Toutes prêtes… », « Boss en trois phases ».
 
 ## 6. Règles
 

@@ -19,6 +19,7 @@ type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
 /** The actions a click in the view can set: a destination, a look, the object actioned. */
 type PickKind = 'goto' | 'look' | 'interact';
 /** Actions made for one scene (the straitjacket, the turntable). */
+const OF_HIS_BODY: ReadonlySet<RobotAction['do']> = new Set(['look', 'head', 'lamp', 'react', 'gesture', 'arms']);
 const RARE: ReadonlySet<RobotAction['do']> = new Set(['straitjacket', 'jacket-tug', 'jacket-take', 'jacket-drop', 'carried']);
 const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']] as const;
 
@@ -330,9 +331,11 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     for (const [kind, label] of Object.entries(ROBOT_LABELS) as [RobotAction['do'], string][]) {
       const control = button(label, () => add(kind), ROBOT_HINTS[kind]);
       control.dataset.animRobotAdd = kind;
+      // « Personnages »: what takes him somewhere, or acts on the level, is set in « Animer ».
+      if (bench.robotVisit && !OF_HIS_BODY.has(kind)) continue;
       (RARE.has(kind) ? rareList : list).append(control);
     }
-    box.append(list, rare);
+    box.append(list, ...(bench.robotVisit ? [] : [rare]));
     // A robot that acts alone usually needs the player's hands off the controls meanwhile. Such a
     // clip cannot be skipped (its end state depends on the game): never `skippable` here.
     const lock = clip.cinematic?.lock ?? 'none';
@@ -468,7 +471,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
         else {
           list.append(el('h3', { className: 'anim-heading' }, `${track.actions.length} action(s) dans « ${clip.label} », dans l’ordre`));
           for (let index = 0; index < track.actions.length; index++) list.append(row(clip, track, index));
-          list.append(hint('Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu. Dans l’aperçu, un robot de substitution va droit à ses points ; « Tester » montre le vrai trajet.'));
+          list.append(bench.robotVisit ? hint('Ici, son corps seul. Pour le faire aller quelque part ou agir sur le niveau : « Animer ».') : hint('Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu. Dans l’aperçu, un robot de substitution va droit à ses points ; « Tester » montre le vrai trajet.'));
         }
         root.append(jump(), palette(clip), list);
         gestures.render(root);

@@ -1,3 +1,4 @@
+import { stepAt, stepsOf } from './steps';
 import { robotBody } from './robot-body';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { animationAdvice } from '../../content/animation/advice';
@@ -62,6 +63,8 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   /** « Étirer le contenu » when the duration changes. */
   let stretch = false;
   let factor = 2;
+  /** The parts of the body of a character, as the author folds them (« Personnages »). */
+  const bodyFolds = new Map<string, boolean>();
   /** « Plus de réglages » of the animation, as the author left it (undefined: open when used). */
   let clipMore: boolean | undefined;
 
@@ -73,7 +76,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
 
   function selectionSection(clip: AnimationClip | undefined) {
     // In « Personnages », R-01 is himself, not the capsule he starts from (docs/238).
-    if (bench.robotVisit) return section('Animer R-01', hint('Ses déplacements, sa tête, ses bras et ses jambes s’animent sous la vue : « Actions » pour ce qu’il fait, « Gestes de R-01 » pour ses pièces une à une.'));
+    if (bench.robotVisit) return section('Animer R-01', hint('Sa tête, ses bras et ses jambes s’animent sous la vue : « Actions » pour ce qu’il fait, « Gestes de R-01 » pour ses pièces une à une.'));
     const entities = bench.selected();
     if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
     const room = bench.room()!;
@@ -139,15 +142,22 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
    * that part at the play head (its « Pièce articulée » track is made when missing); ◆ « Toute la
    * pose » keys every part where its slider stands. The tracks stay ordinary tracks of the clip.
    */
+  /** « Personnages »: which step the sliders set. */
+  function poseTitle(clip: AnimationClip | undefined) {
+    const steps = clip ? stepsOf(clip) : [], at = stepAt(steps, bench.time());
+    return at >= 0 ? `Étape ${at + 1} sur ${steps.length} : sa pose` : `Sa pose à ${tidy(Math.round(bench.time() * 100) / 100).replace('.', ',')} s`;
+  }
   function articulations(entity: Entity, clip: AnimationClip | undefined) {
     const joints = (bench.modelMotions(entity) ?? []).filter(motion => motion.kind === 'part' && motion.range);
     if (!joints.length) return undefined;
     const box = el('div', { className: 'anim-joints' });
     box.dataset.animJoints = entity.id;
-    box.append(el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
+    const alone = bench.characterVisit;
+    let groups = 0;
+    box.append(alone ? el('div', { className: 'anim-sub', title: 'Chaque curseur relâché pose une clé à la tête de lecture de la timeline' }, poseTitle(clip)) : el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
     if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
     const puppet = puppetOf(entity);
-    if (puppet) {
+    if (puppet && (!alone || clip)) {
       const pick = selectInput('clerk.gesture', '', [['', 'Poser un geste tout fait…'], ...Object.entries(puppet.gestures).map(([gesture, { label, seconds }]) => [gesture, `${label} (${tidy(seconds)} s)`] as [string, string])],
         gesture => { if (gesture) void bench.layGesture(entity, gesture); });
       pick.title = clip ? 'Ses clés se posent à la tête de lecture ; elles se changent ensuite une à une' : 'En fait une nouvelle animation, dont les clés se changent une à une';
@@ -155,9 +165,20 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('div', { className: 'anim-row' }, pick));
     }
     const shares = new Map(joints.map(joint => [joint.id, bench.partShare(entity.id, joint.id)]));
-    let group: string | undefined;
+    let group: string | undefined, part: HTMLElement = box;
     for (const joint of joints) {
-      if (joint.group !== group) box.append(el('div', { className: 'anim-joint-group' }, group = joint.group ?? ''));
+      if (joint.group !== group) {
+        const name = group = joint.group ?? '';
+        if (alone) {
+          // By part of the body, folded: the first ones are open.
+          const used = groups < 2 && clip !== undefined;
+          groups++;
+          const fold = el('details', { className: 'anim-joint-fold', open: bodyFolds.get(name) ?? used }, el('summary', {}, name));
+          fold.dataset.animJointFold = name;
+          fold.querySelector('summary')!.onclick = () => { bodyFolds.set(name, !fold.open); };
+          box.append(part = fold);
+        } else box.append(el('div', { className: 'anim-joint-group' }, name));
+      }
       const range = joint.range!;
       const fine = range.unit === 'm' ? 1000 : 1;
       const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
@@ -186,7 +207,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       key.dataset.animJointKey = joint.id;
       const line = el('div', { className: 'anim-prop anim-joint' }, name, slider, reading, key);
       line.dataset.animJointLine = joint.id;
-      box.append(line);
+      part.append(line);
     }
     const all = button('◆ Toute la pose', () => { bench.keyParts(entity.id, shares); }, 'Pose une clé de chaque articulation, là où est son curseur, à la tête de lecture');
     all.className = 'anim-key';
@@ -688,6 +709,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           return;
         }
         const clip = bench.clip();
+        if (bench.characterVisit) {
+          const [entity] = bench.selected(), item = clip && itemSection(clip);
+          const pose = clip && entity && articulations(entity, clip);
+          if (item) root.append(item);
+          if (pose) root.append(pose);
+          return;
+        }
         if (!clip) { root.append(selectionSection(clip)); return; }
         // What was just chosen in the timeline comes first, then the selected objects, then the animation.
         const track = bench.track();

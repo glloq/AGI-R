@@ -942,6 +942,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   const listeners = new Set<() => void>();
   let told = false;
+  /** « Personnages » shows the character itself: no box round it, nothing that moves it. */
+  const portrait = () => previewMask !== undefined && stage.closest('[data-characters]') !== null;
   function showSelection() {
     // Shown several times by one gesture: the panels that follow are told once, after it.
     if (!told) {
@@ -952,7 +954,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
     boxTool.sync(editing() && !extra.size ? selected : undefined);
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
-    host.session().edit.select(groupBox(group()));
+    host.session().edit.select(portrait() ? undefined : groupBox(group()));
     followZones();
     updateGizmo();
     label.value = current?.label ?? '';
@@ -2282,7 +2284,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());
       const key = event.key.toLowerCase();
       const poseTarget = pose?.previewTarget?.();
-      const posing = poseTarget !== undefined && selected === poseTarget && group().length === 1
+      const posing = !portrait() && poseTarget !== undefined && selected === poseTarget && group().length === 1
         && !event.ctrlKey && !event.metaKey && !event.altKey
         && ['r', 'k', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(key);
       if (!undoRedo && !posing && !['f', 'escape'].includes(key)) return;
@@ -3030,7 +3032,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Redraws the selection outline and the gizmo (the previewed pose moved under them). */
     refreshSelection() {
       if (!editing()) return;
-      host.session().edit.select(groupBox(group()));
+      host.session().edit.select(portrait() ? undefined : groupBox(group()));
       updateGizmo();
     },
     /** Called after every selection or document change (contextual panels). */

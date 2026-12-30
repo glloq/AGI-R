@@ -40,9 +40,10 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 ## Personnages
 
-- Le personnage seul, sans le niveau : R-01, robots mobiles, CLERK, Z-PET, robot chien, slimes.
+- Le corps des personnages, sans le niveau : R-01, robots mobiles, CLERK, Z-PET, robot chien, slimes. Aucun déplacement ici.
+- À gauche, tous les personnages (ceux du niveau, puis ceux à y poser), leurs **humeurs** (calme, en colère, phases d'un boss) et **tous leurs mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ les joue.
+- Un mouvement d'origine se modifie : rythme, ampleur, étape par étape et pièce par pièce, pour toutes les humeurs ou une seule. « Revenir à l'original » le rend.
 - R-01 : ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
-- À gauche, la liste, ses **modes** (calme, en colère, phases d'un boss) et ses animations par type : déplacement, action, réaction, comportement. À droite, le mode choisi, ses degrés de liberté, et un curseur par pièce pour l'animer.
 - Ce qui déclenche ses animations et le fait changer de mode se règle dans l'inspecteur de **Construire**, avec ses points de déplacement. **Orchestrer** montre tout.
 - Détail : [docs/238](../238-atelier-personnages.md).
 

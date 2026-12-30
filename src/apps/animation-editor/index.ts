@@ -1,3 +1,4 @@
+import { stepsBar } from './steps';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
 import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
@@ -208,6 +209,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   goTo.setAttribute('aria-label', 'Aller à (s)');
   const goToField = el('label', { className: 'anim-head-ruler', title: 'Instant visé : tapez-le puis Entrée. Ou cliquez et glissez sur la règle, ou tirez le trait rouge.' }, 'Aller à ', goTo, ' s');
   const heads = q('[data-anim-heads]');
+  /** « Personnages »: the steps of the movement, over its tracks. */
+  const steps = stepsBar({ clip: () => clip(), time: () => time, seek: at => { if (preview?.running) preview.pause(); seek(at); }, play: () => q<HTMLButtonElement>('[data-anim-go="play"]').click(), change: (change, text) => changeClip(change, text) });
+  heads.parentElement!.before(steps.root);
   const addSelect = q<HTMLSelectElement>('[data-anim-add]');
   const lifetime = new AbortController();
   const ownPrefs = loadPrefs();
@@ -265,6 +269,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let speed = 1;
   /** A gesture tried on the character: the animation open comes back after it. */
   let demoing = false;
+  /** Where the play head was before it: it goes back there. */
+  let demoFrom = 0;
   let testSpeed = 1;
   let ticks = 0;
   let wasRunning = false;
@@ -431,7 +437,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current) return;
     preview = new AnimationPreview(workingRoom(current), robotStart());
     preview.speed = speed;
-    demoing = false;
+    if (demoing) { time = demoFrom; demoing = false; renderTime(); }
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
     const session = lab.session();
@@ -553,6 +559,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let cameraFrame = 0;
   function drawGuides() {
     if (!editor.editing) return;
+    // A character alone goes nowhere: no way, no zone to draw.
+    if (visit) return lab.session().edit.guides([]);
     const current = clip();
     lab.session().edit.guides(buildGuides({
       clip: current, activeTrack, cameras: animations().cameras, looking,
@@ -1054,6 +1062,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const timelineCanvas = q<HTMLCanvasElement>('[data-anim-timeline]');
   const timeline = new Timeline(timelineCanvas, {
     clip, rows,
+    empty: () => (visit?.subject === undefined ? undefined : 'Mouvement d’origine. « Modifier ce mouvement », à droite, ouvre ses étapes ici.'),
     time: () => time,
     selection: () => selection,
     activeTrack: () => activeTrack,
@@ -1257,6 +1266,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const sounds = new SoundPlayer(() => soundEnabled());
   const bench: Workbench = {
     editor,
+    get characterVisit() { return visit?.subject !== undefined; },
     get robotVisit() { return visit !== undefined && visit.subject === undefined; },
     session: lab.session,
     room, animations, clip, track,
@@ -1476,6 +1486,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function renderTime() {
     for (const field of [timeInput, goTo]) if (document.activeElement !== field) field.value = tidy(time);
+    if (!steps.root.hidden) steps.mark();
   }
   /** An instant typed by the author: past the end, the play head stops there and says why. */
   function goToTime(seconds: number) {
@@ -1569,6 +1580,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function renderHeads() {
     heads.replaceChildren(goToField);
+    steps.render(visit?.subject !== undefined);
     const current = room();
     const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
@@ -1633,7 +1645,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     // No track yet (ANIMER-7): the ways to make one, where the tracks will be.
     if (clip() && !clip()!.tracks.length) {
-      const empty = hint('Aucune piste. Déplacez un objet dans la vue puis « Poser une clé », ou choisissez-le puis ◆ à côté d’une propriété (colonne de droite) ou un comportement. « + Piste… » ajoute une piste vide.');
+      const empty = hint(visit?.subject !== undefined ? 'Une ligne par pièce de son corps, dès qu’elle bouge.' : 'Aucune piste. Déplacez un objet dans la vue puis « Poser une clé », ou choisissez-le puis ◆ à côté d’une propriété (colonne de droite) ou un comportement. « + Piste… » ajoute une piste vide.');
       empty.classList.add('anim-heads-empty');
       empty.dataset.animNoTrack = '';
       heads.append(empty);
@@ -1693,7 +1705,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shownRoom = current;
       wasEditing = editing;
       if (editing && current) {
-        if (!findClip(current.animations, clipId)) { clipId = (visit ? visitClips() : current.animations?.clips ?? [])[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
+        if (!findClip(current.animations, clipId)) { clipId = visit?.subject !== undefined ? undefined : (visit ? visitClips() : current.animations?.clips ?? [])[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
         const open = clip();
         if (!findTrack(open, activeTrack)) activeTrack = undefined;
         time = Math.min(time, open?.duration ?? 0);
@@ -2058,7 +2070,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     async visit(as: AnimationVisit, clipOf?: string) {
       if (on && (!visit || visit.subject !== as.subject)) await setOn(false);
       if (!on) await setOn(true, as);
-      const first = clipOf ?? clipId ?? visitClips()[0]?.id;
+      // Of another character, the atelier chooses the movement shown.
+      const first = as.subject === undefined ? clipOf ?? clipId ?? visitClips()[0]?.id : clipOf;
       openClip(first);
     },
     /** A new empty animation, opened. */
@@ -2068,6 +2081,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     /** Plays a clip of `shown`, once, over what is open: nothing is written (« Personnages », a gesture tried). */
     demo(shown: Room, id: string) {
       if (!on || !editor.editing) return;
+      if (!demoing) demoFrom = time;
       preview?.pause();
       preview = new AnimationPreview(shown, robotStart());
       preview.speed = speed;
@@ -2075,6 +2089,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       preview.play(id, 'isolated');
       wasRunning = demoing = true;
     },
+    /** No animation open: the character as it stands. */
+    close: () => { if (on) openClip(undefined); },
     get visiting() { return visit !== undefined; },
     /** The animation open. */
     get clip() { return clipId; },

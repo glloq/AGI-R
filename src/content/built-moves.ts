@@ -1,4 +1,5 @@
 import { addClip, layParts, newClip, type PartKeys } from './animation/edit';
+import type { AnimationClip } from './animation/schema';
 import type { MoveRole } from './characters';
 import { withTraits } from './character-modes';
 import { mobileRobot } from './mobile-robots';
@@ -110,4 +111,53 @@ export function moveClip(room: Pick<Room, 'animations'>, entity: Pick<Entity, 'i
 export function ownVersion(room: Room, entity: Entity, move: BuiltMove, keys: readonly PartKeys[], mode?: string): { readonly room: Room; readonly clip: string } | undefined {
   const made = moveClip(room, entity, move, keys, mode);
   return made && { room: setOwnMove({ ...room, animations: addClip(room.animations, made) }, entity.id, move.id, made.id, mode), clip: made.id };
+}
+
+/** Where the list of « Personnages » puts a movement (greg, 2026-12-30): its way of moving, its look, its rest, its gestures, what it answers. */
+export type MoveGroup = 'move' | 'look' | 'rest' | 'gesture' | 'reaction';
+export const moveGroups: Readonly<Record<MoveGroup, readonly [label: string, role: MoveRole]>> = {
+  move: ['Se déplacer', 'move'], look: ['Regard', 'behaviour'], rest: ['Au repos', 'behaviour'], reaction: ['Réactions', 'reaction'], gesture: ['Gestes', 'action'],
+};
+const LOOKS: ReadonlySet<string> = new Set(['watch', 'look', 'wink', 'search', 'aim']);
+export const groupOf = ({ id, role }: Pick<BuiltMove, 'id' | 'role'>): MoveGroup => (LOOKS.has(id) ? 'look' : roleGroup(role));
+export const roleGroup = (role: MoveRole): MoveGroup => (role === 'move' ? 'move' : role === 'behaviour' ? 'rest' : role === 'reaction' ? 'reaction' : 'gesture');
+
+/** The characters of the kit an author may put in a level, by their choice in the tools of « Construire ». */
+export const castable: readonly { readonly choice: string; readonly name: string; is(entity: Entity): boolean }[] = [
+  ...([['kit:quadruped', 'Robot chien'], ['clerk', 'CLERK'], ['z-pet', 'Z-PET'], ['slime', 'Slime'], ['kit:robot-vacuum', 'Aspirateur'], ['kit:drone', 'Drone'], ['kit:agv', 'AGV'], ['kit:pallet-agv', 'AGV porte-palette'], ['kit:pallet-truck', 'Camion autonome']] as const)
+    .map(([choice, name]) => ({ choice, name, is: (entity: Entity) => (choice === 'slime' ? entity.slime !== undefined : choice.startsWith('kit:') ? entity.model === choice.slice(4) : entity.mechanism?.type === choice) })),
+];
+
+type Rests = ReadonlyMap<string, number>;
+const partTracks = (clip: AnimationClip, entity: string) => clip.tracks.flatMap(track => (track.type === 'keys' && track.property === 'model.part' && track.targets.includes(entity) ? [track] : []));
+/** How far from its rest a movement takes the body, on the whole: what « Ampleur » compares. */
+export function amplitude(clip: AnimationClip, entity: string, rests: Rests): number {
+  const away = partTracks(clip, entity).flatMap(track => track.keys.map(key => Math.abs(Number(key.v) - (rests.get(track.part ?? '') ?? 0))));
+  return away.length ? away.reduce((sum, value) => sum + value, 0) / away.length : 0;
+}
+/** The same movement, wider or smaller, each joint within its travel. */
+export function amplify(clip: AnimationClip, entity: string, rests: Rests, factor: number): AnimationClip {
+  const mine = new Set(partTracks(clip, entity).map(({ id }) => id));
+  return {
+    ...clip,
+    tracks: clip.tracks.map(track => {
+      if (track.type !== 'keys' || !mine.has(track.id) || track.locked) return track;
+      const rest = rests.get(track.part ?? '') ?? 0, low = rest < 0 ? -1 : 0;
+      return { ...track, keys: track.keys.map(key => ({ ...key, v: Math.round(Math.min(1, Math.max(low, rest + (Number(key.v) - rest) * factor)) * 1000) / 1000 })) };
+    }),
+  };
+}
+
+/** A free place for a new character, near where R-01 starts: on the floor of its room, clear of what stands there. */
+export function placeNear(room: Pick<Room, 'entities' | 'floorPlan' | 'spawn'>, made: Entity): Entity['position'] | undefined {
+  const [sx, sy, sz] = room.spawn, [w, h, d] = made.size;
+  const rooms = room.floorPlan?.rooms ?? [];
+  const free = (x: number, z: number) => (!rooms.length || rooms.some(item => x - w / 2 > item.x + 0.2 && x + w / 2 < item.x + item.width - 0.2 && z - d / 2 > item.z + 0.2 && z + d / 2 < item.z + item.depth - 0.2))
+    && Math.hypot(x - sx, z - sz) > 1 + Math.max(w, d) / 2
+    && !room.entities.some(({ solid, position: at, size }) => solid && Math.abs(at[0] - x) < (size[0] + w) / 2 + 0.15 && Math.abs(at[2] - z) < (size[2] + d) / 2 + 0.15 && at[1] + size[1] / 2 > sy + 0.05 && at[1] - size[1] / 2 < sy + h);
+  for (let ring = 3; ring <= 24; ring++) for (let k = 0; k < 16; k++) {
+    const x = Math.round((sx + Math.cos(k * Math.PI / 8) * ring / 2) * 10) / 10, z = Math.round((sz + Math.sin(k * Math.PI / 8) * ring / 2) * 10) / 10;
+    if (free(x, z)) return [x, made.position[1] + sy, z];
+  }
+  return undefined;
 }

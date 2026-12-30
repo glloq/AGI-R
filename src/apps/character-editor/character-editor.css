@@ -1,23 +1,12 @@
 /* Atelier « Personnages » (docs/238): its list and its sheet take the place of the side panels' own content; the view stays. */
 .studio-shell[data-characters] .studio-left > :not(.char-left),
-.studio-shell[data-characters="sheet"] .studio-right > :not(.char-right, .char-tabs) { display: none !important; }
+.studio-shell[data-characters] .studio-right > :not(.char-right, .anim-inspector) { display: none !important; }
 /* « Animer », lent, hides what is not its own on the right. */
-.studio-shell[data-characters="sheet"][data-animate] .studio-right > .char-right,
-.studio-shell[data-characters][data-animate] .studio-right > .char-tabs { display: grid; }
+.studio-shell[data-characters][data-animate] .studio-right > .char-right:not([hidden]) { display: grid; }
+.studio-shell[data-characters] .editor-tools,
 .studio-shell[data-characters] .editor-topbar { display: none !important; }
-.studio-shell[data-characters][data-animate] .editor-tools { top: 8px; }
 .char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.char-head { display: flex; justify-content: space-between; align-items: center; }
-.char-head h2 { margin: 0; }
-.char-list { display: grid; gap: 3px; max-height: 38vh; overflow: auto; align-content: start; }
-.char-list h3 { margin: 4px 0 0; }
-.char-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; min-width: 0; }
-.char-row strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.char-row small { flex: none; color: var(--muted); }
-.char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
-.char-row[aria-pressed="true"] small { color: inherit; }
-.studio-shell[data-characters] .studio-right .char-right { margin: 0; padding: 0; border: 0; }
 .char-right > section { border-top: 1px solid #3d535e; padding-top: 8px; }
 .char-right h3 { margin: 0 0 6px; font-size: .95rem; }
 .char-joint { display: grid; grid-template-columns: minmax(0, 1fr) 54px 54px 1.1em 30px; gap: 4px; align-items: center; margin: 2px 0; font-size: .85rem; }
@@ -30,28 +19,53 @@
 .char-joint small { color: var(--muted); }
 .char-left .char-role { display: flex; justify-content: space-between; align-items: center; }
 .char-role button { padding: 0 8px; }
-.char-open { display: grid; gap: 4px; margin-top: 6px; }
-.char-open .hint { margin: 0; }
 .char-sub { margin: 4px 0; font-size: .82rem; color: var(--muted); }
-.char-tabs:not([hidden]) { display: grid; margin-bottom: 8px; position: sticky; top: -8px; z-index: 6; background: #141f29; grid-template-columns: 1fr 1fr; border: 1px solid #49616d; border-radius: 7px; overflow: hidden; }
-.char-tabs button { min-width: 0; padding: 6px 4px; border: 0; border-radius: 0; background: transparent; font-size: .85rem; }
-.char-tabs button + button { border-left: 1px solid #49616d; }
-.char-tabs button[aria-selected="true"] { background: #d7a464; color: #132129; font-weight: 700; }
 .char-moves { display: grid; gap: 4px; border-top: 1px solid #3d535e; }
-.char-make { display: grid; gap: 4px; margin-top: 4px; }
-.char-left .char-scenery input { width: auto; flex: none; margin: 0; }
-.char-left .char-scenery { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .85rem; }
-/* Of the panel of « Animer », what serves one character. */
-.anim-dock[data-anim-visit] :is([data-anim-tab="behaviours"], [data-anim-tab="cycle"], [data-anim-tab="diagnostic"]), .anim-dock[data-anim-visit="npc"] [data-anim-tab="robot"] { display: none; }
 .char-moves h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.char-left > button, .char-make button, .char-left select { padding: 5px 8px; font-size: .88rem; }
-.char-row { padding: 4px 9px; font-size: .9rem; }
 .char-right > p.hint { margin: 0; }
 .char-right > h2 { margin: 4px 0 0; }
 /* Three boxes on a line, whatever the font: they wrap inside their column. */
 .char-right .robot-settings-modes { grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 6px; }
 .char-right .robot-settings-modes label { min-width: 0; font-size: .82rem; }
-.char-open { padding: 6px; margin: 0 0 4px; border: 1px solid #3d535e; border-radius: 7px; }
-.char-open :is(input, select) { width: 100%; min-width: 0; margin: 0; padding: 4px 6px; }
+/* The characters, side by side. */
+.char-left h2 { margin: 0; }
+.char-list { display: grid; gap: 4px; max-height: 40vh; overflow: auto; align-content: start; }
+.char-list h3 { margin: 4px 0 0; }
+.char-cast { display: flex; flex-wrap: wrap; gap: 4px; }
+.char-who { padding: 4px 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.char-others .char-who { border-style: dashed; background: transparent; color: var(--muted); }
+.char-who[aria-pressed="true"], .char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.char-moves { display: grid; gap: 3px; border-top: 1px solid #3d535e; }
+.char-moves select { padding: 5px 8px; font-size: .88rem; min-width: 0; width: 100%; }
+/* A movement: ▶ tries it, its name opens it. */
+.char-line { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 3px; }
+.char-see { padding: 0; font-size: .75rem; }
+.char-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 9px; text-align: left; font-size: .9rem; }
+.char-row strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-row small { flex: none; color: var(--muted); }
+.char-row[data-own] small { color: #d7a464; }
+.char-row[aria-pressed="true"] small { color: inherit; }
+.char-check { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
+.char-left .char-check input, .char-right .char-check input { width: auto; flex: none; margin: 0; }
+/* The movement chosen. */
+.studio-shell[data-characters] .studio-right .char-right { margin: 0; padding: 0; border: 0; }
+.char-right .char-move { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
+.char-move h2, .char-move .hint { margin: 0; }
+.char-right .char-move :is(input[type="text"], select) { width: 100%; min-width: 0; margin: 0; padding: 4px 6px; }
+.char-right .char-figure { display: grid; grid-template-columns: 64px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: .88rem; }
+.char-right .char-figure input { width: 100%; min-width: 0; margin: 0; }
+.char-figure output { text-align: right; font-variant-numeric: tabular-nums; }
 .char-open-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.char-open button { padding: 4px 6px; font-size: .85rem; }
+.char-open-actions button { padding: 4px 6px; font-size: .85rem; }
+.char-fold > summary { cursor: pointer; font-weight: 600; font-size: .9rem; padding: 5px 0; }
+.char-fold { border-top: 1px solid #3d535e; }
+.char-right .link-button { justify-self: start; }
+/* Of the panel of « Animer », what serves one character: the steps of its movement, nothing of the level. */
+.anim-dock[data-anim-visit] .anim-tabs,
+.anim-dock[data-anim-visit] :is([data-anim-clip], [data-anim-new], [data-anim-clip-edit], [data-anim-budget]) { display: none !important; }
+.anim-dock[data-anim-visit="npc"] :is([data-anim-add], [data-anim-preview-mode], [data-anim-speed], [data-anim-wide]) { display: none !important; }
+.studio-shell[data-characters] .char-check { display: flex; grid-template-columns: none; }
+.studio-shell[data-characters] .char-left .char-check input { width: auto; margin: 0 4px 0 0; }
+.studio-shell[data-characters] .char-right .link-button { min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: .86rem; text-align: left; text-decoration: underline; }
+.char-more { margin-top: 10px !important; }
+.anim-dock[data-anim-visit="npc"] .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Une étape, puis les curseurs de droite.'; }
