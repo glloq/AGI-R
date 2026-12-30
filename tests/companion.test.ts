@@ -1,3 +1,4 @@
+import { QuadrupedBody } from '../src/rendering/kit/quadruped';
 import { Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layParts } from '../src/content/animation/edit';
@@ -158,6 +159,16 @@ describe('le quadrupède et R-01', () => {
     const saved = World.restore(world.room, JSON.parse(JSON.stringify(world.snapshot())))!;
     expect(saved.companions!.show('chien')!.gesture).toMatchObject({ id: 'fall', side: 1 });
     expect(go(2.4)).toMatchObject({ id: 'refuse' });
+  });
+  it('la version de l’auteur se retourne aussi de l’autre côté', () => {
+    const pose = (side: 1 | -1) => {
+      const body = new QuadrupedBody();
+      body.drive('corps-bascule', 0.9);
+      body.update({ going: 0, seconds: 0, phase: 0 } as never, 0, undefined, { id: 'fall', seconds: 1, lasts: 3, side });
+      return body.value('corps-bascule');
+    };
+    expect(pose(1)).toBeGreaterThan(10);
+    expect(pose(-1)).toBeCloseTo(-pose(1));
   });
   it('tombe en miroir de l’autre côté', () => {
     const at = (side: 1 | -1) => { const item = rig(); item.update(still(), 0, { on: true, companion: { watch: false, robot: [0, 0, 9], gesture: { id: 'fall', seconds: 1, lasts: 3, side } } }); const all = points(item).filter((_, k) => k % 3 === 0); return [Math.min(...all), Math.max(...all)]; };

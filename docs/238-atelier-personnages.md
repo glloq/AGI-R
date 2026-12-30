@@ -123,7 +123,7 @@ Demande de greg (2026-12-30) : un choc sur le côté lui fait perdre l'équilibr
 
 - **Réglages** (`companion.knock`, dans « Son caractère ») : la vitesse de choc qui le renverse (0,7 à 2,5 m/s) et le temps au sol (1 à 8 s). Un choc plus faible le fait tituber. Un chien neuf les a : 1,4 m/s et 1,5 s, donc R-01 qui roule (1,3 m/s) le bouscule et R-01 au boost le renverse. Un chien d'un niveau déjà fait ne change pas : une case à cocher.
 - **Seulement sur ses côtés** : pris de face ou de dos, il tient. Il tombe du côté opposé au choc (`runtime/companions.ts`, `knocked`), et reste sur sa place : son volume solide ne bouge pas.
-- **Deux gestes de plus**, « Perdre l'équilibre » et « Tomber sur le côté », modifiables comme les autres et demandés aussi par une réaction. Une version de l'auteur se joue telle quelle : elle n'est pas retournée selon le côté.
+- **Deux gestes de plus**, « Perdre l'équilibre » et « Tomber sur le côté », modifiables comme les autres et demandés aussi par une réaction. Une version de l'auteur est retournée elle aussi selon le côté du choc : elle se règle d'un seul côté.
 - **Une articulation de plus**, « Corps, bascule sur le côté » (±90°). Une copie faite avant dans Meshs ne l'a pas : elle fait le reste du geste sans basculer.
 - **Trois déclencheurs** : « est bousculé », « est renversé », « se relève ». Tant qu'il est à terre, il ne fait aucun autre geste ; sa réponse se choisit sur « se relève ». « Se souvient de R-01 » compte une chute comme un mauvais coup.
 - **Essayer ici** : « R-01 le bouscule » et « R-01 lui fonce dedans ».
