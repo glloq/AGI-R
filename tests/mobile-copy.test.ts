@@ -71,6 +71,22 @@ describe('la copie d’un robot mobile faite dans Meshs', () => {
     expect(says()).toContain(`${id}=0.25`);
   });
 
+  it('un drone pique du nez en avançant, se redresse à l’arrêt et se repose à plat', async () => {
+    const { object, walker, box, size } = await copyOf('drone');
+    const height = () => { const { min, max } = box(); return max.y - min.y; };
+    let seconds = 0;
+    const fly = (steps: number, ahead: number, up = 0) => { for (let k = 0; k < steps; k++) { object.position.z += ahead; object.position.y += up; walker.update(object, seconds += 0.05); } };
+    fly(1, 0);
+    const flat = height();
+    fly(60, 0.05);
+    // 1 m/s: 0.28 rad over half a metre.
+    expect(height()).toBeGreaterThan(flat + 0.08);
+    const nose = new Box3().setFromObject(object, true);
+    expect(nose.min.y).toBeGreaterThan(object.position.y - size[1] / 2 - 0.12);
+    fly(80, 0);
+    expect(height()).toBeCloseTo(flat, 2);
+  });
+
   it('un modèle sans pièce mobile penche aussi', () => {
     const body = new Object3D(), walker = kitRigs.agv!({ size: [0.6, 0.2, 0.6], color: '#ffffff', home: 0.1, takesOff: false, model: { matrix: body.matrix.clone(), body, parts: [], pose: () => undefined } });
     walker.pose!('corps-penche', 1);
