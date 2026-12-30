@@ -1,3 +1,4 @@
+import { interlockPath } from '../interlock-path';
 import { relayPath } from '../relay-solver';
 import { opticalPath } from '../optical-paths';
 import { factoryPath, microPath, syncPath } from '../production-paths';
@@ -14,12 +15,14 @@ export const diagnostics = [
   { generation: 'g2', game: 'synchronizer', other: 'pipes' },
   { generation: 'g0', game: 'beams', other: 'lights' },
   { generation: 'g2', game: 'inspection-cms', other: 'pipes' },
+  { generation: 'g2', game: 'interlock', other: 'pipes' },
 ] as const;
 
 export async function solveDiagnostic(board: Locator, game: string, level: number, seed: number) {
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   await board.click();
   const keys = game === 'relay-bench' ? relayPath(level, seed)
+    : game === 'interlock' ? interlockPath(level, seed)
     : game === 'beams' || game === 'inspection-cms' ? opticalPath(game, level, seed)
     : game === 'factory-flow' ? factoryPath(level, seed)
     : game === 'microcode' ? microPath(level, seed)
