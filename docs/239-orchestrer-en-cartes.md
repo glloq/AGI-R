@@ -31,3 +31,12 @@ Rien n'est à ranger, rien n'est enregistré dans le niveau.
 ## Limites
 
 Un résumé dit deux noms de chaque côté, puis « +n » ; la bulle au survol les dit tous. Survoler une carte n'éclaire pas encore ses objets dans la vue 3D : ses phrases le font.
+
+## La fiche d'une phrase, en quatre lignes (ORCH-FICHE)
+
+La maquette choisie par greg montre la fiche en quatre lignes : **Quand**, **Seulement si**, **Faire**, **Combien**. Le mot est à gauche, ce qui se règle à droite.
+
+- « Une seule fois par partie » est sorti des options : c'est le réglage le plus courant de la ligne « Combien ». Le reste des options est replié à côté.
+- L'énigme et ses objets passent en bas ; la phrase n'est pas répétée sous elle-même.
+- « Vue liste » et « Fermer » sont sur la ligne du nom.
+- Aucun réglage n'est retiré. Dans un centre étroit, le mot repasse au-dessus.
